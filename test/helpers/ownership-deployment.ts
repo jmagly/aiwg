@@ -78,7 +78,13 @@ export function frameworkOwnershipTests(bundle: string, slug: string, deployTime
         expect(actual.every(file => records.has(file)), `${kind} recorded count`).toBe(true);
         for (const file of deployed) expect(records.get(path.join(project, '.claude', directory, path.basename(file)))?.owners, file).toContain(slug);
       }
-      const skills = outputs.filter(file => path.basename(file) === 'SKILL.md');
+      // Claude Code's PR Steward reads its guidance from reserved skill folders (#4384, #4520).
+      // That guidance is a managed, recorded output but not an AIWG skill, so deployedTo
+      // does not count it; it is still covered by the every-output receipt check above.
+      const reservedFolders = new Set<string>(JSON.parse(fs.readFileSync(
+        path.join(ROOT, 'tools/agents/providers/claude-builtins.json'), 'utf8')).reservedFolders);
+      const skills = outputs.filter(file => path.basename(file) === 'SKILL.md'
+        && !reservedFolders.has(path.basename(path.dirname(file))));
       expect(skills.length, 'skills config count').toBe(counts.skills);
       expect(skills.every(file => records.has(file)), 'skills recorded count').toBe(true);
       const rules = outputs.filter(file => path.dirname(file) === path.join(project, '.claude/rules') && file.endsWith('.md'));
