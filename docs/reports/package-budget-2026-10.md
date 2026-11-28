@@ -142,3 +142,23 @@ Measured with the corpus-digest fix in the same change (`ci:fortemi-index` passe
 | Files | 8,519 | 8,800 | unchanged |
 
 Headroom after this change is about 1.86 MB for the index and about 2.2 MiB unpacked. It is shared by the feature-flags epic and anything else in 2026.11.10. Per-item bytes are dominated by `search`, `relationships` and `skos_concepts` (about 60% of the export), so compaction should target those fields. Any further growth still needs review.
+
+## Amendment, 2026-11-28: file budget after the 2026.11.10 frameworks
+
+Main CI run 120186 (main ab19e6ae8) failed the Package lifecycle budget check: **8,802 files against the 8,800 file budget**. Packed and unpacked sizes were within their limits. The growth since the 8,800 decision is new opt-in capability, mostly shipped twice (bundle source plus its generated plugin copy):
+
+| Bundle (packed files, measured on ab19e6ae8) | Files |
+|---|---|
+| cicd-complete framework, plugin copy and CI provider extensions, including the enterprise constraint families (#4421, #4524–#4528) | 195 |
+| launchdarkly addon and plugin copy (#4431) | 120 |
+| ux-complete framework and plugin copy (#4530–#4532) | 78 |
+
+Excluding these would remove shipped, user-selectable frameworks or their plugin copies, so the file budget rises instead.
+
+| Metric | Value (ab19e6ae8) | Old limit | New limit |
+|---|---|---|---|
+| Files | 8,802 (CI) / 8,808 (local pack) | 8,800 | **9,700** |
+| Unpacked package | 85.08–85.20 MiB | 88,000 KiB (85.94 MiB) | unchanged |
+| Packed package | 20,346 KiB | 23,000 KiB | unchanged |
+
+The new file limit is about 10% over the measured count, the same headroom rule as the earlier amendments. It covers the rest of the ux-complete epic (#4533–#4537) and the cicd agent work (#4529). **Unpacked size now has under 1 MiB of headroom**, so the next bundle growth will reach it; that limit needs its own measured review then, not a pre-emptive raise.
