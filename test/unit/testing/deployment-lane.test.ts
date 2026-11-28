@@ -40,6 +40,7 @@ describe('required provider deployment lane', () => {
     // The guided-setup walkthrough (#3449 A6) applies a real `aiwg use`
     // deployment against the shared reviewed cache, so it runs in this lane.
     expect(deploymentFiles).toEqual([
+      'test/integration/ux-complete-deployment.test.ts',
       'test/integration/flue-deployment.test.ts',
       'test/integration/use-all-deployment.test.ts',
       'test/integration/devin-legacy-migration.test.ts',

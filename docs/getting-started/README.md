@@ -39,6 +39,7 @@ README](just-try-it.md). The result is a saved report with three prioritized fix
 | Media collections | [Media Curator](media-curator-framework.md) |
 | Shared notes and reference material | [Knowledge Base](../frameworks/knowledge-base/overview.md) |
 | Design your CI/CD pipelines | [CI/CD Complete](../frameworks/cicd-complete/ci-schema-contracts.md) |
+| Design, review or hand off a screen | [UX Complete](../frameworks/ux-complete/overview.md) |
 | Operational reviews and runbooks | [Operations](../frameworks/ops-complete/overview.md) |
 
 Each domain supplies workflows and templates. Choose a concrete deliverable before expanding to a larger process. The

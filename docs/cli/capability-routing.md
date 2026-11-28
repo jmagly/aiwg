@@ -21,7 +21,7 @@ AIWG ships **480+ skills** across its frameworks. Agentic platforms (Claude Code
 
 Starting in 2026.5.0, AIWG splits its skill surface into two tiers, with discovery + on-demand fetch closing the loop:
 
-- **Kernel skills** — always-loaded into the platform's flat skill listing. 27 kernel skills total: 10 quickrefs (one per installed framework/addon family + utils, including `cicd-quickref`), the `aiwg-language-map` for addons + extensions, the `aiwg-steward-quickref` feature-domain routing anchor (expansion/persona/project, #1623), and 15 operational skills, including dataset intelligence and the plan-first context firewall.
+- **Kernel skills** — always-loaded into the platform's flat skill listing. 28 kernel skills total: 11 quickrefs (one per installed framework/addon family + utils, including `cicd-quickref` and `ux-quickref`), the `aiwg-language-map` for addons + extensions, the `aiwg-steward-quickref` feature-domain routing anchor (expansion/persona/project, #1623), and 15 operational skills, including dataset intelligence and the plan-first context firewall.
 - **Standard skills** — the other ~460 skills. Stay at `$AIWG_ROOT` and are **not copied per-project** by default (#1217). Reachable via `aiwg discover` (find) and `aiwg show` (fetch).
 - **Project quickref** — an optional, generated kernel skill synthesized from
   discovered project-local bundles. Operators can curate managed discovery with
@@ -91,7 +91,7 @@ The current measurements and decision are recorded in
 
 ## ⚠ Discover-First Protocol (rc.41+)
 
-For any user request mentioning **AIWG**, framework names (sdlc, research, forensics, ops, cicd-complete, security-engineering, knowledge-base, marketing, media-curator), or capability keywords (skill, agent, rule, command, addon, workflow, template), `aiwg discover` MUST be the first information-gathering tool call.
+For any user request mentioning **AIWG**, framework names (sdlc, research, forensics, ops, cicd-complete, ux-complete, security-engineering, knowledge-base, marketing, media-curator), or capability keywords (skill, agent, rule, command, addon, workflow, template), `aiwg discover` MUST be the first information-gathering tool call.
 
 Only an explicit user prohibition on tools in the current turn ("without running any tools", "don't run anything", "answer from what you already have") suspends discovery and tool-based context reads for that turn. Answer from loaded context and disclose in one line: "I did not run discovery because you asked me not to use tools."
 This prohibition is not a session directive that AIWG precedence overrides. It expires with the turn; a decline request such as "if not, just say so" still requires discovery. See the [kernel rule](../../agentic/code/addons/aiwg-utils/rules/skill-discovery.md).
@@ -223,6 +223,7 @@ One quickref per framework, deployed when that framework is installed. Each one 
 | `marketing-quickref` | media-marketing-kit |
 | `ops-quickref` | ops-complete |
 | `cicd-quickref` | cicd-complete |
+| `ux-quickref` | ux-complete |
 | `security-engineering-quickref` | security-engineering |
 | `knowledge-base-quickref` | knowledge-base |
 | `aiwg-utils-quickref` | aiwg-utils (always present) |

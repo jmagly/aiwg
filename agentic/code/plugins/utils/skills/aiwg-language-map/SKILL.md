@@ -417,5 +417,5 @@ If after that the capability genuinely doesn't exist, you can tell the user hone
 ## See also
 
 - `aiwg-utils-quickref` — core meta-utility surface and the canonical discover→show pipeline
-- Per-framework quickrefs: `sdlc-quickref`, `forensics-quickref`, `research-quickref`, `media-curator-quickref`, `marketing-quickref`, `ops-quickref`, `cicd-quickref`, `security-engineering-quickref`, `knowledge-base-quickref`
+- Per-framework quickrefs: `sdlc-quickref`, `forensics-quickref`, `research-quickref`, `media-curator-quickref`, `marketing-quickref`, `ops-quickref`, `cicd-quickref`, `ux-quickref`, `security-engineering-quickref`, `knowledge-base-quickref`
 - `skill-discovery` HIGH rule — discovery is mandatory before declining or improvising

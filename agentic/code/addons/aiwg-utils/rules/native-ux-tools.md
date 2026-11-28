@@ -2,7 +2,10 @@
 activation: summary
 summary: Before asking an interactive question, check for an available native question or elicitation tool and use it; otherwise present one clearly formatted question with options.
 bound_to:
+  agents:
+    - ux-studio-orchestrator
   skills:
+    - flow-ux-studio
     - add-agent
     - add-behavior
     - add-command

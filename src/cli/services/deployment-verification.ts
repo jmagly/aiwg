@@ -249,6 +249,8 @@ const BUNDLE_INDEX_TOKENS: Readonly<Record<string, string[]>> = {
   ops: ['ops-complete'],
   'cicd-complete': ['cicd-complete'],
   cicd: ['cicd-complete'],
+  'ux-complete': ['ux-complete'],
+  ux: ['ux-complete'],
   validation: ['validation-complete'],
   'knowledge-base': ['knowledge-base'],
 };

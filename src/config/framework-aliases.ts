@@ -11,6 +11,7 @@ export const REGISTRY_ID_TO_USE_NAME: Record<string, string> = {
   dfir: 'forensics',
   'ops-complete': 'ops',
   'cicd-complete': 'cicd',
+  'ux-complete': 'ux',
   'validation-complete': 'validation',
 };
 

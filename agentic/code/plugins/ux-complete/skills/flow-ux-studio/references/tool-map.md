@@ -1,0 +1,50 @@
+# UX capability map
+
+Stable concern IDs for routing; contracts, AIWG defaults and optional provider
+mappings are delivered by #4532. These rows are routing intentions, not installed
+capability declarations. Discover the ID and inspect the contract/implementation
+before dispatch. If unresolved, record unavailable and return a pending plan.
+
+| Source concern | Capability ID | Quick | Standard/full |
+|---|---|---|---|
+| Problem framing | `ux.problem-framing` | Bounded brief | Strategy and framing |
+| Research | `ux.research` | Not required | Synthesis/research plan |
+| Flows and IA | `ux.flows-ia` | Not required | Journeys and navigation |
+| Edge states | `ux.edge-states` | Screen checklist | Full: state inventory |
+| Visual direction | `ux.visual-direction` | Token/layout plan | Token/layout plan |
+| Design-system fit | `ux.design-system` | Audit existing tokens | Audit existing tokens |
+| Copy | `ux.copy` | Per-screen copy | Flow-wide voice and variants |
+| Wireframes | `ux.wireframes` | Not required | Screen structure |
+| Build | `ux.build` | Implement/review | Implement/review |
+| Accessibility (design) | `ux.a11y-design` | Proportionate checklist | Design-time review |
+| Accessibility (live) | `ux.a11y-live` | Live evidence | Live evidence |
+| Critique | `ux.critique` | Focused review | Heuristics and flow review |
+| Metrics | `ux.metrics` | Brief success measure | Full: success metrics |
+| Handoff | `ux.handoff` | Screen specification | Whole-flow package |
+| Ethics / dark patterns | `ux.ethics` | Record concerns | Explicit pre-handoff review |
+
+## One owner per concern
+
+- Choose one callable implementation per ID and record the choice. Optional
+  provider absence falls back to a discovered AIWG default, when available;
+  if no implementation exists, return the gap with #4532. Never read caches.
+- Copy has one owner per screen; do not run two providers over the same copy.
+- Visual direction creates tokens; design-system review audits/constrains them.
+- Accessibility design and live verification are distinct moments. An extra
+  checklist is a fallback for a missing design review, never a live-test pass.
+- Handoff packages the whole run and may attach per-screen specifications.
+  Completeness/index is #4533; live evidence via browser-control is #4534.
+- Existing SDLC UX specialists retain their ownership; integration is #4535.
+  This package does not duplicate them or claim they are installed.
+- Optional method providers and adaptations are #4536. Third-party proprietary
+  frontend-design content is call-only through a registered provider and is
+  never copied. No provider-specific tool names are needed to run this flow.
+
+## Builders and unavailable delegation
+
+All builders receive the same written direction/spec and pass/fail checks.
+Resolve workers through `aiwg models resolve`; use the rendered command or MCP
+descriptor exactly. Do not construct vendor CLI flags from memory. Check resolved
+capacity and independently rerun worker checks. If the current host cannot spawn,
+return a plan with stage, ID, implementation/availability, inputs, expected
+artifact, checks and gate for the parent to dispatch; do not invent execution.

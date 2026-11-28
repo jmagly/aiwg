@@ -33,6 +33,7 @@ If a user asks about a specific framework's surface, the corresponding quickref 
 - `marketing-quickref` — marketing operations and campaigns
 - `ops-quickref` — operational infrastructure and runbooks
 - `cicd-quickref` — end-user CI/CD lifecycle and pipeline/environment schemas
+- `ux-quickref` — UX studio tiers, design/review/handoff flow and human gates
 - `security-engineering-quickref` — applied security and crypto decisions
 - `knowledge-base-quickref` — wiki and documentation workflows
 
