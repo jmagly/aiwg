@@ -62,6 +62,8 @@ This table tells you *what to say*. The right-hand columns are AIWG-internal —
 | "Help me build a custom workflow." | Project-local extension or skill authoring | Skill-architect and extension-authoring paths |
 | "Help with CI, builds, or deployment." | CI/CD Complete lifecycle and schemas; ops `dev` for existing operational patterns | Pipeline/environment contracts; execution skills planned (#4424) |
 
+| "Design this screen." / "UX review of..." / "Prepare a design handoff." | UX Complete studio lifecycle | `ux-quickref` and `flow-ux-studio`; capability implementations follow in #4532 |
+
 You only need the left column. The agent handles the rest.
 
 ## Keep The Choice Small

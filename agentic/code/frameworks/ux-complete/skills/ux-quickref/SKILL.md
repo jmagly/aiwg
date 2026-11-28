@@ -1,0 +1,52 @@
+---
+name: ux-quickref
+namespace: aiwg
+platforms: [all]
+kernel: true
+description: AUTO-INVOKE for UX design, screen redesign, UX review or design handoff. UX Complete routes quick, standard and full studio work through stages 0–7 and human gates.
+triggers:
+  - ux-quickref
+  - design this screen
+  - ux review of
+  - prepare a design handoff
+  - design and build this ui
+  - redesign this page
+---
+
+# UX Complete Quick Reference
+
+Discover the process, inspect the metadata card, then load its body and rules:
+
+```bash
+aiwg discover "design this screen"
+aiwg discover "ux review of"
+aiwg discover "prepare a design handoff"
+aiwg show skill flow-ux-studio --body --rules --with-rule-bodies
+aiwg show agent ux-studio-orchestrator --body
+```
+
+If discovery is unavailable, use the canonical source under
+`$AIWG_ROOT/agentic/code/frameworks/ux-complete/`.
+
+| Tier | Use | Required stages |
+|---|---|---|
+| quick | One screen, copy change or existing-page review | 0, 3, 4, 5, 6, 7 |
+| standard | New multi-screen flow or feature | 0–7 |
+| full | Product area, IA change or high-risk UX | 0–7 at full depth |
+
+Review-only skips build (5). Explore mode builds and verifies each direction
+before Gate B, then finalizes screens and handoff for the chosen direction.
+Gate A confirms scope, Gate B chooses direction, Gate C signs off. Use the
+available native question tool, or one formatted text question with options;
+wait for a human answer. No response is a pending gate.
+
+The flow routes concerns by IDs such as `ux.copy`, `ux.critique`,
+`ux.a11y-design` and `ux.handoff`. Read its `references/tool-map.md` for all
+concerns and ownership. Capability contracts/defaults arrive in #4532;
+templates/index in #4533; live verify in #4534. Until a required capability
+resolves, return a pending routing plan and record the gap. This package
+ships process instructions, not evidence of an executed UX run.
+
+Before writing, resolve `aiwg artifacts path --json --check-write` and use
+`<artifact_root>/ux/<slug>/`. Keep product code in the target repository.
+Overview: `$AIWG_ROOT/docs/frameworks/ux-complete/overview.md`.

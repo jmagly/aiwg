@@ -48,6 +48,7 @@ export const discoveryFiles = ['test/integration/artifacts/discover-fortemi-corp
 // Full-corpus provider deployment owns one shared immutable source cache and
 // runs serially so multiple child CLIs do not compete inside the default lane.
 export const deploymentFiles = [
+  'test/integration/ux-complete-deployment.test.ts',
   'test/integration/flue-deployment.test.ts',
   'test/integration/use-all-deployment.test.ts',
   'test/integration/devin-legacy-migration.test.ts',
@@ -70,6 +71,7 @@ export const deploymentFiles = [
 // Reproduce each file alone: nice -n 19 npm run test:deployment -- <file>.
 export const deploymentShards = [
   [
+    'test/integration/ux-complete-deployment.test.ts',
     'test/integration/bundle-reconciliation-cli.test.ts',
     'test/integration/guided-setup-walkthrough.test.ts',
     'test/integration/hermes-deployment.test.ts',

@@ -164,8 +164,9 @@ afterAll(() => {
 
 describe('kernel deployment conformance', () => {
   it('has a non-empty, unique canonical kernel inventory', () => {
-    expect(EXPECTED_KERNEL.length).toBe(27);
+    expect(EXPECTED_KERNEL.length).toBe(28);
     expect(EXPECTED_KERNEL).toContain('cicd-quickref');
+    expect(EXPECTED_KERNEL).toContain('ux-quickref');
     expect(new Set(EXPECTED_KERNEL).size).toBe(EXPECTED_KERNEL.length);
   });
 

@@ -1,0 +1,23 @@
+{
+  "id": "ux-complete",
+  "type": "framework",
+  "name": "UX Complete",
+  "version": "1.0.0",
+  "description": "Provider-neutral UX studio lifecycle: right-sized design, review and handoff with human gates and capability routing",
+  "modeAliases": ["ux"],
+  "entry": {
+    "agents": "agents",
+    "skills": "skills"
+  },
+  "agents": ["ux-studio-orchestrator"],
+  "commands": [],
+  "skills": ["ux-quickref", "flow-ux-studio"],
+  "rules": [],
+  "templates": [],
+  "capabilities": [],
+  "phases": ["brief", "research", "structure", "direction", "screens", "build", "verify", "handoff"],
+  "defaultPhase": "brief",
+  "discovery": {
+    "drivers": ["skills/ux-quickref/SKILL.md", "skills/flow-ux-studio/SKILL.md"]
+  }
+}

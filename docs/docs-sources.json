@@ -179,6 +179,15 @@
     ]
   },
   {
+    "kind": "frameworks",
+    "name": "ux-complete",
+    "source": "agentic/code/frameworks/ux-complete/docs",
+    "dest": "docs/frameworks/ux-complete",
+    "files": [
+      "overview.md"
+    ]
+  },
+  {
     "kind": "addons",
     "name": "agent-loop",
     "source": "agentic/code/addons/agent-loop/docs",

@@ -623,7 +623,9 @@
     "addons/launchdarkly/user-guide",
     "frameworks/sdlc-complete/feature-flags",
     "addons/launchdarkly/capability-contract",
-    "frameworks/cicd-complete/constraint-profiles"
+    "frameworks/cicd-complete/constraint-profiles",
+    "frameworks/ux-complete",
+    "frameworks/ux-complete/overview"
   ],
   "sections": [
     {
@@ -4773,6 +4775,20 @@
       "summary": "Constraint profiles are opt-in design policies, separate from GatePacks that",
       "file": "frameworks/cicd-complete/constraint-profiles.md",
       "parent": "frameworks/cicd-complete"
+    },
+    {
+      "id": "frameworks/ux-complete",
+      "title": "UX Complete",
+      "summary": "Provider-neutral UX studio lifecycle, capability routing and human gates",
+      "collapsed": true,
+      "parent": "frameworks"
+    },
+    {
+      "id": "frameworks/ux-complete/overview",
+      "title": "Overview",
+      "summary": "Install with aiwg use ux-complete (alias ux), adding --provider <provider>",
+      "file": "frameworks/ux-complete/overview.md",
+      "parent": "frameworks/ux-complete"
     }
   ],
   "pages": [

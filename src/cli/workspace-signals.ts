@@ -32,6 +32,7 @@ const FRAMEWORKS = [
   'security-engineering',
   'ops',
   'cicd-complete',
+  'ux-complete',
   'knowledge-base',
 ] as const;
 
@@ -61,6 +62,8 @@ const PROFILE_FRAMEWORKS: Record<string, string[]> = {
   ops: ['ops'],
   'cicd-complete': ['cicd-complete'],
   cicd: ['cicd-complete'],
+  'ux-complete': ['ux-complete'],
+  ux: ['ux-complete'],
   'knowledge-base': ['knowledge-base'],
   kb: ['knowledge-base'],
 };

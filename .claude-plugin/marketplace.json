@@ -164,6 +164,18 @@
       "keywords": []
     },
     {
+      "name": "ux-complete",
+      "source": "./agentic/code/plugins/ux-complete",
+      "description": "Provider-neutral UX studio lifecycle: right-sized design, review and handoff with human gates and capability routing",
+      "version": "2026.11.10",
+      "author": {
+        "name": "AIWG Contributors"
+      },
+      "license": "MIT",
+      "category": "productivity",
+      "keywords": []
+    },
+    {
       "name": "validation-complete",
       "source": "./agentic/code/plugins/validation-complete",
       "description": "Validation Complete for AIWG",
