@@ -1,0 +1,28 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "recovery.bisect-revert"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_in_flight": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "max_in_flight"
+      ]
+    },
+    "rationale": "Freeze a red batch, re-run failures to separate flakes, bisect only its frozen range, then propose and auto-merge reverts after the original checks pass.",
+    "tradeoff": "Serial recovery reduces throughput and requires a project-owned bisect/revert implementation and merge authority.",
+    "check": {
+      "phase": "schema",
+      "validator": "recovery.bisect-revert"
+    }
+  }
+}

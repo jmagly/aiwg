@@ -1,0 +1,29 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "recovery.backpressure-bound"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "alert_threshold": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        }
+      },
+      "required": [
+        "alert_threshold"
+      ]
+    },
+    "rationale": "Measure weekly lambda, T, p and r; estimate n = lambda*T/(1-lambda*p*r) and alert above the selected recovery-load threshold.",
+    "tradeoff": "Needs complete run history in consistent time units; saturation makes the finite batch estimate unavailable.",
+    "check": {
+      "phase": "audit-time",
+      "validator": "recovery.backpressure-bound"
+    }
+  }
+}

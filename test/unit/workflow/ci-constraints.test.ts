@@ -59,7 +59,7 @@ describe('ConstraintProfile and ConstraintDefinition schemas', () => {
     expect(resolveEnvironmentConstraints(environment(), active)).toEqual([]);
   });
 
-  it.each(['schema', 'render-time', 'audit-time'])('runs both enterprise families in %s', phase => {
+  it.each(['schema', 'render-time', 'audit-time'])('runs capacity, pipeline-shape and recovery families in %s', phase => {
     const active = loadConstraintRegistry();
     const env = environment();
     env.spec.constraints = [{ profile: 'aiwg:cicd-complete/enterprise-cost' }];
@@ -67,14 +67,37 @@ describe('ConstraintProfile and ConstraintDefinition schemas', () => {
     const manifest = read(path.join(framework, 'manifest.json'));
     expect(entries.map(entry => entry.id)).toEqual(manifest.constraints);
     expect(entries.slice(0, 7).every(entry => entry.id.startsWith('capacity.') && entry.enforcement === 'advisory')).toBe(true);
-    expect(entries.slice(7)).toHaveLength(8);
-    expect(entries.slice(7).every(entry => entry.enforcement === 'blocking')).toBe(true);
-    // Missing inventory and preview must produce findings from both built-in hooks.
+    expect(entries.slice(7, 15)).toHaveLength(8);
+    expect(entries.slice(7, 15).every(entry => entry.enforcement === 'blocking')).toBe(true);
+    expect(entries.slice(15).map(entry => entry.id)).toEqual([
+      'recovery.main-green-gate', 'recovery.bisect-revert', 'recovery.keep-migrations',
+      'recovery.repair-ships-on-red', 'recovery.repair-migrates-with-repair',
+      'recovery.backpressure-bound', 'recovery.fix-forward',
+    ]);
+    expect(entries.slice(15, 20).every(entry => entry.enforcement === 'blocking')).toBe(true);
+    expect(entries.slice(20).every(entry => entry.enforcement === 'advisory')).toBe(true);
+    // Missing inventory and preview must produce findings from every built-in hook that applies.
+    // repair-migrates-with-repair is satisfied when no job ships on red. Backpressure is audit-time only.
     const result = validateConstraints(pipeline(), [env], active, { phase });
     expect(result.valid).toBe(false);
-    expect(new Set(result.diagnostics.map(item => item.id))).toEqual(new Set(manifest.constraints));
+    const dormant = phase === 'audit-time'
+      ? ['recovery.repair-migrates-with-repair']
+      : ['recovery.repair-migrates-with-repair', 'recovery.backpressure-bound'];
+    const expected = manifest.constraints.filter(id => !dormant.includes(id));
+    expect([...new Set(result.diagnostics.map(item => item.id))].sort()).toEqual([...expected].sort());
     expect(result.diagnostics.filter(item => item.id.startsWith('capacity.'))
       .every(item => item.enforcement === 'advisory')).toBe(true);
+    expect(result.diagnostics.filter(item => !item.id.startsWith('capacity.') && !item.id.startsWith('recovery.'))
+      .every(item => item.enforcement === 'blocking')).toBe(true);
+    expect(result.diagnostics.some(item => item.id.startsWith('recovery.'))).toBe(true);
+  });
+
+  it('keeps enterprise-cost opt-in as installed families populate the foundation', () => {
+    const active = loadConstraintRegistry();
+    const env = environment();
+    env.spec.constraints = [{ profile: 'aiwg:cicd-complete/enterprise-cost' }];
+    expect(resolveEnvironmentConstraints(env, active)).toEqual(active.profiles.get('aiwg:cicd-complete/enterprise-cost').spec.constraints);
+    expect(resolveEnvironmentConstraints(environment(), active)).toEqual([]);
   });
 
   it('extends the existing WorkflowExtension declaration and discovers its definition', async () => {

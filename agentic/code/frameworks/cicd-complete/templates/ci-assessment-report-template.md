@@ -75,3 +75,12 @@ Prioritize design work by measured impact and risk. Link the current spec and
 rendered/provider drift findings. Record delivery/repository/environment reviewer,
 date, revision, decision and owned conditions using the
 [assess gate](../flows/gate-criteria-by-phase.md#assess-gate).
+
+## Opt-in recovery backpressure (#4528)
+
+Fill complete observation window, source run/export references, merge count,
+qualification samples and recovered culprit count. Report lambda (merges/second),
+T (qualification seconds), p (culprits/merges), r (seconds/culprit), lambda*p*r,
+alert threshold and n = lambda*T/(1-lambda*p*r). Mark inputs unavailable for
+missing/incomplete history and name a collection owner. At load >= 1 report
+saturated and n unavailable. Record response owner and next weekly review.

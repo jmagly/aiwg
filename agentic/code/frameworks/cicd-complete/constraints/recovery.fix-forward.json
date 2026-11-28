@@ -1,0 +1,20 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "recovery.fix-forward"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "rationale": "Expect post-merge regressions; prefer a small fix-forward or a cleaner revert, and open an issue when the fix is not immediate.",
+    "tradeoff": "Accepts temporary post-merge failures and requires explicit ownership and follow-up.",
+    "check": {
+      "phase": "schema",
+      "validator": "recovery.fix-forward"
+    }
+  }
+}

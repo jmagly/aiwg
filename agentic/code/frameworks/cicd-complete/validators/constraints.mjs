@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Ajv from 'ajv';
+import { recoveryValidators } from './recovery.mjs';
 import { load } from 'js-yaml';
 import { capacityValidators } from './capacity.mjs';
 import { pipelineShapeValidators } from './pipeline-shape.mjs';
@@ -106,7 +107,7 @@ export function resolveEnvironmentConstraints(environment, registry) {
 export function validateConstraints(pipeline, environments, registry, { phase = 'render-time', validators = {}, workflows = [], shapeBindings = {} } = {}) {
   if (!['schema', 'render-time', 'audit-time'].includes(phase)) throw new Error(`unknown phase '${phase}'`);
   assertValid(registry.validatePipeline, pipeline, 'CIPipeline');
-  const availableValidators = { ...capacityValidators, ...pipelineShapeValidators({ workflows, shapeBindings }), ...validators };
+  const availableValidators = { ...capacityValidators, ...pipelineShapeValidators({ workflows, shapeBindings }), ...recoveryValidators, ...validators };
   const diagnostics = [];
   const byName = new Map();
   for (const environment of environments) unique(byName, environment.metadata.name, environment, 'environment');

@@ -115,3 +115,18 @@ references read-only when access is authorized. Queue wait is excluded from the
 PR budget. Check label/head revalidation, registry-cache bindings and the exact
 qualified-tree release path. Static adapter declarations are not runtime proof;
 missing observations remain unknown. Record the #4528 recovery prerequisite.
+
+## Red-main recovery audit (#4528)
+
+For each selected recovery constraint, run the shared `validateConstraints`
+preflight in `audit-time` phase. Use `createRecoveryValidators(evidence)` from
+`validators/recovery.mjs` for explicit offline shipped/proposed migration
+inventories and normalized run history. Trace declared `ci-test` recovery
+policies to required provider verdicts, fix-label access and green-state re-run
+subscriptions; missing declarations or bindings are findings. Detect shipped
+migration deletion/modification from the ledger and candidate inventory. Trace
+every red-main repair deploy to its own tests, build and pre-deploy migration,
+including dependency ordering and matching worker/build identity. Missing
+runtime evidence is unavailable, not a passed control. Keep the repair-migration
+deadlock and the original failing checks in the CI incident record. Formats and
+worked example: `$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`.

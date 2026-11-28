@@ -1,0 +1,300 @@
+{
+  "apiVersion": "cicd.aiwg.io/v1",
+  "kind": "CIPipeline",
+  "metadata": {
+    "name": "recovery-fixture"
+  },
+  "spec": {
+    "triggers": [
+      {
+        "type": "push",
+        "branches": [
+          "main"
+        ]
+      },
+      {
+        "type": "pull_request",
+        "branches": [
+          "main"
+        ]
+      },
+      {
+        "type": "manual"
+      }
+    ],
+    "environments": [
+      "ci-production"
+    ],
+    "stages": [
+      {
+        "id": "recovery",
+        "jobs": [
+          {
+            "id": "main-green",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "recovery-policy",
+              "workspace": ".",
+              "command": "node ci/main-green.mjs",
+              "recovery": {
+                "constraint": "recovery.main-green-gate",
+                "fix_label": "fixes-main",
+                "required_verdict": true,
+                "fail_on_red": true,
+                "rerun_on_green": true
+              }
+            }
+          },
+          {
+            "id": "bisect-revert",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "recovery-policy",
+              "workspace": ".",
+              "command": "node ci/bisect-revert.mjs",
+              "recovery": {
+                "constraint": "recovery.bisect-revert",
+                "max_in_flight": 1,
+                "freeze_batch": true,
+                "rerun_failures": true,
+                "bisect_frozen_range": true,
+                "propose_reverts": true,
+                "auto_merge_on_original_checks": true,
+                "original_checks": [
+                  "qualification"
+                ]
+              }
+            }
+          },
+          {
+            "id": "shipped-migrations",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "recovery-policy",
+              "workspace": ".",
+              "command": "node ci/shipped-migrations.mjs",
+              "recovery": {
+                "constraint": "recovery.keep-migrations",
+                "preserve_shipped": true,
+                "forward_fix_new_migration": true
+              }
+            }
+          },
+          {
+            "id": "fix-forward",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "recovery-policy",
+              "workspace": ".",
+              "command": "node ci/fix-forward.mjs",
+              "recovery": {
+                "constraint": "recovery.fix-forward",
+                "default_response": "small-fix-forward",
+                "revert_when_cleaner": true,
+                "issue_when_not_immediate": true
+              }
+            }
+          },
+          {
+            "id": "bisect-test",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "worker-unit",
+              "workspace": ".",
+              "command": "node ci/bisect-test.mjs",
+              "recovery": {
+                "worker": "bisect"
+              }
+            }
+          },
+          {
+            "id": "bisect-build",
+            "capability": "docker-build",
+            "depends_on": [
+              "bisect-test"
+            ]
+          },
+          {
+            "id": "bisect-migrate",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "pre-deploy-migration",
+              "workspace": ".",
+              "command": "node ci/bisect-migrate.mjs",
+              "recovery": {
+                "worker": "bisect",
+                "build_job": "bisect-build"
+              }
+            },
+            "depends_on": [
+              "bisect-build"
+            ]
+          },
+          {
+            "id": "bisect-deploy",
+            "capability": "ci-deploy-handoff",
+            "depends_on": [
+              "bisect-migrate"
+            ],
+            "inputs": {
+              "artifact_refs": [
+                "sha256:synthetic"
+              ],
+              "environment": "ci-production",
+              "gate_evidence": [
+                "worker-unit",
+                "pre-deploy-migration"
+              ],
+              "recovery": {
+                "worker": "bisect",
+                "ships_on_red": true,
+                "test_job": "bisect-test",
+                "build_job": "bisect-build"
+              }
+            }
+          },
+          {
+            "id": "node-repair-test",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "worker-unit",
+              "workspace": ".",
+              "command": "node ci/node-repair-test.mjs",
+              "recovery": {
+                "worker": "node-repair"
+              }
+            }
+          },
+          {
+            "id": "node-repair-build",
+            "capability": "docker-build",
+            "depends_on": [
+              "node-repair-test"
+            ]
+          },
+          {
+            "id": "node-repair-migrate",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "pre-deploy-migration",
+              "workspace": ".",
+              "command": "node ci/node-repair-migrate.mjs",
+              "recovery": {
+                "worker": "node-repair",
+                "build_job": "node-repair-build"
+              }
+            },
+            "depends_on": [
+              "node-repair-build"
+            ]
+          },
+          {
+            "id": "node-repair-deploy",
+            "capability": "ci-deploy-handoff",
+            "depends_on": [
+              "node-repair-migrate"
+            ],
+            "inputs": {
+              "artifact_refs": [
+                "sha256:synthetic"
+              ],
+              "environment": "ci-production",
+              "gate_evidence": [
+                "worker-unit",
+                "pre-deploy-migration"
+              ],
+              "recovery": {
+                "worker": "node-repair",
+                "ships_on_red": true,
+                "test_job": "node-repair-test",
+                "build_job": "node-repair-build",
+                "pre_deploy_migration": "node-repair-migrate"
+              }
+            }
+          },
+          {
+            "id": "drains-test",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "worker-unit",
+              "workspace": ".",
+              "command": "node ci/drains-test.mjs",
+              "recovery": {
+                "worker": "drains"
+              }
+            }
+          },
+          {
+            "id": "drains-build",
+            "capability": "docker-build",
+            "depends_on": [
+              "drains-test"
+            ]
+          },
+          {
+            "id": "drains-migrate",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "pre-deploy-migration",
+              "workspace": ".",
+              "command": "node ci/drains-migrate.mjs",
+              "recovery": {
+                "worker": "drains",
+                "build_job": "drains-build"
+              }
+            },
+            "depends_on": [
+              "drains-build"
+            ]
+          },
+          {
+            "id": "drains-deploy",
+            "capability": "ci-deploy-handoff",
+            "depends_on": [
+              "drains-migrate"
+            ],
+            "inputs": {
+              "artifact_refs": [
+                "sha256:synthetic"
+              ],
+              "environment": "ci-production",
+              "gate_evidence": [
+                "worker-unit",
+                "pre-deploy-migration"
+              ],
+              "recovery": {
+                "worker": "drains",
+                "ships_on_red": true,
+                "test_job": "drains-test",
+                "build_job": "drains-build",
+                "pre_deploy_migration": "drains-migrate"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "gates": [
+      {
+        "pack": "aiwg:dev/ci-flake",
+        "after": "recovery",
+        "parameters": {
+          "requiredRuns": 3
+        }
+      },
+      {
+        "pack": "aiwg:cicd-complete/build-time-budget",
+        "after": "recovery",
+        "parameters": {
+          "maxBuildSeconds": 600
+        }
+      }
+    ],
+    "render": {
+      "targets": [
+        "github-actions",
+        "gitea-actions"
+      ]
+    }
+  }
+}

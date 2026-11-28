@@ -82,3 +82,18 @@ root; stop if unavailable. Keep drafts and reports there. Never write literal
 secrets or raw credential-bearing logs. Resolve templates by name with discovery;
 if a template or capability is absent, record the prerequisite and pending work.
 Do not claim execution from schema validation or a proposed procedure.
+
+## Red-main recovery assessment (#4528)
+
+For an opted-in recovery profile, normalize available redacted run history and
+call `assessRecoveryBackpressure` from the framework's
+`validators/recovery-backpressure.mjs`. Report lambda (merges/second), T (mean
+qualification seconds), p (culprits/merges), r (mean recovery seconds/culprit),
+window and sample counts, lambda*p*r and n = lambda*T/(1-lambda*p*r), including
+below-threshold values. Mark all inputs unavailable when history is absent or
+incomplete; never assume missing recoveries mean zero. Use at least a complete
+week and alert strictly above the profile threshold (default 0.3); load >= 1
+means saturated with n unavailable. See
+`$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md` for the offline
+export format. Add results to the assessment report's recovery section; do not
+fetch history or trigger runs without the corresponding authorization.

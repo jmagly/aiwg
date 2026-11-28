@@ -1,0 +1,20 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "recovery.keep-migrations"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "rationale": "Preserve every shipped database migration unchanged; put forward fixes in a new migration and enforce a shipped-migration check.",
+    "tradeoff": "A revert may need a small forward migration rather than restoring an old source tree verbatim.",
+    "check": {
+      "phase": "schema",
+      "validator": "recovery.keep-migrations"
+    }
+  }
+}

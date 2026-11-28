@@ -125,6 +125,60 @@
         "id": "gates.laptop-reproducible",
         "enforcement": "blocking",
         "params": {}
+      },
+      {
+        "id": "recovery.main-green-gate",
+        "enforcement": "blocking",
+        "params": {
+          "fix_label": "fixes-main"
+        },
+        "rationale": "Stop ordinary merges while main is red and re-run their verdicts when main recovers."
+      },
+      {
+        "id": "recovery.bisect-revert",
+        "enforcement": "blocking",
+        "params": {
+          "max_in_flight": 1
+        },
+        "rationale": "Freeze a red batch, re-run failures to separate flakes, bisect only its frozen range, then propose and auto-merge reverts after the original checks pass."
+      },
+      {
+        "id": "recovery.keep-migrations",
+        "enforcement": "blocking",
+        "params": {},
+        "rationale": "Preserve every shipped database migration unchanged; put forward fixes in a new migration and enforce a shipped-migration check."
+      },
+      {
+        "id": "recovery.repair-ships-on-red",
+        "enforcement": "blocking",
+        "params": {
+          "repair_workers": [
+            "bisect",
+            "node-repair",
+            "drains"
+          ]
+        },
+        "rationale": "Build and deploy CI repair workers from their own passing test suites even while main is red."
+      },
+      {
+        "id": "recovery.repair-migrates-with-repair",
+        "enforcement": "blocking",
+        "params": {},
+        "rationale": "Every worker shipping on red runs its own pre-deploy migration tied to that repair build, avoiding dependence on the main migrator."
+      },
+      {
+        "id": "recovery.backpressure-bound",
+        "enforcement": "advisory",
+        "params": {
+          "alert_threshold": 0.3
+        },
+        "rationale": "Measure weekly lambda, T, p and r; estimate n = lambda*T/(1-lambda*p*r) and alert above the selected recovery-load threshold."
+      },
+      {
+        "id": "recovery.fix-forward",
+        "enforcement": "advisory",
+        "params": {},
+        "rationale": "Expect post-merge regressions; prefer a small fix-forward or a cleaner revert, and open an issue when the fix is not immediate."
       }
     ]
   }

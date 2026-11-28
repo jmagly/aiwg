@@ -1,0 +1,9 @@
+{
+  "shippedMigrations": [
+    {
+      "path": "migrations/001.sql",
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "proposedMigrations": []
+}

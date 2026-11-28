@@ -87,7 +87,14 @@
     "main.publish-qualified-tree",
     "build.registry-is-cache",
     "merge.label-gated",
-    "gates.laptop-reproducible"
+    "gates.laptop-reproducible",
+    "recovery.main-green-gate",
+    "recovery.bisect-revert",
+    "recovery.keep-migrations",
+    "recovery.repair-ships-on-red",
+    "recovery.repair-migrates-with-repair",
+    "recovery.backpressure-bound",
+    "recovery.fix-forward"
   ],
   "profiles": ["enterprise-cost"],
   "phases": [
