@@ -1,0 +1,10 @@
+{
+  "id": "fixture",
+  "name": "Synthetic PR policy fixture",
+  "version": "1.0.0",
+  "type": "addon",
+  "core": true,
+  "autoInstall": true,
+  "rules": ["delivery-policy", "no-attribution"],
+  "skills": ["aiwg-pr", "safe"]
+}

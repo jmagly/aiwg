@@ -681,7 +681,7 @@ async function deploySelected(opts) {
 
   // Post-deployment (pass counts for hook file token substitution)
   opts.replacedSkillCopies ||= new Set();
-  await postDeploy(target, { ...opts, counts });
+  await postDeploy(target, { ...opts, counts, skillDirs, ruleFiles });
 
   if (verbose) {
     console.log('\n=== Claude deployment complete ===\n');

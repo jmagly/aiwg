@@ -1,6 +1,7 @@
 ---
 namespace: aiwg
-name: steward-quickref
+name: aiwg-steward-quickref
+aliases: [steward-quickref]
 platforms: [all]
 kernel: true
 description: AUTO-INVOKE for steward feature-domain routing — authoring an expansion (extension/addon/framework), creating or selecting a persona/SOUL identity, or scaffolding a project. Thin discover anchors for the three domains the framework quickrefs don't own.
@@ -18,7 +19,10 @@ triggers:
   - expansion persona or project
 ---
 
-# Steward Quickref
+# AIWG Steward Quickref
+
+Routes AIWG’s own steward agent. Claude Code’s built-in `/steward` reads separate
+project PR guidance and does not use this quickref.
 
 `aiwg show <type> <name>` returns a metadata card. Inspect its outline, then fetch a needed `--section "Heading"` or use `--body` for the full instructions. Fetch required rules with `--rules --with-rule-bodies` before governed work.
 

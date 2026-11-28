@@ -16,7 +16,7 @@ function counts(decisions: RemovalDecision[]): DeployedArtifactCounts {
     if (item.kind === 'agent') result.agents++;
     if (item.kind === 'command' || item.kind === 'skill-command') result.commands++;
     if (item.kind === 'rule') result.rules++;
-    if (path.basename(item.path) === 'SKILL.md') result.skills++;
+    if (path.basename(item.path) === 'SKILL.md' && item.kind !== 'pr-steward-guidance') result.skills++;
   }
   return result;
 }

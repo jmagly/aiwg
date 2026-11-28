@@ -77,4 +77,4 @@ for a complete manifest fragment and FlowCapability example.
 ## References
 
 - @$AIWG_ROOT/src/cli/handlers/subcommands.ts — `new-bundle` command handler
-- @$AIWG_ROOT/agentic/code/addons/aiwg-utils/skills/steward-quickref/SKILL.md
+- @$AIWG_ROOT/agentic/code/addons/aiwg-utils/skills/aiwg-steward-quickref/SKILL.md

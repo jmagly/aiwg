@@ -30,3 +30,29 @@ export async function recordManagedCommands(
   }
   await fs.writeFile(sidecarPath, `${JSON.stringify(receipt, null, 2)}\n`);
 }
+
+// Retire unchanged generated wrappers when their native command name is reserved.
+export async function retireManagedSkillCommand(targetDir: string, filename: string, dryRun = false): Promise<void> {
+  const sidecar = path.join(targetDir, '.aiwg-manifest.json'), file = path.join(targetDir, filename);
+  let receipt, bytes;
+  try {
+    const metadata = await fs.lstat(sidecar), stat = await fs.lstat(file);
+    if (!metadata.isFile() || metadata.nlink !== 1 || !stat.isFile() || stat.nlink !== 1) return;
+    receipt = JSON.parse(await fs.readFile(sidecar, 'utf8'));
+    bytes = await fs.readFile(file);
+  } catch { return; }
+  const record = receipt.managed?.[filename];
+  if (record?.kind !== 'skill-command') return;
+  if (record.hash !== `sha256:${createHash('sha256').update(bytes).digest('hex')}`) {
+    console.warn(`${file}: kept (operator-edited or unverifiable reserved command); rename it before using the built-in command.`);
+    return;
+  }
+  if (dryRun) {
+    console.warn(`[dry-run] Would retire reserved generated command ${file}`);
+    return;
+  }
+  await fs.unlink(file);
+  delete receipt.managed[filename];
+  await fs.writeFile(sidecar, `${JSON.stringify(receipt, null, 2)}\n`);
+  console.warn(`Retired reserved generated command ${file}`);
+}

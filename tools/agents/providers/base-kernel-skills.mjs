@@ -1,4 +1,5 @@
 // Shared provider kernel skills utilities.
+import { migrateSkillName } from './base-skill-migration.mjs';
 import { removeSkillCopy } from './skill-copy-prune.mjs';
 import { fs, path } from './base-runtime.mjs';
 import { parseFrontmatter } from './base-frontmatter.mjs';
@@ -86,6 +87,13 @@ export function deploySkillsWithKernelRouting(
   // artifact index.
   const copyStandardSkills = opts?.copyStandardSkills === true;
   const skillName = dir => opts?.resolveSkillName?.(dir) || path.basename(dir);
+
+  // Canonical rename on every provider; the alias remains discoverable.
+  if (skillDirs.some(dir => skillName(dir) === 'aiwg-steward-quickref')) {
+    for (const root of new Set([kernelDestDir, standardDestDir].filter(Boolean))) {
+      migrateSkillName(root, 'steward-quickref', 'aiwg-steward-quickref', opts);
+    }
+  }
 
   const kernel = [];
   const standard = [];

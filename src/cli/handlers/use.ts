@@ -4177,7 +4177,7 @@ export class UseHandler implements CommandHandler {
             dryRun,
             verbose,
             deployVersion: deploymentVersion(frameworkRoot),
-            nameFilter: shouldMirrorKernelCommandSkill,
+            nameFilter: name => shouldMirrorKernelCommandSkill(name) && !(provider === 'claude' && name === 'steward'),
           });
           if (verbose && kernel.translated.length > 0) {
             ui.success(`Mirrored ${kernel.translated.length} kernel skills → commands (${provider})`);

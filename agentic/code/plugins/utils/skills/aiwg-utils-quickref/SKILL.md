@@ -179,7 +179,7 @@ aiwg discover "set up jev"                   # → decision-offload (Jev token s
 
 ### Feature domains the steward owns (expansion / persona / project)
 
-Three cross-cutting domains that no framework quickref owns — consult the `steward-quickref` kernel skill, or discover directly:
+Three cross-cutting domains that no framework quickref owns — consult the `aiwg-steward-quickref` kernel skill, or discover directly:
 
 ```bash
 aiwg discover "author an expansion"            # → scaffold-extension / -addon / -framework

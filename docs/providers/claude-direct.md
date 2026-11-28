@@ -169,3 +169,15 @@ Verbatim relevant lines from installed `claude --help`:
   --verbose                             Override verbose mode setting from
                                         config
 ```
+
+## Built-in PR Steward guidance
+
+`aiwg use all --provider claude` projects loaded delivery policy into
+`.claude/skills/steward/SKILL.md` for Claude Code 2.1.332+. Refresh updates
+unchanged guidance; remove uses its managed-file receipt. Operator edits remain
+in place and are reported. Set `delivery.pr_steward_guidance: false` to disable.
+The projection includes installed PR workflow/template rules and declared project
+CI gates; it never starts `/steward`. See [PR Steward repository guidance](../agents/providers/claude.md#pr-steward-repository-guidance).
+
+AIWG's separate feature router is `aiwg-steward-quickref`; the old
+`steward-quickref` name remains a discovery alias and managed copies migrate on refresh.

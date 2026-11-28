@@ -271,10 +271,10 @@
       "max_rank": 5
     },
     {
-      "id": "steward-quickref",
+      "id": "aiwg-steward-quickref",
       "domain": "steward",
       "phrase": "steward capabilities",
-      "expected_path": "agentic/code/addons/aiwg-utils/skills/steward-quickref/SKILL.md",
+      "expected_path": "agentic/code/addons/aiwg-utils/skills/aiwg-steward-quickref/SKILL.md",
       "expected_type": "skill",
       "max_rank": 5
     },

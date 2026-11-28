@@ -1,4 +1,4 @@
-// PR Steward opt-in is additive, boolean, and validated by schema and config loader.
+// PR Steward overrides remain boolean; absent projects the installed delivery policy.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,8 +37,8 @@ describe('PR Steward project config (#4383)', () => {
     await expect(readAiwgConfig(root)).rejects.toThrow('delivery.pr_steward_guidance must be a boolean');
     await expect(writeAiwgConfig(root, { ...emptyConfig(), ...value })).rejects.toThrow('delivery.pr_steward_guidance must be a boolean');
   });
-  it('keeps schema and template defaults off', () => {
-    expect(schema.properties.delivery.properties.pr_steward_guidance.default).toBe(false);
+  it('leaves projection selection to the installed policy', () => {
+    expect(schema.properties.delivery.properties.pr_steward_guidance.default).toBeUndefined();
     expect(emptyConfig().delivery?.pr_steward_guidance).not.toBe(true);
   });
   it('sets boolean values through the existing project config CLI', async () => {

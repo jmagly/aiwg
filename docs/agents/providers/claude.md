@@ -157,19 +157,25 @@ Claude Code's built-in `/steward` watches an open PR, fixes CI failures, conflic
 and review feedback, and can commit and push as the user. It never merges; only
 a user-typed command starts it. AIWG does not start or drive it.
 
-To supply repository policy on each watch pass, explicitly set this boolean in
-the existing `.aiwg/aiwg.config` delivery block:
+Claude deployment and refresh project the loaded delivery policy into
+`.claude/skills/steward/SKILL.md`, with an `.aiwg-managed` stamp and ownership
+receipt. This watcher input is recorded separately from AIWG kernel skills.
+`aiwg use all --provider claude` enables this when delivery-policy is
+loaded. Set `delivery.pr_steward_guidance: false` to opt out; refresh removes
+unchanged managed guidance. `aiwg remove` uses the same ownership and hash checks.
+Existing unmanaged or operator-edited guidance is preserved and reported, even
+with force. Old generated `/steward` command wrappers are retired when their
+receipt hashes match; edited wrappers are kept with a rename notice. No
+`babysit` or user-scope guidance is generated.
 
-```json
-{ "delivery": { "pr_steward_guidance": true } }
-```
-
-Claude deployment and refresh then manage `.claude/skills/steward/SKILL.md`,
-with an `.aiwg-managed` stamp and ownership receipt. The default is false;
-`aiwg use all --provider claude` never enables it. No `babysit` file or user HOME
-guidance is generated. Existing unmanaged or edited guidance is preserved with
-a notice. Set the option to false (or remove it) and refresh to remove unedited
-managed guidance; unrelated files remain.
+The guidance includes installed no-attribution instructions, the installed
+`aiwg-pr` discovery preflight, and required headings from its PR description
+template. Uninstalled frameworks contribute no instructions. Project CI gates
+come from npm lint/test/typecheck/build commands declared in `.gitea/workflows/ci.yml`
+or `.github/workflows/ci.yml` (also `.yaml`). The WORKSPACE.md CI timing policy is
+preserved, including local verification and post-merge CI for projects without PR CI.
+The generated body is capped at 16 KiB; shorten project declarations if it exceeds
+that limit. PR Steward never merges or force-pushes, regardless of broader delivery permissions.
 
 Identity, signing, delivery mode, force-push and CI policy come from `delivery`.
 For checks and protected paths, declare bullet lists under the exact headings
@@ -185,15 +191,22 @@ For checks and protected paths, declare bullet lists under the exact headings
 ```
 
 Commands are copied as instructions, never executed by deployment. Missing lists or signing metadata
-produce a note and omit the corresponding section; commands are never inferred.
+produce a note and omit the corresponding section; commands are never inferred from package scripts alone.
 Commit and reply instructions prohibit AI attribution.
 
 The forge note uses `remotes.issue_provider`. GitHub PR checks, review threads
 and mergeability are GitHub-oriented; Gitea permits only git-state watching here.
 An undeclared forge never implies GitHub tooling is available.
 
+Claude Code 2.1.332 excludes folders read by bundled skills from the startup
+"Not loaded" shadow check. Live startup and `/steward terms` checks remain
+operator verification; deployment never launches the watcher.
+
 This input file is unrelated to AIWG's `aiwg-steward-routing` skill, which routes
-AIWG capabilities. Other skills and commands still cannot use Claude's reserved
+AIWG capabilities, or `aiwg-steward-quickref`, which routes its feature domains.
+The old `steward-quickref` name remains a discovery alias. Refresh migrates managed
+copies, retaining original bytes in `.aiwg-backup-steward-quickref` and preserving
+operator edits; unmanaged copies remain untouched. Other skills and commands still cannot use Claude's reserved
 `steward` or `babysit` names.
 
 ## Check catalog names after Claude Code upgrades
