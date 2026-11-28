@@ -1,0 +1,31 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "pr.oversize-moves-to-main",
+    "labels": {
+      "family": "pipeline-shape"
+    }
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issue_label": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "issue_label"
+      ]
+    },
+    "rationale": "Retain checks that exceed the PR budget in main qualification with a tracked issue.",
+    "tradeoff": "Moving a check reduces pre-merge signal; its issue remains open until the budget or placement is repaired.",
+    "check": {
+      "phase": "schema",
+      "validator": "pr.oversize-moves-to-main"
+    }
+  }
+}

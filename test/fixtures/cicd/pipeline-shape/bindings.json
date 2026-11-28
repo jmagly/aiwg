@@ -1,0 +1,43 @@
+{
+  "provider": "github-actions",
+  "capability_command": "nix develop -c node ci/capability.mjs",
+  "jobs": {
+    "static": {
+      "role": "static"
+    },
+    "contracts": {
+      "role": "contracts"
+    },
+    "verdict-budget": {
+      "role": "pr-gate"
+    },
+    "qualification": {
+      "role": "qualification"
+    },
+    "qualification-gate": {
+      "role": "main-gate"
+    },
+    "image": {
+      "role": "image"
+    },
+    "publish": {
+      "role": "publish"
+    },
+    "merge": {
+      "role": "merge"
+    }
+  },
+  "slow_checks": [
+    {
+      "job": "qualification",
+      "command": "nix develop -c npm test",
+      "issue": "#101",
+      "issue_label": "ci-slow"
+    }
+  ],
+  "registry_command": "nix develop -c node ci/registry.mjs",
+  "merge_command": "nix develop -c node ci/merge.mjs",
+  "gates": {
+    "aiwg:cicd-complete/build-time-budget": "nix develop -c node ci/gate.mjs"
+  }
+}

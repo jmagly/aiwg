@@ -1,0 +1,26 @@
+{
+  "apiVersion": "cicd.aiwg.io/v1",
+  "kind": "CIEnvironment",
+  "metadata": {
+    "name": "ci-production"
+  },
+  "spec": {
+    "runner": {
+      "labels": [
+        "linux",
+        "ci-main"
+      ]
+    },
+    "protection": {
+      "required_reviewers": 2,
+      "branch_restrictions": [
+        "main"
+      ]
+    },
+    "constraints": [
+      {
+        "profile": "aiwg:cicd-complete/enterprise-cost"
+      }
+    ]
+  }
+}

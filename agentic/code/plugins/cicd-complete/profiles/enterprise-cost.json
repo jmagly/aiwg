@@ -71,6 +71,60 @@
           "min_multiple": 3,
           "max_multiple": 5
         }
+      },
+      {
+        "id": "pr.verdict-budget",
+        "enforcement": "blocking",
+        "params": {
+          "allowed_jobs": [
+            "static",
+            "contracts"
+          ],
+          "max_job_seconds": 60
+        }
+      },
+      {
+        "id": "pr.oversize-moves-to-main",
+        "enforcement": "blocking",
+        "params": {
+          "issue_label": "ci-slow"
+        }
+      },
+      {
+        "id": "pr.cancel-superseded",
+        "enforcement": "blocking",
+        "params": {}
+      },
+      {
+        "id": "main.single-flight-batches",
+        "enforcement": "blocking",
+        "params": {
+          "max_in_flight": 1
+        }
+      },
+      {
+        "id": "main.publish-qualified-tree",
+        "enforcement": "blocking",
+        "params": {}
+      },
+      {
+        "id": "build.registry-is-cache",
+        "enforcement": "blocking",
+        "params": {
+          "tag": "tree-hash"
+        }
+      },
+      {
+        "id": "merge.label-gated",
+        "enforcement": "blocking",
+        "params": {
+          "label": "merge-when-green"
+        }
+      },
+      {
+        "id": "gates.laptop-reproducible",
+        "enforcement": "blocking",
+        "params": {}
       }
     ]
   }

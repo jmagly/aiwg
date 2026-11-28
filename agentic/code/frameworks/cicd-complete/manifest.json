@@ -79,7 +79,15 @@
     "capacity.pack-for-consolidation",
     "capacity.main-pool",
     "capacity.self-hosted-only",
-    "capacity.job-timeouts-are-ceilings"
+    "capacity.job-timeouts-are-ceilings",
+    "pr.verdict-budget",
+    "pr.oversize-moves-to-main",
+    "pr.cancel-superseded",
+    "main.single-flight-batches",
+    "main.publish-qualified-tree",
+    "build.registry-is-cache",
+    "merge.label-gated",
+    "gates.laptop-reproducible"
   ],
   "profiles": ["enterprise-cost"],
   "phases": [

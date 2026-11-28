@@ -1,0 +1,23 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "gates.laptop-reproducible",
+    "labels": {
+      "family": "pipeline-shape"
+    }
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "rationale": "Run the identical gate command locally and in CI with revision-bound evidence.",
+    "tradeoff": "Developers need the same pinned tool environment and access to sanitized evidence; provider-only gates need local adapters.",
+    "check": {
+      "phase": "schema",
+      "validator": "gates.laptop-reproducible"
+    }
+  }
+}

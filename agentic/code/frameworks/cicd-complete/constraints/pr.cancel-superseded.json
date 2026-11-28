@@ -1,0 +1,23 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "pr.cancel-superseded",
+    "labels": {
+      "family": "pipeline-shape"
+    }
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "rationale": "Stop spending runner time on obsolete heads of the same pull request.",
+    "tradeoff": "Intermediate PR runs may have no result; main batches must never be cancelled.",
+    "check": {
+      "phase": "schema",
+      "validator": "pr.cancel-superseded"
+    }
+  }
+}

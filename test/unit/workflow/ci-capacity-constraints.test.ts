@@ -1,6 +1,7 @@
 /** Enterprise capacity policies through the shared CI render/audit contract (#4526). */
 import { describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { load } from 'js-yaml';
 import {
@@ -13,10 +14,16 @@ const fixture = (file: string) => path.join(root, 'test/fixtures/cicd/constraint
 const read = (file: string) => readFileSync(file, 'utf8');
 const json = (file: string) => JSON.parse(read(file));
 const input = () => json(fixture('pipeline.json'));
-const environment = () => json(fixture('environment.json'));
 const registry = loadConstraintRegistry();
 const ids = ['spot-first', 'scale-to-zero', 'pool-caps', 'pack-for-consolidation',
   'main-pool', 'self-hosted-only', 'job-timeouts-are-ceilings'].map(name => `capacity.${name}`);
+function environment(file = 'environment.json') {
+  const env = json(fixture(file));
+  // Exercise capacity independently; ci-constraints tests the full combined profile.
+  env.spec.constraints[0].overrides.push(...registry.profiles.get('aiwg:cicd-complete/enterprise-cost').spec.constraints
+    .filter(entry => !ids.includes(entry.id)).map(entry => ({ id: entry.id, enforcement: 'off' })));
+  return env;
+}
 const run = (pipeline = input(), env = environment(), phase = 'render-time') =>
   validateConstraints(pipeline, [env], registry, { phase });
 
@@ -73,11 +80,16 @@ describe('capacity definitions and opt-in enterprise profile', () => {
 
   it('detects all six acceptance violations through the offline preflight CLI', () => {
     const stdout = vi.fn(); const stderr = vi.fn();
-    expect(runConstraintValidation([fixture('violating-pipeline.json'), fixture('violating-environment.json'),
-      '--phase', 'audit-time'], { stdout, stderr })).toBe(1);
-    const result = JSON.parse(stdout.mock.calls[0][0]);
-    expect(new Set(result.diagnostics.map((item: any) => item.id))).toEqual(new Set(ids.filter(id => !id.endsWith('pack-for-consolidation'))));
-    expect(stderr).toHaveBeenCalledWith(expect.stringContaining("capacity.main-pool: job 'test'"));
+    const directory = mkdtempSync(path.join(tmpdir(), 'ci-capacity-'));
+    try {
+      const envFile = path.join(directory, 'environment.json');
+      writeFileSync(envFile, JSON.stringify(environment('violating-environment.json')));
+      expect(runConstraintValidation([fixture('violating-pipeline.json'), envFile,
+        '--phase', 'audit-time'], { stdout, stderr })).toBe(1);
+      const result = JSON.parse(stdout.mock.calls[0][0]);
+      expect(new Set(result.diagnostics.map((item: any) => item.id))).toEqual(new Set(ids.filter(id => !id.endsWith('pack-for-consolidation'))));
+      expect(stderr).toHaveBeenCalledWith(expect.stringContaining("capacity.main-pool: job 'test'"));
+    } finally { rmSync(directory, { recursive: true, force: true }); }
   });
 
   it('warns in advisory mode, blocks projection in blocking mode, and skips off policies', () => {
@@ -85,7 +97,7 @@ describe('capacity definitions and opt-in enterprise profile', () => {
     const project = vi.fn(() => 'preview'); const warn = vi.fn();
     expect(() => renderWithConstraints(p, [e], registry, project, { warn })).toThrow('capacity.main-pool');
     expect(project).not.toHaveBeenCalled();
-    for (const override of e.spec.constraints[0].overrides) override.enforcement = 'advisory';
+    for (const override of e.spec.constraints[0].overrides.filter((entry: any) => ids.includes(entry.id))) override.enforcement = 'advisory';
     expect(renderWithConstraints(p, [e], registry, project, { warn })).toBe('preview');
     expect(warn).toHaveBeenCalled();
     for (const override of e.spec.constraints[0].overrides) override.enforcement = 'off';

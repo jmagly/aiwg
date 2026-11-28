@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import Ajv from 'ajv';
 import { load } from 'js-yaml';
 import { capacityValidators } from './capacity.mjs';
+import { pipelineShapeValidators } from './pipeline-shape.mjs';
 
 const frameworkRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => file.endsWith('.json')
@@ -102,10 +103,10 @@ export function resolveEnvironmentConstraints(environment, registry) {
   return [...resolved.values()];
 }
 
-export function validateConstraints(pipeline, environments, registry, { phase = 'render-time', validators = {} } = {}) {
+export function validateConstraints(pipeline, environments, registry, { phase = 'render-time', validators = {}, workflows = [], shapeBindings = {} } = {}) {
   if (!['schema', 'render-time', 'audit-time'].includes(phase)) throw new Error(`unknown phase '${phase}'`);
   assertValid(registry.validatePipeline, pipeline, 'CIPipeline');
-  const availableValidators = { ...capacityValidators, ...validators };
+  const availableValidators = { ...capacityValidators, ...pipelineShapeValidators({ workflows, shapeBindings }), ...validators };
   const diagnostics = [];
   const byName = new Map();
   for (const environment of environments) unique(byName, environment.metadata.name, environment, 'environment');
@@ -158,23 +159,27 @@ export function runConstraintValidation(argv, { stdout = console.log, stderr = c
     const args = [...argv];
     const extensionRoots = [];
     const profileFiles = [];
+    const workflows = [];
+    let shapeBindings = {};
     let phase = 'render-time';
     const inputs = [];
     while (args.length) {
       const arg = args.shift();
-      if (['--extension', '--profile', '--phase'].includes(arg)) {
+      if (['--extension', '--profile', '--phase', '--workflow', '--shape-bindings'].includes(arg)) {
         const value = args.shift();
         if (!value || value.startsWith('--')) throw new Error(`${arg} requires a value`);
         if (arg === '--extension') extensionRoots.push(resolve(value));
         else if (arg === '--profile') profileFiles.push(resolve(value));
+        else if (arg === '--workflow') workflows.push(read(resolve(value)));
+        else if (arg === '--shape-bindings') shapeBindings = read(resolve(value));
         else phase = value;
       } else if (arg.startsWith('--')) throw new Error(`unknown option '${arg}'`);
       else inputs.push(arg);
     }
-    if (!inputs.length) throw new Error('usage: constraints.mjs PIPELINE ENVIRONMENT... [--extension DIR] [--profile FILE] [--phase render-time|audit-time|schema]');
+    if (!inputs.length) throw new Error('usage: constraints.mjs PIPELINE ENVIRONMENT... [--extension DIR] [--profile FILE] [--phase render-time|audit-time|schema] [--workflow FILE] [--shape-bindings FILE]');
     const [pipeline, ...environments] = inputs.map(read);
     const registry = loadConstraintRegistry({ extensionRoots, profileFiles });
-    const result = validateConstraints(pipeline, environments, registry, { phase });
+    const result = validateConstraints(pipeline, environments, registry, { phase, workflows, shapeBindings });
     for (const item of result.diagnostics) stderr(`${item.enforcement}: ${item.message}`);
     stdout(JSON.stringify(result));
     return result.valid ? 0 : 1;

@@ -1,0 +1,122 @@
+{
+  "apiVersion": "cicd.aiwg.io/v1",
+  "kind": "CIPipeline",
+  "metadata": {
+    "name": "enterprise-pipeline-shape"
+  },
+  "spec": {
+    "triggers": [
+      {
+        "type": "pull_request",
+        "branches": [
+          "main"
+        ]
+      },
+      {
+        "type": "push",
+        "branches": [
+          "main"
+        ]
+      }
+    ],
+    "environments": [
+      "ci-production"
+    ],
+    "stages": [
+      {
+        "id": "verdict",
+        "jobs": [
+          {
+            "id": "static",
+            "capability": "ci-lint",
+            "inputs": {
+              "workspace": ".",
+              "command": "nix develop -c npm run lint"
+            }
+          },
+          {
+            "id": "contracts",
+            "capability": "ci-test",
+            "inputs": {
+              "workspace": ".",
+              "suite": "contracts",
+              "command": "nix develop -c npm run contracts"
+            }
+          }
+        ]
+      },
+      {
+        "id": "qualify",
+        "jobs": [
+          {
+            "id": "qualification",
+            "capability": "ci-test",
+            "inputs": {
+              "workspace": ".",
+              "suite": "full",
+              "command": "nix develop -c npm test"
+            }
+          }
+        ]
+      },
+      {
+        "id": "build",
+        "depends_on": [
+          "qualify"
+        ],
+        "jobs": [
+          {
+            "id": "image",
+            "capability": "docker-build",
+            "inputs": {
+              "context": ".",
+              "dockerfile": "Dockerfile",
+              "tags": [
+                "${{ steps.registry.outputs.image }}"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "release",
+        "depends_on": [
+          "qualify",
+          "build"
+        ],
+        "jobs": [
+          {
+            "id": "publish",
+            "capability": "docker-push",
+            "inputs": {
+              "image": "${{ needs.image.outputs.image }}",
+              "digest_record": "ci-evidence/image.json",
+              "scan_evidence": "ci-evidence/scan.json"
+            }
+          }
+        ]
+      }
+    ],
+    "gates": [
+      {
+        "pack": "aiwg:cicd-complete/build-time-budget",
+        "after": "verdict",
+        "parameters": {
+          "maxBuildSeconds": 60
+        }
+      },
+      {
+        "pack": "aiwg:cicd-complete/build-time-budget",
+        "after": "qualify",
+        "parameters": {
+          "maxBuildSeconds": 600
+        }
+      }
+    ],
+    "render": {
+      "targets": [
+        "github-actions"
+      ]
+    }
+  }
+}
