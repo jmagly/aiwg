@@ -1,0 +1,35 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsCapability
+metadata:
+  name: ux.research
+  labels:
+    category: ux
+  annotations:
+    default-skill: ux-research
+    overlap-rule: "Own synthesis; framing owns scope and critique evaluates designs rather than inventing research."
+spec:
+  description: "Source-linked findings, confidence, contradictions, unanswered questions and a research plan where supplied evidence is insufficient."
+  version: "1.0.0"
+  inputs:
+    - name: brief
+      type: string
+      required: true
+    - name: tier
+      type: string
+      required: true
+    - name: context
+      type: object
+      required: true
+    - name: artifact_path
+      type: path
+      required: true
+  outputs:
+    - name: summary
+      type: string
+    - name: artifact_path
+      type: path
+    - name: evidence
+      type: list
+    - name: gaps
+      type: list
+  idempotent: false

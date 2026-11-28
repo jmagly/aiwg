@@ -216,7 +216,7 @@ export function buildOpsSchemaRegistry(projectRoot = DEFAULT_ROOT) {
   const capabilities = new Map();
   // Framework capability libraries plus extension capability dirs (extensions declare `capabilities: auto-discover`).
   const capabilityDirs = [
-    ...['ops-complete', 'cicd-complete'].map(framework => join(root, 'agentic/code/frameworks', framework, 'capabilities')),
+    ...['ops-complete', 'cicd-complete', 'ux-complete'].map(framework => join(root, 'agentic/code/frameworks', framework, 'capabilities')),
     ...(existsSync(extensionsDir) ? readdirSync(extensionsDir, { withFileTypes: true }) : [])
       .filter(entry => entry.isDirectory())
       .map(entry => join(extensionsDir, entry.name, 'capabilities')),

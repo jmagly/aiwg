@@ -24,10 +24,17 @@ through discovery and show. No plugin is required to deploy this package.
   returns a routing plan if delegation is unavailable.
 - `flow-ux-studio/references/tool-map.md`: one owner per UX concern.
 
-This scaffold does not ship capability contracts or implementations. A flow
-can record scope and routing now; if a required capability cannot resolve,
-record it as unavailable and return a pending routing plan. Do not claim a
-verified design or complete handoff from this scaffold alone.
+## Capability contracts (#4532)
+
+Fourteen `OpsCapability` contracts and `ux-<concern>` default skills cover the
+design/build concerns without external plugins. The manifest points to
+`provider-implementations.json`; `scripts/capabilities.mjs` selects a callable
+Intent, Design or frontend-design skill when present, otherwise AIWG. Its
+host-hook result records the actual implementation and unavailable attempts.
+See `skills/flow-ux-studio/references/provider-resolution.md` for inputs,
+outputs, tier preferences and overlap rules. No provider caches are read.
+`ux.a11y-live` remains owned by #4534; no static checklist proves live success.
+A complete run also needs human gates and the #4533 handoff index.
 
 ## Follow-up slices
 

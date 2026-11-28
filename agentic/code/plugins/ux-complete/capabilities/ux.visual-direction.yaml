@@ -1,0 +1,35 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsCapability
+metadata:
+  name: ux.visual-direction
+  labels:
+    category: ux
+  annotations:
+    default-skill: ux-visual-direction
+    overlap-rule: "Create proposed tokens and layout only; design-system audits constraints, build owns implementation."
+spec:
+  description: "Named palette values, type roles, spacing, layout sketch, signature element and tradeoffs constrained by existing tokens."
+  version: "1.0.0"
+  inputs:
+    - name: brief
+      type: string
+      required: true
+    - name: tier
+      type: string
+      required: true
+    - name: context
+      type: object
+      required: true
+    - name: artifact_path
+      type: path
+      required: true
+  outputs:
+    - name: summary
+      type: string
+    - name: artifact_path
+      type: path
+    - name: evidence
+      type: list
+    - name: gaps
+      type: list
+  idempotent: false

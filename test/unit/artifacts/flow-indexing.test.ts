@@ -184,11 +184,19 @@ describe('buildIndex classifies Flow documents (#1540)', () => {
     await discoverCapability(tmpDir, { phrase: 'redesign a screen ux proposals', graph: 'project',
       typeFilter: ['flow'], backend, json: true });
     const result = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]));
-    expect(result.results).toEqual([expect.objectContaining({ name: 'screen-redesign', type: 'flow' })]);
+    // The real corpus may also hold screen-related flows (ux-complete capabilities); assert the
+    // fixture bundle contributes exactly its one valid flow, and that it ranks first.
+    // Indexed paths may be absolute, project-relative or logical (.aiwg/... even when relocated).
+    const bundleRoots = [bundle, fs.realpathSync(bundle), path.relative(tmpDir, bundle), path.join('.aiwg', 'addons', 'ux-studio')];
+    const fromBundle = (results: Array<{ path?: string }>) => results.filter(entry =>
+      bundleRoots.some(root => String(entry.path ?? '').startsWith(root + path.sep)));
+    expect(fromBundle(result.results)).toEqual([expect.objectContaining({ name: 'screen-redesign', type: 'flow' })]);
+    expect(result.results[0]).toEqual(expect.objectContaining({ name: 'screen-redesign', type: 'flow' }));
     vi.mocked(console.log).mockClear();
     await discoverCapability(tmpDir, { phrase: 'screen-redesign', typeFilter: ['flow'], backend, json: true });
     const defaultGraphResult = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)?.[0]));
-    expect(defaultGraphResult.results).toEqual([expect.objectContaining({ name: 'screen-redesign', type: 'flow' })]);
+    expect(fromBundle(defaultGraphResult.results)).toEqual([expect.objectContaining({ name: 'screen-redesign', type: 'flow' })]);
+    expect(defaultGraphResult.results[0]).toEqual(expect.objectContaining({ name: 'screen-redesign', type: 'flow' }));
     vi.mocked(console.log).mockClear();
     await showArtifact(tmpDir, { name: 'screen-redesign', typeFilter: ['flow'], graph: 'project', backend: 'local' });
     expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toContain('Owner: addon:ux-studio');

@@ -1,9 +1,10 @@
 # UX capability map
 
-Stable concern IDs for routing; contracts, AIWG defaults and optional provider
-mappings are delivered by #4532. These rows are routing intentions, not installed
-capability declarations. Discover the ID and inspect the contract/implementation
-before dispatch. If unresolved, record unavailable and return a pending plan.
+Stable concern IDs for routing. Contracts in `capabilities/` and defaults named
+`ux-<concern>` ship with #4532; `ux.a11y-live` is owned by #4534. Use
+[provider resolution](provider-resolution.md) and `provider-implementations.json`
+for callable provider preference, tier order and actual invocation reporting.
+If unresolved, record unavailable and return a pending plan.
 
 | Source concern | Capability ID | Quick | Standard/full |
 |---|---|---|---|
@@ -27,7 +28,7 @@ before dispatch. If unresolved, record unavailable and return a pending plan.
 
 - Choose one callable implementation per ID and record the choice. Optional
   provider absence falls back to a discovered AIWG default, when available;
-  if no implementation exists, return the gap with #4532. Never read caches.
+  if no implementation exists, return the gap. Never read caches.
 - Copy has one owner per screen; do not run two providers over the same copy.
 - Visual direction creates tokens; design-system review audits/constrains them.
 - Accessibility design and live verification are distinct moments. An extra

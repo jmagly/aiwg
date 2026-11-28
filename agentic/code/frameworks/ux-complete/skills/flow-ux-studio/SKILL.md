@@ -16,9 +16,9 @@ triggers:
 # Flow: UX Studio
 
 One lifecycle with one owner per concern, independent of the host provider.
-This skill defines process; capability contracts/default implementations are
-#4532, stage templates and completeness index #4533, live verify #4534.
-Do not report those future components as installed. If required work cannot
+This skill defines process; capability contracts/default implementations ship in
+#4532, stage templates and completeness index are #4533, live verify #4534.
+Do not report pending components as installed. If required work cannot
 resolve, produce a pending routing plan, not a completed design run.
 
 ## Bound rules
@@ -70,9 +70,10 @@ and evidence, record verification gaps, then ask Gate B; never imply a build ran
 
 Use [the capability map](references/tool-map.md). Discover each required ID,
 inspect its contract and actual callable implementation, and record owner,
-availability and fallback. Use a registered AIWG default if an optional provider
-is unavailable. Contracts/defaults are pending #4532: unresolved IDs stay
-unavailable, with the follow-up issue in the routing plan. Do not guess plugin
+availability and fallback. Use the bundled AIWG default if an optional provider
+is unavailable. Follow [provider resolution](references/provider-resolution.md)
+to select and invoke a skill and record the implementation that actually ran;
+unresolved IDs stay unavailable in the routing plan. Do not guess plugin
 skill names, read installation caches or copy proprietary provider content.
 
 ## Stages
