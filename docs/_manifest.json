@@ -622,7 +622,8 @@
     "addons/launchdarkly/hosted-mcp",
     "addons/launchdarkly/user-guide",
     "frameworks/sdlc-complete/feature-flags",
-    "addons/launchdarkly/capability-contract"
+    "addons/launchdarkly/capability-contract",
+    "frameworks/cicd-complete/constraint-profiles"
   ],
   "sections": [
     {
@@ -4765,6 +4766,13 @@
       "summary": "AIWG guidance: the five definitions belong to cicd-complete; this addon implements",
       "file": "addons/launchdarkly/capability-contract.md",
       "parent": "addons/launchdarkly"
+    },
+    {
+      "id": "frameworks/cicd-complete/constraint-profiles",
+      "title": "Constraint Profiles",
+      "summary": "Constraint profiles are opt-in design policies, separate from GatePacks that",
+      "file": "frameworks/cicd-complete/constraint-profiles.md",
+      "parent": "frameworks/cicd-complete"
     }
   ],
   "pages": [

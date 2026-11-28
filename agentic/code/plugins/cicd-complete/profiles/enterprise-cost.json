@@ -1,0 +1,10 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintProfile",
+  "metadata": {
+    "name": "aiwg:cicd-complete/enterprise-cost"
+  },
+  "spec": {
+    "constraints": []
+  }
+}

@@ -1,0 +1,10 @@
+apiVersion: workflow.aiwg.io/v1
+kind: WorkflowExtension
+metadata:
+  name: example-constraints
+spec:
+  extends: cicd-complete
+  version: 1.0.0
+  description: Synthetic constraint extension.
+  constraints: auto-discover
+  profiles: auto-discover
