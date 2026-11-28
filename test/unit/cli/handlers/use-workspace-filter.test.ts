@@ -81,7 +81,7 @@ describe('UseHandler workspace-aware filtering (#1380)', () => {
     expect(JSON.stringify({ result, calls: mockRun.mock.calls, logs: logs.mock.calls, errors: errors.mock.calls, warnings: warnings.mock.calls })).not.toContain(secret);
   });
 
-  it('accepts dfir as an alias for the forensics framework', async () => {
+  it('normalizes dfir to forensics before selecting the framework deploy mode', async () => {
     const { UseHandler } = await import('../../../../src/cli/handlers/use.js');
     const handler = new UseHandler();
 
@@ -96,7 +96,7 @@ describe('UseHandler workspace-aware filtering (#1380)', () => {
     expect(mockRun).toHaveBeenCalledTimes(1);
     const args = mockRun.mock.calls[0][1] as string[];
     expect(args).toContain('--mode');
-    expect(args[args.indexOf('--mode') + 1]).toBe('dfir');
+    expect(args[args.indexOf('--mode') + 1]).toBe('forensics');
   });
 
   it.each(['project', 'user'])('projects the selected kernel rule set only on the last source at %s scope', async (scope) => {
