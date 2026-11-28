@@ -70,3 +70,26 @@ Compare dated failure/flake/duration/cost/queue metrics to the assessment target
 Fill incidents/actions, owner/due dates, operator acceptance, last/next review and
 the [implement](../flows/gate-criteria-by-phase.md#implement-gate) or recurring
 [operate](../flows/gate-criteria-by-phase.md#operate-gate) decision with evidence.
+
+## Opt-in red-main recovery runbook (#4528)
+
+For every selected row fill local implementation/revision, operator authority,
+owner, evidence/run IDs, stop/escalation conditions and last rehearsal result.
+Do not execute any proposed merge or deploy without delivery authorization.
+
+| Constraint | Procedure and expected result |
+|---|---|
+| `recovery.main-green-gate` | Record required verdict and fix-label access; rehearse ordinary PR failure on red, approved fix exception, and automatic verdict re-run on green. |
+| `recovery.bisect-revert` | Freeze start/end revisions; re-run original failures, classify flakes, bisect only the frozen range, propose reverts, merge automatically only after original checks pass; record max in flight. |
+| `recovery.keep-migrations` | Compare shipped ledger with candidate tree before revert; preserve shipped migrations unchanged, test a new forward migration, stop on missing inventory or destructive diff. |
+| `recovery.repair-ships-on-red` | List bisect/node-repair/drains or overridden worker set; record independent test, build, artifact and authorized red-main deploy bindings; rehearse while main is blocked. |
+| `recovery.repair-migrates-with-repair` | For every red-main worker bind its own build -> pre-deploy migration -> deploy; rehearse schema lag and stop on migration failure before startup. |
+| `recovery.backpressure-bound` | Weekly record lambda, T, p, r, units, window/counts and n; alert above lambda*p*r = 0.3 or overridden threshold; assign collection owner for unavailable data. |
+| `recovery.fix-forward` | Assign incident owner; prefer a small fix-forward or cleaner revert, open an issue if delayed, and verify the original failing checks before closing. |
+
+Deadlock rehearsal: main's migrator is stuck on schema 041; node-repair carries
+042 and refuses work against 041. Its own pre-deploy migrator must apply 042
+before worker startup, independently of main's job. Keep shipped 042 on revert;
+use 043 for a forward schema fix. Fill observed migration/build identities,
+startup result and main-green run. Full worked example:
+`$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`.

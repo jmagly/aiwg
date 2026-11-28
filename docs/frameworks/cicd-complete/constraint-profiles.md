@@ -24,9 +24,11 @@ spec:
 ```
 
 `enterprise-cost` is selectable only through an explicit environment reference.
-It enables seven advisory capacity constraints followed by eight blocking
-pipeline-shape constraints. The family sections below describe their parameters,
-enforcement defaults and provider limits. An unprofiled environment is unchanged.
+It enables seven advisory capacity constraints, eight blocking pipeline-shape
+constraints, then seven recovery constraints. Recovery safety controls default
+to blocking; backpressure and fix-forward default to advisory. The family
+sections below describe their parameters, enforcement defaults and provider
+limits. An unprofiled environment is unchanged.
 
 A populated profile references installed definitions by stable dotted `id`:
 
@@ -181,9 +183,10 @@ Synthetic fixtures under `test/fixtures/cicd/constraints/capacity/` exercise idl
 runners, absent caps, unapproved on-demand, hosted labels, absent timeouts and
 main on PR capacity. Both preflight and audit report constraint IDs and subjects.
 
-### Composing capacity and pipeline shape
+### Composing capacity, pipeline shape and recovery
 
-Selecting `enterprise-cost` activates both families. The capacity checker currently
+Selecting `enterprise-cost` activates capacity, pipeline shape and recovery
+together, in that order. The capacity checker currently
 requires separate PR and main CIPipeline documents; the pipeline-shape GitHub
 preview requires combined PR/main triggers. That combined fixture therefore emits
 advisory capacity findings and is not proof of dedicated pool isolation. Review
@@ -312,3 +315,130 @@ are prerequisites, not shipped implementations. Static validation cannot prove
 adapter behavior, live durations, registry contents, queue execution or forge
 acceptance. Review those independently before installation; no network calls,
 workflow dispatches, registry writes or merges occur during validation.
+
+## Red-main recovery (#4528)
+
+Recovery is the third `enterprise-cost` family, after capacity and pipeline shape.
+Selecting `aiwg:cicd-complete/enterprise-cost` opts into these entries together
+with those families; pipelines without that reference remain unchanged. Safety
+controls default to `blocking`; backpressure and fix-forward default to
+`advisory`. Override each entry to `off`, `advisory` or `blocking` explicitly
+for local adoption.
+
+| Constraint | Default params | Rationale and trade-off |
+|---|---|---|
+| `recovery.main-green-gate` | `fix_label: fixes-main` | Fail ordinary PR verdicts while main is red; automatically re-run on green. Temporarily blocks unrelated work and makes the fix label privileged. |
+| `recovery.bisect-revert` | `max_in_flight: 1` | Freeze a red batch, re-run failures to distinguish flakes, bisect only that range, propose reverts and auto-merge after the original failing checks pass. Serial recovery trades throughput for isolation. |
+| `recovery.keep-migrations` | `{}` | Never delete or modify a shipped migration; add a new forward migration. A source revert may need an additional schema repair. |
+| `recovery.repair-ships-on-red` | `repair_workers: [bisect, node-repair, drains]` | Ship each repair worker from its own passing tests while main is red. Requires independent evidence and narrow delivery permissions. |
+| `recovery.repair-migrates-with-repair` | `{}` | Run each repair build's own pre-deploy migration. Adds migration ownership but removes dependency on the blocked main migrator. |
+| `recovery.backpressure-bound` | `alert_threshold: 0.3` | Estimate recovery load and batch size over a complete week. Needs consistent run history; the model is an estimate, not a throughput guarantee. |
+| `recovery.fix-forward` | `{}` | Default to a small fix-forward, use a cleaner revert when appropriate, and open an issue for delayed fixes. Accepts temporary post-merge failures with explicit ownership. |
+
+### Existing capability and renderer bindings
+
+Recovery implementations remain project-owned. Declare policy on an executable
+`ci-test` job's optional `inputs.recovery` object. Its `constraint` is the full
+constraint ID; retain normal `suite`, `workspace` and `command` inputs. These
+are declarations checked against the selected profile, not proof of execution.
+`ci-pipeline-audit` must also trace required verdicts, label permissions and
+re-run subscriptions to actual provider settings and redacted run evidence.
+
+Policy object fields (all flags below must be `true`):
+
+- Main-green: `fix_label`, `required_verdict`, `fail_on_red`, `rerun_on_green`.
+- Bisect-revert: `max_in_flight`, `freeze_batch`, `rerun_failures`,
+  `bisect_frozen_range`, `propose_reverts`, `auto_merge_on_original_checks`,
+  and nonempty `original_checks` containing the original failed check names.
+- Keep-migrations: `preserve_shipped`, `forward_fix_new_migration`.
+- Fix-forward: `default_response: small-fix-forward`, `revert_when_cleaner`,
+  `issue_when_not_immediate`.
+
+For each worker, bind a `ci-deploy-handoff` job's optional `inputs.recovery`:
+
+```yaml
+worker: bisect
+ships_on_red: true
+test_job: bisect-test
+build_job: bisect-build
+pre_deploy_migration: bisect-migrate
+```
+
+The test job uses `ci-test`, a nonempty command/suite, and
+`inputs.recovery.worker: bisect`. Its `docker-build` job depends directly on that
+test. The migration job uses `ci-test` with `suite: pre-deploy-migration`, an
+idempotent project migration-and-schema-readiness test command, and
+`inputs.recovery` containing the same
+`worker` and `build_job`. The migration depends directly on that build; deploy
+depends directly on the migration. The deploy path must transitively depend on
+its build. These explicit job dependencies are required even across stages.
+The pre-deploy suite applies migrations and verifies schema readiness, retaining
+normal `ci-test` totals, exit status and report outputs. Migration checks inspect
+every declared red-main repair deploy, including
+workers beyond the profile's required list.
+
+Reuse `ci-failure-triage`, `ci-flake-hunt`, `ci-release-coordinate` and the CI
+pipeline incident template. Use `aiwg:dev/ci-flake` for repeated-run evidence and
+`aiwg:cicd-complete/build-time-budget` for recovery build duration; do not turn a
+flake re-run into unconditional success. The existing Gitea/GitHub templates
+preserve `job.inputs` in `CI_INPUTS` and `job.depends_on` as dependencies. Call
+`renderWithConstraints` before projecting them; schema-phase recovery hooks run
+at render and audit time. No bisect implementation, merge bot or deployment
+engine is installed by selecting a profile. Existing delivery authorization and
+secret protections still apply to the repair path.
+
+### Offline audit evidence and assessment inputs
+
+`validators/recovery.mjs` exports `createRecoveryValidators(evidence)`. Pass its
+result as `validators` to `validateConstraints(..., {phase: 'audit-time',
+validators})`. Without explicit evidence the built-in hooks report unavailable
+migration inventories and history. The CLI can check declared controls but
+cannot establish that missing runtime evidence passed.
+
+Supply `shippedMigrations` and `proposedMigrations` as complete arrays of
+`{path, digest}` records from the deployed migration ledger and candidate tree.
+An empty inventory explicitly means none shipped; absent/malformed inventories
+mean unavailable. Deleting or changing any shipped path/digest is a violation;
+new paths are allowed. Record the source revision and evidence window in the
+audit report. A successful render does not verify a migration ledger.
+
+For `ci-assess`, call `assessRecoveryBackpressure(runHistory, alertThreshold)`
+from `validators/recovery-backpressure.mjs` with a normalized export:
+
+```json
+{"window_seconds":604800,"merges":100,"qualification_seconds":[600,1200],"recovery_seconds":[600,1200]}
+```
+
+Use a complete trailing week (or longer declared observation window), count
+merges in that window, qualification durations in seconds and one recovery
+duration in seconds per culprit, including flakes in the observed qualification
+cost. An empty recovery array means an observed week with no culprits; omit it
+if recovery data is unknown. Incomplete or invalid exports report all four
+inputs as unavailable. Report source run IDs, window, counts and completeness;
+never infer zeros from missing logs. The helper does not fetch provider history.
+
+Report `lambda = merges/window_seconds` (merges/second), `T` (mean qualification
+seconds), `p` (culprits/merges), `r` (mean seconds per culprit),
+`load = lambda*p*r`, and `n = lambda*T/(1-load)`. Alert strictly above the selected
+threshold, default `0.3`. At load >= 1, report `saturated`, alert and leave `n`
+unavailable rather than reporting a negative or infinite batch. With no
+recoveries, report measured `p = 0`, `r = 0`. The audit hook emits threshold
+violations with these inputs; assessment reports them even below the threshold.
+
+### Recovery runbook and deadlock rehearsal
+
+Fill the recovery rows in `ci-pipeline-runbook-template` for every selected
+constraint, recording implementation references, owner, stop conditions and
+rehearsal evidence. Profile enforcement grants no execution permission.
+
+Worked example: main is red and its migration job has not applied migration 042.
+The node-repair build carries schema 042 but starts against schema 041, refuses
+work and cannot repair the node needed to recover main. Waiting for the main
+migrator deadlocks. Bind `node-repair-test -> node-repair-build ->
+node-repair-migrate -> node-repair-deploy`; the repair build's own idempotent
+pre-deploy command applies 042 before worker startup. Rehearse with a fake
+schema-041 database: the missing migrator fixture must fail preflight; the bound
+path must migrate before startup and then pass the original failing checks.
+If a revert is needed, retain shipped 042 unchanged and land 043 as a forward
+fix. Record both the shipped ledger and candidate inventory, worker test results,
+migration/build artifact identities and the run that returned main to green.

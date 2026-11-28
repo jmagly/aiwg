@@ -1,0 +1,12 @@
+{
+  "window_seconds": 604800,
+  "merges": 100,
+  "qualification_seconds": [
+    600,
+    1200
+  ],
+  "recovery_seconds": [
+    600,
+    1200
+  ]
+}

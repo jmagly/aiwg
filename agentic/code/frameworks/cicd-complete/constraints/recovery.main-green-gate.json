@@ -1,0 +1,28 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "recovery.main-green-gate"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fix_label": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "fix_label"
+      ]
+    },
+    "rationale": "Stop ordinary merges while main is red and re-run their verdicts when main recovers.",
+    "tradeoff": "Temporarily blocks unrelated work; the reviewed fix label is a privileged exception.",
+    "check": {
+      "phase": "schema",
+      "validator": "recovery.main-green-gate"
+    }
+  }
+}

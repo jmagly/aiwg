@@ -1,0 +1,33 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "recovery.repair-ships-on-red"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repair_workers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "repair_workers"
+      ]
+    },
+    "rationale": "Build and deploy CI repair workers from their own passing test suites even while main is red.",
+    "tradeoff": "A separate repair path needs narrow permissions and independent artifact and test evidence.",
+    "check": {
+      "phase": "schema",
+      "validator": "recovery.repair-ships-on-red"
+    }
+  }
+}

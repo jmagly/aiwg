@@ -7,7 +7,7 @@ metadata:
   annotations:
     blast-radius: "deployment handoff to the named environment; receiver owns runtime changes"
 spec:
-  description: "Pass immutable artifact references, gate evidence and a target environment to the deployment owner. operation is deploy or rollback; rollback requires the previous known-good references. Require the receiver acknowledgement and preserve an auditable handoff; this definition does not execute a deployment."
+  description: "Pass immutable artifact references, gate evidence and a target environment to the deployment owner. operation is deploy or rollback; rollback requires the previous known-good references. Require the receiver acknowledgement and preserve an auditable handoff; this definition does not execute a deployment. Optional recovery contains opt-in policy/job bindings; preserve it in CI_INPUTS and evidence. See $AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md. It grants no execution authority."
   version: "1.0.0"
   inputs:
     - name: artifact_refs
@@ -23,6 +23,9 @@ spec:
       type: string
       required: false
       default: "deploy"
+    - name: recovery
+      type: object
+      required: false
   outputs:
     - name: handoff_ref
       type: string

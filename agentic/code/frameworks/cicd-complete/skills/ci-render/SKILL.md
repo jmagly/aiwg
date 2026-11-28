@@ -110,3 +110,16 @@ and `--shape-bindings` before offering installation. Programmatic consumers pass
 validated preview from the projection callback. Follow the binding contract at
 `$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md#pipeline-shape-4527`.
 Do not claim adapter execution or recovery readiness from the static check.
+
+## Red-main recovery projection (#4528)
+
+The shared preflight includes built-in `recovery.*` hooks for selected profiles.
+Preserve optional `ci-test` and `ci-deploy-handoff` recovery inputs in `CI_INPUTS`
+and all explicit test -> build -> migration -> deploy job dependencies. Resolve
+each project-owned implementation and its required inputs using the existing
+capability binding plan. Do not render a repair deploy behind a main-green guard
+that would prevent its authorized red-main path. Record the provider-specific
+repair trigger/guard in the binding plan and verify it against provider settings;
+retain normal environment approvals, branch restrictions and secret protections.
+Audit evidence is separate from a successful render. See
+`$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`.

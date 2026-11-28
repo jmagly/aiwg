@@ -1,0 +1,20 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "recovery.repair-migrates-with-repair"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "rationale": "Every worker shipping on red runs its own pre-deploy migration tied to that repair build, avoiding dependence on the main migrator.",
+    "tradeoff": "Each repair path owns idempotent migration execution and compatibility checks before deployment.",
+    "check": {
+      "phase": "schema",
+      "validator": "recovery.repair-migrates-with-repair"
+    }
+  }
+}
