@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -41,20 +42,29 @@ const PROVIDERS = [
 ] as const;
 
 function skillDirs(parent: string): string[] {
-  try {
-    return readdirSync(parent)
-      .map(name => join(parent, name))
-      .filter(candidate => statSync(candidate).isDirectory())
-      .filter(candidate => {
-        try {
-          return statSync(join(candidate, 'SKILL.md')).isFile();
-        } catch {
-          return false;
-        }
-      });
-  } catch {
-    return [];
-  }
+  let entries: string[];
+  try { entries = readdirSync(parent); } catch { return []; }
+  return entries.map(name => join(parent, name))
+    .filter(candidate => statSync(candidate).isDirectory())
+    .filter(candidate => {
+      try { if (!statSync(join(candidate, 'SKILL.md')).isFile()) return false; }
+      catch { return false; }
+      const receiptFile = join(candidate, '.aiwg-manifest.json');
+      const receipt = existsSync(receiptFile) ? JSON.parse(readFileSync(receiptFile, 'utf8')) : null;
+      if (receipt?.managed?.['SKILL.md']?.kind === 'pr-steward-guidance') {
+        expect(candidate).toContain('/.claude/skills/steward');
+        expect(readFileSync(join(candidate, '.aiwg-managed'), 'utf8')).toBe('aiwg-pr-steward-guidance-v1\n');
+        const stat = lstatSync(join(candidate, 'SKILL.md'));
+        expect(stat.isFile()).toBe(true);
+        expect(stat.nlink).toBe(1);
+        const body = readFileSync(join(candidate, 'SKILL.md'), 'utf8');
+        expect(body).toContain('Never merge');
+        expect(body).toContain('never force-push');
+        expect(Buffer.byteLength(body)).toBeLessThanOrEqual(16 * 1024);
+        return false; // A bundled watcher input is not an AIWG kernel skill.
+      }
+      return true;
+    });
 }
 
 function canonicalKernelNames(): string[] {

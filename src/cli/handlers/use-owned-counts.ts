@@ -12,6 +12,8 @@ export async function receiptIncludesOwner(file: string, owners: Set<string>, mi
   try {
     const receipt = JSON.parse(await fs.readFile(path.join(path.dirname(file), '.aiwg-manifest.json'), 'utf8'));
     const record = receipt.managed?.[path.basename(file)];
+    // The bundled watcher reads this file; it is not an AIWG skill.
+    if (record?.kind === 'pr-steward-guidance') return false;
     if (record?.owners?.some((owner: string) => owners.has(frameworkRegistryId(owner))) === true) return true;
     // Every framework also projects these shared operator workflows. Keep this
     // exception source- and kind-scoped so unrelated stale SDLC files stay out.

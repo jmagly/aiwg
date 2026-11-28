@@ -1,6 +1,7 @@
-// Generate and retire the single opt-in PR Steward policy file without adopting operator guidance.
+// Generate and retire the single PR Steward policy file without adopting operator guidance.
 import fs from 'node:fs';
 import path from 'node:path';
+import { readPrStewardSources, renderInstalledPrInstructions, markdownSection } from './claude-pr-steward-sources.mjs';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { addManagedMarker, contentHash, readSidecarManifest, updateSidecarManifest } from './base-files.mjs';
 
@@ -44,7 +45,7 @@ function declaredList(workspace, title) {
 }
 const text = value => String(value).replace(/[\r\n]/g, ' ');
 
-export function renderPrStewardGuidance(config, workspace, resolveDelivery) {
+export function renderPrStewardGuidance(config, workspace, resolveDelivery, sources = {}) {
   const declared = config.delivery || {}, delivery = resolveDelivery(declared);
   const lines = ['# PR Steward repository guidance', '',
     'Input for Claude Code PR Steward. Only a user-typed /steward starts it. Never merge.', '',
@@ -54,9 +55,7 @@ export function renderPrStewardGuidance(config, workspace, resolveDelivery) {
       : delivery.mode === 'feature-branch' ? 'Push changes on a feature branch; this policy does not require a PR.'
         : 'Keep changes on the PR branch; use the required pull request flow.', '',
     '## Force pushes (delivery.force_push_policy)',
-    delivery.force_push_policy === 'never' ? 'Policy never: never force-push; resolve conflicts by merging.'
-      : delivery.force_push_policy === 'own-branch-only' ? 'Policy own-branch-only: force-push only your own feature branch, never the default branch.'
-        : 'Policy allowed: force pushes are permitted by repository policy; obey PR Steward limits.', '',
+    `Repository force-push policy: ${delivery.force_push_policy}. PR Steward must never force-push.`, '',
     `CI policy (delivery.require_ci_green): ${delivery.require_ci_green ? 'require green CI before declaring done.' : 'green CI is not a delivery completion requirement.'}`];
   if (declared.committer?.name && declared.committer?.email) {
     lines.push('', '## Commit identity (delivery.committer)',
@@ -84,7 +83,19 @@ export function renderPrStewardGuidance(config, workspace, resolveDelivery) {
     ? 'Gitea: only git-state watching applies. PR checks, review threads and mergeability features are GitHub-oriented; do not use GitHub PR tooling here.'
     : forge === 'github' ? 'GitHub: PR Steward supports GitHub PR checks, review threads and mergeability.'
       : `${forge === 'local' ? 'Local tracker' : 'Forge undeclared'}: do not assume GitHub PR tooling is available; consult repository policy.`,
-  '', '## Attribution (kernel no-attribution rule)', 'No AI attribution in commits or replies.', '');
+  '');
+  if (sources.delivery) {
+    const remotes = config.remotes || {};
+    lines.push('## Delivery authority (installed delivery-policy)',
+      'Read target repository configuration before git or tracker writes; stop on missing or ambiguous authority.',
+      `Merge route: ${text(declared.merge || 'tracker')}; never merge or close issues from this watcher.`,
+      `Closure: ${delivery.auto_close_issues ? 'use closure references only for resolved issues' : 'do not auto-close issues'}; ${delivery.mode === 'pr-required' ? 'closure references belong in the PR body' : 'closure references belong in the commit'}.`);
+    if (remotes.tracker_actor) lines.push(`Tracker actor: ${text(remotes.tracker_actor.login)}; forbidden actors: ${(remotes.tracker_actor.forbid_actors || []).map(text).join(', ') || 'none declared'}. Verify the actor before writes.`);
+    if (remotes.transport) lines.push(`Push transport: ${text(remotes.transport.login || 'undeclared')} via ${text(remotes.transport.helper || remotes.transport.protocol || 'undeclared')}; remote: ${text(remotes.primary || 'origin')}.`);
+  }
+  const ciPolicy = markdownSection(workspace, 'CI policy: verify locally, CI after merge');
+  if (ciPolicy) lines.push('', '## Project CI timing (WORKSPACE.md)', ciPolicy);
+  lines.push('', renderInstalledPrInstructions(sources));
   return lines.join('\n');
 }
 
@@ -99,7 +110,8 @@ export async function deployPrStewardGuidance(targetDir, opts = {}) {
   }
   const { readAiwgConfig, resolveDelivery } = await importImpl(import.meta.url, 'config/aiwg-config.js');
   const config = await readAiwgConfig(root);
-  const enabled = config?.delivery?.pr_steward_guidance === true;
+  const sources = config?.delivery?.pr_steward_guidance === false ? {} : readPrStewardSources(root, opts);
+  const enabled = config?.delivery?.pr_steward_guidance ?? Boolean(sources.delivery);
   const managed = isPrStewardGuidance(dir);
   const previous = readSidecarManifest(dir);
   if (present(file) && (!managed || previous.managed['SKILL.md'].hash !== `sha256:${contentHash(fs.readFileSync(file))}`)) {
@@ -127,7 +139,8 @@ export async function deployPrStewardGuidance(targetDir, opts = {}) {
   const workspaceFile = path.join(root, 'WORKSPACE.md');
   const workspace = regular(workspaceFile) ? fs.readFileSync(workspaceFile, 'utf8') : '';
   const version = opts.deployVersion || opts.version || 'unknown';
-  const content = addManagedMarker(renderPrStewardGuidance(config, workspace, resolveDelivery), version, '.aiwg/aiwg.config#delivery.pr_steward_guidance');
+  const content = addManagedMarker(renderPrStewardGuidance(config || {}, workspace, resolveDelivery, sources), version, opts.deploySource || 'bundled');
+  if (Buffer.byteLength(content) > 16 * 1024) throw new Error('PR Steward guidance exceeds 16 KiB; shorten project declarations before deploying.');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, content); fs.writeFileSync(stamp, STAMP);
   const { deploymentOwner } = await importImpl(import.meta.url, 'providers/deployment-ownership.mjs');

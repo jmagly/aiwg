@@ -6,11 +6,11 @@ These are **Tier-3 reference-grade lookup tables** — large, mostly-static data
 steward consults on demand when answering a specific question. They are not the
 steward's Tier-1 decision loop. The steward definition keeps role, guardrails, context
 discipline, and exact next-hop routes inline; detailed routing tables live here or in
-Tier-2 quickrefs such as `steward-quickref` and `aiwg-utils-quickref`.
+Tier-2 quickrefs such as `aiwg-steward-quickref` and `aiwg-utils-quickref`.
 
 The steward keeps the *ability* to route — it knows what each table covers and where the
 live source of truth is (`aiwg steward capabilities`, `aiwg --help`, the agent-loop
-Step 0 table, `steward-quickref`, `aiwg-utils-quickref`,
+Step 0 table, `aiwg-steward-quickref`, `aiwg-utils-quickref`,
 `agentic/code/providers/capability-matrix.yaml`). It reads this file when it needs the
 full enumerated lookup.
 
@@ -28,7 +28,7 @@ aiwg discover "aiwg-steward routing reference"
 The steward default dispatch is Tier 1. Follow this path for detail:
 
 1. Start from the inline Tier-2 Routing Map in `aiwg-steward.md`.
-2. For quick anchors, load `steward-quickref` or `aiwg-utils-quickref` with
+2. For quick anchors, load `aiwg-steward-quickref` or `aiwg-utils-quickref` with
    `aiwg show skill <name> --body`.
 3. For enumerated tables, load this reference with
    `aiwg discover "aiwg-steward routing reference"` and then `aiwg show`.

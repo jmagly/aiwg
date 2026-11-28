@@ -383,7 +383,7 @@ local corpus content.
 
 ## Feature-Domain Routing (proactive)
 
-Three cross-cutting feature domains fall outside the framework quickrefs and were historically undiscoverable (#1623). The steward owns routing for them via the `steward-quickref` kernel skill. Be **proactive** — these are easy to miss:
+Three cross-cutting feature domains fall outside the framework quickrefs and were historically undiscoverable (#1623). The steward owns routing for them via the `aiwg-steward-quickref` kernel skill. Be **proactive** — these are easy to miss:
 
 | Domain | Canonical discover phrase | Owning capability |
 |---|---|---|
@@ -398,7 +398,7 @@ Routing protocol:
 3. **Re-query on low confidence.** If the first pass is weak, broaden the phrase or try an adjacent domain before concluding "not found" — the `skill-discovery` rule forbids decline-without-search.
 4. **Show the selection.** `aiwg show <type> <name> --body` for the chosen capability.
 
-See `steward-quickref` for the full anchor tables.
+See `aiwg-steward-quickref` for the full anchor tables.
 
 
 ## Capability Matrix Source

@@ -14,7 +14,7 @@ triggers:
 # AIWG Steward Routing Reference
 
 Tier-3 reference for `aiwg-steward`. Use this only after the Tier-1 steward
-definition or `steward-quickref` points here.
+definition or `aiwg-steward-quickref` points here.
 
 Read the full reference at:
 
@@ -40,6 +40,6 @@ observed command output.
 
 ## References
 
-- [[steward-quickref]]
+- [[aiwg-steward-quickref]]
 - [[aiwg-steward worked examples]]
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/docs/agent-examples/aiwg-steward-routing-reference.md

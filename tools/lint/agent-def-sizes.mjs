@@ -281,7 +281,7 @@ export function formatAgentDefSizeReport(result) {
       lines.push(`  - ${item.path} (${formatKb(item.size)})`);
     }
     lines.push('');
-    lines.push('Keep aiwg-steward as a Tier-1 routing core and move detailed tables to steward-quickref or the routing reference catalog.');
+    lines.push('Keep aiwg-steward as a Tier-1 routing core and move detailed tables to aiwg-steward-quickref or the routing reference catalog.');
   }
   if (result.packagedCodex) {
     const packaged = result.packagedCodex;

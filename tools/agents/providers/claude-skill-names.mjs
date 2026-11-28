@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
-import { contentHash, readSidecarManifest, writeSidecarManifest } from './base-files.mjs';
+import { migrateSkillName } from './base-skill-migration.mjs';
 import { parseFrontmatter } from './base-frontmatter.mjs';
 import { skillMatchesProvider } from './base-models-platforms.mjs';
 import { isPrStewardGuidance } from './claude-pr-steward.mjs';
@@ -33,7 +33,11 @@ export function resolveClaudeSkillName(dir) {
   const slug = path.basename(dir);
   if (!skillMatchesProvider(content, 'claude')) return slug;
   const data = metadata(content);
-  if (!CLAUDE_BUILTINS.has(slug.toLowerCase()) && !CLAUDE_BUILTINS.has(String(data.name).toLowerCase())) return slug;
+  if (!CLAUDE_BUILTINS.has(slug.toLowerCase()) && !CLAUDE_BUILTINS.has(String(data.name).toLowerCase())) {
+    const mapped = SKILL_DEPLOY_NAMES.get(slug.toLowerCase()) || slug;
+    assertAvailable(mapped, dir);
+    return mapped;
+  }
   const alias = [data.name, ...(Array.isArray(data.aliases) ? data.aliases : [])].find(name =>
     typeof name === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(name) && !CLAUDE_BUILTINS.has(name));
   if (alias) return alias;
@@ -64,89 +68,7 @@ export function prepareClaudeSkills(dirs, standard, kernel, opts, transform) {
 }
 
 export function migrateClaudeSteward(skills, opts = {}) {
-  const old = path.join(skills, 'steward');
-  if (!isManagedFolder(old)) return false;
-  const next = path.join(skills, STEWARD);
-  if (fs.existsSync(next) && (!fs.lstatSync(next).isDirectory() || !fs.existsSync(path.join(next, '.aiwg-managed')))) {
-    throw new Error(`Unmanaged ${next}: cannot migrate steward; move the replacement aside and refresh again.`);
-  }
-  const backup = path.join(next, '.aiwg-backup-steward');
-  if (fs.existsSync(backup)) throw new Error(`${backup} already exists; preserve it elsewhere before migrating another steward copy.`);
-  if (opts.dryRun) {
-    console.log(`[dry-run] Would migrate ${old} to ${next} (original retained in .aiwg-backup-steward)`);
-    return true;
-  }
-  opts.replacedSkillCopies ||= new Set();
-  // Copy only absent entries; conflicting bytes remain intact in the full backup.
-  const merge = (from, to) => {
-    if (!fs.existsSync(to)) { fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true }); return; }
-    if (fs.lstatSync(from).isDirectory() && fs.lstatSync(to).isDirectory()) {
-      for (const entry of fs.readdirSync(from)) merge(path.join(from, entry), path.join(to, entry));
-    }
-  };
-  merge(old, next);
-  const receipt = readSidecarManifest(next);
-  let receiptChanged = false;
-  const skill = path.join(next, 'SKILL.md');
-  if (fs.existsSync(skill)) {
-    const previous = fs.readFileSync(skill, 'utf8');
-    const updated = previous.replace(/^(---\r?\n[\s\S]*?\n?)name:[^\r\n]*/u, `$1name: ${STEWARD}`);
-    if (updated !== previous) {
-      fs.writeFileSync(skill, updated);
-      // Preserve the edited/unmodified distinction used by the regular copier.
-      if (receipt?.managed?.['SKILL.md']?.hash === `sha256:${contentHash(previous)}`) {
-        receipt.managed['SKILL.md'].hash = `sha256:${contentHash(updated)}`;
-        receiptChanged = true;
-      }
-    }
-  }
-  // Migrated resources are preserved local data, not files the new source may prune.
-  for (const relative of Object.keys(receipt?.managed || {})) {
-    if (relative === 'SKILL.md') continue;
-    const from = path.resolve(old, relative), to = path.resolve(next, relative);
-    if (!from.startsWith(`${path.resolve(old)}${path.sep}`) || !to.startsWith(`${path.resolve(next)}${path.sep}`)) continue;
-    if (fs.existsSync(from) && fs.existsSync(to) && fs.lstatSync(from).isFile() && fs.lstatSync(to).isFile()
-      && fs.readFileSync(from).equals(fs.readFileSync(to))) {
-      delete receipt.managed[relative];
-      receiptChanged = true;
-    }
-  }
-  if (receiptChanged) writeSidecarManifest(next, receipt, false);
-  const preserveMoved = file => {
-    opts.replacedSkillCopies?.add(path.resolve(file));
-    opts.replacedSkillCopies?.add(path.resolve(opts.logicalOutputPath?.(file) || file));
-  };
-  const replaced = dir => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const file = path.join(dir, entry.name);
-      if (entry.isDirectory()) replaced(file);
-      else {
-        preserveMoved(file);
-        const relative = path.relative(old, file);
-        if (!['SKILL.md', '.aiwg-manifest.json', '.aiwg-managed'].includes(relative)) preserveMoved(path.join(next, relative));
-      }
-    }
-  };
-  replaced(old);
-  fs.renameSync(old, backup);
-  // Backups sit beneath a native skill: do not leave another loadable SKILL.md.
-  const hideSkills = dir => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const file = path.join(dir, entry.name);
-      if (entry.isDirectory()) hideSkills(file);
-      else if (entry.name === 'SKILL.md') {
-        let archived = `${file}.original`;
-        while (fs.existsSync(archived)) archived += '.original';
-        fs.renameSync(file, archived);
-        preserveMoved(archived);
-      } else {
-        preserveMoved(file);
-      }
-    }
-  };
-  hideSkills(backup);
-  if (!opts.quiet) console.log(`Migrated Claude skill steward -> ${STEWARD}; original retained in ${backup}`);
-  return true;
+  return migrateSkillName(skills, 'steward', STEWARD, opts);
 }
 
 function isManagedFolder(dir) {

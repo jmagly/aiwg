@@ -15,7 +15,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 export { parseFrontmatter, providerNeedsCommands, providerUsesSkillsNatively } from './skill-command-frontmatter.js';
-import { recordManagedCommands } from './command-ownership.js';
+import { recordManagedCommands, retireManagedSkillCommand } from './command-ownership.js';
 import { parseFrontmatter, providerNeedsCommands, type SkillFrontmatter } from './skill-command-frontmatter.js';
 
 /**
@@ -211,6 +211,8 @@ export async function translateSkillsToCommands(
     return result;
   }
 
+  if (options.provider === 'claude') await retireManagedSkillCommand(options.targetDir, 'steward.md', options.dryRun);
+
   // Read skill directories
   let entries: string[];
   try {
@@ -223,14 +225,18 @@ export async function translateSkillsToCommands(
 
   // Process each skill
   for (const skillName of entries) {
+    if (options.provider === 'claude' && skillName === 'steward') continue;
     // Apply name filter when provided (PUW-015 / #1116 — Claude flow filter).
     if (options.nameFilter && !options.nameFilter(skillName)) {
       continue;
     }
-    result.totalProcessed++;
     const skillMdPath = path.join(skillsDir, skillName, 'SKILL.md');
 
     try {
+      const receipt = await fs.readFile(path.join(skillsDir, skillName, '.aiwg-manifest.json'), 'utf8')
+        .then(text => JSON.parse(text)).catch(() => null);
+      if (receipt?.managed?.['SKILL.md']?.kind === 'pr-steward-guidance') continue;
+      result.totalProcessed++;
       const content = await fs.readFile(skillMdPath, 'utf-8');
       const { frontmatter, body } = parseFrontmatter(content);
 

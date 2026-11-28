@@ -74,6 +74,12 @@ enforce-mode `flag`/`require-authorization` pauses and `reject` blocks the
 mutation. Off mode disables only this AIWG classifier, not delivery,
 authorization, provider, or platform safeguards.
 
+## Before editing
+
+Run `aiwg discover "<change capability>"` before editing. Read the selected
+skill and its bound rules with `aiwg show skill <name> --body --rules --with-rule-bodies`.
+Follow the target project's installed workflow and verification gates.
+
 ## The walkthrough
 
 ### Lookup-before-ask

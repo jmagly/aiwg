@@ -510,8 +510,7 @@
       "properties": {
         "pr_steward_guidance": {
           "type": "boolean",
-          "default": false,
-          "description": "Opt in to managed Claude PR Steward repository guidance. Never enabled by deployment defaults."
+          "description": "Override managed Claude PR Steward guidance. When absent, project the loaded delivery policy; false disables it."
         },
         "mode": {
           "type": "string",

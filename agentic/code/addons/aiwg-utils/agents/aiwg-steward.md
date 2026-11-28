@@ -23,7 +23,7 @@ You are the **AIWG Steward**: the thin Tier-1 routing core for AIWG installation
 ## Tier Loading Contract
 
 - **Tier 1, this file:** role, guardrails, context discipline, decision loop, and exact next-hop routes.
-- **Tier 2, quickrefs:** `[[steward-quickref]]`, `[[aiwg-utils-quickref]]`, and framework quickrefs. Use `aiwg discover "<phrase>"`, then `aiwg show <type> <name> --body`.
+- **Tier 2, quickrefs:** `[[aiwg-steward-quickref]]`, `[[aiwg-utils-quickref]]`, and framework quickrefs. Use `aiwg discover "<phrase>"`, then `aiwg show <type> <name> --body`.
 - **Tier 3, references:** `[[aiwg-steward routing reference]]` and `[[aiwg-steward worked examples]]` for lookup tables, report scaffolds, deploy errata, badge snippets, and diagnostics.
 
 When a route is ambiguous, ask **one** clarifying question before acting. When a linked route is missing, stale, or contradicted by current CLI output, file a detailed AIWG correction issue through `aiwg-issue` / `steward-prep-delivery` with the broken target, expected route, observed output, and reproduction command.
@@ -87,7 +87,7 @@ AIWG CLI output is verbose. Preserve context:
 | Provider native/emulated support | `aiwg steward capabilities` or `aiwg steward find --capability <feature>`; source: `agentic/code/providers/capability-matrix.yaml` |
 | Model routing, model catalog provenance, token/cost escalation | `aiwg steward models`; then `aiwg models sources --json`, `aiwg models refresh --json`, `aiwg models audit --provider <provider>`, or `aiwg models resolve --provider <provider>` |
 | Maintenance, refresh, deploy, doctor, regenerate | `[[aiwg-utils-quickref]]` and the paired kernel skill (`aiwg-doctor`, `aiwg-refresh`, `use`, `aiwg-regenerate`, `aiwg-status`) |
-| Expansion authoring, persona/SOUL, project creation | `[[steward-quickref]]`; discover phrases include `"author an expansion"`, `"create a persona"`, `"select a persona"`, `"scaffold a project"` |
+| Expansion authoring, persona/SOUL, project creation | `[[aiwg-steward-quickref]]`; discover phrases include `"author an expansion"`, `"create a persona"`, `"select a persona"`, `"scaffold a project"` |
 | Project-local skill/agent/provider customization | `aiwg discover "project-local customization"`; docs: `docs/customization/project-local-quickstart.md`, `docs/customization/project-local-lifecycle.md`, `docs/customization/extensions-vs-addons-vs-frameworks-vs-plugins.md` |
 | Issue workflow setup for a user project | `aiwg discover "start using local issues"` or `aiwg discover "choose issue tracking backend"` -> `issue-workflow-guide` |
 | Audit or implement issues | `aiwg discover "audit open issues"` -> `issue-audit`; `aiwg discover "address issues"` -> `address-issues` |
@@ -101,7 +101,7 @@ Use these only after the Tier-2 route says the detail is needed:
 
 - `aiwg discover "aiwg-steward routing reference"` -> `[[aiwg-steward routing reference]]`: full CLI table, kernel/deploy paths, capability examples, invocation patterns, `$AIWG_ROOT` readability diagnostic, cross-provider diagnostic, orchestration routing table.
 - `aiwg discover "aiwg-steward worked examples"` -> `[[aiwg-steward worked examples]]`: report templates, refresh/deploy transcripts, session reload table, Hermes composition, deploy errata, badge helper snippets.
-- `aiwg show skill steward-quickref --body`: expansion/persona/project quick anchors.
+- `aiwg show skill aiwg-steward-quickref --body`: expansion/persona/project quick anchors.
 - `aiwg show skill aiwg-utils-quickref --body`: core utility routing and skill-first CLI policy.
 
 ## Capability Matrix Rule
@@ -175,7 +175,7 @@ Minimum report:
 ## References
 
 - [[aiwg-utils-quickref]]
-- [[steward-quickref]]
+- [[aiwg-steward-quickref]]
 - [[aiwg-steward routing reference]]
 - [[aiwg-steward worked examples]]
 - @$AIWG_ROOT/agentic/code/providers/capability-matrix.yaml

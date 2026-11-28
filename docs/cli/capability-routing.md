@@ -21,7 +21,7 @@ AIWG ships **480+ skills** across its frameworks. Agentic platforms (Claude Code
 
 Starting in 2026.5.0, AIWG splits its skill surface into two tiers, with discovery + on-demand fetch closing the loop:
 
-- **Kernel skills** — always-loaded into the platform's flat skill listing. 27 kernel skills total: 10 quickrefs (one per installed framework/addon family + utils, including `cicd-quickref`), the `aiwg-language-map` for addons + extensions, the `steward-quickref` feature-domain routing anchor (expansion/persona/project, #1623), and 15 operational skills, including dataset intelligence and the plan-first context firewall.
+- **Kernel skills** — always-loaded into the platform's flat skill listing. 27 kernel skills total: 10 quickrefs (one per installed framework/addon family + utils, including `cicd-quickref`), the `aiwg-language-map` for addons + extensions, the `aiwg-steward-quickref` feature-domain routing anchor (expansion/persona/project, #1623), and 15 operational skills, including dataset intelligence and the plan-first context firewall.
 - **Standard skills** — the other ~460 skills. Stay at `$AIWG_ROOT` and are **not copied per-project** by default (#1217). Reachable via `aiwg discover` (find) and `aiwg show` (fetch).
 - **Project quickref** — an optional, generated kernel skill synthesized from
   discovered project-local bundles. Operators can curate managed discovery with
@@ -120,7 +120,7 @@ flowchart TB
   subgraph KERNEL["Kernel tier — 25 skills, always loaded"]
     direction LR
     K1[9 framework quickrefs<br/>sdlc / research / forensics /<br/>marketing / media-curator /<br/>security-eng / knowledge-base /<br/>ops / aiwg-utils-quickref]
-    K2[2 routing maps<br/>aiwg-language-map / steward-quickref]
+    K2[2 routing maps<br/>aiwg-language-map / aiwg-steward-quickref]
     K3[14 self-maintenance ops<br/>steward / doctor / refresh / status / help / use /<br/>regenerate router + 3 branches / issue / PR / mission / context firewall]
   end
 
@@ -345,7 +345,7 @@ aiwg-status          aiwg-utils-quickref  sdlc-quickref
 steward              use
 ```
 
-For `aiwg use all` (every framework), you'll see all 9 quickrefs + `aiwg-language-map` + 10 ops + steward-quickref = 21 skills.
+For `aiwg use all` (every framework), you'll see all 9 quickrefs + `aiwg-language-map` + 10 ops + aiwg-steward-quickref = 21 skills.
 
 ### 2. Confirm no per-project standard mirror by default
 

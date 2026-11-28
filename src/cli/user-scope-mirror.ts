@@ -80,6 +80,7 @@ export async function mirrorArtifactDir(src: string, dst: string, ownedThisCall:
   if (path.resolve(src) === path.resolve(dst)) {
     const entries: string[] = [];
     for (const entry of dirents) {
+      if (entry.isDirectory() && await isProjectOnlyGuidance(path.join(src, entry.name))) continue;
       if ((entry.isDirectory() || entry.isFile()) && await isAiwgManagedEntry(path.join(dst, entry.name), entry.isDirectory())) {
         entries.push(entry.name);
       }
@@ -97,6 +98,7 @@ export async function mirrorArtifactDir(src: string, dst: string, ownedThisCall:
   for (const entry of dirents) {
     if (entry.name === SIDECAR) continue;
     const s = path.join(src, entry.name);
+    if (entry.isDirectory() && await isProjectOnlyGuidance(s)) continue;
     const d = path.join(dst, entry.name);
     try {
       // User-scope directories are shared with operator-created artifacts.
@@ -134,6 +136,13 @@ export async function mirrorArtifactDir(src: string, dst: string, ownedThisCall:
   // handles flat files, and never adopts an unrecorded legacy/operator file.
   recordDeploymentOutputs(before, [dst], { onlyDeclared: true });
   return { count, targetDir: dst, entries };
+}
+
+// PR watcher instructions belong to the repository, including when already deployed.
+async function isProjectOnlyGuidance(directory: string): Promise<boolean> {
+  const fs = await import('node:fs/promises');
+  const data = receipt(await fs.readFile(path.join(directory, SIDECAR)).catch(() => undefined));
+  return data.managed?.['SKILL.md']?.kind === 'pr-steward-guidance';
 }
 
 async function isAiwgManagedEntry(target: string, directory: boolean): Promise<boolean> {

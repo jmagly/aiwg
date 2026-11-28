@@ -133,7 +133,7 @@ describe('routing documentation regressions', () => {
       expect(doc).not.toContain('docs/project-local/overview.md');
     }
     expect(persona).toContain('aiwg discover "project-local customization"');
-    expect(persona).toContain('[[steward-quickref]]');
+    expect(persona).toContain('[[aiwg-steward-quickref]]');
     expect(persona).toContain('[[aiwg-steward routing reference]]');
     const quickref = read('agentic/code/addons/aiwg-utils/skills/aiwg-utils-quickref/SKILL.md');
     expect(quickref).toContain('aiwg discover "project-local customization"');
@@ -149,7 +149,7 @@ describe('routing documentation regressions', () => {
       const doc = read(docPath);
       expect(Buffer.byteLength(doc, 'utf8')).toBeLessThanOrEqual(12 * 1024);
       expect(doc).toContain('Tier Loading Contract');
-      expect(doc).toContain('[[steward-quickref]]');
+      expect(doc).toContain('[[aiwg-steward-quickref]]');
       expect(doc).toContain('[[aiwg-steward routing reference]]');
       expect(doc).toContain('ask **one** clarifying question');
       expect(doc).toContain('file a detailed AIWG correction issue');

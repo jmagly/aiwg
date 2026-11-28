@@ -232,6 +232,14 @@ async function prepareWithInputs(original, provider, deploy) {
     for (const dir of new Set([`.${provider.name}`, ...(provider.name === 'devin' ? ['.windsurf'] : []), '.agents', '.aiwg/skills', ...relativeRoots])) mount(path.join(target, dir), path.join(stage, dir));
     fs.mkdirSync(path.join(stage, '.aiwg'), { recursive: true });
     if (fs.existsSync(projectSnapshot)) materializeInput(projectSnapshot, path.join(stage, '.aiwg', 'aiwg.config'));
+    // Freeze Claude's declared CI gates as read-only inputs, outside promoted outputs.
+    if (provider.name === 'claude') for (const dir of ['.gitea/workflows', '.github/workflows']) for (const name of ['ci.yml', 'ci.yaml']) {
+      const from = path.join(target, dir, name), to = path.join(stage, dir, name);
+      const input = snapshotPreimages([from])[0];
+      preimages.push(input);
+      if (fs.existsSync(from)) materializeInput(from, to);
+      if (JSON.stringify(capturePreimage(to)) !== JSON.stringify(materializedPreimage(input.state))) throw new Error(`Deployment input changed while preparing snapshot: ${from}`);
+    }
     const rootNames = ['opencode.json', ...GENERATED_CONTEXT_NAMES, ...OPERATOR_CONTEXT_NAMES, '.aiwg/frameworks/registry.json'];
     if (provider.name === 'openclaw' && original.contextFiles !== false) rootNames.push('SOUL.md');
     if (provider.deploymentFiles) rootNames.push(...provider.deploymentFiles(target));
@@ -348,7 +356,7 @@ async function prepareWithInputs(original, provider, deploy) {
     }
     delivery.bindings = remappedBindings;
     preimages.push(...snapshotPreimages([...delivery.rules.map(rule => rule.file), ...delivery.targets.map(entry => entry.source), path.join(target, '.aiwg', 'aiwg.config')]));
-    const opts = { ...original, writeReceipt: writeContextFileSync, writtenFiles: [], target: stage, dryRun: false, ruleDelivery: delivery, logicalOutputPath: file => logicalProviderOutputPath(file, stage, target, mappings),
+    const opts = { ...original, writeReceipt: writeContextFileSync, writtenFiles: [], replacedSkillCopies: original.replacedSkillCopies || new Set(), target: stage, dryRun: false, ruleDelivery: delivery, logicalOutputPath: file => logicalProviderOutputPath(file, stage, target, mappings),
       flueDatabaseFile: provider.name === 'flue' ? provider.deploymentFiles(target)[0] : undefined, kernelSkillsPath: kernel, deploymentHome: home, activeWorkspace, hermesLegacySkills, legacyCodexSkills, staging: true };
     const ownershipRoots = [stage, ...mappings.map(mapping => mapping.to)];
     const ownershipBefore = captureDeploymentOutputs(ownershipRoots);

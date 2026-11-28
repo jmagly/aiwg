@@ -45,4 +45,4 @@ Graduate a proven project-local bundle without losing its source provenance.
 
 - @$AIWG_ROOT/src/cli/handlers/subcommands.ts — `promote` command handler
 - @$AIWG_ROOT/src/extensions/project-local-promote.ts — promotion implementation
-- @$AIWG_ROOT/agentic/code/addons/aiwg-utils/skills/steward-quickref/SKILL.md
+- @$AIWG_ROOT/agentic/code/addons/aiwg-utils/skills/aiwg-steward-quickref/SKILL.md

@@ -136,9 +136,55 @@ describe('Claude reserved skill names (#4380)', () => {
     expect(notice).toHaveBeenCalledWith(expect.stringMatching(/Claude Code's built-in \/steward \(PR Steward\) reads .*SKILL\.md; unmanaged guidance left untouched/));
   });
 
-  it('resolves a safe alias instead of deploying a reserved folder', () => {
-    const dir = path.join(root, 'source/skills/babysit');
-    write(path.join(dir, 'SKILL.md'), '---\nname: babysit\naliases: [steward, aiwg-safe]\nkernel: true\n---\nTest\n');
+  it.each([false, true])('migrates quickref names with discovery alias and preserves operator edits (edited=%s)', edited => {
+    const quickref = path.resolve('agentic/code/addons/aiwg-utils/skills/aiwg-steward-quickref');
+    const old = legacy(target, true, 'steward-quickref');
+    const file = path.join(old, 'SKILL.md');
+    recordManagedCopy(file);
+    if (edited) fs.appendFileSync(file, 'Operator quickref edits\n');
+    const original = fs.readFileSync(file);
+    const options = opts();
+    deploySkills([quickref], target, options);
+    deploySkills([quickref], target, options);
+    const next = path.join(target, '.claude/skills/aiwg-steward-quickref');
+    expect(fs.existsSync(old)).toBe(false);
+    expect(fs.readFileSync(path.join(next, 'SKILL.md'), 'utf8')).toMatch(/^name: aiwg-steward-quickref$/m);
+    expect(fs.readFileSync(path.join(next, 'SKILL.md'), 'utf8').includes('Operator quickref edits')).toBe(edited);
+    expect(fs.readFileSync(path.join(next, '.aiwg-backup-steward-quickref/SKILL.md.original'))).toEqual(original);
+    const content = fs.readFileSync(path.join(quickref, 'SKILL.md'), 'utf8');
+    expect(extractTriggers(content, yaml.load(content.split('---')[1]) as never)).toContain('steward-quickref');
+  });
+
+  it.each(['aiwg-steward-quickref', 'steward-quickref'])('keeps migration backups outside ownership through full %s deployment and refresh', async slug => {
+    const addon = path.join(root, 'agentic/code/addons/fixture');
+    write(path.join(addon, 'skills', slug, 'SKILL.md'), `---\nnamespace: aiwg\nname: ${slug}\nkernel: true\n---\nFixture quickref\n`);
+    fs.mkdirSync(path.join(root, 'agentic/code/frameworks'), { recursive: true });
+    vi.stubEnv('AIWG_ROOT', root);
+    const old = legacy(target, true, 'steward-quickref');
+    recordManagedCopy(path.join(old, 'SKILL.md'));
+    fs.appendFileSync(path.join(old, 'SKILL.md'), 'Operator quickref addition\n');
+    const original = fs.readFileSync(path.join(old, 'SKILL.md'));
+    const { deploy } = await import('../../../tools/agents/providers/claude.mjs');
+    const refresh = () => deploy({ target, srcRoot: root, mode: 'all', deploySkills: true, copyMode: true,
+      contextFiles: false, attribution: false, hooks: false, quiet: true });
+    await refresh(); await refresh();
+    expect(fs.existsSync(old)).toBe(false);
+    const next = path.join(target, '.claude/skills/aiwg-steward-quickref');
+    expect(fs.readFileSync(path.join(next, '.aiwg-backup-steward-quickref/SKILL.md.original'))).toEqual(original);
+    const receipt = JSON.parse(fs.readFileSync(path.join(next, '.aiwg-manifest.json'), 'utf8'));
+    expect(Object.keys(receipt.managed).some(name => name.includes('.aiwg-backup-'))).toBe(false);
+  });
+
+  it('rejects steward as an AIWG skill without a safe alias, even alongside managed guidance', () => {
+    const dir = path.join(root, 'skills/steward');
+    write(path.join(dir, 'SKILL.md'), '---\nname: steward\nkernel: true\n---\nFixture\n');
+    expect(() => deploySkills([dir], target, opts())).toThrow(/built-in \/steward/);
+    expect(fs.existsSync(path.join(target, '.claude/skills/steward'))).toBe(false);
+  });
+
+  it.each(['babysit', 'schedule', 'run'])('resolves an explicit safe alias before a default mapping for %s', name => {
+    const dir = path.join(root, 'source/skills', name);
+    write(path.join(dir, 'SKILL.md'), `---\nname: ${name}\naliases: [steward, aiwg-safe]\nkernel: true\n---\nTest\n`);
     deploySkills([dir], target, opts());
     for (const name of CLAUDE_RESERVED_FOLDERS) expect(fs.existsSync(path.join(target, '.claude/skills', name))).toBe(false);
     expect(fs.readFileSync(path.join(target, '.claude/skills/aiwg-safe/SKILL.md'), 'utf8')).toMatch(/^name: aiwg-safe$/m);
