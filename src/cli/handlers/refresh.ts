@@ -238,7 +238,12 @@ export interface ProviderStaleTree {
 export async function detectStaleProviderTrees(options: {
   projectRoot: string;
   frameworkRoot: string;
-  /** Provider refreshed in this invocation; its own tree is never reported. */
+  /**
+   * Provider refreshed in this invocation. Its tree is still scanned: an
+   * index-only refresh rewrites rules but keeps retained agent and command
+   * copies, so they can stay stale after the refresh (#4538). Copies this run
+   * rewrote carry the current marker and are not reported.
+   */
   provider?: string;
   currentVersion?: string;
 }): Promise<ProviderStaleTree[]> {
@@ -247,7 +252,6 @@ export async function detectStaleProviderTrees(options: {
 
   const trees: ProviderStaleTree[] = [];
   for (const provider of Object.keys(PROVIDER_AGENT_DIRS)) {
-    if (provider === options.provider) continue;
     const candidates = (await collectManagedProviderArtifacts(options.projectRoot, provider, PRUNABLE_ARTIFACT_KINDS))
       .filter((hit) => isOlderManagedVersion(hit.version, currentVersion));
     const hits = (await Promise.all(candidates.map(async hit =>
@@ -266,6 +270,25 @@ export async function detectStaleProviderTrees(options: {
 
   trees.sort((a, b) => a.provider.localeCompare(b.provider));
   return trees;
+}
+
+/**
+ * Remediation for a stale provider tree (#4538).
+ *
+ * `aiwg refresh` redeploys rules, but under index-only deploys (#4279) it
+ * keeps retained agent and command copies without rewriting them, so it is
+ * only the fix when the tree holds rules alone. Never point an operator at a
+ * command that leaves the finding in place.
+ */
+export function staleProviderTreeRemediation(tree: Pick<ProviderStaleTree, 'provider' | 'counts'>, scope: 'project' | 'user' = 'project'): string {
+  const global = scope === 'user' ? ' --global' : '';
+  if (tree.counts.agents + tree.counts.commands === 0) {
+    return `Refresh it with 'aiwg refresh --provider ${tree.provider}${global}'.`;
+  }
+  const rules = tree.counts.rules > 0 ? `Refresh its rules with 'aiwg refresh --provider ${tree.provider}${global}'. ` : '';
+  return `${rules}Index-only refresh keeps retained agent and command copies without rewriting them. ` +
+    `Rewrite them with 'aiwg use all --copy-all --provider ${tree.provider}' (this also copies the full standard surface), ` +
+    `or review removal with 'aiwg remove all --provider ${tree.provider} --dry-run' before re-indexing.`;
 }
 
 /**
@@ -711,6 +734,7 @@ export const refreshHandler: CommandHandler = {
     }
     let staleAgentRemovals: ProviderStaleAgentRemoval[] = [];
     let staleManagedDeployments: StaleManagedDeployment[] = [];
+    let staleTreeCount = 0;
     let trackedSkipped: ProviderStaleAgentRemoval[] = [];
     // A dry run still reports what a real run would remove. Skipping the pass
     // entirely meant `refresh --dry-run` printed "Checking for stale deployments..."
@@ -785,19 +809,20 @@ export const refreshHandler: CommandHandler = {
             frameworkRoot,
             provider: detectedProvider,
           });
+          staleTreeCount = staleTrees.length;
           for (const tree of staleTrees) {
             const breakdown = (['agents', 'commands', 'rules'] as const)
               .filter((kind) => tree.counts[kind] > 0)
               .map((kind) => `${tree.counts[kind]} ${kind}`)
               .join(', ');
-            ui.warn(
-              `Stale ${tree.provider} deployment: ${tree.total} AIWG-managed file(s) from v${tree.version} ` +
-              `(${breakdown}) — this run refreshed ${detectedProvider ?? 'the active provider'} only`,
-            );
-            ui.dim(
-              `    Refresh it with 'aiwg refresh --provider ${tree.provider}', ` +
-              `or remove it with 'aiwg refresh --prune-other-providers'`,
-            );
+            const own = tree.provider === detectedProvider;
+            ui.warn(own
+              ? `Retained ${tree.provider} copies: ${tree.total} AIWG-managed file(s) from v${tree.version} ` +
+                `(${breakdown}) were not rewritten by this refresh`
+              : `Stale ${tree.provider} deployment: ${tree.total} AIWG-managed file(s) from v${tree.version} ` +
+                `(${breakdown}) — this run refreshed ${detectedProvider ?? 'the active provider'} only`);
+            ui.dim(`    ${staleProviderTreeRemediation(tree)}`);
+            if (!own) ui.dim(`    Or remove it with 'aiwg refresh --prune-other-providers'.`);
           }
         } catch {
           if (!quiet) ui.dim('  Stale provider tree check skipped (non-critical)');
@@ -842,8 +867,11 @@ export const refreshHandler: CommandHandler = {
                 ? `Deployments current, but ${removed} stale artifact(s) would be removed — review the list above`
                 : `Deployments current, but ${removed} stale artifact(s) were removed this run — review the list above`);
             }
-          } else if (staleManagedDeployments.length === 0) {
+          } else if (staleManagedDeployments.length === 0 && staleTreeCount === 0) {
             if (!quiet) ui.success('All deployments up to date');
+          } else if (staleManagedDeployments.length === 0) {
+            // #4538: never call a run "up to date" right after a stale-tree warning.
+            if (!quiet) ui.warn(`Deployments refreshed, but ${staleTreeCount} provider tree(s) still hold stale copies — see above`);
           }
         } else {
           if (!quiet) ui.dim('  No aiwg.config — skipping stale check');

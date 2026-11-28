@@ -38,10 +38,13 @@ export async function deploymentStaleness(options: Pick<VerifyProviderDeployment
       advisory(`deployment-stale-managed:${item.file}:${item.name}`, `Stale deployment: ${item.reason} ${item.name} — ${item.file}`);
     }
     // Import lazily: refresh also owns the use handler, which consumes verification.
-    const { detectStaleProviderTrees } = await import('../handlers/refresh.js');
+    const { detectStaleProviderTrees, staleProviderTreeRemediation } = await import('../handlers/refresh.js');
     for (const tree of await detectStaleProviderTrees({ projectRoot, frameworkRoot, currentVersion: version })) {
       if (tree.provider !== provider) continue;
-      advisory('deployment-stale-tree', `Stale ${provider} deployment: ${tree.total} AIWG-managed file(s) from v${tree.version}.`);
+      // #4538: refresh alone does not rewrite retained agent/command copies; name a command that does.
+      findings.push({ id: 'deployment-stale-tree', provider, severity: 'advisory',
+        message: `Stale ${provider} deployment: ${tree.total} AIWG-managed file(s) from v${tree.version}.`,
+        remediation: `${staleProviderTreeRemediation(tree, options.scope)} Review operator edits before replacing files.` });
     }
   } catch (error) {
     advisory('deployment-staleness-unreadable', `Deployment freshness could not be checked: ${String(error)}`);
