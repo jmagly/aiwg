@@ -25,14 +25,25 @@ then use `ux/<slug>/` beneath its `artifact_root`. Keep product code in the
 owning repository. Worker builders resolve their launch with `aiwg models resolve`.
 Hosts without worker spawning return a routing plan for the parent.
 
-Wave 1 (#4531) ships process and entry points. Capability contracts/defaults
-(#4532), stage templates and completeness index (#4533), browser-control live
+Wave 1 (#4531) ships process and entry points; #4532 adds capability contracts
+and defaults. Stage templates and completeness index (#4533), browser-control live
 verification (#4534), SDLC integration (#4535), method content ports (#4536)
 and a clean-machine user guide (#4537) follow separately. An unresolved required
 capability leaves the run pending; deployment success is not an end-to-end
 design validation. The scaffold never claims a missing checker or live pass.
 
+Capability contracts (#4532) now ship with fourteen AIWG default skills for
+the design/build concerns. Load a default using `aiwg show skill ux-copy --body`
+(substitute the concern). The manifest's provider mapping prefers exact callable
+Intent/Design skills, or frontend-design for direction/build; otherwise it uses
+AIWG. Copy, critique and handoff prefer Design for quick, Intent for standard/full.
+Each concern has one owner and an overlap rule; invocation reports the actual
+skill executed. Read
+`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/flow-ux-studio/references/provider-resolution.md`
+for the contracts, host-hook runner and fallback boundary. Provider selection
+does not prove a run passed its gates, live checks or completeness index.
+
 The lifecycle adapts Millstone's ux-studio process; no external plugin content
-is included. Future providers may supply optional implementations through the
+is included. Optional providers supply implementations through the
 existing capability-provider mechanism. Proprietary frontend-design content
 remains call-only. Existing SDLC UX agents remain owned by sdlc-complete.

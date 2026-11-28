@@ -1,0 +1,331 @@
+{
+  "version": 1,
+  "provider": "ux-complete",
+  "selector": "callable-skills",
+  "contract": "ux v1",
+  "implementations": {
+    "ux.problem-framing": {
+      "skill": "ux-problem-framing",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "intent",
+          "skill": "intent:strategize",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.research": {
+      "skill": "ux-research",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "design",
+          "skill": "design:research-synthesis",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        },
+        {
+          "provider": "intent",
+          "skill": "intent:investigate",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        },
+        {
+          "provider": "design",
+          "skill": "design:user-research",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.flows-ia": {
+      "skill": "ux-flows-ia",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "intent",
+          "skill": "intent:journey",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        },
+        {
+          "provider": "intent",
+          "skill": "intent:organize",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.edge-states": {
+      "skill": "ux-edge-states",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "intent",
+          "skill": "intent:fortify",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        },
+        {
+          "provider": "design",
+          "skill": "design:design-handoff",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.visual-direction": {
+      "skill": "ux-visual-direction",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "frontend-design",
+          "skill": "frontend-design:frontend-design",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.design-system": {
+      "skill": "ux-design-system",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "design",
+          "skill": "design:design-system",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.copy": {
+      "skill": "ux-copy",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "design",
+          "skill": "design:ux-copy",
+          "tiers": [
+            "quick"
+          ]
+        },
+        {
+          "provider": "intent",
+          "skill": "intent:articulate",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        },
+        {
+          "provider": "design",
+          "skill": "design:ux-copy",
+          "tiers": [
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.wireframes": {
+      "skill": "ux-wireframes",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "intent",
+          "skill": "intent:wireframe",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.build": {
+      "skill": "ux-build",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "frontend-design",
+          "skill": "frontend-design:frontend-design",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.a11y-design": {
+      "skill": "ux-a11y-design",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "intent",
+          "skill": "intent:include",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        },
+        {
+          "provider": "design",
+          "skill": "design:accessibility-review",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.critique": {
+      "skill": "ux-critique",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "design",
+          "skill": "design:design-critique",
+          "tiers": [
+            "quick"
+          ]
+        },
+        {
+          "provider": "intent",
+          "skill": "intent:evaluate",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        },
+        {
+          "provider": "design",
+          "skill": "design:design-critique",
+          "tiers": [
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.metrics": {
+      "skill": "ux-metrics",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "intent",
+          "skill": "intent:measure",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.handoff": {
+      "skill": "ux-handoff",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "design",
+          "skill": "design:design-handoff",
+          "tiers": [
+            "quick"
+          ]
+        },
+        {
+          "provider": "intent",
+          "skill": "intent:specify",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        },
+        {
+          "provider": "design",
+          "skill": "design:design-handoff",
+          "tiers": [
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    },
+    "ux.ethics": {
+      "skill": "ux-ethics",
+      "runner": "scripts/capabilities.mjs",
+      "export": "runCapability",
+      "providers": [
+        {
+          "provider": "intent",
+          "skill": "intent:specify",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        },
+        {
+          "provider": "intent",
+          "skill": "intent:evaluate",
+          "tiers": [
+            "quick",
+            "standard",
+            "full"
+          ]
+        }
+      ]
+    }
+  }
+}

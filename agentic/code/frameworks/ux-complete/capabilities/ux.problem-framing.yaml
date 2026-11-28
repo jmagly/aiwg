@@ -1,0 +1,35 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsCapability
+metadata:
+  name: ux.problem-framing
+  labels:
+    category: ux
+  annotations:
+    default-skill: ux-problem-framing
+    overlap-rule: "Own the problem statement; research owns evidence synthesis and metrics owns measurement design."
+spec:
+  description: "Goal, audience, user problem, constraints, non-goals and measurable success; separate assumptions from evidence."
+  version: "1.0.0"
+  inputs:
+    - name: brief
+      type: string
+      required: true
+    - name: tier
+      type: string
+      required: true
+    - name: context
+      type: object
+      required: true
+    - name: artifact_path
+      type: path
+      required: true
+  outputs:
+    - name: summary
+      type: string
+    - name: artifact_path
+      type: path
+    - name: evidence
+      type: list
+    - name: gaps
+      type: list
+  idempotent: false

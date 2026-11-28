@@ -42,7 +42,10 @@ wait for a human answer. No response is a pending gate.
 
 The flow routes concerns by IDs such as `ux.copy`, `ux.critique`,
 `ux.a11y-design` and `ux.handoff`. Read its `references/tool-map.md` for all
-concerns and ownership. Capability contracts/defaults arrive in #4532;
+concerns and ownership. Capability contracts/defaults ship in #4532; load
+`ux-<concern>` with `aiwg show skill` for an offline AIWG implementation.
+The flow's `references/provider-resolution.md` selects callable optional skills
+and records which implementation ran, falling back to AIWG when unavailable;
 templates/index in #4533; live verify in #4534. Until a required capability
 resolves, return a pending routing plan and record the gap. This package
 ships process instructions, not evidence of an executed UX run.

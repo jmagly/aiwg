@@ -1,0 +1,35 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsCapability
+metadata:
+  name: ux.a11y-design
+  labels:
+    category: ux
+  annotations:
+    default-skill: ux-a11y-design
+    overlap-rule: "Own design-time review only; ux.a11y-live owns runtime evidence and cannot be replaced by this checklist."
+spec:
+  description: "Design decisions and gaps for semantics, contrast, labels, keyboard order, errors, motion and alternatives."
+  version: "1.0.0"
+  inputs:
+    - name: brief
+      type: string
+      required: true
+    - name: tier
+      type: string
+      required: true
+    - name: context
+      type: object
+      required: true
+    - name: artifact_path
+      type: path
+      required: true
+  outputs:
+    - name: summary
+      type: string
+    - name: artifact_path
+      type: path
+    - name: evidence
+      type: list
+    - name: gaps
+      type: list
+  idempotent: false

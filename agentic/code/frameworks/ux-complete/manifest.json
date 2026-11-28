@@ -7,14 +7,18 @@
   "modeAliases": ["ux"],
   "entry": {
     "agents": "agents",
-    "skills": "skills"
+    "skills": "skills",
+    "capabilities": "capabilities"
   },
   "agents": ["ux-studio-orchestrator"],
   "commands": [],
-  "skills": ["ux-quickref", "flow-ux-studio"],
+  "skills": ["ux-quickref", "flow-ux-studio", "ux-problem-framing", "ux-research", "ux-flows-ia", "ux-edge-states", "ux-visual-direction", "ux-design-system", "ux-copy", "ux-wireframes", "ux-build", "ux-a11y-design", "ux-critique", "ux-metrics", "ux-handoff", "ux-ethics"],
   "rules": [],
   "templates": [],
-  "capabilities": [],
+  "capabilities": ["ux.problem-framing", "ux.research", "ux.flows-ia", "ux.edge-states", "ux.visual-direction", "ux.design-system", "ux.copy", "ux.wireframes", "ux.build", "ux.a11y-design", "ux.critique", "ux.metrics", "ux.handoff", "ux.ethics"],
+  "configuration": {
+    "providerImplementations": "provider-implementations.json"
+  },
   "phases": ["brief", "research", "structure", "direction", "screens", "build", "verify", "handoff"],
   "defaultPhase": "brief",
   "discovery": {

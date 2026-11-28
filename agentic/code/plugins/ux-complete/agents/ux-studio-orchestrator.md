@@ -57,7 +57,8 @@ in the current session. Return a routing plan for the parent with stage,
 capability ID, selected implementation or unavailable status, inputs, expected
 artifact, checks and pending gate. Do not claim workers were launched.
 
-Capability contracts and defaults are delivered by #4532. Missing capabilities
+Capability contracts and defaults ship in #4532; use the flow's
+`references/provider-resolution.md` to record the actual skill invoked. Missing capabilities
 remain pending in the plan; templates/completeness are #4533, live verification
 is #4534. Optional provider absence may use a discovered AIWG default when one
 exists. Never read provider installation caches or substitute an imagined skill.

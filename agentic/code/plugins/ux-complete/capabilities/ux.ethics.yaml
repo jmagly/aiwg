@@ -1,0 +1,35 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsCapability
+metadata:
+  name: ux.ethics
+  labels:
+    category: ux
+  annotations:
+    default-skill: ux-ethics
+    overlap-rule: "Own ethics review independently of packaging; handoff links findings without running a duplicate specification."
+spec:
+  description: "Consent, reversibility, privacy, exclusion and coercion findings with mitigations, owners and residual risks."
+  version: "1.0.0"
+  inputs:
+    - name: brief
+      type: string
+      required: true
+    - name: tier
+      type: string
+      required: true
+    - name: context
+      type: object
+      required: true
+    - name: artifact_path
+      type: path
+      required: true
+  outputs:
+    - name: summary
+      type: string
+    - name: artifact_path
+      type: path
+    - name: evidence
+      type: list
+    - name: gaps
+      type: list
+  idempotent: false

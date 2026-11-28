@@ -19,7 +19,8 @@ describe('UX Complete scaffold contract', () => {
   it('declares only shipped entry points and uses the existing framework alias', () => {
     const manifest = JSON.parse(read('manifest.json'));
     expect(manifest).toMatchObject({ id: 'ux-complete', type: 'framework', modeAliases: ['ux'] });
-    expect(manifest.capabilities).toEqual([]);
+    expect(manifest.capabilities).toContain('ux.copy');
+    for (const id of manifest.capabilities) expect(read(`capabilities/${id}.yaml`)).toContain(`name: ${id}`);
     expect(manifest.templates).toEqual([]);
     for (const skill of manifest.skills) expect(read(`skills/${skill}/SKILL.md`)).toContain(`name: ${skill}`);
     for (const name of manifest.agents) expect(read(`agents/${name}.md`)).toContain(`name: ${name}`);
@@ -40,7 +41,7 @@ describe('UX Complete scaffold contract', () => {
     expect(agent).toContain('pending gate');
   });
 
-  it('preserves every source concern without declaring future implementations', () => {
+  it('preserves every source concern and reports unresolved work', () => {
     const ids = ['problem-framing', 'research', 'flows-ia', 'edge-states', 'visual-direction',
       'design-system', 'copy', 'wireframes', 'build', 'a11y-design', 'a11y-live', 'critique',
       'metrics', 'handoff', 'ethics'];
@@ -91,6 +92,17 @@ describe('UX discovery against the shipped corpus', () => {
   afterAll(() => {
     vi.unstubAllEnvs();
     fs.rmSync(temporary, { recursive: true, force: true });
+  });
+
+  it.each(['problem-framing', 'research', 'flows-ia', 'edge-states', 'visual-direction',
+    'design-system', 'copy', 'wireframes', 'build', 'a11y-design', 'critique', 'metrics',
+    'handoff', 'ethics'])('discovers the bundled default for ux.%s', async concern => {
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await discoverCapability(root, { phrase: `ux.${concern}`, backend: 'local', graph: 'framework', limit: 3, json: true });
+      const result = JSON.parse(output.mock.calls.map(call => call[0]).join(''));
+      expect(result.results.map((item: { name: string }) => item.name)).toContain(`ux-${concern}`);
+    } finally { output.mockRestore(); }
   });
 
   it.each(['design this screen', 'ux review of', 'prepare a design handoff',
