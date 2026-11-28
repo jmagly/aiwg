@@ -13,7 +13,10 @@
     "schemas": "schemas",
     "templates": "templates",
     "capabilities": "capabilities",
-    "gatePacks": "gate-packs"
+    "gatePacks": "gate-packs",
+    "constraints": "constraints",
+    "profiles": "profiles",
+    "validators": "validators"
   },
   "agents": [
     "ci-architect",
@@ -69,6 +72,8 @@
     "build-time-budget",
     "progressive-rollout-health"
   ],
+  "constraints": [],
+  "profiles": ["enterprise-cost"],
   "phases": [
     "assess",
     "design",

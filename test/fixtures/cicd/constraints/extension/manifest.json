@@ -1,0 +1,18 @@
+{
+  "id": "example-constraints",
+  "type": "addon",
+  "name": "Synthetic constraint extension",
+  "version": "1.0.0",
+  "description": "Offline fixture for the ConstraintProfile extension contract",
+  "core": false,
+  "autoInstall": false,
+  "requires": ["cicd-complete"],
+  "entry": {
+    "constraints": "constraints/",
+    "profiles": "profiles/"
+  },
+  "provides": {
+    "constraints": ["example.required-input"],
+    "profiles": ["fixture"]
+  }
+}

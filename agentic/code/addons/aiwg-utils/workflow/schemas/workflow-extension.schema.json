@@ -51,6 +51,14 @@
             }
           ]
         },
+        "constraints": {
+          "description": "Discover constraints/*.json or YAML definitions for cicd-complete.",
+          "const": "auto-discover"
+        },
+        "profiles": {
+          "description": "Discover profiles/*.json or YAML ConstraintProfiles for cicd-complete.",
+          "const": "auto-discover"
+        },
         "kinds": {
           "type": "array",
           "description": "Custom resource kinds introduced by this extension.",

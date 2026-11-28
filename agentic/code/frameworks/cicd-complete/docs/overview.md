@@ -114,6 +114,14 @@ a forge extension neither provisions runners nor selects or configures flag
 services. WorkflowExtension can extend cicd-complete; OpsExtension remains
 ops-only.
 
+## Optional enterprise constraints
+
+Select policies through CIEnvironment with per-constraint `off`, `advisory` or
+`blocking` enforcement. See the constraint-profile reference at
+`$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`
+for definitions, overrides, extension discovery and local render preflight. The
+initial `enterprise-cost` profile is empty; concrete families arrive separately.
+
 ## What completion means
 
 The framework supplies assistant instructions and contracts. Rendering is

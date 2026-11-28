@@ -69,3 +69,13 @@ Valid and invalid fixtures live under `test/fixtures/cicd/{valid,invalid}`.
 rejection keyword, rollout bounds, object closure and packaged projections.
 `workflow-schema-validation.test.ts` covers both supported extension parents and
 rejects unknown frameworks while preserving the ops-only contract.
+
+## Constraint profiles (v1alpha1)
+
+ConstraintProfile and ConstraintDefinition use draft-07 and the API version
+`constraints.cicd.aiwg.io/v1alpha1`. CIEnvironment optionally selects profiles
+with per-ID enforcement and parameter overrides. The installed-definition registry
+binds the environment schema to known IDs and rejects unresolved references.
+See the constraint-profile reference at
+`$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`
+for contract fields, checker phases and validation before template projection.

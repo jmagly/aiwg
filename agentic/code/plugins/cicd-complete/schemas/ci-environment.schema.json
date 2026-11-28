@@ -68,6 +68,11 @@
             }
           }
         },
+        "constraints": {
+          "type": "array",
+          "description": "Opt-in profile references. Bind knownConstraintId to installed definitions before validating overrides.",
+          "items": { "$ref": "#/definitions/constraintProfileReference" }
+        },
         "protection": {
           "type": "object",
           "additionalProperties": false,
@@ -90,6 +95,32 @@
     }
   },
   "definitions": {
+    "knownConstraintId": {
+      "description": "Closed until bound to the installed definition registry; unknown ids are rejected.",
+      "not": {}
+    },
+    "constraintProfileReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profile"],
+      "properties": {
+        "profile": { "type": "string", "minLength": 1 },
+        "overrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id"],
+            "properties": {
+              "id": { "$ref": "#/definitions/knownConstraintId" },
+              "enforcement": { "enum": ["off", "advisory", "blocking"] },
+              "params": { "type": "object" }
+            },
+            "anyOf": [{ "properties": { "enforcement": {} }, "required": ["enforcement"] }, { "properties": { "params": {} }, "required": ["params"] }]
+          }
+        }
+      }
+    },
     "metadata": {
       "type": "object",
       "additionalProperties": false,

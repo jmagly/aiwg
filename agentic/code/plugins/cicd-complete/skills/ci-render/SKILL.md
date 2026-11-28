@@ -28,6 +28,15 @@ cannot be loaded. These are mandatory operating instructions; rule-side
 
 1. Load reviewed specs with `ci-renderer`; validate schemas, references, cycles,
    capability inputs and gate parameters. Resolve provider targets explicitly.
+   Before any provider template projection, run the local preflight at
+   `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs`
+   with the pipeline, all bound CIEnvironments, selected profile files and installed
+   extension roots. Follow the contract at
+   `@$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`.
+   A blocking violation stops rendering; surface advisory warnings naming the
+   constraint ID and affected job or pool. Off skips checks. Unknown references,
+   invalid parameters and unavailable checkers are unresolved prerequisites.
+   Programmatic template consumers must use `renderWithConstraints` before projection.
 2. Locate the installed provider WorkflowExtension extending `cicd-complete`
    and its rendering templates. Record identity/version and compatibility.
    First-wave sources: `@$AIWG_ROOT/agentic/code/extensions/cicd-gitea-actions/`

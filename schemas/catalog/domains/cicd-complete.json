@@ -102,7 +102,95 @@
         {
           "kind": "mirror",
           "path": "agentic/code/plugins/cicd-complete/schemas/ci-environment.schema.json",
-          "digest": "sha256:3b837d8913a03f0cc348718d0035d811583608f27165c6f8e732fd20afd2f9bb",
+          "digest": "sha256:745d937b3399b35de5feda8856de08b8785b524c155337951267801408dc0dc8",
+          "generated": true
+        }
+      ],
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "cicd-complete.constraint-profile",
+      "id": "https://aiwg.io/schemas/cicd/constraints/v1alpha1/constraint-profile.schema.json",
+      "version": "0.1.0",
+      "format": "json-schema",
+      "dialect": "http://json-schema.org/draft-07/schema#",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "cicd-complete"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "agentic/code/frameworks/cicd-complete/schemas/constraint-profile.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "cicd-render-preflight",
+          "boundary": "Opt-in profile validation and design/render/audit checks"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/cicd/constraints/extension/profiles/fixture.json"
+        ],
+        "invalid": [
+          "test/fixtures/cicd/constraints/profile-invalid.json"
+        ]
+      },
+      "projections": [
+        {
+          "kind": "mirror",
+          "path": "agentic/code/plugins/cicd-complete/schemas/constraint-profile.schema.json",
+          "digest": "sha256:205208966363d03a62d9334e1a21bb02e8162ccdf7575739ecddcdf1c0fe9003",
+          "generated": true
+        }
+      ],
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "cicd-complete.constraint-definition",
+      "id": "https://aiwg.io/schemas/cicd/constraints/v1alpha1/constraint-definition.schema.json",
+      "version": "0.1.0",
+      "format": "json-schema",
+      "dialect": "http://json-schema.org/draft-07/schema#",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "cicd-complete"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "agentic/code/frameworks/cicd-complete/schemas/constraint-definition.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "cicd-render-preflight",
+          "boundary": "Opt-in profile validation and design/render/audit checks"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/cicd/constraints/extension/constraints/example.required-input.json"
+        ],
+        "invalid": [
+          "test/fixtures/cicd/constraints/definition-invalid.json"
+        ]
+      },
+      "projections": [
+        {
+          "kind": "mirror",
+          "path": "agentic/code/plugins/cicd-complete/schemas/constraint-definition.schema.json",
+          "digest": "sha256:f44a545a708668ff54b2c061855042ffc465891cf4e4d4e1fb35273de9cadb40",
           "generated": true
         }
       ],

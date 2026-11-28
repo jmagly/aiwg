@@ -180,10 +180,11 @@ export function buildOpsSchemaRegistry(projectRoot = DEFAULT_ROOT) {
   };
 
   const coreSchemaDir = join(root, 'agentic', 'code', 'frameworks', 'ops-complete', 'schemas', 'metalanguage');
-  for (const schemaPath of collectFiles(coreSchemaDir, file => file.endsWith('.schema.json'))) {
+  const ciSchemaDir = join(root, 'agentic/code/frameworks/cicd-complete/schemas');
+  for (const schemaPath of [coreSchemaDir, ciSchemaDir].flatMap(dir => collectFiles(dir, file => file.endsWith('.schema.json')))) {
     try {
       const schema = loadJson(schemaPath);
-      register(schema.properties?.kind?.const, schemaPath, 'ops-complete');
+      register(schema.properties?.kind?.const, schemaPath, schemaPath.startsWith(ciSchemaDir) ? 'cicd-complete' : 'ops-complete');
     } catch (error) {
       registrationErrors.push(`ops-complete: cannot read ${relative(root, schemaPath)}: ${error.message}`);
     }
@@ -259,10 +260,6 @@ export function validateOpsArtifact(document, { filePath = '<memory>', registry 
 export function validateOpsTemplateFile(filePath, registry = buildOpsSchemaRegistry()) {
   try {
     const document = filePath.endsWith('.json') ? loadJson(filePath) : loadYaml(filePath);
-    if (document.apiVersion === 'cicd.aiwg.io/v1') {
-      const diagnostics = capabilityReferenceDiagnostics(document, registry);
-      return { valid: diagnostics.length === 0, filePath, schemaPath: null, diagnostics };
-    }
     return validateOpsArtifact(document, { filePath, registry });
   } catch (error) {
     return { valid: false, filePath, schemaPath: null, diagnostics: [{ path: '/', keyword: 'yaml-parse', message: error.message }] };

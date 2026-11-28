@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://aiwg.io/schemas/cicd/constraints/v1alpha1/constraint-definition.schema.json",
+  "title": "ConstraintDefinition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "constraints.cicd.aiwg.io/v1alpha1"
+    },
+    "kind": {
+      "const": "ConstraintDefinition"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "params",
+        "rationale",
+        "tradeoff",
+        "check"
+      ],
+      "properties": {
+        "params": {
+          "type": "object",
+          "description": "Draft-07 schema for the fully merged parameter object; compiled strictly by the registry."
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tradeoff": {
+          "type": "string",
+          "minLength": 1
+        },
+        "check": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "phase",
+            "validator"
+          ],
+          "properties": {
+            "phase": {
+              "enum": [
+                "schema",
+                "render-time",
+                "audit-time"
+              ]
+            },
+            "validator": {
+              "type": "string",
+              "minLength": 1
+            },
+            "target": {
+              "enum": [
+                "pipeline",
+                "environment",
+                "job"
+              ]
+            },
+            "assertion": {
+              "type": "object"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "validator": {
+                    "const": "json-schema"
+                  }
+                }
+              },
+              "then": {
+                "properties": { "target": {}, "assertion": {} },
+                "required": [
+                  "target",
+                  "assertion"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

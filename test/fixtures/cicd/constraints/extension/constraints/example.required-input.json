@@ -1,0 +1,45 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "example.required-input"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label"
+      ]
+    },
+    "rationale": "Demonstrate extension validation.",
+    "tradeoff": "Synthetic jobs must carry a fixture marker.",
+    "check": {
+      "phase": "render-time",
+      "validator": "json-schema",
+      "target": "job",
+      "assertion": {
+        "type": "object",
+        "required": [
+          "inputs"
+        ],
+        "properties": {
+          "inputs": {
+            "type": "object",
+            "required": [
+              "fixture_marker"
+            ],
+            "properties": {
+              "fixture_marker": {}
+            }
+          }
+        }
+      }
+    }
+  }
+}

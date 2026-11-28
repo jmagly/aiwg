@@ -1,0 +1,18 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintProfile",
+  "metadata": {
+    "name": "example:fixture"
+  },
+  "spec": {
+    "constraints": [
+      {
+        "id": "example.required-input",
+        "enforcement": "blocking",
+        "params": {
+          "label": "fixture"
+        }
+      }
+    ]
+  }
+}
