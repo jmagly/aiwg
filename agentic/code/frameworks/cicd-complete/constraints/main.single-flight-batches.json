@@ -1,0 +1,31 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "main.single-flight-batches",
+    "labels": {
+      "family": "pipeline-shape"
+    }
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_in_flight": {
+          "type": "integer",
+          "const": 1
+        }
+      },
+      "required": [
+        "max_in_flight"
+      ]
+    },
+    "rationale": "Serialize main qualification and coalesce pending pushes into the newest complete tree.",
+    "tradeoff": "GitHub concurrency replaces pending runs without FIFO order; batch latency grows during sustained merges.",
+    "check": {
+      "phase": "schema",
+      "validator": "main.single-flight-batches"
+    }
+  }
+}

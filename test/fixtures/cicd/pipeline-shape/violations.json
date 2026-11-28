@@ -1,0 +1,110 @@
+[
+  {
+    "id": "pr.verdict-budget",
+    "path": [
+      "jobs",
+      "contracts",
+      "steps",
+      1,
+      "env",
+      "CI_INPUTS"
+    ],
+    "value": "{\"workspace\":\".\",\"suite\":\"full\",\"command\":\"nix develop -c npm run contracts\"}"
+  },
+  {
+    "id": "pr.verdict-budget",
+    "path": [
+      "jobs",
+      "static",
+      "timeout-minutes"
+    ],
+    "value": 2
+  },
+  {
+    "id": "pr.oversize-moves-to-main",
+    "binding": true,
+    "path": [
+      "slow_checks",
+      0,
+      "issue"
+    ],
+    "value": ""
+  },
+  {
+    "id": "pr.cancel-superseded",
+    "path": [
+      "concurrency",
+      "cancel-in-progress"
+    ],
+    "value": false
+  },
+  {
+    "id": "main.single-flight-batches",
+    "path": [
+      "concurrency",
+      "cancel-in-progress"
+    ],
+    "value": true
+  },
+  {
+    "id": "main.single-flight-batches",
+    "path": [
+      "concurrency",
+      "group"
+    ],
+    "value": "${{ github.sha }}"
+  },
+  {
+    "id": "main.publish-qualified-tree",
+    "path": [
+      "jobs",
+      "publish",
+      "env",
+      "CI_QUALIFIED_TREE"
+    ],
+    "value": "main"
+  },
+  {
+    "id": "build.registry-is-cache",
+    "path": [
+      "jobs",
+      "image",
+      "steps",
+      2,
+      "if"
+    ],
+    "value": "${{ github.event_name == 'pull_request' }}"
+  },
+  {
+    "id": "build.registry-is-cache",
+    "path": [
+      "jobs",
+      "image",
+      "steps",
+      1,
+      "id"
+    ],
+    "value": "no-registry-check"
+  },
+  {
+    "id": "merge.label-gated",
+    "path": [
+      "jobs",
+      "merge",
+      "steps",
+      1,
+      "env",
+      "CI_MERGE"
+    ],
+    "value": "{\"label\":\"merge-when-green\",\"head\":\"main\",\"recheck_head_and_verdicts\":false}"
+  },
+  {
+    "id": "gates.laptop-reproducible",
+    "binding": true,
+    "path": [
+      "gates",
+      "aiwg:cicd-complete/build-time-budget"
+    ],
+    "value": ""
+  }
+]

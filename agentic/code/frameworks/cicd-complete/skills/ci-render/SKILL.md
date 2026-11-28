@@ -99,3 +99,14 @@ root; stop if unavailable. Keep drafts and reports there. Never write literal
 secrets or raw credential-bearing logs. Resolve templates by name with discovery;
 if a template or capability is absent, record the prerequisite and pending work.
 Do not claim execution from schema validation or a proposed procedure.
+
+## Pipeline-shape preview (#4527)
+
+For this selected family, use the GitHub Actions template's pipeline-shape
+section and the reviewed project `CI_BINDINGS` plan. Prepare an inert preview,
+then check those exact bytes through the existing validator with `--workflow`
+and `--shape-bindings` before offering installation. Programmatic consumers pass
+`workflows` and `shapeBindings` to `renderWithConstraints` and return only that
+validated preview from the projection callback. Follow the binding contract at
+`$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md#pipeline-shape-4527`.
+Do not claim adapter execution or recovery readiness from the static check.

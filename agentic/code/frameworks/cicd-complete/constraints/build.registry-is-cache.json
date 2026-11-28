@@ -1,0 +1,31 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "build.registry-is-cache",
+    "labels": {
+      "family": "pipeline-shape"
+    }
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tag": {
+          "const": "tree-hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag"
+      ]
+    },
+    "rationale": "Reuse content-addressed registry images and build only changed images with an absent tag.",
+    "tradeoff": "Requires reliable registry lookups and a reviewed per-image content tree; lookup errors must fail closed.",
+    "check": {
+      "phase": "schema",
+      "validator": "build.registry-is-cache"
+    }
+  }
+}

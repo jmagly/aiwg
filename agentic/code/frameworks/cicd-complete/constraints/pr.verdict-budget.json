@@ -1,0 +1,43 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "pr.verdict-budget",
+    "labels": {
+      "family": "pipeline-shape"
+    }
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowed_jobs": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "static",
+              "contracts"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "max_job_seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "allowed_jobs",
+        "max_job_seconds"
+      ]
+    },
+    "rationale": "Keep per-push runner time and the PR feedback loop bounded; runner wait is excluded.",
+    "tradeoff": "Heavy regressions can reach main; requires the recovery constraints and build-time assertions in contracts.",
+    "check": {
+      "phase": "schema",
+      "validator": "pr.verdict-budget"
+    }
+  }
+}

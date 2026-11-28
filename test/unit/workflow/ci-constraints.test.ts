@@ -50,6 +50,33 @@ describe('ConstraintProfile and ConstraintDefinition schemas', () => {
     expect(validateConstraints(pipeline(), [environment()], active)).toEqual({ valid: true, diagnostics: [] });
   });
 
+  it('resolves installed opt-in enterprise-cost entries without changing unprofiled environments', () => {
+    const active = loadConstraintRegistry();
+    const env = environment();
+    env.spec.constraints = [{ profile: 'aiwg:cicd-complete/enterprise-cost' }];
+    const profile = active.profiles.get('aiwg:cicd-complete/enterprise-cost');
+    expect(resolveEnvironmentConstraints(env, active)).toEqual(profile.spec.constraints);
+    expect(resolveEnvironmentConstraints(environment(), active)).toEqual([]);
+  });
+
+  it.each(['schema', 'render-time', 'audit-time'])('runs both enterprise families in %s', phase => {
+    const active = loadConstraintRegistry();
+    const env = environment();
+    env.spec.constraints = [{ profile: 'aiwg:cicd-complete/enterprise-cost' }];
+    const entries = resolveEnvironmentConstraints(env, active);
+    const manifest = read(path.join(framework, 'manifest.json'));
+    expect(entries.map(entry => entry.id)).toEqual(manifest.constraints);
+    expect(entries.slice(0, 7).every(entry => entry.id.startsWith('capacity.') && entry.enforcement === 'advisory')).toBe(true);
+    expect(entries.slice(7)).toHaveLength(8);
+    expect(entries.slice(7).every(entry => entry.enforcement === 'blocking')).toBe(true);
+    // Missing inventory and preview must produce findings from both built-in hooks.
+    const result = validateConstraints(pipeline(), [env], active, { phase });
+    expect(result.valid).toBe(false);
+    expect(new Set(result.diagnostics.map(item => item.id))).toEqual(new Set(manifest.constraints));
+    expect(result.diagnostics.filter(item => item.id.startsWith('capacity.'))
+      .every(item => item.enforcement === 'advisory')).toBe(true);
+  });
+
   it('extends the existing WorkflowExtension declaration and discovers its definition', async () => {
     const validate = new Ajv({ strict: true }).compile(read(path.join(root,
       'agentic/code/addons/aiwg-utils/workflow/schemas/workflow-extension.schema.json')));

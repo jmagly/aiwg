@@ -24,7 +24,9 @@ spec:
 ```
 
 `enterprise-cost` is selectable only through an explicit environment reference.
-The family sections below describe the installed policies and profile defaults.
+It enables seven advisory capacity constraints followed by eight blocking
+pipeline-shape constraints. The family sections below describe their parameters,
+enforcement defaults and provider limits. An unprofiled environment is unchanged.
 
 A populated profile references installed definitions by stable dotted `id`:
 
@@ -178,3 +180,135 @@ replace that performance gate or raise its budget.
 Synthetic fixtures under `test/fixtures/cicd/constraints/capacity/` exercise idle
 runners, absent caps, unapproved on-demand, hosted labels, absent timeouts and
 main on PR capacity. Both preflight and audit report constraint IDs and subjects.
+
+### Composing capacity and pipeline shape
+
+Selecting `enterprise-cost` activates both families. The capacity checker currently
+requires separate PR and main CIPipeline documents; the pipeline-shape GitHub
+preview requires combined PR/main triggers. That combined fixture therefore emits
+advisory capacity findings and is not proof of dedicated pool isolation. Review
+those findings and any explicit environment overrides before adoption; making
+`capacity.main-pool` blocking rejects the combined model until a reviewed routing
+mapping exists. Family-only fixtures isolate unrelated policies explicitly;
+validation never disables a sibling family automatically.
+
+## Pipeline shape (#4527)
+
+All eight entries in this family ship as **blocking**, with the defaults below.
+Adopt them by selecting `aiwg:cicd-complete/enterprise-cost`; use environment
+overrides for an advisory rollout or to turn individual rules off. Parameter
+schemas reject unknown fields. No policy is applied without profile selection.
+
+| ID | Default parameters | Rationale and trade-off |
+|---|---|---|
+| `pr.verdict-budget` | `allowed_jobs: [static, contracts]`, `max_job_seconds: 60` | Bound per-push cost with static and repository-contract checks. Heavy test regressions can reach main. The timeout measures running time, excluding runner queue wait. |
+| `pr.oversize-moves-to-main` | `issue_label: ci-slow` | Keep over-budget checks in main qualification with a labelled issue. Reduced pre-merge signal must remain tracked, never silently dropped. |
+| `pr.cancel-superseded` | `{}` | Group by PR number and cancel obsolete heads. Main batches must finish. |
+| `main.single-flight-batches` | `max_in_flight: 1` | One complete main tree qualifies at a time; only the newest pending run remains, covering commits landed meanwhile. This trades FIFO runs for fewer batches and potentially longer feedback latency. |
+| `main.publish-qualified-tree` | `{}` | Release publication consumes the successful batch's exact immutable tree and image. A red batch produces no release image. |
+| `build.registry-is-cache` | `tag: tree-hash` | Look up content-addressed image tags before building; build only absent tags for changed images. Registry errors must block, never masquerade as an absent tag. |
+| `merge.label-gated` | `label: merge-when-green` | An explicit label requests merging once verdicts pass for that exact head, including where native auto-merge is unavailable. Head changes race with verdicts unless the merge adapter rechecks them and supplies an expected head. |
+| `gates.laptop-reproducible` | `{}` | Every gate uses the identical local command in CI, such as `nix develop -c node ci/gate.mjs`. Developers need the pinned environment and revision-bound evidence. |
+
+### Trade-offs and recovery prerequisite
+
+**This shape requires the recovery constraints from #4528.** Qualifying after
+merge deliberately allows regressions onto main. Before production adoption,
+review main-green merge gating, automated bisect/revert, repair-worker access,
+migration safety and backpressure with that family. Pipeline-shape validation
+alone does not establish recovery readiness or authorize enabling this policy.
+Recovery implementation and provider-specific queue products are outside #4527.
+
+A full-suite pre-merge queue keeps main green but repeats heavy qualification per
+entry. Full PR tests with path filters still pay for each relevant push. This
+profile chooses fast PR verdicts and coalesced main qualification instead.
+
+Observed pitfalls:
+
+- Fast verdicts must retain build-time assertions for documentation, generated
+  artifacts and registry consistency. A static lint alone misses their drift.
+- Registry tests should derive expected registrations or enforce shrink-only
+  baselines; hard-coded counts fail on correct additions.
+- A PR already carrying the merge label merges as soon as a pushed head turns
+  green. Removing the label is the explicit way to withdraw that intent.
+
+### GitHub Actions preview and bindings
+
+The existing `cicd-github-actions-workflow` recipe supports this family with one
+combined workflow and event-guarded jobs. Its group is
+`${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}`;
+`cancel-in-progress` is `${{ github.event_name == 'pull_request' }}`. Main pushes
+have no path filters. GitHub concurrency keeps one active and one newest pending
+run per group; it does not promise FIFO execution. Never put a commit SHA in the
+group. Other providers require a reviewed mapping; this checker fails closed for
+unsupported targets rather than pretending they have the same queue semantics.
+
+Supply the inert preview and the **reviewed project binding plan** to the existing
+validator. These inputs extend the provider recipe's `CI_BINDINGS` contract; they
+are not an execution engine or a new schema family:
+
+```bash
+node "$AIWG_ROOT/agentic/code/frameworks/cicd-complete/validators/constraints.mjs" \
+  pipeline.json environment.json --workflow preview.yml \
+  --shape-bindings ci/bindings.json --phase audit-time
+```
+
+Repeat the same check at render time. Programmatic consumers pass
+`{workflows: [parsedPreview], shapeBindings: reviewedBindings}` to
+`validateConstraints` or `renderWithConstraints`. The latter's projection callback
+must return the exact checked preview; do not generate a different workflow after
+validation. Family hooks run in all three phases via `check.phase: schema`.
+They check the rendered contract, including unknown/missing placements, and emit
+normal per-constraint findings with the selected enforcement. Missing previews
+produce findings too. Off skips evaluation; invalid parameters still fail.
+
+Binding fields used by this family:
+
+- `provider: github-actions`; `jobs: {jobId: {role: ...}}`, with roles `static`,
+  `contracts`, `pr-gate`, `qualification`, `main-gate`, `image`, `publish`, `merge`.
+  All rendered jobs need bindings. Source capability IDs and inputs are preserved;
+  only explicit supplemental adapter bindings may be added.
+- `capability_command`, `registry_command`, `merge_command`: exact reviewed local
+  commands. Capability steps retain `CI_CAPABILITY`, `CI_INPUTS`, `CI_BINDINGS`.
+  Reuse `ci-lint`, `ci-test`, `docker-build`, `docker-push` and the existing
+  capability/gate adapter model; never replace a check with echo/success.
+- `slow_checks`: reviewed inventory of `{job, command, issue, issue_label}`. Each
+  command must still run in a qualification job and each issue reference must
+  be nonempty (`#number` or HTTPS URL). An empty array explicitly states there
+  are none. Audit against prior checks and measured durations to detect omissions;
+  a preview cannot prove inventory completeness or that a referenced issue exists.
+- `gates: {packId: localCommand}`: every source gate (including rollout gates)
+  and rendered `CI_GATE` step must use that exact command and full parameters.
+  Reuse `aiwg:cicd-complete/build-time-budget`, passing `maxBuildSeconds: 60`
+  for verdict running time; never include queue wait in its observations.
+
+The main `qualification` job checks out `${{ github.sha }}` with full history,
+runs the heavy suite and exports `steps.tree.outputs.tree` from
+`git rev-parse HEAD^{tree}`. Image and publish jobs depend on its success, check
+out that same SHA and consume `${{ needs.qualification.outputs.tree }}` in
+`CI_QUALIFIED_TREE`. No `always()` or ignored failures may bypass those guards.
+
+The image job's `registry` step consumes `CI_TREE` and `CI_TAG: tree-hash`.
+The reviewed adapter computes per-image content trees, compares image inputs to
+the previous qualified tree, checks registry absence and emits `exists`,
+`changed`, `image`. Build only when both absent and changed. An unchanged image
+reuses its existing immutable reference; a merge touching no image builds none.
+Export `image` from that registry step, then publish only the image job's output.
+A repository tree is the qualification identity; a per-image tree is the cache
+identity. The adapter must bind both and reject a digest/tree mismatch.
+
+The merge helper depends on every verdict and its budget gate. `CI_MERGE` JSON
+contains `label`, `head: ${{ github.event.pull_request.head.sha }}` and
+`recheck_head_and_verdicts: true`. The reviewed adapter rereads the current label,
+head and required verdict conclusions, uses a conditional merge with the expected
+head SHA, and refuses stale/pending/failed heads. It needs an explicitly authorized
+trusted service identity; PR jobs receive no merge credential. Label and synchronize
+events reevaluate intent. Untrusted PR code must never control that service.
+
+The fixture under `$AIWG_ROOT/test/fixtures/cicd/pipeline-shape/` is an inert
+preview and negative mutation set following this recipe. The project-owned
+`ci/*.mjs` adapters, registry access, issue inventory and trusted merge service
+are prerequisites, not shipped implementations. Static validation cannot prove
+adapter behavior, live durations, registry contents, queue execution or forge
+acceptance. Review those independently before installation; no network calls,
+workflow dispatches, registry writes or merges occur during validation.

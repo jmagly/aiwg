@@ -102,3 +102,16 @@ report unsupported capacity fields as **not expressible**. Keep live cluster
 verification and measurement provenance as explicit unknowns unless evidenced.
 Use the existing build-time-budget GatePack for elapsed-time observations;
 timeout hits require hang investigation, never automatic budget increases.
+
+## Pipeline-shape constraints (#4527)
+
+For a selected pipeline-shape profile, run the existing constraint validator in
+`--phase audit-time` with the inert rendered workflow (`--workflow`) and reviewed
+project adapter bindings (`--shape-bindings`). Follow
+`$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md#pipeline-shape-4527`.
+Report each constraint ID, subject and enforcement. Compare the slow-check
+inventory with prior checks and measured execution durations; verify issue
+references read-only when access is authorized. Queue wait is excluded from the
+PR budget. Check label/head revalidation, registry-cache bindings and the exact
+qualified-tree release path. Static adapter declarations are not runtime proof;
+missing observations remain unknown. Record the #4528 recovery prerequisite.

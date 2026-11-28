@@ -1,0 +1,23 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "main.publish-qualified-tree",
+    "labels": {
+      "family": "pipeline-shape"
+    }
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {}
+    },
+    "rationale": "Publish release images only from the exact immutable tree of a successful main qualification.",
+    "tradeoff": "Publication waits for qualification; failed or missing qualification evidence blocks release.",
+    "check": {
+      "phase": "schema",
+      "validator": "main.publish-qualified-tree"
+    }
+  }
+}

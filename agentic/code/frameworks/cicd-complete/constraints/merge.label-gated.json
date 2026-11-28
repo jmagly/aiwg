@@ -1,0 +1,31 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "merge.label-gated",
+    "labels": {
+      "family": "pipeline-shape"
+    }
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "label"
+      ]
+    },
+    "rationale": "Enable explicit label-driven merging after verdicts pass on the current exact PR head.",
+    "tradeoff": "An existing label merges a pushed head immediately when green; the adapter must recheck head and verdicts atomically.",
+    "check": {
+      "phase": "schema",
+      "validator": "merge.label-gated"
+    }
+  }
+}

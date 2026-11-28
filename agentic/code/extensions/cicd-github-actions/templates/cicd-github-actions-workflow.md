@@ -173,3 +173,69 @@ weights are **not expressible** without a reviewed Kubernetes runner adapter.
 Surface these gaps in the render receipt; blocking policies require a verified
 adapter before installation. Do not generate NodePools or claim live compliance.
 Keep `build-time-budget` gates for performance; investigate timeout hits as hangs.
+
+## Opt-in pipeline shape (#4527)
+
+When an environment selects the pipeline-shape entries of `enterprise-cost`,
+apply the binding/checking recipe at
+`$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md#pipeline-shape-4527`.
+Retain the existing capability, gate, protection and secret boundaries above.
+With no selected profile, use the original projection unchanged.
+
+Emit one combined workflow, using the source PR and unfiltered main-push
+triggers. A missing trigger is a finding; do not add one without review.
+The operator-reviewed binding plan partitions the source jobs; heavy jobs never
+run on PRs. Job helpers keep deterministic IDs and the full gate dependencies.
+The supported event and concurrency fragments are:
+
+```yaml
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, labeled]
+  push:
+    branches: [main]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  static:
+    if: ${{ github.event_name == 'pull_request' }}
+    timeout-minutes: 1
+    # ci-lint through the reviewed capability adapter; untrusted runner pool.
+  contracts:
+    if: ${{ github.event_name == 'pull_request' }}
+    timeout-minutes: 1
+    # ci-test suite=contracts, including build-time assertions.
+  qualification:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # Full checkout at github.sha, ci-test suite=full, then export exact tree.
+  image:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [qualification, qualification-gate]
+    env:
+      CI_QUALIFIED_TREE: ${{ needs.qualification.outputs.tree }}
+    # Registry lookup, then docker-build only for an absent changed content tree.
+  publish:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [qualification, qualification-gate, image]
+    env:
+      CI_QUALIFIED_TREE: ${{ needs.qualification.outputs.tree }}
+    # Protected docker-push of needs.image.outputs.image, never a branch tag.
+```
+
+These fragments require the ordinary runs-on, steps, pinned actions, output
+bindings and gate jobs. The complete inert example is
+`$AIWG_ROOT/test/fixtures/cicd/pipeline-shape/github-actions.yml`.
+Use the existing build-time-budget GatePack for verdict execution time, excluding
+runner wait. Every gate runs the identical pinned local command. Add the merge
+helper only with a reviewed trusted merge-service binding, after static,
+contracts and verdict-budget. It checks CI_MERGE's label and exact head again;
+never put merge secrets in PR jobs or execute PR-controlled code with them.
+
+Prepare the preview, pass it and the reviewed binding plan to the existing
+constraint validator (`--workflow`, `--shape-bindings`), then present the exact
+validated bytes for installation approval. Missing adapters, unsupported mappings
+or blocking findings stop installation. The fixtures prove static projection
+only; they do not claim provider execution. This shape requires the recovery
+constraints (#4528) before production adoption.

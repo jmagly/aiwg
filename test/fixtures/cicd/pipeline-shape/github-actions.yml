@@ -1,0 +1,201 @@
+name: enterprise-pipeline-shape
+'on':
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - labeled
+  push:
+    branches:
+      - main
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  static:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on:
+      - self-hosted
+      - linux
+      - ci-untrusted
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - env:
+          CI_CAPABILITY: ci-lint
+          CI_RETRY: '{"max_attempts":1}'
+          CI_INPUTS: '{"workspace":".","command":"nix develop -c npm run lint"}'
+          CI_BINDINGS: ci/bindings.json
+        run: nix develop -c node ci/capability.mjs
+    timeout-minutes: 1
+  contracts:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on:
+      - self-hosted
+      - linux
+      - ci-untrusted
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - env:
+          CI_CAPABILITY: ci-test
+          CI_RETRY: '{"max_attempts":1}'
+          CI_INPUTS: '{"workspace":".","suite":"contracts","command":"nix develop -c npm run contracts"}'
+          CI_BINDINGS: ci/bindings.json
+        run: nix develop -c node ci/capability.mjs
+    timeout-minutes: 1
+  verdict-budget:
+    timeout-minutes: 1
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on:
+      - self-hosted
+      - linux
+      - ci-untrusted
+    needs:
+      - static
+      - contracts
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - env:
+          CI_GATE: '{"pack":"aiwg:cicd-complete/build-time-budget","after":"verdict","parameters":{"maxBuildSeconds":60}}'
+          CI_BINDINGS: ci/bindings.json
+        run: nix develop -c node ci/gate.mjs
+  qualification:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on:
+      - self-hosted
+      - linux
+      - ci-main
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - env:
+          CI_CAPABILITY: ci-test
+          CI_RETRY: '{"max_attempts":1}'
+          CI_INPUTS: '{"workspace":".","suite":"full","command":"nix develop -c npm test"}'
+          CI_BINDINGS: ci/bindings.json
+        run: nix develop -c node ci/capability.mjs
+      - id: tree
+        run: echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
+  qualification-gate:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on:
+      - self-hosted
+      - linux
+      - ci-main
+    needs:
+      - qualification
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - env:
+          CI_GATE: '{"pack":"aiwg:cicd-complete/build-time-budget","after":"qualify","parameters":{"maxBuildSeconds":600}}'
+          CI_BINDINGS: ci/bindings.json
+        run: nix develop -c node ci/gate.mjs
+  image:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on:
+      - self-hosted
+      - linux
+      - ci-main
+    needs:
+      - qualification
+      - qualification-gate
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - id: registry
+        run: nix develop -c node ci/registry.mjs
+        env:
+          CI_TREE: ${{ needs.qualification.outputs.tree }}
+          CI_TAG: tree-hash
+          CI_BINDINGS: ci/bindings.json
+      - env:
+          CI_CAPABILITY: docker-build
+          CI_RETRY: '{"max_attempts":1}'
+          CI_INPUTS: '{"context":".","dockerfile":"Dockerfile","tags":["${{ steps.registry.outputs.image }}"]}'
+          CI_BINDINGS: ci/bindings.json
+        run: nix develop -c node ci/capability.mjs
+        if: ${{ steps.registry.outputs.exists == 'false' && steps.registry.outputs.changed == 'true' }}
+    env:
+      CI_QUALIFIED_TREE: ${{ needs.qualification.outputs.tree }}
+    outputs:
+      image: ${{ steps.registry.outputs.image }}
+  publish:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on:
+      - self-hosted
+      - linux
+      - ci-main
+    needs:
+      - qualification
+      - image
+      - qualification-gate
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - env:
+          CI_ENVIRONMENT: ci-production
+          CI_PROTECTION: '{"required_reviewers":2,"branch_restrictions":["main"]}'
+          CI_BINDINGS: ci/bindings.json
+        run: nix develop -c node ci/approval.mjs
+      - env:
+          CI_CAPABILITY: docker-push
+          CI_RETRY: '{"max_attempts":1}'
+          CI_INPUTS: '{"image":"${{ needs.image.outputs.image }}","digest_record":"ci-evidence/image.json","scan_evidence":"ci-evidence/scan.json"}'
+          CI_BINDINGS: ci/bindings.json
+        run: nix develop -c node ci/capability.mjs
+    env:
+      CI_QUALIFIED_TREE: ${{ needs.qualification.outputs.tree }}
+    environment:
+      name: ci-production
+  merge:
+    timeout-minutes: 1
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on:
+      - self-hosted
+      - linux
+      - ci-untrusted
+    needs:
+      - static
+      - contracts
+      - verdict-budget
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - env:
+          CI_MERGE: '{"label":"merge-when-green","head":"${{ github.event.pull_request.head.sha }}","recheck_head_and_verdicts":true}'
+          CI_BINDINGS: ci/bindings.json
+        run: nix develop -c node ci/merge.mjs
