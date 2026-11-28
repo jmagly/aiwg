@@ -48,6 +48,7 @@ import { initHandler } from './init.js';
 import { selectAddonProfile } from './use-addon-profile.js';
 import { deploymentEditWarnings } from '../../providers/deployment-preservation.mjs';
 import { permitsBundleDeployment } from '../../config/installed-selection.js';
+import { REGISTRY_ID_TO_USE_NAME } from '../../config/framework-aliases.js';
 import { executeCopySelection, discoveryDeploymentArgs, reportDiscovery } from './use-copy-selection.js';
 import { bundleDeploymentScope, recordBundleDeployment, bundleProviderCopyArgs, projectLocalDeploymentContext, projectLocalCopyMode } from './bundle-deployment-mode.js';
 import { frameworkAdditiveBundles, getAllAddons, getAllExtensions, omitsExtensions } from './use-additive-bundles.js';
@@ -2699,10 +2700,12 @@ export class UseHandler implements CommandHandler {
   private async executeDeployment(ctx: HandlerContext): Promise<HandlerResult> {
     // Normalize the physical framework directory just as addon folder aliases
     // are normalized, before orchestration/registry bookkeeping sees the name.
-    const aliasIndex = ctx.args.indexOf('sdlc-complete');
-    if (firstUsePositional(ctx.args) === 'sdlc-complete' && aliasIndex >= 0) {
+    const target = firstUsePositional(ctx.args);
+    const useName = target && Object.hasOwn(REGISTRY_ID_TO_USE_NAME, target) ? REGISTRY_ID_TO_USE_NAME[target] : undefined;
+    const aliasIndex = target ? ctx.args.indexOf(target) : -1;
+    if (useName && aliasIndex >= 0) {
       const args = [...ctx.args];
-      args[aliasIndex] = 'sdlc';
+      args[aliasIndex] = useName;
       ctx = { ...ctx, args };
     }
     const requestedBundle = firstUsePositional(ctx.args)

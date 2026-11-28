@@ -6,6 +6,7 @@ import { loadGraphIndexFile } from '../../artifacts/index-reader.js';
 import type { ArtifactIndex, IndexStats } from '../../artifacts/types.js';
 import { readAiwgConfig, type DeployedArtifactCounts } from '../../config/aiwg-config.js';
 import { readUserRegistry } from '../../config/user-registry.js';
+import { frameworkRegistryId } from '../../config/framework-aliases.js';
 import { inspectInstallation } from '../../installation/manager.mjs';
 import { getPackageRoot } from '../../channel/manager.mjs';
 import {
@@ -509,11 +510,11 @@ async function collectRegistryFindings(
   const projectConfig = await readAiwgConfig(options.projectRoot);
   const useUserRegistry = options.scope === 'user' && provider !== 'openhuman';
   const userRegistry = useUserRegistry ? await readUserRegistry() : null;
+  const installed = (useUserRegistry ? userRegistry : projectConfig)?.installed ?? {};
 
   for (const bundle of options.requestedBundles) {
-    const projectRecord = projectConfig?.installed[bundle]?.deployedTo[provider];
-    const userRecord = userRegistry?.installed[bundle]?.deployedTo[provider];
-    const record = useUserRegistry ? userRecord : projectRecord;
+    const record = installed[bundle]?.deployedTo[provider] ?? Object.entries(installed)
+      .find(([id, entry]) => frameworkRegistryId(id) === frameworkRegistryId(bundle) && entry.deployedTo[provider])?.[1].deployedTo[provider];
     if (!record) {
       findings.push(finding(
         provider,

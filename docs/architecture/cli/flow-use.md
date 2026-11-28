@@ -6,6 +6,13 @@
 preparation and project-local deployment are distinct paths; the diagram shows
 both rather than suggesting that every `use` invokes the coordinator.
 
+Framework registry IDs are normalized through
+[`REGISTRY_ID_TO_USE_NAME`](../../../src/config/framework-aliases.ts) before
+deployment bookkeeping. For example, operator commands `aiwg use cicd-complete`
+and `aiwg use cicd` both record the installed key `cicd`. Refresh verification
+also recognizes legacy registry-ID keys, including `cicd-complete` records
+written by 2026.11.10, while retaining their deployed files and installed keys.
+
 ```mermaid
 sequenceDiagram
   actor O as Operator
