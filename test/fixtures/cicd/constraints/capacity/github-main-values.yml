@@ -1,0 +1,4 @@
+# Reviewed ARC adapter preview, separate from the workflow.
+runnerScaleSetName: main
+minRunners: 0
+maxRunners: 18

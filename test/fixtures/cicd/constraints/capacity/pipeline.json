@@ -1,0 +1,45 @@
+{
+  "apiVersion": "cicd.aiwg.io/v1",
+  "kind": "CIPipeline",
+  "metadata": {
+    "name": "capacity-main"
+  },
+  "spec": {
+    "triggers": [
+      {
+        "type": "push",
+        "branches": [
+          "main"
+        ]
+      }
+    ],
+    "environments": [
+      "capacity"
+    ],
+    "stages": [
+      {
+        "id": "verify",
+        "jobs": [
+          {
+            "id": "test",
+            "capability": "ci-test",
+            "inputs": {
+              "suite": "unit",
+              "workspace": ".",
+              "command": "npm test"
+            },
+            "runner_pool": "main",
+            "timeout_minutes": 4,
+            "median_minutes": 1
+          }
+        ]
+      }
+    ],
+    "render": {
+      "targets": [
+        "github-actions",
+        "gitea-actions"
+      ]
+    }
+  }
+}

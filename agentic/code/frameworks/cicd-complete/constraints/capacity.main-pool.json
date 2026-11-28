@@ -1,0 +1,33 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "capacity.main-pool"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "main_pool",
+        "main_branch"
+      ],
+      "properties": {
+        "main_pool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "main_branch": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "rationale": "Reserve a declared dedicated pool for all jobs in a main-branch pipeline, including release image builds.",
+    "tradeoff": "Dedicated capacity can fragment utilization; scale-to-zero limits the idle cost.",
+    "check": {
+      "phase": "schema",
+      "validator": "capacity.main-pool"
+    }
+  }
+}

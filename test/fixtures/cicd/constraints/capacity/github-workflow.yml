@@ -1,0 +1,15 @@
+# Inert agent-interpreted capacity preview; no execution or cluster installation.
+name: capacity-main
+on:
+  push:
+    branches: [main]
+jobs:
+  test:
+    runs-on: [self-hosted, linux, main]
+    timeout-minutes: 4
+    steps:
+      - env:
+          CI_CAPABILITY: ci-test
+          CI_INPUTS: '{"suite":"unit","workspace":".","command":"npm test"}'
+          CI_BINDINGS: ci/bindings.json
+        run: node ci/capability.mjs

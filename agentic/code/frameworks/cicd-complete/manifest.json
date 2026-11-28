@@ -72,7 +72,15 @@
     "build-time-budget",
     "progressive-rollout-health"
   ],
-  "constraints": [],
+  "constraints": [
+    "capacity.spot-first",
+    "capacity.scale-to-zero",
+    "capacity.pool-caps",
+    "capacity.pack-for-consolidation",
+    "capacity.main-pool",
+    "capacity.self-hosted-only",
+    "capacity.job-timeouts-are-ceilings"
+  ],
   "profiles": ["enterprise-cost"],
   "phases": [
     "assess",

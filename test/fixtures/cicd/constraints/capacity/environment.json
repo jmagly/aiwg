@@ -1,0 +1,118 @@
+{
+  "apiVersion": "cicd.aiwg.io/v1",
+  "kind": "CIEnvironment",
+  "metadata": {
+    "name": "capacity"
+  },
+  "spec": {
+    "runner": {
+      "labels": [
+        "self-hosted",
+        "linux",
+        "main"
+      ],
+      "default_pool": "main",
+      "pools": [
+        {
+          "name": "pull-requests",
+          "labels": [
+            "self-hosted",
+            "linux",
+            "pull-requests"
+          ],
+          "capacity_type": "spot",
+          "minRunners": 0,
+          "maxRunners": 4,
+          "peak_runners": 4,
+          "spot_weight": 100,
+          "zone_weight": 20,
+          "packing_weight": 80,
+          "resource_weight": 10
+        },
+        {
+          "name": "merge",
+          "labels": [
+            "self-hosted",
+            "linux",
+            "merge"
+          ],
+          "capacity_type": "spot",
+          "minRunners": 0,
+          "maxRunners": 7,
+          "peak_runners": 7,
+          "spot_weight": 100,
+          "zone_weight": 20,
+          "packing_weight": 80,
+          "resource_weight": 10
+        },
+        {
+          "name": "bisect",
+          "labels": [
+            "self-hosted",
+            "linux",
+            "bisect"
+          ],
+          "capacity_type": "spot",
+          "minRunners": 0,
+          "maxRunners": 7,
+          "peak_runners": 7,
+          "spot_weight": 100,
+          "zone_weight": 20,
+          "packing_weight": 80,
+          "resource_weight": 10
+        },
+        {
+          "name": "main",
+          "labels": [
+            "self-hosted",
+            "linux",
+            "main"
+          ],
+          "capacity_type": "spot",
+          "minRunners": 0,
+          "maxRunners": 18,
+          "peak_runners": 18,
+          "spot_weight": 100,
+          "zone_weight": 20,
+          "packing_weight": 80,
+          "resource_weight": 10
+        }
+      ]
+    },
+    "constraints": [
+      {
+        "profile": "aiwg:cicd-complete/enterprise-cost",
+        "overrides": [
+          {
+            "id": "capacity.spot-first",
+            "enforcement": "blocking"
+          },
+          {
+            "id": "capacity.scale-to-zero",
+            "enforcement": "blocking"
+          },
+          {
+            "id": "capacity.pool-caps",
+            "enforcement": "blocking"
+          },
+          {
+            "id": "capacity.pack-for-consolidation",
+            "enforcement": "blocking"
+          },
+          {
+            "id": "capacity.main-pool",
+            "enforcement": "blocking"
+          },
+          {
+            "id": "capacity.self-hosted-only",
+            "enforcement": "blocking"
+          },
+          {
+            "id": "capacity.job-timeouts-are-ceilings",
+            "enforcement": "blocking"
+          }
+        ]
+      }
+    ]
+  }
+}

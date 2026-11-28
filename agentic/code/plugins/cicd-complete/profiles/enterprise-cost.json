@@ -5,6 +5,73 @@
     "name": "aiwg:cicd-complete/enterprise-cost"
   },
   "spec": {
-    "constraints": []
+    "constraints": [
+      {
+        "id": "capacity.spot-first",
+        "enforcement": "advisory",
+        "params": {
+          "on_demand_pools": [
+            "ops-critical",
+            "database"
+          ]
+        }
+      },
+      {
+        "id": "capacity.scale-to-zero",
+        "enforcement": "advisory",
+        "params": {
+          "min_runners": 0
+        }
+      },
+      {
+        "id": "capacity.pool-caps",
+        "enforcement": "advisory",
+        "params": {
+          "pool_caps": {
+            "pull-requests": 4,
+            "merge": 7,
+            "bisect": 7,
+            "main": 18
+          }
+        }
+      },
+      {
+        "id": "capacity.pack-for-consolidation",
+        "enforcement": "advisory",
+        "params": {
+          "minimum_packing_weight": 80
+        }
+      },
+      {
+        "id": "capacity.main-pool",
+        "enforcement": "advisory",
+        "params": {
+          "main_pool": "main",
+          "main_branch": "main"
+        }
+      },
+      {
+        "id": "capacity.self-hosted-only",
+        "enforcement": "advisory",
+        "params": {
+          "allowed_labels": [
+            "self-hosted",
+            "linux",
+            "pull-requests",
+            "merge",
+            "bisect",
+            "main"
+          ]
+        }
+      },
+      {
+        "id": "capacity.job-timeouts-are-ceilings",
+        "enforcement": "advisory",
+        "params": {
+          "min_multiple": 3,
+          "max_multiple": 5
+        }
+      }
+    ]
   }
 }

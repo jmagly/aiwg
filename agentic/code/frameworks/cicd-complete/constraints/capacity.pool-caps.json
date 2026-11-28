@@ -1,0 +1,32 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "capacity.pool-caps"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pool_caps"
+      ],
+      "properties": {
+        "pool_caps": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "rationale": "Bound every runner pool by a measured peak and an explicit operator-reviewed maximum.",
+    "tradeoff": "Tight caps queue bursts; excess headroom spends more and needs new peak evidence.",
+    "check": {
+      "phase": "schema",
+      "validator": "capacity.pool-caps"
+    }
+  }
+}

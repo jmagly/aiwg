@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Ajv from 'ajv';
 import { load } from 'js-yaml';
+import { capacityValidators } from './capacity.mjs';
 
 const frameworkRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => file.endsWith('.json')
@@ -104,6 +105,7 @@ export function resolveEnvironmentConstraints(environment, registry) {
 export function validateConstraints(pipeline, environments, registry, { phase = 'render-time', validators = {} } = {}) {
   if (!['schema', 'render-time', 'audit-time'].includes(phase)) throw new Error(`unknown phase '${phase}'`);
   assertValid(registry.validatePipeline, pipeline, 'CIPipeline');
+  const availableValidators = { ...capacityValidators, ...validators };
   const diagnostics = [];
   const byName = new Map();
   for (const environment of environments) unique(byName, environment.metadata.name, environment, 'environment');
@@ -125,7 +127,7 @@ export function validateConstraints(pipeline, environments, registry, { phase = 
           subject: item.subject, message: 'fails JSON Schema assertion',
         }));
       } else {
-        const validator = Object.hasOwn(validators, check.validator) ? validators[check.validator] : undefined;
+        const validator = Object.hasOwn(availableValidators, check.validator) ? availableValidators[check.validator] : undefined;
         if (!validator) throw new Error(`${constraint.id}: unresolved validator '${check.validator}'`);
         violations = validator({ pipeline, environment, params: constraint.params, phase });
         if (!Array.isArray(violations) || violations.some(item => typeof item?.subject !== 'string' || !item.subject || typeof item?.message !== 'string' || !item.message)) {

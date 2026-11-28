@@ -1,0 +1,27 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "capacity.scale-to-zero"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_runners"
+      ],
+      "properties": {
+        "min_runners": {
+          "const": 0
+        }
+      }
+    },
+    "rationale": "Remove idle runners from every pool when there is no queued work.",
+    "tradeoff": "Cold starts add queue latency after quiet periods.",
+    "check": {
+      "phase": "schema",
+      "validator": "capacity.scale-to-zero"
+    }
+  }
+}

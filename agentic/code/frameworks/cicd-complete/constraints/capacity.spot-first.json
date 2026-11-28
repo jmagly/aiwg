@@ -1,0 +1,32 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "capacity.spot-first"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "on_demand_pools"
+      ],
+      "properties": {
+        "on_demand_pools": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "rationale": "Use interruptible runner and build capacity before on-demand capacity in any preferred zone.",
+    "tradeoff": "Spot interruptions cause reruns; critical named pools may pay for on-demand availability.",
+    "check": {
+      "phase": "schema",
+      "validator": "capacity.spot-first"
+    }
+  }
+}

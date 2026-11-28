@@ -130,3 +130,46 @@ These abbreviated substitutions illustrate strategy only. Preserve the source's
 full gates and rollback policy in CI_ROLLOUT as the YAML fragment requires;
 require the bound default health gate when a step has no named gate. Missing
 health observations or last-known-good rollback bindings block installation.
+
+
+## Capacity profile projection (#4526)
+
+Before projection, use the existing `renderWithConstraints` preflight; see
+`$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md` (capacity).
+For each job, resolve `runner_pool` or `runner.default_pool` against the bound
+CIEnvironment `runner.pools`. Use explicit `runner_labels`, otherwise the pool's
+labels (then `runner.labels`). Emit these exact labels as `runs-on`, and an
+explicit `job.timeout_minutes` as `timeout-minutes`. Keep capability inputs,
+branch triggers, protection, dependency and GatePack bindings unchanged. Never
+substitute hosted labels or reduce the main pool cap to the PR cap. Apply the
+same reviewed capacity bindings to synthesized gate and rollout jobs; require
+separate timeout measurements for those jobs before installation.
+
+```yaml
+# Capacity-main fixture job fragment; all existing capability steps remain.
+runs-on: [self-hosted, linux, main]
+timeout-minutes: 4
+```
+
+When the operator explicitly binds an Actions Runner Controller (ARC)
+installation, emit a separate reviewed runner scale-set values preview for each
+pool. Copy explicit `minRunners` and `maxRunners`; never infer unbounded capacity.
+For the main reference pool:
+
+```yaml
+# ARC Helm values preview, never a NodePool or an automatic cluster install.
+runnerScaleSetName: main
+minRunners: 0
+maxRunners: 18
+```
+
+ARC routes jobs by the registered scale-set name; if the registration does not
+support every requested label, report **not expressible** until the operator
+binds a compatible runner registration. Without ARC, report **not expressible**
+for runner scaling; workflow labels alone do not configure capacity.
+
+For both providers, spot/zone placement, packing affinity and scheduler resource
+weights are **not expressible** without a reviewed Kubernetes runner adapter.
+Surface these gaps in the render receipt; blocking policies require a verified
+adapter before installation. Do not generate NodePools or claim live compliance.
+Keep `build-time-budget` gates for performance; investigate timeout hits as hangs.

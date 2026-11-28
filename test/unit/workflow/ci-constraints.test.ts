@@ -44,12 +44,10 @@ describe('ConstraintProfile and ConstraintDefinition schemas', () => {
     expect(validate(read(path.join(fixtures, invalid)))).toBe(false);
   });
 
-  it('accepts the opt-in enterprise-cost foundation without introducing concrete policies', () => {
+  it('keeps installed enterprise definitions inactive without a profile reference', () => {
     const active = loadConstraintRegistry();
-    const env = environment();
-    env.spec.constraints = [{ profile: 'aiwg:cicd-complete/enterprise-cost' }];
-    expect(resolveEnvironmentConstraints(env, active)).toEqual([]);
-    expect(active.definitions.size).toBe(0);
+    expect(resolveEnvironmentConstraints(environment(), active)).toEqual([]);
+    expect(validateConstraints(pipeline(), [environment()], active)).toEqual({ valid: true, diagnostics: [] });
   });
 
   it('extends the existing WorkflowExtension declaration and discovers its definition', async () => {

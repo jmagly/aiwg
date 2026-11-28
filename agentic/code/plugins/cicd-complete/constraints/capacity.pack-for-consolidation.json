@@ -1,0 +1,29 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "capacity.pack-for-consolidation"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minimum_packing_weight"
+      ],
+      "properties": {
+        "minimum_packing_weight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "rationale": "Prefer occupied nodes over resource spreading so quiet nodes can drain and consolidate.",
+    "tradeoff": "Packing reduces failure isolation and can increase contention on busy nodes.",
+    "check": {
+      "phase": "schema",
+      "validator": "capacity.pack-for-consolidation"
+    }
+  }
+}
