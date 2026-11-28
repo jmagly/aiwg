@@ -54,7 +54,7 @@
         {
           "kind": "mirror",
           "path": "agentic/code/plugins/cicd-complete/schemas/ci-pipeline.schema.json",
-          "digest": "sha256:a4657e425d79b7485c991f22bd737d0a4115c5c1489845f33c6b8651f2a9bf95",
+          "digest": "sha256:b210fc4211af4326a2dc2a0261968e311ae684ce912db3350723dab2a15e8efc",
           "generated": true
         }
       ],
@@ -102,7 +102,7 @@
         {
           "kind": "mirror",
           "path": "agentic/code/plugins/cicd-complete/schemas/ci-environment.schema.json",
-          "digest": "sha256:745d937b3399b35de5feda8856de08b8785b524c155337951267801408dc0dc8",
+          "digest": "sha256:173066a79c43385b7bc0d03b3f178897a746f57fe95a20031e645ba5d033cab8",
           "generated": true
         }
       ],

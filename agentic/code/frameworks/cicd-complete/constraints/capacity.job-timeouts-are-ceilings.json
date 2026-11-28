@@ -1,0 +1,35 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "capacity.job-timeouts-are-ceilings"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_multiple",
+        "max_multiple"
+      ],
+      "properties": {
+        "min_multiple": {
+          "type": "number",
+          "minimum": 3,
+          "maximum": 5
+        },
+        "max_multiple": {
+          "type": "number",
+          "minimum": 3,
+          "maximum": 5
+        }
+      }
+    },
+    "rationale": "Set every job timeout to several times its measured median; a hit is a hang to investigate.",
+    "tradeoff": "A generous ceiling permits slow valid runs but delays hang detection; never raise it automatically.",
+    "check": {
+      "phase": "schema",
+      "validator": "capacity.job-timeouts-are-ceilings"
+    }
+  }
+}

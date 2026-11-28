@@ -1,0 +1,13 @@
+{
+  "github-actions": {
+    "scaling": "ARC adapter required",
+    "scheduler": "not expressible"
+  },
+  "gitea-actions": {
+    "scaling": "not expressible",
+    "scheduler": "not expressible"
+  },
+  "gitlab-ci": {
+    "workflow": "not expressible"
+  }
+}

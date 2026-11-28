@@ -87,3 +87,18 @@ root; stop if unavailable. Keep drafts and reports there. Never write literal
 secrets or raw credential-bearing logs. Resolve templates by name with discovery;
 if a template or capability is absent, record the prerequisite and pending work.
 Do not claim execution from schema validation or a proposed procedure.
+
+## Capacity constraints (#4526)
+
+For opted-in capacity profiles, run the existing local constraint validator at
+`$AIWG_ROOT/agentic/code/frameworks/cicd-complete/validators/constraints.mjs`
+with the pipeline, all named environments and `--phase audit-time`. The built-in
+capacity hooks check inventory, pool bounds, spot preference, packing, main job
+placement, self-hosted labels and measured timeout ceilings. Follow the capacity
+section of `$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`.
+Report ID, enforcement and affected pool/job for every violation. Compare the
+provider preview against its runner registration and reviewed scale-set values;
+report unsupported capacity fields as **not expressible**. Keep live cluster
+verification and measurement provenance as explicit unknowns unless evidenced.
+Use the existing build-time-budget GatePack for elapsed-time observations;
+timeout hits require hang investigation, never automatic budget increases.

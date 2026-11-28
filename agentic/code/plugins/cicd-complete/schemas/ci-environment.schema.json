@@ -35,6 +35,11 @@
             "labels"
           ],
           "properties": {
+            "default_pool": { "type": "string", "minLength": 1 },
+            "pools": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/runnerPool" }
+            },
             "labels": {
               "type": "array",
               "items": {
@@ -95,6 +100,23 @@
     }
   },
   "definitions": {
+    "runnerPool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "labels"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "labels": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "capacity_type": { "enum": ["spot", "on-demand"] },
+        "minRunners": { "type": "integer", "minimum": 0 },
+        "maxRunners": { "type": "integer", "minimum": 1 },
+        "peak_runners": { "type": "integer", "minimum": 1 },
+        "spot_weight": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "zone_weight": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "packing_weight": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "resource_weight": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
     "knownConstraintId": {
       "description": "Closed until bound to the installed definition registry; unknown ids are rejected.",
       "not": {}

@@ -1,0 +1,33 @@
+{
+  "apiVersion": "constraints.cicd.aiwg.io/v1alpha1",
+  "kind": "ConstraintDefinition",
+  "metadata": {
+    "name": "capacity.self-hosted-only"
+  },
+  "spec": {
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allowed_labels"
+      ],
+      "properties": {
+        "allowed_labels": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "rationale": "Restrict job placement to declared self-hosted pools and an explicit label allowlist.",
+    "tradeoff": "Operators own runner maintenance, isolation and availability instead of using hosted fallback.",
+    "check": {
+      "phase": "schema",
+      "validator": "capacity.self-hosted-only"
+    }
+  }
+}

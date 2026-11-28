@@ -204,6 +204,10 @@
         "capability"
       ],
       "properties": {
+        "runner_pool": { "type": "string", "minLength": 1 },
+        "runner_labels": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "timeout_minutes": { "type": "integer", "minimum": 1 },
+        "median_minutes": { "type": "number", "exclusiveMinimum": 0 },
         "id": {
           "type": "string",
           "minLength": 1
