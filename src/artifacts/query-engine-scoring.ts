@@ -3,6 +3,7 @@ import { diagnoseFacetActivations } from './discover-facets.js';
 import { matchTemplateOutputKind } from './template-output-kind.js';
 import { verboseQueryProfile } from './query-engine-verbose.js';
 import { productNameEvidence, skillNameIntent } from './query-engine-name-intent.js';
+import { discountRepeatedTriggerCredit } from './query-engine-trigger-credit.js';
 import type { MetadataEntry } from './types.js';
 
 export function containsTokenSequence(haystack: string[], needle: string[]): boolean {
@@ -280,7 +281,6 @@ export function scoreEntryDetailed(
     }
   }
 
-  // Searchable text — joined once so per-token includes() is cheap
   const titleLower = entry.title.toLowerCase();
   const summaryLower = entry.summary.toLowerCase();
   const pathLower = entry.path.toLowerCase();
@@ -368,7 +368,7 @@ export function scoreEntryDetailed(
       }
     }
   }
-
+  score -= discountRepeatedTriggerCredit(matches, creditedTokens, verbose?.weight);
   const nameIntent = entry.type === 'skill' && entry.name ? skillNameIntent(entry.name, text, tokenize) : [];
   if (nameIntent.length && (!verbose || verbose.weight(nameIntent.filter(token => tokens.includes(token))) === 1)) {
     matches.push({ field: 'name', match: 'token-overlap', value: entry.name, contribution: 1.0006,

@@ -4,7 +4,17 @@ import { skillNameIntent } from '../../../src/artifacts/query-engine-name-intent
 import { scoreEntryDetailed, tokenize } from '../../../src/artifacts/query-engine-scoring.js';
 import type { MetadataEntry } from '../../../src/artifacts/types.js';
 
-describe('compound skill name intent', () => {
+describe('skill name intent', () => {
+  it.each(['create a checkpoint', 'create checkpoint', 'use the checkpoint', 'invoke checkpoint!'])(
+    'recognizes a direct action on the complete single-word name: %s', text => {
+      expect(skillNameIntent('checkpoint', text, tokenize)).toEqual(['checkpoint']);
+    },
+  );
+
+  it.each(['bookkeeping', 'transcript', 'ledger'])('supports direct actions on %s without a vocabulary list', name => {
+    expect(skillNameIntent(name, `create a ${name}`, tokenize)).toEqual([name]);
+  });
+
   it.each([
     ['post-scorer', 'score a social media post before publishing'],
     ['seo-audit', 'seo audit for a docs site'],
@@ -24,6 +34,11 @@ describe('compound skill name intent', () => {
     ['aiwg-refresh', 'file an issue about `aiwg refresh`'],
     ['aiwg-issue', 'file issues in an aiwgish project'],
     ['agent-skill', 'find an agent skill'],
+    ['checkpoint', 'create a checkout'],
+    ['bookkeeping', 'create a booking'],
+    ['transcript', 'create a transport'],
+    ['checkpoint', 'create a checkpoint design'],
+    ['checkpoint', 'write a test plan: create a checkpoint'],
   ])('does not promote %s from incomplete or trailing context: %s', (name, text) => {
     expect(skillNameIntent(name, text, tokenize)).toEqual([]);
   });

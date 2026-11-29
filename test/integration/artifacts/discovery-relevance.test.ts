@@ -38,6 +38,9 @@ describe('plain-language discovery relevance against shipped skills and competin
       'agentic/code/addons/nlp-prod/agents/prompt-engineer.md',
       'agentic/code/addons/testing-quality/skills/flaky-fix/SKILL.md',
       'agentic/code/addons/aiwg-utils/rules/skill-discovery.md',
+      'agentic/code/frameworks/ux-complete/skills/flow-ux-studio/SKILL.md',
+      'agentic/code/frameworks/ux-complete/skills/ux-quickref/SKILL.md',
+      'agentic/code/frameworks/ux-complete/agents/ux-studio-orchestrator.md',
     ];
     for (const source of sources) {
       const target = path.join(tmp, source);
@@ -55,8 +58,22 @@ describe('plain-language discovery relevance against shipped skills and competin
   });
 
   for (const backend of ['local', 'fortemi-core'] as const) {
+    it.each(['prepare a design handoff', 'prepare a design handoff for the checkout flow'])(
+      `${backend}: %s ranks UX Studio first (#4546)`, async phrase => {
+        const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+        try {
+          await discoverCapability(tmp, { phrase, backend, limit: 3, json: true });
+          const result = JSON.parse(output.mock.calls.map(call => call[0]).join(''));
+          expect(result.results[0]).toMatchObject({ type: 'skill', name: 'flow-ux-studio' });
+        } finally {
+          output.mockRestore();
+        }
+      },
+    );
+
     it.each(['prepare a handoff for a new session', 'handoff',
-      'hand off to a new session', 'split this session'])(`${backend}: %s ranks checkpoint first`, async phrase => {
+      'hand off to a new session', 'split this session', 'save my place',
+      'create a checkpoint'])(`${backend}: %s ranks checkpoint first`, async phrase => {
       const output = vi.spyOn(console, 'log').mockImplementation(() => {});
       try {
         await discoverCapability(tmp, { phrase, backend, graph: 'framework', limit: 3, json: true });

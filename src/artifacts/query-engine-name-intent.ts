@@ -1,4 +1,4 @@
-// Recognize complete compound skill names inside a leading natural-language request.
+// Recognize complete skill names inside a leading natural-language request.
 import type { MetadataEntry } from './types.js';
 import type { LexicalMatchDiagnostic } from './query-engine-scoring.js';
 
@@ -7,7 +7,11 @@ export function skillNameIntent(name: string, text: string, tokenize: (value: st
     ...tokenize(value), ...(/\baiwg\b/i.test(value) ? ['aiwg'] : []),
   ])];
   const nameTokens = identityTokens(name);
-  // Single generic words are too ambiguous to bypass query coverage scoring.
+  // A direct action on the complete name is deliberate artifact selection.
+  if (nameTokens.length === 1) {
+    const requested = text.trim().match(/^(?:create|run|use|invoke)\s+(?:(?:a|an|the)\s+)?([a-z][a-z0-9_-]*)[.!?]?$/i);
+    return requested && normalizeIdentity(requested[1]) === normalizeIdentity(name) ? nameTokens : [];
+  }
   if (nameTokens.length < 2) return [];
   const leading = text.replace(/(`+)[\s\S]*?\1/g, ' ').split(/[.!?;:\n]/, 1)[0];
   const queryTokens = identityTokens(leading);
@@ -16,6 +20,10 @@ export function skillNameIntent(name: string, text: string, tokenize: (value: st
     || (token.length >= 6 && token.endsWith('er')
       && (query === token.slice(0, -1) || query === token.slice(0, -2)))));
   return matches.every((token): token is string => token !== undefined) ? matches : [];
+}
+
+function normalizeIdentity(value: string): string {
+  return value.toLowerCase().replace(/[-_]+/g, ' ');
 }
 
 /** Combine explicit product identity with bounded metadata evidence, even in a long request. */
