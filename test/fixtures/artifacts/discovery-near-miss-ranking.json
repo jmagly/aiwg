@@ -1,0 +1,17 @@
+{
+  "cases": [
+    { "noun": "checkout", "nearMiss": "checkpoint" },
+    { "noun": "booking", "nearMiss": "bookkeeping" },
+    { "noun": "transport", "nearMiss": "transcript" }
+  ],
+  "owner": {
+    "name": "flow-design-studio",
+    "title": "Flow: Design Studio",
+    "capability": "Run screen design, UX review and design handoff",
+    "triggers": ["prepare a design handoff"]
+  },
+  "competitor": {
+    "capability": "Prepare a handoff for a new session",
+    "triggers": ["handoff", "prepare a handoff for a new session"]
+  }
+}
