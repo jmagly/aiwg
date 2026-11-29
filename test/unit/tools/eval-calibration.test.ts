@@ -11,15 +11,49 @@ let fixed: Awaited<ReturnType<typeof runOfflinePilot>>;
 async function sample() {
   fixed ??= await runOfflinePilot('tools/eval/datasets/composition-pilot.json', 'test/fixtures/eval-pilot');
   const study = await fixture();
-  const { makeBundles } = await api();
+  const { makeBundles, blindedPacket } = await api();
   const bundle = makeBundles(fixed.pilot!.records, study).find(b => b.split === 'held-out')!;
   const config = { id: 'single', version: '1', treatment: 'single', observed_model: 'synthetic', observed_vendor: 'fixture', observed_family: 'fixture', revision: '1', prompt: study.prompt, settings: { temperature: 0, seed: 1, tools: [], thinking: 'none' }, examples: [] };
   study.evaluators = [{ ...config, prompt_digest: digest(config.prompt), config_digest: digest(config) }];
-  const vote = { episode_id: bundle.id, bundle_digest: bundle.digest, criterion_id: 'Q1', criterion_version: '1', evaluator_id: 'single', config_digest: digest(config), label: 'MET', evidence: ['output'], rationale: 'synthetic fixture only', critical_flags: [], raw_response: 'MET', raw_digest: digest('MET'), cost_usd: 0.01, tokens: 10, latency_ms: 2, option_order: ['MET', 'UNMET'], confidence: 0.8, execution_id: 'initial', retry_of: null, status: 'completed' };
+  const vote = { episode_id: bundle.id, bundle_digest: bundle.digest, evidence_packet_digest: digest(blindedPacket(bundle)), criterion_id: 'Q1', criterion_version: '1', evaluator_id: 'single', config_digest: digest(config), label: 'MET', evidence: ['output'], rationale: 'synthetic fixture only', critical_flags: [], raw_response: 'MET', raw_digest: digest('MET'), cost_usd: 0.01, tokens: 10, latency_ms: 2, option_order: ['MET', 'UNMET'], confidence: 0.8, execution_id: 'initial', retry_of: null, status: 'completed' };
   return { study, vote, bundle, records: fixed.pilot!.records };
 }
 
 describe('offline criterion calibration', () => {
+  it.each(['identical', 'different', 'same-partial', 'missing', 'prompt-drift'])('gates agreement on the full delivered packet: %s', async mode => {
+    const { calibrate } = await api();
+    const { study, vote, records } = await sample();
+    const { config_digest: _hash, prompt_digest: _prompt, ...base } = study.evaluators[0];
+    const other = { ...base, id: 'other' };
+    study.evaluators.push({ ...other, config_digest: digest(other), prompt_digest: digest(other.prompt) });
+    const second = { ...vote, evaluator_id: 'other', execution_id: 'other', config_digest: digest(other) };
+    if (mode === 'different' || mode === 'same-partial') second.evidence_packet_digest = digest({ output: 'partial' });
+    if (mode === 'same-partial') vote.evidence_packet_digest = second.evidence_packet_digest;
+    if (mode === 'missing') delete (second as any).evidence_packet_digest;
+    if (mode === 'prompt-drift') Object.assign(second, { prompt: '{"packet":{"evidence":{"output":"partial"}}}',
+      prompt_digest: digest('{"packet":{"evidence":{"output":"partial"}}}') });
+    study.votes = [vote, second];
+    const receipt = { episode_id: vote.episode_id, bundle_digest: vote.bundle_digest, criterion_id: 'Q1', criterion_version: '1',
+      label: 'MET', evidence: ['output'], rationale: 'synthetic only' };
+    study.humans = ['a', 'b'].map(annotator => ({ ...receipt, annotator, blinded: true }));
+    study.adjudications = [{ ...receipt, adjudicator: 'c' }];
+    const result = calibrate(study, records);
+    const eligible = mode === 'identical';
+    expect(result.evidence_packets).toHaveLength(1);
+    expect(result.evidence_packets[0]).toMatchObject({ eligible, executions: ['initial', 'other'] });
+    expect(result.comparisons[0].paired_n).toBe(eligible ? 1 : 0);
+    expect(result.comparisons[0].conditional_shared_error).toBeNull();
+    expect(result.candidates.map(candidate => candidate.criteria.Q1.metrics.n)).toEqual(eligible ? [1, 1] : [0, 0]);
+    expect(result.candidates.map(candidate => candidate.criteria.Q1.brier_n)).toEqual(eligible ? [1, 1] : [0, 0]);
+    expect(result.human_agreement.Q1.n).toBe(1);
+    expect(result.total_cost_usd).toBe(0.02);
+    const flag = mode === 'missing' ? 'evidence-packet-missing' : mode === 'prompt-drift' ? 'evidence-packet-unverifiable' : 'evidence-packet-mismatch';
+    expect(result.evidence_packets[0].flags).toEqual(eligible ? [] : [flag]);
+    for (const raw of result.raw_votes) expect(raw.critical_flags).toEqual(eligible ? [] : [flag]);
+    expect(vote.critical_flags).toEqual([]);
+    validateEvalContract('CalibrationReport', result);
+  });
+
   it('defines strict rubric, receipt and study contracts in the existing eval family', async () => {
     const schema = JSON.parse(await readFile('tools/eval/datasets/contracts.v1.schema.json', 'utf8'));
     expect(schema.$defs).toHaveProperty('CalibrationStudy');
@@ -157,14 +191,14 @@ describe('offline criterion calibration', () => {
   });
 
   it('compares synthetic labels on identical bundles and preserves retries, human disagreement and all costs', async () => {
-    const { calibrate, makeBundles } = await api();
+    const { calibrate, makeBundles, blindedPacket } = await api();
     const report = await runOfflinePilot('tools/eval/datasets/composition-pilot.json', 'test/fixtures/eval-pilot');
     const study = await fixture();
     const bundles = makeBundles(report.pilot!.records, study);
     const bundle = bundles.find((b: any) => b.split === 'held-out')!;
     const config = { id: 'single', version: '1', treatment: 'single', observed_model: 'synthetic', observed_vendor: 'fixture', observed_family: 'fixture', revision: '1', prompt: study.prompt, settings: { temperature: 0, seed: 1, tools: [], thinking: 'none' }, examples: [] };
     study.evaluators = [{ ...config, prompt_digest: digest(config.prompt), config_digest: digest(config) }];
-    const base = { episode_id: bundle.id, bundle_digest: bundle.digest, criterion_id: 'Q1', criterion_version: '1', evaluator_id: 'single', config_digest: digest(config), label: 'MET', evidence: ['output'], rationale: 'synthetic fixture only', critical_flags: [], raw_response: 'MET', raw_digest: digest('MET'), cost_usd: 0.01, tokens: 10, latency_ms: 2, option_order: ['MET', 'UNMET'], confidence: 0.8 };
+    const base = { episode_id: bundle.id, bundle_digest: bundle.digest, evidence_packet_digest: digest(blindedPacket(bundle)), criterion_id: 'Q1', criterion_version: '1', evaluator_id: 'single', config_digest: digest(config), label: 'MET', evidence: ['output'], rationale: 'synthetic fixture only', critical_flags: [], raw_response: 'MET', raw_digest: digest('MET'), cost_usd: 0.01, tokens: 10, latency_ms: 2, option_order: ['MET', 'UNMET'], confidence: 0.8 };
     study.votes = [{ ...base, execution_id: 'failed', retry_of: null, status: 'provider-error', label: null, raw_response: 'timeout', raw_digest: digest('timeout') }, { ...base, execution_id: 'retry', retry_of: 'failed', status: 'completed' }];
     study.humans = ['ann-a', 'ann-b'].map((annotator, i) => ({ episode_id: bundle.id, bundle_digest: bundle.digest, criterion_id: 'Q1', criterion_version: '1', annotator, blinded: true, label: i ? 'UNMET' : 'MET', evidence: ['output'], rationale: 'synthetic label' }));
     study.adjudications = [{ episode_id: bundle.id, bundle_digest: bundle.digest, criterion_id: 'Q1', criterion_version: '1', adjudicator: 'ann-c', label: 'UNMET', evidence: ['output'], rationale: 'synthetic disagreement retained' }];
@@ -207,7 +241,7 @@ describe('offline criterion calibration', () => {
   });
 
   it('keeps rubric-design examples and the development family out of the held-out estimate', async () => {
-    const { calibrate, makeBundles } = await api();
+    const { calibrate, makeBundles, blindedPacket } = await api();
     const { study, vote, records } = await sample();
     const bundles = makeBundles(records, study);
     const dev = bundles.find(b => b.split === 'dev')!;
@@ -215,7 +249,7 @@ describe('offline criterion calibration', () => {
     const { config_digest: _hash, prompt_digest: _prompt, ...base } = study.evaluators[0];
     const config = { ...base, id: 'design', treatment: 'calibration' as const, examples: [dev.id] };
     study.evaluators = [{ ...config, config_digest: digest(config), prompt_digest: digest(config.prompt) }];
-    const labeled = (bundle: typeof dev, execution: string, label: string) => ({ ...vote, episode_id: bundle.id, bundle_digest: bundle.digest, evaluator_id: 'design', config_digest: digest(config), execution_id: execution, label });
+    const labeled = (bundle: typeof dev, execution: string, label: string) => ({ ...vote, episode_id: bundle.id, bundle_digest: bundle.digest, evidence_packet_digest: digest(blindedPacket(bundle)), evaluator_id: 'design', config_digest: digest(config), execution_id: execution, label });
     study.votes = [labeled(dev, 'design-example', 'MET'), labeled(held, 'held-vote', 'UNMET')];
     const human = (bundle: typeof dev, annotator: string, label: string) => ({ episode_id: bundle.id, bundle_digest: bundle.digest, criterion_id: 'Q1', criterion_version: '1', annotator, blinded: true as const, label, evidence: ['output'], rationale: 'synthetic only' });
     study.humans = [human(dev, 'a', 'UNMET'), human(dev, 'b', 'UNMET'), human(held, 'a', 'MET'), human(held, 'b', 'MET')];

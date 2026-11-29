@@ -37,7 +37,7 @@ describe('durable decision review runtime', () => {
     await h.service.create(scope(actor('alice', ['requester'])), input(1000));
     const evaluation = {
       evaluatorModel: 'synthetic-snapshot-1', evaluatorVendor: 'fixture-vendor', evaluatorFamily: 'fixture-family',
-      acceptanceCriteriaRef: 'criteria/v1#sha256-fixture',
+      evidencePacketDigest: digest, acceptanceCriteriaRef: 'criteria/v1#sha256-fixture',
       disagreements: [{ claimRef: 'claim-1', generatorPosition: 'accept', evaluatorPosition: 'reject', resolutionRef: 'check/failure-1' }],
     };
     const rejected = await h.service.decide(scope(actor('bob')), 'review-1', 'reject', 'check failed', evaluation);
@@ -66,7 +66,7 @@ describe('durable decision review runtime', () => {
     const schema = JSON.parse(await readFile(new URL('../../../schemas/decision/DecisionReview.schema.json', import.meta.url), 'utf8'));
     const schemaValid = new Ajv2020({ strict: false }).compile(schema);
     for (const invalid of [null, [], { evaluatorModel: 42 }, { evaluatorVendor: ' ' }, { evaluatorFamily: '' },
-      { acceptanceCriteriaRef: false }, { reReviewOf: 12 }, { unexpected: true }, { disagreements: {} },
+      { evidencePacketDigest: 'bad' }, { evidencePacketDigest: 7 }, { acceptanceCriteriaRef: false }, { reReviewOf: 12 }, { unexpected: true }, { disagreements: {} },
       { disagreements: [{ claimRef: 'c', generatorPosition: 'yes' }] },
       { disagreements: [{ claimRef: 'c', generatorPosition: 'yes', evaluatorPosition: 'no', resolutionRef: '' }] },
     ]) {

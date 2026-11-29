@@ -4,6 +4,7 @@ Review ID, reviewer and date: {{identity}}
 Inventory ID, test file, line/body identity and source hash: {{source_binding}}
 Runner lane/case IDs and evidence receipt: {{runner_binding}}
 Observed evaluator model/vendor/family: {{observed_identity_or_unknown}}
+Complete delivered evidence packet (`evidencePacketDigest`, sha256): {{packet_digest}}
 Acceptance criteria reference: {{criteria_version_or_digest}}
 Generator/evaluator disagreements and resolution/check references: {{disagreements}}
 Previous review after material fixes (`reReviewOf`): {{previous_review_ref}}
@@ -31,3 +32,4 @@ file completely reviewed from one selected case; machine review input must match
 
 Machine records carry these optional fields in `spec.evaluation`; see `$AIWG_ROOT/docs/decision/evaluator-calibration.md`.
 Agreement is not proof; consequential conclusions need executable checks or accountable human acceptance.
+Every reviewer receives the same full evidence packet. Partial-information agreement is not consensus; missing or different packet digests exclude the panel from agreement statistics.

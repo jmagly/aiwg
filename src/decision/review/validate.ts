@@ -23,14 +23,33 @@ export function validateReviewEvaluation(value: unknown): void {
   const object = (item: unknown): item is Record<string, unknown> =>
     typeof item === 'object' && item !== null && !Array.isArray(item);
   const text = (item: unknown) => typeof item === 'string' && item.trim().length > 0 && item.length <= 8192;
-  const fields = ['evaluatorModel', 'evaluatorVendor', 'evaluatorFamily', 'acceptanceCriteriaRef', 'reReviewOf'];
+  const fields = ['evaluatorModel', 'evaluatorVendor', 'evaluatorFamily', 'acceptanceCriteriaRef', 'reReviewOf', 'evidencePacketDigest'];
   if (!object(value) || Object.keys(value).some(key => key !== 'disagreements' && !fields.includes(key))
     || fields.some(key => value[key] !== undefined && !text(value[key]))) throw new ReviewIntegrityError('Invalid review evaluation');
+  if (value.evidencePacketDigest !== undefined && !digestPattern.test(String(value.evidencePacketDigest))) {
+    throw new ReviewIntegrityError('Invalid review evidence packet digest');
+  }
   if (value.disagreements !== undefined && (!Array.isArray(value.disagreements) || value.disagreements.some(item =>
     !object(item) || Object.keys(item).some(key => !['claimRef', 'generatorPosition', 'evaluatorPosition', 'resolutionRef'].includes(key))
     || !text(item.claimRef) || !text(item.generatorPosition) || !text(item.evaluatorPosition)
     || (item.resolutionRef !== undefined && !text(item.resolutionRef))))) throw new ReviewIntegrityError('Invalid review disagreements');
   assertReviewProjection(value);
+}
+
+/** Packet equality is necessary for agreement statistics, never proof of completeness or correctness. */
+export function compareEvidencePackets(received: readonly (string | undefined)[], expected?: string) {
+  const flags: string[] = [];
+  if (!received.length || received.some(value => value === undefined || !digestPattern.test(value))) flags.push('evidence-packet-missing');
+  const known = received.filter((value): value is string => value !== undefined && digestPattern.test(value));
+  if (new Set(known).size > 1 || (expected !== undefined && known.some(value => value !== expected))) flags.push('evidence-packet-mismatch');
+  return { eligible: flags.length === 0, flags };
+}
+
+/** Compare one proposal's reviewers; historical receipts without packet digests are ineligible. */
+export function reviewEvidencePacketAgreement(review: DecisionReview, proposalVersion = review.proposals.at(-1)?.version) {
+  const decisions = review.decisions.filter(decision => decision.proposalVersion === proposalVersion);
+  return { proposalVersion, reviewers: decisions.length,
+    ...compareEvidencePackets(decisions.map(decision => decision.evaluation?.evidencePacketDigest)) };
 }
 /** Enforce reference-only default review payloads; do not echo rejected material. */
 export function assertReviewProjection(value: unknown): void {

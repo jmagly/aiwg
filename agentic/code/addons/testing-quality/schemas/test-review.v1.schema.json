@@ -233,6 +233,11 @@
           "pattern": "\\S",
           "description": "Observed model family; unknown remains unknown. CLI names are not model families."
         },
+        "evidencePacketDigest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "description": "Digest of the complete evidence packet delivered to this reviewer. Missing historical digests do not qualify for agreement statistics."
+        },
         "acceptanceCriteriaRef": {
           "type": "string",
           "minLength": 1,

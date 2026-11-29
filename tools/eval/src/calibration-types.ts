@@ -31,6 +31,8 @@ export interface Evaluator {
 export interface Vote {
   episode_id: string;
   bundle_digest: string;
+  /** Complete blinded packet delivered to the judge; absent historical receipts are ineligible. */
+  evidence_packet_digest?: string;
   criterion_id: string;
   criterion_version: string;
   evaluator_id: string;
