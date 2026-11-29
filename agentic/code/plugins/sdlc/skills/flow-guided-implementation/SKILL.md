@@ -44,6 +44,10 @@ From issue requirements:
 3. **Bounded iteration** - Auto-retry up to N times, then escalate
 4. **Autonomous decision-making** - Don't ask unless truly blocked
 
+## UX handoff input
+
+When the install registry lists `ux` or `ux-complete` and `07-handoff.md` is complete, decompose that handoff into Phase 2 implementation tasks. A pending handoff is not a task source. When those keys are absent, ignore UX studio records and do not load UX studio skills.
+
 ## Workflow
 
 ```

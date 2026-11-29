@@ -51,6 +51,7 @@ describe('required provider deployment lane', () => {
       'test/integration/bundle-reconciliation-codex-cli.test.ts',
       'test/integration/refresh-managed-deployment.test.ts',
       'test/integration/harness-bootstrap-audit.test.ts',
+      'test/integration/sdlc-ux-complement-deployment.test.ts',
     ]);
     expect(deployment.test.include).toEqual(deploymentFiles);
     expect(deployment.test).toMatchObject({

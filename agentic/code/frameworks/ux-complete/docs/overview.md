@@ -30,8 +30,8 @@ and defaults. #4536 adapts Intent and Design methods into those defaults;
 attribution is `$AIWG_ROOT/agentic/code/frameworks/ux-complete/NOTICE`.
 Stage templates and the completeness index (#4533) are shipped.
 Live verification (#4534) ships as `ux-live-verify` through browser-control.
-SDLC integration (#4535) and a clean-machine user guide (#4537) follow
-separately. An unresolved required
+The SDLC complement (#4535) is shipped. A clean-machine user guide (#4537)
+follows separately. An unresolved required
 capability leaves the run pending; deployment success is not an end-to-end
 design validation. The scaffold never claims a missing checker or live pass.
 
@@ -65,3 +65,30 @@ It captures inspected screenshots at 375/768/1280, keyboard paths, project-first
 axe WCAG 2.2 AA scans, console errors and reduced motion. Missing driver or
 evidence leaves verification incomplete. See [Live UX verification](live-verification.md)
 for headless fallback, the optional pinned CDN dependency and stage 6 blockers.
+
+## Complement with sdlc-complete
+
+Each framework works alone. Complement applies only when the other is installed.
+
+Read the project install registry written by `aiwg use`. ux-complete is present
+when `ux` or `ux-complete` is listed. sdlc-complete is present when `sdlc` or
+`sdlc-complete` is listed. If the other key is absent, do not load that
+framework's skills, agents or templates.
+
+When both are installed:
+
+- `dualtrack-discovery-design`, UX Lead (`ux-lead`), Product Designer
+  (`product-designer`), `intake-start`, `intake-wizard` and
+  `flow-iteration-dual-track` offer `flow-ux-studio` for UI work
+  (`aiwg show skill flow-ux-studio --body`).
+- A completed handoff (`07-handoff.md`) becomes implementation tasks in
+  `flow-guided-implementation`. A pending handoff is not a task source.
+- Completed verify results (`06-verify.md`, Blocking none) attach as test
+  evidence in `flow-test-strategy-execution`. Pending or blocked verification
+  is a gap, not a pass. Live verification is the `ux-live-verify` skill, named
+  on the stage 6 template Blocking line.
+- ux-complete does not ship `ux-lead`, `product-designer`,
+  `accessibility-specialist`, `frontend-specialist` or `react-expert`. Those
+  sdlc-complete agents are reviewers and fallbacks
+  (`aiwg show agent <id> --body`).
+- Stage 5 worker builders launch with `aiwg models resolve`.

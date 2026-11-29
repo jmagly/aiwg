@@ -187,6 +187,16 @@ tool cancellation, missing answer or model judgement cannot pass a gate. Record
 the human's answer and date in 00, 03 or 07 respectively. Scope changes reopen
 Gate A; direction changes reopen Gate B and invalidate affected downstream checks.
 
+## SDLC complement
+
+Read the project install registry written by `aiwg use`. sdlc-complete is present
+when `sdlc` or `sdlc-complete` is listed. When it is present, reuse its agents as
+reviewers and fallbacks and do not ship duplicates: `ux-lead`, `product-designer`,
+`accessibility-specialist`, `frontend-specialist` and `react-expert`
+(`aiwg show agent <id> --body`). A completed handoff feeds construction
+implementation tasks; completed verify results feed test evidence. When those keys are absent, this flow stands alone: do not load those agent files. Stage 5
+workers still launch only through `aiwg models resolve`.
+
 ## Result
 
 Return tier/mode, stages run/skipped and reasons, capability owners, artifacts,

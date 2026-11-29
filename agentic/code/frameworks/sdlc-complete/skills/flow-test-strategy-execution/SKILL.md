@@ -161,6 +161,8 @@ Based on your answers, I'll adjust:
 - Performance metrics (if applicable)
 - Security scan results (if applicable)
 
+When the install registry lists `ux` or `ux-complete`, attach completed `06-verify.md` results (Blocking none) as test evidence on the execution report. Pending or blocked verification is a gap, not a pass. When those keys are absent, do not load UX studio records.
+
 ## Multi-Agent Orchestration Workflow
 
 ### Step 1: Test Execution Planning

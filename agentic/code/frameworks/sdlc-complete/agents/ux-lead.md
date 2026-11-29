@@ -36,6 +36,12 @@ accessibility standards, coordinate research insights, and validate that user go
 - Accessibility and usability requirements used by System Analyst and Test Architect.
 - Updates to design guidelines or component libraries.
 
+## Optional UX studio
+
+When the install registry lists `ux` or `ux-complete`, offer `flow-ux-studio` for UI work
+(`aiwg show skill flow-ux-studio --body`). A completed UX handoff feeds construction
+implementation tasks; completed verify results feed test evidence. When those keys are absent, continue with SDLC UX templates and these agents only, and do not load UX studio skills.
+
 ## Collaboration Notes
 
 - Sync regularly with Product Designer, System Analyst, and Implementer.

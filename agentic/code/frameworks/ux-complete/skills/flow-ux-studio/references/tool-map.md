@@ -36,7 +36,10 @@ If unresolved, record unavailable and return a pending plan.
 - Handoff packages the whole run and may attach per-screen specifications.
   Completeness/index uses `ux-handoff-index`; stage templates are listed in
   [the template map](stage-templates.md). Live evidence via browser-control is #4534.
-- Existing SDLC UX specialists retain their ownership; integration is #4535.
+- SDLC UX agents stay in sdlc-complete. When the install registry lists `sdlc`
+  or `sdlc-complete`, use `ux-lead`, `product-designer`, `accessibility-specialist`,
+  `frontend-specialist` and `react-expert` as reviewers and fallbacks
+  (`aiwg show agent`). When those keys are absent, do not load their files.
   This package does not duplicate them or claim they are installed.
 - Adapted Intent and Design methods ship in the default skills (#4536).
   Read `NOTICE` for credit, the Apache-2.0 text, and the change note.

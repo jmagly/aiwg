@@ -63,6 +63,8 @@ export const deploymentFiles = [
   'test/integration/refresh-managed-deployment.test.ts',
   // Offline #3935 inventory: built CLI deploy/refresh across the 18 harnesses.
   'test/integration/harness-bootstrap-audit.test.ts',
+  // sdlc-complete and ux-complete together, and each framework alone (#4535).
+  'test/integration/sdlc-ux-complement-deployment.test.ts',
 ];
 // CI keeps full-corpus deployments serial within each shard. The legacy
 // Devin upgrade regression (#4359) owns a third shard (~555 s locally), so
@@ -84,7 +86,10 @@ export const deploymentShards = [
     'test/integration/refresh-managed-deployment.test.ts',
     'test/integration/harness-bootstrap-audit.test.ts',
   ],
-  ['test/integration/devin-legacy-migration.test.ts'],
+  [
+    'test/integration/devin-legacy-migration.test.ts',
+    'test/integration/sdlc-ux-complement-deployment.test.ts',
+  ],
 ];
 // Exhaustive provider deployment matrices run before releases, while focused
 // CLI contracts and a small provider smoke matrix remain in the default lane.

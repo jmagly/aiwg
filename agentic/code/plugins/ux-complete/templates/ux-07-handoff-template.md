@@ -42,6 +42,12 @@ Date: pending
 
 Run ux-handoff-index after the human answer. Sign-off alone cannot prove completion.
 
+## SDLC construction
+
+When the install registry lists `sdlc` or `sdlc-complete` and this handoff is
+complete, those specifications become implementation tasks for
+flow-guided-implementation. A pending handoff is not a task source. When those keys are absent, the handoff stands alone; do not load SDLC construction files.
+
 ## Result
 
 Record the actual outcome and any tier/mode omissions with reasons.
