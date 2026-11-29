@@ -628,7 +628,8 @@
     "frameworks/ux-complete/overview",
     "frameworks/ux-complete/handoff-index",
     "frameworks/cicd-complete/agent-guide",
-    "frameworks/ux-complete/live-verification"
+    "frameworks/ux-complete/live-verification",
+    "frameworks/ux-complete/user-guide"
   ],
   "sections": [
     {
@@ -4812,6 +4813,13 @@
       "title": "Live Verification",
       "summary": "ux-live-verify implements ux.a11y-live at stage 6 of flow-ux-studio.",
       "file": "frameworks/ux-complete/live-verification.md",
+      "parent": "frameworks/ux-complete"
+    },
+    {
+      "id": "frameworks/ux-complete/user-guide",
+      "title": "User Guide",
+      "summary": "Design this screen with flow-ux-studio: simplify notification settings for",
+      "file": "frameworks/ux-complete/user-guide.md",
       "parent": "frameworks/ux-complete"
     }
   ],
