@@ -11,6 +11,8 @@ import { resolveWorkerInvocation } from '../../../src/serve/worker-invocation.js
 import { qualificationDigest } from '../../../src/models/qualification-digest.mjs';
 import { SessionLauncher, resetInProcessAllowanceLedger } from '../../../tools/ralph-external/session-launcher.mjs';
 import { ScopedFailureBreaker } from '../../../tools/ralph-external/lib/consecutive-failure-circuit-breaker.mjs';
+import { prepareWorkerRetry } from '../../../tools/ralph-external/lib/worker-retry-evidence.mjs';
+import { inspectWorkerPath } from '../../../src/serve/worker-invocation-paths.js';
 import { parseWorkerLaunchArgs } from '../../../tools/ralph-external/lib/worker-launch-cli.mjs';
 
 const roots = [], breakers = [];
@@ -144,6 +146,44 @@ describe('T-OG-04 open predecessor and explicit correction (#3831)', () => {
     expect((await record(f.root, 2)).previousAttemptId).toBeNull();
     await f.uncertain(1);
     expect((await f.attempt(3, { task: 'bugfix' })).termination).toBe('confirmed');
+  });
+
+  it('exports mission retry evidence only after bound termination and with resolved health windows', async () => {
+    const f = await fixture();
+    const first = await f.attempt(1);
+    const original = await record(f.root, 1);
+    expect(original).not.toHaveProperty('missionRetry');
+    await f.uncertain(1);
+    const retryOf = { runDir: join(f.root, 'run-1') };
+    await expect(f.attempt(2, { retryOf, missionCycleId: 'failed-node' }))
+      .rejects.toMatchObject({ code: 'UNCERTAIN_TERMINATION' });
+    await f.attempt(2, { retryOf, missionCycleId: 'failed-node', checkDescendants: true });
+    const retried = await record(f.root, 2);
+    expect(retried.missionRetry).toEqual({ cycleId: 'failed-node', previousAttemptId: first.invocationId,
+      taskBindingDigest: retried.taskBindingDigest, termination: 'confirmed', health: retried.health });
+    expect(retried.health.hardTimeoutSeconds).toBe(10);
+    expect(await record(f.root, 1)).toEqual(original);
+  });
+
+  it('requires a new bound plan and valid health windows for mission retry evidence', async () => {
+    const f = await fixture();
+    await f.attempt(1);
+    const invocationPath = join(f.root, 'plan-1.json');
+    const saved = JSON.parse(await readFile(invocationPath, 'utf8'));
+    const options = { runDir: join(f.root, 'not-launched'), missionCycleId: 'failed-node',
+      retryOf: { runDir: join(f.root, 'run-1') } };
+    const context = { saved, inspect: inspectWorkerPath, workerWritableRoots: [f.work] };
+    await expect(prepareWorkerRetry(options, context)).rejects.toMatchObject({ code: 'UNBOUND_RETRY_EVIDENCE' });
+    saved.invocation.health = {};
+    await expect(prepareWorkerRetry({ ...options, invocationPath }, context))
+      .rejects.toMatchObject({ code: 'UNBOUND_RETRY_EVIDENCE' });
+    expect(f.launchIsolated).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['', 42, 'without-predecessor'])('refuses invalid mission retry binding %s', async missionCycleId => {
+    const f = await fixture();
+    await expect(f.attempt(1, { missionCycleId })).rejects.toMatchObject({ code: 'UNBOUND_RETRY_EVIDENCE' });
+    expect(f.launchIsolated).not.toHaveBeenCalled();
   });
 
   it('requires a predecessor for the explicit correction option', () => {

@@ -176,10 +176,24 @@ export async function prepareWorkerRetry(options, { saved, inspect, workerWritab
       checkDescendants: options.checkDescendants, onVerified: value => { evidence = value; } });
   }
   await assertNoOpenPredecessor({ ...options, saved, inspect, retryOf, workerWritableRoots });
+  if (options.missionCycleId !== undefined) {
+    // Opt-in bridge for the mission conductor; legacy evidence stays byte-identical.
+    const { validateWorkerPayload } = await importImpl(import.meta.url, 'mission-protocol/codecs.js');
+    if (typeof options.missionCycleId !== 'string' || !options.missionCycleId || !evidence
+      || !/^sha256:[a-f0-9]{64}$/.test(evidence.taskBindingDigest)
+      || !validateWorkerPayload('workerEffectiveHealth', saved.invocation.health).valid) {
+      const error = new Error('Mission retry requires a cycle ID, bound predecessor and resolved health windows');
+      error.code = UNBOUND_RETRY_EVIDENCE_CODE;
+      throw error;
+    }
+    evidence.missionRetry = { cycleId: options.missionCycleId, previousAttemptId: evidence.previousAttemptId,
+      taskBindingDigest: evidence.taskBindingDigest, termination: 'confirmed', health: structuredClone(saved.invocation.health) };
+  }
   return evidence;
 }
 
 export function workerRetryRecordFields(evidence) {
   return { ...(evidence ? { taskBindingDigest: evidence.taskBindingDigest,
-    ...(evidence.retryCorrection ? { retryCorrection: evidence.retryCorrection } : {}) } : {}) };
+    ...(evidence.retryCorrection ? { retryCorrection: evidence.retryCorrection } : {}),
+    ...(evidence.missionRetry ? { missionRetry: evidence.missionRetry } : {}) } : {}) };
 }
