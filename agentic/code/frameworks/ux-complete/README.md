@@ -48,7 +48,7 @@ this scaffold alone.
 | #4534 | Shipped: `ux-live-verify` on browser-control, project axe/CDN/CSP strategy and stage 6 blockers. |
 | #4535 | Shipped: complementary sdlc-complete touchpoints without duplicate UX agents. |
 | #4536 | Shipped: Intent and Design methods adapted into the default skills. Attribution is in `NOTICE`. |
-| #4537 | User guide and clean-machine validation. |
+| #4537 | Prompt-led user guide: `$AIWG_ROOT/docs/frameworks/ux-complete/user-guide.md`. |
 
 Stage records resolve beneath the artifact root returned by
 `aiwg artifacts path --json --check-write`, in `ux/<slug>/`.

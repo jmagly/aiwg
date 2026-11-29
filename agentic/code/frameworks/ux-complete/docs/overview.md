@@ -30,8 +30,8 @@ and defaults. #4536 adapts Intent and Design methods into those defaults;
 attribution is `$AIWG_ROOT/agentic/code/frameworks/ux-complete/NOTICE`.
 Stage templates and the completeness index (#4533) are shipped.
 Live verification (#4534) ships as `ux-live-verify` through browser-control.
-The SDLC complement (#4535) is shipped. A clean-machine user guide (#4537)
-follows separately. An unresolved required
+The SDLC complement (#4535) is shipped. The [prompt-led user guide](user-guide.md) (#4537) covers setup,
+tiers, gates, review packages and fallbacks. An unresolved required
 capability leaves the run pending; deployment success is not an end-to-end
 design validation. The scaffold never claims a missing checker or live pass.
 
