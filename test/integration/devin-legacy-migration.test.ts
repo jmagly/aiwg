@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnFileWithCapture as spawnSync } from '../helpers/exec-file-capture.js';
 import { gunzipSync } from 'node:zlib';
 
 const repo = path.resolve(import.meta.dirname, '../..');

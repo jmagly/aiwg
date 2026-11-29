@@ -456,7 +456,7 @@ export function mainDeploymentIncludesAddons(
   selectedMode: string,
   providerDeployArgs: string[],
 ): boolean {
-  return (((provider === 'claude' || provider === 'pi' || provider === 'omp')
+  return (((provider === 'claude' || provider === 'pi' || provider === 'omp' || provider === 'devin')
     && ['general', 'sdlc', 'both', 'all'].includes(selectedMode))
     || (provider === 'codex' && selectedMode === 'all'))
     && !providerDeployArgs.some(arg => arg === '--source' || arg.startsWith('--source='))

@@ -102,8 +102,8 @@ describe('nextStepsFor()', () => {
 });
 
 describe('mainDeploymentIncludesAddons()', () => {
-  it('recognizes native Pi/OMP root modes whose provider collector includes every addon', () => {
-    for (const provider of ['pi', 'omp']) {
+  it('recognizes Pi/OMP/Devin root modes without repeating full addon deployments (#4564)', () => {
+    for (const provider of ['pi', 'omp', 'devin']) {
       for (const mode of ['general', 'sdlc', 'both', 'all']) {
         expect(mainDeploymentIncludesAddons(provider, mode, ['--mode', mode, '--provider', provider])).toBe(true);
       }
@@ -111,7 +111,7 @@ describe('mainDeploymentIncludesAddons()', () => {
   });
 
   it('keeps explicit addon sources and non-collector modes on the addon deployment path', () => {
-    for (const provider of ['pi', 'omp']) {
+    for (const provider of ['pi', 'omp', 'devin']) {
       expect(mainDeploymentIncludesAddons(provider, 'sdlc', [
         '--mode', 'sdlc', '--provider', provider, '--source', '/tmp/addon',
       ])).toBe(false);
