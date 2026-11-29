@@ -91,6 +91,88 @@ paid calls are not part of this procedure's implementation.
    prompt, rubric, tool, threshold or task-distribution changes. Link each material
    fix's re-review to the previous review and its applicable calibration report.
 
+## Alternative annotator substitution (#4557)
+
+The existing `tools/eval` calibration archive supports varying human panels through
+an optional `substitution` protocol in `CalibrationStudy`. This is a narrower
+question than accuracy: can one fixed judge substitute for a typical annotator
+within a tolerance on the observed pool? No adjudicated label or fixed annotator
+pairing is required for this measurement. Human labels remain operator-sourced.
+
+Before inspecting outcomes, declare the evaluator ID and configuration digest,
+`method: hierarchical-paired-percentile`, `metric: exact-agreement`, a uint32
+`seed`, `resamples` (at least 100), one-sided `alpha` (between 0 and 0.5),
+`min_items` (at least 2), `min_panel` (at least 2), and `tolerances`, mapping each
+tested criterion ID to a nonnegative agreement margin at most 1. The minimums are
+structural requirements, not a power analysis; choose adequate sample sizes and
+resamples per study. No default tolerance is supplied. The protocol is included in
+the existing frozen study commitment and names the exact evaluator configuration;
+do not change it after observing labels. A digest binds content, not the date of
+predeclaration; retain the operator's independent study registration.
+
+On eligible held-out items, the statistic is the equally weighted mean of
+`agreement(judge, human reference) - agreement(alternative human, human reference)`.
+For each item, average the first term over its assessed human labels and the
+second over all ordered pairs of distinct annotators. Exact categorical agreement
+is used for binary, ordinal and nominal criteria; numeric rubric weights do not
+enter this test. This explicitly scoped implementation does not claim reproduction
+of the paper's empirical results or establish accuracy.
+
+Each bootstrap replicate samples items with replacement, then independently samples
+the original number of human labels with replacement within each selected item.
+Recompute both terms from that same resampled panel, retaining the judge's fixed
+vote. Human pairs use distinct slots; resampled slots can contain the same original
+annotator's label. Item weights remain equal when panel sizes differ. Report the
+empirical inverse-CDF `alpha` quantile (nearest rank, no interpolation) of the
+paired differences. Substitution is `supported` only if that lower quantile is
+strictly greater than `-tolerance`; equality is `not supported`. This is a
+criterion-level one-sided percentile decision, without a simultaneous claim across
+criteria. A failed decision is not proof that the judge is worse.
+
+Preserve all archived attempts. The existing validated retry rule selects a completed
+vote once per item; provider failures, missing votes, partials and abstentions are
+excluded, with counts retained. `CANNOT_ASSESS` and `NOT_APPLICABLE` human labels
+do not become assessed panel labels. Count excluded labels, unavailable judge
+votes and panels below the declared minimum separately. Results apply only to
+eligible items; exclusions can bias the pool. Unlisted criterion tolerances or
+too few eligible items yield `insufficient evidence` and null estimates/quantiles.
+Reports retain eligible item counts, human-label and distinct-annotator counts,
+panel-size ranges, the declared protocol and its digest, and this scope caveat:
+
+> Substitution is relative to the observed pool; not ground truth.
+
+For #4240, a `supported` result can satisfy the human-comparison evidence requirement
+for the specific claim **“judge substitutes for a typical annotator within
+tolerance”**, on that criterion, configuration and eligible pool. Link the archived
+study/report digests, predeclaration and exclusions in the claim's human disposition.
+It cannot satisfy a ground-truth accuracy claim, supply missing human evidence,
+override a `not supported` or `insufficient evidence` result, or transfer to another
+rubric, configuration or population. Keep executable checks and accountable human
+acceptance. The existing overall #3315/#4240 reliability/production gate stays
+blocked; no production gate may rely on an LLM judge alone. Fixed double annotation
+and adjudication remain the existing ground-truth path when that is the claim.
+
+Use `aiwg-eval judge-collect --run-dir <archive> --analyze-only` to analyze the existing
+`study.json` without calls or writes (`--format markdown` for prose). For a new
+collection, `--study <file>` supplies the frozen initial study. The existing dry-run
+plan exposes `evaluator_configurations` so the operator can bind the intended
+configuration digest before freezing the substitution protocol. Start with empty
+evaluator/vote arrays; collection materializes those declared configurations.
+The default frozen pilot remains insufficient and has no substitution protocol.
+See `$AIWG_ROOT/tools/eval/README.md` for commands.
+
+REF-3277 (Omar et al., 2026, AltRA-Test, arXiv:2611.26073v1) is described in issue
+#4557 as evaluated on 20 datasets spanning text, image, audio and video with 18
+model judges; corpus grade A-, MODERATE. This implementation is scoped to the
+issue's provided description; paper performance results are not AIWG evidence.
+The research caveat supplied by the issue is:
+
+> substitution is relative to the observed pool and doesn't establish ground truth.
+
+These reported study settings do not validate any AIWG judge, guarantee adequate
+power for small panels, establish independent errors, or justify reduced human
+review. Synthetic fixtures verify computation only.
+
 ## Blank report template
 
 Copy this block once per configuration. Leave measurements blank until observed;

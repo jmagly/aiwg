@@ -27,3 +27,6 @@ export function reliabilityRefusal(study: Pick<CalibrationStudy, 'humans' | 'adj
 }
 
 export const MEASUREMENT_RECOMMENDATION = "Insufficient evidence; #3315's claim gate stays blocked. Retain executable checks and human assessment. No reliability claim is made.";
+
+// Substitution evidence has a narrower scope than accuracy or production acceptance.
+export const SUBSTITUTION_CAVEAT = 'Substitution is relative to the observed pool; not ground truth.';

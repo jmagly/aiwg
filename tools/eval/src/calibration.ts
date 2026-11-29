@@ -4,6 +4,7 @@ import path from 'node:path';
 import { MEASUREMENT_RECOMMENDATION, reliabilityRefusal } from './calibration-authority.js';
 import { validateStudy, humanPair } from './calibration-validate.js';
 import { criterionMetrics, clusteredInterval, scoreCriteria } from './calibration-metrics.js';
+import { substitutionReport } from './calibration-substitution.js';
 import type { CalibrationStudy, FixedOutput, Vote } from './calibration-types.js';
 export { makeBundles, blindedPacket } from './calibration-validate.js';
 export { criterionMetrics, clusteredInterval, scoreCriteria, ensembleLabel } from './calibration-metrics.js';
@@ -94,6 +95,7 @@ export function calibrate(study: CalibrationStudy, records: FixedOutput[]) {
     raw_votes: study.votes, raw_humans: study.humans, adjudications: study.adjudications,
     human_disagreements: new Set(study.humans.filter(h => new Set(humanPair(study.humans, h).map(x => x.label)).size > 1).map(h => `${h.episode_id}:${h.criterion_id}`)).size,
     human_agreement, candidates, comparisons,
+    ...(study.substitution ? { substitution: substitutionReport(study, estimate, selected) } : {}),
     total_cost_usd: sumAccounting(study.votes.map(v => v.cost_usd)),
     thresholds: study.thresholds,
     recommendation: MEASUREMENT_RECOMMENDATION,
@@ -116,5 +118,8 @@ export function calibrationMarkdown(report: CalibrationReport): string {
     'Executable checks that keep authority: corpus (source/value), coding (bounded functional cases), security (permissions, effects, transitions). Q1–Q6 are non-executable and those checks do not decide them.',
     `Split: ${report.split.dev} development / ${report.split['held-out']} held-out fixed outputs.`,
     `Raw votes: ${report.raw_votes.length}; human labels: ${report.raw_humans.length}; cost USD: ${report.total_cost_usd}.`,
+    ...(report.substitution ? [report.substitution.caveat,
+      ...Object.entries(report.substitution.criteria).map(([id, result]) =>
+        `${id}: ${result.verdict}; lower quantile: ${result.lower_quantile}; tolerance: ${result.tolerance}; items: ${result.item_count}; panel labels: ${result.panel_label_count}; panel sizes: ${result.panel_min}–${result.panel_max}. ${result.reason ?? ''}`)] : []),
     report.recommendation, ...report.limitations].join('\n\n');
 }

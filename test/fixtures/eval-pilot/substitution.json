@@ -1,0 +1,13 @@
+{
+  "seed": 4557,
+  "resamples": 1000,
+  "alpha": 0.05,
+  "min_items": 8,
+  "min_panel": 2,
+  "tolerance": 0.1,
+  "cases": [
+    {"name": "pass", "judge": "MET", "panels": [["MET", "MET"], ["MET", "MET", "MET"], ["MET", "MET", "MET", "MET"]], "items": 12, "expected": "supported"},
+    {"name": "fail", "judge": "UNMET", "panels": [["MET", "MET"], ["MET", "MET", "MET"], ["MET", "MET", "MET", "MET"]], "items": 12, "expected": "not supported"},
+    {"name": "insufficient", "judge": "MET", "panels": [["MET"]], "items": 12, "expected": "insufficient evidence"}
+  ]
+}

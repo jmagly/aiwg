@@ -73,6 +73,7 @@ export interface Human {
 export interface Adjudicated extends Omit<Human, 'annotator' | 'blinded'> { adjudicator: string }
 export interface CalibrationStudy {
   collection?: JudgeCollection;
+  substitution?: SubstitutionProtocol;
   version: 'qualitative-v1';
   provenance: { repository: string; commit: string; analysis: string; protocol: string };
   dataset_commitment: string;
@@ -100,3 +101,16 @@ export interface Bundle {
   evidence: Record<string, unknown>;
 }
 export type FixedOutput = Pick<EvalResult, 'testCaseId' | 'modelResponse' | 'pilot' | 'details'>;
+
+export interface SubstitutionProtocol {
+  method: 'hierarchical-paired-percentile';
+  metric: 'exact-agreement';
+  evaluator_id: string;
+  config_digest: string;
+  seed: number;
+  resamples: number;
+  alpha: number;
+  min_items: number;
+  min_panel: number;
+  tolerances: Record<string, number>;
+}

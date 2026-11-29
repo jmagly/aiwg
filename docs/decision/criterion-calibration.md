@@ -4,7 +4,7 @@ Owner: `eval-maintainers` (roctinam). The existing owners are
 `tools/eval/datasets/contracts.v1.schema.json`, `src/contracts.ts`,
 `src/pilot-files.ts`, `src/pilot.ts` and `src/pilot-report.ts` beneath `tools/eval/`.
 The existing `eval.contracts` catalog entry owns the additive study/report
-projections. There is no new schema family, CLI flag or production gate.
+projections. There is no new schema family, top-level CLI command or production gate.
 
 The frozen fixture is `test/fixtures/eval-pilot/calibration.v1.json`. Its criterion
 registry adapts section9/research-papers signed commit
@@ -139,6 +139,13 @@ votes and membership/rule must be archived in a declared ensemble configuration;
 there is no automatic cross-vendor panel or independence assumption.
 
 ## Measurement recommendation
+
+For the narrow claim “judge substitutes for a typical annotator within tolerance,”
+#4557 permits criterion-level substitution evidence from varying human panels.
+See `$AIWG_ROOT/docs/decision/evaluator-calibration.md`, “Alternative annotator
+substitution,” for predeclaration, archived-vote analysis and claim-gate limits.
+Supported substitution is relative to the observed pool; not ground truth. It
+does not satisfy a ground-truth accuracy claim or unblock the production gate.
 
 **Insufficient evidence; #3315's claim gate stays blocked.** No candidate is
 recommended. The report refuses a reliability claim while two blinded human
