@@ -10,6 +10,51 @@ npm install
 npx tsx src/index.ts hermes3:latest --verbose
 ```
 
+## Offline alternative annotator analysis
+
+Analyze an existing judge-collect archive with operator-sourced human labels:
+
+```bash
+npx tsx tools/eval/src/index.ts judge-collect --run-dir /path/to/archive --analyze-only
+npx tsx tools/eval/src/index.ts judge-collect --run-dir /path/to/archive --analyze-only --format markdown
+```
+
+These commands read `study.json`, validate its frozen bindings and produce the
+existing calibration report without collecting votes or writing files. A study
+with no `substitution` declaration retains the historical insufficient result.
+Before collecting a new study, use the existing `--dry-run` plan's
+`evaluator_configurations` to pin the configuration digest, then include an optional
+protocol in the initial study passed through `--study <file>`:
+
+```json
+{
+  "method": "hierarchical-paired-percentile",
+  "metric": "exact-agreement",
+  "evaluator_id": "declared-judge-id",
+  "config_digest": "sha256:<exact evaluator configuration digest from plan>",
+  "seed": 4557,
+  "resamples": 10000,
+  "alpha": 0.05,
+  "min_items": 100,
+  "min_panel": 2,
+  "tolerances": {"Q1": 0.05}
+}
+```
+
+The numbers illustrate the format; operators must predeclare study-specific
+tolerances and sample sizes. Include this object as `study.substitution` before
+freezing the normal study commitment. Preserve that declaration independently
+before inspecting labels; the tool does not authenticate its timing. Continue
+collecting with the same `--study` on resume, and add human receipts to the archive
+using the existing human-label format. Do not re-freeze after seeing outcomes.
+
+Per-criterion results include the verdict, lower confidence quantile, counts,
+exclusions, declared protocol and scope caveat: **relative to the observed pool;
+not ground truth**. Insufficient panels do not grant substitution evidence, and a
+supported result does not unblock the overall production gate. See
+`$AIWG_ROOT/docs/decision/evaluator-calibration.md` for the statistic, percentile
+convention, #4240 claim scope and research caveats.
+
 ## Dependencies
 
 `tools/eval` depends on `@matric/eval-client` from the private Gitea npm registry. The `.npmrc` in this directory configures the `@matric` scope automatically — `npm install` picks it up without extra setup.

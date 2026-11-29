@@ -1,6 +1,7 @@
 // Validate immutable output/config bindings and preserve independent human labels.
 import { validateEvalContract } from './contracts.js';
 import { digest, opaque } from './pilot-files.js';
+import { validateSubstitution } from './calibration-substitution.js';
 import type { Bundle, CalibrationStudy, FixedOutput, Human, Adjudicated } from './calibration-types.js';
 
 export function makeBundles(records: FixedOutput[], study: CalibrationStudy): Bundle[] {
@@ -39,6 +40,7 @@ export function validateStudy(study: CalibrationStudy, records: FixedOutput[]): 
   const byId = new Map(bundles.map(b => [b.id, b]));
   const configs = new Map(evaluators.map(e => [e.id, e]));
   if (configs.size !== evaluators.length) throw new Error('Duplicate evaluator configuration');
+  validateSubstitution(study);
   for (const e of evaluators) {
     const { config_digest, prompt_digest, ...config } = e;
     if (digest(config) !== config_digest || digest(e.prompt) !== prompt_digest) throw new Error('Evaluator configuration hash mismatch');

@@ -90,6 +90,7 @@ export async function collectJudges(options: CollectOptions) {
     evaluators: options.evaluators, maxAttempts, judgeProject: options.judgeProject ?? null,
     resolver: options.resolver ?? null, httpEndpoint: options.httpEndpoint ?? null });
   const plan = { tranche: options.tranche, packets: bundles.length, criteria: options.study.criteria.length,
+    evaluator_configurations: options.evaluators.map(config => evaluator(config, options.study, options)),
     configurations: options.evaluators, estimated_calls: bundles.length * options.study.criteria.length * options.evaluators.length,
     maximum_attempt_calls: bundles.length * options.study.criteria.length * options.evaluators.length * maxAttempts,
     max_calls: options.maxCalls, max_usd: options.maxUsd ?? 'not-applicable', human_labels_needed: options.study.criteria.map(c => c.id) };
