@@ -21,7 +21,9 @@ describe('UX Complete scaffold contract', () => {
     expect(manifest).toMatchObject({ id: 'ux-complete', type: 'framework', modeAliases: ['ux'] });
     expect(manifest.capabilities).toContain('ux.copy');
     for (const id of manifest.capabilities) expect(read(`capabilities/${id}.yaml`)).toContain(`name: ${id}`);
-    expect(manifest.templates).toEqual([]);
+    expect(manifest.skills).toContain('ux-handoff-index');
+    expect(manifest.templates).toHaveLength(9);
+    for (const template of manifest.templates) expect(read(`templates/${template}.md`)).toContain(`name: ${template}`);
     for (const skill of manifest.skills) expect(read(`skills/${skill}/SKILL.md`)).toContain(`name: ${skill}`);
     for (const name of manifest.agents) expect(read(`agents/${name}.md`)).toContain(`name: ${name}`);
     expect(frameworkRegistryId('ux')).toBe('ux-complete');
@@ -53,7 +55,7 @@ describe('UX Complete scaffold contract', () => {
       expect(read('README.md')).toContain(issue);
     }
     expect(flow).toContain('unresolved IDs stay');
-    expect(flow).toContain('Pending index support');
+    expect(flow).toMatch(/Run the deterministic\s+checker/);
   });
 
   it('preserves tier omissions, review-only, explore ordering and repair limits', () => {
@@ -103,6 +105,19 @@ describe('UX discovery against the shipped corpus', () => {
       const result = JSON.parse(output.mock.calls.map(call => call[0]).join(''));
       expect(result.results.map((item: { name: string }) => item.name)).toContain(`ux-${concern}`);
     } finally { output.mockRestore(); }
+  });
+
+  it('discovers every shipped UX stage template with the template type filter', async () => {
+    const manifest = JSON.parse(read('manifest.json'));
+    for (const name of manifest.templates) {
+      const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+      try {
+        await discoverCapability(root, { phrase: name, typeFilter: ['template'], backend: 'local',
+          graph: 'framework', limit: 3, json: true });
+        const result = JSON.parse(output.mock.calls.map(call => call[0]).join(''));
+        expect(result.results.map((item: { name: string }) => item.name)).toContain(name);
+      } finally { output.mockRestore(); }
+    }
   });
 
   it.each(['design this screen', 'ux review of', 'prepare a design handoff',

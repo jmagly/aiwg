@@ -59,7 +59,7 @@ artifact, checks and pending gate. Do not claim workers were launched.
 
 Capability contracts and defaults ship in #4532; use the flow's
 `references/provider-resolution.md` to record the actual skill invoked. Missing capabilities
-remain pending in the plan; templates/completeness are #4533, live verification
+remain pending in the plan; templates and completeness use `ux-handoff-index`, and live verification
 is #4534. Optional provider absence may use a discovered AIWG default when one
 exists. Never read provider installation caches or substitute an imagined skill.
 
@@ -72,4 +72,4 @@ Review-only blockers return to findings, without changing product code.
 
 Return tier, mode, stages run, capability owners, artifact paths, gate decisions,
 verification outcomes and gaps. Gate C alone does not prove completeness:
-the index must pass the required-file and blocker checks from #4533.
+the `ux-handoff-index` runner must pass required-file, gate and blocker checks.

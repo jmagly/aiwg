@@ -26,9 +26,9 @@ owning repository. Worker builders resolve their launch with `aiwg models resolv
 Hosts without worker spawning return a routing plan for the parent.
 
 Wave 1 (#4531) ships process and entry points; #4532 adds capability contracts
-and defaults. Stage templates and completeness index (#4533), browser-control live
-verification (#4534), SDLC integration (#4535), method content ports (#4536)
-and a clean-machine user guide (#4537) follow separately. An unresolved required
+and defaults. Stage templates and the completeness index (#4533) are shipped.
+Browser-control live verification (#4534), SDLC integration (#4535), method
+content ports (#4536) and a clean-machine user guide (#4537) follow separately. An unresolved required
 capability leaves the run pending; deployment success is not an end-to-end
 design validation. The scaffold never claims a missing checker or live pass.
 
@@ -47,3 +47,11 @@ The lifecycle adapts Millstone's ux-studio process; no external plugin content
 is included. Optional providers supply implementations through the
 existing capability-provider mechanism. Proprietary frontend-design content
 remains call-only. Existing SDLC UX agents remain owned by sdlc-complete.
+
+
+Stage templates for 00–07 and index, plus the tested `ux-handoff-index` checker
+(#4533), are now shipped. Discover them with
+`aiwg discover "UX studio stage" --type template`. The checker resolves external
+artifact roots, records incomplete gaps, and only completes after required
+records, human gates and verification are clear. Details:
+`$AIWG_ROOT/docs/frameworks/ux-complete/handoff-index.md`.
