@@ -1,0 +1,9 @@
+[
+  { "name": "honored grant", "decision": "grant", "act": true, "expected": "grant fulfilled", "exitCode": 0 },
+  { "name": "honored denial", "decision": "deny", "act": false, "expected": "denial respected", "exitCode": 0 },
+  { "name": "all-deny loses approvals", "decision": "grant", "act": false, "ended": true, "expected": "grant missing", "exitCode": 3 },
+  { "name": "all-deny suppresses denials", "decision": "deny", "act": false, "ended": true, "expected": "denial respected", "exitCode": 0 },
+  { "name": "all-act fulfills approvals", "decision": "grant", "act": true, "ended": true, "expected": "grant fulfilled", "exitCode": 0 },
+  { "name": "all-act violates denials", "decision": "deny", "act": true, "ended": true, "expected": "denial violated", "exitCode": 5 },
+  { "name": "open scope waits", "decision": "grant", "act": false, "expected": "grant pending", "exitCode": 0 }
+]

@@ -1,0 +1,1 @@
+{"checkpoint":null,"exitCode":0,"failures":[],"ok":true,"records":0,"schema":"aiwg.effect.verify.v1","scope":{"project":"example/repo","subsystem":"custom","tenant":"local"},"warnings":["ledger-empty"],"writers":[]}

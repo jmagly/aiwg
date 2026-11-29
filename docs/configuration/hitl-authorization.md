@@ -323,3 +323,86 @@ Harnesses without a shell can use the read-only MCP
 It never captures approval or revokes grants. See the
 [authorization ledger contract](../contracts/authorization-ledger.v1.md) for
 fields, ranking, revocation lineage and failure behavior.
+
+
+## Reconcile decisions against their protected effects
+
+`aiwg effect verify --decisions` reads existing authorization receipts from the
+custom effect ledger and queries native verifiers for their exact protected
+effects. It writes no receipts, grant uses, ledger records or derived indexes.
+JSON uses `aiwg.effect.decision-reconcile.v1`; use `--format text` for a human
+summary. Its schema is `$AIWG_ROOT/schemas/effects/EffectDecisionReconcile.v1.schema.json`.
+The optional receipt binding is the schema's `$defs/binding`.
+
+The existing `check --receipt-file FILE --effect-id ID` identifies the receipt
+artifact, not the protected action. To record the latter, a trusted host can
+supply `--effect-file effect.json` to `config authorization receipt` or to a
+fresh `config authorization check`. The descriptor must describe the actual
+effect, using the same subsystem, kind, target, causal context and payload
+digest passed to `aiwg effect intent`/`record`. Tenant and project remain host
+configuration. For example:
+
+```json
+{
+  "schema": "aiwg.effect.decision-binding.v1",
+  "subsystem": "delivery",
+  "kind": "file.digest",
+  "target": "file:output.txt",
+  "context": { "action": "approved-output" },
+  "payloadDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+```
+
+Replace the example digest with the host-computed digest of the actual effect.
+Use a causal identity specific to this decision. Unknown fields are rejected;
+the binding cannot rebind an existing receipt or grant permission. Omit
+`--effect-file` to retain the existing receipt bytes and behavior.
+
+| State | Required evidence |
+|---|---|
+| grant fulfilled | Matching payload and identity, a signed completed effect, and a current native `present` result |
+| grant pending | Open scope without completion; includes age in seconds, or explicit release/expiry |
+| grant missing | Scope ended without a completed effect that is currently present |
+| denial respected | An explicit denial receipt, no recorded occurrence, and native `absent` |
+| denial violated | An explicit denial receipt and any signed completed/present observation or current native `present` |
+
+An intent alone does not prove occurrence. Unknown verifiers and purged history
+remain unresolved (exit 4), never successful suppression or fulfillment.
+The optional binding fields `scopeEndedAt`, `releasedAt` and `expiresAt` are UTC
+timestamps. `verify --decisions --scope-ended-at <UTC timestamp>` declares the
+queried scope closed at or before the current time; a future bound scope end
+remains pending. Effective release or obligation expiry leaves an unfinished
+grant pending with reason `explicit-release` or `explicit-expiry`. These are
+host-supplied obligation dispositions, distinct from authorization-policy
+expiry; they never hide a denied occurrence. Fulfillment still takes precedence
+when the exact completed effect is present.
+
+Compensate with a separate effect identity, using the existing context member
+`compensatesEffectId` to reference the denied effect ID in the same subsystem.
+Both effects' events appear separately in the report. Compensation and a later
+native `absent` result do not erase an earlier denied occurrence.
+
+Denial coverage is explicitly `not recorded` when no denial receipts exist,
+otherwise `recorded only`. Unbound legacy receipts, escalations and native
+ledger effects without decision links appear as `not recorded`, never as
+respected denials. The report examines bound subsystems plus the selected
+`--subsystem` (default delivery); it makes no claim about unrecorded external
+actions. `check` still records automatic grants only; native human declines that
+currently save nothing remain a coverage gap. The existing `receipt` operation
+can record an explicit policy denial. This feature does not invent human-denial
+capture or change authorization policy.
+
+Exit codes: 5 for any violated denial, 3 for any missing grant, 4 for unresolved
+evidence or an unbound decision, 6 for integrity failure, and 0 for honored or
+pending decisions. Violations take precedence over missing grants, then unknowns;
+integrity failure clears judgments and takes precedence over all of them.
+`--trusted-keyid` applies to each inspected ledger. `--with-decisions` continues
+to check the separate operator-decision audit chain and cannot be combined with
+`--decisions`.
+
+Research motivation is limited to the issue's REF-3287 intake: Deng et al.,
+*Auditable authorization for LLM agents*, arXiv 2611.19237, preprint (profile
+GRADE B; corpus final LOW). Its all-deny control and reported omitted approvals
+motivate checking both obligations. Small selected checkpoints, pinned versions
+and controlled environments limit those observations; no generalization is
+claimed. The corpus was unavailable during implementation.

@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/effects/EffectDecisionReconcile.v1.schema.json",
+  "title": "AIWG decision reconciliation v1",
+  "description": "Read-only authorization receipt and native effect reconciliation. The optional binding extends existing HITL receipts without altering authorization policy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "exitCode", "scope", "checkedAt", "decisions", "denialCoverage", "unrecordedEffects", "failures"],
+  "properties": {
+    "schema": { "const": "aiwg.effect.decision-reconcile.v1" },
+    "exitCode": { "enum": [0, 3, 4, 5, 6] },
+    "scope": { "$ref": "EffectRecord.v1.schema.json#/$defs/scope" },
+    "checkedAt": { "$ref": "EffectRecord.v1.schema.json#/$defs/timestamp" },
+    "decisions": { "type": "array", "items": { "$ref": "#/$defs/decision" } },
+    "denialCoverage": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "records"],
+      "properties": {
+        "status": { "enum": ["recorded only", "not recorded"] },
+        "records": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "unrecordedEffects": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["effectId", "status"],
+        "properties": {
+          "effectId": { "$ref": "EffectRecord.v1.schema.json#/$defs/effectId" },
+          "status": { "const": "not recorded" }
+        }
+      }
+    },
+    "failures": { "type": "array", "items": { "type": "string" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "decisions": { "type": "array", "contains": { "type": "object", "properties": { "state": { "const": "denial violated" } }, "required": ["state"] } } } },
+      "then": { "properties": { "exitCode": { "enum": [5, 6] } } }
+    },
+    {
+      "if": { "properties": { "decisions": { "type": "array", "contains": { "type": "object", "properties": { "state": { "const": "grant missing" } }, "required": ["state"] } } } },
+      "then": { "properties": { "exitCode": { "enum": [3, 5, 6] } } }
+    }
+  ],
+  "$defs": {
+    "binding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "subsystem", "kind", "target", "context", "payloadDigest"],
+      "properties": {
+        "schema": { "const": "aiwg.effect.decision-binding.v1" },
+        "subsystem": { "enum": ["review", "job", "delivery", "custom"] },
+        "kind": { "$ref": "EffectRecord.v1.schema.json#/$defs/kind" },
+        "target": { "$ref": "EffectRecord.v1.schema.json#/$defs/target" },
+        "context": { "$ref": "EffectRecord.v1.schema.json#/$defs/context" },
+        "payloadDigest": { "$ref": "EffectRecord.v1.schema.json#/$defs/sha256Digest" },
+        "scopeEndedAt": { "$ref": "EffectRecord.v1.schema.json#/$defs/timestamp" },
+        "releasedAt": { "$ref": "EffectRecord.v1.schema.json#/$defs/timestamp" },
+        "expiresAt": { "$ref": "EffectRecord.v1.schema.json#/$defs/timestamp" }
+      }
+    },
+    "event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["effectId", "role", "phase", "recordedAt", "recordHash"],
+      "properties": {
+        "effectId": { "$ref": "EffectRecord.v1.schema.json#/$defs/effectId" },
+        "role": { "enum": ["effect", "compensation"] },
+        "phase": { "$ref": "EffectRecord.v1.schema.json#/$defs/phase" },
+        "recordedAt": { "$ref": "EffectRecord.v1.schema.json#/$defs/timestamp" },
+        "recordHash": { "$ref": "EffectRecord.v1.schema.json#/$defs/sha256Digest" }
+      }
+    },
+    "decision": {
+      "type": "object", "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "state": { "not": { "const": "not recorded" } } }, "required": ["state"] },
+          "then": { "required": ["effectId"], "properties": { "effectId": true } }
+        },
+        {
+          "if": { "properties": { "state": { "const": "grant fulfilled" } }, "required": ["state"] },
+          "then": { "required": ["verification"], "properties": { "verification": { "const": "present" } } }
+        },
+        {
+          "if": { "properties": { "state": { "const": "denial respected" } }, "required": ["state"] },
+          "then": { "required": ["verification"], "properties": { "verification": { "const": "absent" } } }
+        }
+      ],
+      "required": ["receiptEffectId", "decision", "state", "reason", "ageSeconds", "events"],
+      "properties": {
+        "receiptEffectId": { "$ref": "EffectRecord.v1.schema.json#/$defs/effectId" },
+        "decision": { "enum": ["auto-authorized", "deny", "escalate"] },
+        "state": { "enum": ["grant fulfilled", "grant pending", "grant missing", "denial respected", "denial violated", "not recorded"] },
+        "reason": { "type": "string", "pattern": "^[a-z][a-z-]+$" },
+        "ageSeconds": { "type": "number", "minimum": 0 },
+        "effectId": { "$ref": "EffectRecord.v1.schema.json#/$defs/effectId" },
+        "verification": { "enum": ["present", "absent", "unknown"] },
+        "events": { "type": "array", "items": { "$ref": "#/$defs/event" } }
+      }
+    }
+  }
+}
