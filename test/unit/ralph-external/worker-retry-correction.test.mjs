@@ -72,6 +72,27 @@ async function fixture(recovery = true) {
 // same plan/run-dir relaunched with the linkage flag removed. No kit paths or
 // provider calls are needed to reproduce the policy decision.
 describe('T-OG-04 open predecessor and explicit correction (#3831)', () => {
+  it.each([undefined, 'cycle-a'])('retains optional MAST labels on retry records with mission binding %s', async missionCycleId => {
+    const f = await fixture();
+    await f.attempt(1);
+    const failureModes = [{ id: '3.2', category: 'task-verification',
+      evidence: 'synthetic-run-1/event-4: required behavior check omitted', labeler: 'human', labelerVersion: 'rubric-v1' }];
+    await f.attempt(2, { retryOf: { runDir: join(f.root, 'run-1') }, failureModes, missionCycleId });
+    const next = await record(f.root, 2);
+    expect(next.failureModes).toEqual(failureModes);
+    if (missionCycleId) expect(next.missionRetry.failureModes).toEqual(failureModes);
+  });
+
+  it.each([{ id: 'unknown' }, { evidence: '' }])('rejects malformed retry labels before launch %j', async invalid => {
+    const f = await fixture();
+    await f.attempt(1);
+    await expect(f.attempt(2, { retryOf: { runDir: join(f.root, 'run-1') }, failureModes: [{
+      id: '3.2', category: 'task-verification', evidence: 'trace-1/event-4: check omitted',
+      labeler: 'human', labelerVersion: 'rubric-v1', ...invalid,
+    }] })).rejects.toThrow(/failureModes/);
+    expect(f.launchIsolated).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['direct-26', 'direct-30'])('refuses the recorded %s flagless relaunch and names its predecessor', async () => {
     const f = await fixture();
     const first = await f.attempt(1);

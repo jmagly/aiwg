@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/aiwg-utils/mast-failure-modes.v1.schema.json",
+  "title": "MAST failure vocabulary and advisory labels v1",
+  "description": "Pinned vocabulary with evidence-backed annotations for existing mission failures and worker retries.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "attribution", "categories", "modes"],
+  "properties": {
+    "version": { "const": "1.0.0" },
+    "attribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference", "authors", "publication", "note"],
+      "properties": {
+        "reference": { "const": "REF-3263" },
+        "authors": { "const": "Cemri et al." },
+        "publication": { "const": "MAST, NeurIPS 2025 Datasets and Benchmarks" },
+        "note": { "$ref": "#/$defs/nonBlank" }
+      }
+    },
+    "categories": {
+      "const": {
+        "specification-system-design": "Specification/system design",
+        "inter-agent-misalignment": "Inter-agent misalignment",
+        "task-verification": "Task verification"
+      }
+    },
+    "modes": {
+      "type": "array",
+      "minItems": 14,
+      "maxItems": 14,
+      "items": { "$ref": "#/$defs/mode" },
+      "allOf": [
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "1.1" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "1.2" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "1.3" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "1.4" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "1.5" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "2.1" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "2.2" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "2.3" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "2.4" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "2.5" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "2.6" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "3.1" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "3.2" } } } },
+        { "contains": { "type": "object", "required": ["id"], "properties": { "id": { "const": "3.3" } } } }
+      ]
+    }
+  },
+  "$defs": {
+    "nonBlank": { "type": "string", "pattern": "\\S" },
+    "identity": {
+      "type": "object",
+      "required": ["id", "category"],
+      "properties": { "id": { "type": "string" }, "category": { "type": "string" } },
+      "oneOf": [
+        {
+          "properties": {
+            "id": { "enum": ["1.1", "1.2", "1.3", "1.4", "1.5"] },
+            "category": { "const": "specification-system-design" }
+          }
+        },
+        {
+          "properties": {
+            "id": { "enum": ["2.1", "2.2", "2.3", "2.4", "2.5", "2.6"] },
+            "category": { "const": "inter-agent-misalignment" }
+          }
+        },
+        {
+          "properties": {
+            "id": { "enum": ["3.1", "3.2", "3.3"] },
+            "category": { "const": "task-verification" }
+          }
+        }
+      ]
+    },
+    "mode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "category", "name", "definition", "positiveExample", "counterExample"],
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string" },
+        "name": { "$ref": "#/$defs/nonBlank" },
+        "definition": { "$ref": "#/$defs/nonBlank" },
+        "positiveExample": { "$ref": "#/$defs/nonBlank" },
+        "counterExample": { "$ref": "#/$defs/nonBlank" }
+      },
+      "allOf": [{ "$ref": "#/$defs/identity" }]
+    },
+    "failureMode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "category", "evidence", "labeler", "labelerVersion"],
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string" },
+        "evidence": { "$ref": "#/$defs/nonBlank", "description": "Trace locator and observation supporting this mode; never a failure-status guess." },
+        "labeler": { "enum": ["human", "judge"] },
+        "labelerVersion": { "$ref": "#/$defs/nonBlank", "description": "Human rubric revision or exact judge configuration version/digest. Taxonomy is pinned by this v1 contract." }
+      },
+      "allOf": [{ "$ref": "#/$defs/identity" }]
+    },
+    "failureModes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/failureMode" }
+    }
+  }
+}

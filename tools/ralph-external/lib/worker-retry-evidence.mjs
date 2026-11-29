@@ -7,6 +7,15 @@ import { resolveRetryReference } from './worker-launch-cli.mjs';
 import { verifyWorkerCaptureSeal } from './worker-capture.mjs';
 import { realBeneath, stableTaskChainDigest, assertStopBeforeRetry, publishWorkerRecord, UNBOUND_RETRY_EVIDENCE_CODE } from '../session-launcher.mjs';
 import { recheckWorkerTermination } from './worker-termination.mjs';
+// Minimal legacy packages need no label support when the optional field is absent.
+const failureModeValidator = await importImpl(import.meta.url, 'serve/failure-modes.js').catch(error => {
+  if (error.code !== 'AIWG_IMPLEMENTATION_MISSING') throw error;
+  return undefined;
+});
+function copyFailureModes(value) {
+  if (!failureModeValidator) throw new Error('failureModes validation is unavailable in this package');
+  return failureModeValidator.copyFailureModes(value);
+}
 
 async function matchesLegacyTask(record, plan) {
   // Non-recovery launches retained a digest of the request including output paths.
@@ -176,6 +185,10 @@ export async function prepareWorkerRetry(options, { saved, inspect, workerWritab
       checkDescendants: options.checkDescendants, onVerified: value => { evidence = value; } });
   }
   await assertNoOpenPredecessor({ ...options, saved, inspect, retryOf, workerWritableRoots });
+  if (options.failureModes !== undefined) {
+    if (!evidence) throw new Error('failureModes require bound worker retry evidence');
+    evidence.failureModes = copyFailureModes(options.failureModes);
+  }
   if (options.missionCycleId !== undefined) {
     // Opt-in bridge for the mission conductor; legacy evidence stays byte-identical.
     const { validateWorkerPayload } = await importImpl(import.meta.url, 'mission-protocol/codecs.js');
@@ -187,13 +200,19 @@ export async function prepareWorkerRetry(options, { saved, inspect, workerWritab
       throw error;
     }
     evidence.missionRetry = { cycleId: options.missionCycleId, previousAttemptId: evidence.previousAttemptId,
-      taskBindingDigest: evidence.taskBindingDigest, termination: 'confirmed', health: structuredClone(saved.invocation.health) };
+      taskBindingDigest: evidence.taskBindingDigest, termination: 'confirmed', health: structuredClone(saved.invocation.health),
+      ...(evidence.failureModes !== undefined ? { failureModes: copyFailureModes(evidence.failureModes) } : {}) };
   }
   return evidence;
 }
 
 export function workerRetryRecordFields(evidence) {
+  let missionRetry = evidence?.missionRetry;
+  if (missionRetry?.failureModes !== undefined) {
+    missionRetry = { ...missionRetry, failureModes: copyFailureModes(missionRetry.failureModes) };
+  }
   return { ...(evidence ? { taskBindingDigest: evidence.taskBindingDigest,
+    ...(evidence.failureModes !== undefined ? { failureModes: copyFailureModes(evidence.failureModes) } : {}),
     ...(evidence.retryCorrection ? { retryCorrection: evidence.retryCorrection } : {}),
-    ...(evidence.missionRetry ? { missionRetry: evidence.missionRetry } : {}) } : {}) };
+    ...(missionRetry ? { missionRetry } : {}) } : {}) };
 }

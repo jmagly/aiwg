@@ -629,7 +629,8 @@
     "frameworks/ux-complete/handoff-index",
     "frameworks/cicd-complete/agent-guide",
     "frameworks/ux-complete/live-verification",
-    "frameworks/ux-complete/user-guide"
+    "frameworks/ux-complete/user-guide",
+    "addons/aiwg-utils/mast-failure-modes"
   ],
   "sections": [
     {
@@ -4821,6 +4822,13 @@
       "summary": "Design this screen with flow-ux-studio: simplify notification settings for",
       "file": "frameworks/ux-complete/user-guide.md",
       "parent": "frameworks/ux-complete"
+    },
+    {
+      "id": "addons/aiwg-utils/mast-failure-modes",
+      "title": "Mast Failure Modes",
+      "summary": "MAST v1 is an optional annotation, not a runtime judge or a recovery policy.",
+      "file": "addons/aiwg-utils/mast-failure-modes.md",
+      "parent": "addons/aiwg-utils"
     }
   ],
   "pages": [

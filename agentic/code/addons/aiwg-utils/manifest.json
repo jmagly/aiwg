@@ -34,7 +34,9 @@
     "prompts": "prompts/",
     "workflow": "workflow/",
     "commands": "commands/",
-    "flows": "flows/"
+    "flows": "flows/",
+    "schemas": "schemas/",
+    "data": "data/"
   },
   "workflow": {
     "description": "Core AIWG workflow metalanguage (apiVersion: workflow.aiwg.io/v1) — declarative spec for capabilities, playbooks, inventories, targets, gates, roles, and extensions. Lifted from ops-complete to a core primitive so any framework can author workflows.",

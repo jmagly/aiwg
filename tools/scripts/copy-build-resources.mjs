@@ -63,7 +63,9 @@ function copyBuildResources({
 }
 
 function main() {
-  const copied = copyBuildResources();
+  const copied = copyBuildResources() + 1;
+  cpSync('agentic/code/addons/aiwg-utils/schemas/mast-failure-modes.v1.schema.json',
+    'dist/src/serve/mast-failure-modes.v1.schema.json');
   console.log(`Copied ${copied} .mjs, .d.mts, JSON, and YAML files to dist/src/`);
 }
 
