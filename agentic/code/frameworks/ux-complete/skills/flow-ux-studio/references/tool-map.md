@@ -38,7 +38,8 @@ If unresolved, record unavailable and return a pending plan.
   [the template map](stage-templates.md). Live evidence via browser-control is #4534.
 - Existing SDLC UX specialists retain their ownership; integration is #4535.
   This package does not duplicate them or claim they are installed.
-- Optional method providers and adaptations are #4536. Third-party proprietary
+- Adapted Intent and Design methods ship in the default skills (#4536).
+  Read `NOTICE` for credit, the Apache-2.0 text, and the change note.
   frontend-design content is call-only through a registered provider and is
   never copied. No provider-specific tool names are needed to run this flow.
 

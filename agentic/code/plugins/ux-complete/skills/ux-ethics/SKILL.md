@@ -12,7 +12,9 @@ triggers:
 
 AIWG default for `ux.ethics`. Load the contract from
 `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.ethics.yaml`.
-This is original AIWG guidance; optional method providers are call-only.
+
+Source: Intent `evaluate` and `specify` 1.7.4 (CC0 1.0; courtesy credit
+Ghaida Zahran). See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 
 ## Inputs and ownership
 
@@ -22,11 +24,34 @@ never permission to invent research, execution or human approval.
 
 Own ethics review independently of packaging; handoff links findings without running a duplicate specification.
 
-## Work
+## Depth
 
-1. Inspect defaults, consent, cancellation, pricing disclosure, reversibility and data minimization.
-2. Identify manipulative language, obstructed exits, exclusion risks and vulnerable-user impacts.
-3. Return concrete harms, severity, mitigations, owners and residual risks; do not treat a checklist as human acceptance.
+- **quick**: inspect the screen's defaults, consent, exit, and any pressure in the copy or layout.
+- **standard**: the flow, including cancellation, price disclosure, and reversibility.
+- **full**: the standard review plus exclusion and vulnerable-person impact. A pattern the design cannot justify from the person's side blocks handoff until a human decides.
+
+## Method
+
+Inspect what the interface does if the person accepts every default. Record
+consent as opt-in or opt-out, whether decline is as easy as accept, and
+whether the decline path uses shame or a trick question. Check cancellation,
+the price or commitment before the commit, and whether an action can be undone.
+
+Look for these patterns and describe the concrete element, not a slogan:
+fabricated urgency or scarcity; asymmetric effort; prechecked consent;
+obstructed exits; attention capture that hides a cost; low contrast or
+tiny type on unfavorable terms; mechanics that punish absence; exclusion
+by language, locale, connectivity, or ability. If the audience may include
+children or people under financial pressure, say how the pattern lands on
+them and leave heightened-risk research as a gap.
+
+For each finding record the harm, the severity (critical, high, or residual),
+a mitigation the owning skill can make, the owner (`ux.copy`, `ux.flows-ia`,
+`ux.visual-direction`, or the human), and the risk that remains if the
+mitigation ships. A pattern with no user-side justification is critical and
+blocks packaging until the human accepts the residual risk in writing.
+This review is not human acceptance, and it does not clear the design.
+Critique may notice a symptom; it does not replace this record.
 
 ## Result
 

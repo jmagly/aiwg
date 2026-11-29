@@ -12,7 +12,10 @@ triggers:
 
 AIWG default for `ux.visual-direction`. Load the contract from
 `$AIWG_ROOT/agentic/code/frameworks/ux-complete/capabilities/ux.visual-direction.yaml`.
-This is original AIWG guidance; optional method providers are call-only.
+
+Source: original AIWG guidance. frontend-design is call-only when a registered
+provider exposes `frontend-design:frontend-design`. This skill does not copy
+or adapt that content. See `$AIWG_ROOT/agentic/code/frameworks/ux-complete/NOTICE`.
 
 ## Inputs and ownership
 
@@ -22,11 +25,31 @@ never permission to invent research, execution or human approval.
 
 Create proposed tokens and layout only; design-system audits constraints, build owns implementation.
 
-## Work
+## Depth
 
-1. Read any ux.design-system audit before proposing tokens.
-2. Specify palette values, typography roles, spacing, responsive layout and one signature element.
-3. Explain contrast and hierarchy tradeoffs; explore named alternatives when requested. Write no product code; leave Gate B pending.
+- **quick**: bind the screen to existing tokens. Propose a new token only for a named gap.
+- **standard**: a direction for the flow: color roles, type roles, spacing, layout regions, and one signature element.
+- **full**: the standard direction plus the tradeoff against an alternative, and the contrast pairs the design must meet. Still no product code.
+
+## Method
+
+Read any `ux.design-system` audit first. Reuse its tokens. Where a token is
+missing, propose a named role (surface, text, action, danger) and a value,
+and mark it as a proposal until the system review accepts it.
+
+Specify type as roles (title, body, label, meta) with size, weight, and line
+height. Specify spacing as a short scale the layout actually uses. Sketch
+layout as regions and their order from narrow to wide, not as production markup.
+
+Choose one signature element that carries the product's emphasis, and say
+what it must not compete with. Record contrast pairs that need a check;
+do not claim a contrast pass without a measured ratio in evidence. Record
+hierarchy: what is seen first, and why that matches the brief.
+
+When the brief asks to explore, name two directions and the constraint that
+would pick one. Leave Gate B pending for the human. Do not write product
+code, and do not treat a plugin invocation as a substitute for this record
+when this default is the selected implementation.
 
 ## Result
 

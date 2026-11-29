@@ -8,11 +8,15 @@ triggers:
   - ux design system
 ---
 
-# Design-system audit
+# Design-system fit
 
 AIWG default for `ux.design-system`. Load the contract from
 `$AIWG_ROOT/agentic/code/frameworks/ux-complete/capabilities/ux.design-system.yaml`.
-This is original AIWG guidance; optional method providers are call-only.
+
+Source: Design `design-system` 1.2.0 (Apache-2.0; Copyright Anthropic).
+See `$AIWG_ROOT/agentic/code/frameworks/ux-complete/NOTICE`.
+Changed: audit, document, and extend modes rewritten for this contract;
+connector and code-sample templates removed.
 
 ## Inputs and ownership
 
@@ -22,11 +26,32 @@ never permission to invent research, execution or human approval.
 
 Audit and constrain existing tokens; visual-direction proposes additions and build implements them.
 
-## Work
+## Depth
 
-1. Inventory supplied tokens, components, states and usage guidelines; record absent sources.
-2. Compare the requested UI with existing primitives and list reuse, gaps and inconsistent usage.
-3. Return constraints and proposed exceptions for review before ux.visual-direction; do not silently replace the system.
+- **quick**: compare the requested screen with supplied primitives. List reuse, gaps, and inconsistencies. Do not design a new component.
+- **standard**: the audit plus documentation of any component the flow must use and that lacks a usage note.
+- **full**: add an extension proposal only when no existing primitive can carry the job, with the reason each neighbor fails.
+
+## Method
+
+Inventory the supplied tokens and components. Tokens include color roles,
+type, spacing, radius, elevation, and motion. Components include variants,
+sizes, and states (default, hover, active, disabled, loading, error). An
+absent inventory is a gap; do not invent a system.
+
+Audit for names that mean the same thing, hardcoded values where a token
+exists, and components missing a state the flow needs. Prefer consistency
+with the system over a local improvement. Note flexibility the composition
+needs, and the migration cost of any break.
+
+Document a component as: when to use it, variants, the behavior of each
+state, keyboard and name, and one misuse to avoid. Extend only after showing
+the closest existing component and why it cannot carry the case. The
+proposal names props, variants, states, and the tokens it must use. Open
+questions stay in `gaps`.
+
+Return constraints and exceptions for review before `ux.visual-direction`.
+Do not silently replace the system.
 
 ## Result
 

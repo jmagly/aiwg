@@ -8,11 +8,17 @@ triggers:
   - ux a11y design
 ---
 
-# Design-time accessibility
+# Accessibility design
 
 AIWG default for `ux.a11y-design`. Load the contract from
 `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.a11y-design.yaml`.
-This is original AIWG guidance; optional method providers are call-only.
+
+Source: Intent `include` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran)
+and Design `accessibility-review` 1.2.0 (Apache-2.0; Copyright Anthropic).
+See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+Changed: criteria rewritten as design decisions; connector output tables removed.
+Design source used WCAG 2.1 AA; this skill also applies the WCAG 2.2 target-size
+and focus guidance from Intent. Legal compliance is a human determination.
 
 ## Inputs and ownership
 
@@ -22,11 +28,29 @@ never permission to invent research, execution or human approval.
 
 Own design-time review only; ux.a11y-live owns runtime evidence and cannot be replaced by this checklist.
 
-## Work
+## Depth
 
-1. Review hierarchy/landmarks, contrast, focus order, labels, target sizes and error announcements.
-2. Specify keyboard interactions, alternatives to visual cues, reduced motion and assistive text.
-3. Record decisions, unresolved risks and required runtime checks; this design review cannot establish a live pass.
+- **quick**: one screen. Names, keyboard reach, contrast pairs if values exist, target size, and labels.
+- **standard**: the flow. Add reading order, landmarks, focus moves for dialogs, and error identification.
+- **full**: add cognitive load, motion, and a remediation order. Still no live pass.
+
+## Method
+
+Review the design, not a claimed audit score. For each issue record the
+criterion, who is blocked, and the design change.
+
+- Perceivable: meaningful images have a text alternative; structure is in headings and labels, not only in placement; text contrast is at least 4.5:1 (3:1 for large text) and interface graphics at least 3:1 when values are supplied. Missing values are gaps, not passes.
+- Operable: every action works by keyboard in an order that matches the visual order; focus is visible; dialogs trap focus and restore it on close; targets are at least 24 by 24 CSS pixels, 44 by 44 for primary touch actions, with space between them. A gesture has a single-pointer alternative.
+- Understandable: focus does not change context by itself; errors name the field and the correction; labels are visible, not placeholder-only.
+- Robust: each control has an accessible name, role, and value. Specify them for the builder; do not claim the code already exposes them.
+
+Note plain language, consistent interaction, and visible progress on
+multi-step flows. Specify reduced motion when the direction includes
+animation. An automated scan, if one was supplied, is evidence of what it
+caught. It is not a live pass and it does not retire this review.
+
+Order fixes by who is blocked from the primary task. Record the runtime
+checks `ux.a11y-live` still has to run.
 
 ## Result
 

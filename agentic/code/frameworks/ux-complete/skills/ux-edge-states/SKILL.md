@@ -12,7 +12,12 @@ triggers:
 
 AIWG default for `ux.edge-states`. Load the contract from
 `$AIWG_ROOT/agentic/code/frameworks/ux-complete/capabilities/ux.edge-states.yaml`.
-This is original AIWG guidance; optional method providers are call-only.
+
+Source: Intent `fortify` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran)
+and Design `design-handoff` content states 1.2.0 (Apache-2.0; Copyright Anthropic).
+See `$AIWG_ROOT/agentic/code/frameworks/ux-complete/NOTICE`.
+Changed: content-state checklist condensed into this inventory; measurements,
+tokens, and motion specs stay with handoff.
 
 ## Inputs and ownership
 
@@ -22,11 +27,34 @@ never permission to invent research, execution or human approval.
 
 Own exceptional behavior; copy owns wording and build implements approved states.
 
-## Work
+## Depth
 
-1. Enumerate loading, first-use, empty, failure, offline, permission and partial-success states.
-2. For each applicable state specify trigger, visible response, available actions and preserved data.
-3. Mark non-applicable states with reasons and identify retry, cancel and recovery paths.
+- **quick**: the states a single screen can actually reach. Mark the others not applicable with a reason.
+- **standard**: the screen inventory plus recovery, preserved data, and first-use versus returning.
+- **full**: stress the content, volume, time, connectivity, and input method. Record internationalization expansion only when locales are in scope.
+
+## Method
+
+For each applicable state answer three questions: what the person sees, what
+they can do, and how they recover or continue. Cover default, empty, loading,
+partial, error, success, offline, disabled, and overflow. Empty splits into
+first use, no results, cleared, and failed load when those differ.
+
+Specify the trigger, the visible response, the actions still available, and
+the data that must survive. Recovery is local when the person can fix input,
+a retry when the failure may be transient, and a degraded result when part of
+the page can still be used. Destructive or long actions need undo or an
+explicit confirm, named here and worded by `ux.copy`. Do not discard in-progress
+work on a failed submit.
+
+First use teaches by the first successful task. A tour that explains every
+control is a non-goal unless the brief requires it. Loading that may exceed
+a few seconds needs a specific status, not a silent spinner. Overflow states
+name truncation, wrapping, and the path to the rest of the content.
+
+Disabled controls say why they are unavailable. Offline says what still works.
+Partial failure says which regions failed and which did not. Wording, exact
+tokens, and implementation stay with copy, visual direction, and build.
 
 ## Result
 

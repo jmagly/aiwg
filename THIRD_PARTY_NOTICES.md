@@ -56,6 +56,17 @@ Operators install and update these programs independently. AIWG discovers only
 explicit executable paths or trusted search roots and does not change host
 capture permissions.
 
+## UX method adaptations (ux-complete)
+
+Selected methods from two design plugins are adapted into
+`agentic/code/frameworks/ux-complete` skills. The upstream files are not
+vendored. The framework `NOTICE` carries the courtesy credit, the
+Apache-2.0 license text, and the statement of changes.
+
+- Intent 1.7.4, Ghaida Zahran, <https://github.com/ghaida/intent>, CC0 1.0 (credit is a courtesy).
+- Design plugin 1.2.0, author Anthropic, knowledge-work-plugins, Apache-2.0.
+- frontend-design is not included. It is call-only when installed. Its text is not copied or adapted.
+
 ## Distribution boundary
 
 The `aiwg` and `@aiwg/cli` npm archives do not copy Fortemi or Bytecask object code into their own tarballs. npm resolves those packages separately during installation. AIWG does, however, intentionally import Fortemi in-process at runtime, so separate archive delivery is not by itself a legal conclusion about whether execution forms a combined work.

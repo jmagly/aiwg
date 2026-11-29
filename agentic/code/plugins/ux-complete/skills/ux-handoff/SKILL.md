@@ -12,7 +12,12 @@ triggers:
 
 AIWG default for `ux.handoff`. Load the contract from
 `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.handoff.yaml`.
-This is original AIWG guidance; optional method providers are call-only.
+
+Source: Intent `specify` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran)
+and Design `design-handoff` 1.2.0 (Apache-2.0; Copyright Anthropic).
+See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+Changed: spec sections condensed; readiness and the entry record kept;
+design-tool export and tracker steps removed.
 
 ## Inputs and ownership
 
@@ -22,11 +27,37 @@ never permission to invent research, execution or human approval.
 
 Package approved work; ethics owns its review, index/completeness belongs to ux-handoff-index (#4533).
 
-## Work
+## Depth
 
-1. Package screen specs for quick or whole-flow specs for standard/full, with links to source records.
-2. Include tokens, structure, copy, states, interactions, implementation references and actual verification findings.
-3. List unresolved risks and owners, pending gates and delivery gaps. Leave Gate C to the human and completeness to ux-handoff-index.
+- **quick**: one screen specification from the records that exist.
+- **standard**: a flow package and an entry record that says how the pieces fit.
+- **full**: the standard package plus a readiness check. Missing readiness items are gaps, not silent omissions.
+
+## Method
+
+Do not invent a measurement, a token, or a behavior that no earlier record
+states. An unspecified value is a gap.
+
+A screen spec includes: what the screen is for; layout regions and how they
+change by width; token names used (values only when the direction recorded
+them); components and variants; interaction states; content limits and
+truncation; empty, loading, and error references; and accessibility notes
+already decided (focus order, names, keyboard). Motion is included only when
+a record specified duration and easing.
+
+For standard and full, write one entry record:
+
+- What it is: the product, the change, and who it is for, from the brief.
+- Contents: each source record path and one line on what it holds.
+- How the pieces fit: one row per screen linking journey step, structure, states, and copy.
+- Left to the builder: technology and anything the design deliberately left open.
+- Open questions: plain questions that affect the build, each pointing at a record.
+
+Readiness for a full package requires an approved brief, screens for the
+journey, no open critical critique, and a linked ethics review. If one is
+missing, name it and the skill that should settle it. Do not claim the
+package is ready. Leave Gate C to the human. Do not claim the completeness
+index passed.
 
 ## Result
 
