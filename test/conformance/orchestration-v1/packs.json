@@ -114,6 +114,8 @@
         "test/unit/effects/worker-delivery.test.ts",
         "test/unit/ralph-external/worker-termination.test.mjs",
         "test/unit/ralph-external/worker-retry-correction.test.mjs",
+        "test/unit/serve/mission-dependencies.test.ts",
+        "test/unit/serve/mission-legacy-bytes.test.ts",
         "test/unit/ralph-external/worker-termination-budget.test.mjs",
         "test/unit/ralph-external/worker-termination-races.test.mjs",
         "test/unit/ralph-external/worker-process-identity.test.mjs",

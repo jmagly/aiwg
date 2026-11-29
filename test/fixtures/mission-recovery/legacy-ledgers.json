@@ -1,0 +1,147 @@
+{
+  "planned": {
+    "missionId": "legacy",
+    "goal": "synthetic",
+    "completionCriterion": "done",
+    "executionMode": "plan-only",
+    "scorerId": null,
+    "activityLog": [
+      "mission legacy start — goal: synthetic — 2 cycle(s) — mode: plan-only, scorer: (none)",
+      "cycle a → executor fake (local) on codex: dispatch worker to codex executor via /goal (a)",
+      "cycle a PLANNED on codex — execution pending",
+      "cycle b → executor fake (local) on codex: dispatch worker to codex executor via /goal (b)",
+      "cycle b PLANNED on codex — execution pending",
+      "best-output unavailable: no scorer configured",
+      "mission legacy end — completed 0, failed 0, runtimes [], total cost 0"
+    ],
+    "cycles": [
+      {
+        "cycleId": "a",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "plan-only: worker not configured; execution pending",
+        "cost": 0
+      },
+      {
+        "cycleId": "b",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "plan-only: worker not configured; execution pending",
+        "cost": 0
+      }
+    ],
+    "totalCost": 0,
+    "checkpoint": {
+      "completed": [],
+      "pending": [
+        "a",
+        "b"
+      ],
+      "failed": []
+    },
+    "runtimesUsed": []
+  },
+  "first": {
+    "missionId": "legacy",
+    "goal": "synthetic",
+    "completionCriterion": "done",
+    "executionMode": "executed",
+    "scorerId": null,
+    "activityLog": [
+      "mission legacy start — goal: synthetic — 2 cycle(s) — mode: executed, scorer: (none)",
+      "cycle a → executor fake (local) on codex: dispatch worker to codex executor via /goal (a)",
+      "cycle a FAILED on codex — worker error: injected",
+      "cycle b → executor fake (local) on codex: dispatch worker to codex executor via /goal (b)",
+      "cycle b done on codex (cost 2)",
+      "best-output unavailable: no scorer configured",
+      "mission legacy end — completed 1, failed 1, runtimes [codex], total cost 2"
+    ],
+    "cycles": [
+      {
+        "cycleId": "a",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "worker error: injected",
+        "cost": 0
+      },
+      {
+        "cycleId": "b",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "local fallback (no vm/container executor)",
+        "output": "b",
+        "cost": 2
+      }
+    ],
+    "totalCost": 2,
+    "checkpoint": {
+      "completed": [
+        "b"
+      ],
+      "pending": [],
+      "failed": [
+        "a"
+      ]
+    },
+    "runtimesUsed": [
+      "codex"
+    ]
+  },
+  "resumed": {
+    "missionId": "legacy",
+    "goal": "synthetic",
+    "completionCriterion": "done",
+    "executionMode": "executed",
+    "scorerId": null,
+    "activityLog": [
+      "mission legacy start — goal: synthetic — 2 cycle(s) — mode: executed, scorer: (none) (resume: 1 carried)",
+      "cycle a → executor fake (local) on codex: dispatch worker to codex executor via /goal (a)",
+      "cycle a done on codex (cost 2)",
+      "cycle b resumed (was complete on codex)",
+      "best-output unavailable: no scorer configured",
+      "mission legacy end — completed 2, failed 0, runtimes [codex], total cost 4"
+    ],
+    "cycles": [
+      {
+        "cycleId": "a",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "local fallback (no vm/container executor)",
+        "output": "a",
+        "cost": 2
+      },
+      {
+        "cycleId": "b",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "local fallback (no vm/container executor)",
+        "output": "b",
+        "cost": 2
+      }
+    ],
+    "totalCost": 4,
+    "checkpoint": {
+      "completed": [
+        "a",
+        "b"
+      ],
+      "pending": [],
+      "failed": []
+    },
+    "runtimesUsed": [
+      "codex"
+    ]
+  }
+}

@@ -23,6 +23,7 @@
  * @implements #1546
  */
 
+import { declaredDependencies, MissionDependencies, type AuthorizeMissionRetry, type MissionRecovery, type MissionRetryEvidence } from './mission-dependencies.js';
 import { routeMission } from './agent-router.js';
 import { routeCycleWorker, type CycleSelection, type RoutedWorkerInvocation } from './cycle-delegation.js';
 import type { ExecutorRegistration } from './executor-registry.js';
@@ -38,6 +39,8 @@ export { summarizeMissionLedger } from './mission-summary.js';
 /** A single worker cycle within a Mission — runs on exactly one stack. */
 export interface WorkerCycle extends CycleSelection {
   id: string;
+  /** Explicit prerequisite cycle IDs; omission retains legacy sequential behavior. */
+  dependsOn?: string[];
   /** Which stack runs this worker (resolved to a `runtime:<name>` filter). */
   runtime: string;
   /** The worker task the dispatched executor drives via its native primitive. */
@@ -103,7 +106,9 @@ export interface MissionLedger {
   /** Best-output selection (REF-015) across the cycles that produced output. */
   bestOutput?: { cycleId: string; runtime: string; output: string; score: number };
   /** Crash-resilient checkpoint: which cycles completed vs. remain. */
-  checkpoint: { completed: string[]; pending: string[]; failed: string[] };
+  checkpoint: { completed: string[]; pending: string[]; failed: string[]; blocked?: string[]; preserved?: string[] };
+  /** Present only for missions declaring dependencies. */
+  recovery?: MissionRecovery;
   /** Distinct stacks a worker actually ran on. */
   runtimesUsed: string[];
   /** Optional for ordinary Missions; required for GraphPlaybook projections. */
@@ -119,7 +124,7 @@ export interface MissionLedger {
 export type RunWorker = (
   cycle: WorkerCycle,
   executor: ExecutorRegistration,
-  invocation: RoutedWorkerInvocation,
+  invocation: RoutedWorkerInvocation & { retry?: MissionRetryEvidence },
 ) => { output?: string; cost?: number; workerResult?: CycleResult['workerResult'] }
   | Promise<{ output?: string; cost?: number; workerResult?: CycleResult['workerResult'] }>;
 
@@ -127,6 +132,8 @@ export type RunWorker = (
 export type ScoreOutput = (result: CycleResult) => number;
 
 export interface ConductorOptions {
+  /** Host checks predecessor evidence and resolves remaining launcher health/attempt budgets. */
+  authorizeRetry?: AuthorizeMissionRetry;
   cwd?: string;
   adapters?: StackAdapterRegistry;
   /** Worker execution seam (default: plan-only, no execution). */
@@ -167,6 +174,7 @@ export class MissionConductor {
    * crash-resilient resume path; their prior results are carried forward.
    */
   async conduct(plan: MissionPlan, pool: ExecutorRegistration[], resumeFrom?: MissionLedger): Promise<MissionLedger> {
+    const ordered = declaredDependencies(plan, resumeFrom);
     assertMissionWorkerHandoff(plan, 'mission-conductor');
     for (const cycle of plan.cycles) assertMissionWorkerHandoff(cycle, 'mission-conductor');
     if (resumeFrom) {
@@ -203,7 +211,8 @@ export class MissionConductor {
         (resumeFrom ? ` (resume: ${carried.size} carried)` : ''),
     );
 
-    for (const cycle of plan.cycles) {
+    const dependencies = ordered ? new MissionDependencies(ordered, ledger, resumeFrom, this.runWorker ? this.opts.authorizeRetry : undefined, plan.cycles) : undefined;
+    for await (const cycle of dependencies?.schedule() ?? plan.cycles) {
       const graph = plan.graph && cycle.graph ? {
         ...structuredClone(plan.graph),
         ...structuredClone(cycle.graph),
@@ -316,10 +325,12 @@ export class MissionConductor {
         }
         if (!recovered) {
           const selected = await routeCycleWorker(cycle, invocation, ledger.activityLog, this.opts.cwd);
-          const ran = await this.runWorker(cycle, executor, selected);
+          const retry = dependencies?.retryEvidence.get(cycle.id);
+          const ran = await this.runWorker(cycle, executor, retry ? { ...selected, retry } : selected);
           output = ran.output;
           workerResult = ran.workerResult === undefined ? undefined : structuredClone(ran.workerResult);
           cost = ran.cost ?? 0;
+          if (dependencies && workerResult?.execution.status === 'failed') throw new Error('adapter recorded worker failure');
           if (intent) {
             const checked = await reconcile(intent.effectId);
             if (!checked.completed) throw new Error(`file effect ${intent.effectId} completion unverified: ${checked.result.verification.reason}`);

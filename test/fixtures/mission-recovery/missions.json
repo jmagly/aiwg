@@ -1,0 +1,27 @@
+{
+  "transient": {
+    "missionId": "transient", "goal": "Recover injected failure", "completionCriterion": "All tasks complete",
+    "cycles": [
+      { "id": "failed", "runtime": "codex", "prompt": "Synthetic transient", "dependsOn": [] },
+      { "id": "child", "runtime": "codex", "prompt": "Synthetic child", "dependsOn": ["failed"] },
+      { "id": "sibling", "runtime": "codex", "prompt": "Synthetic sibling" }
+    ]
+  },
+  "repeated": {
+    "missionId": "repeated", "goal": "Escalate repeated failure", "completionCriterion": "Failure remains visible",
+    "cycles": [
+      { "id": "failed", "runtime": "codex", "prompt": "Synthetic repeated failure", "dependsOn": [] },
+      { "id": "child", "runtime": "codex", "prompt": "Synthetic child", "dependsOn": ["failed"] },
+      { "id": "sibling", "runtime": "codex", "prompt": "Synthetic sibling" }
+    ]
+  },
+  "diamond": {
+    "missionId": "diamond", "goal": "Recover one diamond branch", "completionCriterion": "Join waits for both parents",
+    "cycles": [
+      { "id": "join", "runtime": "codex", "prompt": "Synthetic join", "dependsOn": ["left", "right"] },
+      { "id": "left", "runtime": "codex", "prompt": "Synthetic left", "dependsOn": ["root"] },
+      { "id": "right", "runtime": "codex", "prompt": "Synthetic right", "dependsOn": ["root"] },
+      { "id": "root", "runtime": "codex", "prompt": "Synthetic root", "dependsOn": [] }
+    ]
+  }
+}

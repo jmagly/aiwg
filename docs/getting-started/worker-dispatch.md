@@ -533,6 +533,14 @@ keep polling owned run files and processes from the shell at the same cadence. H
 are not progress. On correlated failure across workers sharing one account, quota, or host, pause further
 launches there and report cause and scope.
 
+## Mission task dependencies and selective recovery
+
+Mission cycles may declare `dependsOn: ["cycle-id"]` (an empty array opts a root into dependency mode). The existing conductor validates IDs and rejects unknown dependencies and cycles before dispatch, then runs ready tasks in dependency order. A failed task blocks only its descendants; independent siblings complete. The ledger retains `checkpoint.failed`, `checkpoint.blocked`, `checkpoint.preserved` and `recovery.cuts` with failed/blocked/preserved sets. `resumeFrom` preserves completed outputs and costs and requires the same mission and dependency declaration.
+
+The host's `authorizeRetry(cycle, failedResult)` hook must call the existing `prepareWorkerRetry` with `missionCycleId: cycle.id`, a fresh resolved invocation and `retryOf`. Its optional `missionRetry` evidence binds the cycle to the confirmed predecessor stop and the new attempt's resolved health windows. Return that evidence to the conductor; it passes it to `runWorker` as `invocation.retry`. Execute through the existing supervised launcher, which enforces health windows, remaining attempts and budgets; evidence alone does not supervise arbitrary callbacks. Refused evidence leaves the task failed and its descendants blocked. One selective retry is allowed per failed node across checkpoints; another failure remains failed for escalation. Successful recovery releases descendants without replaying completed siblings. Missions with no dependency declarations retain the original behavior and ledger bytes.
+
+Research caveat: REF-3285 reports 100% selective recovery versus 55% full replay using injected failures that clear on the first retry by design. This does not establish semantic-failure recovery.
+
 ## Direct-path recovery evidence and status
 
 > "The worker failed. Check whether it is a real provider or quota outage, and show me what is safe to retry."
