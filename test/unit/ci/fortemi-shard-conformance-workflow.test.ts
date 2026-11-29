@@ -82,6 +82,11 @@ describe('Fortemi shard conformance workflow', () => {
     expect(workflow).not.toContain('pull_request:')
   })
 
+  it('runs when a pinned consumer receipt fixture changes (#4522)', () => {
+    // A Fortemi consumer pin moves only by editing these receipts; the workflow must re-verify it.
+    expect(workflow).toContain("'test/fixtures/fortemi-shard/**'")
+  })
+
   it('checks sessions against the same consumer only after the existing artifact checks', () => {
     const artifact = workflow.indexOf('run: node tools/ci/verify-aiwg-fortemi-shard-receipt.mjs --server-checkout')
     const prerequisites = workflow.indexOf('- name: Prepare session shard producer')
