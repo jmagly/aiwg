@@ -7,6 +7,7 @@ import { recordHitlAuthorization } from './hitl-receipt.js';
 import { consumeHitlAuthorization, type HitlReceiptRef } from './hitl-consume.js';
 import { resolveHitlAuthorization, validHitlAction } from './hitl.js';
 import type { HitlAction, HitlContext, HitlResolution } from './hitl-types.js';
+import type { DecisionEffectBinding } from '../effects/decision-binding.js';
 import { refreshDurableAuthorization } from './hitl-durable-store.js';
 
 export interface HitlCheck extends HitlResolution {
@@ -51,7 +52,7 @@ export async function canonicalHitlAction(projectDir: string, input: unknown): P
 
 /** No receipt, no automatic action. Errors retain the caller's existing review path. */
 export async function checkHitlAuthorization(projectDir: string, input: unknown,
-  options: Partial<Pick<HitlContext, 'now' | 'platform' | 'expectedPolicyVersion' | 'sessionAuthorization'>> & { receipt?: HitlReceiptRef } = {}): Promise<HitlCheck> {
+  options: Partial<Pick<HitlContext, 'now' | 'platform' | 'expectedPolicyVersion' | 'sessionAuthorization'>> & { receipt?: HitlReceiptRef; decisionEffect?: DecisionEffectBinding } = {}): Promise<HitlCheck> {
   let context: HitlContext = { ...options, now: options.now ?? new Date().toISOString(), layers: [] };
   try {
     const loaded = await loadHitlLayers(projectDir);
@@ -68,7 +69,7 @@ export async function checkHitlAuthorization(projectDir: string, input: unknown,
     // Reload policies and the clock at consumption time, including expiry and revocation.
     context = { ...context, now: options.now ?? new Date().toISOString(), layers: (await loadHitlLayers(projectDir)).layers,
       expectedPolicyVersion: options.expectedPolicyVersion ?? decision.policyVersion };
-    const recorded = await recordHitlAuthorization(ledger, action, context);
+    const recorded = await recordHitlAuthorization(ledger, action, context, options.decisionEffect);
     if (recorded.resolution.decision !== 'auto-authorized') return recorded.resolution;
     if (recorded.reconciled.result.verification.result !== 'present') throw new Error('Unverified HITL receipt');
     const receipt = { file: recorded.file, effectId: recorded.intent.effectId };

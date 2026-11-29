@@ -1,0 +1,28 @@
+{
+  "schema": "aiwg.effect.decision-reconcile.v1",
+  "exitCode": 0,
+  "scope": {
+    "tenant": "local",
+    "project": "example/repo",
+    "subsystem": "custom"
+  },
+  "checkedAt": "2026-10-27T01:00:00Z",
+  "decisions": [
+    {
+      "effectId": "eff1_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba",
+      "receiptEffectId": "eff1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "decision": "deny",
+      "state": "denial violated",
+      "reason": "no-effect-observed",
+      "ageSeconds": 1,
+      "events": [],
+      "verification": "absent"
+    }
+  ],
+  "denialCoverage": {
+    "status": "recorded only",
+    "records": 1
+  },
+  "unrecordedEffects": [],
+  "failures": []
+}

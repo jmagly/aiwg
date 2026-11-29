@@ -11,6 +11,8 @@ import addFormats from 'ajv-formats';
 import { integrityError } from './errors.js';
 
 export const EFFECT_SCHEMA_IDS = Object.freeze({
+  decisionReconcile: 'https://aiwg.io/schemas/effects/EffectDecisionReconcile.v1.schema.json',
+  decisionBinding: 'https://aiwg.io/schemas/effects/EffectDecisionReconcile.v1.schema.json#/$defs/binding',
   authorizationGrant: 'https://aiwg.io/schemas/authorization-grant.aiwg.io/v1',
   record: 'https://aiwg.io/schemas/effects/EffectRecord.v1.schema.json',
   checkpoint: 'https://aiwg.io/schemas/effects/EffectCheckpoint.v1.schema.json',
@@ -21,6 +23,8 @@ export const EFFECT_SCHEMA_IDS = Object.freeze({
 export type EffectSchemaName = keyof typeof EFFECT_SCHEMA_IDS;
 
 const SCHEMA_FILES: Record<EffectSchemaName, string> = {
+  decisionReconcile: 'EffectDecisionReconcile.v1.schema.json',
+  decisionBinding: 'EffectDecisionReconcile.v1.schema.json',
   authorizationGrant: 'AuthorizationGrant.v1.schema.json',
   record: 'EffectRecord.v1.schema.json',
   checkpoint: 'EffectCheckpoint.v1.schema.json',
@@ -49,7 +53,7 @@ function compiled(): Record<EffectSchemaName, ValidateFunction> {
   const directory = join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'schemas', 'effects');
   const ajv = new Ajv2020({ strict: true, allErrors: true });
   addFormats(ajv);
-  for (const file of Object.values(SCHEMA_FILES)) ajv.addSchema(JSON.parse(readFileSync(join(directory, file), 'utf8')) as object);
+  for (const file of new Set(Object.values(SCHEMA_FILES))) ajv.addSchema(JSON.parse(readFileSync(join(directory, file), 'utf8')) as object);
   const entries = (Object.keys(EFFECT_SCHEMA_IDS) as EffectSchemaName[]).map((name) => {
     const validate = ajv.getSchema(EFFECT_SCHEMA_IDS[name]);
     if (!validate) throw new Error(`effect ledger: schema ${name} did not compile`);

@@ -190,3 +190,30 @@ describe('authorization check CLI', () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+
+describe('optional decision effect binding', () => {
+  it('records bindings through receipt and check, rejects malformed input and rebinding', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(context().now));
+    vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+    try {
+      const { dir } = await fixture();
+      const actionFile = join(dir, 'action.json'); const effectFile = join(dir, 'effect.json');
+      const binding = { schema: 'aiwg.effect.decision-binding.v1', subsystem: 'delivery', kind: 'file.digest',
+        target: 'file:output.txt', context: {}, payloadDigest: action().inputDigest };
+      await writeFile(actionFile, JSON.stringify(action())); await writeFile(effectFile, JSON.stringify(binding));
+      const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await authorizationCli(['receipt', '--action-file', actionFile, '--effect-file', effectFile], dir);
+      const recorded = JSON.parse(String(output.mock.calls.at(-1)![0]));
+      expect(JSON.parse(await readFile(recorded.file, 'utf8')).decisionEffect).toEqual(binding);
+      await authorizationCli(['check', '--action-file', actionFile, '--effect-file', effectFile], dir);
+      const checked = JSON.parse(String(output.mock.calls.at(-1)![0]));
+      expect(checked.decision).toBe('auto-authorized');
+      expect(JSON.parse(await readFile(checked.receipt.file, 'utf8')).decisionEffect).toEqual(binding);
+      await expect(authorizationCli(['check', '--action-file', actionFile, '--effect-file', effectFile,
+        '--receipt-file', checked.receipt.file, '--effect-id', checked.receipt.effectId], dir)).rejects.toThrow('cannot rebind');
+      await writeFile(effectFile, '{}');
+      await expect(authorizationCli(['receipt', '--action-file', actionFile, '--effect-file', effectFile], dir)).rejects.toThrow('Invalid decision effect binding');
+    } finally { vi.useRealTimers(); }
+  });
+});

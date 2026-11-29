@@ -82,6 +82,7 @@ function check(provider: string, quiet = true) {
 
 function deploymentEnvironment() {
   return { ...workerVersionProbeEnvironment(), HOME: process.env.HOME, USERPROFILE: process.env.HOME,
+    TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP,
     XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, XDG_DATA_HOME: process.env.XDG_DATA_HOME,
     AIWG_RULE_BINDING_INDEX_CACHE: process.env.AIWG_RULE_BINDING_INDEX_CACHE,
     AIWG_FRAMEWORK_INDEX_CACHE: process.env.AIWG_FRAMEWORK_INDEX_CACHE,

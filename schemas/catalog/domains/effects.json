@@ -13,6 +13,44 @@
   },
   "artifacts": [
     {
+      "logicalName": "effects.decision-reconcile",
+      "id": "https://aiwg.io/schemas/effects/EffectDecisionReconcile.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/effects/EffectDecisionReconcile.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "effect-decision-reconcile",
+          "boundary": "Optional HITL receipt bindings and read-only decision reports",
+          "path": "src/effects/decision-reconcile.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/effects/valid/decision-reconcile.honored.json"
+        ],
+        "invalid": [
+          "test/fixtures/effects/invalid/decision-reconcile.unknown-state.json",
+          "test/fixtures/effects/invalid/decision-reconcile.wrong-exit.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
       "logicalName": "effects.authorization-grant",
       "id": "https://aiwg.io/schemas/authorization-grant.aiwg.io/v1",
       "version": "1.0.0",

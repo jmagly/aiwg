@@ -503,6 +503,9 @@ names the rule (for example `decision-lifecycle/v1#receipt`).
 
 ## CLI and exit codes
 
+`aiwg effect verify --decisions` adds read-only, bidirectional authorization reconciliation (`aiwg.effect.decision-reconcile.v1`); its versioned report and optional receipt binding are defined in `$AIWG_ROOT/schemas/effects/EffectDecisionReconcile.v1.schema.json`. The five states, scope closure, explicit release/expiry, separate compensation events, denial coverage gaps and exit precedence are specified in [HITL authorization](../configuration/hitl-authorization.md#reconcile-decisions-against-their-protected-effects). Existing ledger and receipt bytes and ordinary `verify` output are unchanged without the optional fields/flags.
+
+
 `aiwg effect id | intent | record | lookup | reconcile | probe | verify |
 checkpoint | kinds | keys`, plus the operator command `recover-lock` (see
 "Stale lock recovery"). `record` performs intent, verify and completed in one

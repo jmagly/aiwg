@@ -8,15 +8,16 @@ import { resolveHitlAuthorization } from '../policy/hitl.js';
 import { validateHitlPolicy } from '../policy/hitl-validation.js';
 import { checkHitlAuthorization } from '../policy/hitl-check.js';
 import { listAuthorizationGrants, showAuthorizationGrant, searchAuthorizationGrants, explainAuthorization, revokeAuthorizationGrant, type GrantStatus } from '../policy/authorization-operations.js';
+import { assertDecisionEffectBinding } from '../effects/decision-binding.js';
 import type { HitlPolicy } from '../policy/hitl-types.js';
 
 export const authorizationUsage = `aiwg config authorization (also aiwg steward authorization)
   inspect | validate [--target DIRECTORY]
   preview --action-file FILE [--target DIRECTORY]
-  check --action-file FILE [--receipt-file FILE --effect-id ID] [--target DIRECTORY]
+  check --action-file FILE [--effect-file FILE] [--receipt-file FILE --effect-id ID] [--target DIRECTORY]
   enable --policy-file FILE [--target DIRECTORY]
   revoke [--profile NAME] [--target DIRECTORY]
-  receipt --action-file FILE [--target DIRECTORY]
+  receipt --action-file FILE [--effect-file FILE] [--target DIRECTORY]
   list [--active|--expired|--revoked] [--target DIRECTORY]
   show <grantId> | search "<text>" [--target DIRECTORY]
   explain --action-file FILE [--target DIRECTORY]
@@ -82,6 +83,7 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
   const flags: Record<string, string> = {};
   const allowed = ['--target', ...(operation === 'enable' ? ['--policy-file'] : []),
     ...(['preview', 'receipt', 'check', 'explain'].includes(operation) ? ['--action-file'] : []),
+    ...(['receipt', 'check'].includes(operation) ? ['--effect-file'] : []),
     ...(operation === 'check' ? ['--receipt-file', '--effect-id'] : []), ...(operation === 'revoke' ? ['--profile'] : [])];
   for (let i = 0; i < rest.length; i++) {
     if (['--json', ...(operation === 'list' ? ['--active', '--expired', '--revoked'] : [])].includes(rest[i])) {
@@ -127,10 +129,13 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
   if (operation === 'preview' || operation === 'receipt' || operation === 'check') {
     if (!flags['--action-file']) throw usageError('--action-file is required');
     const action = await jsonFile(resolve(cwd, flags['--action-file']));
+    const decisionEffect = flags['--effect-file'] ? await jsonFile(resolve(cwd, flags['--effect-file'])) : undefined;
+    if (decisionEffect !== undefined) assertDecisionEffectBinding(decisionEffect);
     if (operation === 'check') {
+      if (decisionEffect && flags['--receipt-file']) throw usageError('--effect-file cannot rebind an existing receipt');
       if (Boolean(flags['--receipt-file']) !== Boolean(flags['--effect-id'])) throw usageError('--receipt-file and --effect-id are required together');
       const receipt = flags['--receipt-file'] ? { file: resolve(cwd, flags['--receipt-file']), effectId: flags['--effect-id'] } : undefined;
-      console.log(JSON.stringify(await checkHitlAuthorization(target, action, { receipt }), null, 2));
+      console.log(JSON.stringify(await checkHitlAuthorization(target, action, { receipt, decisionEffect }), null, 2));
       return;
     }
     const loaded = await loadHitlLayers(target);
@@ -140,7 +145,7 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
       const { effectSession, openLedger } = await import('../effects/host.js');
       const { recordHitlAuthorization } = await import('../policy/hitl-receipt.js');
       const session = await effectSession(loaded.projectDir, 'custom');
-      console.log(JSON.stringify(await recordHitlAuthorization(openLedger(session), action, context), null, 2));
+      console.log(JSON.stringify(await recordHitlAuthorization(openLedger(session), action, context, decisionEffect), null, 2));
     }
     return;
   }

@@ -9,13 +9,16 @@ import { fileDigestVerifier } from '../effects/verifiers/file.js';
 import { createVerifierRegistry } from '../effects/verifiers/registry.js';
 import { hitlDigest, resolveHitlAuthorization, validHitlAction } from './hitl.js';
 import { HITL_CATEGORIES, HITL_ENVIRONMENTS, type HitlContext } from './hitl-types.js';
+import { assertDecisionEffectBinding, type DecisionEffectBinding } from '../effects/decision-binding.js';
 import { refreshDurableAuthorization } from './hitl-durable-store.js';
 
 /** Resolve again at receipt time. A preview result supplied by an agent is never trusted. */
-export async function recordHitlAuthorization(ledger: EffectLedger, action: unknown, context: HitlContext) {
+export async function recordHitlAuthorization(ledger: EffectLedger, action: unknown, context: HitlContext, decisionEffect?: DecisionEffectBinding) {
+  if (decisionEffect !== undefined) assertDecisionEffectBinding(decisionEffect);
   context = await refreshDurableAuthorization(ledger, context);
   const resolution = resolveHitlAuthorization(action, context);
   const receipt = {
+    ...(decisionEffect === undefined ? {} : { decisionEffect }),
     kind: 'hitl-authorization', evaluatedAtDigest: hitlDigest(context.now),
     sessionGrantDigest: hitlDigest(context.sessionAuthorization ?? null), ...resolution,
     // Arbitrary user strings become digests, including paths, repo identity and profile names.

@@ -121,3 +121,6 @@ export { assertAuthorizationGrant, authorizationGrantIdentity } from './authoriz
 export type { AuthorizationGrant } from './authorization-grant.js';
 export { readAuthorizationGrants, recordAuthorizationGrant, verifyAuthorizationGrants } from './authorization-store.js';
 export type { AuthorizationGrantRead, StoredAuthorizationGrant } from './authorization-store.js';
+
+export { assertDecisionEffectBinding, decisionEffectId, type DecisionEffectBinding } from './decision-binding.js';
+export { reconcileDecisions, decisionReconciliationText, type DecisionReconciliation } from './decision-reconcile.js';

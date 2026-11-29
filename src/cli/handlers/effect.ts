@@ -65,6 +65,7 @@ import {
   type EffectVerifierExpectation,
   type EffectVerifierRegistry,
 } from '../../effects/index.js';
+import { runDecisionVerify } from '../../effects/decision-cli.js';
 import { parseLedgerPrivateKey } from '../../effects/keys.js';
 import { JsonlOperatorDecisionStore, verifyDecisionChain, type OperatorDecisionRecord } from '../../audit/operator-decision.js';
 import { readConfig, readGitRemoteUrls } from '../../tracker/project-inputs.js';
@@ -89,6 +90,7 @@ export function effectUsage(): string {
     '  aiwg effect reconcile  <effect-id> | <identity> [expectations] [--link k=v]',
     '  aiwg effect probe      <identity> [--effect-id <id>] [--since <iso>] [expectations]',
     '  aiwg effect verify     [--trusted-keyid <keyid>]... [--with-decisions <audit.jsonl>]',
+    '  aiwg effect verify     --decisions [--scope-ended-at <iso>] [--format text]',
     '  aiwg effect checkpoint',
     '  aiwg effect kinds',
     '  aiwg effect keys       list | init | rotate [--reason scheduled|custody-change|compromise]',
@@ -130,7 +132,7 @@ export function effectUsage(): string {
 // Argument parsing
 // ---------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = new Set(['json', 'unverified', 'verify', 'signed', 'authorize']);
+const BOOLEAN_FLAGS = new Set(['json', 'unverified', 'verify', 'signed', 'authorize', 'decisions']);
 const REPEATABLE_FLAGS = new Set(['ctx', 'link', 'trusted-keyid']);
 
 const COMMON = ['project-dir', 'subsystem', 'format', 'json'];
@@ -145,7 +147,7 @@ const ALLOWED: Record<Subcommand, Set<string>> = {
   lookup: new Set([...COMMON, ...IDENTITY]),
   reconcile: new Set([...COMMON, ...IDENTITY, ...EXPECT, 'link']),
   probe: new Set([...COMMON, ...IDENTITY, ...PAYLOAD, ...EXPECT, 'effect-id', 'since']),
-  verify: new Set([...COMMON, 'trusted-keyid', 'with-decisions']),
+  verify: new Set([...COMMON, 'trusted-keyid', 'with-decisions', 'decisions', 'scope-ended-at']),
   checkpoint: new Set(COMMON),
   kinds: new Set(COMMON),
   keys: new Set([...COMMON, 'reason']),
@@ -593,6 +595,11 @@ async function readDecisionAudit(path: string): Promise<OperatorDecisionRecord[]
 }
 
 async function runVerify(session: Session, parsed: ParsedArgs): Promise<Rendered> {
+  if (parsed.booleans.has('decisions')) {
+    if (one(parsed, 'with-decisions')) throw usage('--decisions and --with-decisions are exclusive', 'flag-conflict');
+    return runDecisionVerify(session, await sessionRegistry(session), one(parsed, 'scope-ended-at'), parsed.values.get('trusted-keyid'));
+  }
+  if (one(parsed, 'scope-ended-at')) throw usage('--scope-ended-at requires --decisions', 'flag-conflict');
   const trusted = parsed.values.get('trusted-keyid');
   const decisionsPath = one(parsed, 'with-decisions');
   const ledger = openLedger(session);

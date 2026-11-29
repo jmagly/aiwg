@@ -24,6 +24,7 @@ an operator decision authorizes, the ledger proves.
 - "did we already post this comment" → `aiwg effect lookup` before posting
 - "verify the effect ledger" → `aiwg effect verify` (add
   `--with-decisions <audit.jsonl>` to check #1567 operator-decision links)
+- "reconcile authorization decisions" → `aiwg effect verify --decisions`
 - "the effect ledger lock is stuck" → `aiwg effect recover-lock` (operator only)
 
 ## When to record
@@ -67,6 +68,22 @@ decision receipts. Do not record read-only queries.
 6. **Link the authorizing decision** when an operator approved the effect:
    `--link operatorDecisionEventId=sha256:<hex>` (and
    `operatorDecisionRecordHash`) on `intent` or `record`.
+
+## Decision reconciliation
+
+Use `aiwg effect verify --decisions` to reconcile recorded authorization receipts
+against exact protected effects. A trusted host supplies the optional versioned
+`--effect-file` binding to `aiwg config authorization receipt` or a fresh `check`.
+Use `--scope-ended-at <UTC timestamp>` when the queried scope has ended.
+The report distinguishes grant fulfilled/pending/missing and denial
+respected/violated; missing denial records and legacy unbound decisions remain
+`not recorded`. Unknown evidence remains unresolved. A denied occurrence stays
+a violation after compensation; record compensation as a separate effect with
+`context.compensatesEffectId` referencing the original ID. This command is
+read-only. Exit 5 means a violated denial, 3 a missing grant, 4 unresolved
+evidence, and 6 an integrity failure. Policy and human-denial capture are
+unchanged. See `$AIWG_ROOT/docs/configuration/hitl-authorization.md` for bindings,
+coverage limits and disposition semantics.
 
 ## Exit codes
 
