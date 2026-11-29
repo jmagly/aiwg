@@ -71,7 +71,7 @@
     },
     "fortemi": {
       "repository": "https://git.integrolabs.net/Fortemi/fortemi.git",
-      "commit": "e7d114a80b9eeb643685d43ab1ca14cd44875dd0",
+      "commit": "4ce3849304c78033692aaf97124902fcc7f79444",
       "implementation_commit": "336df3ed834be581d1a0f0a3d252fb48e723b987",
       "fixture": {
         "path": "tests/fixtures/shards/external/aiwg-2026.7.13/aiwg-full-v1.shard",
