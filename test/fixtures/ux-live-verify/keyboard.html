@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<title>Offline keyboard naming fixture</title>
+<body>
+  <label for="weekly"> Weekly   summary </label><input id="weekly" type="checkbox" name="weekly">
+  <label for="frequency">Reminder frequency</label>
+  <select id="frequency"><option>Daily</option><option>Weekly</option><option>Never</option></select>
+  <span id="first"> Contact </span><span id="second"> address </span>
+  <label for="contact">Ignored label</label>
+  <input id="contact" aria-labelledby="second missing first" aria-label="Ignored aria label">
+  <label for="aria">Ignored associated label</label><input id="aria" aria-label="  Explicit   name  ">
+  <label> Wrapped choice <input type="checkbox"></label>
+  <label for="multiple">First label</label><label for="multiple">Second label</label><input id="multiple">
+  <input aria-labelledby="missing" aria-label="   " title=" Title   fallback " placeholder="Ignored placeholder">
+  <input placeholder=" Placeholder   fallback ">
+  <button> Save   changes </button>
+  <input name="field-fallback">
+  <input>
+</body>
+</html>

@@ -58,6 +58,19 @@ running animation count; visually inspect the authorized page before returning.
 Omitted reviews leave the result incomplete. Screenshot inspection requires an
 image-capable reviewer; text-only hosts return a pending review, never a pass.
 
+Control names use `aria-labelledby` references in ID order, then `aria-label`,
+associated labels (including wrapping labels), `title`, `placeholder`, text
+content, `name`, and finally the tag name. Whitespace is normalized and names
+are limited to 100 characters. These evidence names aid review; they are not
+a complete implementation of the accessible name computation algorithm.
+
+The initial Tab walk and every named flow (including the built-in reverse and
+dismiss flow) start at the document root. The helper temporarily focuses the
+root with `tabindex="-1"` and restores its prior attribute. A first `Tab` starts
+forward navigation from the document start; `Shift+Tab` starts backward navigation.
+Flows do not inherit the previous sequence's focus. They do retain page state
+(such as open dialogs or changed values); the helper does not reload the page.
+
 Only set `allowNetworkAxe: true` when the CDN dependency is permitted and
 documented. Offline callers leave it false. A missing project library, browser
 launch failure or unconnected MCP means **driver unavailable**. Catch a failed

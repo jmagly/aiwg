@@ -3,17 +3,39 @@ import vm from 'node:vm';
 import { EventEmitter } from 'node:events';
 import { readFile, writeFile } from 'node:fs/promises';
 
-export async function fixturePage() {
-  const html = await readFile(new URL('./page.html', import.meta.url), 'utf8');
+export async function fixturePage(file = './page.html') {
+  const html = await readFile(new URL(file, import.meta.url), 'utf8');
   let focused = -1;
-  const controls = [...html.matchAll(/<(input|button)\b/g)].map(match => ({
-    tagName: match[1].toUpperCase(), textContent: match[1] === 'button' ? 'Save' : '',
-    getClientRects: () => [1], getAttribute: () => null,
-    matches: selector => selector === ':focus-visible', contains: () => false,
-  }));
+  const text = source => source.replace(/<[^>]+>/g, '');
+  const attributes = source => new Map([...source.matchAll(/([\w-]+)="([^"]*)"/g)].map(match => [match[1], match[2]]));
+  // Only the fixture's simple labels, references and controls are modeled here.
+  const labels = [...html.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/g)]
+    .map(match => ({ attributes: attributes(match[1]), source: match[2], textContent: text(match[2]) }));
+  const controls = [...html.matchAll(/<(input|button|select|textarea)\b([^>]*)>(?:([\s\S]*?)<\/\1>)?/g)].map(match => {
+    const attrs = attributes(match[2]);
+    return {
+      tagName: match[1].toUpperCase(), textContent: text(match[3] ?? ''),
+      labels: labels.filter(label => (attrs.has('id') && label.attributes.get('for') === attrs.get('id'))
+        || label.source.includes(match[0])),
+      getClientRects: () => [1], getAttribute: name => attrs.get(name) ?? null,
+      matches: selector => selector === ':focus-visible', contains: () => false,
+    };
+  });
+  // Focus methods use the completed array, just as DOM nodes share their document.
+  controls.forEach((control, index) => { control.focus = () => { focused = index; }; });
+  const ids = new Map([...html.matchAll(/<([\w-]+)\b([^>]*)>([^<]*)<\/\1>/g)]
+    .map(match => [attributes(match[2]).get('id'), { textContent: match[3] }]));
+  const rootAttributes = new Map();
+  const documentElement = { scrollWidth: 375,
+    matches: () => false,
+    getAttribute: name => rootAttributes.get(name) ?? null,
+    setAttribute: (name, value) => rootAttributes.set(name, value),
+    removeAttribute: name => rootAttributes.delete(name),
+    focus: () => { focused = -1; },
+  };
   const realm = vm.createContext({
-    document: { controls, documentElement: { scrollWidth: 375 },
-      querySelectorAll: () => controls, get activeElement() { return controls[focused] ?? null; },
+    document: { controls, documentElement, getElementById: id => ids.get(id) ?? null,
+      querySelectorAll: () => controls, get activeElement() { return controls[focused] ?? documentElement; },
       getAnimations: () => [] },
     innerWidth: 375, getComputedStyle: () => ({ visibility: 'visible' }),
     requestAnimationFrame: callback => callback(), matchMedia: () => ({ matches: true }),
@@ -38,7 +60,7 @@ export async function fixturePage() {
     keyboard: { press: async key => {
       page.keys.push(key);
       if (key === 'Tab') focused = (focused + 1) % controls.length;
-      if (key === 'Shift+Tab') focused = (focused + controls.length - 1) % controls.length;
+      if (key === 'Shift+Tab') focused = focused < 0 ? controls.length - 1 : (focused + controls.length - 1) % controls.length;
     } },
     emulateMedia: async () => {}, close: async () => { page.closed = true; },
   });
