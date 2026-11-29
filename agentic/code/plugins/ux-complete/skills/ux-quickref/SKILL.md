@@ -46,8 +46,8 @@ concerns and ownership. Capability contracts and defaults ship in #4532; load
 `ux-<concern>` with `aiwg show skill` for an offline AIWG implementation.
 The flow's `references/provider-resolution.md` selects callable optional skills
 and records which implementation ran, falling back to AIWG when unavailable.
-Stage templates and `ux-handoff-index` ship with this framework; live verify
-is #4534. Until a required capability
+Stage templates and `ux-handoff-index` ship in #4533; live verify ships in #4534.
+Until a required capability
 resolves, return a pending routing plan and record the gap. This package
 ships process instructions, not evidence of an executed UX run.
 
@@ -59,3 +59,11 @@ Discover `aiwg discover "UX studio stage" --type template` for 00–07 and index
 records. Load `aiwg show skill ux-handoff-index --body` after Gate C. Its
 checker writes index.md and refuses completion with missing files, pending or
 undated human gates, blockers or verification evidence gaps.
+
+Live verification (#4534): discover `ux-live-verify` for `ux.a11y-live`, then
+load `browser-driver` and `browser-control-safety` from browser-control. Inspect
+375/768/1280 screenshots and keyboard, axe, console and reduced-motion evidence.
+No driver or missing evidence leaves stage 6 incomplete; preserve its aggregate
+`Blocking:` line for `ux-handoff-index`. Headless fallback requires an installed
+project Playwright/browser; axe prefers project dependencies with optional
+pinned CDN loading. Guide: `$AIWG_ROOT/docs/frameworks/ux-complete/live-verification.md`.

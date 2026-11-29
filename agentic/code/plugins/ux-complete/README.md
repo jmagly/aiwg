@@ -33,8 +33,11 @@ Intent, Design or frontend-design skill when present, otherwise AIWG. Its
 host-hook result records the actual implementation and unavailable attempts.
 See `skills/flow-ux-studio/references/provider-resolution.md` for inputs,
 outputs, tier preferences and overlap rules. No provider caches are read.
-`ux.a11y-live` remains owned by #4534; no static checklist proves live success.
-A complete run also needs human gates and the #4533 handoff index.
+`ux.a11y-live` ships as `ux-live-verify` (#4534); no static checklist proves
+live success. A complete run also needs human gates and the #4533 handoff index.
+If a required capability cannot resolve, record it as unavailable and return a
+pending routing plan. Do not claim a verified design or complete handoff from
+this scaffold alone.
 
 ## Follow-up slices
 
@@ -42,7 +45,7 @@ A complete run also needs human gates and the #4533 handoff index.
 |---|---|
 | #4532 | Shipped: capability contracts, AIWG defaults and optional provider mappings. |
 | #4533 | Shipped: stage templates and deterministic handoff completeness index. |
-| #4534 | Live verification on browser-control and axe-core strategy. |
+| #4534 | Shipped: `ux-live-verify` on browser-control, project axe/CDN/CSP strategy and stage 6 blockers. |
 | #4535 | Complementary sdlc-complete touchpoints without duplicate UX agents. |
 | #4536 | Selected method adaptations with license attribution; optional integrations. |
 | #4537 | User guide and clean-machine validation. |
@@ -62,3 +65,9 @@ are selected through capability discovery, never by reading installed caches.
 No third-party plugin content is included. frontend-design content is call-only
 when available through a registered provider; it is never copied or adapted.
 See `$AIWG_ROOT/docs/frameworks/ux-complete/overview.md` for deployment boundaries.
+
+`ux-live-verify` now implements the live `ux.a11y-live` concern. It requires a
+callable browser-control driver and inspected evidence; missing drivers or scan
+coverage leave handoff incomplete. See
+`$AIWG_ROOT/docs/frameworks/ux-complete/live-verification.md` for setup boundaries,
+headless fallback, offline tests and the aggregate stage 6 `Blocking:` contract.

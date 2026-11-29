@@ -27,8 +27,9 @@ Hosts without worker spawning return a routing plan for the parent.
 
 Wave 1 (#4531) ships process and entry points; #4532 adds capability contracts
 and defaults. Stage templates and the completeness index (#4533) are shipped.
-Browser-control live verification (#4534), SDLC integration (#4535), method
-content ports (#4536) and a clean-machine user guide (#4537) follow separately. An unresolved required
+Live verification (#4534) ships as `ux-live-verify` through browser-control.
+SDLC integration (#4535), method content ports (#4536) and a clean-machine user
+guide (#4537) follow separately. An unresolved required
 capability leaves the run pending; deployment success is not an end-to-end
 design validation. The scaffold never claims a missing checker or live pass.
 
@@ -48,10 +49,15 @@ is included. Optional providers supply implementations through the
 existing capability-provider mechanism. Proprietary frontend-design content
 remains call-only. Existing SDLC UX agents remain owned by sdlc-complete.
 
-
 Stage templates for 00–07 and index, plus the tested `ux-handoff-index` checker
 (#4533), are now shipped. Discover them with
 `aiwg discover "UX studio stage" --type template`. The checker resolves external
 artifact roots, records incomplete gaps, and only completes after required
 records, human gates and verification are clear. Details:
 `$AIWG_ROOT/docs/frameworks/ux-complete/handoff-index.md`.
+
+Live verification (#4534) now ships as `ux-live-verify` through browser-control.
+It captures inspected screenshots at 375/768/1280, keyboard paths, project-first
+axe WCAG 2.2 AA scans, console errors and reduced motion. Missing driver or
+evidence leaves verification incomplete. See [Live UX verification](live-verification.md)
+for headless fallback, the optional pinned CDN dependency and stage 6 blockers.
