@@ -25,6 +25,20 @@ describe('issues/cli', () => {
     await rm(root, { recursive: true, force: true });
   });
 
+  it.each(['create', 'new', 'comment', 'close'])('rejects unknown flags before local %s writes', async operation => {
+    await main(['init', '--prefix', 'ISSUE', '--padding', '4'], root);
+    await main(['new', '--title', 'Existing issue'], root);
+    const issues = new LocalIssueProviderCore(join(root, '.aiwg/issues'));
+    const before = await issues.getIssue('ISSUE-0001', { body: true, comments: 'all' });
+    const args = [operation, ...(operation === 'create' || operation === 'new'
+      ? ['--title', 'Unwanted issue'] : ['ISSUE-0001', '--body', 'Unwanted update']), '--provider', 'local', '--dry-run'];
+    const result = await issueHandler.execute({ args, rawArgs: ['issues', ...args], cwd: root, frameworkRoot: root });
+    expect(result.exitCode).toBe(2);
+    expect(result.message).toContain('Unknown flag --dry-run');
+    expect(await issues.getIssue('ISSUE-0001', { body: true, comments: 'all' })).toEqual(before);
+    expect((await issues.listIssues()).issues).toHaveLength(1);
+  });
+
   it.each([
     ['list', '--limit', '3'],
     ['list', '--state', 'all', '--search', 'dispatch ceiling'],

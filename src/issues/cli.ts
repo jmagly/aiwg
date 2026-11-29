@@ -13,7 +13,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getFrameworkRoot } from '../channel/manager.mjs';
 import { readAiwgConfig } from '../config/aiwg-config.js';
-import { parseArgs, stringFlag, csvFlag, type ParsedArgs } from './args.js';
+import { parseArgs, stringFlag, csvFlag, validateIssueWriteFlags, type ParsedArgs } from './args.js';
 import { externalIssues } from './external-cli.js';
 import { requireIssuePlanAuthorization } from './policy.js';
 import { trackerToken } from './tracker-policy.js';
@@ -36,6 +36,7 @@ export async function main(args: string[], cwd = process.cwd()): Promise<void> {
   if (parsed.flags.has('backend')) {
     throw new Error('aiwg issue commands use the local issue provider; --backend is not supported');
   }
+  validateIssueWriteFlags(parsed);
   if (await externalIssues(parsed, cwd, async (draft, options) => ({ plan: await buildIssuePlan(parsed, cwd, draft, options), composer: await loadIssueComposer() }))) return;
   if (subcommand === 'edit') throw new Error('aiwg issues edit requires a configured external tracker; local issue edits are not supported');
   const provider = stringFlag(parsed, 'provider');
@@ -424,6 +425,8 @@ Notes:
   --provider local selects local storage; an external --provider must match project config.
   --label, --assignee, --add-label and --remove-label accept comma lists and repeats;
     values combine in order without duplicates. Other flags may only be specified once.
+  Unknown flags on create/new, edit, comment and close fail with exit 2 before writes.
+    --dry-run is not supported; review create/comment drafts with aiwg issue plan.
   Milestones resolve open and closed titles, or accept Gitea ids / GitHub numbers.
   Edit accepts issue or PR numbers; --milestone none clears the milestone.
   Templates: bug-report, feature-request, tester-report, imported-report, or a file path.

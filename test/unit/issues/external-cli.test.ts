@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main } from '../../../src/issues/cli.js';
 import { auditLocalIssuesCli } from '../../../src/issues/workflows.js';
 import { fakeTracker } from '../../fixtures/delivery/tracker.js';
+import { issueHandler } from '../../../src/cli/handlers/issues.js';
 
 describe('external issue metadata through the verified tracker', () => {
   let root: string;
@@ -36,6 +37,24 @@ describe('external issue metadata through the verified tracker', () => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true });
+  });
+
+  describe.each(['gitea', 'github'])('%s unknown write flags', provider => {
+    it.each(['create', 'new', 'comment', 'edit', 'close'].flatMap(operation =>
+      ['--dry-run', '--unknown-flag', '--unknown-flag=value', '-x'].map(flag => [operation, flag]),
+    ))('rejects %s %s with usage exit 2 before any tracker request', async (operation, flag) => {
+      config.remotes.issue_provider = provider;
+      await save();
+      const draft = operation === 'create' || operation === 'new'
+        ? ['--title', 'Ordinary issue', '--body', 'Clarify docs']
+        : operation === 'edit' ? ['12', '--milestone', 'Next'] : ['12', '--body', 'Progress update'];
+      const args = [operation, ...draft, flag, '--repo', 'acme/project', '--api-url', tracker.url];
+      const result = await issueHandler.execute({ args, rawArgs: ['issues', ...args], cwd: root, frameworkRoot: root });
+      expect(tracker.calls).toEqual([]);
+      expect(result.exitCode).toBe(2);
+      expect(result.message).toContain(`Unknown flag ${flag.split('=')[0]}`);
+      expect(output).toEqual([]);
+    });
   });
 
   it.each(['create', 'new'])('threads template selection through external %s without a false warning', async operation => {
