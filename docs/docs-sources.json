@@ -186,6 +186,7 @@
     "dest": "docs/frameworks/ux-complete",
     "files": [
       "handoff-index.md",
+      "live-verification.md",
       "overview.md"
     ]
   },

@@ -13,7 +13,7 @@
   },
   "agents": ["ux-studio-orchestrator"],
   "commands": [],
-  "skills": ["ux-quickref", "flow-ux-studio", "ux-problem-framing", "ux-research", "ux-flows-ia", "ux-edge-states", "ux-visual-direction", "ux-design-system", "ux-copy", "ux-wireframes", "ux-build", "ux-a11y-design", "ux-critique", "ux-metrics", "ux-handoff", "ux-ethics", "ux-handoff-index"],
+  "skills": ["ux-quickref", "flow-ux-studio", "ux-problem-framing", "ux-research", "ux-flows-ia", "ux-edge-states", "ux-visual-direction", "ux-design-system", "ux-copy", "ux-wireframes", "ux-build", "ux-a11y-design", "ux-critique", "ux-metrics", "ux-handoff", "ux-ethics", "ux-handoff-index", "ux-live-verify"],
   "rules": [],
   "templates": [
     "ux-00-brief-template",

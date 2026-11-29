@@ -27,6 +27,7 @@ This addon encapsulates that.
 | Agent | `browser-driver` | Persona that respects allow-list + sensitive-domain gates + activity-log discipline |
 | Rule | `browser-control-safety` | Token security, allow-list enforcement, capability denial |
 | Template | `browser-allowlist.yaml.tmpl` | Per-workspace allow-list scaffold |
+| Helpers | `scripts/ux-*.mjs` | UX live checks and authorized Playwright/headless adapter, used by `ux-live-verify` |
 
 ## Setup (planned UX)
 

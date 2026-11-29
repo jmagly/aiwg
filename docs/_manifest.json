@@ -627,7 +627,8 @@
     "frameworks/ux-complete",
     "frameworks/ux-complete/overview",
     "frameworks/ux-complete/handoff-index",
-    "frameworks/cicd-complete/agent-guide"
+    "frameworks/cicd-complete/agent-guide",
+    "frameworks/ux-complete/live-verification"
   ],
   "sections": [
     {
@@ -4805,6 +4806,13 @@
       "summary": "ci-assess and ci-pipeline-audit measure a pipeline against the profile its",
       "file": "frameworks/cicd-complete/agent-guide.md",
       "parent": "frameworks/cicd-complete"
+    },
+    {
+      "id": "frameworks/ux-complete/live-verification",
+      "title": "Live Verification",
+      "summary": "ux-live-verify implements ux.a11y-live at stage 6 of flow-ux-studio.",
+      "file": "frameworks/ux-complete/live-verification.md",
+      "parent": "frameworks/ux-complete"
     }
   ],
   "pages": [

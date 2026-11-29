@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offline UX fixture</title>
+<style>
+  main { max-width: 40rem; margin: auto; padding: 1rem; }
+  button, input { min-height: 32px; }
+  :focus-visible { outline: 3px solid blue; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none; } }
+</style>
+<body>
+<main>
+  <h1>Profile</h1>
+  <label for="name">Name</label><input id="name" name="name">
+  <button type="button">Save</button>
+</main>
+</body>
+</html>

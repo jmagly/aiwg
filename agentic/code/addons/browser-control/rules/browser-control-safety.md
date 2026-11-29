@@ -6,6 +6,7 @@ bound_to:
     - browser-setup
     - browser-doctor
     - browser-reset
+    - ux-live-verify
   agents:
     - browser-driver
 enforcement: high

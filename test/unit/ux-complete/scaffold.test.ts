@@ -130,4 +130,13 @@ describe('UX discovery against the shipped corpus', () => {
         .toEqual(expect.arrayContaining(['ux-quickref', 'flow-ux-studio']));
     } finally { output.mockRestore(); }
   });
+
+  it('discovers the browser-control live implementation by its own trigger', async () => {
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await discoverCapability(root, { phrase: 'live ux check', backend: 'local', graph: 'framework', limit: 3, json: true });
+      const result = JSON.parse(output.mock.calls.map(call => call[0]).join(''));
+      expect(result.results.map((item: { name: string }) => item.name)).toContain('ux-live-verify');
+    } finally { output.mockRestore(); }
+  });
 });

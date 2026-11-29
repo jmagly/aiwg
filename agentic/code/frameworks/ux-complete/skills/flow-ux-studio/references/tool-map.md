@@ -50,3 +50,14 @@ descriptor exactly. Do not construct vendor CLI flags from memory. Check resolve
 capacity and independently rerun worker checks. If the current host cannot spawn,
 return a plan with stage, ID, implementation/availability, inputs, expected
 artifact, checks and gate for the parent to dispatch; do not invent execution.
+
+## Live verification implementation (#4534)
+
+`ux-live-verify` implements `ux.a11y-live` through the existing browser-control
+`browser-driver` and its safety rule. Inspect every screenshot at 375/768/1280;
+collect keyboard, axe WCAG 2.2 AA, console and reduced-motion evidence. Missing
+driver/inspection/scan evidence stays incomplete. The stage 6 `Blocking:` line
+aggregates critical/serious axe findings, traps, unreachable controls, layout
+breaks and required evidence gaps for `ux-handoff-index`. See
+`$AIWG_ROOT/docs/frameworks/ux-complete/live-verification.md` for the project axe,
+optional pinned CDN and CSP accessibility-tree strategy.

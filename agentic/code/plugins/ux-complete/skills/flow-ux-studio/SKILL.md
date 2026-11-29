@@ -16,8 +16,9 @@ triggers:
 # Flow: UX Studio
 
 One lifecycle with one owner per concern, independent of the host provider.
-This skill defines process; capability contracts and default implementations ship in
-#4532; stage templates and `ux-handoff-index` are shipped; live verify is #4534.
+This skill defines process. Capability contracts and default implementations ship in
+#4532; stage templates and `ux-handoff-index` ship in #4533. Live verify #4534 ships as
+`ux-live-verify` on browser-control.
 Do not report pending components as installed. If required work cannot
 resolve, produce a pending routing plan, not a completed design run.
 
@@ -137,6 +138,11 @@ to define measurable success. Record live console, 375/768/1280 layout screensho
 (open and inspect each), keyboard reachability/focus/traps, WCAG 2.2 AA scan
 findings and reduced motion. Static critique cannot substitute for live evidence.
 If live access is unavailable, record the gap and leave verification incomplete.
+
+Load `ux-live-verify` for this live concern. Its browser-control runner supports
+project-installed headless Playwright when MCP cannot connect; no driver can
+produce a pass. Merge live evidence into this stage record and preserve one
+aggregate `Blocking:` line, including evidence gaps, for `ux-handoff-index`.
 
 Critical/serious accessibility violations, keyboard traps, unreachable controls
 and broken layouts block handoff. Return to stage 5 for repairs; after two failed
