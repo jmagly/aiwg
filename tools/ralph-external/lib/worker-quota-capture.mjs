@@ -23,13 +23,23 @@ async function streamTail(filename, inspect) {
 }
 
 export async function observeWorkerQuotaCapture({ invocation, paths, quotaScope, exitCode, inspect }) {
-  const { parseWorkerQuotaFailure, recordWorkerQuotaFailure } = await importImpl(import.meta.url, 'models/worker-quota-observations.mjs');
+  const { parseWorkerQuotaFailure, recordWorkerQuotaFailure, recordWorkerQuotaSuccess } = await importImpl(import.meta.url, 'models/worker-quota-observations.mjs');
   const output = (await Promise.all([paths.stdout, paths.stderr].filter(Boolean).map(filename => streamTail(filename, inspect)))).join('\n');
-  if (!parseWorkerQuotaFailure(output, Date.now(), exitCode !== 0)) return false;
+  const failure = parseWorkerQuotaFailure(output, Date.now(), exitCode !== 0);
+  if (!failure && exitCode !== 0) return false;
   const cli = invocation.selected?.cli;
   if (!quotaScope) {
     const { readAiwgConfig } = await importImpl(import.meta.url, 'config/aiwg-config.js');
     quotaScope = (await readAiwgConfig(invocation.cwd))?.parallelism?.clis?.[cli]?.quotaScope;
   }
-  return recordWorkerQuotaFailure({ cwd: invocation.cwd, cli, quotaScope, output, exitCode });
+  if (failure) return recordWorkerQuotaFailure({ cwd: invocation.cwd, cli, quotaScope, output, exitCode });
+  // Exit zero can still contain a provider terminal error; that is not recovery.
+  const failed = output.split('\n').some(line => {
+    try {
+      const event = JSON.parse(line);
+      return event && (['error', 'turn.failed'].includes(event.type) || event.type === 'result' && event.is_error === true);
+    } catch { return false; }
+  });
+  if (!failed) await recordWorkerQuotaSuccess({ cwd: invocation.cwd, cli, quotaScope });
+  return false; // This return value means exhaustion, never successful recovery.
 }

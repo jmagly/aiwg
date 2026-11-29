@@ -59,6 +59,7 @@ export function scopeDiagnosticsToCli(diagnostics, parallelism, cli) {
 }
 
 export async function runWorkerProbe(projectDir, options, workerConfig) {
+  const probeStartedAt = Date.now();
   let exitCode = 0;
   const parallelism = workerConfig?.parallelism;
   if (options.cli) {
@@ -123,6 +124,14 @@ export async function runWorkerProbe(projectDir, options, workerConfig) {
   payload.workerPolicyDiagnostics = scopeDiagnosticsToCli(
     await collectWorkerPolicyDiagnostics(projectDir, workerConfig), parallelism, options.cli);
   if (payload.workerPolicyDiagnostics.some(row => row.blocking !== false)) exitCode = 1;
+  if (workerDispatch && !options.dryRun) {
+    const { recordWorkerQuotaSuccess } = await importImpl(import.meta.url, 'models/worker-quota-observations.mjs');
+    const recovered = options.qualify
+      ? payload.qualification.results.filter(row => row.status === 'qualified' && !row.warning)
+      : workers.filter(row => row.ready);
+    for (const row of recovered) await recordWorkerQuotaSuccess({ cwd: projectDir, cli: row.cli,
+      quotaScope: parallelism.clis?.[row.cli]?.quotaScope, now: probeStartedAt });
+  }
   if (options.json !== false) process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   else {
     for (const finding of wrapperTextFindings(payload.wrapperEnforcement)) console.log(`${finding.name}: ${finding.message}`);

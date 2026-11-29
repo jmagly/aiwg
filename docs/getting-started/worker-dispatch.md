@@ -140,6 +140,29 @@ aiwg config set --project parallelism.clis.codex '{"adapter":"providers:codex","
 When dispatch is disabled, JSON still includes every configured CLI with reason `WORKER_DIRECT_DISABLED`
 and a message explaining that no probes ran. Unknown `aiwg doctor` flags exit non-zero naming the flag.
 
+### Recovering quota before the reported reset
+
+A terminal usage-limit failure records the configured quota scope in the trusted host installation
+store. Resolution excludes that scope until its reported reset; expired records are ignored.
+A later successful `aiwg doctor --probe-workers` or completed qualification clears the record only
+for the same CLI and configured quota scope. Failed probes, failed or partial qualifications and
+`--dry-run` leave it intact. A successful captured worker launch also clears an older matching record;
+nonzero exits and terminal provider errors do not establish recovery. Other scopes remain unchanged.
+Doctor uses its existing installation checks without an inference call; it does not measure remaining
+provider quota. A subsequent usage-limit failure records exhaustion again.
+
+After confirming that quota returned early, an operator can also clear exactly one scope:
+
+```bash
+aiwg models quota clear --scope codex-subscription
+```
+
+Use the configured `parallelism.clis.<cli>.quotaScope` label. The command reports removed records,
+preserves installation approvals and other scopes, and appends a `delete` entry naming the command
+and scope through the existing activity log. Its configured storage destination and normal logging
+opt-out apply. Add `--dry-run` to preview without changing the store or writing an activity entry.
+No manual edit to `worker-installations.json` is needed.
+
 ## Configure a worker group
 
 > "Set up a harness group with Codex for coding and Muse as fallback. Keep credentials out of both files."

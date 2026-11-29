@@ -51,6 +51,29 @@ export function workerQuotaExhaustion(values, quotaScope, now) {
     && (value.resetAt === null || Date.parse(value.resetAt) > now)) ?? null;
 }
 
+// Exact-scope operator removal, or timestamp-bound recovery from a successful observation.
+export async function clearWorkerQuotaObservations({ cwd, quotaScope, cli, before, dryRun = false }) {
+  if (typeof quotaScope !== 'string' || !quotaScope.trim()) throw new Error('A quota scope is required');
+  if (before !== undefined && !Number.isFinite(before)) throw new Error('Invalid quota recovery time');
+  if (!(await loadWorkerQuotaObservations(cwd)).length) return [];
+  return withWorkerInstallationStore([cwd], async ({ filename, stored }) => {
+    const previous = observations(stored);
+    const removed = previous.filter(value => value.quotaScope === quotaScope
+      && (cli === undefined || value.cli === cli)
+      && (before === undefined || Date.parse(value.observedAt) < before));
+    if (removed.length && !dryRun) {
+      stored.quotaObservations = previous.filter(value => !removed.includes(value));
+      await writeWorkerInstallationStore(filename, stored, [cwd]);
+    }
+    return removed;
+  });
+}
+
+export async function recordWorkerQuotaSuccess({ cwd, cli, quotaScope, now = Date.now() }) {
+  if (!cli || !quotaScope) return false;
+  return (await clearWorkerQuotaObservations({ cwd, quotaScope, cli, before: now })).length > 0;
+}
+
 export async function recordWorkerQuotaFailure({ cwd, cli, quotaScope, output, exitCode, now = Date.now() }) {
   const failure = parseWorkerQuotaFailure(output, now, exitCode !== 0);
   if (!failure || !quotaScope) return false;
@@ -59,7 +82,13 @@ export async function recordWorkerQuotaFailure({ cwd, cli, quotaScope, output, e
     const active = workerQuotaExhaustion(previous, quotaScope, now);
     // A subsequent shorter reset cannot restore an exhausted account early.
     if (active && (active.resetAt === null || failure.resetAt !== null
-      && Date.parse(active.resetAt) >= Date.parse(failure.resetAt))) return;
+      && Date.parse(active.resetAt) >= Date.parse(failure.resetAt))) {
+      if (now > Date.parse(active.observedAt)) {
+        active.observedAt = new Date(now).toISOString();
+        await writeWorkerInstallationStore(filename, stored, [cwd]);
+      }
+      return;
+    }
     const retained = previous.filter(value => value.quotaScope !== quotaScope
       && (value.resetAt === null || Date.parse(value.resetAt) > now));
     if (retained.length >= 128) throw new Error('Worker quota observation store is full');
