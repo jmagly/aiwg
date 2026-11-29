@@ -47,7 +47,7 @@ this scaffold alone.
 | #4533 | Shipped: stage templates and deterministic handoff completeness index. |
 | #4534 | Shipped: `ux-live-verify` on browser-control, project axe/CDN/CSP strategy and stage 6 blockers. |
 | #4535 | Complementary sdlc-complete touchpoints without duplicate UX agents. |
-| #4536 | Selected method adaptations with license attribution; optional integrations. |
+| #4536 | Intent and Design methods adapted into the default skills. Attribution is in `NOTICE`. |
 | #4537 | User guide and clean-machine validation. |
 
 Stage records resolve beneath the artifact root returned by
@@ -62,8 +62,12 @@ gaps. Its runner writes a routed index and only records completion on a pass.
 
 The lifecycle is adapted from Millstone's ux-studio process. Optional providers
 are selected through capability discovery, never by reading installed caches.
-No third-party plugin content is included. frontend-design content is call-only
-when available through a registered provider; it is never copied or adapted.
+Where a default was only a stub, the skill now carries a condensed Intent
+(CC0 1.0) or Design (Apache-2.0) method, rewritten in AIWG's voice. Credit,
+the Apache-2.0 license text, and the change note are in `NOTICE` beside this
+file. frontend-design content is call-only when that skill is callable; it is
+never copied or adapted. `ux-visual-direction` and `ux-build` stay original
+AIWG guidance for that reason.
 See `$AIWG_ROOT/docs/frameworks/ux-complete/overview.md` for deployment boundaries.
 
 `ux-live-verify` now implements the live `ux.a11y-live` concern. It requires a

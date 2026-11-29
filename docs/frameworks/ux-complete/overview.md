@@ -26,10 +26,12 @@ owning repository. Worker builders resolve their launch with `aiwg models resolv
 Hosts without worker spawning return a routing plan for the parent.
 
 Wave 1 (#4531) ships process and entry points; #4532 adds capability contracts
-and defaults. Stage templates and the completeness index (#4533) are shipped.
+and defaults. #4536 adapts Intent and Design methods into those defaults;
+attribution is `$AIWG_ROOT/agentic/code/frameworks/ux-complete/NOTICE`.
+Stage templates and the completeness index (#4533) are shipped.
 Live verification (#4534) ships as `ux-live-verify` through browser-control.
-SDLC integration (#4535), method content ports (#4536) and a clean-machine user
-guide (#4537) follow separately. An unresolved required
+SDLC integration (#4535) and a clean-machine user guide (#4537) follow
+separately. An unresolved required
 capability leaves the run pending; deployment success is not an end-to-end
 design validation. The scaffold never claims a missing checker or live pass.
 
@@ -44,10 +46,12 @@ skill executed. Read
 for the contracts, host-hook runner and fallback boundary. Provider selection
 does not prove a run passed its gates, live checks or completeness index.
 
-The lifecycle adapts Millstone's ux-studio process; no external plugin content
-is included. Optional providers supply implementations through the
-existing capability-provider mechanism. Proprietary frontend-design content
-remains call-only. Existing SDLC UX agents remain owned by sdlc-complete.
+The lifecycle adapts Millstone's ux-studio process. Intent (CC0 1.0) and
+Design (Apache-2.0) methods are adapted into the bundled defaults and
+credited in the framework `NOTICE`. Optional providers still supply callable
+implementations through the existing capability-provider mechanism.
+Proprietary frontend-design content remains call-only and is not adapted.
+Existing SDLC UX agents remain owned by sdlc-complete.
 
 Stage templates for 00–07 and index, plus the tested `ux-handoff-index` checker
 (#4533), are now shipped. Discover them with

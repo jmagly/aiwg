@@ -12,7 +12,9 @@ triggers:
 
 AIWG default for `ux.problem-framing`. Load the contract from
 `$AIWG_ROOT/agentic/code/frameworks/ux-complete/capabilities/ux.problem-framing.yaml`.
-This is original AIWG guidance; optional method providers are call-only.
+
+Source: Intent `strategize` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran,
+https://github.com/ghaida/intent). See `$AIWG_ROOT/agentic/code/frameworks/ux-complete/NOTICE`.
 
 ## Inputs and ownership
 
@@ -22,11 +24,32 @@ never permission to invent research, execution or human approval.
 
 Own the problem statement; research owns evidence synthesis and metrics owns measurement design.
 
-## Work
+## Depth
 
-1. Confirm who needs what outcome and why the current experience fails.
-2. List constraints, non-goals, evidence links and assumptions with questions to resolve.
-3. Propose the smallest scope and a success measure; return Gate A to the human.
+- **quick**: one screen or a copy change. Answer who, what failed, the constraint that binds, and the smallest change. One success signal for metrics to formalize.
+- **standard**: a multi-screen flow. Situation, complication, and proposed resolution, plus the five questions below with an explicit gap where evidence is missing.
+- **full**: a product area or IA change. Add non-goals, competing alternatives already in market or in the product, and the assumption that would reopen the brief.
+
+## Method
+
+State the brief as situation, complication, resolution. The situation is the
+specific present state, not a category label. The complication is the tension
+the supplied evidence supports. Refuse a complication written to fit a
+prechosen solution. The resolution is the smallest change that addresses that
+tension, and why this is the moment.
+
+Answer these questions. Each unanswered question is a gap, not a guess:
+
+1. Problem: who is blocked, and what do they do today instead?
+2. Audience: which people are in scope, and which are explicitly out?
+3. Solution fit: why this change, rather than a policy, content, or support change?
+4. Feature fit: what is in the first slice, and what is a non-goal?
+5. Landscape: what already exists in the product or in supplied comparisons?
+
+Separate evidence links from assumptions. An assumption names the question
+that would retire it and who can answer. Hand measurement design to
+`ux.metrics` and evidence synthesis to `ux.research`. Return Gate A to the
+human. Do not mark the gate passed.
 
 ## Result
 

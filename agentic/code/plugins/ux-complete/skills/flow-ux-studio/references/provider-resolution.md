@@ -58,7 +58,8 @@ per concern/screen scope. Preserve runner attempts in the stage routing record.
 
 ## Defaults and provider order
 
-All optional mappings are call-only; no third-party skill bodies are shipped.
+Optional provider skills stay call-only. Adapted methods live in the bundled
+defaults; upstream skill files are not shipped. See `NOTICE` in this framework.
 For copy, critique and handoff: quick prefers Design, then Intent; standard/full
 prefer Intent, then Design. Other rows use the listed order at every tier.
 No exact callable match means AIWG, including for non-Claude hosts.
@@ -97,7 +98,9 @@ remain distinct. Handoff packages records and links ethics findings without
 re-running that review; the index owns completeness.
 Existing SDLC specialists stay in sdlc-complete (#4535 integration).
 
-Intent and Design are optional method providers. This slice maps skill names
-from the source process; method adaptation and attribution belong to #4536.
-frontend-design is integration-only: call its installed skill for a constrained
-visual plan or approved build, never copy its content.
+Intent and Design remain optional callable providers. #4536 adapted their
+methods into the bundled defaults where those defaults were thin, with
+attribution in `NOTICE`. frontend-design is integration-only: call its
+installed skill for a constrained visual plan or approved build, never copy
+its content. The bundled visual-direction and build skills are original
+AIWG guidance.
