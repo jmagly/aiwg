@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as cycleDelegation from '../../../src/serve/cycle-delegation.js';
 import {
   FleetMissionConductor,
   type FleetMissionPlan,
@@ -67,30 +68,63 @@ function resultFor(id: string): FleetRunResult {
 }
 
 describe('FleetMissionConductor N-target orchestration (#1991)', () => {
-  it('dispatches mixed workloads concurrently to distinct targets and completes all-pass', async () => {
-    let active = 0;
-    let peak = 0;
-    const conductor = new FleetMissionConductor({
-      runWorker: async (cycle) => {
-        active += 1;
-        peak = Math.max(peak, active);
-        await new Promise((resolve) => setTimeout(resolve, 5));
-        active -= 1;
-        return resultFor(cycle.id);
-      },
-    });
-
-    const ledger = await conductor.conduct(plan(), pool);
-
-    expect(peak).toBe(3);
-    expect(new Set(ledger.cycles.map((cycle) => cycle.lineage?.targetId)).size).toBe(3);
-    expect(ledger.cycles.map((cycle) => cycle.workloadKind)).toEqual([
-      'persistent-agent', 'daemon', 'one-shot-command',
-    ]);
-    expect(ledger.parentState).toBe('completed');
-    expect(ledger.aggregation.completionEligible).toBe(true);
-    expect(ledger.checkpoint.completed).toEqual(['agent', 'daemon', 'command']);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
+
+  it.each(['normal', 'staggered'] as const)(
+    'dispatches mixed workloads concurrently to distinct targets and completes all-pass (%s routing)',
+    async (schedule) => {
+      let active = 0;
+      let peak = 0;
+      let started = 0;
+      const mission = plan();
+      let releaseWorkers!: () => void;
+      const allStarted = new Promise<void>((resolve) => { releaseWorkers = resolve; });
+      let releaseLastRoute!: () => void;
+      const firstTwoStarted = new Promise<void>((resolve) => { releaseLastRoute = resolve; });
+      if (schedule === 'staggered') {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        const routeCycleWorker = cycleDelegation.routeCycleWorker;
+        vi.spyOn(cycleDelegation, 'routeCycleWorker').mockImplementation(async (...args) => {
+          if (args[0].id === 'command') {
+            await firstTwoStarted;
+            // Expire the old 5 ms worker window before the third route completes.
+            await vi.advanceTimersByTimeAsync(5);
+          }
+          return routeCycleWorker(...args);
+        });
+      }
+      const conductor = new FleetMissionConductor({
+        runWorker: async (cycle) => {
+          active += 1;
+          peak = Math.max(peak, active);
+          started += 1;
+          if (started === 2) releaseLastRoute();
+          if (started === mission.cycles.length) releaseWorkers();
+          // Keep every worker active until all asynchronous routing has finished.
+          await allStarted;
+          active -= 1;
+          return resultFor(cycle.id);
+        },
+      });
+
+      const conducting = conductor.conduct(mission, pool);
+      await allStarted;
+      if (schedule === 'staggered') await vi.runOnlyPendingTimersAsync();
+      const ledger = await conducting;
+
+      expect(peak).toBe(3);
+      expect(new Set(ledger.cycles.map((cycle) => cycle.lineage?.targetId)).size).toBe(3);
+      expect(ledger.cycles.map((cycle) => cycle.workloadKind)).toEqual([
+        'persistent-agent', 'daemon', 'one-shot-command',
+      ]);
+      expect(ledger.parentState).toBe('completed');
+      expect(ledger.aggregation.completionEligible).toBe(true);
+      expect(ledger.checkpoint.completed).toEqual(['agent', 'daemon', 'command']);
+    },
+  );
 
   it('persists revisioned snapshots and ignores stale events', async () => {
     const snapshots: FleetMissionLedger[] = [];
