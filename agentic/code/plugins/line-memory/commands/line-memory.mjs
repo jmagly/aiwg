@@ -1,3 +1,4 @@
+import { acquireMemoryLock } from './project-lock.mjs';
 import fs from 'node:fs/promises';
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -179,37 +180,13 @@ async function writeConfig(configPath, config) {
 
 async function withLock(cwd, operation) {
   const lockPath = assertProjectRelativePath(cwd, LOCK_PATH);
-  await fs.mkdir(path.dirname(lockPath), { recursive: true });
-  let handle;
-  // A healthy writer can hold the lock longer than 100 polls under load.
-  const deadline = performance.now() + LOCK_WAIT_TIMEOUT_MS;
-  while (performance.now() < deadline) {
-    try {
-      handle = await fs.open(lockPath, 'wx', 0o600);
-      await handle.writeFile(`${JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() })}\n`);
-      break;
-    } catch (error) {
-      if (error?.code !== 'EEXIST') throw error;
-      try {
-        const owner = JSON.parse(await fs.readFile(lockPath, 'utf8'));
-        if (!Number.isInteger(owner.pid) || owner.pid < 1) throw new Error('invalid lock owner');
-        process.kill(owner.pid, 0);
-      } catch (ownerError) {
-        if (ownerError?.code === 'ESRCH' || ownerError?.message === 'invalid lock owner') {
-          await fs.rm(lockPath, { force: true });
-          continue;
-        }
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  }
-  if (!handle) throw new Error('line-memory: timed out waiting for the project memory lock');
+  const lease = await acquireMemoryLock(lockPath, LOCK_WAIT_TIMEOUT_MS);
   try {
+    lease.assertOwned();
     await recoverTransactions(cwd);
     return await operation();
   } finally {
-    await handle.close().catch(() => {});
-    await fs.rm(lockPath, { force: true }).catch(() => {});
+    await lease.release();
   }
 }
 

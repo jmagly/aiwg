@@ -50,7 +50,7 @@ describe('generated plugin copies', () => {
     fs.symlinkSync(path.join(root, 'agentic/code/frameworks'), path.join(fixture, 'agentic/code/frameworks'));
     fs.symlinkSync(pluginsDir, path.join(fixture, 'agentic/code/plugins'));
     for (const file of ['package.json', '.claude-plugin/marketplace.json',
-      'tools/_resolve-impl.mjs', 'tools/plugin/package-plugins.mjs', 'tools/plugin/plugin-links.mjs', 'tools/plugin/issue-template-copies.mjs', 'tools/security/threat-assessment.mjs']) {
+      'tools/_resolve-impl.mjs', 'tools/plugin/package-plugins.mjs', 'src/utils/owner-lock.mjs', 'tools/plugin/plugin-links.mjs', 'tools/plugin/issue-template-copies.mjs', 'tools/security/threat-assessment.mjs']) {
       fs.mkdirSync(path.dirname(path.join(fixture, file)), { recursive: true });
       fs.copyFileSync(path.join(root, file), path.join(fixture, file));
     }

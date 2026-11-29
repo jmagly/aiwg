@@ -418,20 +418,17 @@ describe('line-memory commands', () => {
     const owner = JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() });
     await writeFile(lockPath, owner);
 
-    const open = fs.open.bind(fs);
+    const read = fs.readFile.bind(fs);
     let attempts = 0;
     let signalContention!: () => void;
     const contended = new Promise<void>((resolve) => { signalContention = resolve; });
-    vi.spyOn(fs, 'open').mockImplementation(async (...args) => {
-      try {
-        return await open(...args);
-      } catch (error: any) {
-        if (args[0] === lockPath && error?.code === 'EEXIST') {
-          // Exhaust the old 100-attempt budget for 25 waiters before releasing.
-          if (++attempts === 25 * 100) signalContention();
-        }
-        throw error;
+    vi.spyOn(fs, 'readFile').mockImplementation(async (...args) => {
+      const value = await read(...args);
+      if (args[0] === lockPath) {
+        // Exhaust the old 100-attempt budget for 25 waiters before releasing.
+        if (++attempts === 25 * 100) signalContention();
       }
+      return value;
     });
     const facts = Array.from({ length: 25 }, (_, index) => `contended fact ${index}`);
     const pending = Promise.all(facts.map((fact) => run('add', [fact], projectDir)));
@@ -467,7 +464,7 @@ describe('line-memory commands', () => {
 
     expect(outcome).toEqual({
       exitCode: 1,
-      message: 'line-memory: timed out waiting for the project memory lock',
+      message: `line-memory: timed out waiting for the project memory lock (${lockPath}); retry after the current writer finishes or inspect the lock owner before recovery`,
     });
     expect(await readFile(lockPath, 'utf8')).toBe(owner);
     await expect(memoryText()).rejects.toThrow();

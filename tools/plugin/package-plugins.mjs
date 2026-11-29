@@ -722,6 +722,9 @@ for (const [id, sourceRoot] of MANIFEST_PLUGIN_SOURCES) {
     keywords: manifest.keywords || manifest.tags || [],
     category: manifest.category || 'productivity',
     sourceRoot,
+    ...(id === 'line-memory' ? {
+      extraCopy: [{ from: 'src/utils/owner-lock.mjs', to: 'commands/owner-lock.mjs' }],
+    } : {}),
     declaredSkills: manifest.skills ?? [],
     // Plugin payloads run outside the checkout. Rewrite references back to
     // their packaged root, including the pre-rename Ralph path retained by
