@@ -16,7 +16,7 @@ Record brief/spec revision, supplied evidence and applicable constraints.
 
 Route ux.a11y-live, ux.critique, ux.a11y-design, ux.metrics. Record one callable owner per concern and availability.
 
-Blocking: pending
+Blocking: pending from ux-live-verify
 Evidence gaps: pending
 
 ## Verification results
@@ -40,6 +40,12 @@ Critical/serious a11y violations, traps, unreachable controls and broken layouts
 block handoff. Record repairs and reruns; stop after two failed repair rounds.
 Review-only records findings without changing product code. Missing live access
 leaves Evidence gaps pending. Only verified absence permits Blocking: none.
+
+## SDLC test evidence
+
+When the install registry lists `sdlc` or `sdlc-complete` and Blocking is none,
+attach these results as test evidence. Pending or blocked results are gaps.
+When those keys are absent, keep the results in this record only.
 
 ## Result
 

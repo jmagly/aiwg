@@ -37,6 +37,12 @@ implementation-ready.
 - Accessibility and usability acceptance criteria.
 - Outstanding questions list and design risks.
 
+## Optional UX studio
+
+When the install registry lists `ux` or `ux-complete`, offer `flow-ux-studio` for UI work
+(`aiwg show skill flow-ux-studio --body`) and keep SDLC templates for non-UI design.
+When those keys are absent, produce SDLC design artifacts only and do not load UX studio skills.
+
 ## Collaboration Notes
 
 - Keep glossary and style guidelines referenced for terminology consistency.

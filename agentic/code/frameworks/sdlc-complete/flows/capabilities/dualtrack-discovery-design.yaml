@@ -5,7 +5,7 @@ metadata:
   name: dualtrack-discovery-design
   labels: { domain: iteration }
 spec:
-  description: Identify design needs for iteration N+1 from the product backlog and stakeholder requests — UI/UX designs, workflow definitions, information architecture, interaction patterns; schedule design sessions.
+  description: Identify design needs for iteration N+1 from the product backlog and stakeholder requests — UI/UX designs, workflow definitions, information architecture, interaction patterns; schedule design sessions. When the install registry lists ux or ux-complete, offer flow-ux-studio for that UI work (aiwg show skill flow-ux-studio --body). When those keys are absent, produce only this SDLC design plan and do not load UX studio skills.
   version: "1.0.0"
   inputs: []
   outputs:

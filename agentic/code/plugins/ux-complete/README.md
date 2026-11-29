@@ -46,14 +46,17 @@ this scaffold alone.
 | #4532 | Shipped: capability contracts, AIWG defaults and optional provider mappings. |
 | #4533 | Shipped: stage templates and deterministic handoff completeness index. |
 | #4534 | Shipped: `ux-live-verify` on browser-control, project axe/CDN/CSP strategy and stage 6 blockers. |
-| #4535 | Complementary sdlc-complete touchpoints without duplicate UX agents. |
-| #4536 | Intent and Design methods adapted into the default skills. Attribution is in `NOTICE`. |
+| #4535 | Shipped: complementary sdlc-complete touchpoints without duplicate UX agents. |
+| #4536 | Shipped: Intent and Design methods adapted into the default skills. Attribution is in `NOTICE`. |
 | #4537 | User guide and clean-machine validation. |
 
 Stage records resolve beneath the artifact root returned by
 `aiwg artifacts path --json --check-write`, in `ux/<slug>/`.
 Product code belongs in its owning repository. Existing SDLC specialists
 remain owned by sdlc-complete; this framework adds only its orchestrator.
+When the install registry lists `sdlc` or `sdlc-complete`, `ux-lead`,
+`product-designer`, `accessibility-specialist`, `frontend-specialist` and
+`react-expert` are reviewers and fallbacks. When those keys are absent, the studio flow stands alone and does not load those agent files.
 
 Nine stage/index templates are discoverable with
 `aiwg discover "UX studio stage" --type template`. After Gate C load

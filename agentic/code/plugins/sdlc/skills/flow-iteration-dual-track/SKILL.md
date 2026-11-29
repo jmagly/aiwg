@@ -347,6 +347,8 @@ Based on your answers, I'll adjust:
 
 **Purpose**: Begin planning next iteration's work
 
+When the install registry lists `ux` or `ux-complete`, the Product Designer offers `flow-ux-studio` for UI items (`aiwg show skill flow-ux-studio --body`) and records that offer in design-plan.md. When those keys are absent, schedule SDLC design sessions only and do not load UX studio skills.
+
 **Your Actions**:
 
 1. **Launch Discovery Planning** (parallel agents):
@@ -363,6 +365,9 @@ Based on your answers, I'll adjust:
        - Workflow definitions
        - Information architecture
        - Interaction patterns
+
+       When the install registry lists ux or ux-complete, offer flow-ux-studio
+       for UI work (aiwg show skill flow-ux-studio --body). When those keys are absent, schedule SDLC design sessions only and do not load UX studio skills.
 
        Schedule design sessions.
 

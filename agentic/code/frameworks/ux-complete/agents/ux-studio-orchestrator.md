@@ -52,6 +52,11 @@ inputs, output paths and pass/fail criteria. Worker builders must use
 use its rendered command or MCP descriptor exactly. Respect resolved capacity
 and project limits. Do not assemble vendor model flags or pin a vendor model.
 
+When the install registry lists `sdlc` or `sdlc-complete`, use `ux-lead`,
+`product-designer`, `accessibility-specialist`, `frontend-specialist` and
+`react-expert` as reviewers and fallbacks (`aiwg show agent <id> --body`).
+Do not copy those agents into this framework. When those keys are absent, do not load those agent files.
+
 If this host or a subagent cannot spawn workers, perform only supported work
 in the current session. Return a routing plan for the parent with stage,
 capability ID, selected implementation or unavailable status, inputs, expected

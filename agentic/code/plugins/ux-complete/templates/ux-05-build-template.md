@@ -25,6 +25,8 @@ component/performance review. Review-only omits this entire stage.
 
 Record commands, outcomes and independent verification of worker claims. Resolve
 worker invocations with aiwg models resolve; record unsupported dispatch as a gap.
+When the install registry lists `sdlc` or `sdlc-complete`, `frontend-specialist`
+and `react-expert` may review the build. They are not copied here. When those keys are absent, do not load those agent files. Launch remains `aiwg models resolve`.
 
 ## Explore prototypes
 

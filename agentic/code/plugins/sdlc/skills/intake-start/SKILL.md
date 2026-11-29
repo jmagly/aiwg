@@ -50,6 +50,7 @@ Given existing, manually-created Project Intake documents:
 3. **Generate** or update phase-plan-inception.md and risk-list.md
 4. **Recommend** initial ADRs and agent assignments
 5. **Hand off** to Executive Orchestrator to start Concept → Inception flow
+6. **UI work** — when the install registry lists `ux` or `ux-complete`, offer `flow-ux-studio` (`aiwg show skill flow-ux-studio --body`) for interface scope. When those keys are absent, assign UX Lead and Product Designer only and do not load UX studio skills.
 
 ## Parameters
 
