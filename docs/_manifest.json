@@ -626,7 +626,8 @@
     "frameworks/cicd-complete/constraint-profiles",
     "frameworks/ux-complete",
     "frameworks/ux-complete/overview",
-    "frameworks/ux-complete/handoff-index"
+    "frameworks/ux-complete/handoff-index",
+    "frameworks/cicd-complete/agent-guide"
   ],
   "sections": [
     {
@@ -4797,6 +4798,13 @@
       "summary": "UX Complete ships nine discoverable templates and the ux-handoff-index skill.",
       "file": "frameworks/ux-complete/handoff-index.md",
       "parent": "frameworks/ux-complete"
+    },
+    {
+      "id": "frameworks/cicd-complete/agent-guide",
+      "title": "Agent Guide",
+      "summary": "ci-assess and ci-pipeline-audit measure a pipeline against the profile its",
+      "file": "frameworks/cicd-complete/agent-guide.md",
+      "parent": "frameworks/cicd-complete"
     }
   ],
   "pages": [

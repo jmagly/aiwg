@@ -130,3 +130,13 @@ including dependency ordering and matching worker/build identity. Missing
 runtime evidence is unavailable, not a passed control. Keep the repair-migration
 deadlock and the original failing checks in the CI incident record. Formats and
 worked example: `$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`.
+
+## Profile audit (#4529)
+
+For a selected profile, run `assessConstraintProfile` at `audit-time` and
+classify it with `auditFindings` from
+`$AIWG_ROOT/agentic/code/frameworks/cicd-complete/validators/profile-assessment.mjs`.
+A `blocking` violation is a finding. An `advisory` violation is a recommendation.
+Each names the constraint id and the fix from the validator message. Report
+`not-expressible` rows on their own and do not count them as passed controls.
+Use `ci-assessment-report-template` for the disposition section.

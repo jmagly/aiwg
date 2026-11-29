@@ -442,3 +442,10 @@ path must migrate before startup and then pass the original failing checks.
 If a revert is needed, retain shipped 042 unchanged and land 043 as a forward
 fix. Record both the shipped ledger and candidate inventory, worker test results,
 migration/build artifact identities and the run that returned main to green.
+
+## Agent guide (#4529)
+
+`ci-assess` and `ci-pipeline-audit` measure a selected profile through the
+existing validators. `ci-architect` proposes new constraints and adopts them
+only after the operator answers the native question tool. The procedure is
+`$AIWG_ROOT/docs/frameworks/cicd-complete/agent-guide.md`.

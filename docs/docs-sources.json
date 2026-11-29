@@ -5,6 +5,7 @@
     "source": "agentic/code/frameworks/cicd-complete/docs",
     "dest": "docs/frameworks/cicd-complete",
     "files": [
+      "agent-guide.md",
       "ci-schema-contracts.md",
       "constraint-profiles.md",
       "overview.md",

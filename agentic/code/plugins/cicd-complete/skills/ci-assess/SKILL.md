@@ -97,3 +97,18 @@ means saturated with n unavailable. See
 `$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md` for the offline
 export format. Add results to the assessment report's recovery section; do not
 fetch history or trigger runs without the corresponding authorization.
+
+## Selected profile compliance (#4529)
+
+When an environment selects a constraint profile, call `assessConstraintProfile`
+and `renderAssessmentReport` from
+`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/profile-assessment.mjs`
+with phase `audit-time`. Fill the assessment report template: one row per
+constraint with its enforcement (`off`, `advisory` or `blocking`) and status
+`met`, `violated` or `not-expressible`, plus file and line evidence. `off` is
+not evaluated. Pass the render target. Scheduler, scaling or workflow fields
+that target cannot carry are `not-expressible`; do not treat them as met.
+Where redacted history is already available, pass runner-minutes per pull
+request, runner-minutes per main batch, the share of on-demand capacity,
+idle-runner time, queue wait and the backpressure run history. Missing history
+stays unavailable. Never invent zeros or call a billing API.
