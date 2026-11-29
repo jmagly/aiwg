@@ -7,7 +7,7 @@ import { observeWorkerQuotaCapture } from '../../../tools/ralph-external/lib/wor
 import { completeShellWorkerCapture } from '../../../tools/ralph-external/lib/worker-shell-capture.mjs';
 import { WorkerCaptureOwner } from '../../../tools/ralph-external/lib/worker-capture.mjs';
 import { inspectWorkerPath } from '../../../src/serve/worker-invocation-paths.js';
-import { loadWorkerQuotaObservations } from '../../../src/models/worker-quota-observations.mjs';
+import { loadWorkerQuotaObservations, recordWorkerQuotaFailure } from '../../../src/models/worker-quota-observations.mjs';
 
 const roots: string[] = [];
 afterEach(async () => { vi.unstubAllEnvs(); for (const root of roots.splice(0)) {
@@ -92,4 +92,15 @@ it('completes through the shell helper CLI entry while preserving a nonzero exit
     await import('../../../tools/ralph-external/lib/worker-shell-capture.mjs');
     expect(process.exitCode).toBe(9);
   } finally { process.argv = argv; process.exitCode = exitCode; }
+});
+
+it.each([0, 7, 'terminal-error'])('clears only a successful captured launch after exhaustion (%s)', async outcome => {
+  const f = await fixture();
+  await recordWorkerQuotaFailure({ cwd: f.invocation.cwd, cli: 'codex', quotaScope: 'shared',
+    output: f.output, exitCode: 1, now: Date.now() - 1000 });
+  await writeFile(f.paths.stdout, outcome === 'terminal-error'
+    ? JSON.stringify({ type: 'result', is_error: true, result: 'Temporary network failure' })
+    : JSON.stringify({ type: 'result', is_error: false, result: 'Done' }));
+  expect(await completeShellWorkerCapture({ ...f, quotaScope: 'shared' }, outcome === 7 ? 7 : 0)).toBe(outcome === 7 ? 7 : 0);
+  expect(await loadWorkerQuotaObservations(f.invocation.cwd)).toHaveLength(outcome === 0 ? 0 : 1);
 });

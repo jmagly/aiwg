@@ -11,6 +11,7 @@ Subcommands:
   set-default <TIER>           Write defaults.tier to models.json
   set --tier <TIER>            Update selected agent/skill frontmatter; requires a selector or --all
   migrate                      Add canonical role/tier hints to legacy skills
+  quota clear --scope <scope>   Clear one recorded quota scope (audited; supports --dry-run)
 
 Artifact selectors and options:
   --agent <name>  --skill <name>  --glob <pattern>  --role <role>

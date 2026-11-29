@@ -48,6 +48,7 @@ const COMMAND_OPERATION_MAP: Record<string, ActivityOperation> = {
 
   // Ops ecosystem
   ops: 'create', // crude — `aiwg ops init` creates; `push`/`adopt` also mutate
+  models: 'delete', // Only the exact quota-clear subcommand below mutates quota state.
 };
 
 /**
@@ -84,6 +85,9 @@ export const activityLogPostCommandHook: HookHandler = {
   },
 
   async execute(ctx: HookContext): Promise<HookResult> {
+    if (ctx.command === 'models' && (ctx.args[0] !== 'quota' || ctx.args[1] !== 'clear')) {
+      return { action: 'continue' };
+    }
     // A dry-run is a strict no-write contract. The command handler may preview
     // mutations, but the post-command hook must not create activity.log as a
     // side effect of that preview.

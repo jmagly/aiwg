@@ -147,7 +147,6 @@ async function resolveDirect(ctx: HandlerContext, services: ModelsWorkerServices
     return { exitCode: 2 };
   }
 }
-
 type ArtifactKind = 'agent' | 'skill';
 export interface Artifact {
   kind: ArtifactKind;
@@ -340,6 +339,7 @@ async function execute(ctx: HandlerContext, services: ModelsWorkerServices = { l
     print(MODELS_HELP, false);
     return { exitCode: 0 };
   }
+  if (ctx.args[0] === 'quota') return (await import('./models-quota.js')).handleModelsQuota(ctx);
   // Preserve artifact/native resolve when direct-only flags are absent.
   if (ctx.args[0] === 'resolve' && ctx.args.slice(1).some(arg =>
     /^--(?:task|group|brief|workdir|final-output|transport|format|authorize-premium|max-attempts|timeout-ms|max-output-tokens|max-usd)(?:=|$)/.test(arg))) {

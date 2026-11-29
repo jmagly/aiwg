@@ -72,6 +72,15 @@ describe('activity-log auto-append hook (#978)', () => {
   });
 
   describe('append behavior', () => {
+    it('audits quota clear and leaves other models operations read-only', async () => {
+      await activityLogPostCommandHook.execute(makeCtx('models', ['sources']));
+      expect(existsSync(logPath)).toBe(false);
+      await activityLogPostCommandHook.execute(makeCtx('models', ['quota', 'clear', '--scope', 'stale'], { exitCode: 2 }));
+      expect(existsSync(logPath)).toBe(false);
+      await activityLogPostCommandHook.execute(makeCtx('models', ['quota', 'clear', '--scope', 'stale']));
+      expect(await readFile(logPath, 'utf8')).toMatch(/delete \| aiwg models quota clear --scope stale/);
+    });
+
     it('appends a deploy entry for `aiwg use sdlc`', async () => {
       const result = await activityLogPostCommandHook.execute(
         makeCtx('use', ['sdlc'], { exitCode: 0 })
