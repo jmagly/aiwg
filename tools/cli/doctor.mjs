@@ -2640,7 +2640,9 @@ export async function runDoctor() {
     const msg = `${errors} error(s), ${warnings} warning(s), ${pass} passed`;
     console.log(isTTY ? chalk.red(`  ✗ ${msg}`) : `  FAIL ${msg}`);
     console.log('');
-    process.exit(1);
+    // Let pipe writes drain before exiting; large reports otherwise lose the summary under load.
+    process.exitCode = 1;
+    return 1;
   } else if (warnings > 0) {
     const msg = `${warnings} warning(s), ${pass} passed`;
     console.log(isTTY ? chalk.yellow(`  ⚠ ${msg}`) : `  WARN ${msg}`);
