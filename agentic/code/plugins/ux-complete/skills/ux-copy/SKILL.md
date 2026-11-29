@@ -11,10 +11,10 @@ triggers:
 # Interface copy
 
 AIWG default for `ux.copy`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.copy.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.copy.yaml`.
 
 Source: Intent `articulate` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran)
-and Design `ux-copy` 1.2.0 (Apache-2.0; Copyright Anthropic). See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+and Design `ux-copy` 1.2.0 (Apache-2.0; Copyright Anthropic). See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 Changed: pattern list condensed; voice method kept; connector instructions removed.
 
 ## Inputs and ownership

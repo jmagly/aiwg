@@ -18,7 +18,7 @@ work, not a separate shell scheduler. For an installation without namespace regi
 entry point:
 
 ```bash
-node "$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/commands/test-conformance.mjs" --help
+node "${CLAUDE_PLUGIN_ROOT}/commands/test-conformance.mjs" --help
 ```
 
 Run commands with `--root /path/to/target`; it defaults to the current directory. Protocol and artifact paths are

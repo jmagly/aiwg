@@ -48,7 +48,7 @@ cannot be loaded. These are mandatory operating instructions; rule-side
    `flag-coderefs-scan` and `flag-cleanup-handoff`; apply the boundary below.
    Cleanup is a handoff, never permission to retire or remove flags.
 6. Validate against `ci-pipeline.schema.json` and `ci-environment.schema.json`
-   under `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/`. Resolve
+   under `${CLAUDE_PLUGIN_ROOT}/schemas/`. Resolve
    capability/environment/gate references, validate inputs and reject missing
    dependencies and cycles. Schema defaults are annotations, not execution.
 7. Present reviewable contracts, unresolved prerequisites and provider tradeoffs.

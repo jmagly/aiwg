@@ -28,4 +28,4 @@ untracked background process.
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/README.md
+- @${CLAUDE_PLUGIN_ROOT}/README.md

@@ -189,8 +189,8 @@ If the user's intent is ambiguous:
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/chunk/SKILL.md — Produce the chunk manifest fanout reads
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/rlm-search/SKILL.md — Full pipeline (prep + fanout + synthesize)
+- @${CLAUDE_PLUGIN_ROOT}/skills/chunk/SKILL.md — Produce the chunk manifest fanout reads
+- @${CLAUDE_PLUGIN_ROOT}/skills/rlm-search/SKILL.md — Full pipeline (prep + fanout + synthesize)
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/context-budget.md — Parallel budget constraints
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/subagent-scoping.md — Subagent isolation rules
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/rlm-chunk-manifest.yaml — Manifest schema
+- @${CLAUDE_PLUGIN_ROOT}/schemas/rlm-chunk-manifest.yaml — Manifest schema

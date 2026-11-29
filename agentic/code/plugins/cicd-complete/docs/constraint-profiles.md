@@ -6,7 +6,7 @@ judge runtime results. A pipeline inherits profiles through the named
 profile, projection and validation retain their existing behavior.
 
 The draft-07 contracts live beside CIPipeline and CIEnvironment under
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/`:
+`${CLAUDE_PLUGIN_ROOT}/schemas/`:
 
 - `constraint-profile.schema.json`: `ConstraintProfile`, API version
   `constraints.cicd.aiwg.io/v1alpha1`.
@@ -95,11 +95,11 @@ demonstrates this mechanism without shipping an enterprise policy.
 ## Validate before rendering
 
 The shared local validator is
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs`.
+`${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs`.
 Run it before projecting any provider template:
 
 ```bash
-node "$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs" \
+node "${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs" \
   pipeline.yaml environment.yaml --profile team-profile.yaml \
   --extension installed-extension-directory
 ```
@@ -251,7 +251,7 @@ validator. These inputs extend the provider recipe's `CI_BINDINGS` contract; the
 are not an execution engine or a new schema family:
 
 ```bash
-node "$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs" \
+node "${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs" \
   pipeline.json environment.json --workflow preview.yml \
   --shape-bindings ci/bindings.json --phase audit-time
 ```

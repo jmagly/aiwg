@@ -48,11 +48,11 @@ Own pipeline specifications, environment plans and provider tradeoffs. Use
    applicable, `aiwg:cicd-complete/progressive-rollout-health` gates after explicit stages.
    Resolve references and reject cycles; schema shape alone is insufficient.
 5. Validate against `ci-pipeline.schema.json` and `ci-environment.schema.json` in
-   `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/`. Present contracts
+   `${CLAUDE_PLUGIN_ROOT}/schemas/`. Present contracts
    for review with assumptions, capability availability and rollout rollback.
 6. Start from the selected constraint profile. To extend it, call
    `proposeConstraint` in
-   `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/constraint-proposals.mjs`
+   `${CLAUDE_PLUGIN_ROOT}/validators/constraint-proposals.mjs`
    for an established pattern such as concurrency-group hygiene, cache keys,
    artifact retention, matrix pruning, path-based job selection or flaky-test
    quarantine. Write the draft under the artifact root. It carries the rationale,

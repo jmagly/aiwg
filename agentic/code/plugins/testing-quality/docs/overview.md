@@ -112,6 +112,6 @@ Related SDLC agents: `test-engineer`, `test-architect`, `mutation-analyst`.
 ## References
 
 - [Quickstart](quickstart.md) — Set up testing quality in a project
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/tdd-enforce/SKILL.md` — TDD enforcement details
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/mutation-test/SKILL.md` — Mutation testing details
+- `@${CLAUDE_PLUGIN_ROOT}/skills/tdd-enforce/SKILL.md` — TDD enforcement details
+- `@${CLAUDE_PLUGIN_ROOT}/skills/mutation-test/SKILL.md` — Mutation testing details
 - `@$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/agents/test-engineer.md` — Test engineer agent

@@ -48,5 +48,5 @@ read-only `launchdarkly-governance-auditor`. Flows and all six report/card templ
 are registered in manifest.json; lifecycle authority remains in sdlc-complete.
 
 CI/CD v1 selection: feature_flags.provider -> provider-implementations.json ->
-registered skill / scripts/capabilities.mjs. See @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/capability-contract.md for
+registered skill / scripts/capabilities.mjs. See @${CLAUDE_PLUGIN_ROOT}/docs/capability-contract.md for
 contracts, approval hooks, held/handoff semantics and test limitations.

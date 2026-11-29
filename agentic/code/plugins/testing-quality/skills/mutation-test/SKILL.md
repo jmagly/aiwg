@@ -409,7 +409,7 @@ python scripts/native_extension_preflight.py \
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/README.md — Testing quality addon overview
+- @${CLAUDE_PLUGIN_ROOT}/README.md — Testing quality addon overview
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/README.md — SDLC framework context for quality gates
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/vague-discretion.md — Measurable quality thresholds and gate criteria
 - @$AIWG_ROOT/docs/cli-reference.md — CLI reference

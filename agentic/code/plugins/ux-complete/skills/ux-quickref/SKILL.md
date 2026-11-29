@@ -26,7 +26,7 @@ aiwg show agent ux-studio-orchestrator --body
 ```
 
 If discovery is unavailable, use the canonical source under
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/`.
+`${CLAUDE_PLUGIN_ROOT}/`.
 
 | Tier | Use | Required stages |
 |---|---|---|

@@ -30,7 +30,7 @@ aiwg show skill cicd-quickref --body
 
 This phrase resolves to the shipped quickref. Capability definitions and gate packs
 are available below; discover an execution skill before invoking it. If discovery is unavailable,
-read the canonical source under `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/`.
+read the canonical source under `${CLAUDE_PLUGIN_ROOT}/`.
 
 ## Capability domains
 
@@ -92,8 +92,8 @@ capability/environment/GatePack references or prove execution.
 
 Validate YAML or JSON documents against the canonical draft-07 schemas:
 
-- CIPipeline: `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/ci-pipeline.schema.json`
-- CIEnvironment: `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/ci-environment.schema.json`
+- CIPipeline: `@${CLAUDE_PLUGIN_ROOT}/schemas/ci-pipeline.schema.json`
+- CIEnvironment: `@${CLAUDE_PLUGIN_ROOT}/schemas/ci-environment.schema.json`
 
 Both use `apiVersion: cicd.aiwg.io/v1`. Jobs name OpsCapabilities; gates reference
 GatePacks (`gates.aiwg.io/v1alpha1`). Environment secrets are references only:

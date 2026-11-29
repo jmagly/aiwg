@@ -11,10 +11,10 @@ triggers:
 # Success metrics
 
 AIWG default for `ux.metrics`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.metrics.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.metrics.yaml`.
 
 Source: Intent `measure` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran).
-See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 
 ## Inputs and ownership
 

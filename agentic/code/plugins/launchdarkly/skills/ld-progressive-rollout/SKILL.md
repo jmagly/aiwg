@@ -16,7 +16,7 @@ triggers:
 
 ## Behavior
 
-1. Resolve progressive-rollout through provider-implementations.json and scripts/capabilities.mjs. Read @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/capability-contract.md for all v1 inputs/outputs. project is projectKey; validate provider_options, environment and percentages. Refuse experiment-linked flags; caller assertions cannot override this.
+1. Resolve progressive-rollout through provider-implementations.json and scripts/capabilities.mjs. Read @${CLAUDE_PLUGIN_ROOT}/docs/capability-contract.md for all v1 inputs/outputs. project is projectKey; validate provider_options, environment and percentages. Refuse experiment-linked flags; caller assertions cannot override this.
 2. Snapshot last known-good targeting. AIWG guidance: every production stage, rollback and stop needs the approved exact operation/diff; show metrics and rollback first. Run ld-guarded-release when guarded mode is selected.
 3. AIWG guidance: after each stage allow 120 seconds propagation, then poll health_gate with bounded backoff (10s, x2, cap 60s, timeout 600s). HOLD pauses promotion; absent evidence/timeouts hold for review. A gate_failure_signal (default ROLLBACK) restores and verifies the last known-good snapshot. Never promote on missing evidence.
 4. Return completed, rolled-back only with rollback_verified, or handed-off plus rollout_ref for a long native guarded rollout. Later steps inspect that reference; do not label handoff as completion. Guarded constraints come from [guarded rollouts](https://launchdarkly.com/docs/home/releases/guarded-rollouts.md) and [step limits](https://launchdarkly.com/docs/home/releases/creating-guarded-rollouts.md).

@@ -88,6 +88,6 @@ If you only use deployed AIWG frameworks and do not change AIWG itself, you do n
 ## References
 
 - [Quickstart](quickstart.md) — Install and validate your first component
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/RULES-INDEX.md` — All enforcement rules
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/validate-component/SKILL.md` — Full validation logic
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/dev-doctor/SKILL.md` — Full health check logic
+- `@${CLAUDE_PLUGIN_ROOT}/rules/RULES-INDEX.md` — All enforcement rules
+- `@${CLAUDE_PLUGIN_ROOT}/skills/validate-component/SKILL.md` — Full validation logic
+- `@${CLAUDE_PLUGIN_ROOT}/skills/dev-doctor/SKILL.md` — Full health check logic

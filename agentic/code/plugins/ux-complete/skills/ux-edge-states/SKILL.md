@@ -11,11 +11,11 @@ triggers:
 # Edge states
 
 AIWG default for `ux.edge-states`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.edge-states.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.edge-states.yaml`.
 
 Source: Intent `fortify` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran)
 and Design `design-handoff` content states 1.2.0 (Apache-2.0; Copyright Anthropic).
-See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 Changed: content-state checklist condensed into this inventory; measurements,
 tokens, and motion specs stay with handoff.
 

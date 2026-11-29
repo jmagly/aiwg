@@ -62,8 +62,8 @@ Remediation: split release metadata from image build; add SBOM/provenance eviden
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/checklists/audit-checklist.md
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/templates/audit-report.md
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/audit-report.schema.json
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/fixtures/sample-audit-report.json
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/twelve-factor-evidence.md
+- @${CLAUDE_PLUGIN_ROOT}/checklists/audit-checklist.md
+- @${CLAUDE_PLUGIN_ROOT}/templates/audit-report.md
+- @${CLAUDE_PLUGIN_ROOT}/schemas/audit-report.schema.json
+- @${CLAUDE_PLUGIN_ROOT}/fixtures/sample-audit-report.json
+- @${CLAUDE_PLUGIN_ROOT}/rules/twelve-factor-evidence.md

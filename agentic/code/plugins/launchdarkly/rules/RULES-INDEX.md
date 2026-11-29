@@ -6,7 +6,7 @@
 
 **When to apply**: All LaunchDarkly skills and concierge onboarding, including the ld-onboarding flow.
 
-**Full rule**: @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/ld-key-safety.md
+**Full rule**: @${CLAUDE_PLUGIN_ROOT}/rules/ld-key-safety.md
 
 ## ld-change-authorization
 
@@ -14,7 +14,7 @@
 
 **When to apply**: All LaunchDarkly skills and concierge onboarding, including the ld-onboarding flow.
 
-**Full rule**: @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/ld-change-authorization.md
+**Full rule**: @${CLAUDE_PLUGIN_ROOT}/rules/ld-change-authorization.md
 
 ## ld-docs-currency
 
@@ -22,7 +22,7 @@
 
 **When to apply**: All LaunchDarkly skills and concierge onboarding, including the ld-onboarding flow.
 
-**Full rule**: @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/ld-docs-currency.md
+**Full rule**: @${CLAUDE_PLUGIN_ROOT}/rules/ld-docs-currency.md
 
 ## ld-flag-hygiene
 
@@ -30,4 +30,4 @@
 
 **When to apply**: All LaunchDarkly skills and concierge onboarding, including the ld-onboarding flow.
 
-**Full rule**: @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/ld-flag-hygiene.md
+**Full rule**: @${CLAUDE_PLUGIN_ROOT}/rules/ld-flag-hygiene.md

@@ -1,7 +1,7 @@
 # UX provider resolution
 
 The framework manifest's `configuration.providerImplementations` points to
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/provider-implementations.json`.
+`${CLAUDE_PLUGIN_ROOT}/provider-implementations.json`.
 Like LaunchDarkly's CI/CD seam, this is an agent-interpreted mapping with an
 optional offline host-hook runner, not a global CLI executor or a new config root.
 Contracts reuse `OpsCapability` from ops-complete, as cicd-complete does.

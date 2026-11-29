@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkPackagedPlugins } from '../../../tools/plugin/package-plugins.mjs';
+import { checkPackagedPlugins, rewritePackagedSelfReferences } from '../../../tools/plugin/package-plugins.mjs';
 
 const root = process.cwd();
 let temporary;
@@ -27,6 +27,33 @@ afterEach(() => {
 const check = () => checkPackagedPlugins({ pluginsDir, marketplacePath });
 
 describe('generated plugin copies', () => {
+  it('contains no doubled AIWG and Claude plugin roots in any packaged file', () => {
+    const files = fs.readdirSync(pluginsDir, { recursive: true })
+      .filter(file => fs.statSync(path.join(pluginsDir, file)).isFile());
+    expect(files.length).toBeGreaterThan(0);
+    const doubledRoots = files.filter(file => /\$(?:AIWG_ROOT|\{AIWG_ROOT\})\/\$\{CLAUDE_PLUGIN_ROOT\}/
+      .test(fs.readFileSync(path.join(pluginsDir, file), 'utf8')));
+    expect(doubledRoots).toEqual([]);
+  });
+
+  it.each(['', '$AIWG_ROOT/', '${AIWG_ROOT}/'])(
+    'rewrites %s self-references with exactly one plugin root', prefix => {
+      const fixture = path.join(temporary, 'self-references');
+      fs.mkdirSync(path.join(fixture, 'nested'), { recursive: true });
+      const roots = ['agentic/code/addons/agent-loop', 'agentic/code/addons/ralph'];
+      const unrelated = '@$AIWG_ROOT/docs/plugin-guide.md';
+      for (const extension of ['md', 'json', 'yaml', 'yml']) {
+        const file = path.join(fixture, 'nested', `references.${extension}`);
+        fs.writeFileSync(file, [...roots.map(source => `@${prefix}${source}/schemas/x.json`), unrelated].join('\n'));
+      }
+      rewritePackagedSelfReferences(fixture, roots);
+      for (const extension of ['md', 'json', 'yaml', 'yml']) {
+        expect(fs.readFileSync(path.join(fixture, 'nested', `references.${extension}`), 'utf8'))
+          .toBe(['@${CLAUDE_PLUGIN_ROOT}/schemas/x.json', '@${CLAUDE_PLUGIN_ROOT}/schemas/x.json', unrelated].join('\n'));
+      }
+    },
+  );
+
   it('matches every default plugin output, including packaging rewrites and manifests', () => {
     expect(check()).toEqual([]);
     const script = fs.readFileSync(path.join(pluginsDir, 'sdlc/skills/address-issues-threat-assess/scripts/assess.mjs'), 'utf8');

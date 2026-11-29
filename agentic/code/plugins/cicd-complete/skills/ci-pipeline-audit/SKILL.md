@@ -91,7 +91,7 @@ Do not claim execution from schema validation or a proposed procedure.
 ## Capacity constraints (#4526)
 
 For opted-in capacity profiles, run the existing local constraint validator at
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs`
+`${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs`
 with the pipeline, all named environments and `--phase audit-time`. The built-in
 capacity hooks check inventory, pool bounds, spot preference, packing, main job
 placement, self-hosted labels and measured timeout ceilings. Follow the capacity
@@ -135,7 +135,7 @@ worked example: `$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md
 
 For a selected profile, run `assessConstraintProfile` at `audit-time` and
 classify it with `auditFindings` from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/profile-assessment.mjs`.
+`${CLAUDE_PLUGIN_ROOT}/validators/profile-assessment.mjs`.
 A `blocking` violation is a finding. An `advisory` violation is a recommendation.
 Each names the constraint id and the fix from the validator message. Report
 `not-expressible` rows on their own and do not count them as passed controls.

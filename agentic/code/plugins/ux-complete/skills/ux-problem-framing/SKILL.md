@@ -11,10 +11,10 @@ triggers:
 # Problem framing
 
 AIWG default for `ux.problem-framing`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.problem-framing.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.problem-framing.yaml`.
 
 Source: Intent `strategize` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran,
-https://github.com/ghaida/intent). See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+https://github.com/ghaida/intent). See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 
 ## Inputs and ownership
 

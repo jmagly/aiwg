@@ -77,6 +77,6 @@ This skill uses:
 ## References
 
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/rules/executable-feedback.md - Feedback rules
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/executable-feedback-guide.md - Guide
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/debug-memory.yaml - Memory schema
+- @${CLAUDE_PLUGIN_ROOT}/docs/executable-feedback-guide.md - Guide
+- @${CLAUDE_PLUGIN_ROOT}/schemas/debug-memory.yaml - Memory schema
 - @.aiwg/research/findings/REF-013-metagpt.md - Research foundation

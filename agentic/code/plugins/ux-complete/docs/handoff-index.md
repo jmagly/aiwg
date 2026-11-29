@@ -3,7 +3,7 @@
 UX Complete ships nine discoverable templates and the `ux-handoff-index` skill.
 Use `aiwg discover "UX studio stage" --type template` and
 `aiwg show template ux-00-brief-template --body` to inspect them. The full map
-is `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/flow-ux-studio/references/stage-templates.md`.
+is `${CLAUDE_PLUGIN_ROOT}/skills/flow-ux-studio/references/stage-templates.md`.
 
 Resolve `aiwg artifacts path --json --check-write` in the owning project first.
 Stage files 00-brief.md through 07-handoff.md and index.md belong under

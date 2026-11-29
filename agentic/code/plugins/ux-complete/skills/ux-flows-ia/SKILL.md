@@ -11,10 +11,10 @@ triggers:
 # Flows and information architecture
 
 AIWG default for `ux.flows-ia`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.flows-ia.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.flows-ia.yaml`.
 
 Source: Intent `journey` and `organize` 1.7.4 (CC0 1.0; courtesy credit
-Ghaida Zahran). See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+Ghaida Zahran). See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 
 ## Inputs and ownership
 

@@ -639,7 +639,7 @@ function validateReflection(reflection: unknown): Reflection {
 
 ### AIWG Documentation
 
-- **@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/reflection-memory.json** - JSON Schema definition
+- **@${CLAUDE_PLUGIN_ROOT}/schemas/reflection-memory.json** - JSON Schema definition
 - **@.aiwg/ralph/reflections/.gitkeep** - Directory structure documentation
 - **@.aiwg/ralph/reflections/example/001.json** - Example reflection
 - **@$AIWG_ROOT/docs/references/REF-021-reflexion-verbal-reinforcement.md** - Research foundation

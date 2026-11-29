@@ -112,8 +112,8 @@ Never expose file paths in the confirmation response.
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/behaviors/concierge.behavior.md — Behavior definition (full teach mode spec)
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/daemon-interaction.md — Interaction rules
+- @${CLAUDE_PLUGIN_ROOT}/behaviors/concierge.behavior.md — Behavior definition (full teach mode spec)
+- @${CLAUDE_PLUGIN_ROOT}/rules/daemon-interaction.md — Interaction rules
 - @$AIWG_ROOT/docs/daemon-guide.md — Daemon architecture
 - @$AIWG_ROOT/agentic/code/addons/prose-integration/skills/prose-run/SKILL.md — OpenProse runner for teach mode delegation
 - @$AIWG_ROOT/agentic/code/addons/prose-integration/skills/prose-detect/SKILL.md — OpenProse detection

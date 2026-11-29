@@ -30,6 +30,6 @@ than being converted into a pass.
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/README.md
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/playbooks/provider-validation.yaml
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/playbooks/validate-all-providers.yaml
+- @${CLAUDE_PLUGIN_ROOT}/README.md
+- @${CLAUDE_PLUGIN_ROOT}/playbooks/provider-validation.yaml
+- @${CLAUDE_PLUGIN_ROOT}/playbooks/validate-all-providers.yaml

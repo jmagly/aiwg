@@ -306,18 +306,18 @@ If the same reflection appears 3+ consecutive times, the loop is stuck. Response
 
 ## Schema References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/reflection-memory.json — Episodic reflection memory schema (REF-021)
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/cross-task-memory.yaml — Cross-task learning patterns with Ω presets
+- @${CLAUDE_PLUGIN_ROOT}/schemas/reflection-memory.json — Episodic reflection memory schema (REF-021)
+- @${CLAUDE_PLUGIN_ROOT}/schemas/cross-task-memory.yaml — Cross-task learning patterns with Ω presets
 - @.aiwg/ralph/reflections/index.yaml — Auto-populated reflection index
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/reflection-memory-guide.md — Comprehensive reflection memory guide
+- @${CLAUDE_PLUGIN_ROOT}/docs/reflection-memory-guide.md — Comprehensive reflection memory guide
 
 ## References
 
 - @.aiwg/ralph/ - Al workspace and state
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/ - User documentation
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/commands/ralph-reflect.md — View and manage reflections
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/reflection-injection/SKILL.md — Auto-inject past reflections
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/hooks/post-iteration-reflect.md — Generate reflections after iterations
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/templates/self-reflection-prompt.md — Prompt template for reflection injection
+- @${CLAUDE_PLUGIN_ROOT}/docs/ - User documentation
+- @${CLAUDE_PLUGIN_ROOT}/commands/ralph-reflect.md — View and manage reflections
+- @${CLAUDE_PLUGIN_ROOT}/skills/reflection-injection/SKILL.md — Auto-inject past reflections
+- @${CLAUDE_PLUGIN_ROOT}/hooks/post-iteration-reflect.md — Generate reflections after iterations
+- @${CLAUDE_PLUGIN_ROOT}/templates/self-reflection-prompt.md — Prompt template for reflection injection
 - @.aiwg/research/findings/REF-021-reflexion.md — Research foundation
 - Original methodology: agent loop - iteration beats perfection

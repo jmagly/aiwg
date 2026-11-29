@@ -94,5 +94,5 @@ leaves authentication syntax and Relay deployment recipes pending current docs.
 
 **“Find the right LaunchDarkly workflow.”** Discover `ld-quickref`. CI/CD consumers
 read feature_flags.provider and this addon's provider-implementations.json; see
-@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/capability-contract.md for the five
+@${CLAUDE_PLUGIN_ROOT}/docs/capability-contract.md for the five
 v1 implementations, host hooks, outputs and safety boundaries.

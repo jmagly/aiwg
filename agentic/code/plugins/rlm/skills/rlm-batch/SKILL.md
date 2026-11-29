@@ -932,5 +932,5 @@ Proceed? (y/n)
 - RLM methodology: Retrieval, Long-form thinking, Multi-step
 - Parallel fan-out pattern for chunked processing
 - @.aiwg/rlm/ - RLM batch results directory
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/batch-processing.md - Detailed batch patterns
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/batch-config.yaml - Batch configuration schema
+- @${CLAUDE_PLUGIN_ROOT}/docs/batch-processing.md - Detailed batch patterns
+- @${CLAUDE_PLUGIN_ROOT}/schemas/batch-config.yaml - Batch configuration schema

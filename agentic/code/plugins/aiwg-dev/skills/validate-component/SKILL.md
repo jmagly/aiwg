@@ -196,8 +196,8 @@ Required actions:
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/component-completeness.md — Full completeness requirements
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/skill-placement.md — Placement requirements
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/no-circular-skill-calls.md — Circular call detection
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/aiwg-dir-reference-contract.md — Normalized .aiwg/ path contract
+- @${CLAUDE_PLUGIN_ROOT}/rules/component-completeness.md — Full completeness requirements
+- @${CLAUDE_PLUGIN_ROOT}/rules/skill-placement.md — Placement requirements
+- @${CLAUDE_PLUGIN_ROOT}/rules/no-circular-skill-calls.md — Circular call detection
+- @${CLAUDE_PLUGIN_ROOT}/rules/aiwg-dir-reference-contract.md — Normalized .aiwg/ path contract
 - @$AIWG_ROOT/src/extensions/commands/definitions.ts — Command definition registry

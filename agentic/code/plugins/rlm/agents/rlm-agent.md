@@ -313,10 +313,10 @@ intermediate dir, final-result.md).
 
 ## Schema References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/rlm-task-state.yaml - Task state tracking
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/rlm-config.yaml - Configuration options
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/rlm-trajectory.yaml - Execution trajectory format
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/cost-tracking.yaml - Sub-call cost tracking
+- @${CLAUDE_PLUGIN_ROOT}/schemas/rlm-task-state.yaml - Task state tracking
+- @${CLAUDE_PLUGIN_ROOT}/schemas/rlm-config.yaml - Configuration options
+- @${CLAUDE_PLUGIN_ROOT}/schemas/rlm-trajectory.yaml - Execution trajectory format
+- @${CLAUDE_PLUGIN_ROOT}/schemas/cost-tracking.yaml - Sub-call cost tracking
 
 ## References
 

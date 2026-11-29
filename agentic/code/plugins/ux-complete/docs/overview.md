@@ -27,7 +27,7 @@ Hosts without worker spawning return a routing plan for the parent.
 
 Wave 1 (#4531) ships process and entry points; #4532 adds capability contracts
 and defaults. #4536 adapts Intent and Design methods into those defaults;
-attribution is `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+attribution is `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 Stage templates and the completeness index (#4533) are shipped.
 Live verification (#4534) ships as `ux-live-verify` through browser-control.
 The SDLC complement (#4535) is shipped. The [prompt-led user guide](user-guide.md) (#4537) covers setup,
@@ -42,7 +42,7 @@ Intent/Design skills, or frontend-design for direction/build; otherwise it uses
 AIWG. Copy, critique and handoff prefer Design for quick, Intent for standard/full.
 Each concern has one owner and an overlap rule; invocation reports the actual
 skill executed. Read
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/flow-ux-studio/references/provider-resolution.md`
+`${CLAUDE_PLUGIN_ROOT}/skills/flow-ux-studio/references/provider-resolution.md`
 for the contracts, host-hook runner and fallback boundary. Provider selection
 does not prove a run passed its gates, live checks or completeness index.
 

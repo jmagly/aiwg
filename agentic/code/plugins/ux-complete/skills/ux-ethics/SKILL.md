@@ -11,10 +11,10 @@ triggers:
 # Ethics and dark-pattern review
 
 AIWG default for `ux.ethics`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.ethics.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.ethics.yaml`.
 
 Source: Intent `evaluate` and `specify` 1.7.4 (CC0 1.0; courtesy credit
-Ghaida Zahran). See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+Ghaida Zahran). See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 
 ## Inputs and ownership
 

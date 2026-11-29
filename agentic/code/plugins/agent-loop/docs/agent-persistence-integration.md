@@ -1017,11 +1017,11 @@ To enable persistence for existing Al installations:
 
 ### Schemas
 
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/hooks/persistence-hooks.yaml` - Hook definitions
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/persistence-extension.yaml` - State extension schema
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/loop-state.yaml` - Base loop state schema
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/checkpoint.yaml` - Checkpoint schema
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/iteration-analytics.yaml` - Iteration analytics
+- `@${CLAUDE_PLUGIN_ROOT}/hooks/persistence-hooks.yaml` - Hook definitions
+- `@${CLAUDE_PLUGIN_ROOT}/schemas/persistence-extension.yaml` - State extension schema
+- `@${CLAUDE_PLUGIN_ROOT}/schemas/loop-state.yaml` - Base loop state schema
+- `@${CLAUDE_PLUGIN_ROOT}/schemas/checkpoint.yaml` - Checkpoint schema
+- `@${CLAUDE_PLUGIN_ROOT}/schemas/iteration-analytics.yaml` - Iteration analytics
 
 ### Requirements
 
