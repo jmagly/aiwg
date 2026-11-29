@@ -11,11 +11,11 @@ triggers:
 # UI build and review
 
 AIWG default for `ux.build`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.build.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.build.yaml`.
 
 Source: original AIWG guidance. frontend-design is call-only when a registered
 provider exposes `frontend-design:frontend-design`. This skill does not copy
-or adapt that content. See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+or adapt that content. See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 
 ## Inputs and ownership
 

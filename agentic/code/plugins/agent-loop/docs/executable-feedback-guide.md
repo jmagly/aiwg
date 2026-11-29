@@ -475,15 +475,15 @@ escalation_on_max: true  # Human takes over
 
 The executable feedback loop conforms to:
 - `@$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/schemas/flows/executable-feedback.yaml` — Workflow schema
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/debug-memory.yaml` — Debug memory schema
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/actionable-feedback.yaml` — Feedback schema
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/iteration-analytics.yaml` — Analytics schema
+- `@${CLAUDE_PLUGIN_ROOT}/schemas/debug-memory.yaml` — Debug memory schema
+- `@${CLAUDE_PLUGIN_ROOT}/schemas/actionable-feedback.yaml` — Feedback schema
+- `@${CLAUDE_PLUGIN_ROOT}/schemas/iteration-analytics.yaml` — Analytics schema
 
 ## References
 
 - @.aiwg/research/findings/REF-013-metagpt.md — MetaGPT research findings
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/rules/executable-feedback.md — Executable feedback rules
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/schemas/flows/executable-feedback.yaml — Workflow schema
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/debug-memory.yaml — Debug memory schema
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/reflection-memory-guide.md — Related: Reflexion memory guide
+- @${CLAUDE_PLUGIN_ROOT}/schemas/debug-memory.yaml — Debug memory schema
+- @${CLAUDE_PLUGIN_ROOT}/docs/reflection-memory-guide.md — Related: Reflexion memory guide
 - #101 — Implementation issue

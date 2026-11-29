@@ -11,11 +11,11 @@ triggers:
 # Accessibility design
 
 AIWG default for `ux.a11y-design`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.a11y-design.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.a11y-design.yaml`.
 
 Source: Intent `include` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran)
 and Design `accessibility-review` 1.2.0 (Apache-2.0; Copyright Anthropic).
-See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 Changed: criteria rewritten as design decisions; connector output tables removed.
 Design source used WCAG 2.1 AA; this skill also applies the WCAG 2.2 target-size
 and focus guidance from Intent. Legal compliance is a human determination.

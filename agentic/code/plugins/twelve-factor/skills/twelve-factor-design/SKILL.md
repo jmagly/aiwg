@@ -60,6 +60,6 @@ Remediation: externalize payment provider config; add OpenTelemetry trace plan; 
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/checklists/design-checklist.md
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/templates/remediation-backlog.md
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/twelve-factor-evidence.md
+- @${CLAUDE_PLUGIN_ROOT}/checklists/design-checklist.md
+- @${CLAUDE_PLUGIN_ROOT}/templates/remediation-backlog.md
+- @${CLAUDE_PLUGIN_ROOT}/rules/twelve-factor-evidence.md

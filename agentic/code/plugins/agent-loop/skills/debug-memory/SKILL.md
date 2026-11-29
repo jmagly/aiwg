@@ -70,6 +70,6 @@ Clear debug memory (with confirmation).
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/debug-memory.yaml - Debug memory schema
+- @${CLAUDE_PLUGIN_ROOT}/schemas/debug-memory.yaml - Debug memory schema
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/rules/executable-feedback.md - Executable feedback rules
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/executable-feedback-guide.md - Guide
+- @${CLAUDE_PLUGIN_ROOT}/docs/executable-feedback-guide.md - Guide

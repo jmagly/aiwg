@@ -174,7 +174,7 @@ failing validations if any, and points to the next file or manifest change.
 
 ## References
 
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/overview.md` — What aiwg-dev provides
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/validate-component/SKILL.md` — Full component validation logic
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/dev-doctor/SKILL.md` — Full dev-doctor logic
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/RULES-INDEX.md` — Enforcement rules
+- `@${CLAUDE_PLUGIN_ROOT}/docs/overview.md` — What aiwg-dev provides
+- `@${CLAUDE_PLUGIN_ROOT}/skills/validate-component/SKILL.md` — Full component validation logic
+- `@${CLAUDE_PLUGIN_ROOT}/skills/dev-doctor/SKILL.md` — Full dev-doctor logic
+- `@${CLAUDE_PLUGIN_ROOT}/rules/RULES-INDEX.md` — Enforcement rules

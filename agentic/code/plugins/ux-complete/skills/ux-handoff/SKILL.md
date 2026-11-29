@@ -11,11 +11,11 @@ triggers:
 # Design handoff
 
 AIWG default for `ux.handoff`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.handoff.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.handoff.yaml`.
 
 Source: Intent `specify` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran)
 and Design `design-handoff` 1.2.0 (Apache-2.0; Copyright Anthropic).
-See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 Changed: spec sections condensed; readiness and the entry record kept;
 design-tool export and tracker steps removed.
 

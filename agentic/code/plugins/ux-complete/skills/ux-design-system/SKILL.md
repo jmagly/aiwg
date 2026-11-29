@@ -11,10 +11,10 @@ triggers:
 # Design-system fit
 
 AIWG default for `ux.design-system`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.design-system.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.design-system.yaml`.
 
 Source: Design `design-system` 1.2.0 (Apache-2.0; Copyright Anthropic).
-See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 Changed: audit, document, and extend modes rewritten for this contract;
 connector and code-sample templates removed.
 

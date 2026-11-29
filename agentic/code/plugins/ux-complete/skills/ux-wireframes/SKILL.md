@@ -11,10 +11,10 @@ triggers:
 # Wireframes
 
 AIWG default for `ux.wireframes`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.wireframes.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.wireframes.yaml`.
 
 Source: Intent `wireframe` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran).
-See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`. Visualization kits and design-tool export steps are not included.
+See `${CLAUDE_PLUGIN_ROOT}/NOTICE`. Visualization kits and design-tool export steps are not included.
 
 ## Inputs and ownership
 

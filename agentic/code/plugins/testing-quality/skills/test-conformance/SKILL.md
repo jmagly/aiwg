@@ -37,4 +37,4 @@ recommendation.
 
 ## Output template
 
-Use the conformance report for the assessment; when amending an experiment/protocol or recording its gate decision, use the amendment or gate audit template respectively: @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/templates/conformance-report.md; @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/templates/experiment-amendment.md; @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/templates/gate-audit-record.md. Fill every required section; explain non-applicable fields and unrun checks.
+Use the conformance report for the assessment; when amending an experiment/protocol or recording its gate decision, use the amendment or gate audit template respectively: @${CLAUDE_PLUGIN_ROOT}/templates/conformance-report.md; @${CLAUDE_PLUGIN_ROOT}/templates/experiment-amendment.md; @${CLAUDE_PLUGIN_ROOT}/templates/gate-audit-record.md. Fill every required section; explain non-applicable fields and unrun checks.

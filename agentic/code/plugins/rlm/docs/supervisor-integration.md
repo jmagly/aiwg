@@ -787,10 +787,10 @@ if (metadata.depth >= maxDepth) {
 ## References
 
 - @$AIWG_ROOT/tools/daemon/agent-supervisor.mjs - Agent Supervisor implementation
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/agents/rlm-agent.md - RLM agent definition
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/commands/rlm-query.md - Single sub-call command
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/commands/rlm-batch.md - Batch parallel command
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/rlm-task-tree.yaml - Task tree schema
+- @${CLAUDE_PLUGIN_ROOT}/agents/rlm-agent.md - RLM agent definition
+- @${CLAUDE_PLUGIN_ROOT}/commands/rlm-query.md - Single sub-call command
+- @${CLAUDE_PLUGIN_ROOT}/commands/rlm-batch.md - Batch parallel command
+- @${CLAUDE_PLUGIN_ROOT}/schemas/rlm-task-tree.yaml - Task tree schema
 - @$AIWG_ROOT/tools/daemon/task-store.mjs - Persistent task state
 - @.aiwg/research/findings/REF-089-recursive-language-models.md - RLM research
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/subagent-scoping.md - Subagent context minimization

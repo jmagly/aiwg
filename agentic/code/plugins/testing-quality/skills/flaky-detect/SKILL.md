@@ -24,7 +24,7 @@ platforms: [all]
 
 ## Output template
 
-Required for the human-readable CI failure or flaky-test report: @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/templates/ci-failure-report.md. Fill every required section; explain non-applicable fields and unrun checks.
+Required for the human-readable CI failure or flaky-test report: @${CLAUDE_PLUGIN_ROOT}/templates/ci-failure-report.md. Fill every required section; explain non-applicable fields and unrun checks.
 
 ## Purpose
 
@@ -308,7 +308,7 @@ python scripts/flaky_scanner.py --target test/
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/README.md — Testing quality addon overview
+- @${CLAUDE_PLUGIN_ROOT}/README.md — Testing quality addon overview
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/research-before-decision.md — Research-first approach for root cause analysis
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/README.md — SDLC framework context for quality gates
 - @$AIWG_ROOT/docs/cli-reference.md — CLI reference

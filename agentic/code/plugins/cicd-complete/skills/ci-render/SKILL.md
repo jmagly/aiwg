@@ -29,7 +29,7 @@ cannot be loaded. These are mandatory operating instructions; rule-side
 1. Load reviewed specs with `ci-renderer`; validate schemas, references, cycles,
    capability inputs and gate parameters. Resolve provider targets explicitly.
    Before any provider template projection, run the local preflight at
-   `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs`
+   `@${CLAUDE_PLUGIN_ROOT}/validators/constraints.mjs`
    with the pipeline, all bound CIEnvironments, selected profile files and installed
    extension roots. Follow the contract at
    `@$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`.

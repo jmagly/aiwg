@@ -72,7 +72,7 @@ Each `@<path>` reference is classified per the AIWG linking contract:
 ```
 Link Check: ${CLAUDE_PLUGIN_ROOT}/skills/dev-doctor/SKILL.md
 
-  PASS  $AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/addon-boundaries.md
+  PASS  ${CLAUDE_PLUGIN_ROOT}/rules/addon-boundaries.md
   PASS  .aiwg/AIWG.md (Tier 1, always present)
   WARN  ${CLAUDE_PLUGIN_ROOT}/rules/skill-placement.md
         → legacy bare ref; use $AIWG_ROOT/agentic/code/... prefix
@@ -119,7 +119,7 @@ Run with --fix to auto-migrate WARN refs.
       "ref": "${CLAUDE_PLUGIN_ROOT}/rules/skill-placement.md",
       "result": "WARN",
       "message": "legacy bare ref — add $AIWG_ROOT/ prefix",
-      "fix": "$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/skill-placement.md"
+      "fix": "${CLAUDE_PLUGIN_ROOT}/rules/skill-placement.md"
     }
   ]
 }
@@ -170,6 +170,6 @@ Exit codes:
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/rules/aiwg-dir-reference-contract.md — Full linking contract
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/validate-component/SKILL.md — Per-component validation
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/dev-doctor/SKILL.md — Full repo health check
+- @${CLAUDE_PLUGIN_ROOT}/rules/aiwg-dir-reference-contract.md — Full linking contract
+- @${CLAUDE_PLUGIN_ROOT}/skills/validate-component/SKILL.md — Per-component validation
+- @${CLAUDE_PLUGIN_ROOT}/skills/dev-doctor/SKILL.md — Full repo health check

@@ -51,7 +51,7 @@ unjustified ignores, or turn failures into success. Escalate unproven causes.
    verification requires authorization and retains the original failure history.
 6. When the pipeline is red and a recovery profile is selected, call
    `redMainRecoverySuggestions` from
-   `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/profile-assessment.mjs`.
+   `${CLAUDE_PLUGIN_ROOT}/validators/profile-assessment.mjs`.
    Suggest the profile's fix label, `fixes-main` unless overridden, for
    `recovery.main-green-gate`, or a small fix-forward change for
    `recovery.fix-forward`. A suggestion is not authorization to edit the workflow.

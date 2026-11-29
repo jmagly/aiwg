@@ -196,7 +196,7 @@ with affected files, verification evidence, and the next test change to make.
 
 ## References
 
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/overview.md` — All skills and quality targets
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/tdd-enforce/SKILL.md` — TDD enforcement details
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/skills/mutation-test/SKILL.md` — Mutation testing details
+- `@${CLAUDE_PLUGIN_ROOT}/docs/overview.md` — All skills and quality targets
+- `@${CLAUDE_PLUGIN_ROOT}/skills/tdd-enforce/SKILL.md` — TDD enforcement details
+- `@${CLAUDE_PLUGIN_ROOT}/skills/mutation-test/SKILL.md` — Mutation testing details
 - `@$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/agents/test-engineer.md` — SDLC test engineer agent

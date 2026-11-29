@@ -11,7 +11,7 @@ platforms: [all]
 
 ## Output template
 
-Required for the human-readable failure, fix and regression verification report: @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/templates/ci-failure-report.md. Fill every required section; explain non-applicable fields and unrun checks.
+Required for the human-readable failure, fix and regression verification report: @${CLAUDE_PLUGIN_ROOT}/templates/ci-failure-report.md. Fill every required section; explain non-applicable fields and unrun checks.
 
 ## Purpose
 
@@ -321,7 +321,7 @@ python scripts/batch_fix.py --input flaky-report.json --safe-only
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/README.md — Testing quality addon overview
+- @${CLAUDE_PLUGIN_ROOT}/README.md — Testing quality addon overview
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/human-authorization.md — Authorization before auto-applying fixes
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/README.md — SDLC framework context
 - @$AIWG_ROOT/docs/cli-reference.md — CLI reference

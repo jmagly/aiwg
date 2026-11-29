@@ -102,7 +102,7 @@ fetch history or trigger runs without the corresponding authorization.
 
 When an environment selects a constraint profile, call `assessConstraintProfile`
 and `renderAssessmentReport` from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/profile-assessment.mjs`
+`${CLAUDE_PLUGIN_ROOT}/validators/profile-assessment.mjs`
 with phase `audit-time`. Fill the assessment report template: one row per
 constraint with its enforcement (`off`, `advisory` or `blocking`) and status
 `met`, `violated` or `not-expressible`, plus file and line evidence. `off` is

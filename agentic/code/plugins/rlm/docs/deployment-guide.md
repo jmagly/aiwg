@@ -730,12 +730,12 @@ For RLM deployment issues:
 
 ## References
 
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/manifest.json` - Addon manifest
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/README.md` - RLM overview
+- `@${CLAUDE_PLUGIN_ROOT}/manifest.json` - Addon manifest
+- `@${CLAUDE_PLUGIN_ROOT}/README.md` - RLM overview
 - `@CLAUDE.md` - Multi-platform support table
 - `@$AIWG_ROOT/docs/cli-reference.md` - CLI command documentation
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/agents/rlm-agent.md` - RLM agent definition
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/commands/` - Command definitions
+- `@${CLAUDE_PLUGIN_ROOT}/agents/rlm-agent.md` - RLM agent definition
+- `@${CLAUDE_PLUGIN_ROOT}/commands/` - Command definitions
 
 ---
 

@@ -155,7 +155,7 @@ When `--fix` is specified:
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/README.md — aiwg-dev addon overview
+- @${CLAUDE_PLUGIN_ROOT}/README.md — aiwg-dev addon overview
 - @$AIWG_ROOT/docs/extensions/overview.md — Extension system architecture and manifest spec
 - @$AIWG_ROOT/docs/extensions/extension-types.md — Full extension type reference
 - @$AIWG_ROOT/docs/cli-reference.md — CLI reference including validate-metadata command

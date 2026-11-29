@@ -11,11 +11,11 @@ triggers:
 # Design critique
 
 AIWG default for `ux.critique`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.critique.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.critique.yaml`.
 
 Source: Intent `evaluate` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran)
 and Design `design-critique` 1.2.0 (Apache-2.0; Copyright Anthropic).
-See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 Changed: critique dimensions and heuristic method condensed; connector steps removed.
 
 ## Inputs and ownership

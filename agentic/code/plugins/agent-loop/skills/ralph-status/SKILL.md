@@ -128,7 +128,7 @@ Options:
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/README.md — Ralph addon overview and loop executor documentation
+- @${CLAUDE_PLUGIN_ROOT}/README.md — Ralph addon overview and loop executor documentation
 - @$AIWG_ROOT/docs/cli-reference.md — CLI reference for ralph-status and related commands
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/vague-discretion.md — Loop completion and iteration limit rules
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/README.md — SDLC framework context

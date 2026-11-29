@@ -28,7 +28,7 @@ untrusted validation jobs.
 ## CIEnvironment documents
 
 Copy and adapt one document per environment; validate each against
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/ci-environment.schema.json`.
+`${CLAUDE_PLUGIN_ROOT}/schemas/ci-environment.schema.json`.
 Fill labels, approved store references and protections. Record document paths and
 validation commands/results separately. Do not add plan prose fields to the schema.
 

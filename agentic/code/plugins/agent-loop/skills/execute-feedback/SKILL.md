@@ -65,7 +65,7 @@ When invoked, perform the executable feedback loop per REF-013 MetaGPT:
 ## References
 
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/rules/executable-feedback.md - Executable feedback rules
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/docs/executable-feedback-guide.md - Implementation guide
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/debug-memory.yaml - Debug memory schema
+- @${CLAUDE_PLUGIN_ROOT}/docs/executable-feedback-guide.md - Implementation guide
+- @${CLAUDE_PLUGIN_ROOT}/schemas/debug-memory.yaml - Debug memory schema
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/schemas/flows/executable-feedback.yaml - Workflow schema
 - @.aiwg/research/findings/REF-013-metagpt.md - Research foundation

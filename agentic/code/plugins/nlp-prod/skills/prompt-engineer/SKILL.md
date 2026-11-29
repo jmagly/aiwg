@@ -107,7 +107,7 @@ Before finalizing any prompt:
 
 ## References
 
-- @$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/README.md — nlp-prod addon overview
+- @${CLAUDE_PLUGIN_ROOT}/README.md — nlp-prod addon overview
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/vague-discretion.md — Concrete prompt quality criteria and token budget thresholds
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/subagent-scoping.md — Evaluator isolation as a separate agent call
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/instruction-comprehension.md — Make ONE targeted change per iteration; do not rewrite wholesale

@@ -11,11 +11,11 @@ triggers:
 # Research synthesis
 
 AIWG default for `ux.research`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.research.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.research.yaml`.
 
 Source: Intent `investigate` 1.7.4 (CC0 1.0; courtesy credit Ghaida Zahran)
 and Design `research-synthesis` plus `user-research` 1.2.0 (Apache-2.0;
-Copyright Anthropic). See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+Copyright Anthropic). See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 Changed: condensed, connector instructions removed, and rebound to this
 capability contract.
 

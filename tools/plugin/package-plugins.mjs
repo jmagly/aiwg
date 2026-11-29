@@ -857,7 +857,7 @@ function copyDir(src, dest, dryRun = false, filter = null) {
   return copied;
 }
 
-function rewritePackagedSelfReferences(pluginDir, roots = []) {
+export function rewritePackagedSelfReferences(pluginDir, roots = []) {
   if (roots.length === 0) return;
   const pending = [pluginDir];
   while (pending.length > 0) {
@@ -870,6 +870,9 @@ function rewritePackagedSelfReferences(pluginDir, roots = []) {
         const original = fs.readFileSync(target, 'utf8');
         let rewritten = original;
         for (const root of roots) {
+          // Consume the installation root before matching the bare source path.
+          rewritten = rewritten.replaceAll(`$AIWG_ROOT/${root}/`, '${CLAUDE_PLUGIN_ROOT}/')
+            .replaceAll(`\${AIWG_ROOT}/${root}/`, '${CLAUDE_PLUGIN_ROOT}/');
           rewritten = rewritten.replaceAll(`${root}/`, '${CLAUDE_PLUGIN_ROOT}/');
         }
         if (rewritten !== original) fs.writeFileSync(target, rewritten, 'utf8');

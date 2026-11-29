@@ -105,7 +105,11 @@ describe('testing-quality mutation native-extension preflight', () => {
   });
 
   it('keeps addon, plugin mirror, and published testing-quality docs synchronized', async () => {
+    // The packager maps the addon root, with or without an installation-root
+    // prefix, to ${CLAUDE_PLUGIN_ROOT} (#4573); compare both sides in that form.
     const normalizePlugin = (content: string) => content
+      .replaceAll('$AIWG_ROOT/agentic/code/addons/testing-quality', '${CLAUDE_PLUGIN_ROOT}')
+      .replaceAll('${AIWG_ROOT}/agentic/code/addons/testing-quality', '${CLAUDE_PLUGIN_ROOT}')
       .replaceAll('${CLAUDE_PLUGIN_ROOT}', 'agentic/code/addons/testing-quality')
       .replace(/[ \t]+$/gm, '');
     for (const relative of [

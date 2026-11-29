@@ -12,7 +12,7 @@ described in [constraint profiles](constraint-profiles.md).
 ## Assess and audit
 
 Use `assessConstraintProfile` and `renderAssessmentReport` in
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/profile-assessment.mjs`.
+`${CLAUDE_PLUGIN_ROOT}/validators/profile-assessment.mjs`.
 Pass the pipeline, its environments, phase `audit-time`, rendered workflow text
 and the provider target. The result has one row per selected constraint:
 
@@ -42,7 +42,7 @@ fields stay unavailable. Do not invent zeros and do not call a billing API.
 
 `ci-architect` starts from the selected profile. To extend it, call
 `proposeConstraint` in
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/constraint-proposals.mjs`
+`${CLAUDE_PLUGIN_ROOT}/validators/constraint-proposals.mjs`
 with one of:
 
 - `concurrency-group-hygiene`
@@ -62,7 +62,7 @@ The returned draft has:
 
 Write that draft under the artifact root from `aiwg artifacts path --json
 --check-write`. Validate `definition` against
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/constraint-definition.schema.json`
+`${CLAUDE_PLUGIN_ROOT}/schemas/constraint-definition.schema.json`
 before asking the operator to review it. A schema-valid draft is not adopted.
 
 ## Review

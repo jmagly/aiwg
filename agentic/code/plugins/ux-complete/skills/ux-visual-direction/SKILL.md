@@ -11,11 +11,11 @@ triggers:
 # Visual direction plan
 
 AIWG default for `ux.visual-direction`. Load the contract from
-`$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/capabilities/ux.visual-direction.yaml`.
+`${CLAUDE_PLUGIN_ROOT}/capabilities/ux.visual-direction.yaml`.
 
 Source: original AIWG guidance. frontend-design is call-only when a registered
 provider exposes `frontend-design:frontend-design`. This skill does not copy
-or adapt that content. See `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/NOTICE`.
+or adapt that content. See `${CLAUDE_PLUGIN_ROOT}/NOTICE`.
 
 ## Inputs and ownership
 

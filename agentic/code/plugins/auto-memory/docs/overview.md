@@ -197,5 +197,5 @@ sections.
 
 ## References
 
-- `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/seeds/` — Seed template files
+- `@${CLAUDE_PLUGIN_ROOT}/seeds/` — Seed template files
 - `@$AIWG_ROOT/agentic/code/addons/agent-loop/schemas/debug-memory.yaml` — agent loop debug memory schema
