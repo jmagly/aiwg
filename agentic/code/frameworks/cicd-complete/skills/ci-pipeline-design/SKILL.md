@@ -28,6 +28,8 @@ cannot be loaded. These are mandatory operating instructions; rule-side
 
 1. Load intake and assessment, confirm desired behavior and compare provider
    targets `gitea-actions`, `github-actions` and `gitlab-ci` with `ci-architect`.
+   Start from a selected constraint profile. Leave new constraints as
+   `ci-architect` proposals until the operator approves adoption.
 2. Draft `cicd.aiwg.io/v1` CIPipeline with `spec.triggers`, `environments`,
    `stages` and `render.targets`. Jobs require ids and capability names; use
    `depends_on` for stage/job order. Select `ci-checkout`, `ci-cache`,

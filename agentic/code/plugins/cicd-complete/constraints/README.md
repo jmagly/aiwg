@@ -39,3 +39,11 @@ live in `validators/recovery.mjs`; no project recovery implementation is execute
 See the recovery section of
 `$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md` for job bindings,
 offline evidence, run-history units and the repair-migration deadlock example.
+
+## Agent proposals (#4529)
+
+Assessments and audits report each selected constraint. New patterns are drafted
+with `validators/constraint-proposals.mjs` and are not written into this
+directory. Adoption of an operator profile requires a recorded answer from the
+native question tool. See
+`$AIWG_ROOT/docs/frameworks/cicd-complete/agent-guide.md`.

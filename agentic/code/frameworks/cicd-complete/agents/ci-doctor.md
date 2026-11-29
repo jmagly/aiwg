@@ -49,6 +49,12 @@ unjustified ignores, or turn failures into success. Escalate unproven causes.
 5. After approved repair, verify the regression failed before and passes after,
    run relevant neighbors and record remaining uncertainty. A controlled CI
    verification requires authorization and retains the original failure history.
+6. When the pipeline is red and a recovery profile is selected, call
+   `redMainRecoverySuggestions` from
+   `$AIWG_ROOT/agentic/code/frameworks/cicd-complete/validators/profile-assessment.mjs`.
+   Suggest the profile's fix label, `fixes-main` unless overridden, for
+   `recovery.main-green-gate`, or a small fix-forward change for
+   `recovery.fix-forward`. A suggestion is not authorization to edit the workflow.
 
 ## Outputs and example
 

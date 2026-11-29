@@ -76,6 +76,26 @@ rendered/provider drift findings. Record delivery/repository/environment reviewe
 date, revision, decision and owned conditions using the
 [assess gate](../flows/gate-criteria-by-phase.md#assess-gate).
 
+## Opt-in profile compliance (#4529)
+
+One row per selected constraint. Status is met, violated, not-expressible or off.
+Cite file and line. Do not treat not-expressible as met.
+
+| Constraint | Enforcement | Status | Evidence | Fix |
+|---|---|---|---|---|
+| [id] | [off/advisory/blocking] | [status] | [file:line or not expressible] | [fix or none] |
+
+## Audit disposition (#4529)
+
+Blocking violations are findings. Advisory violations are recommendations.
+Name the constraint id and the fix. List not-expressible rows separately.
+
+## Cost and throughput evidence (#4529)
+
+When history exists, fill runner-minutes per pull request, runner-minutes per
+main batch, the share of on-demand capacity, idle-runner time, queue wait and
+backpressure inputs (lambda, T, p, r). Unavailable stays unavailable.
+
 ## Opt-in recovery backpressure (#4528)
 
 Fill complete observation window, source run/export references, merge count,

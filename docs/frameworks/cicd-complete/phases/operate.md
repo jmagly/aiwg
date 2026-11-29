@@ -16,6 +16,8 @@ pipeline specifications and rendered provider files aligned.
 1. Monitor failure rate, flakes, duration/cost, queue time and delivery health
    against the assessment baseline over a dated observation window.
 2. Triage failures by build, test, security, runner, deployment or provider cause.
+   When main is red, consult the selected recovery constraints and suggest the
+   fix label or a fix-forward change. Do not apply either without authorization.
    Preserve the first failing run, revision, redacted logs and environment context;
    assess release impact and stop promotion when blocking evidence is missing.
 3. Root-cause flakes using controlled reproduction (seed, timing, isolation,

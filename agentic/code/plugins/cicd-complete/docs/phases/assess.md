@@ -25,6 +25,8 @@ choosing a provider or changing workflows.
 5. Read the existing SDLC flag-fit decision and feature-toggle card. Record the
    `feature_flags.provider` seam by reference; SDLC owns that decision.
 6. Agree numeric improvement targets, risks, owners and design priorities.
+7. When a constraint profile is selected, record each constraint as met,
+   violated or not expressible, with enforcement and file/line evidence.
 
 ## Outputs (templates)
 

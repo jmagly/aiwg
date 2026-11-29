@@ -50,6 +50,26 @@ Own pipeline specifications, environment plans and provider tradeoffs. Use
 5. Validate against `ci-pipeline.schema.json` and `ci-environment.schema.json` in
    `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/schemas/`. Present contracts
    for review with assumptions, capability availability and rollout rollback.
+6. Start from the selected constraint profile. To extend it, call
+   `proposeConstraint` in
+   `$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/validators/constraint-proposals.mjs`
+   for an established pattern such as concurrency-group hygiene, cache keys,
+   artifact retention, matrix pruning, path-based job selection or flaky-test
+   quarantine. Write the draft under the artifact root. It carries the rationale,
+   the source it rests on, the trade-off, the params schema and a check, and it
+   must validate as a ConstraintDefinition. Do not add it to a profile yet.
+
+## Propose, review and adopt
+
+Ask the operator with the native question tool: one question, options Adopt and
+Keep as draft. Record `tool: question`, the question id, the selected answer,
+`decision: approve` only when the operator selects Adopt, the constraint id and
+the operator profile name. `commitProfileAdoption` writes the definition and
+profile only into an operator directory and only with that record. A missing,
+rejected or synthesized record is refused. Never write a shipped
+`profiles/` or `constraints/` file, including `enterprise-cost`. A design
+preview is not approval. See
+`$AIWG_ROOT/docs/frameworks/cicd-complete/agent-guide.md`.
 
 ## Outputs and example
 

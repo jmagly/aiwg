@@ -26,6 +26,8 @@ CIEnvironment plan with explicit promotion and rollback decisions.
    use provider-neutral capabilities without duplicating flag lifecycle or vendor ops.
 6. Review provider support, rendering paths, rule compliance and migration parity.
    Use existing FlowCapability (`flow.aiwg.io/v1`) coordination where needed.
+7. Start from the selected constraint profile. New constraints are proposals
+   until the operator approves adoption. See the [agent guide](../agent-guide.md).
 
 ## Outputs (templates)
 

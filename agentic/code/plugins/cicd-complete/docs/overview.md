@@ -117,10 +117,12 @@ ops-only.
 ## Optional enterprise constraints
 
 Select policies through CIEnvironment with per-constraint `off`, `advisory` or
-`blocking` enforcement. See the constraint-profile reference at
+`blocking` enforcement. See
 `$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`
-for definitions, overrides, extension discovery and local render preflight. The
-initial `enterprise-cost` profile is empty; concrete families arrive separately.
+for definitions, overrides and local render preflight, and
+`$AIWG_ROOT/docs/frameworks/cicd-complete/agent-guide.md`
+for how agents propose, review and adopt a constraint.
+`aiwg:cicd-complete/enterprise-cost` stays opt-in.
 
 ## What completion means
 
