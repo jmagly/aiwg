@@ -111,7 +111,7 @@ describe('browser-control Playwright/headless adapter', () => {
       authorize: async () => true, audit: async () => {},
       inspectScreenshot: inspect, inspectKeyboard: inspect, inspectMotion: inspect });
     expect(result.status).toBe('passed');
-    expect(result.keyboard.controls.map(control => control.name)).toEqual(['INPUT', 'Save']);
+    expect(result.keyboard.controls.map(control => control.name)).toEqual(['Name', 'Save']);
     expect(page.closed).toBe(true);
   });
 
@@ -131,7 +131,7 @@ describe('browser-control Playwright/headless adapter', () => {
     page.keyboard.press = async () => {};
     const walk = await walkKeyboard(page, [], 3);
     expect(walk.exhausted).toBe(true);
-    expect(walk.unreachable).toEqual(['INPUT', 'Save']);
+    expect(walk.unreachable).toEqual(['Name', 'Save']);
   });
 
   it('tracks the focused child separately from its focusable container', async () => {
