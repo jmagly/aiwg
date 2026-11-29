@@ -8,6 +8,7 @@ import { validateEvalContract } from './contracts.js';
 import { digest, shuffle, random, opaque, loadPilot } from './pilot-files.js';
 import { invokeJudge, httpPayload } from './judge-transport.js';
 import { prepareJudgeProject, lockJudgeProject, JudgeProjectIsolationError } from './judge-project.js';
+import { evidencePacketPanels } from './calibration-authority.js';
 import type { Bundle, CalibrationStudy, Criterion, Vote, Evaluator } from './calibration-types.js';
 import type { CollectOptions, JudgeConfiguration, Observation, ExecutableReference } from './judge-types.js';
 
@@ -51,7 +52,11 @@ function references(bundles: Bundle[], options: CollectOptions, dataset: PilotDa
       provenance: { checker: dataset.pins.checker, checks: task.pilot.checks, outcomes_digest: digest(row.details.check_outcomes), output_status: row.pilot!.status } };
   });
 }
-async function checkpoint(runDir: string, study: CalibrationStudy) {
+async function checkpoint(runDir: string, study: CalibrationStudy, bundles: Bundle[]) {
+  const flags = new Map(evidencePacketPanels(bundles, study.votes).filter(panel => !panel.eligible)
+    .map(panel => [`${panel.episode_id}:${panel.criterion_id}`, panel.flags]));
+  for (const vote of study.votes) vote.critical_flags = [...new Set([...vote.critical_flags,
+    ...(flags.get(`${vote.episode_id}:${vote.criterion_id}`) ?? [])])];
   validateEvalContract('CalibrationStudy', study);
   await writeFile(path.join(runDir, 'study.json.tmp'), JSON.stringify(study, null, 2) + '\n');
   await rename(path.join(runDir, 'study.json.tmp'), path.join(runDir, 'study.json'));
@@ -130,10 +135,10 @@ export async function collectJudges(options: CollectOptions) {
     }
     if (!options.retryBlocked && options.evaluators.some(config => study.votes
       .filter(v => v.evaluator_id === config.id).at(-1)?.critical_flags.includes('resolver-blocked'))) {
-      study.collection.stop_reason = 'resolver-blocked'; await checkpoint(runDir, study); return { plan, study };
+      study.collection.stop_reason = 'resolver-blocked'; await checkpoint(runDir, study, bundles); return { plan, study };
     }
     if (study.votes.some(v => v.critical_flags.includes('in-flight'))) {
-      study.collection.stop_reason = 'in-flight'; await checkpoint(runDir, study); return { plan, study };
+      study.collection.stop_reason = 'in-flight'; await checkpoint(runDir, study, bundles); return { plan, study };
     }
     study.collection.stop_reason = 'complete';
     const httpSpend = () => study.votes.reduce((sum, vote) => {
@@ -144,20 +149,20 @@ export async function collectJudges(options: CollectOptions) {
       const attempts = study.votes.filter(v => v.episode_id === bundle.id && v.criterion_id === criterion.id && v.evaluator_id === config.id);
       if (attempts.some(v => v.status === 'completed')) continue;
       while (attempts.length < maxAttempts) {
-        if (study.votes.length >= options.maxCalls) { study.collection.stop_reason = 'max-calls'; await checkpoint(runDir, study); return { plan, study }; }
+        if (study.votes.length >= options.maxCalls) { study.collection.stop_reason = 'max-calls'; await checkpoint(runDir, study, bundles); return { plan, study }; }
         const spent = httpSpend();
         if (options.maxUsd !== undefined && spent > 0 && spent >= options.maxUsd - 1e-12) {
-          study.collection.stop_reason = 'max-usd'; await checkpoint(runDir, study); return { plan, study };
+          study.collection.stop_reason = 'max-usd'; await checkpoint(runDir, study, bundles); return { plan, study };
         }
         if (config.transport === 'openrouter' && spent + config.max_call_usd! > options.maxUsd! + 1e-12) {
-          study.collection.stop_reason = 'max-usd'; await checkpoint(runDir, study); return { plan, study };
+          study.collection.stop_reason = 'max-usd'; await checkpoint(runDir, study, bundles); return { plan, study };
         }
         const orderSeed = Number.parseInt(digest({ seed: options.seed, episode: bundle.id, criterion: criterion.id }).slice(7, 15), 16);
         const order = shuffle(Object.keys(criterion.anchors), random(orderSeed));
         const prompt = renderJudgePrompt(study, bundle, criterion, order);
         const execution = `${opaque('judge', { bundle: bundle.id, criterion: criterion.id, evaluator: config.id })}-attempt-${attempts.length + 1}`;
         const attemptDir = path.join(runDir, execution); await mkdir(attemptDir, { recursive: true });
-        const vote: Vote = { episode_id: bundle.id, bundle_digest: bundle.digest, criterion_id: criterion.id, criterion_version: criterion.version,
+        const vote: Vote = { episode_id: bundle.id, bundle_digest: bundle.digest, evidence_packet_digest: digest(blindedPacket(bundle)), criterion_id: criterion.id, criterion_version: criterion.version,
           evaluator_id: config.id, config_digest: study.evaluators.find(e => e.id === config.id)!.config_digest,
           execution_id: execution, retry_of: attempts.at(-1)?.execution_id ?? null, status: 'missing', label: null, evidence: [],
           rationale: 'Dispatch interrupted before receipt', critical_flags: ['in-flight'], secondary_flags: [], raw_response: '', raw_digest: digest(''),
@@ -165,7 +170,7 @@ export async function collectJudges(options: CollectOptions) {
           settings: config.transport === 'openrouter' ? httpPayload(config, prompt) : { declaration: config },
           observed_model: 'unknown', observed_vendor: 'unknown', observed_family: 'unknown', revision: 'unknown' };
         vote.settings_digest = digest(vote.settings);
-        study.votes.push(vote); await checkpoint(runDir, study);
+        study.votes.push(vote); await checkpoint(runDir, study, bundles);
         const started = performance.now();
         let observation: Observation;
         try { observation = await invokeJudge(config, prompt, attemptDir, options); }
@@ -177,13 +182,13 @@ export async function collectJudges(options: CollectOptions) {
         vote.latency_ms = performance.now() - started;
         await parseJudgment(observation, vote, study, options.records, attemptDir);
         await writeFile(path.join(attemptDir, 'vote.json'), JSON.stringify(vote, null, 2) + '\n');
-        await checkpoint(runDir, study); attempts.push(vote);
+        await checkpoint(runDir, study, bundles); attempts.push(vote);
         if (vote.critical_flags.includes('resolver-blocked')) {
-          study.collection.stop_reason = 'resolver-blocked'; await checkpoint(runDir, study); return { plan, study };
+          study.collection.stop_reason = 'resolver-blocked'; await checkpoint(runDir, study, bundles); return { plan, study };
         }
         if (vote.status === 'completed') break;
       }
     }
-    await checkpoint(runDir, study); return { plan, study };
+    await checkpoint(runDir, study, bundles); return { plan, study };
   } finally { await releaseProject(); await lock.close(); await unlink(lockPath); }
 }

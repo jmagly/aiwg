@@ -46,7 +46,7 @@ describe('governed testing-quality foundational output contracts', () => {
     const legacy = read('test/fixtures/testing-quality/contracts/test-review.valid.json');
     const evaluation = {
       evaluatorModel: 'synthetic-model-snapshot', evaluatorVendor: 'synthetic-vendor', evaluatorFamily: 'synthetic-family',
-      acceptanceCriteriaRef: 'protocol/v1#oracle', reReviewOf: 'review/previous-source-hash',
+      evidencePacketDigest: `sha256:${'a'.repeat(64)}`, acceptanceCriteriaRef: 'protocol/v1#oracle', reReviewOf: 'review/previous-source-hash',
       disagreements: [{ claimRef: 'claim/1', generatorPosition: 'accept', evaluatorPosition: 'reject', resolutionRef: 'check/negative-control' }],
     };
     const review = artifact(legacy.kind, { ...legacy.spec, evaluation });
@@ -60,7 +60,7 @@ describe('governed testing-quality foundational output contracts', () => {
     const human = { ...legacy, spec: { ...legacy.spec, evaluation: { acceptanceCriteriaRef: 'criteria/v1', disagreements: [] } } };
     await expect(validateContract(human, 'test-review.v1')).resolves.toEqual(human);
     for (const invalid of [null, [], { evaluatorModel: 1 }, { evaluatorVendor: '' }, { evaluatorFamily: ' ' },
-      { acceptanceCriteriaRef: false }, { reReviewOf: 1 }, { unknown: true }, { disagreements: {} },
+      { evidencePacketDigest: 'bad' }, { evidencePacketDigest: 7 }, { acceptanceCriteriaRef: false }, { reReviewOf: 1 }, { unknown: true }, { disagreements: {} },
       { disagreements: [{ claimRef: 'c', generatorPosition: 'yes' }] },
       { disagreements: [{ claimRef: 'c', generatorPosition: 'yes', evaluatorPosition: 'no', resolutionRef: '' }] },
     ]) {

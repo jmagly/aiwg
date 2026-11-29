@@ -236,7 +236,7 @@
         {
           "kind": "mirror",
           "path": "agentic/code/plugins/testing-quality/schemas/test-review.v1.schema.json",
-          "digest": "sha256:2439f24fcd137b4877bb241588b845302c9e759d560f77f9cf71c50450a286dc",
+          "digest": "sha256:e79e954d3e4f1b7aa40839af7f255e809028a5eba9e785c2abc76b46ee6994cf",
           "generated": true
         }
       ]

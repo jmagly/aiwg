@@ -33,6 +33,31 @@ async function setup(overrides: any = {}) {
   return { collectJudges, options };
 }
 describe('T-OG-10 judge vote collection (partial)', () => {
+  it('archives the same complete packet digest for every judge, independent of evaluator identity', async () => {
+    const { collectJudges, options } = await setup({ maxCalls: 2, evaluators: [
+      { id: 'one', transport: 'cli', group: 'workers', role: 'efficiency' },
+      { id: 'two', transport: 'cli', group: 'workers', role: 'efficiency' },
+    ] });
+    const result = await collectJudges(options);
+    const bundle = makeBundles(records, study).find(b => b.id === result.study.votes[0].episode_id)!;
+    const expected = digest({ episode_id: bundle.id, bundle_digest: bundle.digest, evidence: bundle.evidence });
+    for (const vote of result.study.votes) {
+      expect(vote.evidence_packet_digest).toBe(expected);
+      const archived = JSON.parse(await readFile(path.join(options.runDir, vote.execution_id, 'vote.json'), 'utf8'));
+      expect(archived.evidence_packet_digest).toBe(expected);
+      expect(digest(JSON.parse(vote.prompt!.split('\n').at(-1)!).packet)).toBe(expected);
+    }
+    expect(calibrate(result.study, records).evidence_packets[0]).toMatchObject({ eligible: true, flags: [] });
+    expect((await collectJudges(options)).study.votes).toHaveLength(2);
+    result.study.votes[1].evidence_packet_digest = digest({ output: 'partial packet' });
+    await writeFile(path.join(options.runDir, 'study.json'), JSON.stringify(result.study));
+    const mismatched = await collectJudges(options);
+    for (const vote of mismatched.study.votes) expect(vote.critical_flags).toContain('evidence-packet-mismatch');
+    expect(calibrate(mismatched.study, records).evidence_packets[0].eligible).toBe(false);
+    const saved = JSON.parse(await readFile(path.join(options.runDir, 'study.json'), 'utf8'));
+    expect(saved.votes[0].critical_flags).toContain('evidence-packet-mismatch');
+  });
+
   it('lists exactly the present non-null evidence span IDs in stable order and explains abstention citations', () => {
     const bundle = makeBundles(records, study)[0];
     const criterion = study.criteria[1];

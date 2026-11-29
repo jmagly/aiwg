@@ -12,6 +12,14 @@ answers and confidence calibrated against ground truth, over plain debate.
 Preserve initial answers, revisions, dissent and the final acceptance basis.
 Do not claim reduced human-review time from the papers below.
 
+Every reviewer, judge and voter must receive the same full evidence packet:
+acceptance criteria, relevant source and output, check results, and available
+supporting evidence. Minimize unrelated context, never evidence needed to judge
+the same claim. Partial-information agreement is not consensus. Record a packet
+digest per recipient; flag missing or different packets and exclude the entire
+affected panel from agreement statistics. Matching digests establish equality,
+not that a packet is complete or that the judgments are correct.
+
 ## Existing review owners
 
 The #3316 inventory searched `src/`, `schemas/`, `agentic/code/` and `docs/`, then
@@ -51,6 +59,13 @@ an edited proposal.
 Use `DecisionReviewService.decide(scope, id, decision, rationale, evaluation)`;
 metadata is stored with that evaluator's decision and event. Test review builders
 pass it in `spec.evaluation`; qualification approvals use top-level `evaluation`.
+Populate `evidencePacketDigest` with `sha256:<64 lowercase hex digits>` for the
+complete packet actually delivered, using a frozen byte representation or
+`reviewDigest(packet)` for the review API's canonical JSON representation. Use the
+same representation for every recipient. `reviewEvidencePacketAgreement(review)`
+compares decisions for the current proposal only; its `eligible` and `flags`
+must gate downstream agreement statistics. Missing historical digests remain
+valid records but are ineligible. Approval authority and quorum are unchanged.
 This metadata does not authenticate model identity, satisfy human quorum, or
 execute checks by itself. Store only approved projections/references, never raw
 private reasoning or credentials.
@@ -68,6 +83,9 @@ paid calls are not part of this procedure's implementation.
    hashes, tools/retrieval context, decoding settings and acceptance threshold.
    Pin the generator configuration separately. Any material change requires a new
    report; do not pool configurations.
+   Freeze the full evidence packet and record its delivered digest per judge.
+   Flag missing/different packets before calculating agreement; retain raw votes
+   and costs while excluding every affected episode/criterion panel.
 2. Pin a held-out set and ground-truth version/digest with an executable oracle or
    independent human adjudication. Separate development/tuning data from this
    set. Define task slices, correctness rules, abstention handling, minimum sample
@@ -188,6 +206,7 @@ evaluator_configuration:
   prompt_hash:
   rubric_hash:
   tools_and_context_hash:
+  evidence_packet_digest:
   decoding_settings:
   acceptance_threshold:
 generator_configuration_ref:
@@ -248,3 +267,19 @@ advocates. They do not establish independent model errors or reduced human-revie
 time. REF-2921 uses a selected cohort and sequential phases; its reported review
 times do not demonstrate a saving. These results do not certify a new evaluator
 configuration or replace accountable acceptance.
+
+REF-3292, HiddenBench, *Systematic Failures in Collective Reasoning under
+Distributed Information in Multi-Agent LLMs* (corpus grade A, HIGH;
+`section9/research-papers/documentation/references/REF-3292-hiddenbench-collective-reasoning.md`),
+reports 30.1% final group accuracy with distributed information versus 80.7%
+initial accuracy for an agent with full information, across 650 sessions over
+65 tasks per condition; the issue reports that the headline reproduces from the
+pinned votes. The design caveat quoted in #4559 is:
+
+> Pooling partially informed agents can be much worse than one fully informed agent, and their agreement isn't evidence of correctness.
+
+This is a design constraint for review and decision aggregation, not a measured
+AIWG performance effect or a ban on multi-agent review. Full-information review
+remains useful; complete matching packets do not establish independent errors,
+correctness, or calibrated reliability. No information-sharing protocol or
+model/quorum change is implied.

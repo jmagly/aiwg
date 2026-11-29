@@ -260,7 +260,7 @@ describe('decision qualification executable runner', () => {
     const cases = syntheticCases();
     const executors = Object.fromEntries(cases.map(({ id }) => [id, () => ({ outcome: 'pass' as const })]));
     const gateArtifacts = await writeGateArtifacts(await artifactRoot(), manifest(cases));
-    const evaluation = { evaluatorModel: 'synthetic-snapshot', evaluatorVendor: 'fixture-vendor', evaluatorFamily: 'fixture-family',
+    const evaluation = { evidencePacketDigest: `sha256:${'a'.repeat(64)}`, evaluatorModel: 'synthetic-snapshot', evaluatorVendor: 'fixture-vendor', evaluatorFamily: 'fixture-family',
       acceptanceCriteriaRef: 'criteria/v1', disagreements: [], reReviewOf: 'review/earlier-outcomes' };
     await writeFile(gateArtifacts['review-decision-recorded']!, JSON.stringify(syntheticReview(manifest(cases), { evaluation })));
 

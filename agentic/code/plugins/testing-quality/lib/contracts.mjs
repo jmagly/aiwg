@@ -14,6 +14,7 @@ const validators = new Map();
  * @property {string} [evaluatorModel] Observed model snapshot, not the requested alias.
  * @property {string} [evaluatorVendor] Observed inference vendor.
  * @property {string} [evaluatorFamily] Observed family; unknown stays unknown.
+ * @property {string} [evidencePacketDigest] `sha256:<hex>` digest of the complete evidence packet delivered to this reviewer.
  * @property {string} [acceptanceCriteriaRef] Reference to the criteria applied.
  * @property {Array<{claimRef: string, generatorPosition: string, evaluatorPosition: string, resolutionRef?: string}>} [disagreements]
  * @property {string} [reReviewOf] Previous review reference after material fixes.

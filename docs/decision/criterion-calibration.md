@@ -138,6 +138,25 @@ members in the denominator and returns CANNOT_ASSESS on ties. Raw panel-member
 votes and membership/rule must be archived in a declared ensemble configuration;
 there is no automatic cross-vendor panel or independence assumption.
 
+## Evidence packet eligibility
+
+Every judge receives the same complete blinded evidence packet. The collector
+records `evidence_packet_digest = digest(blindedPacket(bundle))` per attempt,
+separately from `bundle_digest` (the evidence body) and `prompt_digest` (the whole
+prompt, including criterion and option order). These use the existing eval
+canonical JSON digest, so unrelated prompt ordering does not split a panel.
+
+The calibration report's `evidence_packets` records eligibility, flags, expected
+packet digest and execution IDs per episode/criterion. Missing historical
+receipts, different packets (even identical partial packets), or a prompt whose
+packet disagrees with its receipt exclude the entire panel from model agreement,
+paired comparisons, error intervals and Brier estimates. Raw votes gain explicit
+packet flags; costs and raw labels remain visible. Coverage and individual scores
+still describe supplied labels, not consensus; human agreement retains its
+existing frozen-bundle protocol. Retries stay archived and cannot hide a bad
+packet. Matching digests check equality, not completeness or correctness.
+See `$AIWG_ROOT/docs/decision/evaluator-calibration.md` for REF-3292 and its limits.
+
 ## Measurement recommendation
 
 For the narrow claim “judge substitutes for a typical annotator within tolerance,”

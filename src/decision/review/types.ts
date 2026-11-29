@@ -30,6 +30,8 @@ export interface ReviewEvaluation {
   evaluatorModel?: string;
   evaluatorVendor?: string;
   evaluatorFamily?: string;
+  /** SHA-256 of the complete evidence packet delivered to this reviewer. */
+  evidencePacketDigest?: string;
   acceptanceCriteriaRef?: string;
   disagreements?: Array<{
     claimRef: string;

@@ -1,7 +1,7 @@
 // Summarize offline per-criterion calibration without granting empirical acceptance.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { MEASUREMENT_RECOMMENDATION, reliabilityRefusal } from './calibration-authority.js';
+import { MEASUREMENT_RECOMMENDATION, reliabilityRefusal, evidencePacketPanels } from './calibration-authority.js';
 import { validateStudy, humanPair } from './calibration-validate.js';
 import { criterionMetrics, clusteredInterval, scoreCriteria } from './calibration-metrics.js';
 import { substitutionReport } from './calibration-substitution.js';
@@ -13,6 +13,8 @@ const divide = (a: number, b: number): number | null => b ? a / b : null;
 
 export function calibrate(study: CalibrationStudy, records: FixedOutput[]) {
   const bundles = validateStudy(study, records);
+  const evidence_packets = evidencePacketPanels(bundles, study.votes);
+  const excluded = new Map(evidence_packets.filter(panel => !panel.eligible).map(panel => [`${panel.episode_id}:${panel.criterion_id}`, panel.flags]));
   const held = bundles.filter(b => b.split === 'held-out');
   // Design-example episode IDs stay out of every held-out denominator, comparison and score.
   const designExamples = new Set(study.evaluators.flatMap(evaluator => evaluator.examples));
@@ -41,7 +43,7 @@ export function calibrate(study: CalibrationStudy, records: FixedOutput[]) {
         if (target?.label === 'NOT_APPLICABLE' || (!target && predicted === 'NOT_APPLICABLE')) counts.applicable--;
         if (Object.hasOwn(c.anchors, predicted)) counts.retained++;
         if (Object.hasOwn(c.anchors, predicted) && target?.label !== 'NOT_APPLICABLE') counts.assessed_applicable++;
-        if (!target) continue;
+        if (!target || excluded.has(`${b.id}:${c.id}`)) continue;
         abstention.labeled++;
         if (predicted === 'NOT_APPLICABLE' && target.label !== predicted) abstention.incorrect_na++;
         if (predicted === 'CANNOT_ASSESS' && Object.hasOwn(c.anchors, target.label)) abstention.unsupported_abstention++;
@@ -78,6 +80,7 @@ export function calibrate(study: CalibrationStudy, records: FixedOutput[]) {
     for (const bundle of estimate) {
       const key = `${bundle.id}:${c.id}`, truth = targets.get(key)?.label;
       const av = selected.get(`${a.id}:${key}`), bv = selected.get(`${b.id}:${key}`);
+      if (excluded.has(key)) continue;
       if (!truth || !Object.hasOwn(c.anchors, truth) || av?.status !== 'completed' || bv?.status !== 'completed'
         || !Object.hasOwn(c.anchors, av.label!) || !Object.hasOwn(c.anchors, bv.label!)) continue;
       const ae = Number(av.label !== truth), be = Number(bv.label !== truth);
@@ -92,7 +95,9 @@ export function calibrate(study: CalibrationStudy, records: FixedOutput[]) {
     provenance: study.provenance, outputs_digest: study.outputs_digest, prompt_digest: study.prompt_digest,
     criteria: study.criteria, prompt: study.prompt,
     split: { dev: bundles.length - held.length, 'held-out': held.length }, bundles,
-    raw_votes: study.votes, raw_humans: study.humans, adjudications: study.adjudications,
+    raw_votes: study.votes.map(vote => ({ ...vote, critical_flags: [...new Set([...vote.critical_flags,
+      ...(excluded.get(`${vote.episode_id}:${vote.criterion_id}`) ?? [])])] })),
+    evidence_packets, raw_humans: study.humans, adjudications: study.adjudications,
     human_disagreements: new Set(study.humans.filter(h => new Set(humanPair(study.humans, h).map(x => x.label)).size > 1).map(h => `${h.episode_id}:${h.criterion_id}`)).size,
     human_agreement, candidates, comparisons,
     ...(study.substitution ? { substitution: substitutionReport(study, estimate, selected) } : {}),

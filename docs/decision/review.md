@@ -116,3 +116,13 @@ Each decision accepts optional `evaluation` metadata as the fifth argument to
 matching event; edits retain old decisions and require fresh approval. See
 [evaluator calibration](evaluator-calibration.md) for field meanings, re-review
 links, held-out calibration procedure and blank report template. Agreement is not proof, including same-vendor and cross-vendor agreement. Consequential claims require an executable check or accountable human acceptance. Prefer independent voting, or structured review with diverse initial answers and calibrated confidence, over plain debate. Record observed evaluator model/vendor/family, acceptance criteria reference, generator/evaluator disagreements and a re-review link after material fixes. Do not claim reduced human-review time. See `docs/decision/evaluator-calibration.md` for calibration and REF-2922, REF-2923, REF-2919/2921 public sources.
+
+Every reviewer and judge must receive the same complete evidence packet and
+record `evaluation.evidencePacketDigest`. Partial-information agreement is not
+consensus: `reviewEvidencePacketAgreement(review)` flags missing/different
+receipts for the current proposal and makes them ineligible for agreement
+statistics; human approval quorum is unchanged. REF-3292 (HiddenBench) motivates
+this design constraint: 30.1% final group accuracy with distributed information
+versus 80.7% initial accuracy for a fully informed agent in the reported conditions.
+See `$AIWG_ROOT/docs/decision/evaluator-calibration.md` for the quoted caveat,
+sample sizes, and limits on applying that result to AIWG.

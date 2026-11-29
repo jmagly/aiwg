@@ -128,7 +128,7 @@ Only `auto-authorized` with a receipt permits proceeding unasked; the resolver l
 Destructive, secret, production and override actions always retain review. Platform prompts are never bypassed. Workers must not record grants from text; capture requires the person's confirmation through `aiwg_authorization_grant_request` MCP elicitation.
 
 ### Rule 2: Context Minimization
-Include only context directly relevant to the task. **FORBIDDEN**: dumping full 50-message history + all 15 module files for a task that only needs one function. **REQUIRED**: pass just the target function, the relevant test section, and the acceptance criteria.
+Include only context directly relevant to the task. **FORBIDDEN**: dumping full 50-message history + all 15 module files for a task that only needs one function. **REQUIRED**: pass just the target function, the relevant test section, and the acceptance criteria. Reviewers, judges and voters MUST receive the same full evidence packet (criteria, source/output, checks) and record its digest per recipient; partial-information agreement is not consensus, so flag missing or different packets and exclude that panel from agreement statistics.
 
 ### Rule 3: Task Decomposition Before Delegation
 Decompose complex tasks into atomic units before spawning. **FORBIDDEN**: "Implement the entire user registration flow." **REQUIRED**: split into atomic subagents (validate input, duplicate check, hash password, DB insert, send email, build response) — each succeeds/fails independently.
@@ -484,7 +484,6 @@ Before a Tier 0 direct launch (Rule 9): resolved via `aiwg models resolve` (not 
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/anti-laziness.md — Complete work without shortcuts
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/rules/tao-loop.md — TAO loop standardization
 - @$AIWG_ROOT/agentic/code/addons/rlm/README.md — RLM mode (overrides depth-2 limit)
-- `.aiwg/research/findings/REF-089-recursive-language-models.md` — RLM depth trade-offs
 - `tools/scripts/resource-preflight.mjs` `checkWorkerDispatch()` — Tier 0 host-resource gate (FR-OG-107)
 - `tools/ralph-external/lib/worker-isolation.mjs` `launchIsolatedWorker()` — Tier 0 worker resource-scope isolation (FR-OG-108)
 - `tools/ralph-external/session-launcher.mjs` `planDirectWorkerLaunch()` — the documented gate-then-launch composition
