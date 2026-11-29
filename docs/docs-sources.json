@@ -248,6 +248,7 @@
       "agent-examples.md",
       "agent-examples/aiwg-steward-examples.md",
       "agent-examples/aiwg-steward-routing-reference.md",
+      "mast-failure-modes.md",
       "overview.md",
       "rules-reference.md",
       "security/supply-chain/external-npm/_commands.md",

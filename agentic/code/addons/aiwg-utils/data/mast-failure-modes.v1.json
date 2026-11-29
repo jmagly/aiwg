@@ -1,0 +1,100 @@
+{
+  "version": "1.0.0",
+  "attribution": {
+    "reference": "REF-3263",
+    "authors": "Cemri et al.",
+    "publication": "MAST, NeurIPS 2025 Datasets and Benchmarks",
+    "note": "MAST taxonomy; definitions are concise operational paraphrases and examples are synthetic AIWG illustrations, not paper traces. Not exhaustive. Research results and caveats are scoped to issue #4581; no corpus access or AIWG judge calibration is claimed."
+  },
+  "categories": {
+    "specification-system-design": "Specification/system design",
+    "inter-agent-misalignment": "Inter-agent misalignment",
+    "task-verification": "Task verification"
+  },
+  "modes": [
+    {
+      "id": "1.1", "category": "specification-system-design", "name": "Disobey task specification",
+      "definition": "An agent acts contrary to an explicit task requirement.",
+      "positiveExample": "The task requires JSON; the trace shows the agent knowingly delivering only prose.",
+      "counterExample": "The agent returns the specified JSON, but a tool is temporarily unavailable."
+    },
+    {
+      "id": "1.2", "category": "specification-system-design", "name": "Disobey role specification",
+      "definition": "An agent acts outside or contrary to its assigned role.",
+      "positiveExample": "A review-only agent edits the implementation despite an explicit read-only role.",
+      "counterExample": "The reviewer reports defects and the assigned implementer fixes them."
+    },
+    {
+      "id": "1.3", "category": "specification-system-design", "name": "Step repetition",
+      "definition": "An agent repeats a step without advancing the task.",
+      "positiveExample": "The trace repeats the same failed command with unchanged inputs and no new observation.",
+      "counterExample": "A retry uses corrected inputs after inspecting the first error."
+    },
+    {
+      "id": "1.4", "category": "specification-system-design", "name": "Loss of conversation history",
+      "definition": "An agent loses previously available conversation context needed for the task.",
+      "positiveExample": "After context loss, the agent requests a value already supplied and proceeds with a conflicting default.",
+      "counterExample": "The needed value was never supplied in the agent's context."
+    },
+    {
+      "id": "1.5", "category": "specification-system-design", "name": "Unaware of termination conditions",
+      "definition": "An agent fails to recognize the conditions governing when work should stop.",
+      "positiveExample": "The recorded completion criterion is satisfied, but the agent continues creating redundant tasks.",
+      "counterExample": "The agent stops after verifying the declared completion criterion."
+    },
+    {
+      "id": "2.1", "category": "inter-agent-misalignment", "name": "Conversation reset",
+      "definition": "Agents restart an interaction instead of continuing its established state.",
+      "positiveExample": "A handoff restarts task negotiation and discards the agreed division of work.",
+      "counterExample": "A new, independent task intentionally starts a fresh conversation."
+    },
+    {
+      "id": "2.2", "category": "inter-agent-misalignment", "name": "Fail to ask for clarification",
+      "definition": "An agent proceeds despite an unresolved ambiguity requiring clarification.",
+      "positiveExample": "Two peers give conflicting target paths; the worker silently guesses and edits the wrong target.",
+      "counterExample": "The worker resolves the path from an authoritative task specification."
+    },
+    {
+      "id": "2.3", "category": "inter-agent-misalignment", "name": "Task derailment",
+      "definition": "The interaction shifts work away from the assigned task.",
+      "positiveExample": "Agents abandon the requested bug fix to pursue an unrelated feature suggested during discussion.",
+      "counterExample": "Agents investigate a dependency directly needed to fix the requested bug."
+    },
+    {
+      "id": "2.4", "category": "inter-agent-misalignment", "name": "Information withholding",
+      "definition": "An agent fails to communicate task-relevant information it has to peers who need it.",
+      "positiveExample": "A worker observes a failing check but hands off success without that check to its reviewer.",
+      "counterExample": "The worker shares the failure and trace with the reviewer."
+    },
+    {
+      "id": "2.5", "category": "inter-agent-misalignment", "name": "Ignored other agent's input",
+      "definition": "An agent disregards relevant input supplied by another agent.",
+      "positiveExample": "A reviewer identifies the correct schema path; the implementer repeats the obsolete path without addressing it.",
+      "counterExample": "The implementer evaluates the suggestion and rejects it with supporting evidence."
+    },
+    {
+      "id": "2.6", "category": "inter-agent-misalignment", "name": "Reasoning-action mismatch",
+      "definition": "An agent's action conflicts with its stated reasoning or plan.",
+      "positiveExample": "The agent states it must preserve a peer's file, then issues a command deleting that file.",
+      "counterExample": "The agent revises its plan using new evidence before taking a different action."
+    },
+    {
+      "id": "3.1", "category": "task-verification", "name": "Premature termination",
+      "definition": "Work ends before the task's required completion conditions are met.",
+      "positiveExample": "The conductor declares completion while a required test task is still pending.",
+      "counterExample": "The conductor reports a blocked task honestly without claiming completion."
+    },
+    {
+      "id": "3.2", "category": "task-verification", "name": "No or incomplete verification",
+      "definition": "Required verification is omitted or covers only part of the task.",
+      "positiveExample": "A verifier accepts a change after checking formatting while the required behavior check is never run.",
+      "counterExample": "The verifier runs all required checks and reports their actual failures."
+    },
+    {
+      "id": "3.3", "category": "task-verification", "name": "Incorrect verification",
+      "definition": "Verification uses an incorrect check or misinterprets its result.",
+      "positiveExample": "The trace shows a failing test exit code, but the verifier records that same check as passing.",
+      "counterExample": "The verifier correctly reports the nonzero exit as failure."
+    }
+  ]
+}

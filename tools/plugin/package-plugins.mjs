@@ -255,6 +255,9 @@ Use the [shared structural editing rules](patterns/common-ai-tells.md) and [revi
     },
     extraCopy: [
       { from: 'agentic/code/addons/aiwg-utils/rules/skill-discovery.md', to: 'rules/skill-discovery.md' },
+      { from: 'agentic/code/addons/aiwg-utils/schemas/mast-failure-modes.v1.schema.json', to: 'schemas/mast-failure-modes.v1.schema.json' },
+      { from: 'agentic/code/addons/aiwg-utils/data/mast-failure-modes.v1.json', to: 'data/mast-failure-modes.v1.json' },
+      { from: 'agentic/code/addons/aiwg-utils/docs/mast-failure-modes.md', to: 'docs/mast-failure-modes.md' },
       { from: 'agentic/code/addons/aiwg-utils/rules/skill-discovery-guidance.md', to: 'rules/skill-discovery-guidance.md' },
       { from: 'agentic/code/addons/aiwg-utils/rules/cli-secondary.md', to: 'rules/cli-secondary.md' },
       ...['artifact-output-policy', 'artifact-output-policy-guidance'].map(name =>

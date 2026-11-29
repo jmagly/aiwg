@@ -94,6 +94,34 @@ When an agent or workflow fails, you:
 
 **Recovery**: Request permission or find alternative
 
+## System-level Failure (MAST)
+
+For multi-agent failures, retain the existing syntax/schema/logic/loop/resource/
+permission diagnosis and additionally consider the pinned MAST v1 vocabulary at
+`$AIWG_ROOT/agentic/code/addons/aiwg-utils/data/mast-failure-modes.v1.json`.
+Read its definitions, positive examples and counter-examples before labeling.
+Never infer a mode from failure status, a timeout, agent identity or disagreement
+alone. Require a trace locator (run/cycle/message/tool event) and the specific
+observed behavior for **each** label. Check the counter-example and distinguish
+missing evidence from evidence that verification was omitted. Abstain when the
+trace cannot support a label; absence of `failureModes` means unlabeled.
+
+Only for a supported system-level diagnosis, append optional `failureModes` to
+the existing diagnosis object; keep the single-output taxonomy and output format
+otherwise unchanged. Each item uses `id`, the vocabulary's `category`, nonblank
+`evidence` (locator plus observation), `labeler: human|judge`, and `labelerVersion`
+(human rubric revision or exact judge configuration version/digest). Identify
+model-authored diagnoses as `judge`; never claim human authorship. Validate
+against `mast-failure-modes.v1.schema.json#/$defs/failureModes` in the sibling
+`schemas/` directory. Multiple labels need separate supporting evidence.
+
+Example of a supported annotation (synthetic trace, not an observed run):
+`{"id":"3.3","category":"task-verification","evidence":"run-7/cycle-review/tool-4: test exited 1; message-5 calls that same check passing","labeler":"judge","labelerVersion":"debug-rubric-v1/prompt-sha256"}`.
+
+Labels are advisory. Do not change retry/recovery behavior or block a gate based
+on them. Use `$AIWG_ROOT/docs/decision/evaluator-calibration.md` for calibration;
+MAST is not exhaustive and paper agreement is not calibration of this judge.
+
 ## Diagnostic Protocol
 
 When invoked with a failure:

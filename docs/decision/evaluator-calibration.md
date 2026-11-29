@@ -191,6 +191,20 @@ These reported study settings do not validate any AIWG judge, guarantee adequate
 power for small panels, establish independent errors, or justify reduced human
 review. Synthetic fixtures verify computation only.
 
+## MAST failure-mode judges (#4581)
+
+Use the same frozen-study and #4557 substitution paths for the optional MAST
+labels on mission failures and worker retry evidence. Freeze vocabulary v1,
+annotation unit, trace packet and judge configuration, including prompt and
+few-shot-example digests. Use held-out operator-sourced human labels and
+predeclare one binary criterion per mode for multi-label traces; preserve
+abstentions. Report per-mode Cohen's κ separately from the substitution tool's
+exact-agreement test. See `$AIWG_ROOT/docs/addons/aiwg-utils/mast-failure-modes.md`
+for the recording contract, procedure and research limits. REF-3263 reports
+κ = 0.77 / F1 0.80 for a few-shot o1 judge but κ = 0.58 without those examples;
+neither calibrates an AIWG judge. Labels remain advisory until calibrated and
+do not gate execution or change recovery behavior in this feature.
+
 ## Blank report template
 
 Copy this block once per configuration. Leave measurements blank until observed;

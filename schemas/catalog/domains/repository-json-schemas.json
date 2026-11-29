@@ -80,6 +80,34 @@
       "consumers": []
     },
     {
+      "logicalName": "agentic.code.addons.aiwg.utils.schemas.mast.failure.modes.v1",
+      "id": "https://aiwg.io/schemas/aiwg-utils/mast-failure-modes.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "stable",
+      "owner": {
+        "id": "bundle-aiwg-utils"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "agentic/code/addons/aiwg-utils/schemas/mast-failure-modes.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [],
+      "projections": [
+        {
+          "kind": "mirror",
+          "path": "agentic/code/plugins/utils/schemas/mast-failure-modes.v1.schema.json",
+          "digest": "sha256:3af5ef993a43fdd54f5be2408039df482b0942ec33f8a5b79779a27345566473",
+          "generated": true
+        }
+      ]
+    },
+    {
       "logicalName": "schemas.artifacts.aiwg.fortemi.full.v1.consumer.receipt.v1",
       "id": "https://aiwg.io/schemas/artifacts/aiwg-fortemi-full-v1-consumer-receipt.v1.schema.json",
       "version": "1.0.0",

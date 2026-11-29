@@ -2,9 +2,11 @@
 import { validateWorkerPayload } from '../mission-protocol/codecs.js';
 import type { WorkerEffectiveHealth } from '../mission-protocol/types.js';
 import type { CycleResult, MissionLedger, MissionPlan, WorkerCycle } from './mission-conductor.js';
+import { copyFailureModes, type FailureModeLabel } from './failure-modes.js';
 
 /** Host evidence from prepareWorkerRetry; worker claims never authorize a retry. */
 export interface MissionRetryEvidence {
+  failureModes?: FailureModeLabel[];
   cycleId: string;
   previousAttemptId: string;
   taskBindingDigest: string;
@@ -87,6 +89,8 @@ export class MissionDependencies {
     if (!evidence || evidence.cycleId !== cycle.id || evidence.termination !== 'confirmed'
       || typeof evidence.previousAttemptId !== 'string' || !evidence.previousAttemptId || !/^sha256:[a-f0-9]{64}$/.test(evidence.taskBindingDigest)
       || !validateWorkerPayload('workerEffectiveHealth', evidence.health).valid) return false;
+    const labels = copyFailureModes(evidence.failureModes === undefined ? failed.failureModes : evidence.failureModes);
+    if (labels !== undefined) evidence = { ...evidence, failureModes: labels };
     recovery.retried.push(cycle.id);
     recovery.attempts.push(structuredClone(evidence));
     this.retryEvidence.set(cycle.id, structuredClone(evidence));

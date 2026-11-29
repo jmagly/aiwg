@@ -1,0 +1,9 @@
+{
+  "T-OG-04": {
+    "testFiles": [
+      "test/unit/serve/failure-modes.test.ts",
+      "test/unit/serve/failure-modes-package.test.ts",
+      "test/unit/ralph-external/worker-failure-modes.test.mjs"
+    ]
+  }
+}

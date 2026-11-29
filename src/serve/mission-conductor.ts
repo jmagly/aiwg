@@ -33,6 +33,7 @@ import { assertMissionWorkerHandoff } from '../mission-protocol/codecs.js';
 import { lookupEffect, reconcileEffect, recordIntent, type EffectLedger, type EffectReceipt } from '../effects/ledger.js';
 import { createVerifierRegistry } from '../effects/verifiers/registry.js';
 import { fileDigestVerifier } from '../effects/verifiers/file.js';
+import { annotateMissionFailure, copyFailureModes, type FailureModeLabel } from './failure-modes.js';
 import type { WorkerResult, WorkerDirectResult } from '../mission-protocol/types.js';
 export { summarizeMissionLedger } from './mission-summary.js';
 
@@ -71,6 +72,8 @@ export interface MissionPlan {
 
 /** Outcome of dispatching one worker cycle. */
 export interface CycleResult {
+  /** Advisory MAST v1 labels, supplied with trace evidence; absence means unlabeled. */
+  failureModes?: FailureModeLabel[];
   cycleId: string;
   runtime: string;
   primitive: string;
@@ -132,6 +135,8 @@ export type RunWorker = (
 export type ScoreOutput = (result: CycleResult) => number;
 
 export interface ConductorOptions {
+  /** Optional host diagnosis of a recorded failure; never changes retry or recovery policy. */
+  labelFailure?: (failure: Readonly<CycleResult>) => FailureModeLabel[] | undefined;
   /** Host checks predecessor evidence and resolves remaining launcher health/attempt budgets. */
   authorizeRetry?: AuthorizeMissionRetry;
   cwd?: string;
@@ -179,7 +184,10 @@ export class MissionConductor {
     for (const cycle of plan.cycles) assertMissionWorkerHandoff(cycle, 'mission-conductor');
     if (resumeFrom) {
       assertMissionWorkerHandoff(resumeFrom, 'mission-conductor');
-      for (const cycle of resumeFrom.cycles) assertMissionWorkerHandoff(cycle, 'mission-conductor');
+      for (const cycle of resumeFrom.cycles) {
+        assertMissionWorkerHandoff(cycle, 'mission-conductor');
+        copyFailureModes(cycle.failureModes);
+      }
     }
     if (plan.cycles.some((cycle) => cycle.graph) && !plan.graph) {
       throw new Error('Graph-projected worker cycles require MissionPlan.graph identity.');
@@ -242,6 +250,7 @@ export class MissionConductor {
           ...(graph ? { graph } : {}),
         };
         ledger.cycles.push(result);
+        annotateMissionFailure(result, this.opts.labelFailure);
         ledger.checkpoint.failed.push(cycle.id);
         ledger.activityLog.push(`cycle ${cycle.id} UNROUTABLE — ${result.reason}`);
         continue;
@@ -263,6 +272,7 @@ export class MissionConductor {
           ...(graph ? { graph } : {}),
         };
         ledger.cycles.push(result);
+        annotateMissionFailure(result, this.opts.labelFailure);
         ledger.checkpoint.failed.push(cycle.id);
         ledger.activityLog.push(`cycle ${cycle.id} UNASSIGNED — ${result.reason}`);
         continue;
@@ -348,6 +358,7 @@ export class MissionConductor {
           ...(graph ? { graph } : {}),
         };
         ledger.cycles.push(result);
+        annotateMissionFailure(result, this.opts.labelFailure);
         ledger.checkpoint.failed.push(cycle.id);
         ledger.activityLog.push(`cycle ${cycle.id} FAILED on ${cycle.runtime} — ${result.reason}`);
         continue;
