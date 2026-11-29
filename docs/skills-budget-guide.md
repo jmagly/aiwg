@@ -13,7 +13,7 @@ For runtime costs after a Claude Code skill or subagent is invoked, see
    every session. Claude Code: `skillListingBudgetFraction` of the context
    window (AIWG default assumption `0.01 × 200,000`; `aiwg doctor` compares
    `ceil(chars / 4)` listing tokens against
-   `floor(fraction × window / 4)` — see `tools/cli/doctor.mjs`
+   `floor(fraction × window)` — see `tools/cli/doctor.mjs`
    `resolveClaudeListingBudget`). Codex: upstream 2% skills-metadata ceiling
    (source: `docs/agents/providers/codex.md`, citing
    `codex-rs/core-skills/src/render.rs:18`), plus AIWG's enforced
@@ -178,13 +178,13 @@ aiwg use --profile research
 aiwg use --profile marketing
 ```
 
-To install everything:
+To deploy the kernel surface (the default):
 
 ```bash
 aiwg use all
 ```
 
-To skip utility addons during a full install:
+To skip utility addons during that deploy:
 
 ```bash
 aiwg use all --no-utils
@@ -255,7 +255,7 @@ Per-framework approximate skill counts:
 | `cicd-complete` | 1 | End-user CI/CD lifecycle and pipeline/environment contracts |
 | `ux-complete` | 1 kernel + 1 standard | UX studio process, capability routing and human gates |
 
-The big cost is when you stack everything: full install ≈ 480+ skills. A focused install (sdlc + utils) is ~228 skills and fits comfortably in default Claude Code budgets.
+These are catalog counts, not startup listing counts. Standard skills stay on demand; the default `aiwg use all --provider claude` deploys the kernel surface and fits the default listing budget.
 
 ### Workspace-per-purpose pattern
 
@@ -271,11 +271,11 @@ aiwg doctor
 
 `aiwg doctor` runs a per-provider **Skill Budget** check (#1150) for each startup skills directory it finds. The check sums each `SKILL.md`'s `name + description` from frontmatter, converts via the standard ~4 chars/token heuristic, and compares against the platform's default budget.
 
-Doctor's **Deployed Skill Count** check measures startup-visible skills for Claude Code and Codex (`kernelSkillsPath`). Hidden standard-tier skills remain available through `aiwg discover` and `aiwg show` and do not count against these listing budgets. A default kernel-only install can therefore retain its full hidden inventory without a warning. If the visible listing exceeds the budget, inspect it with `aiwg list --deployed` and reduce the startup-visible set before raising a platform budget.
+Doctor's **Deployed Skill Count** check measures startup-visible skills for Claude Code and Codex (`kernelSkillsPath`). Hidden standard-tier skills remain available through `aiwg discover` and `aiwg show` and do not count against these listing budgets. The context window is already measured in tokens; only listing characters are divided by four. A default kernel-only install fits the 2,000-token estimate without an override. If the visible listing exceeds the budget, inspect it with `aiwg list --deployed`, disable unused startup skills with Claude Code’s `/skills`, or shorten descriptions before raising a platform budget. Repeating `aiwg use all` does not reduce an existing kernel-only listing. Doctor suggests removal only for installed bundles that own unchanged, non-kernel startup skills; hidden, kernel, shared and operator-edited skills cannot justify that recommendation.
 
 | Platform | Budget |
 |----------|--------|
-| Claude Code | Startup skill listing: `floor(skillListingBudgetFraction × context_window / 4)` listing tokens by doctor's ~4 chars/token heuristic (defaults `0.01 × 200,000 / 4 = 500` tokens; see `tools/cli/doctor.mjs` `resolveClaudeListingBudget`) |
+| Claude Code | Startup skill listing: `floor(skillListingBudgetFraction × context_window)` listing tokens by doctor's ~4 chars/token heuristic (defaults `0.01 × 200,000 = 2,000` tokens; see `tools/cli/doctor.mjs` `resolveClaudeListingBudget`) |
 | Codex | Startup skill listing: AIWG deployer-enforced 8,000-char cap (`tools/skills/deploy-skills-codex.mjs` `CODEX_LISTING_CHAR_CAP`; `aiwg doctor` compares startup-visible kernel-dir chars against it), under Codex's upstream 2% ceiling |
 | Other | Info-only line — no documented budget |
 
@@ -289,14 +289,15 @@ The check honors:
 - Your existing `~/.claude/settings.json` override (or `~/.config/claude/settings.json` fallback). When the user is already at e.g. `0.05`, the verdict reads **EXCEEDS OVERRIDE** rather than the misleading "EXCEEDS DEFAULT".
 - The `<!-- AIWG_CONTEXT_WINDOW: N -->` directive in `CLAUDE.md` / `AGENTS.md` / `AIWG.md` — overrides the assumed 200,000-token context.
 
-Sample output on a sysops + sdlc + marketing + ops + forensics workspace:
+Sample output with a smaller context and an oversized startup listing:
 
 ```
-⚠ Claude Code Skill Budget: EXCEEDS OVERRIDE (9.50×) — 393 skills (avg 101 chars desc),
-  est. 11,870 tokens vs 1,250 tokens budget — 5.00% × 100,000 ctx (override in ~/.claude/settings.json)
-  | raise skillListingBudgetFraction to 0.1 (~10%) in ~/.claude/settings.json
-  | or remove unused frameworks (e.g. aiwg remove media-marketing)
-  | see docs/skills-budget-guide.md for full options
+⚠ Claude Code Skill Budget: EXCEEDS OVERRIDE (2.37×) — 393 skills (avg 101 chars desc),
+  est. 11,870 tokens vs 5,000 tokens budget — 5.00% × 100,000 ctx (override in ~/.claude/settings.json)
+  | raise skillListingBudgetFraction to 0.12 (~12%) in ~/.claude/settings.json
+  | disable unused startup skills with /skills in Claude Code or shorten their descriptions
+  | use `aiwg list --deployed` to inspect the startup-visible set
+  | see $AIWG_ROOT/docs/skills-budget-guide.md for full options
 ○ Factory Skill Budget: 294 skills, ~8,807 tokens — no documented budget for factory, skipping verdict
 ○ Copilot Skill Budget: 296 skills, ~8,846 tokens — no documented budget for copilot, skipping verdict
 ```

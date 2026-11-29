@@ -4,6 +4,7 @@ import { checkAuthorizationHealth } from './authorization-health.mjs';
 import { runResourceDoctor } from './doctor-resources.mjs';
 import { parseDoctorArgsOrExit } from './doctor-args.mjs';
 import { deliveryBranchInfo } from './doctor-delivery-branch.mjs';
+import { claudeSkillRemediation } from './doctor-skill-remediation.mjs';
 /**
  * AIWG Doctor Command
  * Checks installation health and diagnoses common issues
@@ -251,7 +252,8 @@ async function resolveClaudeListingBudget() {
   const override = await readClaudeBudgetOverride();
   const fraction = override?.value ?? CLAUDE_DEFAULT_BUDGET_FRACTION;
   return {
-    budgetTokens: Math.floor((ctx * fraction) / CHARS_PER_TOKEN),
+    // The context window is already in tokens; convert only listing characters.
+    budgetTokens: Math.floor(ctx * fraction),
     ctx,
     ctxDirective,
     fraction,
@@ -336,7 +338,7 @@ function mergeSkillMeasurements(measurements) {
   };
 }
 
-async function checkTotalDeployedSkillBudgetForProvider(provName, label, provider) {
+async function checkTotalDeployedSkillBudgetForProvider(provName, label, provider, remediation = []) {
   const paths = new Set();
   if (provider?.kernelSkillsPath) paths.add(provider.kernelSkillsPath);
   // Claude and Codex only scan the native kernel directory at startup. Standard-tier
@@ -362,7 +364,7 @@ async function checkTotalDeployedSkillBudgetForProvider(provName, label, provide
       check(
         `${label} Deployed Skill Count`,
         'warn',
-        `${stats.count} deployed skills estimate ${stats.totalTokens.toLocaleString()} tokens, above Claude Code's ${budgetLabel} (${budgetTokens.toLocaleString()} tokens at ${(fraction * 100).toFixed(2)}%). Run \`aiwg use all\` for workspace-aware filtering or \`aiwg list --deployed\` to inspect include/exclude reasons. Refs #1609.`,
+        `${stats.count} deployed skills estimate ${stats.totalTokens.toLocaleString()} tokens, above Claude Code's ${budgetLabel} (${budgetTokens.toLocaleString()} tokens at ${(fraction * 100).toFixed(2)}%). ${remediation.join(' | ')}. Refs #1609.`,
       );
     } else if (override) {
       check(
@@ -380,7 +382,7 @@ async function checkTotalDeployedSkillBudgetForProvider(provName, label, provide
   }
 }
 
-async function checkSkillBudgetForProvider(provName, label, skillsPathRel) {
+async function checkSkillBudgetForProvider(provName, label, skillsPathRel, remediation = []) {
   if (!skillsPathRel || skillsPathRel === 'native' || skillsPathRel === true) {
     // Not a deployable skill path on this provider.
     return;
@@ -410,15 +412,15 @@ async function checkSkillBudgetForProvider(provName, label, skillsPathRel) {
       ? `${(fraction * 100).toFixed(2)}% × ${ctx.toLocaleString()} ctx (override in ${override.source.replace(os.homedir(), '~')})`
       : `${(fraction * 100).toFixed(2)}% × ${ctx.toLocaleString()} ctx (default)${ctxDirective ? ` — ctx from ${ctxDirective.source}` : ''}`;
     if (usage > budget) {
-      // Round up to next 1% step, capped at 10%.
-      const needed = (usage * CHARS_PER_TOKEN) / ctx;
-      const recommendedFraction = Math.min(0.1, Math.ceil(needed * 100) / 100);
+      // Round token usage up to a sufficient whole-percent fraction.
+      const needed = usage / ctx;
+      const recommendedFraction = Math.ceil(needed * 100) / 100;
       const verb = override ? 'raise' : 'set';
-      recommendations.push(
+      if (recommendedFraction <= 1) recommendations.push(
         `${verb} skillListingBudgetFraction to ${recommendedFraction} (~${Math.round(recommendedFraction * 100)}%) in ~/.claude/settings.json`,
       );
-      recommendations.push('or remove unused frameworks (e.g. aiwg remove media-marketing)');
-      recommendations.push('see docs/skills-budget-guide.md for full options');
+      recommendations.push(...remediation);
+      recommendations.push('see $AIWG_ROOT/docs/skills-budget-guide.md for full options');
     }
   } else if (provName === 'codex') {
     budget = CODEX_LISTING_CHAR_CAP;
@@ -1251,8 +1253,10 @@ export async function runDoctor() {
     // and don't count against the budget.
     if (!noBudgetCheck) {
       const budgetPath = provider.kernelSkillsPath || provider.paths.skills;
-      await checkSkillBudgetForProvider(provName, label, budgetPath);
-      await checkTotalDeployedSkillBudgetForProvider(provName, label, provider);
+      const remediation = provName === 'claude'
+        ? await claudeSkillRemediation(resolveProviderPath(budgetPath), deployments) : [];
+      await checkSkillBudgetForProvider(provName, label, budgetPath, remediation);
+      await checkTotalDeployedSkillBudgetForProvider(provName, label, provider, remediation);
       await checkStartupContextBudget(provName, label);
       checkCoreRulesSlice(provName, label, provider);
       await checkSubagentDispatchHeadroom(provName, label);
