@@ -8,19 +8,35 @@
   "entry": {
     "agents": "agents",
     "skills": "skills",
-    "capabilities": "capabilities"
+    "capabilities": "capabilities",
+    "templates": "templates"
   },
   "agents": ["ux-studio-orchestrator"],
   "commands": [],
-  "skills": ["ux-quickref", "flow-ux-studio", "ux-problem-framing", "ux-research", "ux-flows-ia", "ux-edge-states", "ux-visual-direction", "ux-design-system", "ux-copy", "ux-wireframes", "ux-build", "ux-a11y-design", "ux-critique", "ux-metrics", "ux-handoff", "ux-ethics"],
+  "skills": ["ux-quickref", "flow-ux-studio", "ux-problem-framing", "ux-research", "ux-flows-ia", "ux-edge-states", "ux-visual-direction", "ux-design-system", "ux-copy", "ux-wireframes", "ux-build", "ux-a11y-design", "ux-critique", "ux-metrics", "ux-handoff", "ux-ethics", "ux-handoff-index"],
   "rules": [],
-  "templates": [],
+  "templates": [
+    "ux-00-brief-template",
+    "ux-01-research-template",
+    "ux-02-structure-template",
+    "ux-03-direction-template",
+    "ux-04-screens-template",
+    "ux-05-build-template",
+    "ux-06-verify-template",
+    "ux-07-handoff-template",
+    "ux-index-template"
+  ],
   "capabilities": ["ux.problem-framing", "ux.research", "ux.flows-ia", "ux.edge-states", "ux.visual-direction", "ux.design-system", "ux.copy", "ux.wireframes", "ux.build", "ux.a11y-design", "ux.critique", "ux.metrics", "ux.handoff", "ux.ethics"],
   "configuration": {
     "providerImplementations": "provider-implementations.json"
   },
   "phases": ["brief", "research", "structure", "direction", "screens", "build", "verify", "handoff"],
   "defaultPhase": "brief",
+  "memory": {
+    "creates": [
+      {"path": ".aiwg/ux/", "description": "Routed UX stage records, prototypes, review packages and handoff index under <slug>/"}
+    ]
+  },
   "discovery": {
     "drivers": ["skills/ux-quickref/SKILL.md", "skills/flow-ux-studio/SKILL.md"]
   }

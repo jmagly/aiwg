@@ -34,7 +34,8 @@ If unresolved, record unavailable and return a pending plan.
 - Accessibility design and live verification are distinct moments. An extra
   checklist is a fallback for a missing design review, never a live-test pass.
 - Handoff packages the whole run and may attach per-screen specifications.
-  Completeness/index is #4533; live evidence via browser-control is #4534.
+  Completeness/index uses `ux-handoff-index`; stage templates are listed in
+  [the template map](stage-templates.md). Live evidence via browser-control is #4534.
 - Existing SDLC UX specialists retain their ownership; integration is #4535.
   This package does not duplicate them or claim they are installed.
 - Optional method providers and adaptations are #4536. Third-party proprietary

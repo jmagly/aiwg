@@ -16,8 +16,8 @@ triggers:
 # Flow: UX Studio
 
 One lifecycle with one owner per concern, independent of the host provider.
-This skill defines process; capability contracts/default implementations ship in
-#4532, stage templates and completeness index are #4533, live verify #4534.
+This skill defines process; capability contracts and default implementations ship in
+#4532; stage templates and `ux-handoff-index` are shipped; live verify is #4534.
 Do not report pending components as installed. If required work cannot
 resolve, produce a pending routing plan, not a completed design run.
 
@@ -41,9 +41,9 @@ Before any artifact write, run `aiwg artifacts path --json --check-write`.
 Use `<artifact_root>/ux/<slug>/`, where slug is a short kebab-case name.
 Stop if that root is unavailable. Keep product code in the owning repository;
 prototype HTML, screenshots and review packages belong in the run directory.
-The filenames below describe stage records; discover the #4533 templates when
-available. Until then write these records directly, identifying their status
-and evidence without pretending a template or completeness checker ran.
+Discover stage templates with `aiwg discover "UX studio stage" --type template`.
+Use `ux-00-brief-template` through `ux-07-handoff-template` and
+`ux-index-template`; see [the template map](references/stage-templates.md).
 
 ## Tiers and modes
 
@@ -153,11 +153,12 @@ feedback helper, annotated per-direction explainers and README. Check the offlin
 package locally before delivery; record unavailable export tooling as a gap.
 
 **Gate C (sign-off)** accepts the evidenced handoff or requests changes. Record
-the answer before running the completeness index (#4533). Required records are
+the answer before running `ux-handoff-index`. Required records are
 0,3,4,5,6,7 for quick, 0–7 otherwise, dropping 5 for review-only. Every required
 record must be nonempty, Gates A/B/C must have human answers and dates, and
-verification must have no blockers or missing evidence. Pending index support
-leaves the run incomplete; never claim the future checker ran. Only a complete
+verification must have no blockers or missing evidence. Run the deterministic
+checker documented in `ux-handoff-index`; it records gaps and return stages in
+index.md. Only a complete
 index permits a completion activity entry beneath the resolved artifact root.
 
 ## Gate interaction contract

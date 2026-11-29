@@ -625,7 +625,8 @@
     "addons/launchdarkly/capability-contract",
     "frameworks/cicd-complete/constraint-profiles",
     "frameworks/ux-complete",
-    "frameworks/ux-complete/overview"
+    "frameworks/ux-complete/overview",
+    "frameworks/ux-complete/handoff-index"
   ],
   "sections": [
     {
@@ -4788,6 +4789,13 @@
       "title": "Overview",
       "summary": "Install with aiwg use ux-complete (alias ux), adding --provider <provider>",
       "file": "frameworks/ux-complete/overview.md",
+      "parent": "frameworks/ux-complete"
+    },
+    {
+      "id": "frameworks/ux-complete/handoff-index",
+      "title": "Handoff Index",
+      "summary": "UX Complete ships nine discoverable templates and the ux-handoff-index skill.",
+      "file": "frameworks/ux-complete/handoff-index.md",
       "parent": "frameworks/ux-complete"
     }
   ],

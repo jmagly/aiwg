@@ -143,6 +143,7 @@ Measured with the corpus-digest fix in the same change (`ci:fortemi-index` passe
 
 Headroom after this change is about 1.86 MB for the index and about 2.2 MiB unpacked. It is shared by the feature-flags epic and anything else in 2026.11.10. Per-item bytes are dominated by `search`, `relationships` and `skos_concepts` (about 60% of the export), so compaction should target those fields. Any further growth still needs review.
 
+<<<<<<< ours
 ## Amendment, 2026-11-28: file budget after the 2026.11.10 frameworks
 
 Main CI run 120186 (main ab19e6ae8) failed the Package lifecycle budget check: **8,802 files against the 8,800 file budget**. Packed and unpacked sizes were within their limits. The growth since the 8,800 decision is new opt-in capability, mostly shipped twice (bundle source plus its generated plugin copy):
@@ -162,3 +163,18 @@ Excluding these would remove shipped, user-selectable frameworks or their plugin
 | Packed package | 20,346 KiB | 23,000 KiB | unchanged |
 
 The new file limit is about 10% over the measured count, the same headroom rule as the earlier amendments. It covers the rest of the ux-complete epic (#4533–#4537) and the cicd agent work (#4529). **Unpacked size now has under 1 MiB of headroom**, so the next bundle growth will reach it; that limit needs its own measured review then, not a pre-emptive raise.
+=======
+## Amendment — 2026-11-28 (UX stage templates and handoff index, #4533)
+
+#4533 adds nine UX stage/index templates, the `ux-handoff-index` skill, the deterministic checker, and the collected handoff doc. Plugin packaging copies the framework tree, so those files are packed twice. Packed and unpacked size stay inside the 2026-11-26 limits. The file count crosses 8,800.
+
+Measured with `npm run build:cli` and `node tools/cli/check-install-size.mjs --verbose` on this integration (main bc836be3d plus #4533):
+
+| Metric | Value | Old limit | New limit |
+|---|---|---|---|
+| Packed package | 20,289.2 KiB | 23,000 KiB | unchanged |
+| Unpacked package | 85.02 MiB | 88,000 KiB | unchanged |
+| Files | 8,808 | 8,800 | 8,850 |
+
+The new file limit leaves 42 files of headroom. Further corpus growth still needs review.
+>>>>>>> theirs

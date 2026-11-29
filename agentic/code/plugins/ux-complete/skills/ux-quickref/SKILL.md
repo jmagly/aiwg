@@ -42,14 +42,20 @@ wait for a human answer. No response is a pending gate.
 
 The flow routes concerns by IDs such as `ux.copy`, `ux.critique`,
 `ux.a11y-design` and `ux.handoff`. Read its `references/tool-map.md` for all
-concerns and ownership. Capability contracts/defaults ship in #4532; load
+concerns and ownership. Capability contracts and defaults ship in #4532; load
 `ux-<concern>` with `aiwg show skill` for an offline AIWG implementation.
 The flow's `references/provider-resolution.md` selects callable optional skills
-and records which implementation ran, falling back to AIWG when unavailable;
-templates/index in #4533; live verify in #4534. Until a required capability
+and records which implementation ran, falling back to AIWG when unavailable.
+Stage templates and `ux-handoff-index` ship with this framework; live verify
+is #4534. Until a required capability
 resolves, return a pending routing plan and record the gap. This package
 ships process instructions, not evidence of an executed UX run.
 
 Before writing, resolve `aiwg artifacts path --json --check-write` and use
 `<artifact_root>/ux/<slug>/`. Keep product code in the target repository.
 Overview: `$AIWG_ROOT/docs/frameworks/ux-complete/overview.md`.
+
+Discover `aiwg discover "UX studio stage" --type template` for 00–07 and index
+records. Load `aiwg show skill ux-handoff-index --body` after Gate C. Its
+checker writes index.md and refuses completion with missing files, pending or
+undated human gates, blockers or verification evidence gaps.

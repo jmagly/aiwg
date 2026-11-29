@@ -184,6 +184,7 @@
     "source": "agentic/code/frameworks/ux-complete/docs",
     "dest": "docs/frameworks/ux-complete",
     "files": [
+      "handoff-index.md",
       "overview.md"
     ]
   },

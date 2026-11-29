@@ -40,8 +40,8 @@ A complete run also needs human gates and the #4533 handoff index.
 
 | Issue | Ownership |
 |---|---|
-| #4532 | Capability contracts, AIWG defaults and optional provider mappings. |
-| #4533 | Stage templates and deterministic handoff completeness index. |
+| #4532 | Shipped: capability contracts, AIWG defaults and optional provider mappings. |
+| #4533 | Shipped: stage templates and deterministic handoff completeness index. |
 | #4534 | Live verification on browser-control and axe-core strategy. |
 | #4535 | Complementary sdlc-complete touchpoints without duplicate UX agents. |
 | #4536 | Selected method adaptations with license attribution; optional integrations. |
@@ -51,6 +51,11 @@ Stage records resolve beneath the artifact root returned by
 `aiwg artifacts path --json --check-write`, in `ux/<slug>/`.
 Product code belongs in its owning repository. Existing SDLC specialists
 remain owned by sdlc-complete; this framework adds only its orchestrator.
+
+Nine stage/index templates are discoverable with
+`aiwg discover "UX studio stage" --type template`. After Gate C load
+`ux-handoff-index` to check required records, human answers/dates and verification
+gaps. Its runner writes a routed index and only records completion on a pass.
 
 The lifecycle is adapted from Millstone's ux-studio process. Optional providers
 are selected through capability discovery, never by reading installed caches.
