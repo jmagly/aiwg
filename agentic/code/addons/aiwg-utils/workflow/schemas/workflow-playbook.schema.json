@@ -120,6 +120,17 @@
     }
   },
   "definitions": {
+    "missionLoopV1": {
+      "type": "object",
+      "description": "Opt-in bounded Ralph body inside one mission task or flow step (revision 1).",
+      "additionalProperties": false,
+      "required": ["version", "criterion", "maxIterations"],
+      "properties": {
+        "version": { "const": 1 },
+        "criterion": { "type": "string", "minLength": 1, "maxLength": 4096, "pattern": "\\S" },
+        "maxIterations": { "type": "integer", "minimum": 1, "maximum": 1000 }
+      }
+    },
     "stepRoutingReportV1": {
       "type": "object",
       "required": ["version", "definitionDigest", "completion"],
@@ -149,7 +160,7 @@
       }
     },
     "stepRoutingV1": {
-      "description": "Opt-in runtime-owned routing revision 1. Entry and successors refer to step IDs; loops consume maxTransitions.",
+      "description": "Opt-in runtime-owned routing revision 1. Entry and successors refer to step IDs; routing loops consume maxTransitions; bounded bodies use their own iteration ceiling.",
       "type": "object",
       "required": ["version", "entry", "maxTransitions"],
       "additionalProperties": false,
@@ -229,6 +240,7 @@
         "required": ["capability", "fanout"]
       },
       "properties": {
+        "loop": { "$ref": "#/definitions/missionLoopV1" },
         "contract": { "$ref": "#/definitions/stepContractV1" },
         "allowed_successors": {
           "type": "array",

@@ -99,3 +99,18 @@ REF-2231 (Temporal, “fallacy of the graph”) cautions that static graphs hand
 dynamic control flow, compensation and state poorly. Accordingly this feature
 is opt in per flow and permits bounded loops. No corpus was available for this
 implementation; these facts and caveats are limited to the issue's quotations.
+
+## Node-local Ralph bodies
+
+A step may declare `loop: {version: 1, criterion: "local tests pass", maxIterations: 3}`.
+The host binds the step normally and supplies `MissionConductor.verifyLoop`.
+Only a passing body's final JSON output enters contract validation and successor
+selection; exhaustion fails that step and prevents later routing. Local iterations
+consume the body's ceiling, not `spec.routing.maxTransitions`. Dependency-only
+flows can use the same body without typed routing. See
+`$AIWG_ROOT/docs/addons/aiwg-utils/mission-recovery.md` for the callback, retained
+verifier diagnostics, cost and dependency retry semantics.
+
+The loops-inside-graphs evidence is weak: REF-3293 is a practitioner article
+(grade C, VERY LOW) with no data or measured outcomes. It motivates this opt-in
+composition without proving a performance advantage.

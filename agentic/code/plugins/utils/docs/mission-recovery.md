@@ -155,3 +155,81 @@ result uses one mid-sized backbone, code is partial, and some ablations are near
 seed variance. The findings motivate this opt-in mode without establishing broader
 mission performance. Training-time DAGRPO and automatic topology learning remain
 out of scope.
+
+## Bounded Ralph bodies inside tasks (#4591)
+
+A task can opt in with `loop: {version: 1, criterion: "tests pass", maxIterations: 3}`.
+The same field belongs to a FlowPlaybook step; `flowPlaybookToMission` retains it
+for dependency flows and typed flows. Dependency flows project `depends_on` onto
+the existing task cut (omitted prerequisites mean a root). Loops do not enable
+typed routing implicitly. Existing missions, flows and standalone Ralph runs
+without this field retain their behavior and serialized ledger bytes.
+
+```ts
+const conductor = new MissionConductor({
+  runWorker, // existing host executor; receives invocation.loop for local iterations
+  verifyLoop: async ({ cycle, iteration, result }) => {
+    // Host maps iteration.criterion to its trusted local check, without evaluating
+    // model-authored commands. Existing host approval precedes protected effects.
+    const checked = await checkCriterion(iteration.criterion, cycle, result);
+    return { passed: checked.passed, output: checked.output };
+  },
+});
+const plan = {
+  missionId: 'fix-and-consume', goal: 'repair', completionCriterion: 'consumed',
+  cycles: [
+    { id: 'fix', runtime: 'codex', prompt: 'fix the failed check', dependsOn: [],
+      loop: { version: 1, criterion: 'tests pass', maxIterations: 3 } },
+    { id: 'consume', runtime: 'codex', prompt: 'consume result', dependsOn: ['fix'] },
+    { id: 'independent', runtime: 'codex', prompt: 'unrelated work', dependsOn: [] },
+  ],
+};
+const ledger = await conductor.conduct(plan, executors);
+```
+
+The host must supply `verifyLoop` when executing a loop; planning needs no verifier.
+The existing `runWorker` receives `invocation.loop` with the criterion, ceiling,
+1-based `iteration`, and optional `previousVerifierOutput`. Use that diagnostic to
+repair only the current task. After each successful worker execution, the host
+verifier checks the declared criterion and returns `{passed: boolean, output: string}`.
+A worker completion claim alone cannot satisfy the loop. The verifier is a host
+callback, not a new CLI evaluator or a change to standalone Ralph criteria.
+
+The first passing check ends the body. Only its final output, worker result and
+successor echo enter normal node completion and typed flow validation. Inner
+iterations neither release descendants nor spend typed flow transition visits.
+The existing cycle result gains `loop` with version, criterion, ceiling,
+`iterations`, `status` (`passed`, `exhausted`, `failed`) and `lastVerifierOutput`
+(up to 4096 characters). `cost` includes every returned local iteration, including
+exhausted attempts; thrown worker calls cannot report unreturned spend.
+
+Exhaustion records `MISSION_LOOP_EXHAUSTED` on that node with the last worker
+output and verifier diagnostic. A throwing worker, non-completed adapter result,
+missing verifier, malformed verdict or throwing verifier fails that node immediately.
+The existing dependency cut blocks its descendants and preserves completed siblings.
+Retries still require `authorizeRetry` with owned termination and remaining budgets;
+local iterations grant no graph retries. A newly authorized node retry starts a
+fresh bounded body. `attemptHistory` carries the last loop verifier output into
+its diagnostic prompt. Appended growth tasks use the same body and failure cut.
+
+Resume carries completed bodies without replay. Changing or removing a saved body
+requires `recoveryPolicy.inputIdentity`; the existing identity invalidates that
+node and its descendants. Typed flows additionally retain their frozen definition
+requirement. Recovering a file effect without a retained verified body result fails
+explicitly; loop bodies never bypass the existing effect ledger or host approvals.
+
+`missionLoopV1` and `missionLoopResultV1` are registered definitions in the existing
+Mission Protocol v1 owner. The existing playbook owner uses the same revision-1
+body shape. `maxIterations` must be an integer from 1 through 1000, with an explicit
+nonblank criterion. Neither field creates a new schema family or command.
+
+### Evidence caveat for loops inside graphs
+
+The loops-inside-graphs evidence is weak. REF-3293 (practitioner article “Loops and
+Graphs”, grade C, GRADE VERY LOW) has no data and no measured outcomes. It suggests
+local validation loops, correction of only the failed unit, and approval before
+the first protected effect; it does not demonstrate a performance benefit.
+REF-3285 (corpus A−) supports the node-level retry lifecycle. REF-3127 (VERY LOW)
+reports losing unrelated work on updates, 0/3 for loops versus 3/3 for a DAG.
+These issue-supplied observations motivate the opt-in shape; they are not AIWG
+measurements or strong comparative evidence.

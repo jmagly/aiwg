@@ -430,3 +430,17 @@ Al isn't for every phase of development - it's for the implementation phase afte
 - [Test Double: Double Loop Model](https://testdouble.com/insights/youre-holding-it-wrong-the-double-loop-model-for-agentic-coding) - Alternative approach
 - [Augment Code: Spec-Driven vs Agentic](https://www.augmentcode.com/learn/agentic-swarm-vs-spec-driven-coding) - Context-first perspective
 - [Reducing Token Costs](https://agentsarcade.com/blog/reducing-token-costs-long-running-agent-workflows) - Cost management strategies
+
+## A bounded body inside a mission or flow
+
+Use `loop: {version: 1, criterion: "local tests pass", maxIterations: 3}` on one
+mission task or flow step when a graph owns the larger job. The conductor repeats
+that body through the existing worker callback and a host `verifyLoop` check.
+Exhaustion fails only that node; the dependency cut blocks its descendants and
+preserves unrelated completed tasks. The node result retains the last verifier
+output. Standalone Ralph behavior and completion criteria remain unchanged.
+See `$AIWG_ROOT/docs/addons/aiwg-utils/mission-recovery.md` for the host contract.
+
+The loops-inside-graphs evidence is weak. REF-3293 (“Loops and Graphs”, practitioner
+article, grade C, VERY LOW) has no data and no measured outcomes. This is a useful
+composition option, not an established performance improvement.

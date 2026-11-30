@@ -25,6 +25,7 @@
 
 import { MissionGrowth, prepareMissionGrowth, type MissionGrowthPolicy, type MissionGrowthLedger, type EvaluateMissionGrowth } from './mission-growth.js';
 import { prepareRecovery, retryCycle, recordMissionFailure, completeMissionIdentity, type MissionRecoveryPolicy } from './mission-recovery.js';
+import { prepareMissionLoops, runMissionLoop, loopFailure, type MissionLoopV1, type MissionLoopResultV1, type LoopIteration, type VerifyMissionLoop } from './mission-loop.js';
 import { prepareStepRouting } from '../flow/step-routing.js';
 import type { ContractedStep, StepRoutingV1, FlowRoutingReport } from '../flow/step-contracts.js';
 import { declaredDependencies, MissionDependencies, type AuthorizeMissionRetry, type MissionRecovery, type MissionRetryEvidence } from './mission-dependencies.js';
@@ -44,6 +45,7 @@ export { summarizeMissionLedger } from './mission-summary.js';
 /** A single worker cycle within a Mission — runs on exactly one stack. */
 export interface WorkerCycle extends CycleSelection, ContractedStep {
   id: string;
+  loop?: MissionLoopV1;
   /** Explicit prerequisite cycle IDs; omission retains legacy sequential behavior. */
   dependsOn?: string[];
   /** Declared JSON inputs used by opt-in input identity. */
@@ -83,6 +85,7 @@ export interface MissionPlan {
 
 /** Outcome of dispatching one worker cycle. */
 export interface CycleResult {
+  loop?: MissionLoopResultV1;
   /** SHA-256 of declared spec, inputs and parent identities, only when opted in. */
   inputIdentity?: string;
   /** Advisory MAST v1 labels, supplied with trace evidence; absence means unlabeled. */
@@ -143,7 +146,7 @@ export interface MissionLedger {
 export type RunWorker = (
   cycle: WorkerCycle,
   executor: ExecutorRegistration,
-  invocation: RoutedWorkerInvocation & { retry?: MissionRetryEvidence; stepInputs?: Record<string, unknown> },
+  invocation: RoutedWorkerInvocation & { retry?: MissionRetryEvidence; stepInputs?: Record<string, unknown>; loop?: LoopIteration },
 ) => { output?: string; cost?: number; workerResult?: CycleResult['workerResult']; nextStep?: string }
   | Promise<{ output?: string; cost?: number; workerResult?: CycleResult['workerResult']; nextStep?: string }>;
 
@@ -151,6 +154,7 @@ export type RunWorker = (
 export type ScoreOutput = (result: CycleResult) => number;
 
 export interface ConductorOptions {
+  verifyLoop?: VerifyMissionLoop;
   /** Evaluate completed evidence before appending an opt-in dependency batch. */
   evaluateGrowth?: EvaluateMissionGrowth;
   /** Optional host diagnosis of a recorded failure; never changes retry or recovery policy. */
@@ -204,6 +208,7 @@ export class MissionConductor {
     }
     if (flow) plan = flow.plan;
     else plan = prepareMissionGrowth(plan, resumeFrom);
+    plan = prepareMissionLoops(plan, resumeFrom);
     const ordered = flow ? undefined : declaredDependencies(plan, resumeFrom);
     assertMissionWorkerHandoff(plan, 'mission-conductor');
     for (const cycle of plan.cycles) assertMissionWorkerHandoff(cycle, 'mission-conductor');
@@ -332,6 +337,7 @@ export class MissionConductor {
 
       let output: string | undefined;
       let workerResult: CycleResult['workerResult'];
+      let loop: MissionLoopResultV1 | undefined;
       let cost = 0;
       let reason = routing.selected.matchReason;
       try {
@@ -365,12 +371,17 @@ export class MissionConductor {
           }
           if (recovered) reason = `file effect ${intent.effectId} completed; worker replay skipped`;
         }
+        if (cycle.loop && recovered) throw new Error('MISSION_LOOP_EFFECT_RECOVERY: recovered effect has no verified loop result');
         if (flow && recovered) throw new Error('FLOW_INVALID_OUTPUT: recovered file effect has no typed output');
         if (!recovered) {
           const selected = await routeCycleWorker(dispatched, invocation, ledger.activityLog, this.opts.cwd);
           const retry = dependencies?.retryEvidence.get(cycle.id);
           const workerInvocation = retry ? { ...selected, retry } : selected;
-          const ran = await this.runWorker(dispatched, executor, flow ? { ...workerInvocation, stepInputs } : workerInvocation);
+          const bound = flow ? { ...workerInvocation, stepInputs } : workerInvocation;
+          const ran = cycle.loop
+            ? await runMissionLoop(dispatched, iteration => this.runWorker!(structuredClone(dispatched), executor, { ...structuredClone(bound), loop: iteration }), this.opts.verifyLoop)
+            : await this.runWorker(dispatched, executor, bound);
+          loop = cycle.loop && 'loop' in ran ? ran.loop as MissionLoopResultV1 : undefined;
           output = ran.output;
           workerResult = ran.workerResult === undefined ? undefined : structuredClone(ran.workerResult);
           cost = ran.cost ?? 0;
@@ -390,14 +401,16 @@ export class MissionConductor {
           executorId: executor.executorId,
           routed: true,
           reason: `worker error: ${err instanceof Error ? err.message : String(err)}`,
-          ...(flow
+          ...(flow || loop
             ? { output, ...(workerResult ? { workerResult } : {}) }
             : (plan.recoveryPolicy?.attemptHistory && workerResult ? { workerResult } : {})),
-          cost: flow ? cost : 0,
+          cost: flow || loop ? cost : 0,
           ...(graph ? { graph } : {}),
+          ...(loop ? { loop } : {}), ...(cycle.loop ? loopFailure(err) : {}),
         };
         ledger.cycles.push(result);
-        if (flow) { ledger.totalCost += cost; ledger.checkpoint.completed = ledger.checkpoint.completed.filter(id => id !== cycle.id); }
+        if (cycle.loop) ledger.totalCost += result.cost;
+        if (flow) { if (!cycle.loop) ledger.totalCost += cost; ledger.checkpoint.completed = ledger.checkpoint.completed.filter(id => id !== cycle.id); }
         annotateMissionFailure(result, this.opts.labelFailure);
         recordMissionFailure(ledger, result);
         ledger.checkpoint.failed.push(cycle.id);
@@ -412,6 +425,7 @@ export class MissionConductor {
         executorId: executor.executorId,
         routed: true,
         reason,
+        ...(loop ? { loop } : {}),
         output,
         ...(workerResult ? { workerResult } : {}),
         cost,

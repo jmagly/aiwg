@@ -122,7 +122,10 @@ export class MissionDependencies {
         || ledger.checkpoint.completed.includes(cycle.id))) continue;
       if (this.prior?.checkpoint.failed.includes(cycle.id)) {
         const failed = this.prior.cycles.find(c => c.cycleId === cycle.id);
-        if (failed) ledger.cycles.push(structuredClone(failed));
+        if (failed) {
+          ledger.cycles.push(structuredClone(failed));
+          if (failed.loop) ledger.totalCost += failed.cost;
+        }
         ledger.checkpoint.failed.push(cycle.id);
         continue;
       }

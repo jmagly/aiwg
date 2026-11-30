@@ -20,6 +20,7 @@ export interface StepInputBinding {
   from?: string;
 }
 export interface ContractedStep {
+  loop?: import('../serve/mission-loop.js').MissionLoopV1;
   contract?: StepContractV1;
   allowed_successors?: StepSuccessorV1[];
   terminal_outcome?: 'success' | 'failure';
