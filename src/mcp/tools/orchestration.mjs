@@ -15,6 +15,8 @@ import { showDrillInSchema, showDrillInArgs } from './discovery.mjs';
 import { parse as parseYaml } from 'yaml';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { existsSync } from 'node:fs';
 import { AIWG_ROOT, mcpError, mcpJson, runAiwgCli } from '../helpers.mjs';
 
 function candidateAiwgRoots() {
@@ -23,6 +25,17 @@ function candidateAiwgRoots() {
     toolContext.getStore()?.projectDir ?? process.cwd(),
   ];
   return [...new Set(roots.map((r) => path.resolve(r)).filter(Boolean))];
+}
+
+/** This file's own package root (src/ or dist/src/ layout), not AIWG_ROOT, which may name another install. */
+function ownPackageRoot() {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (;;) {
+    if (existsSync(path.join(dir, 'tools/_resolve-impl.mjs')) && existsSync(path.join(dir, 'package.json'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) throw new Error('Could not locate the AIWG package root from orchestration.mjs');
+    dir = parent;
+  }
 }
 
 async function pathExists(p) {
@@ -208,9 +221,26 @@ export function registerFlowToolset(server) {
         wrapperSkill = await fs.readFile(flow.wrapper_skill.path, 'utf-8');
         flow.wrapper_skill.exists = true;
       }
+      const parsed = parseYaml(flow.content);
+      const typedRouting = parsed?.spec?.routing !== undefined || parsed?.spec?.steps?.some(step =>
+        step.contract !== undefined || step.allowed_successors !== undefined || step.terminal_outcome !== undefined);
+      let runtimeContract;
+      if (typedRouting) {
+        let contracts;
+        // Resolve the compiled module from src/ or dist/ through the shared resolver,
+        // as worker-invoke.mjs does; a literal path into dist/ breaks once packed.
+        const { importImpl } = await import(pathToFileURL(path.join(ownPackageRoot(), 'tools/_resolve-impl.mjs')).href);
+        contracts = await importImpl(import.meta.url, 'flow/playbook-contracts.js');
+        contracts.flowPlaybookToMission(parsed, step => ({ id: step.id, runtime: 'host', prompt: step.id }));
+        runtimeContract = { version: 1, owner: 'MissionConductor', projection: 'flowPlaybookToMission',
+          routing: parsed.spec.routing, required: true };
+      }
       return mcpJson({
-        status: 'ready_for_host_execution',
-        execution_model: 'MCP host executes the wrapper skill instructions against the YAML playbook; no standalone aiwg flow executor exists yet.',
+        ...(runtimeContract ? { runtime_contract: runtimeContract } : {}),
+        status: runtimeContract ? 'ready_for_runtime_execution' : 'ready_for_host_execution',
+        execution_model: runtimeContract
+          ? 'Host must bind capabilities to existing worker cycles with flowPlaybookToMission and execute through MissionConductor; model-owned routing is forbidden.'
+          : 'MCP host executes the wrapper skill instructions against the YAML playbook; no standalone aiwg flow executor exists yet.',
         project_dir: project_dir || process.cwd(),
         args,
         flow,

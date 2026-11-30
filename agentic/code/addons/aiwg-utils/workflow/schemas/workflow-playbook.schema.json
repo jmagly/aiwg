@@ -23,7 +23,24 @@
       "description": "Playbook specification defining execution steps, optionally over inventory targets.",
       "required": ["steps"],
       "additionalProperties": false,
+      "allOf": [{
+        "if": { "properties": { "steps": { "type": "array", "contains": { "type": "object", "anyOf": [
+          { "required": ["contract"] }, { "required": ["allowed_successors"] }, { "required": ["terminal_outcome"] }
+        ] } } }, "required": ["steps"] },
+        "then": { "required": ["routing"] }
+      }, {
+        "if": { "required": ["routing"] },
+        "then": { "properties": { "steps": { "type": "array", "minItems": 1, "items": {
+          "type": "object",
+          "required": ["contract", "allowed_successors"],
+          "oneOf": [
+            { "required": ["terminal_outcome"], "properties": { "allowed_successors": { "type": "array", "maxItems": 0 } } },
+            { "not": { "required": ["terminal_outcome"] }, "properties": { "allowed_successors": { "type": "array", "minItems": 1 } } }
+          ]
+        } } } }
+      }],
       "properties": {
+        "routing": { "$ref": "#/definitions/stepRoutingV1" },
         "inventory": {
           "type": "string",
           "description": "Reference to an OpsInventory resource name. Optional (#1539): host-ops Flows iterate an inventory; SDLC/project Flows act on a single project context and omit this."
@@ -68,6 +85,7 @@
       "description": "Runtime status (populated by the executor, not authored).",
       "additionalProperties": false,
       "properties": {
+        "stepRouting": { "$ref": "#/definitions/stepRoutingReportV1" },
         "lastApplied": {
           "type": "string",
           "description": "ISO 8601 timestamp of the last execution.",
@@ -102,6 +120,75 @@
     }
   },
   "definitions": {
+    "stepRoutingReportV1": {
+      "type": "object",
+      "required": ["version", "definitionDigest", "completion"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "definitionDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+        "completion": {
+          "type": "object",
+          "required": ["terminalOutcome", "requiredStepCoverage", "strictCompletion"],
+          "additionalProperties": false,
+          "properties": {
+            "terminalOutcome": { "enum": ["success", "failure", "pending"] },
+            "strictCompletion": { "type": "boolean" },
+            "requiredStepCoverage": {
+              "type": "object",
+              "required": ["visited", "total", "ratio"],
+              "additionalProperties": false,
+              "properties": {
+                "visited": { "type": "integer", "minimum": 0 },
+                "total": { "type": "integer", "minimum": 0 },
+                "ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "stepRoutingV1": {
+      "description": "Opt-in runtime-owned routing revision 1. Entry and successors refer to step IDs; loops consume maxTransitions.",
+      "type": "object",
+      "required": ["version", "entry", "maxTransitions"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "entry": { "type": "string", "minLength": 1 },
+        "maxTransitions": { "type": "integer", "minimum": 1, "maximum": 10000 }
+      }
+    },
+    "stepContractV1": {
+      "description": "Revision 1 validates the bound input object and JSON-decoded worker output before routing. Required defaults to true.",
+      "type": "object",
+      "required": ["version", "inputs", "outputs"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1 },
+        "inputs": { "type": "object", "minProperties": 1 },
+        "outputs": { "type": "object", "minProperties": 1 },
+        "required": { "type": "boolean" }
+      }
+    },
+    "stepSuccessorV1": {
+      "description": "A permitted successor. Exactly one condition must match; omission is unconditional. No evaluation of model-authored code.",
+      "type": "object",
+      "required": ["step"],
+      "additionalProperties": false,
+      "properties": {
+        "step": { "type": "string", "minLength": 1 },
+        "when": {
+          "type": "object",
+          "required": ["output", "equals"],
+          "additionalProperties": false,
+          "properties": {
+            "output": { "type": "string", "pattern": "^(/([^~]|~[01])*)*$" },
+            "equals": {}
+          }
+        }
+      }
+    },
     "metadata": {
       "type": "object",
       "description": "Standard resource metadata.",
@@ -142,6 +229,13 @@
         "required": ["capability", "fanout"]
       },
       "properties": {
+        "contract": { "$ref": "#/definitions/stepContractV1" },
+        "allowed_successors": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/stepSuccessorV1" }
+        },
+        "terminal_outcome": { "enum": ["success", "failure"] },
         "id": {
           "type": "string",
           "description": "Unique step identifier within this playbook."

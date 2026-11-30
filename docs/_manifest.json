@@ -631,7 +631,8 @@
     "frameworks/ux-complete/live-verification",
     "frameworks/ux-complete/user-guide",
     "addons/aiwg-utils/mast-failure-modes",
-    "addons/aiwg-utils/mission-recovery"
+    "addons/aiwg-utils/mission-recovery",
+    "addons/aiwg-utils/flow-step-contracts"
   ],
   "sections": [
     {
@@ -4836,6 +4837,13 @@
       "title": "Mission Recovery",
       "summary": "The existing mission conductor supports optional task dependency recovery. Enable the",
       "file": "addons/aiwg-utils/mission-recovery.md",
+      "parent": "addons/aiwg-utils"
+    },
+    {
+      "id": "addons/aiwg-utils/flow-step-contracts",
+      "title": "Flow Step Contracts",
+      "summary": "Stable procedures can opt in to declared successors and typed judgments. Existing",
+      "file": "addons/aiwg-utils/flow-step-contracts.md",
       "parent": "addons/aiwg-utils"
     }
   ],

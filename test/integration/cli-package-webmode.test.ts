@@ -237,6 +237,8 @@ describe('@aiwg/cli packaged web distribution', () => {
       'agentic/code/addons/composition-engine/lib/runtime.mjs',
       'agentic/code/addons/composition-engine/lib/validator.mjs',
       'agentic/code/addons/composition-engine/schemas/flow-graph.schema.json',
+      // Typed flow step contracts load the playbook schema at runtime (#4590).
+      'agentic/code/addons/aiwg-utils/workflow/schemas/workflow-playbook.schema.json',
     ];
     expect(paths.filter((entry) => entry.startsWith('agentic/')).filter(
       (entry) => !entry.startsWith('agentic/code/providers/') && !allowedAgenticRuntime.includes(entry),

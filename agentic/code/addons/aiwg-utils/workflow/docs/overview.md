@@ -273,3 +273,10 @@ The run-id is deterministic from the playbook + inventory + targets hash + times
 - Migrate an existing `ops.aiwg.io/v1` capability → see `docs/migration-from-ops.md`.
 - Author a new domain extension → start with the `WorkflowExtension` example above; pick a domain apiVersion namespace; add capabilities one at a time.
 - Browse real capabilities → `agentic/code/frameworks/ops-complete/capabilities/` is the most mature library; it migrates to native `workflow.*` apiVersion in a follow-up but is structurally identical today.
+
+## Opt-in typed routing
+
+Playbooks can declare revision 1 step contracts and allowed successors through
+`spec.routing`. The existing Mission conductor then validates judgments and owns
+routing. See `$AIWG_ROOT/docs/addons/aiwg-utils/flow-step-contracts.md` for the
+schema, host binding contract, completion measures, bounded loops and cost caveat.
