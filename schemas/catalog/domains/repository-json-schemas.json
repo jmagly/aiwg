@@ -1852,26 +1852,6 @@
       "consumers": []
     },
     {
-      "logicalName": "schemas.mission.v1",
-      "id": "https://aiwg.io/schemas/mission.aiwg.io/v1",
-      "version": "1.0.0",
-      "format": "json-schema",
-      "dialect": "https://json-schema.org/draft/2020-12/schema",
-      "lifecycle": "active",
-      "stability": "stable",
-      "owner": {
-        "id": "schema-mission-v1.schema.json"
-      },
-      "authority": {
-        "kind": "canonical",
-        "path": "schemas/mission-v1.schema.json"
-      },
-      "compatibility": {
-        "mode": "unknown"
-      },
-      "consumers": []
-    },
-    {
       "logicalName": "schemas.models.model.catalog.v1",
       "id": "https://aiwg.io/schemas/models/model-catalog.v1.schema.json",
       "version": "1.0.0",

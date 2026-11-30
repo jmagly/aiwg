@@ -539,6 +539,8 @@ Mission cycles may declare `dependsOn: ["cycle-id"]` (an empty array opts a root
 
 The host's `authorizeRetry(cycle, failedResult)` hook must call the existing `prepareWorkerRetry` with `missionCycleId: cycle.id`, a fresh resolved invocation and `retryOf`. Its optional `missionRetry` evidence binds the cycle to the confirmed predecessor stop and the new attempt's resolved health windows. Return that evidence to the conductor; it passes it to `runWorker` as `invocation.retry`. Execute through the existing supervised launcher, which enforces health windows, remaining attempts and budgets; evidence alone does not supervise arbitrary callbacks. Refused evidence leaves the task failed and its descendants blocked. One selective retry is allowed per failed node across checkpoints; another failure remains failed for escalation. Successful recovery releases descendants without replaying completed siblings. Missions with no dependency declarations retain the original behavior and ledger bytes.
 
+Opt in to bounded retry history and input identity with `recoveryPolicy: { version: 1, attemptHistory: true, inputIdentity: true }`. Corrections invalidate only affected descendants on resume; see [mission correction recovery](../addons/aiwg-utils/mission-recovery.md) for fields, stale sets, and limits.
+
 Research caveat: REF-3285 reports 100% selective recovery versus 55% full replay using injected failures that clear on the first retry by design. This does not establish semantic-failure recovery.
 
 ## Direct-path recovery evidence and status
