@@ -6,7 +6,7 @@
     "analysis": "documentation/references/REF-3175-autorubric-criterion-evaluation.md",
     "protocol": "documentation/analysis/projectfit-2026-11-16/REF-3175-autorubric-criterion-evaluation.md"
   },
-  "dataset_commitment": "sha256:440e994904d6cdb375c961f6211a4dab1aed4c147e95c0c140eb8e760011934b",
+  "dataset_commitment": "sha256:d99f442b8fdff147b745df25c2b6ded5b0aa17e118f3ff10e193ef927805db30",
   "outputs_digest": "sha256:328eb5e1601ca8f2528d712b338aaf72f32c11e0ddff79412976e7b2335bc038",
   "split": {
     "dev": [
@@ -705,7 +705,7 @@
   "abstention": "SKIP",
   "thresholds": "not-predeclared: insufficient-evidence",
   "blinding": "Two domain-qualified annotators label independently, hiding model/provider, experiment arm, rubric votes, confidence and each other labels. A third reviewer adjudicates. Training and design examples use development families only; no held-out examples enter prompts.",
-  "commitment": "sha256:6e7de8c128d4a82a9c3f4aa525c0130caf0b40dc1ed147e3b7d3c832157c386d",
+  "commitment": "sha256:ed2a41258168bd163a957d51f5eed42a1b46e0c10b775a82548696788c22dc2e",
   "evaluators": [],
   "votes": [],
   "humans": [],

@@ -1,7 +1,7 @@
 {
   "dataset_id": "composition-h1-h2-frozen-v1",
   "evidence_mode": "offline-fixture",
-  "commitment": "sha256:440e994904d6cdb375c961f6211a4dab1aed4c147e95c0c140eb8e760011934b",
+  "commitment": "sha256:d99f442b8fdff147b745df25c2b6ded5b0aa17e118f3ff10e193ef927805db30",
   "seed": 3315,
   "tasks": [
     {
@@ -1454,7 +1454,7 @@
     },
     "checker": {
       "ref": "tools/eval/src/pilot-checks.ts",
-      "digest": "sha256:9cb76aead51771c98c47d0f2e6f49d83793eb8c830dceadf561055c538dfc309"
+      "digest": "sha256:1be54fe207ce44c395875762093e122513df9505a3e6b1c1a7269a7389f6a176"
     },
     "flow_runtime": {
       "ref": "agentic/code/addons/composition-engine/lib/runtime.mjs",

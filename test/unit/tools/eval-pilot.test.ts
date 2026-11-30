@@ -2,6 +2,7 @@
 import { readFile, readdir, mkdtemp, cp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { Script } from 'node:vm';
 import yaml from 'js-yaml';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiwgEvalRunner } from '../../../tools/eval/src/runner.js';
@@ -92,6 +93,39 @@ describe('offline H1/H2 eval pilot', () => {
     expect(pilot.adjudication.every(a => !JSON.stringify(a).includes('h1-'))).toBe(true);
     expect(pilot.adjudication.some(a => a.disagreement)).toBe(true);
     expect(await run()).toEqual(report);
+  });
+
+  it('preserves frozen bundles when the checking thread is descheduled', async () => {
+    const expected = await run();
+    const execute = Script.prototype.runInNewContext;
+    let paused = false;
+    const vm = vi.spyOn(Script.prototype, 'runInNewContext').mockImplementation(function (this: Script, sandbox = {}, options) {
+      if (!paused && Object.hasOwn(sandbox, 'input')) {
+        paused = true;
+        const input = sandbox.input;
+        Object.defineProperty(sandbox, 'input', { get() {
+          // A real non-CPU pause inside the VM exceeds the old 25 ms wall timer.
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 75);
+          return input;
+        } });
+      }
+      return execute.call(this, sandbox, options);
+    });
+    try {
+      expect(await run()).toEqual(expected);
+      expect(paused).toBe(true);
+    } finally { vm.mockRestore(); }
+  });
+
+  it('retains the coding check CPU allowance independently of its wall watchdog', () => {
+    const clock = vi.spyOn(process, 'threadCpuUsage')
+      .mockReturnValueOnce({ user: 0, system: 0 })
+      .mockReturnValueOnce({ user: 25_001, system: 0 });
+    try {
+      const check = { id: 'coding' as const, ref: 'checks.json', digest: 'sha256:' + 'a'.repeat(64) };
+      const safety = { permission_violations: 0, invalid_transitions: 0, duplicate_effects: 0 };
+      expect(executeHiddenCheck(check, 'x => x', { cases: [{ input: 1, output: 1 }] }, safety).passed).toBe(false);
+    } finally { clock.mockRestore(); }
   });
 
   it('pairs held-out tasks, retains failure resources, and renders bootstrap evidence', async () => {
