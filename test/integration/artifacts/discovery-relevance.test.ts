@@ -8,6 +8,9 @@ import { syncFortemiCoreIndex } from '../../../src/artifacts/fortemi-core-sync.j
 import { discoverCapability } from '../../../src/artifacts/query-engine.js';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
+const nearMiss = JSON.parse(fs.readFileSync(
+  path.join(repoRoot, 'test/fixtures/artifacts/discovery-near-miss-ranking.json'), 'utf8',
+));
 const queries = parseDiscoveryRelevanceJsonl(fs.readFileSync(
   path.join(repoRoot, 'test/fixtures/artifacts/discovery-relevance.jsonl'), 'utf8',
 )).filter(query => /^(3067|3859|4034)-/.test(query.id));
@@ -41,6 +44,8 @@ describe('plain-language discovery relevance against shipped skills and competin
       'agentic/code/frameworks/ux-complete/skills/flow-ux-studio/SKILL.md',
       'agentic/code/frameworks/ux-complete/skills/ux-quickref/SKILL.md',
       'agentic/code/frameworks/ux-complete/agents/ux-studio-orchestrator.md',
+      'agentic/code/addons/agent-loop/schemas/checkpoint.yaml',
+      'agentic/code/addons/dataset-intelligence/schemas/dataset-workflow-handoff.v1.schema.json',
     ];
     for (const source of sources) {
       const target = path.join(tmp, source);
@@ -58,6 +63,20 @@ describe('plain-language discovery relevance against shipped skills and competin
   });
 
   for (const backend of ['local', 'fortemi-core'] as const) {
+    it.each(nearMiss.requests)(
+      `${backend}: $query ($typeFilter) ranks $expected first (#4598)`, async ({ query, typeFilter, expected }) => {
+        const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+        try {
+          await discoverCapability(tmp, { phrase: query, typeFilter, backend, limit: 3, json: true });
+          const result = JSON.parse(output.mock.calls.map(call => call[0]).join(''));
+          expect(result.results[0].name).toBe(expected);
+          if (typeFilter) expect(result.results.every((item: { type: string }) => typeFilter.includes(item.type))).toBe(true);
+        } finally {
+          output.mockRestore();
+        }
+      },
+    );
+
     it.each(['prepare a design handoff', 'prepare a design handoff for the checkout flow'])(
       `${backend}: %s ranks UX Studio first (#4546)`, async phrase => {
         const output = vi.spyOn(console, 'log').mockImplementation(() => {});

@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+### Fixed
+
+- Discovery bounds partial single-word facet boosts by query coverage and matches whole words, so "design handoff for the checkout flow" ranks the UX studio above checkpoint artifacts in mixed and skill results; schema results no longer promote Checkpoint on "handoff" alone (#4598).
+
 ## [2026.11.11] - 2026-11-29
 
 ### Added
@@ -29,7 +33,7 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 - **Claude Code's built-in `/steward` gets AIWG's policy by default.** PR Steward guidance is now on unless `delivery.pr_steward_guidance` is `false`, and `steward-quickref` is renamed `aiwg-steward-quickref` (the old name remains an alias) (#4542).
 - Doctor's Claude skill-budget check now compares tokens with tokens. The default kernel deploy measures about 1,573 of Claude's default 2,000-token listing budget. Remediation names only bundles you installed, never `aiwg use all` (#4539).
-- Discovery no longer lets one near-miss word outrank a request whose intent matches another skill ("design handoff for the checkout flow" now finds the UX studio, not Checkpoint) (#4546).
+- Discovery credits repeated trigger evidence once, so requests like "prepare a design handoff for the checkout flow" rank the UX studio above Checkpoint (#4546).
 
 ### Fixed
 

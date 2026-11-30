@@ -2,12 +2,53 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { matchedFieldTokens, scoreEntryDetailed, tokenize } from '../../../src/artifacts/query-engine-scoring.js';
+import { applyFacetFusion, diagnoseFacetActivations } from '../../../src/artifacts/discover-facets.js';
 import type { MetadataEntry } from '../../../src/artifacts/types.js';
 
 const fixture = JSON.parse(fs.readFileSync(new URL('../../fixtures/artifacts/discovery-near-miss-ranking.json', import.meta.url), 'utf8'));
 const entry = (fields: Partial<MetadataEntry>): MetadataEntry => ({
   path: `skills/${fields.name}/SKILL.md`, type: 'skill', title: '', summary: '', tags: [],
   phase: '', created: '', updated: '', checksum: '', dependencies: [], dependents: [], ...fields,
+});
+
+describe('partial facet intent (#4598)', () => {
+  it.each(['skill', 'schema'])('keeps a one-word facet below design intent for %s results', async type => {
+    const owner = entry({ ...fixture.owner, type });
+    const competitor = entry({ ...fixture.competitor, name: 'checkpoint', title: 'Workflow Checkpoint Schema',
+      type, path: `${type}s/checkpoint`, ...(type === 'schema' ? { capability: 'Recover interrupted work', triggers: [] } : {}) });
+    const phrase = 'design handoff for the checkout flow';
+    for (const relaxOverlap of [false, true]) {
+      const candidates = [competitor, owner];
+      const scored = candidates.map(entry => ({ entry, score: scoreEntryDetailed(entry, phrase, { relaxOverlap }).score }));
+      const results = await applyFacetFusion(scored, candidates, phrase);
+      expect(results[0].entry.name).toBe(owner.name);
+      const checkpoint = results.find(result => result.entry.name === 'checkpoint')!;
+      expect(checkpoint.score).toBeLessThan(results[0].score);
+      expect(checkpoint.facetDiagnostics?.[0].activation_floor).toBeLessThan(0.8);
+    }
+  });
+
+  it.each(['expansionary policy', 'personal identityless notes', 'handoffish documents'])(
+    'does not activate facets from substrings: %s', phrase => {
+      expect(diagnoseFacetActivations(phrase).filter(item => item.status === 'active')).toEqual([]);
+    },
+  );
+
+  it('preserves exact domain requests and distinctive session phrases', () => {
+    for (const phrase of ['handoff', 'persona', 'expansion']) {
+      expect(diagnoseFacetActivations(phrase).some(item => item.floor > 1)).toBe(true);
+    }
+    expect(diagnoseFacetActivations('please write session handoff documents'))
+      .toEqual(expect.arrayContaining([expect.objectContaining({ matchedIntent: 'write session handoff', floor: 0.9 })]));
+  });
+
+  it('counts a repeated word once and recognizes punctuation boundaries', () => {
+    const floor = (phrase: string) => diagnoseFacetActivations(phrase)
+      .find(item => item.matchedIntent === 'handoff')?.floor;
+    expect(floor('design handoff checkout')).toBeCloseTo(0.3);
+    expect(floor('design handoff checkout handoff')).toBeCloseTo(0.3);
+    expect(floor('design handoff: checkout')).toBeCloseTo(0.3);
+  });
 });
 
 describe('prefix-sharing domain nouns (#4546)', () => {
