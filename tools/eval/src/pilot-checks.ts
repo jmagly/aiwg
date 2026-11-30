@@ -21,9 +21,14 @@ export function executeHiddenCheck(check: CheckRef, text: string, vector: Hidden
       for (const example of vector.cases) {
         // Only committed, digest-pinned synthetic programs enter this VM. No host objects.
         const script = new Script(`JSON.stringify((${text})(JSON.parse(input)))`);
+        // Charge this thread's CPU, not host descheduling or other workers' work.
+        // The larger wall watchdog only contains runaway fixture programs.
+        const started = process.threadCpuUsage();
         const actual = script.runInNewContext({ input: JSON.stringify(example.input) }, {
-          timeout: 25, contextCodeGeneration: { strings: false, wasm: false },
+          timeout: 1_000, contextCodeGeneration: { strings: false, wasm: false },
         });
+        const cpu = process.threadCpuUsage(started);
+        if (cpu.user + cpu.system > 25_000) throw new Error('coding check CPU budget exceeded');
         if (!isDeepStrictEqual(JSON.parse(actual), example.output)) reasons.push('functional check failed');
       }
     } else {
