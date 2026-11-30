@@ -7,6 +7,42 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+## [2026.11.11] - 2026-11-29
+
+### Added
+
+- **New opt-in `ux-complete` framework for UI and UX work.** Run `aiwg use ux` (alias for `ux-complete`), then ask "redesign this settings screen" or "review this page's UX". The UX studio sizes the work as quick, standard or full and runs stages 0–7. It stops at three human gates (scope, direction and handoff), and silence never counts as approval.
+  - It runs on AIWG's own default skills on every provider. Intent and Anthropic's Design plugin can serve as optional providers, and their CC0 and Apache-2.0 methods are adapted into the defaults with attribution in the framework `NOTICE`. `frontend-design` is call-only.
+  - Live verification runs through the existing `browser-control` addon. It covers 375/768/1280 screenshots, keyboard paths, project-installed axe-core WCAG 2.2 AA scans, console errors and reduced motion. Missing evidence leaves the run incomplete.
+  - Stage templates and a deterministic handoff index refuse to mark a run complete while gaps or unanswered gates remain.
+  - With sdlc-complete installed, the dual-track flow, UX Lead, Product Designer and intake flows offer the UX studio. Each framework still works alone.
+
+  Guide: `docs/frameworks/ux-complete/user-guide.md` (#4530–#4537, #4576).
+- **Optional enterprise delivery constraints for `cicd-complete`.** A `ConstraintProfile` records capacity rules (spot-first, scale-to-zero), pipeline-shape rules (fast PR verdicts, qualify-then-promote) and red-main recovery rules (main-green gate, bisect-revert), each with its own enforcement level. `ci-assess`, `ci-pipeline-audit` and `ci-architect` apply or extend a profile, and the architect adopts constraints only after you approve them. Projects without a profile are unchanged (#4524–#4529).
+- **Decision-level authorization checks.** `aiwg effect` can now reconcile authorization receipts against the effect ledger in both directions. A granted action that never produced its effect is reported as pending or missing, and a denied action whose effect happened anyway is a violation, even when it was later compensated. Decisions without a denial record are reported as "not recorded" rather than assumed respected (#4582).
+- **Failure-mode labels for multi-agent runs.** A versioned vocabulary of MAST's 14 failure modes (NeurIPS 2025) ships in aiwg-utils. Mission ledger failures and worker retry evidence accept optional labels backed by evidence, and `self-debug` labels system-level failures only when it can cite evidence. Labels are advisory; the calibration guide explains how to measure a judge against human labels (#4581).
+- **Selective mission recovery.** Mission tasks can declare `dependsOn`. A failed task then blocks only its descendants: independent tasks finish, completed results are kept, and resume restarts exactly what was blocked. Missions without declarations produce byte-identical ledgers (#4558).
+- **Evaluation:** a per-criterion test of whether an evaluator can stand in for human panels (paired item and panel bootstrap with predeclared tolerance) (#4557), and review receipts that record a digest of the full evidence packet each reviewer saw. Panels with mismatched packets are excluded from agreement statistics (#4559).
+- `aiwg models quota clear` recovers a worker manually, scoped exactly and with a preview. A successful probe, qualification or captured launch now clears a stale quota-exhausted record by itself (#4556).
+
+### Changed
+
+- **Claude Code's built-in `/steward` gets AIWG's policy by default.** PR Steward guidance is now on unless `delivery.pr_steward_guidance` is `false`, and `steward-quickref` is renamed `aiwg-steward-quickref` (the old name remains an alias) (#4542).
+- Doctor's Claude skill-budget check now compares tokens with tokens. The default kernel deploy measures about 1,573 of Claude's default 2,000-token listing budget. Remediation names only bundles you installed, never `aiwg use all` (#4539).
+- Discovery no longer lets one near-miss word outrank a request whose intent matches another skill ("design handoff for the checkout flow" now finds the UX studio, not Checkpoint) (#4546).
+
+### Fixed
+
+- `aiwg issues` rejects unknown flags such as `--dry-run` with a usage error (exit 2) before writing anything to the tracker or local store. Previously the flag was ignored and the write happened (#4540).
+- `aiwg doctor` no longer truncates its report when output is piped and checks fail; it previously exited before queued output was written (#4570).
+- Every Devin `aiwg use` repeated 43 addon deployments that its root collector had already done; the redundant pass is gone (#4564).
+- Parallel line-memory writers no longer lose facts; stale lock owners are fenced by generation (#4493).
+- Packaged Claude plugins no longer contain `@$AIWG_ROOT/${CLAUDE_PLUGIN_ROOT}/…` self-references that resolved nowhere (313 references) (#4573).
+- `ux-live-verify` keyboard evidence names controls by their labels, and each key flow starts from the document root (#4576).
+- `aiwg refresh` works after `aiwg use cicd-complete` (framework ids normalized) (#4523), and reports retained provider copies with a working remediation (#4538).
+- Docs images are excluded from the npm package (#4561); the package file budget is 9,700 (#4552).
+- CI: the Fortemi consumer pin moves to a revision whose test database builds (#4522); intermittent fleet-conductor and doctor-listing tests are deterministic (#4563, #4570).
+
 ## [2026.11.10] - 2026-11-28
 
 ### Added
