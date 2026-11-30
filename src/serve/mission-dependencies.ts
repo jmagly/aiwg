@@ -110,10 +110,16 @@ export class MissionDependencies {
     this.ledger.activityLog.push(`cycle ${cycle.id} retry authorized after ${evidence.previousAttemptId}`);
     return true;
   }
-  async *schedule(): AsyncGenerator<WorkerCycle> {
+  append(ordered: WorkerCycle[], declaration: WorkerCycle[]): void {
+    this.ordered = ordered;
+    this.ledger.recovery!.dependencies = Object.fromEntries(declaration.map(c => [c.id, c.dependsOn ?? []]));
+  }
+  async *schedule(remainingOnly = false): AsyncGenerator<WorkerCycle> {
     const ledger = this.ledger;
     // First drain independent work; prior failures need the same owned-stop gate as fresh failures.
     for (const cycle of this.ordered) {
+      if (remainingOnly && (ledger.cycles.some(c => c.cycleId === cycle.id)
+        || ledger.checkpoint.completed.includes(cycle.id))) continue;
       if (this.prior?.checkpoint.failed.includes(cycle.id)) {
         const failed = this.prior.cycles.find(c => c.cycleId === cycle.id);
         if (failed) ledger.cycles.push(structuredClone(failed));
