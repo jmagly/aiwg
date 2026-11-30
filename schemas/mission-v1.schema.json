@@ -97,6 +97,257 @@
     "extensions": { "$ref": "#/$defs/extensions" }
   },
   "$defs": {
+    "missionGrowthPolicyV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "mode",
+        "taskCap"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "mode": {
+          "const": "evaluate-then-grow"
+        },
+        "maxRounds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "taskCap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "missionGrowthEvidenceV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "cycleId",
+        "resultDigest"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "cycleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resultDigest": {
+          "$ref": "#/$defs/missionCycleIdentityV1"
+        },
+        "inputIdentity": {
+          "$ref": "#/$defs/missionCycleIdentityV1"
+        }
+      }
+    },
+    "missionGrowthDecisionV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "reason",
+        "evidence",
+        "cycles"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/missionGrowthEvidenceV1"
+          }
+        },
+        "cycles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "runtime",
+              "prompt",
+              "dependsOn"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "runtime": {
+                "type": "string",
+                "minLength": 1
+              },
+              "prompt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dependsOn": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/missionCycleInputsV1/$defs/jsonValue"
+            }
+          }
+        }
+      }
+    },
+    "missionGrowthLedgerV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "maxRounds",
+        "taskCap",
+        "initialCycleIds",
+        "rounds",
+        "decisions",
+        "status"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "maxRounds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "taskCap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "initialCycleIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "version",
+              "reason",
+              "evidence",
+              "cycles",
+              "round",
+              "disposition"
+            ],
+            "properties": {
+              "version": {
+                "const": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "evidence": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/missionGrowthEvidenceV1"
+                }
+              },
+              "cycles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "runtime",
+                    "prompt",
+                    "dependsOn"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "runtime": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "prompt": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "dependsOn": {
+                      "type": "array",
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/missionCycleInputsV1/$defs/jsonValue"
+                  }
+                }
+              },
+              "round": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "disposition": {
+                "enum": [
+                  "appended",
+                  "complete",
+                  "budget-exhausted"
+                ]
+              }
+            }
+          }
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "complete",
+            "budget-exhausted",
+            "blocked",
+            "evaluation-failed"
+          ]
+        },
+        "report": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "missionRecoveryPolicyV1": {
       "type": "object",
       "additionalProperties": false,

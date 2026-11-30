@@ -40,7 +40,8 @@ export * from './health-trace-codecs.js';
 // production schemas/mission-v1.schema.json owner, so codecs cannot drift
 // from the shipped contract. Nothing here instantiates a Mission runtime.
 
-const CONDUCTOR_DEFINITIONS = ['missionRecoveryPolicyV1', 'missionRecoveryDetailsV1', 'missionCycleIdentityV1', 'missionCycleInputsV1'] as const;
+const CONDUCTOR_DEFINITIONS = ['missionRecoveryPolicyV1', 'missionRecoveryDetailsV1', 'missionCycleIdentityV1', 'missionCycleInputsV1',
+  'missionGrowthPolicyV1', 'missionGrowthEvidenceV1', 'missionGrowthDecisionV1', 'missionGrowthLedgerV1'] as const;
 type ConductorDefinitionName = (typeof CONDUCTOR_DEFINITIONS)[number];
 
 interface WorkerValidatorSet {

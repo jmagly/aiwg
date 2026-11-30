@@ -53,6 +53,16 @@
       "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
     },
     {
+      "path": "agentic/code/addons/aiwg-utils/skills/aiwg-mission/SKILL.md",
+      "owner": "agentic/code/addons/aiwg-utils",
+      "role": "documentation-example",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [],
+      "serialization": "markdown",
+      "migrationAction": "adapt",
+      "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
+    },
+    {
       "path": "agentic/code/addons/aiwg-utils/skills/daemon-init/SKILL.md",
       "owner": "agentic/code/addons/aiwg-utils",
       "role": "documentation-example",
@@ -220,6 +230,17 @@
       "migrationAction": "retain",
       "migrationReason": "Generated provider copy remains byte-derived from its canonical source and is not edited independently.",
       "canonicalSource": "agentic/code/addons/aiwg-utils/skills/aiwg-language-map/SKILL.md"
+    },
+    {
+      "path": "agentic/code/plugins/utils/skills/aiwg-mission/SKILL.md",
+      "owner": "agentic/code/plugins/utils",
+      "role": "documentation-example",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [],
+      "serialization": "markdown",
+      "migrationAction": "retain",
+      "migrationReason": "Generated provider copy remains byte-derived from its canonical source and is not edited independently.",
+      "canonicalSource": "agentic/code/addons/aiwg-utils/skills/aiwg-mission/SKILL.md"
     },
     {
       "path": "agentic/code/plugins/utils/skills/daemon-init/SKILL.md",
@@ -1477,6 +1498,18 @@
       "role": "producer-consumer",
       "currentVersion": "unversioned",
       "statusVocabulary": [],
+      "serialization": "typescript/javascript",
+      "migrationAction": "adapt",
+      "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
+    },
+    {
+      "path": "src/serve/mission-growth.ts",
+      "owner": "src/serve",
+      "role": "producer-consumer",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "pending"
+      ],
       "serialization": "typescript/javascript",
       "migrationAction": "adapt",
       "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
@@ -3067,6 +3100,21 @@
       "currentVersion": "unversioned",
       "statusVocabulary": [
         "failed",
+        "unknown"
+      ],
+      "serialization": "typescript/javascript",
+      "migrationAction": "retain",
+      "migrationReason": "Compatibility fixture or test remains to prove legacy reads and mixed-version behavior."
+    },
+    {
+      "path": "test/unit/serve/mission-growth.test.ts",
+      "owner": "test/unit",
+      "role": "fixture-or-test",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "incomplete",
+        "pending",
+        "running",
         "unknown"
       ],
       "serialization": "typescript/javascript",

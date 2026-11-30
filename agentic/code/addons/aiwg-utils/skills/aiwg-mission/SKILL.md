@@ -16,6 +16,17 @@ This is an **AIWG-specific kernel capability**. On Codex it surfaces as `/aiwg-m
 
 Required for each bounded worker brief: @$AIWG_ROOT/agentic/code/addons/aiwg-utils/templates/subagent-brief.md. Fill every required section; explain non-applicable fields and unrun checks.
 
+## Evaluate then grow (opt-in)
+
+For evidence-led planning, declare `MissionPlan.growthPolicy` with
+`{ "version": 1, "mode": "evaluate-then-grow", "taskCap": 20 }` and explicit
+`dependsOn` on every known task. Supply the host `evaluateGrowth` callback;
+it evaluates completed batches and returns versioned evidence references, a reason,
+and the next tasks (or an empty list to finish). Growth defaults to three rounds.
+The conductor records decisions and stops with a report when a budget is exceeded.
+Resume from the same seed plan and ledger; appended specs are recovered from the
+ledger. Details: `$AIWG_ROOT/docs/addons/aiwg-utils/mission-recovery.md`.
+
 ## Mission vs Flow vs in-stack primitive
 
 - **Mission** (this skill) = *dynamic* orchestration. The shape emerges at run time from the goal. Cross-stack capable.

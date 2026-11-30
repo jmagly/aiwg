@@ -23,6 +23,7 @@
  * @implements #1546
  */
 
+import { MissionGrowth, prepareMissionGrowth, type MissionGrowthPolicy, type MissionGrowthLedger, type EvaluateMissionGrowth } from './mission-growth.js';
 import { prepareRecovery, retryCycle, recordMissionFailure, completeMissionIdentity, type MissionRecoveryPolicy } from './mission-recovery.js';
 import { prepareStepRouting } from '../flow/step-routing.js';
 import type { ContractedStep, StepRoutingV1, FlowRoutingReport } from '../flow/step-contracts.js';
@@ -66,6 +67,7 @@ export interface WorkerCycle extends CycleSelection, ContractedStep {
 
 /** A Mission: a goal + measurable completion criterion + worker cycles. */
 export interface MissionPlan {
+  growthPolicy?: MissionGrowthPolicy;
   /** Versioned opt-in retry context and identity invalidation. */
   recoveryPolicy?: MissionRecoveryPolicy;
   missionId: string;
@@ -105,6 +107,7 @@ export interface CycleResult {
  * here is populated the same way regardless of which stack ran each worker.
  */
 export interface MissionLedger {
+  growth?: MissionGrowthLedger;
   missionId: string;
   goal: string;
   completionCriterion: string;
@@ -148,6 +151,8 @@ export type RunWorker = (
 export type ScoreOutput = (result: CycleResult) => number;
 
 export interface ConductorOptions {
+  /** Evaluate completed evidence before appending an opt-in dependency batch. */
+  evaluateGrowth?: EvaluateMissionGrowth;
   /** Optional host diagnosis of a recorded failure; never changes retry or recovery policy. */
   labelFailure?: (failure: Readonly<CycleResult>) => FailureModeLabel[] | undefined;
   /** Host checks predecessor evidence and resolves remaining launcher health/attempt budgets. */
@@ -193,7 +198,12 @@ export class MissionConductor {
    */
   async conduct(plan: MissionPlan, pool: ExecutorRegistration[], resumeFrom?: MissionLedger): Promise<MissionLedger> {
     const flow = prepareStepRouting(plan, resumeFrom);
+    // Typed flow routing (#4590) and evaluate-then-grow (#4589) are separate opt-in modes.
+    if (flow && plan.growthPolicy) {
+      throw new Error('MISSION_MODE_CONFLICT: a typed flow with explicit routing cannot also declare a growth policy');
+    }
     if (flow) plan = flow.plan;
+    else plan = prepareMissionGrowth(plan, resumeFrom);
     const ordered = flow ? undefined : declaredDependencies(plan, resumeFrom);
     assertMissionWorkerHandoff(plan, 'mission-conductor');
     for (const cycle of plan.cycles) assertMissionWorkerHandoff(cycle, 'mission-conductor');
@@ -236,7 +246,9 @@ export class MissionConductor {
     );
 
     const dependencies = ordered ? new MissionDependencies(ordered, ledger, resumeFrom, this.runWorker ? this.opts.authorizeRetry : undefined, plan.cycles, plan.recoveryPolicy) : undefined;
-    for await (const cycle of flow?.schedule(ledger) ?? dependencies?.schedule() ?? plan.cycles) {
+    const growth = !flow && plan.growthPolicy ? new MissionGrowth(plan, ledger, this.opts.evaluateGrowth, resumeFrom) : undefined;
+    const scheduled = flow?.schedule(ledger) ?? (growth ? growth.schedule(dependencies!, !!this.runWorker) : dependencies?.schedule() ?? plan.cycles);
+    for await (const cycle of scheduled) {
       const graph = plan.graph && cycle.graph ? {
         ...structuredClone(plan.graph),
         ...structuredClone(cycle.graph),

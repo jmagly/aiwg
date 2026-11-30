@@ -87,6 +87,9 @@ function nativeStateFor(source: MissionSource, record: RecordValue, statusRecord
     ?? string(record.state) ?? string(record.observed_state) ?? string(record.observedState) ?? string(record.nodeState);
   if (explicit) return explicit;
   if (source === 'mission-ledger' && record.checkpoint && typeof record.checkpoint === 'object') {
+    const growth = record.growth as RecordValue | undefined;
+    if (growth?.version === 1 && ['budget-exhausted', 'evaluation-failed', 'blocked'].includes(String(growth.status))) return 'incomplete';
+    if (growth?.version === 1 && growth.status === 'pending') return 'running';
     const checkpoint = record.checkpoint as RecordValue;
     if (Array.isArray(checkpoint.pending) && checkpoint.pending.length) return 'running';
     if (Array.isArray(checkpoint.failed) && checkpoint.failed.length) return 'failed';

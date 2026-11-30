@@ -116,6 +116,7 @@
         "test/unit/ralph-external/worker-retry-correction.test.mjs",
         "test/unit/serve/mission-dependencies.test.ts",
         "test/unit/serve/mission-recovery.test.ts",
+        "test/unit/serve/mission-growth.test.ts",
         "test/unit/serve/mission-recovery-golden.test.ts",
         "test/unit/serve/mission-legacy-bytes.test.ts",
         "test/unit/ralph-external/worker-termination-budget.test.mjs",
