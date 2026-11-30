@@ -632,7 +632,10 @@
     "frameworks/ux-complete/user-guide",
     "addons/aiwg-utils/mast-failure-modes",
     "addons/aiwg-utils/mission-recovery",
-    "addons/aiwg-utils/flow-step-contracts"
+    "addons/aiwg-utils/flow-step-contracts",
+    "tools/eval",
+    "tools/eval/topology-search-4592-plan",
+    "tools/eval/topology-search-4592-readiness"
   ],
   "sections": [
     {
@@ -4845,6 +4848,27 @@
       "summary": "Stable procedures can opt in to declared successors and typed judgments. Existing",
       "file": "addons/aiwg-utils/flow-step-contracts.md",
       "parent": "addons/aiwg-utils"
+    },
+    {
+      "id": "tools/eval",
+      "title": "Eval",
+      "summary": "",
+      "collapsed": true,
+      "parent": "tools"
+    },
+    {
+      "id": "tools/eval/topology-search-4592-plan",
+      "title": "Topology Search 4592 Plan",
+      "summary": "Status: protocol frozen before evaluation; eligibility review pending. This is",
+      "file": "tools/eval/topology-search-4592-plan.md",
+      "parent": "tools/eval"
+    },
+    {
+      "id": "tools/eval/topology-search-4592-readiness",
+      "title": "Topology Search 4592 Readiness",
+      "summary": "Recommendation: no-go for study execution at this baseline. No qualifying",
+      "file": "tools/eval/topology-search-4592-readiness.md",
+      "parent": "tools/eval"
     }
   ],
   "pages": [

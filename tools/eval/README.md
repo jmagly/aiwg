@@ -2,6 +2,14 @@
 
 Evaluate local and cloud models for AIWG compatibility across 6 dimensions.
 
+## Offline topology search preregistration (#4592)
+
+The [frozen plan](docs/topology-search-4592-plan.md) specifies existing-flow
+eligibility, development/held-out separation, fixed search and cost budgets,
+and equal-size random controls. The [readiness disposition](docs/topology-search-4592-readiness.md)
+records a no-go: no qualifying existing-flow offline evaluation set was found.
+No topology study was run; synthetic H2 replay is not evidence for these flows.
+
 ## Quick Start
 
 ```bash

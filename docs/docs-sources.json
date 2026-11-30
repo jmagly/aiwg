@@ -511,6 +511,16 @@
   },
   {
     "kind": "tools",
+    "name": "eval",
+    "source": "tools/eval/docs",
+    "dest": "docs/tools/eval",
+    "files": [
+      "topology-search-4592-plan.md",
+      "topology-search-4592-readiness.md"
+    ]
+  },
+  {
+    "kind": "tools",
     "name": "ralph-external",
     "source": "tools/ralph-external/docs",
     "dest": "docs/tools/ralph-external",
