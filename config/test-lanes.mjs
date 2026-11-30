@@ -66,28 +66,28 @@ export const deploymentFiles = [
   // sdlc-complete and ux-complete together, and each framework alone (#4535).
   'test/integration/sdlc-ux-complement-deployment.test.ts',
 ];
-// CI keeps full-corpus deployments serial within each shard. The legacy
-// Devin upgrade regression (#4359) owns a third shard (~555 s locally), so
-// the original provider groups retain their existing 18-minute tag budget.
+// CI keeps full-corpus deployments serial within each shard. Greedy longest-first
+// packing from CI runs 121250/121405 (#4597) estimates 612927/564770/572148 ms,
+// each below 18 minutes (60% of the 30-minute timeout). Repack when costs change.
 // Partition guards live in test/unit/testing/deployment-lane.test.ts.
 // Reproduce each file alone: nice -n 19 npm run test:deployment -- <file>.
 export const deploymentShards = [
   [
+    'test/integration/remove-deployment.test.ts',
+    'test/integration/bundle-reconciliation-codex-cli.test.ts',
     'test/integration/ux-complete-deployment.test.ts',
-    'test/integration/bundle-reconciliation-cli.test.ts',
     'test/integration/guided-setup-walkthrough.test.ts',
-    'test/integration/hermes-deployment.test.ts',
-    'test/integration/use-all-deployment.test.ts',
-    'test/integration/flue-deployment.test.ts',
   ],
   [
-    'test/integration/bundle-reconciliation-codex-cli.test.ts',
-    'test/integration/remove-deployment.test.ts',
+    'test/integration/flue-deployment.test.ts',
+    'test/integration/use-all-deployment.test.ts',
+    'test/integration/devin-legacy-migration.test.ts',
+    'test/integration/hermes-deployment.test.ts',
+  ],
+  [
+    'test/integration/bundle-reconciliation-cli.test.ts',
     'test/integration/refresh-managed-deployment.test.ts',
     'test/integration/harness-bootstrap-audit.test.ts',
-  ],
-  [
-    'test/integration/devin-legacy-migration.test.ts',
     'test/integration/sdlc-ux-complement-deployment.test.ts',
   ],
 ];

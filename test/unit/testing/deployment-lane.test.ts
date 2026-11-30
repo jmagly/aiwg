@@ -82,6 +82,35 @@ describe('required provider deployment lane', () => {
     }
   });
 
+  it('packs longest-first using CI runs 121250/121405 with 18-minute headroom (#4597)', () => {
+    const measuredMs: Record<string, number> = {
+      'bundle-reconciliation-cli': 239270,
+      'bundle-reconciliation-codex-cli': 150562,
+      'devin-legacy-migration': 116543,
+      'flue-deployment': 288120,
+      'guided-setup-walkthrough': 71344,
+      'harness-bootstrap-audit': 123360,
+      'hermes-deployment': 8733,
+      'refresh-managed-deployment': 190944,
+      'remove-deployment': 307818,
+      'sdlc-ux-complement-deployment': 18574,
+      'use-all-deployment': 151374,
+      'ux-complete-deployment': 83203,
+    };
+    const measuredFiles = Object.entries(measuredMs)
+      .map(([name, ms]) => ({ file: `test/integration/${name}.test.ts`, ms }));
+    expect(measuredFiles.map(({ file }) => file).sort()).toEqual([...deploymentFiles].sort());
+    const packed = Array.from({ length: 3 }, () => ({ files: [] as string[], ms: 0 }));
+    for (const { file, ms } of measuredFiles.sort((a, b) => b.ms - a.ms)) {
+      // Prefer the first shard on ties, matching stable longest-first packing.
+      const lightest = packed.reduce((a, b) => a.ms <= b.ms ? a : b);
+      lightest.files.push(file);
+      lightest.ms += ms;
+    }
+    expect(deploymentShards).toEqual(packed.map(shard => shard.files));
+    for (const shard of packed) expect(shard.ms).toBeLessThan(0.6 * 30 * 60_000);
+  });
+
   it('keeps the expensive provider reconciliation suites on different shards (#4063)', () => {
     const files = ['bundle-reconciliation-cli', 'bundle-reconciliation-codex-cli']
       .map(name => `test/integration/${name}.test.ts`);
