@@ -250,9 +250,9 @@ smokes and focused CLI contracts remain on every merge. The `test:deployment`
 lane owns the full-corpus deployment suites and runs them one file at a time.
 CI splits it into three shards (`deploymentShards` in `config/test-lanes.mjs`),
 selected with `AIWG_DEPLOYMENT_SHARD=1`, `2`, or `3`. Locally, `npm run test:deployment`
-runs every file. The real legacy Devin upgrade regression owns shard 3; the
-original provider suites keep their existing groups and deadlines. When you add
-a deployment suite, consider its measured time when assigning a shard. See
+runs every file. Shards use greedy longest-first packing from measured per-file
+CI durations: assign each next-slowest file to the lightest shard. Rebalance when
+costs change, keeping each estimate below 18 minutes (60% of the 30-minute timeout). See
 [release validation](versioning.md#publication-surfaces-and-release-infrastructure-validation) for the
 required pre-tag/publication gates and manual workflow entry point.
 
