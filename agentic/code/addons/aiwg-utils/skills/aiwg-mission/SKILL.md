@@ -127,3 +127,7 @@ Before hand-rolling a Mission, run `aiwg discover "<the goal>"` — a curated Fl
 - `.aiwg/research/provider-workflow-integration.md` — why Codex `/workflow` is not core (#1535)
 - #1534 (epic), #1544 (this command), #1546 (cross-stack Missions), #1536 (Missions/Flows naming)
 - `aiwg mc` (mission-control) — the durable dispatch surface
+
+## Optional retry context and correction recovery
+
+For dependency missions, opt in with `recoveryPolicy: { version: 1, attemptHistory: true, inputIdentity: true }`. Retries receive bounded prior errors and verifier output through the existing worker prompt and retain the existing retry budget and health gates. Completed tasks record input identities; corrections invalidate only their descendants on resume. Keep completed siblings. See `$AIWG_ROOT/docs/addons/aiwg-utils/mission-recovery.md` for correction requests, stale sets and research caveats.

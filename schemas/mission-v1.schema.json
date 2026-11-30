@@ -97,6 +97,109 @@
     "extensions": { "$ref": "#/$defs/extensions" }
   },
   "$defs": {
+    "missionRecoveryPolicyV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "attemptHistory": {
+          "type": "boolean"
+        },
+        "inputIdentity": {
+          "type": "boolean"
+        },
+        "corrections": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "missionRecoveryDetailsV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "history": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "attempt",
+                "priorError"
+              ],
+              "properties": {
+                "attempt": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "priorError": {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                "verifierOutput": {
+                  "type": "string",
+                  "maxLength": 4096
+                }
+              }
+            }
+          }
+        },
+        "stale": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "invalidated": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "missionCycleIdentityV1": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "missionCycleInputsV1": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/missionCycleInputsV1/$defs/jsonValue" },
+      "$defs": {
+        "jsonValue": {
+          "anyOf": [
+            { "type": "null" },
+            { "type": "boolean" },
+            { "type": "string" },
+            { "type": "number" },
+            { "type": "array", "items": { "$ref": "#/$defs/missionCycleInputsV1/$defs/jsonValue" } },
+            { "type": "object", "additionalProperties": { "$ref": "#/$defs/missionCycleInputsV1/$defs/jsonValue" } }
+          ]
+        }
+      }
+    },
     "extensions": {
       "type": "object",
       "propertyNames": { "pattern": "^[a-z0-9][a-z0-9.-]*\\.[a-z0-9][a-z0-9._-]*$" },

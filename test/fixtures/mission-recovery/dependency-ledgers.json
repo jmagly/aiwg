@@ -1,0 +1,364 @@
+{
+  "planned": {
+    "missionId": "diamond",
+    "goal": "Recover one diamond branch",
+    "completionCriterion": "Join waits for both parents",
+    "executionMode": "plan-only",
+    "scorerId": null,
+    "activityLog": [
+      "mission diamond start — goal: Recover one diamond branch — 4 cycle(s) — mode: plan-only, scorer: (none)",
+      "cycle root → executor fake (local) on codex: dispatch worker to codex executor via /goal (Synthetic root)",
+      "cycle root PLANNED on codex — execution pending",
+      "best-output unavailable: no scorer configured",
+      "mission diamond end — completed 0, failed 0, runtimes [], total cost 0"
+    ],
+    "cycles": [
+      {
+        "cycleId": "root",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "plan-only: worker not configured; execution pending",
+        "cost": 0
+      }
+    ],
+    "totalCost": 0,
+    "checkpoint": {
+      "completed": [],
+      "pending": [
+        "join",
+        "left",
+        "right",
+        "root"
+      ],
+      "failed": [],
+      "blocked": [],
+      "preserved": []
+    },
+    "runtimesUsed": [],
+    "recovery": {
+      "dependencies": {
+        "join": [
+          "left",
+          "right"
+        ],
+        "left": [
+          "root"
+        ],
+        "right": [
+          "root"
+        ],
+        "root": []
+      },
+      "cuts": [
+        {
+          "failed": [],
+          "blocked": [],
+          "preserved": []
+        }
+      ],
+      "retried": [],
+      "attempts": []
+    }
+  },
+  "first": {
+    "missionId": "diamond",
+    "goal": "Recover one diamond branch",
+    "completionCriterion": "Join waits for both parents",
+    "executionMode": "executed",
+    "scorerId": null,
+    "activityLog": [
+      "mission diamond start — goal: Recover one diamond branch — 4 cycle(s) — mode: executed, scorer: (none)",
+      "cycle root → executor fake (local) on codex: dispatch worker to codex executor via /goal (Synthetic root)",
+      "cycle root done on codex (cost 2)",
+      "cycle left → executor fake (local) on codex: dispatch worker to codex executor via /goal (Synthetic left)",
+      "cycle left FAILED on codex — worker error: injected",
+      "cycle right → executor fake (local) on codex: dispatch worker to codex executor via /goal (Synthetic right)",
+      "cycle right done on codex (cost 2)",
+      "best-output unavailable: no scorer configured",
+      "mission diamond end — completed 2, failed 1, runtimes [codex], total cost 4"
+    ],
+    "cycles": [
+      {
+        "cycleId": "root",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "local fallback (no vm/container executor)",
+        "output": "root",
+        "cost": 2
+      },
+      {
+        "cycleId": "left",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "worker error: injected",
+        "cost": 0
+      },
+      {
+        "cycleId": "right",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "local fallback (no vm/container executor)",
+        "output": "right",
+        "cost": 2
+      }
+    ],
+    "totalCost": 4,
+    "checkpoint": {
+      "completed": [
+        "root",
+        "right"
+      ],
+      "pending": [
+        "join"
+      ],
+      "failed": [
+        "left"
+      ],
+      "blocked": [
+        "join"
+      ],
+      "preserved": [
+        "root",
+        "right"
+      ]
+    },
+    "runtimesUsed": [
+      "codex"
+    ],
+    "recovery": {
+      "dependencies": {
+        "join": [
+          "left",
+          "right"
+        ],
+        "left": [
+          "root"
+        ],
+        "right": [
+          "root"
+        ],
+        "root": []
+      },
+      "cuts": [
+        {
+          "failed": [
+            "left"
+          ],
+          "blocked": [
+            "join"
+          ],
+          "preserved": [
+            "root",
+            "right"
+          ]
+        }
+      ],
+      "retried": [],
+      "attempts": []
+    }
+  },
+  "resumed": {
+    "missionId": "diamond",
+    "goal": "Recover one diamond branch",
+    "completionCriterion": "Join waits for both parents",
+    "executionMode": "executed",
+    "scorerId": null,
+    "activityLog": [
+      "mission diamond start — goal: Recover one diamond branch — 4 cycle(s) — mode: executed, scorer: (none) (resume: 2 carried)",
+      "cycle root resumed (was complete on codex)",
+      "cycle right resumed (was complete on codex)",
+      "cycle left retry authorized after owned",
+      "cycle left → executor fake (local) on codex: dispatch worker to codex executor via /goal (Synthetic left)",
+      "cycle left done on codex (cost 2)",
+      "cycle join → executor fake (local) on codex: dispatch worker to codex executor via /goal (Synthetic join)",
+      "cycle join done on codex (cost 2)",
+      "best-output unavailable: no scorer configured",
+      "mission diamond end — completed 4, failed 0, runtimes [codex], total cost 8"
+    ],
+    "cycles": [
+      {
+        "cycleId": "root",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "local fallback (no vm/container executor)",
+        "output": "root",
+        "cost": 2
+      },
+      {
+        "cycleId": "right",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "local fallback (no vm/container executor)",
+        "output": "right",
+        "cost": 2
+      },
+      {
+        "cycleId": "left",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "local fallback (no vm/container executor)",
+        "output": "left",
+        "cost": 2
+      },
+      {
+        "cycleId": "join",
+        "runtime": "codex",
+        "primitive": "/goal",
+        "executorId": "local",
+        "routed": true,
+        "reason": "local fallback (no vm/container executor)",
+        "output": "join",
+        "cost": 2
+      }
+    ],
+    "totalCost": 8,
+    "checkpoint": {
+      "completed": [
+        "root",
+        "right",
+        "left",
+        "join"
+      ],
+      "pending": [],
+      "failed": [],
+      "blocked": [],
+      "preserved": [
+        "root",
+        "right",
+        "left",
+        "join"
+      ]
+    },
+    "runtimesUsed": [
+      "codex"
+    ],
+    "recovery": {
+      "dependencies": {
+        "join": [
+          "left",
+          "right"
+        ],
+        "left": [
+          "root"
+        ],
+        "right": [
+          "root"
+        ],
+        "root": []
+      },
+      "cuts": [
+        {
+          "failed": [
+            "left"
+          ],
+          "blocked": [
+            "join"
+          ],
+          "preserved": [
+            "root",
+            "right"
+          ]
+        },
+        {
+          "failed": [],
+          "blocked": [],
+          "preserved": [
+            "root",
+            "right",
+            "left"
+          ]
+        },
+        {
+          "failed": [],
+          "blocked": [],
+          "preserved": [
+            "root",
+            "right",
+            "left",
+            "join"
+          ]
+        }
+      ],
+      "retried": [
+        "left"
+      ],
+      "attempts": [
+        {
+          "cycleId": "left",
+          "previousAttemptId": "owned",
+          "taskBindingDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "termination": "confirmed",
+          "health": {
+            "version": 1,
+            "startupSeconds": 60,
+            "checkSeconds": 15,
+            "quietSeconds": 90,
+            "stallSeconds": 300,
+            "diagnosticGraceSeconds": 10,
+            "terminateGraceSeconds": 5,
+            "hardTimeoutSeconds": 10,
+            "maxSteps": 100,
+            "stepEnforcement": "external",
+            "scale": 1,
+            "profileRef": "fake",
+            "runDir": null,
+            "origins": {
+              "startupSeconds": [
+                "defaults/parallelism.health.startupSeconds"
+              ],
+              "checkSeconds": [
+                "defaults/parallelism.health.checkSeconds"
+              ],
+              "quietSeconds": [
+                "defaults/parallelism.health.quietSeconds"
+              ],
+              "stallSeconds": [
+                "defaults/parallelism.health.stallSeconds"
+              ],
+              "diagnosticGraceSeconds": [
+                "defaults/parallelism.health.diagnosticGraceSeconds",
+                "runtime/remainingWallSeconds"
+              ],
+              "terminateGraceSeconds": [
+                "defaults/parallelism.health.terminateGraceSeconds"
+              ],
+              "hardTimeoutSeconds": [
+                "runtime/remainingWallSeconds"
+              ],
+              "maxSteps": [
+                "defaults/parallelism.health.maxSteps"
+              ],
+              "scale": [
+                "defaults/parallelism.health.roleScale.coding",
+                "defaults/parallelism.health.effortScale.not-applicable",
+                "defaults/parallelism.health.modelScale"
+              ],
+              "stepEnforcement": [
+                "profile/controls/stepCap"
+              ]
+            },
+            "truncatedWindows": [
+              "startup",
+              "quiet",
+              "stall"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -2,6 +2,7 @@
 import { validateWorkerPayload } from '../mission-protocol/codecs.js';
 import type { WorkerEffectiveHealth } from '../mission-protocol/types.js';
 import type { CycleResult, MissionLedger, MissionPlan, WorkerCycle } from './mission-conductor.js';
+import { recoveryDetails, recordMissionFailure, retryCycle, type MissionRecoveryPolicy, type MissionRecoveryDetails } from './mission-recovery.js';
 import { copyFailureModes, type FailureModeLabel } from './failure-modes.js';
 
 /** Host evidence from prepareWorkerRetry; worker claims never authorize a retry. */
@@ -16,6 +17,7 @@ export interface MissionRetryEvidence {
 export type AuthorizeMissionRetry = (cycle: WorkerCycle, failed: CycleResult) =>
   MissionRetryEvidence | null | Promise<MissionRetryEvidence | null>;
 export interface MissionRecovery {
+  details?: MissionRecoveryDetails;
   dependencies: Record<string, string[]>;
   cuts: Array<{ failed: string[]; blocked: string[]; preserved: string[] }>;
   retried: string[];
@@ -62,9 +64,18 @@ export function declaredDependencies(plan: MissionPlan, prior?: MissionLedger): 
 export class MissionDependencies {
   readonly retryEvidence = new Map<string, MissionRetryEvidence>();
   constructor(private ordered: WorkerCycle[], private ledger: MissionLedger,
-    private prior?: MissionLedger, private authorize?: AuthorizeMissionRetry, declaration = ordered) {
+    private prior?: MissionLedger, private authorize?: AuthorizeMissionRetry, declaration = ordered, policy?: MissionRecoveryPolicy) {
     ledger.recovery = { dependencies: Object.fromEntries(declaration.map(c => [c.id, c.dependsOn ?? []])),
       cuts: structuredClone(prior?.recovery?.cuts ?? []), retried: [...(prior?.recovery?.retried ?? [])], attempts: structuredClone(prior?.recovery?.attempts ?? []) };
+    if (policy) {
+      ledger.recovery.details = recoveryDetails(policy, prior);
+      for (const result of prior?.cycles ?? []) {
+        const history = ledger.recovery.details.history;
+        if (prior?.checkpoint.failed.includes(result.cycleId) && !(history && Object.hasOwn(history, result.cycleId))) {
+          recordMissionFailure(ledger, result);
+        }
+      }
+    }
     ledger.checkpoint.blocked = []; ledger.checkpoint.preserved = [];
   }
   private cut(): void {
@@ -82,7 +93,7 @@ export class MissionDependencies {
     const recovery = this.ledger.recovery!;
     if (!failed || !this.authorize || recovery.retried.includes(cycle.id)) return false;
     let evidence: MissionRetryEvidence | null;
-    try { evidence = await this.authorize(cycle, failed); }
+    try { evidence = await this.authorize(retryCycle(cycle, this.ledger), failed); }
     catch (error) {
       this.ledger.activityLog.push(`cycle ${cycle.id} retry refused: ${String(error)}`); return false;
     }

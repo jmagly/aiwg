@@ -23,6 +23,7 @@
  * @implements #1546
  */
 
+import { prepareRecovery, retryCycle, recordMissionFailure, completeMissionIdentity, type MissionRecoveryPolicy } from './mission-recovery.js';
 import { declaredDependencies, MissionDependencies, type AuthorizeMissionRetry, type MissionRecovery, type MissionRetryEvidence } from './mission-dependencies.js';
 import { routeMission } from './agent-router.js';
 import { routeCycleWorker, type CycleSelection, type RoutedWorkerInvocation } from './cycle-delegation.js';
@@ -42,6 +43,8 @@ export interface WorkerCycle extends CycleSelection {
   id: string;
   /** Explicit prerequisite cycle IDs; omission retains legacy sequential behavior. */
   dependsOn?: string[];
+  /** Declared JSON inputs used by opt-in input identity. */
+  inputs?: Record<string, unknown>;
   /** Which stack runs this worker (resolved to a `runtime:<name>` filter). */
   runtime: string;
   /** The worker task the dispatched executor drives via its native primitive. */
@@ -61,6 +64,8 @@ export interface WorkerCycle extends CycleSelection {
 
 /** A Mission: a goal + measurable completion criterion + worker cycles. */
 export interface MissionPlan {
+  /** Versioned opt-in retry context and identity invalidation. */
+  recoveryPolicy?: MissionRecoveryPolicy;
   missionId: string;
   goal: string;
   /** Measurable completion criterion (per the vague-discretion rule). */
@@ -72,6 +77,8 @@ export interface MissionPlan {
 
 /** Outcome of dispatching one worker cycle. */
 export interface CycleResult {
+  /** SHA-256 of declared spec, inputs and parent identities, only when opted in. */
+  inputIdentity?: string;
   /** Advisory MAST v1 labels, supplied with trace evidence; absence means unlabeled. */
   failureModes?: FailureModeLabel[];
   cycleId: string;
@@ -192,6 +199,7 @@ export class MissionConductor {
     if (plan.cycles.some((cycle) => cycle.graph) && !plan.graph) {
       throw new Error('Graph-projected worker cycles require MissionPlan.graph identity.');
     }
+    resumeFrom = prepareRecovery(plan, ordered, resumeFrom);
     const carried = new Map<string, CycleResult>();
     if (resumeFrom) {
       for (const c of resumeFrom.cycles) {
@@ -219,7 +227,7 @@ export class MissionConductor {
         (resumeFrom ? ` (resume: ${carried.size} carried)` : ''),
     );
 
-    const dependencies = ordered ? new MissionDependencies(ordered, ledger, resumeFrom, this.runWorker ? this.opts.authorizeRetry : undefined, plan.cycles) : undefined;
+    const dependencies = ordered ? new MissionDependencies(ordered, ledger, resumeFrom, this.runWorker ? this.opts.authorizeRetry : undefined, plan.cycles, plan.recoveryPolicy) : undefined;
     for await (const cycle of dependencies?.schedule() ?? plan.cycles) {
       const graph = plan.graph && cycle.graph ? {
         ...structuredClone(plan.graph),
@@ -251,6 +259,7 @@ export class MissionConductor {
         };
         ledger.cycles.push(result);
         annotateMissionFailure(result, this.opts.labelFailure);
+        recordMissionFailure(ledger, result);
         ledger.checkpoint.failed.push(cycle.id);
         ledger.activityLog.push(`cycle ${cycle.id} UNROUTABLE — ${result.reason}`);
         continue;
@@ -273,13 +282,15 @@ export class MissionConductor {
         };
         ledger.cycles.push(result);
         annotateMissionFailure(result, this.opts.labelFailure);
+        recordMissionFailure(ledger, result);
         ledger.checkpoint.failed.push(cycle.id);
         ledger.activityLog.push(`cycle ${cycle.id} UNASSIGNED — ${result.reason}`);
         continue;
       }
 
       const executor = routing.selected.executor;
-      const invocation = adapter.invoke(cycle.prompt, graph);
+      const dispatched = dependencies?.retryEvidence.has(cycle.id) ? retryCycle(cycle, ledger) : cycle;
+      const invocation = adapter.invoke(dispatched.prompt, graph);
       ledger.activityLog.push(
         `cycle ${cycle.id} → executor ${executor.name} (${executor.executorId}) on ${cycle.runtime}: ${invocation.describe}`,
       );
@@ -334,9 +345,9 @@ export class MissionConductor {
           if (recovered) reason = `file effect ${intent.effectId} completed; worker replay skipped`;
         }
         if (!recovered) {
-          const selected = await routeCycleWorker(cycle, invocation, ledger.activityLog, this.opts.cwd);
+          const selected = await routeCycleWorker(dispatched, invocation, ledger.activityLog, this.opts.cwd);
           const retry = dependencies?.retryEvidence.get(cycle.id);
-          const ran = await this.runWorker(cycle, executor, retry ? { ...selected, retry } : selected);
+          const ran = await this.runWorker(dispatched, executor, retry ? { ...selected, retry } : selected);
           output = ran.output;
           workerResult = ran.workerResult === undefined ? undefined : structuredClone(ran.workerResult);
           cost = ran.cost ?? 0;
@@ -355,10 +366,12 @@ export class MissionConductor {
           routed: true,
           reason: `worker error: ${err instanceof Error ? err.message : String(err)}`,
           cost: 0,
+          ...(plan.recoveryPolicy?.attemptHistory && workerResult ? { workerResult } : {}),
           ...(graph ? { graph } : {}),
         };
         ledger.cycles.push(result);
         annotateMissionFailure(result, this.opts.labelFailure);
+        recordMissionFailure(ledger, result);
         ledger.checkpoint.failed.push(cycle.id);
         ledger.activityLog.push(`cycle ${cycle.id} FAILED on ${cycle.runtime} — ${result.reason}`);
         continue;
@@ -376,6 +389,7 @@ export class MissionConductor {
         cost,
         ...(graph ? { graph } : {}),
       };
+      completeMissionIdentity(plan, cycle, ledger, result);
       ledger.cycles.push(result);
       ledger.checkpoint.completed.push(cycle.id);
       ledger.totalCost += cost;

@@ -40,11 +40,14 @@ export * from './health-trace-codecs.js';
 // production schemas/mission-v1.schema.json owner, so codecs cannot drift
 // from the shipped contract. Nothing here instantiates a Mission runtime.
 
+const CONDUCTOR_DEFINITIONS = ['missionRecoveryPolicyV1', 'missionRecoveryDetailsV1', 'missionCycleIdentityV1', 'missionCycleInputsV1'] as const;
+type ConductorDefinitionName = (typeof CONDUCTOR_DEFINITIONS)[number];
+
 interface WorkerValidatorSet {
   schemaId: string;
   schema: Record<string, unknown>;
   bundleDigest: string;
-  validators: Map<WorkerDefinitionName, ValidateFunction>;
+  validators: Map<WorkerDefinitionName | ConductorDefinitionName, ValidateFunction>;
 }
 
 let cachedWorkerValidators: WorkerValidatorSet | undefined;
@@ -71,8 +74,8 @@ function loadWorkerValidators(): WorkerValidatorSet {
     if (typeof schema.$id !== 'string') throw new WorkerContractError('OG_CONTRACT_INVALID', 'Worker contract owner has no schema $id.');
     const ajv = addFormats(new Ajv2020({ strict: true, strictRequired: false, allErrors: true }));
     ajv.addSchema(schema);
-    const validators = new Map<WorkerDefinitionName, ValidateFunction>();
-    for (const definition of WORKER_DEFINITIONS) validators.set(definition, ajv.compile({ $ref: `${schema.$id}#/$defs/${definition}` }));
+    const validators = new Map<WorkerDefinitionName | ConductorDefinitionName, ValidateFunction>();
+    for (const definition of [...WORKER_DEFINITIONS, ...CONDUCTOR_DEFINITIONS]) validators.set(definition, ajv.compile({ $ref: `${schema.$id}#/$defs/${definition}` }));
     cachedWorkerValidators = { schema, schemaId: schema.$id, bundleDigest: workerBundleDigestFor(schema), validators };
   }
   return cachedWorkerValidators;
@@ -103,7 +106,7 @@ export const WORKER_MAX_JSON_BYTES = 262_144;
 export const WORKER_MAX_NESTING_DEPTH = 16;
 
 /** Validate a worker payload against its bundled definition. Closed shapes reject unknown fields. */
-export function validateWorkerPayload(definition: WorkerDefinitionName, value: unknown): WorkerPayloadValidation {
+export function validateWorkerPayload(definition: WorkerDefinitionName | ConductorDefinitionName, value: unknown): WorkerPayloadValidation {
   const semanticErrors = workerSemanticErrors(value, WORKER_MAX_JSON_BYTES, WORKER_MAX_NESTING_DEPTH);
   if (semanticErrors.length) return { valid: false, errors: semanticErrors };
   const validate = loadWorkerValidators().validators.get(definition);

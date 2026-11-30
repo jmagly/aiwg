@@ -33,6 +33,16 @@
       "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
     },
     {
+      "path": "agentic/code/addons/aiwg-utils/docs/mission-recovery.md",
+      "owner": "agentic/code/addons/aiwg-utils",
+      "role": "documentation-example",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [],
+      "serialization": "markdown",
+      "migrationAction": "adapt",
+      "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
+    },
+    {
       "path": "agentic/code/addons/aiwg-utils/skills/aiwg-language-map/SKILL.md",
       "owner": "agentic/code/addons/aiwg-utils",
       "role": "documentation-example",
@@ -188,6 +198,17 @@
       "migrationAction": "retain",
       "migrationReason": "Generated provider copy remains byte-derived from its canonical source and is not edited independently.",
       "canonicalSource": "agentic/code/addons/agent-loop/skills/mission-control/manifest.json"
+    },
+    {
+      "path": "agentic/code/plugins/utils/docs/mission-recovery.md",
+      "owner": "agentic/code/plugins/utils",
+      "role": "documentation-example",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [],
+      "serialization": "markdown",
+      "migrationAction": "retain",
+      "migrationReason": "Generated provider copy remains byte-derived from its canonical source and is not edited independently.",
+      "canonicalSource": "agentic/code/addons/aiwg-utils/docs/mission-recovery.md"
     },
     {
       "path": "agentic/code/plugins/utils/skills/aiwg-language-map/SKILL.md",
@@ -412,6 +433,16 @@
       "currentVersion": "unversioned",
       "statusVocabulary": [],
       "serialization": "json",
+      "migrationAction": "adapt",
+      "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
+    },
+    {
+      "path": "docs/addons/aiwg-utils/mission-recovery.md",
+      "owner": "docs/addons",
+      "role": "documentation-example",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [],
+      "serialization": "markdown",
       "migrationAction": "adapt",
       "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
     },
@@ -728,7 +759,7 @@
       "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
     },
     {
-      "path": "schemas/catalog/domains/repository-json-schemas.json",
+      "path": "schemas/catalog/domains/control-plane.json",
       "owner": "schemas/catalog",
       "role": "schema",
       "currentVersion": "mission.aiwg.io/v1",
@@ -1443,6 +1474,16 @@
       "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
     },
     {
+      "path": "src/serve/mission-recovery.ts",
+      "owner": "src/serve",
+      "role": "producer-consumer",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [],
+      "serialization": "typescript/javascript",
+      "migrationAction": "adapt",
+      "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
+    },
+    {
       "path": "src/serve/mission-summary.ts",
       "owner": "src/serve",
       "role": "producer-consumer",
@@ -2120,6 +2161,34 @@
       "currentVersion": "unversioned",
       "statusVocabulary": [
         "cancelled"
+      ],
+      "serialization": "json",
+      "migrationAction": "retain",
+      "migrationReason": "Compatibility fixture or test remains to prove legacy reads and mixed-version behavior."
+    },
+    {
+      "path": "test/fixtures/mission-recovery/correction-ledgers.json",
+      "owner": "test/fixtures",
+      "role": "fixture-or-test",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "completed",
+        "failed",
+        "pending"
+      ],
+      "serialization": "json",
+      "migrationAction": "retain",
+      "migrationReason": "Compatibility fixture or test remains to prove legacy reads and mixed-version behavior."
+    },
+    {
+      "path": "test/fixtures/mission-recovery/dependency-ledgers.json",
+      "owner": "test/fixtures",
+      "role": "fixture-or-test",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "completed",
+        "failed",
+        "pending"
       ],
       "serialization": "json",
       "migrationAction": "retain",
@@ -2974,6 +3043,29 @@
       "currentVersion": "unversioned",
       "statusVocabulary": [
         "done"
+      ],
+      "serialization": "typescript/javascript",
+      "migrationAction": "retain",
+      "migrationReason": "Compatibility fixture or test remains to prove legacy reads and mixed-version behavior."
+    },
+    {
+      "path": "test/unit/serve/mission-recovery-golden.test.ts",
+      "owner": "test/unit",
+      "role": "fixture-or-test",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [],
+      "serialization": "typescript/javascript",
+      "migrationAction": "retain",
+      "migrationReason": "Compatibility fixture or test remains to prove legacy reads and mixed-version behavior."
+    },
+    {
+      "path": "test/unit/serve/mission-recovery.test.ts",
+      "owner": "test/unit",
+      "role": "fixture-or-test",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "done",
+        "failed"
       ],
       "serialization": "typescript/javascript",
       "migrationAction": "retain",
