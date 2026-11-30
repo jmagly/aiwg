@@ -97,7 +97,7 @@ export function recordMissionFailure(ledger: MissionLedger, result: CycleResult)
   const entries: MissionAttempt[] = Object.hasOwn(history, result.cycleId) ? history[result.cycleId] : [];
   Object.defineProperty(history, result.cycleId, { value: entries, enumerable: true, configurable: true, writable: true });
   entries.push({ attempt: (entries.at(-1)?.attempt ?? 0) + 1, priorError: result.reason.slice(0, 2048),
-    ...(result.workerResult ? { verifierOutput: JSON.stringify(result.workerResult.verification ?? null).slice(0, 4096) } : {}) });
+    ...(result.loop?.lastVerifierOutput !== undefined ? { verifierOutput: result.loop.lastVerifierOutput } : result.workerResult ? { verifierOutput: JSON.stringify(result.workerResult.verification ?? null).slice(0, 4096) } : {}) });
   history[result.cycleId] = entries.slice(-3);
 }
 export function retryCycle(cycle: WorkerCycle, ledger: MissionLedger): WorkerCycle {

@@ -223,7 +223,7 @@ export function registerFlowToolset(server) {
       }
       const parsed = parseYaml(flow.content);
       const typedRouting = parsed?.spec?.routing !== undefined || parsed?.spec?.steps?.some(step =>
-        step.contract !== undefined || step.allowed_successors !== undefined || step.terminal_outcome !== undefined);
+        step.loop !== undefined || step.contract !== undefined || step.allowed_successors !== undefined || step.terminal_outcome !== undefined);
       let runtimeContract;
       if (typedRouting) {
         let contracts;

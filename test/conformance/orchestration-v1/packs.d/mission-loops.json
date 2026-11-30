@@ -1,0 +1,8 @@
+{
+  "T-OG-04": {
+    "testFiles": [
+      "test/unit/serve/mission-loop.test.ts",
+      "test/unit/workflow/mission-loop-schema.test.ts"
+    ]
+  }
+}

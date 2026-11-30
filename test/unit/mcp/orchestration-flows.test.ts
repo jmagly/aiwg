@@ -300,3 +300,17 @@ describe('typed flow launch envelope', () => {
     expect(result.content[0].text).toContain('FLOW_CONTRACT_INVALID');
   });
 });
+
+// A body-only loop still requires conductor execution, without enabling typed successors.
+describe('bounded body flow launch envelope', () => {
+  it.each([1, 0])('validates loop ceiling %s before returning the runtime contract', async ceiling => {
+    addFile(alphaPath, JSON.stringify({ apiVersion: 'flow.aiwg.io/v1', kind: 'FlowPlaybook', metadata: { name: 'local-body' },
+      spec: { steps: [{ id: 'fix', kind: 'extension', loop: { version: 1, criterion: 'tests pass', maxIterations: ceiling } }] } }));
+    const response = await invoke('flow-run', { name: 'local-body', confirmed: true });
+    if (ceiling === 0) { expect(response.isError).toBe(true); expect(response.content[0].text).toContain('FLOW_CONTRACT_INVALID'); }
+    else {
+      expect(decode(response).status).toBe('ready_for_runtime_execution');
+      expect(decode(response).runtime_contract).toEqual({ version: 1, owner: 'MissionConductor', projection: 'flowPlaybookToMission', required: true });
+    }
+  });
+});

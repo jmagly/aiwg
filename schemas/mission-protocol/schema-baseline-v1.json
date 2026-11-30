@@ -278,6 +278,76 @@
     }
   },
   "$defs": {
+    "missionLoopV1": {
+      "type": "object",
+      "description": "Opt-in bounded Ralph body inside one mission task or flow step (revision 1).",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "criterion",
+        "maxIterations"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "criterion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "\\S"
+        },
+        "maxIterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        }
+      }
+    },
+    "missionLoopResultV1": {
+      "type": "object",
+      "description": "Node-local loop outcome. Verifier diagnostics are bounded to 4096 characters.",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "criterion",
+        "maxIterations",
+        "iterations",
+        "status"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "criterion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "\\S"
+        },
+        "maxIterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "exhausted",
+            "failed"
+          ]
+        },
+        "lastVerifierOutput": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      }
+    },
     "missionGrowthPolicyV1": {
       "type": "object",
       "additionalProperties": false,
@@ -372,6 +442,9 @@
               "runtime": {
                 "type": "string",
                 "minLength": 1
+              },
+              "loop": {
+                "$ref": "#/$defs/missionLoopV1"
               },
               "prompt": {
                 "type": "string",
@@ -480,6 +553,9 @@
                     "runtime": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "loop": {
+                      "$ref": "#/$defs/missionLoopV1"
                     },
                     "prompt": {
                       "type": "string",

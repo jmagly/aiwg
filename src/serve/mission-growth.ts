@@ -1,4 +1,5 @@
 // Evaluate completed mission evidence and append bounded dependency batches in the existing ledger.
+import { validateMissionLoops } from './mission-loop.js';
 import { createHash } from 'node:crypto';
 import { validateWorkerPayload, assertMissionWorkerHandoff } from '../mission-protocol/codecs.js';
 import { stableJson } from '../mission-protocol/worker-contract-json.js';
@@ -145,6 +146,7 @@ export class MissionGrowth {
       }
       // Validate the entire proposal atomically, using the existing dependency owner.
       const proposed = { ...this.plan, cycles: [...this.plan.cycles, ...decision.cycles] };
+      validateMissionLoops(decision.cycles);
       const ordered = declaredDependencies(proposed)!;
       for (const cycle of decision.cycles) {
         assertMissionWorkerHandoff(cycle, 'mission-conductor');
