@@ -70,6 +70,19 @@ it.each(['brief-text', 'brief-json', 'closed'] as const)('T-OG-15 delivers exact
   expect(await readFile(f.brief, 'utf8')).toBe(f.text);
 });
 
+it.each(['brief-text', 'brief-json', 'closed'] as const)('T-OG-15 %s shell startup keeps path checks independent of project configuration', async mode => {
+  const f = await fixture(mode), plan = await f.resolve();
+  expect(plan.diagnostics).toEqual([]);
+  const loader = path.resolve('test/fixtures/providers/reject-project-config.mjs');
+  await execute('/bin/sh', ['-c', plan.invocation!.shellCommand!], { timeout: 5000, env: {
+    AIWG_RESOLVE_IMPL_FROM: 'dist', NODE_OPTIONS: `--import=${loader}`,
+  } });
+  const record = JSON.parse(await readFile(plan.invocation!.stdoutPath!, 'utf8'));
+  const prompt = mode === 'brief-json' ? JSON.parse(record.prompt).message : record.prompt;
+  expect(prompt).toBe(workerPromptBrief(f.text, f.finalPath).toString());
+  expect(await readFile(`${f.finalPath}.worker-brief.launch-owner`, 'utf8')).toContain('invocationId');
+});
+
 it('T-OG-15 raw adapter-frame shell execution delivers the exact contract through a signed installed framer', async () => {
   const f = await fixture('brief-text'), plan = await f.resolve();
   expect(plan.diagnostics).toEqual([]);

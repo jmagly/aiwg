@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { constants } from 'node:fs';
 import { lstat, realpath, open } from 'node:fs/promises';
-import { workerConfigDigest } from '../config/aiwg-config.js';
+import { workerConfigDigest } from '../config/worker-config-digest.js';
 import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
 import type { WorkerCommandPlan, WorkerInvocationDriver } from './worker-invocation.js';
 
