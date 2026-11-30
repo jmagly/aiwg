@@ -1156,6 +1156,28 @@
       "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
     },
     {
+      "path": "src/flow/playbook-contracts.ts",
+      "owner": "src/flow",
+      "role": "producer-consumer",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [],
+      "serialization": "typescript/javascript",
+      "migrationAction": "adapt",
+      "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
+    },
+    {
+      "path": "src/flow/step-routing.ts",
+      "owner": "src/flow",
+      "role": "producer-consumer",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "pending"
+      ],
+      "serialization": "typescript/javascript",
+      "migrationAction": "adapt",
+      "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
+    },
+    {
       "path": "src/mcp/helpers.mjs",
       "owner": "src/mcp",
       "role": "producer-consumer",
@@ -2222,6 +2244,20 @@
       "migrationReason": "Compatibility fixture or test remains to prove legacy reads and mixed-version behavior."
     },
     {
+      "path": "test/fixtures/mission-recovery/typed-flow-ledger.json",
+      "owner": "test/fixtures",
+      "role": "fixture-or-test",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "completed",
+        "failed",
+        "pending"
+      ],
+      "serialization": "json",
+      "migrationAction": "retain",
+      "migrationReason": "Compatibility fixture or test remains to prove legacy reads and mixed-version behavior."
+    },
+    {
       "path": "test/fixtures/mission-summary.ts",
       "owner": "test/fixtures",
       "role": "fixture-or-test",
@@ -2980,6 +3016,21 @@
         "failed",
         "operator-review-required",
         "pending"
+      ],
+      "serialization": "typescript/javascript",
+      "migrationAction": "retain",
+      "migrationReason": "Compatibility fixture or test remains to prove legacy reads and mixed-version behavior."
+    },
+    {
+      "path": "test/unit/serve/flow-step-contracts.test.ts",
+      "owner": "test/unit",
+      "role": "fixture-or-test",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "done",
+        "failed",
+        "pending",
+        "unknown"
       ],
       "serialization": "typescript/javascript",
       "migrationAction": "retain",

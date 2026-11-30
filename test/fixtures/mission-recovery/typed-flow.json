@@ -1,0 +1,57 @@
+{
+  "apiVersion": "flow.aiwg.io/v1",
+  "kind": "FlowPlaybook",
+  "metadata": { "name": "typed-flow" },
+  "spec": {
+    "routing": { "version": 1, "entry": "judge", "maxTransitions": 4 },
+    "steps": [
+      {
+        "id": "judge",
+        "capability": "synthetic-judge",
+        "contract": {
+          "version": 1,
+          "inputs": { "type": "object", "additionalProperties": false },
+          "outputs": {
+            "type": "object",
+            "required": ["approved"],
+            "additionalProperties": false,
+            "properties": { "approved": { "type": "boolean" } }
+          }
+        },
+        "allowed_successors": [
+          { "step": "publish", "when": { "output": "/approved", "equals": true } },
+          { "step": "reject", "when": { "output": "/approved", "equals": false } }
+        ]
+      },
+      {
+        "id": "publish",
+        "capability": "synthetic-publish",
+        "inputs": [{ "name": "approved", "from": "judge.approved" }],
+        "contract": {
+          "version": 1,
+          "inputs": {
+            "type": "object",
+            "required": ["approved"],
+            "additionalProperties": false,
+            "properties": { "approved": { "const": true } }
+          },
+          "outputs": { "type": "string", "minLength": 1 }
+        },
+        "allowed_successors": [],
+        "terminal_outcome": "success"
+      },
+      {
+        "id": "reject",
+        "capability": "synthetic-reject",
+        "contract": {
+          "version": 1,
+          "required": false,
+          "inputs": { "type": "object", "additionalProperties": false },
+          "outputs": { "type": "string", "minLength": 1 }
+        },
+        "allowed_successors": [],
+        "terminal_outcome": "failure"
+      }
+    ]
+  }
+}

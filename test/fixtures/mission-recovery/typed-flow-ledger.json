@@ -1,0 +1,65 @@
+{
+  "missionId": "typed-flow",
+  "goal": "typed-flow",
+  "completionCriterion": "Declared flow terminal outcome",
+  "executionMode": "executed",
+  "scorerId": null,
+  "activityLog": [
+    "mission typed-flow start — goal: typed-flow — 3 cycle(s) — mode: executed, scorer: (none)",
+    "cycle judge → executor fake (local) on codex: dispatch worker to codex executor via /goal (judge)",
+    "cycle judge done on codex (cost 2)",
+    "cycle publish → executor fake (local) on codex: dispatch worker to codex executor via /goal (publish)",
+    "cycle publish done on codex (cost 2)",
+    "best-output unavailable: no scorer configured",
+    "mission typed-flow end — completed 2, failed 0, runtimes [codex], total cost 4"
+  ],
+  "cycles": [
+    {
+      "cycleId": "judge",
+      "runtime": "codex",
+      "primitive": "/goal",
+      "executorId": "local",
+      "routed": true,
+      "reason": "local fallback (no vm/container executor)",
+      "output": "{\"approved\":true}",
+      "cost": 2
+    },
+    {
+      "cycleId": "publish",
+      "runtime": "codex",
+      "primitive": "/goal",
+      "executorId": "local",
+      "routed": true,
+      "reason": "local fallback (no vm/container executor)",
+      "output": "\"done\"",
+      "cost": 2
+    }
+  ],
+  "totalCost": 4,
+  "checkpoint": {
+    "completed": [
+      "judge",
+      "publish"
+    ],
+    "pending": [
+      "reject"
+    ],
+    "failed": []
+  },
+  "runtimesUsed": [
+    "codex"
+  ],
+  "flowRouting": {
+    "version": 1,
+    "definitionDigest": "sha256:ba77854ccdd967e813f2ee2fdbac563da7410bfe96b625b0431c5845fe501774",
+    "completion": {
+      "terminalOutcome": "success",
+      "requiredStepCoverage": {
+        "visited": 2,
+        "total": 2,
+        "ratio": 1
+      },
+      "strictCompletion": true
+    }
+  }
+}

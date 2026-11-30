@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 
 const fixture = vi.hoisted(() => ({
@@ -264,5 +265,38 @@ describe('MCP mission guide and status response boundaries', () => {
     expect(result.isError).toBe(true);
     expect(decode(result)).toEqual({ error: 'mission-status: Synthetic transport rejection' });
     expect(fixture.cli).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Opt-in envelopes explicitly select runtime execution; legacy envelopes above retain their bytes.
+describe('typed flow launch envelope', () => {
+  it('validates an opted-in playbook and requires the existing conductor', async () => {
+    const source = readFileSync('test/fixtures/mission-recovery/typed-flow.json', 'utf8');
+    addFile(alphaPath, source);
+    const result = decode(await invoke('flow-run', { name: 'typed-flow', confirmed: true }));
+    expect(result.status).toBe('ready_for_runtime_execution');
+    expect(result.runtime_contract).toEqual({ version: 1, owner: 'MissionConductor',
+      projection: 'flowPlaybookToMission', required: true,
+      routing: { version: 1, entry: 'judge', maxTransitions: 4 } });
+    expect(result.execution_model).toContain('model-owned routing is forbidden');
+  });
+  it.each(['contract', 'allowed_successors', 'terminal_outcome'])('rejects %s without explicit routing instead of falling back to model execution', async field => {
+    const source = JSON.parse(readFileSync('test/fixtures/mission-recovery/typed-flow.json', 'utf8'));
+    delete source.spec.routing;
+    for (const step of source.spec.steps) {
+      for (const key of ['contract', 'allowed_successors', 'terminal_outcome']) if (key !== field) delete step[key];
+    }
+    addFile(alphaPath, JSON.stringify(source));
+    const result = await invoke('flow-run', { name: 'typed-flow', confirmed: true });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('FLOW_CONTRACT_INVALID');
+  });
+  it('rejects a malformed opt-in before returning an execution envelope', async () => {
+    const source = JSON.parse(readFileSync('test/fixtures/mission-recovery/typed-flow.json', 'utf8'));
+    source.spec.steps[0].allowed_successors[0].step = 'rogue';
+    addFile(alphaPath, JSON.stringify(source));
+    const result = await invoke('flow-run', { name: 'typed-flow', confirmed: true });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('FLOW_CONTRACT_INVALID');
   });
 });

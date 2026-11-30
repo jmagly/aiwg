@@ -35,6 +35,20 @@ describe('mc summary', () => {
     expect(output.mock.calls.flat().join('\n')).toContain('independent acceptance with evidence is unavailable');
   });
 
+  it.each(['text', 'json', 'loop'])('reports typed completion separately in %s output', async mode => {
+    const ledger = JSON.parse(await readFile('test/fixtures/mission-recovery/typed-flow-ledger.json', 'utf8'));
+    if (mode === 'loop') ledger.cycles.splice(1, 0, structuredClone(ledger.cycles[0]));
+    const bytes = JSON.stringify(ledger);
+    await writeFile(join(root, 'ledger.json'), bytes);
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const args = ['summary', '--ledger', 'ledger.json', ...(mode === 'json' ? ['--json'] : [])];
+    expect((await mcHandler.execute(context(args))).exitCode).toBe(0);
+    const text = output.mock.calls.flat().join('\n');
+    if (mode === 'json') expect(JSON.parse(text).flowCompletion).toEqual(ledger.flowRouting.completion);
+    else for (const measure of ['Terminal outcome: success', 'Required-step coverage: 2/2', 'Strict completion: true']) expect(text).toContain(measure);
+    expect(await readFile(join(root, 'ledger.json'), 'utf8')).toBe(bytes);
+  });
+
   it('shows summary help before reading any file', async () => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     expect((await mcHandler.execute(context(['summary', '--ledger', 'absent.json', '--help']))).exitCode).toBe(0);

@@ -1,4 +1,5 @@
 // Read-only classification of conductor checkpoints and existing verifier results.
+import type { FlowCompletion } from '../flow/step-contracts.js';
 import { validateWorkerPayload } from '../mission-protocol/codecs.js';
 import { hasIndependentWorkerAcceptance } from '../mission-protocol/worker-review-gate.js';
 import type { WorkerArtifact } from '../mission-protocol/types.js';
@@ -12,6 +13,7 @@ export interface MissionCycleSummary {
   evidence: WorkerArtifact[];
 }
 export interface MissionWorkSummary {
+  flowCompletion?: FlowCompletion;
   missionId: string;
   counts: Record<MissionWorkStatus, number>;
   cycles: MissionCycleSummary[];
@@ -63,5 +65,6 @@ export function summarizeMissionLedger(ledger: MissionLedger): MissionWorkSummar
       reason: 'Checkpoint has no retained cycle measurement', evidence: [] });
   }
   for (const cycle of cycles) counts[cycle.status]++;
-  return { missionId: ledger.missionId, counts, cycles };
+  return { missionId: ledger.missionId, counts, cycles,
+    ...(ledger.flowRouting ? { flowCompletion: structuredClone(ledger.flowRouting.completion) } : {}) };
 }

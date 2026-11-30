@@ -1,0 +1,8 @@
+{
+  "T-OG-04": {
+    "testFiles": [
+      "test/unit/serve/flow-step-contracts.test.ts",
+      "test/unit/workflow/flow-step-contracts-schema.test.ts"
+    ]
+  }
+}

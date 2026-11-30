@@ -33,6 +33,16 @@ Execute operational runbooks with structured verification, safety enforcement, a
 - NEVER submit a denied payload; use the separately gated sanitized summary when the boundary returns one
 - NEVER apply one host's runbook to a different host without explicit confirmation
 
+## Declared flow contracts
+
+For a playbook with `spec.routing`, use the existing `flowPlaybookToMission`
+projection and `MissionConductor`; never choose a successor in model text.
+Bind each capability, fanout or gate through the existing host mechanism; fail
+before dispatch if the host cannot honor it. Return only the step's typed JSON
+judgment. The runtime validates outputs and selects the successor. Report terminal
+outcome, required-step coverage and strict completion separately.
+Authoring reference: `$AIWG_ROOT/docs/addons/aiwg-utils/flow-step-contracts.md`.
+
 ## Output Format
 After execution, prepare the audit trail through `aiwg ops evidence prepare` (or the `aiwg/governance` API), then produce:
 | Step | Command | Expected | Actual | Status |
