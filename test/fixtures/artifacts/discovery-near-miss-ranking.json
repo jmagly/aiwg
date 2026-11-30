@@ -13,5 +13,30 @@
   "competitor": {
     "capability": "Prepare a handoff for a new session",
     "triggers": ["handoff", "prepare a handoff for a new session"]
-  }
+  },
+  "requests": [
+    {
+      "query": "design handoff for the checkout flow",
+      "expected": "flow-ux-studio"
+    },
+    {
+      "query": "design handoff for the checkout flow",
+      "typeFilter": ["skill"],
+      "expected": "flow-ux-studio"
+    },
+    {
+      "query": "design handoff for the checkout flow",
+      "typeFilter": ["schema"],
+      "expected": "dataset-workflow-handoff.v1"
+    },
+    {
+      "query": "prepare a handoff for a new session",
+      "expected": "checkpoint"
+    },
+    {
+      "query": "create a checkpoint",
+      "typeFilter": ["skill"],
+      "expected": "checkpoint"
+    }
+  ]
 }

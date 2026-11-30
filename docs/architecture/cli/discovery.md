@@ -101,6 +101,12 @@ matches above 0.02. The engine unions those paths, applies curated facet fusion,
 deduplicates and truncates to `limit` (default five). This order matters: truncating
 before facet fusion could hide the capability that owns the requested feature.
 
+Facet containment matches whole words. A single-word intent inside a longer
+request receives its 0.9 floor divided by the number of distinct query words;
+exact domain queries and contained multi-word intents keep their established
+floors. This prevents an incidental word such as "handoff" from promoting
+checkpoint artifacts above the UX studio for "design handoff for the checkout flow".
+
 ## Cards and governing rules
 
 `showArtifact` matches stable IDs, paths and names via `findShowMatches`. Ambiguous

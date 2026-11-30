@@ -47,7 +47,7 @@ export interface FacetEntry {
   label: string;
   /**
    * Lowercase intent phrases. A query activates this entry when it exactly
-   * equals an intent, contains one (or is contained by one), or — for
+   * equals an intent, contains its whole words (or is contained by it), or — for
    * multi-word intents — overlaps a majority of the intent's tokens.
    */
   intents: string[];
@@ -193,9 +193,9 @@ export const DISCOVER_FACETS: FacetEntry[] = [
   },
 ];
 
-/** Normalize a phrase/name for comparison (lowercase, collapse separators). */
+/** Normalize a phrase/name to whole words for comparison. */
 function norm(s: string): string {
-  return s.toLowerCase().replace(/[\s_-]+/g, ' ').trim();
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 const PERSONA_MARKETING_CONTEXT = new Set([
@@ -236,7 +236,7 @@ function suppressPersonaIdentityFacet(phrase: string): string | null {
 
 /** The score floor a facet activation guarantees for its capabilities. */
 const FLOOR_EXACT = 1.0005; // above generic capped-1.0, below exact-name 1.001
-const FLOOR_STRONG = 0.9; // substring either direction
+const FLOOR_STRONG = 0.9; // whole-phrase containment; lone words scale by query coverage
 const FLOOR_OVERLAP = 0.6; // majority token overlap on a multi-word intent
 
 /**
@@ -277,14 +277,17 @@ function facetActivation(
         matchedIntent: raw,
       };
     }
-    if (p.includes(intent) || (pTokens.length > 1 && intent.includes(p))) {
-      if (FLOOR_STRONG > best) {
-        best = FLOOR_STRONG;
+    const iTokens = intent.split(' ').filter(Boolean);
+    if (` ${p} `.includes(` ${intent} `) || (pTokens.length > 1 && ` ${intent} `.includes(` ${p} `))) {
+      // A lone domain word in a longer request is partial evidence, not a
+      // complete intent. Distinctive multi-word phrases retain their floor.
+      const floor = iTokens.length === 1 ? FLOOR_STRONG / new Set(pTokens).size : FLOOR_STRONG;
+      if (floor > best) {
+        best = floor;
         matchedIntent = raw;
       }
       continue;
     }
-    const iTokens = intent.split(' ').filter(Boolean);
     if (iTokens.length > 1 && pTokens.length > 0) {
       const hits = iTokens.filter((t) => pTokens.includes(t)).length;
       if (hits >= 2 && hits >= Math.ceil(iTokens.length / 2) && FLOOR_OVERLAP > best) {
