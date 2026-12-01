@@ -1,0 +1,9 @@
+{
+  "T-OG-04": {
+    "testFiles": [
+      "test/unit/ralph-external/worker-tree-dispatch.test.ts",
+      "test/unit/ralph-external/worker-tree-preparation.test.ts",
+      "test/unit/ralph-external/worker-tree-cli.test.ts"
+    ]
+  }
+}
