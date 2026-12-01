@@ -53,12 +53,35 @@ describe('flake-only Nix readiness', () => {
     }) as any);
     const result = await checkCodexWorkerSandbox({ executable: '/fixture/codex', cwd, environment: {} });
     expect(result).toMatchObject({ status: 'passed', nix: available ? 'available-in-sandbox' : 'unavailable-in-sandbox' });
-    if (!available) expect(result.finding).toBe('nix: unavailable-in-sandbox');
+    expect(result.nixRoutes).toEqual({ daemon: available ? 'available-in-sandbox' : 'unavailable-in-sandbox',
+      prebuiltEntry: 'available-after-conductor-prebuild' });
+    expect(result.findings).toContain(`nix: daemon route ${available ? 'available-in-sandbox' : 'unavailable-in-sandbox'}`);
+    expect(result.findings).toContainEqual(expect.stringContaining('$AIWG_ROOT/docs/getting-started/worker-nix.md'));
+    expect(result.message).toContain('Project test results remain unverified');
     expect(JSON.stringify(result)).not.toContain('secret');
-    expect(execFile).toHaveBeenCalledTimes(2);
-    const command = vi.mocked(execFile).mock.calls[1][1]!.at(-1);
+    expect(execFile).toHaveBeenCalledTimes(3);
+    const command = vi.mocked(execFile).mock.calls[2][1]!.at(-1);
     expect(command).toContain('--offline --no-write-lock-file');
     expect(command).not.toContain('nix run');
+  });
+  it.each([false, true])('distinguishes metadata failure from the daemon and ineffective socket settings (socket=%s)', async socket => {
+    const cwd = await mkdtemp(path.join(tmpdir(), 'aiwg-nix-routes-')); roots.push(cwd);
+    await writeFile(path.join(cwd, 'flake.nix'), '{}');
+    for (const daemon of [false, true]) {
+      vi.mocked(execFile).mockImplementation(((...args: any[]) => {
+        const command = args[1].at(-1);
+        args.at(-1)(command === 'true' || daemon && command.includes('store info') ? null : new Error('secret'), '', 'secret');
+      }) as any);
+      const result = await checkCodexWorkerSandbox({ executable: '/fixture/codex', cwd, environment: {},
+        codexSandbox: { nixDaemonSocket: socket } });
+      expect(result.status).toBe('passed');
+      expect(result.nix).toBe(daemon ? 'available-in-sandbox' : 'unavailable-in-sandbox');
+      expect(result.nixMetadata).toBe('unavailable-in-sandbox');
+      expect(result.findings.some((finding: string) => finding.includes('ineffective on this platform'))).toBe(socket && !daemon);
+      expect(result.findings).toContain('nix: offline flake metadata unavailable in the worker sandbox');
+      expect(result).not.toHaveProperty('finding');
+      expect(JSON.stringify(result)).not.toContain('secret');
+    }
   });
   it('does not run Nix without flake.nix and uses the selected read-only sandbox', async () => {
     const cwd = await mkdtemp(path.join(tmpdir(), 'aiwg-no-flake-')); roots.push(cwd);
