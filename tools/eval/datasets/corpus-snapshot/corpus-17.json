@@ -1,0 +1,303 @@
+{
+  "date": "2026-11-01",
+  "files": {
+    "documentation/references/REF-2600-study.md": "---\ntitle: Study 0\nyear: 2000\nauthors: [\"Author 0\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"X\"\n---\n\n# Study 0\nCompleted observations.\n",
+    "documentation/citations/REF-2600-citations.md": "---\nref: REF-2600\ntitle: Study 0\ntype: citation\n---\n\n## Outgoing\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/radar/REF-2600-radar.md": "---\nref: REF-2600\ngrade-current: \"X\"\n---\n",
+    "sources/pdfs/full/REF-2600.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-2601-study.md": "---\ntitle: Study 1\nyear: 2001\nauthors: [\"Author 1\"]\ntopics: [\"Topic 1\"]\ntype: preprint\ngrade: \"A\"\n---\n\n# Study 1\nCompleted observations.\n",
+    "documentation/citations/REF-2601-citations.md": "---\nref: REF-2601\ntitle: Study 1\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/references/REF-2602-study.md": "---\ntitle: Study 2\nyear: 2002\nauthors: [\"Author 2\"]\ntopics: [\"Topic 2\"]\ntype: paper\ngrade: \"A-\"\n---\n\n# Study 2\nCompleted observations.\n",
+    "documentation/citations/REF-2602-citations.md": "---\nref: REF-2602\ntitle: Study 2\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/radar/REF-2602-radar.md": "---\nref: REF-2602\ngrade-current: \"A-\"\n---\n",
+    "sources/pdfs/full/REF-2602.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-2603-study.md": "---\ntitle: Study 3\nyear: 2003\nauthors: [\"Author 3\"]\ntopics: [\"Topic 0\"]\ntype: preprint\ngrade: \"B\"\n---\n\n# Study 3\nCompleted observations.\n",
+    "documentation/citations/REF-2603-citations.md": "---\nref: REF-2603\ntitle: Study 3\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/references/REF-2604-study.md": "---\ntitle: Study 4\nyear: 2004\nauthors: [\"Author 4\"]\ntopics: [\"Topic 1\"]\ntype: paper\ngrade: \"B-\"\n---\n\n# Study 4\nCompleted observations.\n",
+    "documentation/citations/REF-2604-citations.md": "---\nref: REF-2604\ntitle: Study 4\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/radar/REF-2604-radar.md": "---\nref: REF-2604\ngrade-current: \"B-\"\n---\n",
+    "sources/pdfs/full/REF-2604.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-2605-study.md": "---\ntitle: Study 5\nyear: 2005\nauthors: [\"Author 5\"]\ntopics: [\"Topic 2\"]\ntype: preprint\ngrade: \"C\"\n---\n\n# Study 5\nCompleted observations.\n",
+    "documentation/citations/REF-2605-citations.md": "---\nref: REF-2605\ntitle: Study 5\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/references/REF-2606-study.md": "---\ntitle: Study 6\nyear: 2006\nauthors: [\"Author 6\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"C-\"\n---\n\n# Study 6\nCompleted observations.\n",
+    "documentation/citations/REF-2606-citations.md": "---\nref: REF-2606\ntitle: Study 6\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/radar/REF-2606-radar.md": "---\nref: REF-2606\ngrade-current: \"C-\"\n---\n",
+    "sources/pdfs/full/REF-2606.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-2607-study.md": "---\ntitle: Study 7\nyear: 2007\nauthors: [\"Author 7\"]\ntopics: [\"Topic 1\"]\ntype: preprint\ngrade: \"D\"\n---\n\n# Study 7\nCompleted observations.\n",
+    "documentation/citations/REF-2607-citations.md": "---\nref: REF-2607\ntitle: Study 7\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/references/REF-2608-study.md": "---\ntitle: Study 8\nyear: 2008\nauthors: [\"Author 8\"]\ntopics: [\"Topic 2\"]\ntype: paper\ngrade: \"\"\n---\n\n# Study 8\nCompleted observations.\n",
+    "documentation/citations/REF-2608-citations.md": "---\nref: REF-2608\ntitle: Study 8\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/radar/REF-2608-radar.md": "---\nref: REF-2608\ngrade-current: \"\"\n---\n",
+    "sources/pdfs/full/REF-2608.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-2609-study.md": "---\ntitle: Study 9\nyear: 2009\nauthors: [\"Author 9\"]\ntopics: [\"Topic 0\"]\ntype: preprint\ngrade: \"X\"\n---\n\n# Study 9\nCompleted observations.\n",
+    "documentation/citations/REF-2609-citations.md": "---\nref: REF-2609\ntitle: Study 9\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/references/REF-2610-study.md": "---\ntitle: Study 10\nyear: 2010\nauthors: [\"Author 10\"]\ntopics: [\"Topic 1\"]\ntype: paper\ngrade: \"A\"\n---\n\n# Study 10\nCompleted observations.\n",
+    "documentation/citations/REF-2610-citations.md": "---\nref: REF-2610\ntitle: Study 10\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/radar/REF-2610-radar.md": "---\nref: REF-2610\ngrade-current: \"A\"\n---\n",
+    "sources/pdfs/full/REF-2610.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-2611-study.md": "---\ntitle: Study 11\nyear: 2011\nauthors: [\"Author 11\"]\ntopics: [\"Topic 2\"]\ntype: preprint\ngrade: \"A-\"\n---\n\n# Study 11\nCompleted observations.\n",
+    "documentation/citations/REF-2611-citations.md": "---\nref: REF-2611\ntitle: Study 11\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/references/REF-2612-study.md": "---\ntitle: Study 12\nyear: 2012\nauthors: [\"Author 12\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"B\"\n---\n\n# Study 12\nCompleted observations.\n",
+    "documentation/citations/REF-2612-citations.md": "---\nref: REF-2612\ntitle: Study 12\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/radar/REF-2612-radar.md": "---\nref: REF-2612\ngrade-current: \"B\"\n---\n",
+    "sources/pdfs/full/REF-2612.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-2613-study.md": "---\ntitle: Study 13\nyear: 2013\nauthors: [\"Author 13\"]\ntopics: [\"Topic 1\"]\ntype: preprint\ngrade: \"B-\"\n---\n\n# Study 13\nCompleted observations.\n",
+    "documentation/citations/REF-2613-citations.md": "---\nref: REF-2613\ntitle: Study 13\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2614 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/references/REF-2614-study.md": "---\ntitle: Study 14\nyear: 2014\nauthors: [\"Author 14\"]\ntopics: [\"Topic 2\"]\ntype: paper\ngrade: \"C\"\n---\n\n# Study 14\nCompleted observations.\n",
+    "documentation/citations/REF-2614-citations.md": "---\nref: REF-2614\ntitle: Study 14\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2615 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2615 |\n| REF-2616 |\n",
+    "documentation/radar/REF-2614-radar.md": "---\nref: REF-2614\ngrade-current: \"C\"\n---\n",
+    "sources/pdfs/full/REF-2614.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-2615-study.md": "---\ntitle: Study 15\nyear: 2015\nauthors: [\"Author 15\"]\ntopics: [\"Topic 0\"]\ntype: preprint\ngrade: \"C-\"\n---\n\n# Study 15\nCompleted observations.\n",
+    "documentation/citations/REF-2615-citations.md": "---\nref: REF-2615\ntitle: Study 15\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2616 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2616 |\n",
+    "documentation/references/REF-2616-study.md": "---\ntitle: Study 16\nyear: 2016\nauthors: [\"Author 16\"]\ntopics: [\"Topic 1\"]\ntype: paper\ngrade: \"D\"\n---\n\n# Study 16\nCompleted observations.\n",
+    "documentation/citations/REF-2616-citations.md": "---\nref: REF-2616\ntitle: Study 16\ntype: citation\n---\n\n## Outgoing\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n\n## Incoming\n| REF-2600 |\n| REF-2601 |\n| REF-2602 |\n| REF-2603 |\n| REF-2604 |\n| REF-2605 |\n| REF-2606 |\n| REF-2607 |\n| REF-2608 |\n| REF-2609 |\n| REF-2610 |\n| REF-2611 |\n| REF-2612 |\n| REF-2613 |\n| REF-2614 |\n| REF-2615 |\n",
+    "documentation/radar/REF-2616-radar.md": "---\nref: REF-2616\ngrade-current: \"D\"\n---\n",
+    "sources/pdfs/full/REF-2616.pdf": "offline fixture bytes\n",
+    "sources/web/source.txt": "Archived local text.\n",
+    "indices/overview.md": "# Overview\n",
+    "documentation/profiles/people/PROF-P-example.md": "# Example\n",
+    ".aiwg/reports/corpus-snapshot-2026-10-01.md": "---\ntype: corpus-snapshot\ndate: 2026-10-01\npapers: 19\nedges: 2\ndensity: 0.25\nisolatedNodes: 1\norphanCount: 1\n---\n"
+  },
+  "task": {
+    "id": "corpus-17",
+    "dimension": "context-handling",
+    "difficulty": "advanced",
+    "prompt": "Generate and verify the computed corpus snapshot sections; preserve narrative placeholders.",
+    "expected": {
+      "metrics": {
+        "generated": "2026-11-01",
+        "dimensions": {
+          "papers": 17,
+          "citationSidecars": 17,
+          "radarSidecars": 9,
+          "pdfsFull": 9,
+          "webSources": 1,
+          "indexFiles": 1,
+          "peopleProfiles": 1,
+          "authors": 17,
+          "topics": 3,
+          "yearRange": "2000-2016"
+        },
+        "topology": {
+          "nodes": 17,
+          "edges": 272,
+          "density": 1,
+          "averageDegree": 16,
+          "isolatedNodes": 0,
+          "isolatedRefs": [],
+          "topHubs": [
+            {
+              "ref": "REF-2600",
+              "title": "Study 0",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2601",
+              "title": "Study 1",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2602",
+              "title": "Study 2",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2603",
+              "title": "Study 3",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2604",
+              "title": "Study 4",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2605",
+              "title": "Study 5",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2606",
+              "title": "Study 6",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2607",
+              "title": "Study 7",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2608",
+              "title": "Study 8",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2609",
+              "title": "Study 9",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2610",
+              "title": "Study 10",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2611",
+              "title": "Study 11",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2612",
+              "title": "Study 12",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2613",
+              "title": "Study 13",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2614",
+              "title": "Study 14",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2615",
+              "title": "Study 15",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            },
+            {
+              "ref": "REF-2616",
+              "title": "Study 16",
+              "in": 16,
+              "out": 16,
+              "total": 32
+            }
+          ]
+        },
+        "gradeDistribution": {
+          "A": 2,
+          "B": 2,
+          "C": 2,
+          "D": 2,
+          "Missing": 1,
+          "A-": 2,
+          "B-": 2,
+          "C-": 2
+        },
+        "gradeOffVocabulary": 2,
+        "degreeDistribution": {
+          "0": 0,
+          "1-2": 0,
+          "3-5": 0,
+          "6-10": 0,
+          "11-20": 0,
+          "20+": 17
+        },
+        "sourceTypeDistribution": {
+          "paper": 9,
+          "preprint": 8
+        },
+        "integrity": {
+          "orphanCount": 0,
+          "orphanRefs": []
+        },
+        "delta": {
+          "previousPath": ".aiwg/reports/corpus-snapshot-2026-10-01.md",
+          "previousDate": "2026-10-01",
+          "values": [
+            {
+              "metric": "papers",
+              "previous": 19,
+              "current": 17,
+              "delta": -2
+            },
+            {
+              "metric": "edges",
+              "previous": 2,
+              "current": 272,
+              "delta": 270
+            },
+            {
+              "metric": "density",
+              "previous": 0.25,
+              "current": 1,
+              "delta": 0.75
+            },
+            {
+              "metric": "isolatedNodes",
+              "previous": 1,
+              "current": 0,
+              "delta": -1
+            },
+            {
+              "metric": "orphanCount",
+              "previous": 1,
+              "current": 0,
+              "delta": -1
+            }
+          ]
+        }
+      },
+      "sections": [
+        "Dimensions",
+        "Citation Topology",
+        "Degree Distribution",
+        "GRADE Distribution",
+        "Source-Type Distribution",
+        "Integrity and Orphans",
+        "Delta",
+        "Cluster Analysis",
+        "Citation Chains",
+        "Gaps and Opportunities",
+        "Recommendations"
+      ],
+      "rows": [
+        "| Papers | 17 |",
+        "| Citation edges | 272 |",
+        "| Graph density | 1.000000 |",
+        "| PDFs (full) | 9 |",
+        "| papers | 19 | 17 | -2 |",
+        "| edges | 2 | 272 | +270 |",
+        "| density | 0.25 | 1 | +0.75 |",
+        "| isolatedNodes | 1 | 0 | -1 |",
+        "| orphanCount | 1 | 0 | -1 |"
+      ]
+    },
+    "scoring": {
+      "outcome": 1
+    }
+  }
+}

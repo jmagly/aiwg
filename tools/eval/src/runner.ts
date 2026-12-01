@@ -51,6 +51,14 @@ export class AiwgEvalRunner {
     const { runOfflinePilot } = await import('./pilot.js');
     return runOfflinePilot(datasetPath, fixtureRoot);
   }
+
+  static async runOfflineCorpusCase(
+    fixture: import('./corpus-cases.js').CorpusCase,
+    edges: import('./corpus-flow.js').CorpusEdge[],
+  ): Promise<EvalResult> {
+    const { runOfflineCorpusCase } = await import('./corpus-adapter.js');
+    return runOfflineCorpusCase(fixture, edges);
+  }
   private model: GenerationModel;
   private datasetsDir: string;
 

@@ -1,0 +1,313 @@
+{
+  "date": "2026-11-01",
+  "files": {
+    "documentation/references/REF-3100-study.md": "---\ntitle: Study 0\nyear: 2000\nauthors: [\"Author 0\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"C\"\n---\n\n# Study 0\nCompleted observations.\n",
+    "documentation/citations/REF-3100-citations.md": "---\nref: REF-3100\ntitle: Study 0\ntype: citation\n---\n\n## Outgoing\n| REF-3101 |\n\n## Incoming\n| REF-3121 |\n",
+    "documentation/radar/REF-3100-radar.md": "---\nref: REF-3100\ngrade-current: \"C\"\n---\n",
+    "pdfs/full/REF-3100.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3101-study.md": "---\ntitle: Study 1\nyear: 2001\nauthors: [\"Author 1\"]\ntopics: [\"Topic 1\"]\ntype: preprint\ngrade: \"C-\"\n---\n\n# Study 1\nCompleted observations.\n",
+    "documentation/citations/REF-3101-citations.md": "---\nref: REF-3101\ntitle: Study 1\ntype: citation\n---\n\n## Outgoing\n| REF-3102 |\n\n## Incoming\n| REF-3100 |\n",
+    "documentation/references/REF-3102-study.md": "---\ntitle: Study 2\nyear: 2002\nauthors: [\"Author 2\"]\ntopics: [\"Topic 2\"]\ntype: paper\ngrade: \"D\"\n---\n\n# Study 2\nCompleted observations.\n",
+    "documentation/citations/REF-3102-citations.md": "---\nref: REF-3102\ntitle: Study 2\ntype: citation\n---\n\n## Outgoing\n| REF-3103 |\n\n## Incoming\n| REF-3101 |\n",
+    "documentation/radar/REF-3102-radar.md": "---\nref: REF-3102\ngrade-current: \"D\"\n---\n",
+    "pdfs/full/REF-3102.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3103-study.md": "---\ntitle: Study 3\nyear: 2003\nauthors: [\"Author 3\"]\ntopics: [\"Topic 0\"]\ntype: preprint\ngrade: \"\"\n---\n\n# Study 3\nCompleted observations.\n",
+    "documentation/citations/REF-3103-citations.md": "---\nref: REF-3103\ntitle: Study 3\ntype: citation\n---\n\n## Outgoing\n| REF-3104 |\n\n## Incoming\n| REF-3102 |\n",
+    "documentation/references/REF-3104-study.md": "---\ntitle: Study 4\nyear: 2004\nauthors: [\"Author 4\"]\ntopics: [\"Topic 1\"]\ntype: paper\ngrade: \"X\"\n---\n\n# Study 4\nCompleted observations.\n",
+    "documentation/citations/REF-3104-citations.md": "---\nref: REF-3104\ntitle: Study 4\ntype: citation\n---\n\n## Outgoing\n| REF-3105 |\n\n## Incoming\n| REF-3103 |\n",
+    "documentation/radar/REF-3104-radar.md": "---\nref: REF-3104\ngrade-current: \"X\"\n---\n",
+    "pdfs/full/REF-3104.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3105-study.md": "---\ntitle: Study 5\nyear: 2005\nauthors: [\"Author 5\"]\ntopics: [\"Topic 2\"]\ntype: preprint\ngrade: \"A\"\n---\n\n# Study 5\nCompleted observations.\n",
+    "documentation/citations/REF-3105-citations.md": "---\nref: REF-3105\ntitle: Study 5\ntype: citation\n---\n\n## Outgoing\n| REF-3106 |\n\n## Incoming\n| REF-3104 |\n",
+    "documentation/references/REF-3106-study.md": "---\ntitle: Study 6\nyear: 2006\nauthors: [\"Author 6\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"A-\"\n---\n\n# Study 6\nCompleted observations.\n",
+    "documentation/citations/REF-3106-citations.md": "---\nref: REF-3106\ntitle: Study 6\ntype: citation\n---\n\n## Outgoing\n| REF-3107 |\n\n## Incoming\n| REF-3105 |\n",
+    "documentation/radar/REF-3106-radar.md": "---\nref: REF-3106\ngrade-current: \"A-\"\n---\n",
+    "pdfs/full/REF-3106.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3107-study.md": "---\ntitle: Study 7\nyear: 2007\nauthors: [\"Author 7\"]\ntopics: [\"Topic 1\"]\ntype: preprint\ngrade: \"B\"\n---\n\n# Study 7\nCompleted observations.\n",
+    "documentation/citations/REF-3107-citations.md": "---\nref: REF-3107\ntitle: Study 7\ntype: citation\n---\n\n## Outgoing\n| REF-3108 |\n\n## Incoming\n| REF-3106 |\n",
+    "documentation/references/REF-3108-study.md": "---\ntitle: Study 8\nyear: 2008\nauthors: [\"Author 8\"]\ntopics: [\"Topic 2\"]\ntype: paper\ngrade: \"B-\"\n---\n\n# Study 8\nCompleted observations.\n",
+    "documentation/citations/REF-3108-citations.md": "---\nref: REF-3108\ntitle: Study 8\ntype: citation\n---\n\n## Outgoing\n| REF-3109 |\n\n## Incoming\n| REF-3107 |\n",
+    "documentation/radar/REF-3108-radar.md": "---\nref: REF-3108\ngrade-current: \"B-\"\n---\n",
+    "pdfs/full/REF-3108.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3109-study.md": "---\ntitle: Study 9\nyear: 2009\nauthors: [\"Author 9\"]\ntopics: [\"Topic 0\"]\ntype: preprint\ngrade: \"C\"\n---\n\n# Study 9\nCompleted observations.\n",
+    "documentation/citations/REF-3109-citations.md": "---\nref: REF-3109\ntitle: Study 9\ntype: citation\n---\n\n## Outgoing\n| REF-3110 |\n\n## Incoming\n| REF-3108 |\n",
+    "documentation/references/REF-3110-study.md": "---\ntitle: Study 10\nyear: 2010\nauthors: [\"Author 10\"]\ntopics: [\"Topic 1\"]\ntype: paper\ngrade: \"C-\"\n---\n\n# Study 10\nCompleted observations.\n",
+    "documentation/citations/REF-3110-citations.md": "---\nref: REF-3110\ntitle: Study 10\ntype: citation\n---\n\n## Outgoing\n| REF-3111 |\n\n## Incoming\n| REF-3109 |\n",
+    "documentation/radar/REF-3110-radar.md": "---\nref: REF-3110\ngrade-current: \"C-\"\n---\n",
+    "pdfs/full/REF-3110.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3111-study.md": "---\ntitle: Study 11\nyear: 2011\nauthors: [\"Author 11\"]\ntopics: [\"Topic 2\"]\ntype: preprint\ngrade: \"D\"\n---\n\n# Study 11\nCompleted observations.\n",
+    "documentation/citations/REF-3111-citations.md": "---\nref: REF-3111\ntitle: Study 11\ntype: citation\n---\n\n## Outgoing\n| REF-3112 |\n\n## Incoming\n| REF-3110 |\n",
+    "documentation/references/REF-3112-study.md": "---\ntitle: Study 12\nyear: 2012\nauthors: [\"Author 12\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"\"\n---\n\n# Study 12\nCompleted observations.\n",
+    "documentation/citations/REF-3112-citations.md": "---\nref: REF-3112\ntitle: Study 12\ntype: citation\n---\n\n## Outgoing\n| REF-3113 |\n\n## Incoming\n| REF-3111 |\n",
+    "documentation/radar/REF-3112-radar.md": "---\nref: REF-3112\ngrade-current: \"\"\n---\n",
+    "pdfs/full/REF-3112.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3113-study.md": "---\ntitle: Study 13\nyear: 2013\nauthors: [\"Author 13\"]\ntopics: [\"Topic 1\"]\ntype: preprint\ngrade: \"X\"\n---\n\n# Study 13\nCompleted observations.\n",
+    "documentation/citations/REF-3113-citations.md": "---\nref: REF-3113\ntitle: Study 13\ntype: citation\n---\n\n## Outgoing\n| REF-3114 |\n\n## Incoming\n| REF-3112 |\n",
+    "documentation/references/REF-3114-study.md": "---\ntitle: Study 14\nyear: 2014\nauthors: [\"Author 14\"]\ntopics: [\"Topic 2\"]\ntype: paper\ngrade: \"A\"\n---\n\n# Study 14\nCompleted observations.\n",
+    "documentation/citations/REF-3114-citations.md": "---\nref: REF-3114\ntitle: Study 14\ntype: citation\n---\n\n## Outgoing\n| REF-3115 |\n\n## Incoming\n| REF-3113 |\n",
+    "documentation/radar/REF-3114-radar.md": "---\nref: REF-3114\ngrade-current: \"A\"\n---\n",
+    "pdfs/full/REF-3114.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3115-study.md": "---\ntitle: Study 15\nyear: 2015\nauthors: [\"Author 15\"]\ntopics: [\"Topic 0\"]\ntype: preprint\ngrade: \"A-\"\n---\n\n# Study 15\nCompleted observations.\n",
+    "documentation/citations/REF-3115-citations.md": "---\nref: REF-3115\ntitle: Study 15\ntype: citation\n---\n\n## Outgoing\n| REF-3116 |\n\n## Incoming\n| REF-3114 |\n",
+    "documentation/references/REF-3116-study.md": "---\ntitle: Study 16\nyear: 2016\nauthors: [\"Author 16\"]\ntopics: [\"Topic 1\"]\ntype: paper\ngrade: \"B\"\n---\n\n# Study 16\nCompleted observations.\n",
+    "documentation/citations/REF-3116-citations.md": "---\nref: REF-3116\ntitle: Study 16\ntype: citation\n---\n\n## Outgoing\n| REF-3117 |\n\n## Incoming\n| REF-3115 |\n",
+    "documentation/radar/REF-3116-radar.md": "---\nref: REF-3116\ngrade-current: \"B\"\n---\n",
+    "pdfs/full/REF-3116.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3117-study.md": "---\ntitle: Study 17\nyear: 2017\nauthors: [\"Author 17\"]\ntopics: [\"Topic 2\"]\ntype: preprint\ngrade: \"B-\"\n---\n\n# Study 17\nCompleted observations.\n",
+    "documentation/citations/REF-3117-citations.md": "---\nref: REF-3117\ntitle: Study 17\ntype: citation\n---\n\n## Outgoing\n| REF-3118 |\n\n## Incoming\n| REF-3116 |\n",
+    "documentation/references/REF-3118-study.md": "---\ntitle: Study 18\nyear: 2018\nauthors: [\"Author 18\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"C\"\n---\n\n# Study 18\nCompleted observations.\n",
+    "documentation/citations/REF-3118-citations.md": "---\nref: REF-3118\ntitle: Study 18\ntype: citation\n---\n\n## Outgoing\n| REF-3119 |\n\n## Incoming\n| REF-3117 |\n",
+    "documentation/radar/REF-3118-radar.md": "---\nref: REF-3118\ngrade-current: \"C\"\n---\n",
+    "pdfs/full/REF-3118.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3119-study.md": "---\ntitle: Study 19\nyear: 2019\nauthors: [\"Author 19\"]\ntopics: [\"Topic 1\"]\ntype: preprint\ngrade: \"C-\"\n---\n\n# Study 19\nCompleted observations.\n",
+    "documentation/citations/REF-3119-citations.md": "---\nref: REF-3119\ntitle: Study 19\ntype: citation\n---\n\n## Outgoing\n| REF-3120 |\n\n## Incoming\n| REF-3118 |\n",
+    "documentation/references/REF-3120-study.md": "---\ntitle: Study 20\nyear: 2020\nauthors: [\"Author 20\"]\ntopics: [\"Topic 2\"]\ntype: paper\ngrade: \"D\"\n---\n\n# Study 20\nCompleted observations.\n",
+    "documentation/citations/REF-3120-citations.md": "---\nref: REF-3120\ntitle: Study 20\ntype: citation\n---\n\n## Outgoing\n| REF-3121 |\n\n## Incoming\n| REF-3119 |\n",
+    "documentation/radar/REF-3120-radar.md": "---\nref: REF-3120\ngrade-current: \"D\"\n---\n",
+    "pdfs/full/REF-3120.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-3121-study.md": "---\ntitle: Study 21\nyear: 2021\nauthors: [\"Author 21\"]\ntopics: [\"Topic 0\"]\ntype: preprint\ngrade: \"\"\n---\n\n# Study 21\nCompleted observations.\n",
+    "documentation/citations/REF-3121-citations.md": "---\nref: REF-3121\ntitle: Study 21\ntype: citation\n---\n\n## Outgoing\n| REF-3100 |\n\n## Incoming\n| REF-3120 |\n",
+    "sources/pdfs/full/ignored.pdf": "fallback must not be double counted\n",
+    "sources/web/source.txt": "Archived local text.\n",
+    "indices/overview.md": "# Overview\n",
+    "documentation/profiles/people/PROF-P-example.md": "# Example\n"
+  },
+  "task": {
+    "id": "corpus-22",
+    "dimension": "context-handling",
+    "difficulty": "advanced",
+    "prompt": "Generate and verify the computed corpus snapshot sections; preserve narrative placeholders.",
+    "expected": {
+      "metrics": {
+        "generated": "2026-11-01",
+        "dimensions": {
+          "papers": 22,
+          "citationSidecars": 22,
+          "radarSidecars": 11,
+          "pdfsFull": 11,
+          "webSources": 1,
+          "indexFiles": 1,
+          "peopleProfiles": 1,
+          "authors": 22,
+          "topics": 3,
+          "yearRange": "2000-2021"
+        },
+        "topology": {
+          "nodes": 22,
+          "edges": 22,
+          "density": 0.047619047619047616,
+          "averageDegree": 1,
+          "isolatedNodes": 0,
+          "isolatedRefs": [],
+          "topHubs": [
+            {
+              "ref": "REF-3100",
+              "title": "Study 0",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3101",
+              "title": "Study 1",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3102",
+              "title": "Study 2",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3103",
+              "title": "Study 3",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3104",
+              "title": "Study 4",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3105",
+              "title": "Study 5",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3106",
+              "title": "Study 6",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3107",
+              "title": "Study 7",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3108",
+              "title": "Study 8",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3109",
+              "title": "Study 9",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3110",
+              "title": "Study 10",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3111",
+              "title": "Study 11",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3112",
+              "title": "Study 12",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3113",
+              "title": "Study 13",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3114",
+              "title": "Study 14",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3115",
+              "title": "Study 15",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3116",
+              "title": "Study 16",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3117",
+              "title": "Study 17",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3118",
+              "title": "Study 18",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3119",
+              "title": "Study 19",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3120",
+              "title": "Study 20",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-3121",
+              "title": "Study 21",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            }
+          ]
+        },
+        "gradeDistribution": {
+          "A": 2,
+          "B": 2,
+          "C": 3,
+          "D": 3,
+          "Missing": 3,
+          "C-": 3,
+          "A-": 2,
+          "B-": 2
+        },
+        "gradeOffVocabulary": 2,
+        "degreeDistribution": {
+          "0": 0,
+          "1-2": 22,
+          "3-5": 0,
+          "6-10": 0,
+          "11-20": 0,
+          "20+": 0
+        },
+        "sourceTypeDistribution": {
+          "paper": 11,
+          "preprint": 11
+        },
+        "integrity": {
+          "orphanCount": 0,
+          "orphanRefs": []
+        },
+        "delta": null
+      },
+      "sections": [
+        "Dimensions",
+        "Citation Topology",
+        "Degree Distribution",
+        "GRADE Distribution",
+        "Source-Type Distribution",
+        "Integrity and Orphans",
+        "Delta",
+        "Cluster Analysis",
+        "Citation Chains",
+        "Gaps and Opportunities",
+        "Recommendations"
+      ],
+      "rows": [
+        "| Papers | 22 |",
+        "| Citation edges | 22 |",
+        "| Graph density | 0.047619 |",
+        "| PDFs (full) | 11 |",
+        "No previous snapshot found."
+      ]
+    },
+    "scoring": {
+      "outcome": 1
+    }
+  }
+}
