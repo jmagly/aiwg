@@ -43,6 +43,11 @@ are rebuilt automatically by the rebuild command.
 
 Your assistant runs `aiwg issue plan` first for policy review, then `aiwg issue new` with the reviewed digest when required.
 
+For Gitea trackers, plan and create also warn on stderr about `<...>` in
+titles and suggest backticks or plain wording such as `.captures-RUN`.
+This advice preserves the title and never blocks a write; local issues and
+body text are unaffected. See [title guidance](./contributing/filing-issues.md#title-format).
+
 ### Command reference
 
 ```bash
