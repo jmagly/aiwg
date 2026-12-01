@@ -606,6 +606,8 @@ with closed scopes and retains the separate stop-before-retry checks.
 
 Before launching, the launcher checks existing captures in the run directory's parent (and the configured capture root) for an open predecessor in the same workspace, role and task. Changing the brief or group does not bypass this check. For an intentional correction, pass `--retry-of-run-dir DIR --retry-correction`; add `--check-descendants` to reconcile uncertain termination from owned process evidence. Only a confirmed stop permits the correction. The new invocation preserves `previousAttemptId` and the chain's task digest and records both old/new brief and group digests in `retryCorrection`.
 
+A revalidation refusal before spawn records `launchState: "never-started"` after releasing its reserved outputs and capture directory. A fresh attempt in the same run parent needs no retry linkage for that refusal, even if its exit record could not be published. The launcher authenticates the marker against its private ownership and process records and rejects conflicting capture or exit evidence. Attempts that spawned, and older records without this proof, still require confirmed termination.
+
 Automatic correction supports one narrow mechanical action: refresh the executable binding after
 launcher-observed `ENOENT`, with no process started and a confirmed predecessor stop. The owner reloads
 trusted installation inputs and re-resolves the same task. It retries only when the qualified absolute
