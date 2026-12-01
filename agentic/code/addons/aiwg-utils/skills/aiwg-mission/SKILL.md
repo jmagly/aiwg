@@ -16,6 +16,13 @@ This is an **AIWG-specific kernel capability**. On Codex it surfaces as `/aiwg-m
 
 Required for each bounded worker brief: @$AIWG_ROOT/agentic/code/addons/aiwg-utils/templates/subagent-brief.md. Fill every required section; explain non-applicable fields and unrun checks.
 
+## Choose an execution style
+
+Start with `$AIWG_ROOT/docs/addons/aiwg-utils/choosing-orchestration.md` for
+example prompts, minimal declarations, recovery behavior and quoted evidence
+caveats for plain loops, dependency missions, growth, typed flows and node loops.
+Typed routing plus growth fails with `MISSION_MODE_CONFLICT` before dispatch.
+
 ## Evaluate then grow (opt-in)
 
 For evidence-led planning, declare `MissionPlan.growthPolicy` with

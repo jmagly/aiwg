@@ -1,0 +1,7 @@
+{
+  "T-OG-04": {
+    "testFiles": [
+      "test/unit/docs/orchestration-choice.test.ts"
+    ]
+  }
+}

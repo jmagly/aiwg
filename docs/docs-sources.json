@@ -248,6 +248,7 @@
       "agent-examples.md",
       "agent-examples/aiwg-steward-examples.md",
       "agent-examples/aiwg-steward-routing-reference.md",
+      "choosing-orchestration.md",
       "flow-step-contracts.md",
       "mast-failure-modes.md",
       "mission-recovery.md",

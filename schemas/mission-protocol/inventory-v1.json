@@ -33,6 +33,18 @@
       "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
     },
     {
+      "path": "agentic/code/addons/aiwg-utils/docs/choosing-orchestration.md",
+      "owner": "agentic/code/addons/aiwg-utils",
+      "role": "documentation-example",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "done"
+      ],
+      "serialization": "markdown",
+      "migrationAction": "adapt",
+      "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
+    },
+    {
       "path": "agentic/code/addons/aiwg-utils/docs/mission-recovery.md",
       "owner": "agentic/code/addons/aiwg-utils",
       "role": "documentation-example",
@@ -208,6 +220,19 @@
       "migrationAction": "retain",
       "migrationReason": "Generated provider copy remains byte-derived from its canonical source and is not edited independently.",
       "canonicalSource": "agentic/code/addons/agent-loop/skills/mission-control/manifest.json"
+    },
+    {
+      "path": "agentic/code/plugins/utils/docs/choosing-orchestration.md",
+      "owner": "agentic/code/plugins/utils",
+      "role": "documentation-example",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "done"
+      ],
+      "serialization": "markdown",
+      "migrationAction": "retain",
+      "migrationReason": "Generated provider copy remains byte-derived from its canonical source and is not edited independently.",
+      "canonicalSource": "agentic/code/addons/aiwg-utils/docs/choosing-orchestration.md"
     },
     {
       "path": "agentic/code/plugins/utils/docs/mission-recovery.md",
@@ -454,6 +479,18 @@
       "currentVersion": "unversioned",
       "statusVocabulary": [],
       "serialization": "json",
+      "migrationAction": "adapt",
+      "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
+    },
+    {
+      "path": "docs/addons/aiwg-utils/choosing-orchestration.md",
+      "owner": "docs/addons",
+      "role": "documentation-example",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "done"
+      ],
+      "serialization": "markdown",
       "migrationAction": "adapt",
       "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."
     },
@@ -2738,6 +2775,19 @@
       "role": "fixture-or-test",
       "currentVersion": "unversioned",
       "statusVocabulary": [],
+      "serialization": "typescript/javascript",
+      "migrationAction": "retain",
+      "migrationReason": "Compatibility fixture or test remains to prove legacy reads and mixed-version behavior."
+    },
+    {
+      "path": "test/unit/docs/orchestration-choice.test.ts",
+      "owner": "test/unit",
+      "role": "fixture-or-test",
+      "currentVersion": "unversioned",
+      "statusVocabulary": [
+        "done",
+        "running"
+      ],
       "serialization": "typescript/javascript",
       "migrationAction": "retain",
       "migrationReason": "Compatibility fixture or test remains to prove legacy reads and mixed-version behavior."
