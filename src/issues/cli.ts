@@ -17,6 +17,7 @@ import { parseArgs, stringFlag, csvFlag, validateIssueWriteFlags, type ParsedArg
 import { externalIssues } from './external-cli.js';
 import { requireIssuePlanAuthorization } from './policy.js';
 import { trackerToken } from './tracker-policy.js';
+import { warnIssueTitle } from './title-warning.js';
 import { sensitiveInputOptions } from '../auth/sensitive-input.js';
 import {
   LocalIssueProviderCore,
@@ -118,6 +119,7 @@ async function buildIssuePlan(args: ParsedArgs, cwd: string, draft: Record<strin
   if (!title) throw new Error('Usage: aiwg issue plan --title <title> [--body <text>|--body-file <path>]');
   const body = typeof draft.body === 'string' ? draft.body : await readBody(args);
   const config = await readAiwgConfig(cwd);
+  if (stringFlag(args, 'provider') !== 'local') await warnIssueTitle(title, config, cwd);
   const composer = await loadIssueComposer();
   return composer.planIssueDraft({
     title,

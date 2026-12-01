@@ -89,6 +89,13 @@ Good:
 
 Vague titles ("doesn't work", "broken") get bumped back.
 
+Gitea can strip angle-bracket text from titles: `.captures-<run>` may be saved
+as `.captures-`. For a configured Gitea tracker, `aiwg issue plan` and
+`aiwg issues create` warn on stderr when the title contains `<...>`. Replace
+the brackets with backticks or use plain wording such as `.captures-RUN`.
+The warning never blocks creation or changes the title. Other trackers,
+local issues, and angle brackets in the body do not trigger this warning.
+
 ### Acceptance criteria
 
 Concrete, checkable conditions. Not "works well" or "feels right".
