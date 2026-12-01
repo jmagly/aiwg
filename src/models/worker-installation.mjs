@@ -1,3 +1,4 @@
+import { codexSandboxSettingsMatch, normalizeCodexSandboxSettings } from '../config/codex-worker-sandbox.mjs';
 import { canonicalFuturePath, inside, readInstalledFile, installationStorePath, assertTrustedStore, readInstallationStore, withWorkerInstallationStore, writeWorkerInstallationStore, retainWorkerApprovals } from './worker-installation-store.mjs';
 export { prepareWorkerInstallationStore } from './worker-installation-store.mjs';
 /** Shared installed-worker qualification owner, also used by the Ralph compatibility facade. */
@@ -203,7 +204,7 @@ export async function prepareInstalledWorkerInvocation(instance, invocation, qua
       const expectedArtifacts = typeof instance.buildWorkerArtifacts === 'function'
         ? instance.buildWorkerArtifacts({ ...driverInput, permissions: qualification.permissions }) : undefined;
       if (JSON.stringify(expectedArtifacts) !== JSON.stringify(result.artifacts)) throw new WorkerPolicyError('OG_PIN_MISMATCH', 'Worker artifacts differ from authorized driver mapping');
-      const workerArgs = instance.buildWorkerArgs({ ...driverInput, cliVersion: qualification.cliVersion }, profile, qualification.permissions);
+      const workerArgs = instance.buildWorkerArgs({ ...driverInput, cliVersion: qualification.cliVersion, codexSandbox: qualification.installation?.codexSandbox }, profile, qualification.permissions);
       if (!isOperatorQualifiedWorkerAdapter(qualification.adapter)) assertWorkerControlArgv(profile, workerArgs);
       const expected = [scope.binary.realpath, ...workerArgs];
       if (JSON.stringify(expected) !== JSON.stringify(result.argv)
@@ -331,7 +332,7 @@ export async function inspectWorkerInstallation(instance, request) {
   const metadata = structuredClone(adapter);
   for (const entry of Object.values(metadata.invocationProfiles ?? {})) delete entry.installationQualification;
   return { binary, cwd: canonicalCwd, inputRoots, outputRoots, scopeDigest: qualificationDigest({ metadata, profileId, cliVersion, platform, binary, modules, runtimeFiles,
-    permissionRequirements, controlArgv, fixtureDigest: await workerNegativeFixtureDigest(),
+    permissionRequirements, controlArgv, ...(request.codexSandbox ? { codexSandbox: normalizeCodexSandboxSettings(request.codexSandbox) } : {}), fixtureDigest: await workerNegativeFixtureDigest(),
     requiredControls: [...requiredControls].sort(), effectiveConfigDigest, accountScope, boundary, cwd: canonicalCwd,
     workerWritableRoots: canonicalWritableRoots, inputRoots, outputRoots, environmentDigest: qualificationDigest(workerEnvironmentScope(environment)), endpoints, mcp: request.mcp ?? null,
     mcpServerDigest: request.mcpServerDigest ?? null }) };
@@ -771,6 +772,7 @@ export async function inspectRecordedWorkerQualifications({ cwd, policy, paralle
       if (!configured || configured.enabled === false || !/^[a-z][a-z0-9-]{0,62}$/.test(cli)
         || await realpath(installation.cwd) !== workspace
         || (installation.localModelsDigest || configured.localModels) && installation.localModelsDigest !== qualificationDigest(configured.localModels ?? null)
+        || !codexSandboxSettingsMatch(installation.codexSandbox, configured)
         || (installation.modelLimitsDigest || configured.modelLimits) && installation.modelLimitsDigest !== qualificationDigest(configured.modelLimits ?? null)
         || configured.adapter !== `providers:${adapter.provider}` && configured.adapter !== adapter.id
         || configured.accountScope !== binding.accountScope
@@ -931,6 +933,7 @@ export async function loadRecordedWorkerInstallations({ registry, cwd, policy, p
         || binding.accountScope !== installation.accountScope
         || qualificationDigest(binding.boundary) !== qualificationDigest(installation.boundary)) throw fail();
       if (parallelism && (installation.localModelsDigest || parallelism.clis?.[cli]?.localModels) && installation.localModelsDigest !== qualificationDigest(parallelism.clis?.[cli]?.localModels ?? null)) throw fail();
+      if (parallelism && !codexSandboxSettingsMatch(installation.codexSandbox, parallelism.clis?.[cli])) throw fail();
       if (parallelism && (installation.modelLimitsDigest || parallelism.clis?.[cli]?.modelLimits) && installation.modelLimitsDigest !== qualificationDigest(parallelism.clis?.[cli]?.modelLimits ?? null)) throw fail();
       reason = 'effective-config-digest';
       if (qualificationDigest(policy) !== installation.effectiveConfigDigest) throw fail();
@@ -1021,7 +1024,7 @@ export async function loadRecordedWorkerInstallations({ registry, cwd, policy, p
         ...(typeof instance.buildWorkerStdinFrame === 'function'
           ? { buildWorkerStdinFrame: (brief, invocation) => instance.buildWorkerStdinFrame(brief, invocation) } : {}),
         buildInvocation: async input => profile.transport === 'shell'
-          ? buildInstalledWorkerTransport(instance, { ...input, cliVersion: binding.cliVersion }, profile, adapter.invocation, scope.binary.realpath, installation.environment)
+          ? buildInstalledWorkerTransport(instance, { ...input, cliVersion: binding.cliVersion, codexSandbox: installation.codexSandbox }, profile, adapter.invocation, scope.binary.realpath, installation.environment)
           : instance.buildInvocation(input),
         prepareWorkerInvocation: (invocation, qualification) => prepareInstalledWorkerInvocation(instance, invocation, qualification),
         ...(mcpRegistry ? { mcpRegistry, mcpProfile: record.mcpProfile } : {}),

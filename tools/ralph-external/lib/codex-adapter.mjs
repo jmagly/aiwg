@@ -19,6 +19,9 @@
  * @implements Plan: Multi-Provider Support for External Ralph Loop
  */
 
+import { importImpl } from '../../_resolve-impl.mjs';
+const { codexSandboxArgs } = await importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs');
+
 import { ProviderAdapter, registerProvider } from './provider-adapter.mjs';
 import { classifyWorkerHealthFailure, healthEventMatchesBinding } from './worker-health.mjs';
 
@@ -73,7 +76,7 @@ const MODEL_MAP = {
  * self-registration targets the legacy Ralph-loop registry only; the direct
  * worker profile loads through the installed loader.
  */
-export const CODEX_SUPPORTED_VERSIONS = Object.freeze(['0.161.0']);
+export const CODEX_SUPPORTED_VERSIONS = Object.freeze(['0.161.0', '0.163.0']);
 export const CODEX_DIRECT_EFFORT_VALUES = Object.freeze(['minimal', 'low', 'medium', 'high', 'xhigh']);
 export const CODEX_DIRECT_SANDBOX_MODES = Object.freeze(['read-only', 'workspace-write', 'external']);
 /** Non-prompting execution only: a requested `on-request` is refused. */
@@ -256,7 +259,7 @@ export class CodexAdapter extends ProviderAdapter {
       '--ignore-user-config',
       '-m', model,
       '-c', `model_reasoning_effort=${JSON.stringify(effort)}`,
-      '-s', sandbox === 'external' ? 'danger-full-access' : sandbox,
+      ...codexSandboxArgs(invocation.codexSandbox, sandbox, false, invocation.cliVersion),
       '-C', cwd,
       '-c', `approval_policy=${JSON.stringify(approval)}`,
       '--skip-git-repo-check',

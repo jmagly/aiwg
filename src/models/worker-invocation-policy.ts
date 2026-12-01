@@ -5,6 +5,7 @@ import type { WorkerSelectionPolicy } from './types.js';
 import { normalizeProviderDefinitionId } from '../providers/provider-definitions.js';
 import { workerVersionRangeMismatch } from './worker-installation.mjs';
 import { workerModelKey } from './worker-selection-policy.js';
+import { stripCodexSandboxArgs } from '../config/codex-worker-sandbox.mjs';
 import { qualificationDigest } from './qualification-digest.mjs';
 export interface WorkerBoundary {
   kind: 'native' | 'os' | 'executor';
@@ -85,7 +86,7 @@ export function assertWorkerLaunchMode(adapter: WorkerAdapterMetadata, permissio
 export function assertOperatorWorkerNativeArgv(adapter: WorkerAdapterMetadata, argv: string[],
   selected: { model: string; effort: { value: string | null } }, permissions?: { sandbox?: string; approval?: string }): void {
   if (!hasOperatorWorkerNativeRenderer(adapter)) return;
-  const args = argv.slice(1);
+  let args = argv.slice(1);
   const requirePair = (flag: string, value: string): void => {
     if (args.filter(token => token === flag).length !== 1 || args[args.indexOf(flag) + 1] !== value) {
       throw new Error(`Requested native worker control is absent or ambiguous: ${flag}`);
@@ -173,6 +174,7 @@ export function assertOperatorWorkerNativeArgv(adapter: WorkerAdapterMetadata, a
     }
     return;
   }
+  args = stripCodexSandboxArgs(args, sandbox);
   requirePair('-m', selected.model);
   requirePair('-s', sandbox === 'external' ? 'danger-full-access' : sandbox);
   if ((permissions?.approval ?? 'never') !== 'never') throw new Error('Codex direct worker approval requires never');

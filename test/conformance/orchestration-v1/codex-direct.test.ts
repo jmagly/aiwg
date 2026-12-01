@@ -232,7 +232,7 @@ function messages(plan: any): string {
 describe('Codex version-bound profile (B-OG-07)', () => {
   it('CX01 bounds compatible releases and pins the evidenced driver, template and health grammar; unknown controls stay unqualified', () => {
     const adapter = loadProviderModelCapabilities().providers.codex.workerHealthAdapter!;
-    expect(CODEX_SUPPORTED_VERSIONS).toEqual([VERSION]);
+    expect(CODEX_SUPPORTED_VERSIONS).toEqual([VERSION, '0.163.0']);
     expect(adapter).toMatchObject({ supportedVersions: '>=0.161.0 <0.200.0', adapterVersion: '1',
       runtimeDriver: 'installed:codex',
       catalogAdapter: { kind: 'file', locator: 'agentic/code/providers/model-catalog.v1.json' },
