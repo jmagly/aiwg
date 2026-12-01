@@ -1,0 +1,44 @@
+{
+  "frozenAt": "2026-12-01T07:04:42.911Z",
+  "edges": [
+    [
+      "compute-metrics",
+      "render-output"
+    ],
+    [
+      "render-output",
+      "verify-snapshot"
+    ],
+    [
+      "resolve-corpus",
+      "compute-metrics"
+    ],
+    [
+      "resolve-corpus",
+      "render-output"
+    ],
+    [
+      "resolve-corpus",
+      "verify-snapshot"
+    ]
+  ],
+  "summary": {
+    "runs": 9,
+    "denominator": 9,
+    "successes": 9,
+    "successRate": 1,
+    "failures": 0,
+    "partials": 0,
+    "unknownAccounting": 0,
+    "knownActivations": 36,
+    "activations": 36,
+    "tokens": 0,
+    "timeMs": 5122.767144999994,
+    "stepTimeMs": 164.35068799999993,
+    "modelCalls": 0,
+    "costUsd": 0,
+    "successesPerActivation": 0.25,
+    "successesPerToken": null
+  },
+  "graphDigest": "sha256:a3dd18977b664909a264fc92e95eac62744f719f56f782842ed01c1210f2cf34"
+}

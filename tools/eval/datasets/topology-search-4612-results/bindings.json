@@ -1,0 +1,379 @@
+{
+  "verifiedAt": "2026-12-01T07:04:00.131Z",
+  "plan": "tools/eval/docs/topology-search-4612-plan-r2.md",
+  "planDigest": "sha256:a00da55ef81f976f7f860e6531aa40a385f1232db4a8a599ea7a86ad9fc9c10b",
+  "manifest": "tools/eval/datasets/corpus-snapshot.json",
+  "dataset": {
+    "dataset_id": "corpus-snapshot-4612",
+    "flow": {
+      "ref": "agentic/code/frameworks/research-complete/flows/corpus-snapshot.playbook.yaml",
+      "digest": "sha256:c6019cf983c26c659e92d701e19b1d1647eeea2df14f276ea959399e3a97654c"
+    },
+    "sources": [
+      {
+        "ref": "test/unit/tools/eval-corpus.test.ts",
+        "digest": "sha256:79e18c82ccd46a1793f491dd103fc9b9fdca270bfe853bfd73256ceb5e04c58e"
+      },
+      {
+        "ref": "tools/eval/corpus-author.mjs",
+        "digest": "sha256:f6ed04fb18479e8772c0995965d0f1df28904450c0539b999e6b652b8c654a6d"
+      },
+      {
+        "ref": "tools/eval/src/runner.ts",
+        "digest": "sha256:2b1ec99904c8d0ad0f29fef992aa80d809b6e5d459fe3249a79b342937cb3375"
+      },
+      {
+        "ref": "tools/eval/src/corpus-cases.ts",
+        "digest": "sha256:0d2254fab8a4b3b7de1ddd036aa2ae0f6b042a1937d70cba404c7c00778e8122"
+      },
+      {
+        "ref": "tools/eval/src/corpus-checks.ts",
+        "digest": "sha256:b0263debd97b7d811bd8acc19c2853a86b50bac1f3e7e40a3d9c5e4b4b3a6f8e"
+      },
+      {
+        "ref": "tools/eval/src/corpus-flow.ts",
+        "digest": "sha256:d913c4749b8e6005ff030cf75ab23c9118be979c1b326b4b128aaa1e7a267b28"
+      },
+      {
+        "ref": "tools/eval/src/corpus-worker.ts",
+        "digest": "sha256:7a4bc3f8bb966bb8c01a491abb64b7a97cb61dce7df8ac21a66086fc78e388e0"
+      },
+      {
+        "ref": "tools/eval/src/corpus-adapter.ts",
+        "digest": "sha256:48dfb2e1613d6427efcbe058f8c3ed850e8b4ff7ade7437547168ac41094a8d9"
+      },
+      {
+        "ref": "tools/eval/src/corpus-bindings.ts",
+        "digest": "sha256:9ce7f6428fba9cb625dd8f2edc7ecee69369a05dbdb4606f00160ac09b79f48f"
+      },
+      {
+        "ref": "tools/eval/src/pilot-files.ts",
+        "digest": "sha256:753f1d61663ba15e78189cdd05c8900126586edd13e59268f7b65369d9b434de"
+      },
+      {
+        "ref": "tools/eval/src/contracts.ts",
+        "digest": "sha256:79f8945d56bb84a83c9c2e22aedf0656f3377ed3a0fc1a82f88a8344a069e511"
+      },
+      {
+        "ref": "tools/eval/src/models/types.ts",
+        "digest": "sha256:f21e8c5d58b5f38a2e6a766ca68d7d49da64c5afb58a17710161a87d41f56241"
+      },
+      {
+        "ref": "tools/eval/datasets/contracts.v1.schema.json",
+        "digest": "sha256:45cf8fbc4b01278130eb6d0becef2a44020e410186598414a3398f466d3b3660"
+      },
+      {
+        "ref": "src/artifacts/corpus-views/build.ts",
+        "digest": "sha256:0c23cc29531f655ee739e08aa7c6b7f8efcb60c2c4b48e5036e723cc216dec60"
+      },
+      {
+        "ref": "src/artifacts/corpus-views/ref-parser.ts",
+        "digest": "sha256:5c87fc741ecd7de5aa98f3613e3bcaa1830ac4cb5563c97b9755ff93923193a5"
+      },
+      {
+        "ref": "src/artifacts/corpus-views/taxonomies.ts",
+        "digest": "sha256:af6da62e36b15e0b0a383136e651b27ed3f55d636a3512cab39425afe3af48bf"
+      },
+      {
+        "ref": "src/artifacts/corpus-tools/snapshot.ts",
+        "digest": "sha256:50f644b5cd46b775e052e7456d5d6e9e12e5291bd05dd2f33cf7cbcabfab68c0"
+      },
+      {
+        "ref": "src/artifacts/corpus-tools/source-types.ts",
+        "digest": "sha256:efc47e6154d6123009b37fafd1f6d83ae4132b988e0cd67bf7d116602faf4b0f"
+      },
+      {
+        "ref": "src/artifacts/corpus-tools/sidecar-lint.ts",
+        "digest": "sha256:45205291a459f3135049a9146a3033019d6385e5a7ff51a70555225f6707bda9"
+      },
+      {
+        "ref": "src/artifacts/corpus-tools/integrity-scan.ts",
+        "digest": "sha256:84898b44052d7fafe47a556e43282250d9c290578c6c59520bc28423d48b67da"
+      },
+      {
+        "ref": "src/artifacts/corpus-tools/ref-files.ts",
+        "digest": "sha256:2ebc65fd4f9e3c93859ba6c4329a4981fa4cd2c65b7f59943f3d9799c5ce596b"
+      },
+      {
+        "ref": "src/research/identity.ts",
+        "digest": "sha256:95f44d799890c5c297f709d3ec6277b72e1f1dfcdb7c2ac49db8b91a69ee2b94"
+      },
+      {
+        "ref": "src/config/aiwg-config.ts",
+        "digest": "sha256:bc7965436ecc71f301f0dbf6cab6bcc5a15f5a596798a34245e2553287ea5e82"
+      },
+      {
+        "ref": "src/config/project-artifacts.ts",
+        "digest": "sha256:12bba4a2ce7bcf7673aa5d617eea8083da50f09e8a650e32b5ddc75502da43e8"
+      },
+      {
+        "ref": "src/config/project-artifacts-runtime.mjs",
+        "digest": "sha256:90928cc06ad2704074be0e8e4ffc68295a545bd5d5d168acb7b513d6ff54e9a0"
+      },
+      {
+        "ref": "package-lock.json",
+        "digest": "sha256:51a24ef5e16aafd9eabebb37aec42eb659ca991ccd743757b7644900230e2958"
+      },
+      {
+        "ref": "tools/eval/package-lock.json",
+        "digest": "sha256:701ecff63c9c146c8aa7332214162a31fd604291bb7e5c74f10c1963963e9b7e"
+      },
+      {
+        "ref": "agentic/code/frameworks/research-complete/flows/capabilities/corpus-snapshot-resolve-corpus.yaml",
+        "digest": "sha256:7957b9571aad5fa941a5762d6ebd7262fe88e29177e4d32349cf570f42684aa3"
+      },
+      {
+        "ref": "agentic/code/frameworks/research-complete/flows/capabilities/corpus-snapshot-compute-metrics.yaml",
+        "digest": "sha256:80a3ec2471498b5fc17ff82496f75244756848a5ac37c6ca94b350f5cbfa90c1"
+      },
+      {
+        "ref": "agentic/code/frameworks/research-complete/flows/capabilities/corpus-snapshot-render-output.yaml",
+        "digest": "sha256:8c1d2068e2e74d8a297f60cad600213d239f5ab8e75c2b0b3f75f369dbb9bd3b"
+      },
+      {
+        "ref": "agentic/code/frameworks/research-complete/flows/capabilities/corpus-snapshot-verify.yaml",
+        "digest": "sha256:c54984b14b1f84cc16cbf9aaafe0fe43554983ef6120d7277d18df2bdf9f2b29"
+      },
+      {
+        "ref": "agentic/code/addons/composition-engine/lib/authority.mjs",
+        "digest": "sha256:9f537722cc196dce15a5d98f4df9c9f35718d40cb8e26424ad926bff81210375"
+      },
+      {
+        "ref": "agentic/code/addons/composition-engine/lib/evaluation-harness.mjs",
+        "digest": "sha256:c9b8dc6c61f6abeaa755f3cce6c7aa7aef87f319b6c2049447fd6813751ca2c2"
+      },
+      {
+        "ref": "agentic/code/addons/composition-engine/lib/polyrhythmic-reasoning.mjs",
+        "digest": "sha256:128ee74f05ce92b9baa7fc555ef43bdb1bc46914e26644d5b680938d835c856f"
+      },
+      {
+        "ref": "agentic/code/addons/composition-engine/lib/runtime.mjs",
+        "digest": "sha256:ec32e101ac0d5c765b65f83a11f6ab780e34bc3ab1abee90ef66a17b41b2b0cd"
+      },
+      {
+        "ref": "agentic/code/addons/composition-engine/lib/validator.mjs",
+        "digest": "sha256:5e3e6eba14babf0b1e0d1c14402de5a1f643c06cc2ddbf88a3c9c5f0289f4404"
+      }
+    ],
+    "cases": [
+      {
+        "id": "corpus-01",
+        "group": "corpus-01",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-01.json",
+          "digest": "sha256:5c9526588b09f3620e64c3869763e379c0afcf594e07617e529bb6dafaa71e83"
+        }
+      },
+      {
+        "id": "corpus-02",
+        "group": "corpus-02",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-02.json",
+          "digest": "sha256:0b624f4b5095bb15e160cd7c41f983b8a5ecea0e6974c5a407f2767663c53e4b"
+        }
+      },
+      {
+        "id": "corpus-03",
+        "group": "corpus-03",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-03.json",
+          "digest": "sha256:094681422c20865fa86c5c417d9a081b0e00ae5712f89e0f7ccdfd42e7815daf"
+        }
+      },
+      {
+        "id": "corpus-04",
+        "group": "corpus-04",
+        "split": "dev",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-04.json",
+          "digest": "sha256:ba48e8cf16e5876ccc6d194f098712ecc7b115a47cf2067fc25e4b099aab44ea"
+        }
+      },
+      {
+        "id": "corpus-05",
+        "group": "corpus-05",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-05.json",
+          "digest": "sha256:c26382cea31ce4060af03241434beb22b1d6bc32d8fb6793fe0141b576decb2b"
+        }
+      },
+      {
+        "id": "corpus-06",
+        "group": "corpus-06",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-06.json",
+          "digest": "sha256:3121c89639c988ab2a8bf3a8ff202efbf5044ade19e93ab2cefc4d15d43fa27e"
+        }
+      },
+      {
+        "id": "corpus-07",
+        "group": "corpus-07",
+        "split": "dev",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-07.json",
+          "digest": "sha256:cceb43ad6f031b575f452c74e6c8544fb47a8d060581cc5008e2ce368f58ee99"
+        }
+      },
+      {
+        "id": "corpus-08",
+        "group": "corpus-08",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-08.json",
+          "digest": "sha256:ba72142bea4ff87f068ef9f175866f0d814e61d85b4dedc7d462860a64b073c7"
+        }
+      },
+      {
+        "id": "corpus-09",
+        "group": "corpus-09",
+        "split": "dev",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-09.json",
+          "digest": "sha256:645bdccf75e54e00bcb74af3af9ea7cd9685fb529e22d60e6b96b696c47aab99"
+        }
+      },
+      {
+        "id": "corpus-10",
+        "group": "corpus-10",
+        "split": "dev",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-10.json",
+          "digest": "sha256:4e6214f6331697ae99192f382ad54b4e4a80c2267274d7490f03553fb482517a"
+        }
+      },
+      {
+        "id": "corpus-11",
+        "group": "corpus-11",
+        "split": "dev",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-11.json",
+          "digest": "sha256:8d69d9efa5e728d35133e5ba9a2fd5603a8e8070f9ff76497ed1c508104b5a4e"
+        }
+      },
+      {
+        "id": "corpus-12",
+        "group": "corpus-12",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-12.json",
+          "digest": "sha256:09a6f622ce46b4366e96928cbb69dbfa37fff6bd938e4cd51d754d6efc2358dc"
+        }
+      },
+      {
+        "id": "corpus-13",
+        "group": "corpus-13",
+        "split": "dev",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-13.json",
+          "digest": "sha256:d542b07856ada07e252d0570a7dafefe526166dc292f26e79f0350ed78d73dc5"
+        }
+      },
+      {
+        "id": "corpus-14",
+        "group": "corpus-14",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-14.json",
+          "digest": "sha256:28e9a72224ec4edfa974b454cde3ea8e39874122ea719a06eede152ed2dee6e8"
+        }
+      },
+      {
+        "id": "corpus-15",
+        "group": "corpus-15",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-15.json",
+          "digest": "sha256:88a1459a2ebe2e1bccc74869cb473e40bed4f23e5531a738265824ce7437a8dc"
+        }
+      },
+      {
+        "id": "corpus-16",
+        "group": "corpus-16",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-16.json",
+          "digest": "sha256:74565ba94efe45b3c76c3076ff91b1b40c03eb576b516f34fb2d871586600485"
+        }
+      },
+      {
+        "id": "corpus-17",
+        "group": "corpus-17",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-17.json",
+          "digest": "sha256:7a557d6acb83071d3f372ba597f3045d0018d518e0ffbdf38d1f9da0eeebeb4e"
+        }
+      },
+      {
+        "id": "corpus-18",
+        "group": "corpus-18",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-18.json",
+          "digest": "sha256:549bd65e3e7ef1d8b61a8886e54e8bd90a04a39d0008fb208583e3a82fbc65cf"
+        }
+      },
+      {
+        "id": "corpus-19",
+        "group": "corpus-19",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-19.json",
+          "digest": "sha256:36dc10636ef54a210ba01bdfc9e7a7c02508d77e810fa08f35afcb97ec025979"
+        }
+      },
+      {
+        "id": "corpus-20",
+        "group": "corpus-20",
+        "split": "dev",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-20.json",
+          "digest": "sha256:6ac2863415ddcf8eb265bfc2ba0a1f45f6a50f1b71c398783ea5e813a723a04d"
+        }
+      },
+      {
+        "id": "corpus-21",
+        "group": "corpus-21",
+        "split": "dev",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-21.json",
+          "digest": "sha256:e98c444131636e22deb09b5f6c4a46cd41e738cfc36210e7a40b20ee4fc780d1"
+        }
+      },
+      {
+        "id": "corpus-22",
+        "group": "corpus-22",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-22.json",
+          "digest": "sha256:f38ad317490fcca0ee8d6d548e16ad96ee17fd0aab7e8a7e80634be21f766c9d"
+        }
+      },
+      {
+        "id": "corpus-23",
+        "group": "corpus-23",
+        "split": "dev",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-23.json",
+          "digest": "sha256:15c68fd4b5e21b73309d5e2a5038a9f8f96a31856fdf5e82e2d95453c4f5dd6a"
+        }
+      },
+      {
+        "id": "corpus-24",
+        "group": "corpus-24",
+        "split": "held-out",
+        "source": {
+          "ref": "tools/eval/datasets/corpus-snapshot/corpus-24.json",
+          "digest": "sha256:cb86cf10557dc986b5439ed1b8283d1a005ac056f876781bc159ae58a710a69c"
+        }
+      }
+    ],
+    "commitment": "sha256:83fb61d57f339bfed82bcec240c257172b450f0021824d812ec3cc9d5d2dea11"
+  },
+  "bindingMs": 153.28717099999994
+}

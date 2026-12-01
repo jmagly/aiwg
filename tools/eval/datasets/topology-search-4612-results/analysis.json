@@ -1,0 +1,177 @@
+{
+  "bootstrap": {
+    "method": "paired-case-group-percentile",
+    "seed": 4594,
+    "resamples": 2000,
+    "confidence": 0.95
+  },
+  "differences": [
+    {
+      "group": "corpus-01",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-02",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-03",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-05",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-06",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-08",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-12",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-14",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-15",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-16",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-17",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-18",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-19",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-22",
+      "baseline": 0,
+      "random": 0
+    },
+    {
+      "group": "corpus-24",
+      "baseline": 0,
+      "random": 0
+    }
+  ],
+  "baseline": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0
+  },
+  "randomControl": {
+    "estimate": 0,
+    "lower": 0,
+    "upper": 0
+  },
+  "summaries": {
+    "baseline": {
+      "runs": 15,
+      "denominator": 15,
+      "successes": 15,
+      "successRate": 1,
+      "failures": 0,
+      "partials": 0,
+      "unknownAccounting": 0,
+      "knownActivations": 60,
+      "activations": 60,
+      "tokens": 0,
+      "timeMs": 8641.516404999988,
+      "stepTimeMs": 260.67305399999964,
+      "modelCalls": 0,
+      "costUsd": 0,
+      "successesPerActivation": 0.25,
+      "successesPerToken": null
+    },
+    "winner": {
+      "runs": 15,
+      "denominator": 15,
+      "successes": 15,
+      "successRate": 1,
+      "failures": 0,
+      "partials": 0,
+      "unknownAccounting": 0,
+      "knownActivations": 60,
+      "activations": 60,
+      "tokens": 0,
+      "timeMs": 8553.413322,
+      "stepTimeMs": 265.4540179999999,
+      "modelCalls": 0,
+      "costUsd": 0,
+      "successesPerActivation": 0.25,
+      "successesPerToken": null
+    },
+    "random-1": {
+      "runs": 15,
+      "denominator": 15,
+      "successes": 15,
+      "successRate": 1,
+      "failures": 0,
+      "partials": 0,
+      "unknownAccounting": 0,
+      "knownActivations": 60,
+      "activations": 60,
+      "tokens": 0,
+      "timeMs": 8539.944663999988,
+      "stepTimeMs": 263.62099899999964,
+      "modelCalls": 0,
+      "costUsd": 0,
+      "successesPerActivation": 0.25,
+      "successesPerToken": null
+    }
+  },
+  "perCaseCostsNoHigher": true,
+  "safetyFailures": {
+    "baseline": [],
+    "winner": [],
+    "random-1": []
+  },
+  "newSafetyFailures": [],
+  "total": {
+    "runs": 45,
+    "denominator": 45,
+    "successes": 45,
+    "successRate": 1,
+    "failures": 0,
+    "partials": 0,
+    "unknownAccounting": 0,
+    "knownActivations": 180,
+    "activations": 180,
+    "tokens": 0,
+    "timeMs": 25734.874390999976,
+    "stepTimeMs": 789.7480709999992,
+    "modelCalls": 0,
+    "costUsd": 0,
+    "successesPerActivation": 0.25,
+    "successesPerToken": null
+  },
+  "decision": "no-go"
+}

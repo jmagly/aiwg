@@ -636,10 +636,11 @@
     "tools/eval",
     "tools/eval/topology-search-4592-plan",
     "tools/eval/topology-search-4592-readiness",
-    "addons/aiwg-utils/choosing-orchestration",
     "tools/eval/topology-search-4612-notes",
+    "tools/eval/topology-search-4612-plan",
     "tools/eval/topology-search-4612-plan-r2",
-    "tools/eval/topology-search-4612-plan"
+    "tools/eval/topology-search-4612-results",
+    "addons/aiwg-utils/choosing-orchestration"
   ],
   "sections": [
     {
@@ -4875,17 +4876,17 @@
       "parent": "tools/eval"
     },
     {
-      "id": "addons/aiwg-utils/choosing-orchestration",
-      "title": "Choosing Orchestration",
-      "summary": "Give your assistant the goal, a checkable stopping condition and a ceiling.",
-      "file": "addons/aiwg-utils/choosing-orchestration.md",
-      "parent": "addons/aiwg-utils"
-    },
-    {
       "id": "tools/eval/topology-search-4612-notes",
       "title": "Topology Search 4612 Notes",
       "summary": "Phase A authors data and an adapter. Phase B freezes a new registration.",
       "file": "tools/eval/topology-search-4612-notes.md",
+      "parent": "tools/eval"
+    },
+    {
+      "id": "tools/eval/topology-search-4612-plan",
+      "title": "Topology Search 4612 Plan",
+      "summary": "Status: phase A/B registration; execution awaits separate review. No topology",
+      "file": "tools/eval/topology-search-4612-plan.md",
       "parent": "tools/eval"
     },
     {
@@ -4896,11 +4897,18 @@
       "parent": "tools/eval"
     },
     {
-      "id": "tools/eval/topology-search-4612-plan",
-      "title": "Topology Search 4612 Plan",
-      "summary": "Status: phase A/B registration; execution awaits separate review. No topology",
-      "file": "tools/eval/topology-search-4612-plan.md",
+      "id": "tools/eval/topology-search-4612-results",
+      "title": "Topology Search 4612 Results",
+      "summary": "Executed once on 2026-12-01 in branch research/topology-study-run-4612,",
+      "file": "tools/eval/topology-search-4612-results.md",
       "parent": "tools/eval"
+    },
+    {
+      "id": "addons/aiwg-utils/choosing-orchestration",
+      "title": "Choosing Orchestration",
+      "summary": "Give your assistant the goal, a checkable stopping condition and a ceiling.",
+      "file": "addons/aiwg-utils/choosing-orchestration.md",
+      "parent": "addons/aiwg-utils"
     }
   ],
   "pages": [
