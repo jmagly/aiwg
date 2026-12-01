@@ -1,7 +1,8 @@
 import { MODELS_HELP } from './models-help.js';
 import { summarizeModelRefresh } from '../../models/model-refresh-summary.js';
 import { museWrapperArtifacts, museWrapperCompilation } from './models-muse-wrapper.js';
-import { shellRefusalDiagnostics } from './models-refusal.js';
+import { resolveDirect, ensureResolvedWorkerContext, type ModelsWorkerServices } from './models-worker-resolve.js';
+export type { ModelsWorkerServices } from './models-worker-resolve.js';
 import { updateJson } from '../../models/config-writer.js';
 import { atomicConfigWrite as atomicWrite } from '../../config/worker-write.js';
 import { handleWorkerAdoptionArgs } from '../../config/worker-adoption-cli.js';
@@ -20,7 +21,7 @@ import { glob } from 'glob';
 import { load as loadYaml } from 'js-yaml';
 import {
   compileModelPolicy, validateCanonicalModelPolicy,
-  loadProviderModelCapabilities, WorkerPolicyError, assertWorkerRoleEffort,
+  loadProviderModelCapabilities, assertWorkerRoleEffort,
   type ProviderModelCatalog,
 } from '../../models/provider-policy.js';
 import type { CanonicalModelPolicy, ModelTier } from '../../models/types.js';
@@ -30,8 +31,7 @@ import { resolveGrokBuildRoleModel } from '../../models/grok-build-models.js';
 import { readAiwgConfig, emptyConfig } from '../../config/aiwg-config.js';
 import { ConfigLoader } from '../../models/config-loader.js';
 import { loadRecordedWorkerInstallations, normalizeWorkerVersionBanner } from '../../models/worker-installation.mjs';
-import type { WorkerPlanSnapshot } from '../../models/resolver.js';
-import { parseWorkerCommandArgs, resolveWorkerInvocation, workerInvocationDiagnostic, type WorkerInvocationDriver } from '../../serve/worker-invocation.js';
+import { parseWorkerCommandArgs } from '../../serve/worker-invocation.js';
 /** Compare selection facts without observation times or approval/provenance metadata. */
 function approvalFacts(row: DiscoveredModel) {
   if (!row.worker) return null;
@@ -39,12 +39,6 @@ function approvalFacts(row: DiscoveredModel) {
     evidenceDigest, provenance, qualification, ...facts } = row.worker;
   return { id: row.id, apiModelId: row.apiModelId, llmProvider: row.llmProvider,
     hidden: row.hidden, reasoningEfforts: row.reasoningEfforts, facts };
-}
-/** #2885's trusted installation owner supplies qualified bindings and installed drivers.
- * This is an in-process dependency, never a CLI flag or project-config module path. */
-export interface ModelsWorkerServices {
-  load(ctx: HandlerContext): Promise<{ snapshot: WorkerPlanSnapshot; drivers: Record<string, WorkerInvocationDriver> }>;
-  now?(): string;
 }
 /**
  * #2892: exported so the MCP worker-invoke bridge can resolve a direct worker
@@ -127,26 +121,6 @@ export async function loadWorkerInputs(ctx: HandlerContext, resourceReaders?: Ho
     registry: qualifiedRegistry, installations, hostResources: sampleWorkerHostResources(ctx, { ...resourceReaders, groupNames: Object.keys(config.parallelism?.groups ?? {}) }) }, drivers };
 }
 
-async function resolveDirect(ctx: HandlerContext, services: ModelsWorkerServices): Promise<HandlerResult> {
-  let shell = false;
-  try {
-    const request = parseWorkerCommandArgs(ctx.args.slice(1));
-    shell = request.format === 'shell';
-    const { snapshot, drivers } = await services.load(ctx);
-    const plan = await resolveWorkerInvocation(snapshot, request, drivers, services.now?.());
-    const runnable = plan.invocation?.readiness === 'launchable';
-    if (shell && !runnable) console.error(JSON.stringify({ status: 'blocked', diagnostics: shellRefusalDiagnostics(plan) }, null, 2));
-    else if (shell && plan.invocation?.transport === 'shell') print(plan.invocation.shellCommand, false);
-    else print(plan, true);
-    return { exitCode: runnable ? 0 : 2 };
-  } catch (error) {
-    const diagnostic = { status: 'blocked', diagnostics: [workerInvocationDiagnostic(error, error instanceof WorkerPolicyError
-      && error.code === 'OG_ADAPTER_UNQUALIFIED' ? '/parallelism/clis' : '/request')] };
-    if (shell) console.error(JSON.stringify(diagnostic, null, 2));
-    else print(diagnostic, true);
-    return { exitCode: 2 };
-  }
-}
 type ArtifactKind = 'agent' | 'skill';
 export interface Artifact {
   kind: ArtifactKind;
@@ -334,7 +308,7 @@ function replaceFrontmatter(raw: string, item: Artifact, tier: string): string {
   }
   return `---\n${frontmatter}\n---\n${match[2]}`;
 }
-async function execute(ctx: HandlerContext, services: ModelsWorkerServices = { load: loadWorkerInputs }): Promise<HandlerResult> {
+async function execute(ctx: HandlerContext, services: ModelsWorkerServices = { load: loadWorkerInputs, ensureContext: ensureResolvedWorkerContext }): Promise<HandlerResult> {
   if (ctx.args.length === 0 || ctx.args[0] === 'help' || ctx.args.includes('--help') || ctx.args.includes('-h')) {
     print(MODELS_HELP, false);
     return { exitCode: 0 };

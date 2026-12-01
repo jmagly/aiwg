@@ -5921,7 +5921,7 @@ describe('baseline equivalence (#2915 round 8, D6), follow-up scenarios', () => 
   // with the same refusal -- never reaching admitDirectWorker on EITHER
   // side, so "per-CLI-off equals base" needs no separate launcher-level
   // proof.
-  it('per-CLI disablement is refused by revalidateWorkerInvocationPlan itself, identically, before admitDirectWorker is ever reached', async () => {
+  it('per-CLI disablement keeps the same typed refusal before admitDirectWorker, with named drift inputs', async () => {
     const fx = await equivFixtureRoot();
     try {
       const attempt = await fx.freshPlan({ scenario: 'success' });
@@ -5938,7 +5938,9 @@ describe('baseline equivalence (#2915 round 8, D6), follow-up scenarios', () => 
       const baseline = await run(SessionLauncherBaseline);
       const branch = await run(SessionLauncher);
       expect(baseline.threw).toBe(true);
-      expect(branch).toEqual(baseline);
+      // #4618 intentionally improves the diagnostic while preserving refusal/code.
+      expect(branch).toEqual({ ...baseline, message: expect.stringContaining('changed inputs: configDigest') });
+      expect(branch.message).toContain('resolve again from the conductor project directory you launch from');
     } finally {
       await rm(fx.root, { recursive: true, force: true });
     }
