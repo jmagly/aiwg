@@ -71,3 +71,19 @@ it('keeps genuinely distinct same-name entries in the deployed bundle ambiguous'
   expect(result.output).toContain('agents/a.md');
   expect(result.output).toContain('agents/other.md');
 }, 120_000);
+
+it('resolves an indexed binding target from another project-local bundle through staging', () => {
+  // A rule bound to content that exists only in the project graph, under a
+  // project-local bundle with no installed localPath, must resolve to the
+  // project copy rather than to a staged path that was never materialized.
+  const { project, write, run, deploy } = fixture();
+  write('rules/r.md', '---\nname: r\nactivation: bound\nsummary: Follow the demo policy.\nbound_to:\n  agents: [indexed-only]\n---\n# R\n');
+  const other = path.join(project, '.aiwg/addons/other-demo/agents/indexed-only.md');
+  fs.mkdirSync(path.dirname(other), { recursive: true });
+  fs.writeFileSync(other, '---\nname: indexed-only\ndescription: Agent known only to the project graph\n---\n# Indexed\n');
+  const index = run('bin/aiwg.mjs', ['index', 'build', '--graph', 'project']);
+  expect(index.status, index.output).toBe(0);
+  const result = deploy();
+  expect(result.output).not.toContain('binding target content missing');
+  expect(result.status, result.output).toBe(0);
+}, 120_000);

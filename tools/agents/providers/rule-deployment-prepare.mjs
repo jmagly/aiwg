@@ -194,15 +194,22 @@ async function prepareWithInputs(original, provider, deploy) {
     let stagedProjectRoot;
     const mapSource = file => {
       let absolute = path.resolve(file);
+      let unstaged = false;
       if (stagedProjectRoot && absolute.startsWith(`${stagedProjectRoot}${path.sep}`)) {
         const logical = path.join(logicalTarget, path.relative(stagedProjectRoot, absolute));
-        if (sourceMappings.some(item => logical === item.from || logical.startsWith(`${item.from}${path.sep}`)) || !fs.existsSync(absolute)) absolute = logical;
+        if (sourceMappings.some(item => logical === item.from || logical.startsWith(`${item.from}${path.sep}`)) || !fs.existsSync(absolute)) {
+          absolute = logical;
+          unstaged = true;
+        }
       }
       const mapping = [...sourceMappings].sort((a, b) => b.from.length - a.from.length)
         .find(item => absolute === item.from || absolute.startsWith(`${item.from}${path.sep}`));
       if (mapping) return path.join(mapping.to, path.relative(mapping.from, absolute));
       if (isCorpusTree && absolute === path.resolve(corpusRoot)) return snapshotRoot;
-      return file;
+      // Project graph content outside every mounted source (for example an
+      // indexed project-local bundle with no installed localPath) was never
+      // copied into the stage. Keep its logical path so discovery freezes it.
+      return unstaged ? absolute : file;
     };
     const logicalInputPath = file => {
       let result = file;
