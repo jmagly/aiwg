@@ -38,6 +38,12 @@ Models such as `composer-2.5` have no separate effort selector; effort remains v
 Cursor renders read-only and workspace-write shell invocations; groups use the default launch mode since configuration reserves `launchMode: "native-sandbox"` for Codex.
 On hosts with `kernel.apparmor_restrict_unprivileged_userns=1`, `cursorsandbox` needs a host AppArmor profile allowing user namespaces; retain `--sandbox enabled`.
 
+Codex workers can opt in to narrow build-cache writes with
+`parallelism.clis.codex.extraWritableRoots: ["~/.cache/nix"]` and the fixed Nix
+socket with `nixDaemonSocket: true`. Requalify after changes. In flake projects,
+qualification reports Nix sandbox readiness; use conductor-side verification when
+unavailable. See `$AIWG_ROOT/docs/getting-started/worker-nix.md` for setup and limits.
+
 ## What it costs
 
 Direct dispatch uses your **other accounts' quota**. If AIWG dispatches a task to Codex, Muse or Cursor, that run

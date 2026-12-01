@@ -1,15 +1,18 @@
 /** Explicit operator approval of the installed direct CLI baseline (decision 17). */
 import fs from 'node:fs/promises';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import path from 'node:path';
 import { delimiter } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
-import { importImpl } from '../_resolve-impl.mjs';
+import { importImpl, resolveImpl } from '../_resolve-impl.mjs';
 import { checkCursorWorkerAuth } from './cursor-worker-auth.mjs';
 import { detectWorkerIsolation, probeWorkerNativeSandbox, workerNeedsNativeNamespaces, nativeSandboxProbeMessage } from '../ralph-external/lib/worker-isolation.mjs';
+
+import { checkCodexWorkerSandbox } from './codex-worker-sandbox-probe.mjs';
+export { checkCodexWorkerSandbox } from './codex-worker-sandbox-probe.mjs';
+const { normalizeCodexSandboxSettings } = await importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs');
 
 const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 const accountScopeNotice = 'Account approval is bound only to the configured accountScope label (default: local-account), not the native CLI login. Account switches are not detected. After switching accounts, change parallelism.clis.<cli>.accountScope, refresh model discovery, and requalify before dispatch.';
@@ -57,20 +60,6 @@ export async function checkWorkerSandboxLaunches({ projectDir, config, registry,
   return checks;
 }
 
-/** Model-free Codex check under the exact allowlisted worker environment.
- * Never expose subprocess output: it may include environment values or paths. */
-export async function checkCodexWorkerSandbox({ executable, environment, cwd, sandbox }) {
-  if (sandbox === 'external') return { status: 'skipped', reason: 'CLI sandbox is disabled by explicit external policy' };
-  try {
-    await promisify(execFile)(executable, ['sandbox', '-c', 'sandbox_mode="workspace-write"',
-      '-c', 'sandbox_workspace_write.network_access=false', '--', '/bin/sh', '-c', 'true'],
-    { cwd, env: environment, timeout: 10_000, maxBuffer: 64 * 1024, killSignal: 'SIGKILL' });
-    return { status: 'passed' };
-  } catch {
-    throw new Error('Codex sandbox no-op check failed; verify PATH and host sandbox support before qualifying again');
-  }
-}
-
 async function executablePath(executable) {
   if (path.isAbsolute(executable)) return fs.realpath(executable);
   for (const directory of (process.env.PATH ?? '').split(delimiter).filter(Boolean)) {
@@ -107,6 +96,7 @@ async function installedDriver(packageRoot, adapter) {
     }
   }
   await visit(filename);
+  if (id === 'codex') await visit(resolveImpl(pathToFileURL(filename).href, 'config/codex-worker-sandbox.mjs'));
   return { modules, runtimeFiles: [...runtimeFiles] };
 }
 
@@ -265,7 +255,7 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
   if (!dryRun && !yes) {
     const terminal = createInterface({ input: process.stdin, output: process.stderr });
     try {
-      const answer = await terminal.question(`Record installation and configured model/role approval for ${JSON.stringify(targets)} and apply store changes ${JSON.stringify(storeChanges)}? This trusts the local CLI; no live model call is performed; Codex runs a sandboxed shell no-op unless sandbox=external. ${accountScopeNotice} [y/N]: `);
+      const answer = await terminal.question(`Record installation and configured model/role approval for ${JSON.stringify(targets)} and apply store changes ${JSON.stringify(storeChanges)}? This trusts the local CLI; no live model call is performed; Codex runs a sandboxed shell no-op and, only with flake.nix, an offline Nix readiness probe unless sandbox=external. ${accountScopeNotice} [y/N]: `);
       if (!/^y(es)?$/i.test(answer.trim())) return { status: 'declined', accountScopeNotice, targets, storeChanges, results: [] };
     } finally { terminal.close(); }
   }
@@ -279,6 +269,8 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
       const adapter = structuredClone(namespace === 'providers'
         ? provider?.workerAdapter ?? provider?.workerHealthAdapter : registry.workerAdapters?.[id]);
       if (!adapter || adapter.invocation.kind !== 'process') throw new Error('No bundled process driver');
+      const codexSandbox = adapter.provider === 'codex' ? normalizeCodexSandboxSettings(cliConfig) : undefined;
+      const workerWritableRoots = [projectDir, ...(codexSandbox?.extraWritableRoots ?? [])];
       const profile = cliConfig.invocationProfile ?? row.profile ?? 'direct-shell';
       if (adapter.invocationProfiles?.[profile]?.transport !== 'shell') throw new Error('Qualification requires a direct shell profile');
       const verifiedAt = new Date().toISOString();
@@ -290,7 +282,7 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
       loading.workerAdapters = {};
       if (namespace === 'providers') loading.providers[id].workerAdapter = adapter;
       else loading.workerAdapters[id] = adapter;
-      await host.loadInstalledWorkerAdapters({ registry: loading, modules: trusted.modules, workerWritableRoots: [projectDir] });
+      await host.loadInstalledWorkerAdapters({ registry: loading, modules: trusted.modules, workerWritableRoots });
       const driver = host.createProvider(adapter.id);
       const executable = await executablePath(row.executable);
       const accountScope = cliConfig.accountScope ?? 'local-account';
@@ -331,22 +323,24 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
         approvedModels.push(approved);
       }
       const installation = { ...trusted, adapter, profile, cliVersion: row.installedVersion,
-        executable, now: Date.now(), cwd: projectDir, workerWritableRoots: [projectDir], environment: Object.fromEntries(adapter.invocationProfiles[profile].envAllowlist
+        executable, now: Date.now(), cwd: projectDir, workerWritableRoots, inputRoots: [projectDir], outputRoots: [projectDir], environment: Object.fromEntries(adapter.invocationProfiles[profile].envAllowlist
           .filter(name => process.env[name] !== undefined).map(name => [name, process.env[name]])),
         localModelsDigest: workerConfigDigest(cliConfig.localModels ?? null),
         ...(cliConfig.modelLimits ? { modelLimitsDigest: workerConfigDigest(cliConfig.modelLimits) } : {}),
+        ...(codexSandbox ? { codexSandbox } : {}),
         effectiveConfigDigest: workerConfigDigest(policy), accountScope, policy, permissions: {},
         boundary: { kind: 'native', identity: 'operator-approved-cli', digest: workerConfigDigest(adapter.invocation), controls: [] } };
       if (adapter.provider === 'cursor') await checkCursorWorkerAuth({ executable, environment: installation.environment, cwd: projectDir });
       const codexSandboxChecks = [];
       if (adapter.provider === 'codex') {
-        let nativeCheck;
+        const nativeChecks = new Map();
         for (const [groupId, group] of Object.entries(config.parallelism.groups ?? {})) {
           if (!group.members.some(member => member.cli === row.cli && member.enabled !== false)) continue;
           const sandbox = group.execution?.sandbox;
           const check = sandbox === 'external'
             ? await checkCodexWorkerSandbox({ sandbox })
-            : nativeCheck ??= await checkCodexWorkerSandbox({ executable, environment: installation.environment, cwd: projectDir, sandbox });
+            : nativeChecks.get(sandbox) ?? await checkCodexWorkerSandbox({ executable, environment: installation.environment, cwd: projectDir, sandbox, codexSandbox: installation.codexSandbox });
+          nativeChecks.set(sandbox, check);
           codexSandboxChecks.push({ cli: row.cli, group: groupId, ...check });
         }
       }
@@ -358,7 +352,7 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
       const invocationChecks = await checkWorkerInvocationBuilds({ projectDir, config, policy, cli: row.cli,
         observations: { models: approvedModels }, driver: {
           qualification: { adapter, installation },
-          buildInvocation: async input => ({ argv: [executable, ...driver.buildWorkerArgs(input,
+          buildInvocation: async input => ({ argv: [executable, ...driver.buildWorkerArgs({ ...input, cliVersion: row.installedVersion, codexSandbox: installation.codexSandbox },
             adapter.invocationProfiles[profile], input.permissions)], stdin: adapter.invocation.stdin,
           envNames: Object.keys(installation.environment),
           ...(typeof driver.buildWorkerArtifacts === 'function' ? { artifacts: driver.buildWorkerArtifacts(input) } : {}) }),

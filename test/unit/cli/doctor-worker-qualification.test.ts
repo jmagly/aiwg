@@ -908,8 +908,8 @@ try {
     const f = await fixture(false, false, true, 'codex', { privateInstallation: true });
     const driver = path.join(f.installed, 'tools/ralph-external/lib/codex-adapter.mjs');
     const source = await readFile(driver, 'utf8');
-    expect(source).toContain("'-s', sandbox === 'external' ? 'danger-full-access' : sandbox,");
-    await writeFile(driver, source.replace("'-s', sandbox === 'external' ? 'danger-full-access' : sandbox,", ''));
+    expect(source).toContain("...codexSandboxArgs(invocation.codexSandbox, sandbox, false, invocation.cliVersion),");
+    await writeFile(driver, source.replace("...codexSandboxArgs(invocation.codexSandbox, sandbox, false, invocation.cliVersion),", ''));
     const qualified = await f.run(['doctor', '--probe-workers', '--qualify', '--yes', '--json']);
     expect(qualified.code, qualified.stdout + qualified.stderr).toBe(1);
     const report = JSON.parse(qualified.stdout);

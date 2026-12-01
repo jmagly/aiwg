@@ -1403,6 +1403,15 @@
           "minLength": 1,
           "format": "uri"
         },
+        "extraWritableRoots": {
+          "type": "array", "maxItems": 16, "uniqueItems": true,
+          "description": "Opt-in narrow Codex cache directories. Absolute or ~-relative; HOME, system and broad roots are rejected at runtime.",
+          "items": { "type": "string", "minLength": 3, "pattern": "^(?:/|~/)[^\\u0000-\\u001f\\u007f]+$" }
+        },
+        "nixDaemonSocket": {
+          "type": "boolean", "default": false,
+          "description": "Opt in to the Nix daemon socket only; no general worker network access. Requires Codex 0.163.0 or newer."
+        },
         "modelLimits": {
           "type": "object",
           "propertyNames": { "type": "string", "minLength": 1 },

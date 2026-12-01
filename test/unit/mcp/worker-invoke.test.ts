@@ -5630,7 +5630,9 @@ describe('review 11 populated default driver equivalence', () => {
         // Preserve the adapter body; only route its relative imports from the
         // private installed copy back to the current/frozen dependency graph.
         const source = (await readFile(adapterPath, 'utf8')).replace(
-          /from '(\.[^']+)'/g, (_match, relative) => `from '${pathToFileURL(path.resolve(path.dirname(adapterPath), relative)).href}'`);
+          /from '(\.[^']+)'/g, (_match, relative) => `from '${pathToFileURL(path.resolve(path.dirname(adapterPath), relative)).href}'`).replace(
+          "importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs')",
+          `importImpl(${JSON.stringify(pathToFileURL(adapterPath).href)}, 'config/codex-worker-sandbox.mjs')`);
         await writeFile(path.join(configDir, 'driver.mjs'), source, { mode: 0o600 });
         await writeFile(path.join(configDir, 'package.json'), JSON.stringify({ name: 'fixture-codex', version: adapter.adapterVersion, type: 'module' }), { mode: 0o600 });
         const installation: any = {

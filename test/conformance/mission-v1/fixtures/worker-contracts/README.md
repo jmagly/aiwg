@@ -900,3 +900,9 @@ Mission protocol definitions; rules/context/wrappers/measurement are deferred.
 advisory / 2000 tokens; strategy and ceiling omission retain #4407 resolver
 compatibility. Fragment and manifest digest are amended together; exact-match
 checks are unchanged. No new config root or Mission definition is introduced.
+
+#4620 disposition: the optional Codex `extraWritableRoots` and `nixDaemonSocket`
+fields extend the existing CLI definition. The parallelism fragment and manifest
+digest are amended together; strict owner equality remains enforced. Offline
+fixtures cover validation, rendering, approval drift and flake-only probing; real
+project test equivalence remains a conductor verification obligation.

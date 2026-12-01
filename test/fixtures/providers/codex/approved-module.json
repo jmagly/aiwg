@@ -7,7 +7,7 @@
     "packageVersion": "1",
     "modulePath": "lib/codex-adapter.mjs",
     "interfaceVersion": 1,
-    "sha256": "sha256:800061ebcbe49dc6907ab03ddd1472d43d9dd89d900d4e325f04376622f02627",
+    "sha256": "sha256:c407dc857191421cec0915917e12dd753d622bcbfe8f1a2d0435d188fa7963e9",
     "adapterIds": ["codex"],
     "platforms": ["linux"]
   }
