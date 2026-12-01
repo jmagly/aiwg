@@ -1,5 +1,7 @@
 # Mission retry context and correction recovery
 
+Choose a style with the prompt-led [orchestration guide](choosing-orchestration.md).
+
 The existing mission conductor supports optional task dependency recovery. Enable the
 new fields with `MissionPlan.recoveryPolicy`:
 

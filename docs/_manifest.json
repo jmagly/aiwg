@@ -636,9 +636,10 @@
     "tools/eval",
     "tools/eval/topology-search-4592-plan",
     "tools/eval/topology-search-4592-readiness",
+    "addons/aiwg-utils/choosing-orchestration",
     "tools/eval/topology-search-4612-notes",
-    "tools/eval/topology-search-4612-plan",
-    "tools/eval/topology-search-4612-plan-r2"
+    "tools/eval/topology-search-4612-plan-r2",
+    "tools/eval/topology-search-4612-plan"
   ],
   "sections": [
     {
@@ -4874,6 +4875,13 @@
       "parent": "tools/eval"
     },
     {
+      "id": "addons/aiwg-utils/choosing-orchestration",
+      "title": "Choosing Orchestration",
+      "summary": "Give your assistant the goal, a checkable stopping condition and a ceiling.",
+      "file": "addons/aiwg-utils/choosing-orchestration.md",
+      "parent": "addons/aiwg-utils"
+    },
+    {
       "id": "tools/eval/topology-search-4612-notes",
       "title": "Topology Search 4612 Notes",
       "summary": "Phase A authors data and an adapter. Phase B freezes a new registration.",
@@ -4881,17 +4889,17 @@
       "parent": "tools/eval"
     },
     {
-      "id": "tools/eval/topology-search-4612-plan",
-      "title": "Topology Search 4612 Plan",
-      "summary": "Status: phase A/B registration; execution awaits separate review. No topology",
-      "file": "tools/eval/topology-search-4612-plan.md",
-      "parent": "tools/eval"
-    },
-    {
       "id": "tools/eval/topology-search-4612-plan-r2",
       "title": "Topology Search 4612 Plan R2",
       "summary": "Revision 2 supersedes revision 1 (topology-search-4612-plan.md, SHA-256",
       "file": "tools/eval/topology-search-4612-plan-r2.md",
+      "parent": "tools/eval"
+    },
+    {
+      "id": "tools/eval/topology-search-4612-plan",
+      "title": "Topology Search 4612 Plan",
+      "summary": "Status: phase A/B registration; execution awaits separate review. No topology",
+      "file": "tools/eval/topology-search-4612-plan.md",
       "parent": "tools/eval"
     }
   ],

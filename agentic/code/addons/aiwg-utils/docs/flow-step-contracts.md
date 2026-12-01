@@ -1,5 +1,7 @@
 # Typed step contracts and runtime routing
 
+Choose a style with the prompt-led [orchestration guide](choosing-orchestration.md).
+
 Stable procedures can opt in to declared successors and typed judgments. Existing
 FlowPlaybook documents and Mission plans without these fields retain their prior
 behavior and serialized reports. This adds no executor or result store.
