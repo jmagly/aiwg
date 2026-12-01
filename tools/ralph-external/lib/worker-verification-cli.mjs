@@ -10,7 +10,7 @@ import { boundedPrivateRead } from './worker-inputs.mjs';
 import { verifyRetryPredecessor } from '../session-launcher.mjs';
 import { pinArtifact, resolveWorktreeRoot, verifyWorkerArtifact } from './trusted-verification.mjs';
 import { missingRequiredCapabilities, probeVerificationIsolationCapabilities } from './verification-isolation.mjs';
-import { WorkerDeliveryRefusal, requireDeliveryArtifact, readDeliveryExit, prepareWorkerDeliveryGuard } from './worker-delivery-guards.mjs';
+import { WorkerDeliveryRefusal, requireWorkerScope, requireDeliveryArtifact, readDeliveryExit, prepareWorkerDeliveryGuard } from './worker-delivery-guards.mjs';
 
 const usage = 'Usage: ralph-external --verify-worker --run-dir ABS_DIR --check JSON [--check JSON] [--artifact ABS_FILE] [--deliverable ABS_FILE] [--check-descendants] [--json] (lookup: --verify-worker --delivery-status --deliverable ABS_FILE --json)';
 const checkKeys = new Set(['id', 'command', 'args', 'cwd', 'envNames', 'timeoutMs']);
@@ -26,6 +26,7 @@ export function parseWorkerVerificationArgs(args) {
     if (flag === '--verify-worker') continue;
     if (flag === '--check-descendants') { result.checkDescendants = true; continue; }
     if (flag === '--delivery-status') { result.deliveryStatus = true; continue; }
+    if (flag === '--accept-scope-violations') { result.acceptScopeViolations = true; continue; }
     if (flag === '--json') { result.json = true; continue; }
     if (!['--run-dir', '--artifact', '--deliverable', '--check'].includes(flag)) throw new Error(`Unsupported verification option: ${flag}`);
     const value = args[++i];
@@ -92,12 +93,12 @@ export async function verifyWorkerRun(request, dependencies = {}) {
   catch (error) {
     if (!(error instanceof WorkerDeliveryRefusal)) throw error;
     return { status: 'rejected', verifierId: 'trusted-verification@1', runnerRef: new URL('./trusted-verification.mjs', import.meta.url).href,
-      artifactDigest: null, evidence: [], findings: [error.message], errorCode: error.code,
+      artifactDigest: null, evidence: [], findings: [error.message], errorCode: error.code, ...error.scopeVerdict,
       controlledContext: 'publication request refused before protected checks', isolation: { mode: 'n/a', degraded: [] } };
   }
 }
 
-async function verifyWorkerRunRequest({ runDir, checks, artifactPath, deliverablePath, checkDescendants = false, projectDir = process.cwd() }, { prepareRecord = prepareDeliveryRecord } = {}) {
+async function verifyWorkerRunRequest({ runDir, checks, artifactPath, deliverablePath, checkDescendants = false, acceptScopeViolations = false, projectDir = process.cwd() }, { prepareRecord = prepareDeliveryRecord } = {}) {
   const { inspectWorkerPath: inspect } = await importImpl(import.meta.url, 'serve/worker-invocation-paths.js');
   const record = JSON.parse((await boundedPrivateRead(join(runDir, 'invocation.json'), 1048576, inspect, true, true)).toString('utf8'));
   const worktreeRoot = record.worktree?.path;
@@ -114,7 +115,8 @@ async function verifyWorkerRunRequest({ runDir, checks, artifactPath, deliverabl
   // Reuse the launcher's owned-record and confirmed-stop checks. Never run checks
   // concurrently with a worker, or read check definitions out of worker metadata.
   const exit = deliverablePath ? await readDeliveryExit(runDir, inspect) : null;
-  await verifyRetryPredecessor({ runDir, invocationId: record.invocationId }, { inspect, workerWritableRoots: [worktreeRoot, ...writableRoots], checkDescendants });
+  const settled = await verifyRetryPredecessor({ runDir, invocationId: record.invocationId }, { inspect, workerWritableRoots: [worktreeRoot, ...writableRoots], checkDescendants });
+  const scopeVerdict = await requireWorkerScope(record, acceptScopeViolations, settled);
   const guardArtifact = deliverablePath ? await prepareWorkerDeliveryGuard({ worktreeRoot, artifactPath, finalPath: record.paths?.final, checks, exit, inspect }) : undefined;
   const capabilities = probeVerificationIsolationCapabilities();
   const missing = missingRequiredCapabilities(capabilities);
@@ -134,7 +136,7 @@ async function verifyWorkerRunRequest({ runDir, checks, artifactPath, deliverabl
     deliverVerifiedArtifact(result, { artifactPath, deliverablePath, worktreeRoot, writableRoots });
     result.deliveryRecord = await complete();
   }
-  return result;
+  return Object.assign(result, scopeVerdict);
 }
 
 export async function runWorkerVerificationCli(args, { stdout = console.log, stderr = console.error } = {}) {

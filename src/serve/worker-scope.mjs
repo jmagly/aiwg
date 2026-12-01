@@ -1,0 +1,76 @@
+// Parse optional brief scope and compare literal Git paths against its globs.
+import { spawnSync } from 'node:child_process';
+import { matchesGlob, relative, isAbsolute } from 'node:path';
+import { parseDocument } from 'yaml';
+
+export const workerRuntimeExcludes = ['.handoff/**', '.aiwg/effects/**'];
+const fields = ['allowedPaths', 'forbiddenPaths', 'runtimeExcludes', 'scopePolicy'];
+
+export function readWorkerScope(brief) {
+  const text = Buffer.isBuffer(brief) ? brief.toString('utf8') : String(brief ?? '');
+  // Scope is opt-in through a YAML frontmatter block, never prose matching.
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  if (!frontmatter) return null;
+  const document = parseDocument(frontmatter[1], { uniqueKeys: true });
+  if (!fields.some(field => document.has(field))) return null;
+  if (document.errors.length) throw new Error('Invalid worker brief frontmatter');
+  const data = document.toJS({ maxAliasCount: 0 });
+  if (!Object.hasOwn(data, 'allowedPaths')) throw new Error('Worker scope requires allowedPaths');
+  const scope = { scopePolicy: Object.hasOwn(data, 'scopePolicy') ? data.scopePolicy : 'warn' };
+  if (!['warn', 'reject'].includes(scope.scopePolicy)) throw new Error('scopePolicy must be warn or reject');
+  for (const field of fields.slice(0, 3)) {
+    const value = Object.hasOwn(data, field) ? data[field] : [];
+    if (!Array.isArray(value) || value.length > 256 || value.some(pattern => typeof pattern !== 'string'
+      || !pattern || pattern.length > 1024 || pattern.startsWith('/') || pattern.startsWith('!')
+      || pattern.includes('\\') || pattern.includes('\0') || pattern.split('/').some(part => part === '..' || part === '.'))) {
+      throw new Error(`${field} must contain bounded relative POSIX globs without traversal or negation`);
+    }
+    scope[field] = value;
+  }
+  return scope;
+}
+
+function git(cwd, args) {
+  const result = spawnSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args], {
+    cwd, encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024,
+    env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))),
+  });
+  if (result.error || result.status !== 0) throw new Error('Worker scope Git inspection failed');
+  return result.stdout;
+}
+
+export function captureWorkerScope(brief, cwd, runtimePaths = []) {
+  const scope = readWorkerScope(brief);
+  if (!scope) return null;
+  if (git(cwd, ['rev-parse', '--show-toplevel']).trim() !== cwd) throw new Error('Scoped worker cwd must be the Git worktree root');
+  const baseRevision = git(cwd, ['rev-parse', '--verify', 'HEAD^{commit}']).trim();
+  const runtimeExcludes = [...workerRuntimeExcludes, ...scope.runtimeExcludes];
+  // Launcher-owned exact output names are literal, even when they contain glob characters.
+  const runtimeFiles = runtimePaths.map(filename => relative(cwd, filename))
+    .filter(filename => filename && !filename.startsWith('../') && !isAbsolute(filename));
+  // Runtime directories include dotfiles, which ordinary glob matching omits.
+  return { ...scope, baseRevision, runtimeExcludes, runtimeFiles: [...runtimeFiles, '.handoff', '.aiwg/effects'] };
+}
+
+export function inspectWorkerScope(scope, cwd) {
+  if (!scope) return {};
+  let scopeViolations = [], scopeCheckError;
+  try {
+    if (!/^[a-f0-9]{40,64}$/.test(scope.baseRevision)) throw new Error('Missing scope base revision');
+    // No rename folding: both removed and added sides must pass, including staged renames.
+    const tracked = git(cwd, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '--no-renames', '-z', scope.baseRevision, '--']);
+    // Include ignored untracked files too; a worker-written .gitignore must not hide changes.
+    const untracked = git(cwd, ['ls-files', '--others', '-z']);
+    const changed = [...new Set((tracked + untracked).split('\0').filter(Boolean))].sort();
+    const matches = (filename, patterns) => patterns.some(pattern => matchesGlob(filename, pattern));
+    scopeViolations = changed.flatMap(filename => {
+      if (scope.runtimeFiles?.some(runtime => filename === runtime || filename.startsWith(`${runtime}/`)) || matches(filename, scope.runtimeExcludes)) return [];
+      const reason = matches(filename, scope.forbiddenPaths) ? 'forbidden-path'
+        : !matches(filename, scope.allowedPaths) ? 'outside-allowed-paths' : null;
+      return reason ? [{ path: filename, reason }] : [];
+    });
+  } catch (error) { scopeCheckError = error.message; }
+  const acceptableForIntegration = scope.scopePolicy !== 'reject' || !scopeCheckError && scopeViolations.length === 0;
+  return { scopePolicy: scope.scopePolicy, scopeViolations, acceptableForIntegration,
+    ...(scopeCheckError ? { scopeCheckError } : {}) };
+}

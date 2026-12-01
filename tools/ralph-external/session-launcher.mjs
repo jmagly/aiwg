@@ -50,6 +50,7 @@ import { assertManagedWorkerLaunch, validateManagedAttempt } from './lib/managed
 export { assertManagedWorkerLaunch } from './lib/managed-worker-attempt.mjs';
 import { buildSessionEnvironment } from './lib/session-environment.mjs';
 import { withWorkerPath, withWorkerDirectory, boundedPrivateRead } from './lib/worker-inputs.mjs';
+import { prepareWorkerScope } from './lib/worker-scope.mjs';
 import { collectWorkerFinal } from './lib/worker-final.mjs';
 import { workerRunDirectoryRefusal } from './lib/worker-run-directory-refusal.mjs';
 import { createAttemptRunDirectory } from './lib/worker-run-directory.mjs';
@@ -663,6 +664,7 @@ async function launchOneWorker(owner, options) {
   let outcome;
   let artifacts;
   try {
+    const scope = await prepareWorkerScope(brief, invocation.cwd, Object.values(paths).flatMap(filename => [filename, `${filename}.launch-owner`]));
     artifacts = await materializeWorkerArtifacts(invocation, runDir, { brief, invocationId });
     const displayArgv = artifacts.argv.map((token, i) => i === 0 ? token : `<argument:${bytesDigest(token)}>`);
     // #2915 review 4 (finding 4): a STABLE task-chain identity, never the
@@ -693,7 +695,7 @@ async function launchOneWorker(owner, options) {
         byteLength: Buffer.byteLength(artifact.content), sha256: bytesDigest(artifact.content) })),
       envNames: buildWorkerInvocationEnvironment(invocation.envNames, invocationId, {}, invocation).envNames, stdin: invocation.stdin,
       prompt: { path: invocation.briefPath, digest: invocation.briefDigest }, cwd: invocation.cwd,
-      worktree: { path: invocation.cwd, baseRevision: null }, paths, captures, outputFraming: profile.health?.outputFraming ?? 'opaque',
+      worktree: { path: invocation.cwd, baseRevision: scope?.baseRevision ?? null }, ...(scope ? { scope } : {}), paths, captures, outputFraming: profile.health?.outputFraming ?? 'opaque',
       health: invocation.health ?? null, transport: invocation.transport,
       isolation: { mode: isolation.mode, memoryMaxGb: isolation.mode === 'native-sandbox' ? null : options.memoryMaxGb ?? 4 },
       limits: invocation.limits, maxOutputBytes: Math.min(invocation.maxOutputBytes ?? 10485760, 10485760) });
@@ -790,7 +792,7 @@ async function launchOneWorker(owner, options) {
     const canaryDeadlineMs = admission.token?.canaryKeys?.length > 0 ? admission.token.deadlineMs : null;
     const canaryNowMs = admission.breaker?.nowMs ?? (() => Date.now());
     const result = await captureOneWorker(owner, { child: outcome.child, outcome, invocation, invocationId, supervisor,
-      launchTime, monotonicStart, publish, publishFailures, paths, handles, inspect, inputs, profile, baselineContent, options, brief, stdinBytes, runDir,
+      launchTime, monotonicStart, publish, publishFailures, paths, handles, inspect, inputs, profile, baselineContent, options, brief, stdinBytes, runDir, scope,
       canaryDeadlineMs, canaryNowMs,
       // #2915 review 4 (finding 7): recovery-specific attempt parsing
       // (`getWorkerRecoveryCapabilities(driver).parseWorkerAttemptFinal`) and `result.attemptOutcome`
@@ -1213,7 +1215,7 @@ async function captureOneWorker(owner, ctx) {
     let healthAttemptFinalValid = false;
     try {
       const { finalBytes, extracted, parseFinal } = await collectWorkerFinal({
-        path: paths.final, workdir: invocation.cwd, driver, output, invocationId, result,
+        path: paths.final, workdir: invocation.cwd, driver, output, invocationId, result, scope: ctx.scope,
         inspect: ctx.inspect, handle: handles[2], publish, outputFraming: ctx.profile.health?.outputFraming,
       });
       // Consume #2890's strict final contract when supplied by the installed
@@ -1567,6 +1569,7 @@ async function launchOneWorkerBaseline(owner, options, ctx) {
   let artifacts;
   let managedSpawnAttempted = false;
   try {
+    const scope = await prepareWorkerScope(ctx.brief, invocation.cwd, Object.values(paths).flatMap(filename => [filename, `${filename}.launch-owner`]));
     artifacts = await materializeWorkerArtifacts(invocation, runDir, { brief: ctx.brief, invocationId });
     const displayArgv = artifacts.argv.map((token, i) => i === 0 ? token : `<argument:${bytesDigest(token)}>`);
     await publish('invocation.json', { version: 1, origin: 'launcher', invocationId, attemptId: invocationId,
@@ -1583,7 +1586,7 @@ async function launchOneWorkerBaseline(owner, options, ctx) {
         byteLength: Buffer.byteLength(artifact.content), sha256: bytesDigest(artifact.content) })),
       envNames: buildWorkerInvocationEnvironment(invocation.envNames, invocationId, {}, invocation).envNames, stdin: invocation.stdin,
       prompt: { path: invocation.briefPath, digest: invocation.briefDigest }, cwd: invocation.cwd,
-      worktree: { path: invocation.cwd, baseRevision: null }, paths, captures, outputFraming: profile.health?.outputFraming ?? 'opaque',
+      worktree: { path: invocation.cwd, baseRevision: scope?.baseRevision ?? null }, ...(scope ? { scope } : {}), paths, captures, outputFraming: profile.health?.outputFraming ?? 'opaque',
       health: invocation.health ?? null, transport: invocation.transport,
       isolation: { mode: isolation.mode, memoryMaxGb: isolation.mode === 'native-sandbox' ? null : options.memoryMaxGb ?? 4 },
       limits: invocation.limits, maxOutputBytes: Math.min(invocation.maxOutputBytes ?? 10485760, 10485760) });
@@ -1630,7 +1633,7 @@ async function launchOneWorkerBaseline(owner, options, ctx) {
     if (!outcome?.child) throw workerLaunchRefusal(outcome);
     return await captureOneWorkerBaseline(owner, { child: outcome.child, outcome, invocation, invocationId, supervisor,
       launchTime, monotonicStart, publish, publishFailures, paths, handles, inspect, inputs, profile, baselineContent, options,
-      brief: ctx.brief, stdinBytes: ctx.stdinBytes, runDir });
+      brief: ctx.brief, stdinBytes: ctx.stdinBytes, runDir, scope });
   } catch (error) {
     if (!outcome?.child) await publish('exit.json', { invocationId, exitCode: null, signal: null,
       ...(options.managedAdmission ? { managedAdmission: options.managedAdmission } : {}),
@@ -1851,7 +1854,7 @@ async function captureOneWorkerBaseline(owner, ctx) {
     let healthFinalValid = false;
     try {
       const { finalBytes, extracted, parseFinal } = await collectWorkerFinal({
-        path: paths.final, workdir: invocation.cwd, driver, output, invocationId, result,
+        path: paths.final, workdir: invocation.cwd, driver, output, invocationId, result, scope: ctx.scope,
         inspect: ctx.inspect, handle: handles[2], publish, outputFraming: ctx.profile.health?.outputFraming,
       });
       if (driver.parseWorkerFinal) {

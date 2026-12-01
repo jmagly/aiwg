@@ -7,6 +7,7 @@ import path from 'node:path';
 
 const fake = vi.hoisted(() => ({ status: 'accepted', workerRoot: '', degraded: false, record: {}, complete: vi.fn(), prepare: vi.fn(), lookup: vi.fn(), verify: vi.fn() }));
 vi.mock('../../../tools/_resolve-impl.mjs', () => ({ importImpl: async (_url: string, name: string) => {
+  if (name === 'serve/worker-scope.mjs') return import('../../../src/serve/worker-scope.mjs');
   if (name === 'serve/worker-invocation-paths.js') return { inspectWorkerPath: vi.fn().mockResolvedValue(true) };
   if (name === 'cli/handlers/models.js') return { loadWorkerInputs: async () => ({ drivers: { fake: { qualification: { installation: { workerWritableRoots: [fake.workerRoot] } } } } }) };
   if (name === 'effects/host.js') return { effectSession: async (projectDir: string, subsystem: string) => ({ projectDir, subsystem }), openLedger: (session: any) => session };
@@ -63,6 +64,21 @@ describe('T-OG-04 verified publication and receipt ordering', () => {
     expect(readFileSync(destination, 'utf8')).toBe('previous');
     return result;
   }
+  it('refuses reject-policy scope before checks or delivery', async () => {
+    fake.record = { ...fake.record, scope: { allowedPaths: [], forbiddenPaths: [], runtimeExcludes: [],
+      scopePolicy: 'reject', baseRevision: 'invalid' } };
+    const result = await refused(request(), 'WORKER_SCOPE_REJECTED');
+    expect(result.acceptableForIntegration).toBe(false);
+    expect(result.scopeCheckError).toBe('Missing scope base revision');
+  });
+  it('allows explicit operator scope acceptance while still running protected checks', async () => {
+    fake.record = { ...fake.record, scope: { allowedPaths: [], forbiddenPaths: [], runtimeExcludes: [],
+      scopePolicy: 'reject', baseRevision: 'invalid' } };
+    const result = await verifyWorkerRun({ ...request(), acceptScopeViolations: true });
+    expect(result).toMatchObject({ status: 'accepted', scopeAcceptedByOperator: true, acceptableForIntegration: false });
+    expect(fake.verify).toHaveBeenCalled();
+    expect(fake.prepare).toHaveBeenCalled();
+  });
   it('requires explicit artifact_path / --artifact before any check runs (#4167)', async () => {
     const result = await refused({ ...request(), artifactPath: undefined }, 'ARTIFACT_REQUIRED');
     expect(result.findings[0]).toMatch(/artifact_path.*--artifact/);

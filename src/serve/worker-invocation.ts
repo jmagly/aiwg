@@ -1,3 +1,4 @@
+import { readWorkerScope } from './worker-scope.mjs';
 import { workerPlanDriftInputs } from './worker-plan-drift.js';
 import { WorkerRequestArgumentError, type WorkerCommandRequest } from './worker-command-request.js';
 export { parseWorkerCommandArgs, type WorkerCommandRequest } from './worker-command-request.js';
@@ -203,6 +204,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
       if (!path.isAbsolute(request[key])) throw new WorkerRequestArgumentError(key);
     }
     const bytes = await readBrief(request.brief);
+    const scope = bytes ? readWorkerScope(bytes) : null; // Validate before rendering any launch.
     const briefDigest = bytes === null ? null : bytesDigest(bytes);
     if (expected && expected.briefDigest !== briefDigest) throw new WorkerPolicyError('OG_PIN_MISMATCH', 'Brief digest changed; resolve again');
     let brief: import('../mission-protocol/types.js').WorkerDirectBrief | import('../mission-protocol/types.js').WorkerBrief | undefined;
@@ -356,7 +358,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
       health: effectiveHealth,
     };
     const invocationQualification: WorkerInvocationQualification = { ...qualification, now: Date.parse(now),
-      ceilings: request.ceilings, task: request.task, quotaScope: snapshot.config.parallelism?.clis?.[tuple.cli]?.quotaScope,
+      scopeEnabled: Boolean(scope), ceilings: request.ceilings, task: request.task, quotaScope: snapshot.config.parallelism?.clis?.[tuple.cli]?.quotaScope,
       policy: plan.policy, permissions: tuple.permissions, role: request.role, modelObservation: observation,
       expectedDigests: { policyDigest, catalogDigest: plan.digests.catalogDigest, profileDigest: plan.digests.profileDigest, briefDigest },
       requiredControls: controls };
