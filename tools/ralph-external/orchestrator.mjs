@@ -1299,19 +1299,8 @@ export class Orchestrator {
         // LearningExtractor & MemoryPromotion
         if (this.learningExtractor && this.memoryPromotion && verificationPassed) {
           console.log('[External Ralph] Extracting and promoting learnings...');
-          const learnings = await this.learningExtractor.extract({
-            iteration: state.currentIteration,
-            analysis,
-            strategy,
-            outcome: 'success',
-          });
-
-          if (learnings.length > 0) {
-            await this.memoryPromotion.promote({
-              learnings,
-              source: `loop-${state.loopId}-iteration-${state.currentIteration}`,
-            });
-          }
+          // Use the existing extract → validate → promote owner with recorded iterations.
+          this.memoryPromotion.processPipeline(state);
         }
 
         // ========== CHECK EARLY STOPPING ==========
