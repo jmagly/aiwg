@@ -10,6 +10,13 @@ and equal-size random controls. The [readiness disposition](docs/topology-search
 records a no-go: no qualifying existing-flow offline evaluation set was found.
 No topology study was run; synthetic H2 replay is not evidence for these flows.
 
+The separately authored [corpus-snapshot registration](docs/topology-search-4612-plan.md)
+binds 24 generated case groups (9 development / 15 held-out) and an offline
+adapter through `AiwgEvalRunner.runOfflineCorpusCase`. Its
+[implementation notes](docs/topology-search-4612-notes.md) describe eligibility,
+independent checks, measured local costs, and the phase A/B stop boundary.
+No study cases have been executed. Engineering tests use separate corpora.
+
 ## Quick Start
 
 ```bash

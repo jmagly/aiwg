@@ -1,0 +1,101 @@
+{
+  "date": "2026-11-01",
+  "files": {
+    "documentation/references/REF-1000-study.md": "---\ntitle: Study 0\nyear: 2000\nauthors: [\"Author 0\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"A-\"\n---\n\n# Study 0\nCompleted observations.\n",
+    "documentation/radar/REF-1000-radar.md": "---\nref: REF-1000\ngrade-current: \"A-\"\n---\n",
+    "sources/pdfs/full/REF-1000.pdf": "offline fixture bytes\n",
+    "sources/web/source.txt": "Archived local text.\n",
+    "indices/overview.md": "# Overview\n",
+    "documentation/profiles/people/PROF-P-example.md": "# Example\n"
+  },
+  "task": {
+    "id": "corpus-01",
+    "dimension": "context-handling",
+    "difficulty": "advanced",
+    "prompt": "Generate and verify the computed corpus snapshot sections; preserve narrative placeholders.",
+    "expected": {
+      "metrics": {
+        "generated": "2026-11-01",
+        "dimensions": {
+          "papers": 1,
+          "citationSidecars": 0,
+          "radarSidecars": 1,
+          "pdfsFull": 1,
+          "webSources": 1,
+          "indexFiles": 1,
+          "peopleProfiles": 1,
+          "authors": 1,
+          "topics": 1,
+          "yearRange": "2000-2000"
+        },
+        "topology": {
+          "nodes": 1,
+          "edges": 0,
+          "density": 0,
+          "averageDegree": 0,
+          "isolatedNodes": 1,
+          "isolatedRefs": [
+            "REF-1000"
+          ],
+          "topHubs": [
+            {
+              "ref": "REF-1000",
+              "title": "Study 0",
+              "in": 0,
+              "out": 0,
+              "total": 0
+            }
+          ]
+        },
+        "gradeDistribution": {
+          "A": 0,
+          "B": 0,
+          "C": 0,
+          "D": 0,
+          "Missing": 0,
+          "A-": 1
+        },
+        "gradeOffVocabulary": 0,
+        "degreeDistribution": {
+          "0": 1,
+          "1-2": 0,
+          "3-5": 0,
+          "6-10": 0,
+          "11-20": 0,
+          "20+": 0
+        },
+        "sourceTypeDistribution": {
+          "paper": 1
+        },
+        "integrity": {
+          "orphanCount": 0,
+          "orphanRefs": []
+        },
+        "delta": null
+      },
+      "sections": [
+        "Dimensions",
+        "Citation Topology",
+        "Degree Distribution",
+        "GRADE Distribution",
+        "Source-Type Distribution",
+        "Integrity and Orphans",
+        "Delta",
+        "Cluster Analysis",
+        "Citation Chains",
+        "Gaps and Opportunities",
+        "Recommendations"
+      ],
+      "rows": [
+        "| Papers | 1 |",
+        "| Citation edges | 0 |",
+        "| Graph density | 0.000000 |",
+        "| PDFs (full) | 1 |",
+        "No previous snapshot found."
+      ]
+    },
+    "scoring": {
+      "outcome": 1
+    }
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "date": "2026-11-01",
+  "files": {
+    "documentation/references/REF-1600-study.md": "---\ntitle: Study 0\nyear: 2000\nauthors: [\"Author 0\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"\"\n---\n\n# Study 0\nCompleted observations.\n",
+    "documentation/citations/REF-1600-citations.md": "---\nref: REF-1600\ntitle: Study 0\ntype: citation\n---\n\n## Outgoing\n\n\n## Incoming\n\n",
+    "documentation/radar/REF-1600-radar.md": "---\nref: REF-1600\ngrade-current: \"\"\n---\n",
+    "pdfs/full/REF-1600.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-1601-study.md": "---\ntitle: Study 1\nyear: 2001\nauthors: [\"Author 1\"]\ntopics: [\"Topic 1\"]\ntype: preprint\ngrade: \"X\"\n---\n\n# Study 1\nCompleted observations.\n",
+    "documentation/citations/REF-1601-citations.md": "---\nref: REF-1601\ntitle: Study 1\ntype: citation\n---\n\n## Outgoing\n\n\n## Incoming\n\n",
+    "documentation/references/REF-1602-study.md": "---\ntitle: Study 2\nyear: 2002\nauthors: [\"Author 2\"]\ntopics: [\"Topic 2\"]\ntype: paper\ngrade: \"A\"\n---\n\n# Study 2\nCompleted observations.\n",
+    "documentation/citations/REF-1602-citations.md": "---\nref: REF-1602\ntitle: Study 2\ntype: citation\n---\n\n## Outgoing\n\n\n## Incoming\n\n",
+    "documentation/radar/REF-1602-radar.md": "---\nref: REF-1602\ngrade-current: \"A\"\n---\n",
+    "pdfs/full/REF-1602.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-1603-study.md": "---\ntitle: Study 3\nyear: 2003\nauthors: [\"Author 3\"]\ntopics: [\"Topic 0\"]\ntype: preprint\ngrade: \"A-\"\n---\n\n# Study 3\nCompleted observations.\n",
+    "documentation/citations/REF-1603-citations.md": "---\nref: REF-1603\ntitle: Study 3\ntype: citation\n---\n\n## Outgoing\n\n\n## Incoming\n\n",
+    "documentation/references/REF-1604-study.md": "---\ntitle: Study 4\nyear: 2004\nauthors: [\"Author 4\"]\ntopics: [\"Topic 1\"]\ntype: paper\ngrade: \"B\"\n---\n\n# Study 4\nCompleted observations.\n",
+    "documentation/citations/REF-1604-citations.md": "---\nref: REF-1604\ntitle: Study 4\ntype: citation\n---\n\n## Outgoing\n\n\n## Incoming\n\n",
+    "documentation/radar/REF-1604-radar.md": "---\nref: REF-1604\ngrade-current: \"B\"\n---\n",
+    "pdfs/full/REF-1604.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-1605-study.md": "---\ntitle: Study 5\nyear: 2005\nauthors: [\"Author 5\"]\ntopics: [\"Topic 2\"]\ntype: preprint\ngrade: \"B-\"\n---\n\n# Study 5\nCompleted observations.\n",
+    "documentation/citations/REF-1605-citations.md": "---\nref: REF-1605\ntitle: Study 5\ntype: citation\n---\n\n## Outgoing\n\n\n## Incoming\n\n",
+    "documentation/references/REF-1606-study.md": "---\ntitle: Study 6\nyear: 2006\nauthors: [\"Author 6\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"C\"\n---\n\n# Study 6\nCompleted observations.\n",
+    "documentation/citations/REF-1606-citations.md": "---\nref: REF-1606\ntitle: Study 6\ntype: citation\n---\n\n## Outgoing\n\n\n## Incoming\n\n",
+    "documentation/radar/REF-1606-radar.md": "---\nref: REF-1606\ngrade-current: \"C\"\n---\n",
+    "pdfs/full/REF-1606.pdf": "offline fixture bytes\n",
+    "sources/pdfs/full/ignored.pdf": "fallback must not be double counted\n",
+    "sources/web/source.txt": "Archived local text.\n",
+    "indices/overview.md": "# Overview\n",
+    "documentation/profiles/people/PROF-P-example.md": "# Example\n"
+  },
+  "task": {
+    "id": "corpus-07",
+    "dimension": "context-handling",
+    "difficulty": "advanced",
+    "prompt": "Generate and verify the computed corpus snapshot sections; preserve narrative placeholders.",
+    "expected": {
+      "metrics": {
+        "generated": "2026-11-01",
+        "dimensions": {
+          "papers": 7,
+          "citationSidecars": 7,
+          "radarSidecars": 4,
+          "pdfsFull": 4,
+          "webSources": 1,
+          "indexFiles": 1,
+          "peopleProfiles": 1,
+          "authors": 7,
+          "topics": 3,
+          "yearRange": "2000-2006"
+        },
+        "topology": {
+          "nodes": 7,
+          "edges": 0,
+          "density": 0,
+          "averageDegree": 0,
+          "isolatedNodes": 7,
+          "isolatedRefs": [
+            "REF-1600",
+            "REF-1601",
+            "REF-1602",
+            "REF-1603",
+            "REF-1604",
+            "REF-1605",
+            "REF-1606"
+          ],
+          "topHubs": [
+            {
+              "ref": "REF-1600",
+              "title": "Study 0",
+              "in": 0,
+              "out": 0,
+              "total": 0
+            },
+            {
+              "ref": "REF-1601",
+              "title": "Study 1",
+              "in": 0,
+              "out": 0,
+              "total": 0
+            },
+            {
+              "ref": "REF-1602",
+              "title": "Study 2",
+              "in": 0,
+              "out": 0,
+              "total": 0
+            },
+            {
+              "ref": "REF-1603",
+              "title": "Study 3",
+              "in": 0,
+              "out": 0,
+              "total": 0
+            },
+            {
+              "ref": "REF-1604",
+              "title": "Study 4",
+              "in": 0,
+              "out": 0,
+              "total": 0
+            },
+            {
+              "ref": "REF-1605",
+              "title": "Study 5",
+              "in": 0,
+              "out": 0,
+              "total": 0
+            },
+            {
+              "ref": "REF-1606",
+              "title": "Study 6",
+              "in": 0,
+              "out": 0,
+              "total": 0
+            }
+          ]
+        },
+        "gradeDistribution": {
+          "A": 1,
+          "B": 1,
+          "C": 1,
+          "D": 0,
+          "Missing": 1,
+          "A-": 1,
+          "B-": 1
+        },
+        "gradeOffVocabulary": 1,
+        "degreeDistribution": {
+          "0": 7,
+          "1-2": 0,
+          "3-5": 0,
+          "6-10": 0,
+          "11-20": 0,
+          "20+": 0
+        },
+        "sourceTypeDistribution": {
+          "paper": 4,
+          "preprint": 3
+        },
+        "integrity": {
+          "orphanCount": 7,
+          "orphanRefs": [
+            "REF-1600",
+            "REF-1601",
+            "REF-1602",
+            "REF-1603",
+            "REF-1604",
+            "REF-1605",
+            "REF-1606"
+          ]
+        },
+        "delta": null
+      },
+      "sections": [
+        "Dimensions",
+        "Citation Topology",
+        "Degree Distribution",
+        "GRADE Distribution",
+        "Source-Type Distribution",
+        "Integrity and Orphans",
+        "Delta",
+        "Cluster Analysis",
+        "Citation Chains",
+        "Gaps and Opportunities",
+        "Recommendations"
+      ],
+      "rows": [
+        "| Papers | 7 |",
+        "| Citation edges | 0 |",
+        "| Graph density | 0.000000 |",
+        "| PDFs (full) | 4 |",
+        "No previous snapshot found."
+      ]
+    },
+    "scoring": {
+      "outcome": 1
+    }
+  }
+}

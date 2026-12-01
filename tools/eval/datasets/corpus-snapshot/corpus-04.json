@@ -1,0 +1,131 @@
+{
+  "date": "2026-11-01",
+  "files": {
+    "documentation/references/REF-1300-study.md": "---\ntitle: Study 0\nyear: 2000\nauthors: [\"Author 0\"]\ntopics: [\"Topic 0\"]\ntype: paper\ngrade: \"C\"\n---\n\n# Study 0\nCompleted observations.\n",
+    "documentation/citations/REF-1300-citations.md": "---\nref: REF-1300\ntitle: Study 0\ntype: citation\n---\n\n## Outgoing\n| REF-1301 |\n\n## Incoming\n| REF-1303 |\n",
+    "documentation/radar/REF-1300-radar.md": "---\nref: REF-1300\ngrade-current: \"C\"\n---\n",
+    "pdfs/full/REF-1300.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-1301-study.md": "---\ntitle: Study 1\nyear: 2001\nauthors: [\"Author 1\"]\ntopics: [\"Topic 1\"]\ntype: preprint\ngrade: \"C-\"\n---\n\n# Study 1\nCompleted observations.\n",
+    "documentation/citations/REF-1301-citations.md": "---\nref: REF-1301\ntitle: Study 1\ntype: citation\n---\n\n## Outgoing\n| REF-1302 |\n\n## Incoming\n| REF-1300 |\n",
+    "documentation/references/REF-1302-study.md": "---\ntitle: Study 2\nyear: 2002\nauthors: [\"Author 2\"]\ntopics: [\"Topic 2\"]\ntype: paper\ngrade: \"D\"\n---\n\n# Study 2\nCompleted observations.\n",
+    "documentation/citations/REF-1302-citations.md": "---\nref: REF-1302\ntitle: Study 2\ntype: citation\n---\n\n## Outgoing\n| REF-1303 |\n\n## Incoming\n| REF-1301 |\n",
+    "documentation/radar/REF-1302-radar.md": "---\nref: REF-1302\ngrade-current: \"D\"\n---\n",
+    "pdfs/full/REF-1302.pdf": "offline fixture bytes\n",
+    "documentation/references/REF-1303-study.md": "---\ntitle: Study 3\nyear: 2003\nauthors: [\"Author 3\"]\ntopics: [\"Topic 0\"]\ntype: preprint\ngrade: \"\"\n---\n\n# Study 3\nCompleted observations.\n",
+    "documentation/citations/REF-1303-citations.md": "---\nref: REF-1303\ntitle: Study 3\ntype: citation\n---\n\n## Outgoing\n| REF-1300 |\n\n## Incoming\n| REF-1302 |\n",
+    "sources/pdfs/full/ignored.pdf": "fallback must not be double counted\n",
+    "sources/web/source.txt": "Archived local text.\n",
+    "indices/overview.md": "# Overview\n",
+    "documentation/profiles/people/PROF-P-example.md": "# Example\n"
+  },
+  "task": {
+    "id": "corpus-04",
+    "dimension": "context-handling",
+    "difficulty": "advanced",
+    "prompt": "Generate and verify the computed corpus snapshot sections; preserve narrative placeholders.",
+    "expected": {
+      "metrics": {
+        "generated": "2026-11-01",
+        "dimensions": {
+          "papers": 4,
+          "citationSidecars": 4,
+          "radarSidecars": 2,
+          "pdfsFull": 2,
+          "webSources": 1,
+          "indexFiles": 1,
+          "peopleProfiles": 1,
+          "authors": 4,
+          "topics": 3,
+          "yearRange": "2000-2003"
+        },
+        "topology": {
+          "nodes": 4,
+          "edges": 4,
+          "density": 0.3333333333333333,
+          "averageDegree": 1,
+          "isolatedNodes": 0,
+          "isolatedRefs": [],
+          "topHubs": [
+            {
+              "ref": "REF-1300",
+              "title": "Study 0",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-1301",
+              "title": "Study 1",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-1302",
+              "title": "Study 2",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            },
+            {
+              "ref": "REF-1303",
+              "title": "Study 3",
+              "in": 1,
+              "out": 1,
+              "total": 2
+            }
+          ]
+        },
+        "gradeDistribution": {
+          "A": 0,
+          "B": 0,
+          "C": 1,
+          "D": 1,
+          "Missing": 1,
+          "C-": 1
+        },
+        "gradeOffVocabulary": 0,
+        "degreeDistribution": {
+          "0": 0,
+          "1-2": 4,
+          "3-5": 0,
+          "6-10": 0,
+          "11-20": 0,
+          "20+": 0
+        },
+        "sourceTypeDistribution": {
+          "paper": 2,
+          "preprint": 2
+        },
+        "integrity": {
+          "orphanCount": 0,
+          "orphanRefs": []
+        },
+        "delta": null
+      },
+      "sections": [
+        "Dimensions",
+        "Citation Topology",
+        "Degree Distribution",
+        "GRADE Distribution",
+        "Source-Type Distribution",
+        "Integrity and Orphans",
+        "Delta",
+        "Cluster Analysis",
+        "Citation Chains",
+        "Gaps and Opportunities",
+        "Recommendations"
+      ],
+      "rows": [
+        "| Papers | 4 |",
+        "| Citation edges | 4 |",
+        "| Graph density | 0.333333 |",
+        "| PDFs (full) | 2 |",
+        "No previous snapshot found."
+      ]
+    },
+    "scoring": {
+      "outcome": 1
+    }
+  }
+}
