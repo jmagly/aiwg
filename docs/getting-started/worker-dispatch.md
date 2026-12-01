@@ -19,6 +19,9 @@ see [worker attribution and recovery](worker-attribution.md).
 For shared admission, fenced cancellation and recovery, see [Operate managed worker
 dispatch](managed-worker-dispatch.md).
 
+For an optional machine-readable allowed-path brief template, warn/reject policy,
+and result findings, see [Scope a worker brief](worker-scope.md).
+
 ## What it does
 
 AIWG can dispatch bounded pieces of work directly to other AI CLIs installed on your machine (for example

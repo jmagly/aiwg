@@ -1,4 +1,5 @@
 // Collect workerClaims candidates only after schema and on-disk artifact validation.
+import { finalizeWorkerScope } from './worker-scope.mjs';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, opendir } from 'node:fs/promises';
@@ -74,13 +75,16 @@ async function artifactErrors(claims, workdir) {
   return errors;
 }
 
-export async function collectWorkerFinal({ path, workdir, driver, output, invocationId, result, inspect, handle, publish, outputFraming }) {
+export async function collectWorkerFinal({ path, workdir, driver, output, invocationId, result, inspect, handle, publish, outputFraming, scope }) {
+  await finalizeWorkerScope(scope, workdir, result);
   const { validateWorkerPayload, WORKER_MAX_JSON_BYTES, WORKER_MAX_NESTING_DEPTH, assertWorkerTerminal } =
     await importImpl(import.meta.url, 'mission-protocol/index.js');
   const scan = bytes => parseStrictWorkerJson(
     new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes), WORKER_MAX_NESTING_DEPTH);
   let finalBytes, extracted = false, parsedClaims, parseError, failureKind = 'invalid-file';
   const evidence = () => ({ invocationId, path, digest: finalBytes ? digest(finalBytes) : null,
+    ...(scope ? { scopePolicy: result.scopePolicy, scopeViolations: result.scopeViolations,
+      acceptableForIntegration: result.acceptableForIntegration, ...(result.scopeCheckError ? { scopeCheckError: result.scopeCheckError } : {}) } : {}),
     source: extracted ? 'adapter-extraction' : 'worker-output', candidate: true, verified: false });
   try {
     const stat = await lstat(path);

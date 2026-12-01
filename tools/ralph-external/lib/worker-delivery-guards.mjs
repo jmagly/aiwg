@@ -1,4 +1,5 @@
 // Refuse unsafe publication requests before protected checks execute.
+import { workerScopeVerdict } from './worker-scope.mjs';
 import { closeSync, fstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { boundedPrivateRead } from './worker-inputs.mjs';
@@ -143,4 +144,20 @@ export async function prepareWorkerDeliveryGuard({ worktreeRoot, artifactPath, f
   try { guard(pinned, digestArtifactFd(pinned)); }
   finally { closeSync(pinned.fd); }
   return guard;
+}
+
+export async function requireWorkerScope(record, acceptScopeViolations = false, settled = {}) {
+  const verdict = await workerScopeVerdict(record.scope, record.worktree.path);
+  if (record.scope && settled?.scopePolicy === record.scope.scopePolicy) {
+    verdict.scopeViolations = [...new Map([...(settled.scopeViolations ?? []), ...verdict.scopeViolations]
+      .map(finding => [JSON.stringify(finding), finding])).values()];
+    if (settled.scopeCheckError) verdict.scopeCheckError ??= settled.scopeCheckError;
+    if (settled.acceptableForIntegration === false) verdict.acceptableForIntegration = false;
+  }
+  if (verdict.acceptableForIntegration === false && acceptScopeViolations !== true) {
+    const error = new WorkerDeliveryRefusal('WORKER_SCOPE_REJECTED', 'out-of-scope changes require a new attempt or explicit --accept-scope-violations');
+    Object.assign(error, { scopeVerdict: verdict });
+    throw error;
+  }
+  return { ...verdict, ...(verdict.acceptableForIntegration === false ? { scopeAcceptedByOperator: true } : {}) };
 }

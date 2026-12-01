@@ -1,0 +1,8 @@
+{
+  "T-OG-01": [
+    "test/unit/ralph-external/worker-scope.test.ts"
+  ],
+  "T-OG-09": [
+    "test/unit/ralph-external/worker-scope.test.ts"
+  ]
+}

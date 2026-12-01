@@ -41,6 +41,7 @@ export interface WorkerInvocationQualification extends ParametersContext {
   ceilings?: WorkerResolutionCeilings;
   task?: string;
   quotaScope?: string;
+  scopeEnabled?: boolean;
   installation?: WorkerInstallationRequest;
   /** Host store bytes bound by the recorded-installation loader, never a brief/cwd lookup. */
   stdinFramerBinding?: { storePath: string; storeDigest: string };
@@ -200,7 +201,7 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
       // Noclobber also protects stream files created between reservation and exec.
       const stage = needsPrompt ? [process.execPath, promptRuntime, '--stage', root, result.briefPath, result.briefDigest ?? '', result.finalPath].map(quote).join(' ') + ' && ' : '';
       const capture = [process.execPath, guard, JSON.stringify(binding)].map(quote).join(' ');
-      const complete = qualification.quotaScope ? `; aiwg_worker_exit=$?; ${capture} --complete "$aiwg_worker_exit"` : '';
+      const complete = qualification.quotaScope || qualification.scopeEnabled ? `; aiwg_worker_exit=$?; ${capture} --complete "$aiwg_worker_exit"` : '';
       result.shellCommand = `${capture} && ${stage}(set -C; ${result.shellCommand}${complete})`;
     }
   } else {
