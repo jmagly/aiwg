@@ -4,7 +4,7 @@ import { importImpl } from '../../_resolve-impl.mjs';
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { boundedPrivateRead, withWorkerPath } from './worker-inputs.mjs';
 import { resolveRetryReference } from './worker-launch-cli.mjs';
-import { verifyWorkerCaptureSeal } from './worker-capture.mjs';
+import { assertWorkerCaptureDirectoryAvailable, verifyWorkerCaptureSeal } from './worker-capture.mjs';
 import { realBeneath, stableTaskChainDigest, assertStopBeforeRetry, publishWorkerRecord, UNBOUND_RETRY_EVIDENCE_CODE } from '../session-launcher.mjs';
 import { recheckWorkerTermination } from './worker-termination.mjs';
 // Minimal legacy packages need no label support when the optional field is absent.
@@ -145,6 +145,30 @@ async function sameWorkspace(left, right) {
   catch (error) { if (error.code === 'ENOENT') return false; throw error; }
 }
 
+// Only the pre-spawn cleanup path writes this marker; authenticate it even if
+// publishing the outer catch's exit record failed. Missing evidence fails closed.
+async function isNeverStarted(runDir, record, inspect, workerWritableRoots) {
+  if (record.origin !== 'launcher' || record.launchState !== 'never-started'
+    || record.captureDirectory !== undefined || record.captureSeal !== undefined) return false;
+  for (const root of workerWritableRoots ?? []) {
+    if (await realBeneath(root, runDir)) return false;
+  }
+  const stat = await lstat(runDir);
+  if (stat.uid !== process.getuid() || (stat.mode & 0o077)) return false;
+  const owner = await boundedPrivateRead(join(runDir, '.launch-owner'), 256, inspect, true, true);
+  const processRecord = JSON.parse((await boundedPrivateRead(join(runDir, 'process.json'), 65536, inspect, true, true)).toString('utf8'));
+  if (owner.toString('utf8') !== record.invocationId || processRecord.origin !== 'launcher'
+    || processRecord.invocationId !== record.invocationId || processRecord.invocationMarker !== record.invocationId
+    || processRecord.worker !== null || processRecord.identityObservation !== undefined) return false;
+  await assertWorkerCaptureDirectoryAvailable(runDir, inspect);
+  if (await inspect(join(runDir, 'exit.json'), 'file')) {
+    const exit = JSON.parse((await boundedPrivateRead(join(runDir, 'exit.json'), 1048576, inspect, true, true)).toString('utf8'));
+    if (exit.invocationId !== record.invocationId || exit.termination !== 'confirmed'
+      || exit.descendants !== 'not-started' || exit.captureSeal !== undefined) return false;
+  }
+  return true;
+}
+
 // Existing capture siblings are the durable inventory, including captures from
 // older launchers. Brief and group changes cannot hide an open task predecessor.
 async function assertNoOpenPredecessor({ runDir, captureRoot, saved, inspect, retryOf, workerWritableRoots }) {
@@ -163,6 +187,7 @@ async function assertNoOpenPredecessor({ runDir, captureRoot, saved, inspect, re
       if (!['launcher', 'shell-handoff'].includes(record.origin) || ((record.taskBindingDigest ?? record.taskDigest) !== taskDigest
         && !await matchesTaskIdentity(record, saved))) continue;
       try {
+        if (await isNeverStarted(previousDir, record, inspect, workerWritableRoots)) continue;
         if (record.origin === 'shell-handoff') throw new Error('Raw shell predecessor termination is unknown');
         // Reuse the authenticated owned-stop loader, including missing exits.
         await verifyRetryPredecessor({ invocationId: record.invocationId, runDir: previousDir }, { inspect, workerWritableRoots });

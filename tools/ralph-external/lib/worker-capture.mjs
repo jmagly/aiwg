@@ -125,6 +125,7 @@ export class WorkerCaptureOwner {
     await withWorkerPath(this.directory, target => rmdir(target));
     this.started = false;
     delete this.invocationRecord.captureDirectory;
+    this.invocationRecord.launchState = 'never-started';
     await this.publishSeal(this.runDir, 'invocation.json', this.invocationRecord, this.inspect);
   }
 
