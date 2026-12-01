@@ -1,0 +1,860 @@
+{
+  "seed": 4592,
+  "randomDraws": 0,
+  "seedUse": "Lexical generation and ranking require no random draws",
+  "winner": {
+    "edges": [
+      [
+        "compute-metrics",
+        "render-output"
+      ],
+      [
+        "render-output",
+        "verify-snapshot"
+      ],
+      [
+        "resolve-corpus",
+        "compute-metrics"
+      ],
+      [
+        "resolve-corpus",
+        "render-output"
+      ],
+      [
+        "resolve-corpus",
+        "verify-snapshot"
+      ]
+    ],
+    "summary": {
+      "runs": 9,
+      "denominator": 9,
+      "successes": 9,
+      "successRate": 1,
+      "failures": 0,
+      "partials": 0,
+      "unknownAccounting": 0,
+      "knownActivations": 36,
+      "activations": 36,
+      "tokens": 0,
+      "timeMs": 5122.767144999994,
+      "stepTimeMs": 164.35068799999993,
+      "modelCalls": 0,
+      "costUsd": 0,
+      "successesPerActivation": 0.25,
+      "successesPerToken": null
+    }
+  },
+  "graphs": [
+    {
+      "edges": [
+        [
+          "resolve-corpus",
+          "compute-metrics"
+        ],
+        [
+          "compute-metrics",
+          "render-output"
+        ],
+        [
+          "render-output",
+          "verify-snapshot"
+        ]
+      ],
+      "summary": {
+        "runs": 9,
+        "denominator": 9,
+        "successes": 9,
+        "successRate": 1,
+        "failures": 0,
+        "partials": 0,
+        "unknownAccounting": 0,
+        "knownActivations": 36,
+        "activations": 36,
+        "tokens": 0,
+        "timeMs": 5568.877588,
+        "stepTimeMs": 177.83885899999973,
+        "modelCalls": 0,
+        "costUsd": 0,
+        "successesPerActivation": 0.25,
+        "successesPerToken": null
+      }
+    },
+    {
+      "edges": [
+        [
+          "compute-metrics",
+          "render-output"
+        ],
+        [
+          "compute-metrics",
+          "verify-snapshot"
+        ],
+        [
+          "render-output",
+          "verify-snapshot"
+        ],
+        [
+          "resolve-corpus",
+          "compute-metrics"
+        ]
+      ],
+      "summary": {
+        "runs": 9,
+        "denominator": 9,
+        "successes": 9,
+        "successRate": 1,
+        "failures": 0,
+        "partials": 0,
+        "unknownAccounting": 0,
+        "knownActivations": 36,
+        "activations": 36,
+        "tokens": 0,
+        "timeMs": 5640.928874,
+        "stepTimeMs": 179.9036090000002,
+        "modelCalls": 0,
+        "costUsd": 0,
+        "successesPerActivation": 0.25,
+        "successesPerToken": null
+      }
+    },
+    {
+      "edges": [
+        [
+          "compute-metrics",
+          "render-output"
+        ],
+        [
+          "render-output",
+          "verify-snapshot"
+        ],
+        [
+          "resolve-corpus",
+          "compute-metrics"
+        ],
+        [
+          "resolve-corpus",
+          "render-output"
+        ]
+      ],
+      "summary": {
+        "runs": 9,
+        "denominator": 9,
+        "successes": 9,
+        "successRate": 1,
+        "failures": 0,
+        "partials": 0,
+        "unknownAccounting": 0,
+        "knownActivations": 36,
+        "activations": 36,
+        "tokens": 0,
+        "timeMs": 5390.318898000001,
+        "stepTimeMs": 171.8686970000001,
+        "modelCalls": 0,
+        "costUsd": 0,
+        "successesPerActivation": 0.25,
+        "successesPerToken": null
+      }
+    },
+    {
+      "edges": [
+        [
+          "compute-metrics",
+          "render-output"
+        ],
+        [
+          "render-output",
+          "verify-snapshot"
+        ],
+        [
+          "resolve-corpus",
+          "compute-metrics"
+        ],
+        [
+          "resolve-corpus",
+          "verify-snapshot"
+        ]
+      ],
+      "summary": {
+        "runs": 9,
+        "denominator": 9,
+        "successes": 9,
+        "successRate": 1,
+        "failures": 0,
+        "partials": 0,
+        "unknownAccounting": 0,
+        "knownActivations": 36,
+        "activations": 36,
+        "tokens": 0,
+        "timeMs": 5261.085281000003,
+        "stepTimeMs": 168.1292769999999,
+        "modelCalls": 0,
+        "costUsd": 0,
+        "successesPerActivation": 0.25,
+        "successesPerToken": null
+      }
+    },
+    {
+      "edges": [
+        [
+          "compute-metrics",
+          "render-output"
+        ],
+        [
+          "compute-metrics",
+          "verify-snapshot"
+        ],
+        [
+          "render-output",
+          "verify-snapshot"
+        ],
+        [
+          "resolve-corpus",
+          "compute-metrics"
+        ],
+        [
+          "resolve-corpus",
+          "verify-snapshot"
+        ]
+      ],
+      "summary": {
+        "runs": 9,
+        "denominator": 9,
+        "successes": 9,
+        "successRate": 1,
+        "failures": 0,
+        "partials": 0,
+        "unknownAccounting": 0,
+        "knownActivations": 36,
+        "activations": 36,
+        "tokens": 0,
+        "timeMs": 5276.956675999994,
+        "stepTimeMs": 165.6778720000001,
+        "modelCalls": 0,
+        "costUsd": 0,
+        "successesPerActivation": 0.25,
+        "successesPerToken": null
+      }
+    },
+    {
+      "edges": [
+        [
+          "compute-metrics",
+          "render-output"
+        ],
+        [
+          "render-output",
+          "verify-snapshot"
+        ],
+        [
+          "resolve-corpus",
+          "compute-metrics"
+        ],
+        [
+          "resolve-corpus",
+          "render-output"
+        ],
+        [
+          "resolve-corpus",
+          "verify-snapshot"
+        ]
+      ],
+      "summary": {
+        "runs": 9,
+        "denominator": 9,
+        "successes": 9,
+        "successRate": 1,
+        "failures": 0,
+        "partials": 0,
+        "unknownAccounting": 0,
+        "knownActivations": 36,
+        "activations": 36,
+        "tokens": 0,
+        "timeMs": 5122.767144999994,
+        "stepTimeMs": 164.35068799999993,
+        "modelCalls": 0,
+        "costUsd": 0,
+        "successesPerActivation": 0.25,
+        "successesPerToken": null
+      }
+    },
+    {
+      "edges": [
+        [
+          "compute-metrics",
+          "render-output"
+        ],
+        [
+          "compute-metrics",
+          "verify-snapshot"
+        ],
+        [
+          "render-output",
+          "verify-snapshot"
+        ],
+        [
+          "resolve-corpus",
+          "compute-metrics"
+        ],
+        [
+          "resolve-corpus",
+          "render-output"
+        ],
+        [
+          "resolve-corpus",
+          "verify-snapshot"
+        ]
+      ],
+      "summary": {
+        "runs": 9,
+        "denominator": 9,
+        "successes": 9,
+        "successRate": 1,
+        "failures": 0,
+        "partials": 0,
+        "unknownAccounting": 0,
+        "knownActivations": 36,
+        "activations": 36,
+        "tokens": 0,
+        "timeMs": 5169.210679000003,
+        "stepTimeMs": 164.63895500000012,
+        "modelCalls": 0,
+        "costUsd": 0,
+        "successesPerActivation": 0.25,
+        "successesPerToken": null
+      }
+    },
+    {
+      "edges": [
+        [
+          "compute-metrics",
+          "render-output"
+        ],
+        [
+          "compute-metrics",
+          "verify-snapshot"
+        ],
+        [
+          "render-output",
+          "verify-snapshot"
+        ],
+        [
+          "resolve-corpus",
+          "compute-metrics"
+        ],
+        [
+          "resolve-corpus",
+          "render-output"
+        ]
+      ],
+      "summary": {
+        "runs": 9,
+        "denominator": 9,
+        "successes": 9,
+        "successRate": 1,
+        "failures": 0,
+        "partials": 0,
+        "unknownAccounting": 0,
+        "knownActivations": 36,
+        "activations": 36,
+        "tokens": 0,
+        "timeMs": 5256.664032000022,
+        "stepTimeMs": 173.67088699999965,
+        "modelCalls": 0,
+        "costUsd": 0,
+        "successesPerActivation": 0.25,
+        "successesPerToken": null
+      }
+    }
+  ],
+  "generated": 96,
+  "candidates": 7,
+  "expanded": 8,
+  "uniqueProposals": 79,
+  "invalid": 72,
+  "duplicates": 17,
+  "validationMs": 2.026859999995395,
+  "elapsedMs": 42779.146634,
+  "stop": "exhausted",
+  "proposals": [
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "valid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"compute-metrics\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "valid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "valid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"verify-snapshot\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"verify-snapshot\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"verify-snapshot\",\"resolve-corpus\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "valid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"compute-metrics\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "valid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"resolve-corpus\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "valid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"compute-metrics\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"resolve-corpus\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"resolve-corpus\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"compute-metrics\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "valid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"resolve-corpus\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"resolve-corpus\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"compute-metrics\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"verify-snapshot\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"verify-snapshot\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"verify-snapshot\",\"resolve-corpus\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"resolve-corpus\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"compute-metrics\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"],[\"verify-snapshot\",\"resolve-corpus\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"compute-metrics\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"verify-snapshot\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"verify-snapshot\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"],[\"verify-snapshot\",\"resolve-corpus\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"resolve-corpus\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"compute-metrics\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"resolve-corpus\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"render-output\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"resolve-corpus\",\"verify-snapshot\"]]",
+      "disposition": "duplicate"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"verify-snapshot\",\"compute-metrics\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"verify-snapshot\",\"render-output\"]]",
+      "disposition": "invalid"
+    },
+    {
+      "from": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"]]",
+      "edges": "[[\"compute-metrics\",\"render-output\"],[\"compute-metrics\",\"verify-snapshot\"],[\"render-output\",\"verify-snapshot\"],[\"resolve-corpus\",\"compute-metrics\"],[\"verify-snapshot\",\"resolve-corpus\"]]",
+      "disposition": "invalid"
+    }
+  ]
+}
