@@ -56,7 +56,7 @@ import { createAttemptRunDirectory } from './lib/worker-run-directory.mjs';
 import { workerPromptBrief } from './lib/worker-prompt.mjs';
 import { prepareWorkerRetry, workerRetryRecordFields } from './lib/worker-retry-evidence.mjs';
 import { settleWorkerTermination, terminationRemedy } from './lib/worker-termination.mjs';
-import { WorkerCaptureOwner, assertWorkerCapturePathsAvailable } from './lib/worker-capture.mjs';
+import { WorkerCaptureOwner, assertWorkerCaptureDirectoryAvailable, assertWorkerCapturePathsAvailable } from './lib/worker-capture.mjs';
 import { buildWorkerInvocationEnvironment } from './lib/worker-invocation-processes.mjs';
 import { launcherRecoveryEvidence, observeLauncherRecoveryOutcome, recordLauncherRecoveryHint } from './lib/launcher-recovery-evidence.mjs';
 export { observeLauncherRecoveryOutcome } from './lib/launcher-recovery-evidence.mjs';
@@ -398,6 +398,7 @@ async function launchOneWorker(owner, options) {
   if (invocation.transport !== 'shell') throw new Error('One-shot capture requires shell transport; use the qualified MCP descriptor directly');
   if (process.platform !== 'linux') throw new Error('One-shot worker capture requires qualified Linux process identity');
   const runDir = options.runDir;
+  await assertWorkerCaptureDirectoryAvailable(runDir, inspect);
   const runExists = await inspect(runDir, 'directory');
   if (runExists) {
     const stat = await lstat(runDir);
@@ -701,11 +702,14 @@ async function launchOneWorker(owner, options) {
     // All captures (including the reserved final) open successfully BEFORE spawn.
     for (const filename of [...Object.values(paths), ...Object.values(captures)]) {
       const handle = await withWorkerPath(filename, target => (options.openCapture ?? open)(target, constants.O_RDWR | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600));
-      handles.push(handle); await captureOwner.reserveOutput(filename);
+      handles.push(handle); await captureOwner.reserveOutput(filename, handle);
     }
     // Recheck policy, prompt, installation and exact bindings after file preparation.
-    inputs = await loadInputs();
-    await validate(saved, inputs.snapshot, inputs.drivers, clock(), options.invocationPath);
+    try {
+      inputs = await loadInputs();
+      await validate(saved, inputs.snapshot, inputs.drivers, clock(), options.invocationPath);
+    }
+    catch (error) { await captureOwner.releaseUnstarted(); throw error; }
     gate = (options.checkDispatch ?? checkWorkerDispatch)({ config: inputs.snapshot.config,
       paths: await Promise.all([invocation.cwd, runDir].map(workerDispatchPath)) });
     if (!gate.ok) throw workerDispatchRefusal(gate);
@@ -1588,11 +1592,13 @@ async function launchOneWorkerBaseline(owner, options, ctx) {
     // All captures (including the reserved final) open successfully BEFORE spawn.
     for (const filename of [...Object.values(paths), ...Object.values(captures)]) {
       const handle = await withWorkerPath(filename, target => (options.openCapture ?? open)(target, constants.O_RDWR | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600));
-      handles.push(handle); await captureOwner.reserveOutput(filename);
+      handles.push(handle); await captureOwner.reserveOutput(filename, handle);
     }
     // Recheck policy, prompt, installation and exact bindings after file preparation.
-    inputs = await loadInputs();
-    await validate(saved, inputs.snapshot, inputs.drivers, clock(), options.invocationPath);
+    try {
+      inputs = await loadInputs();
+      await validate(saved, inputs.snapshot, inputs.drivers, clock(), options.invocationPath);
+    } catch (error) { await captureOwner.releaseUnstarted(); throw error; }
     localGate = (options.checkDispatch ?? checkWorkerDispatch)({ config: inputs.snapshot.config,
       paths: await Promise.all([invocation.cwd, runDir].map(workerDispatchPath)) });
     if (!localGate.ok) throw workerDispatchRefusal(localGate);

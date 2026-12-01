@@ -1,0 +1,14 @@
+{
+  "T-OG-04": {
+    "testFiles": [
+      "test/unit/ralph-external/worker-first-launch.test.ts",
+      "test/unit/cli/handlers/models-worker-context.test.ts",
+      "test/unit/serve/worker-plan-drift.test.ts"
+    ]
+  },
+  "T-OG-15": {
+    "testFiles": [
+      "test/unit/ralph-external/worker-first-launch.test.ts"
+    ]
+  }
+}

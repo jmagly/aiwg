@@ -93,7 +93,8 @@ describe('T-OG-15 attempt capture preservation (#3832, partial)', () => {
     const exit = await record(f.runDir, 'exit.json');
     await rm(f.runDir, { recursive: true, force: true });
     const next = await nextPlan(f), launch = vi.fn();
-    await expect(f.launch({ ...next, runDir: f.runDir, launchIsolated: launch })).rejects.toMatchObject({ code: 'EEXIST' });
+    await expect(f.launch({ ...next, runDir: f.runDir, launchIsolated: launch })).rejects.toMatchObject({ name: 'WorkerPolicyError', code: 'OG_CONFIG_REFERENCE',
+      message: expect.stringContaining(`${exit.captureSeal.directory}; use a new --run-dir`) });
     expect(launch).not.toHaveBeenCalled();
     expect(await readFile(exit.captureSeal.files[0].path)).toEqual(await readFile(exit.captureSeal.files[0].source));
   });

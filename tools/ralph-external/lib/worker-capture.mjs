@@ -1,6 +1,6 @@
 // Preserve one-shot attempt captures as read-only snapshots bound to the terminal run record.
 import { constants } from 'node:fs';
-import { mkdir, open, readdir, lstat } from 'node:fs/promises';
+import { mkdir, open, readdir, lstat, rmdir, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, dirname, basename } from 'node:path';
 import { withWorkerPath } from './worker-inputs.mjs';
@@ -14,11 +14,22 @@ const fileFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLO
 const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 const sameFile = (a, b) => a.dev === b.dev && a.ino === b.ino;
 
+async function captureDirectoryRefusal(runDir) {
+  const { WorkerPolicyError } = await importImpl(import.meta.url, 'models/provider-policy.js');
+  return new WorkerPolicyError('OG_CONFIG_REFERENCE',
+    `Worker capture directory already exists: ${directoryPath(runDir)}; use a new --run-dir for a fresh attempt (${runDir} cannot be reused).`);
+}
+
+export async function assertWorkerCaptureDirectoryAvailable(runDir, inspect) {
+  if (await inspect(directoryPath(runDir), 'directory')) throw await captureDirectoryRefusal(runDir);
+}
+
 export async function assertWorkerCapturePathsAvailable(paths, inspect, { runDir, writableRoots }) {
   const { realBeneath } = await importImpl(import.meta.url, 'serve/worker-invocation-paths.js');
   for (const root of writableRoots) {
     if (await realBeneath(root, directoryPath(runDir))) throw new Error('Sealed captures must be outside worker-writable roots');
   }
+  await assertWorkerCaptureDirectoryAvailable(runDir, inspect);
   const filenames = Object.values(paths);
   if (filenames.some(filename => filenames.includes(reservationPath(filename)))) {
     throw new Error('Worker output paths collide with capture reservations');
@@ -60,6 +71,7 @@ export class WorkerCaptureOwner {
   constructor({ runDir, paths, captures, inspect, invocationId }) {
     Object.assign(this, { runDir, paths, captures, inspect, invocationId });
     this.directory = directoryPath(runDir);
+    this.createdFiles = new Map();
     this.sources = { ...Object.fromEntries(Object.entries(paths).map(([key, value]) => [`output-${key}`, value])),
       ...Object.fromEntries(Object.entries(captures).map(([key, value]) => [`capture-${key}`, value])) };
   }
@@ -69,7 +81,11 @@ export class WorkerCaptureOwner {
     return async (runDir, name, value, inspect) => {
       if (name === 'invocation.json') {
         // Exclusive even if a conductor has deleted the old mutable run directory.
-        await withWorkerPath(this.directory, target => mkdir(target, { mode: 0o700 }));
+        try { await withWorkerPath(this.directory, target => mkdir(target, { mode: 0o700 })); }
+        catch (error) {
+          if (error.code === 'EEXIST') throw await captureDirectoryRefusal(this.runDir);
+          throw error;
+        }
         this.started = true;
         value.captureDirectory = this.directory;
         this.invocationRecord = value;
@@ -79,15 +95,37 @@ export class WorkerCaptureOwner {
     };
   }
 
-  async reserveOutput(filename) {
+  async reserveOutput(filename, handle) {
+    if (handle) this.createdFiles.set(filename, await handle.stat({ bigint: true }));
     if (Object.values(this.paths).includes(filename)) {
       const marker = reservationPath(filename);
       await this.inspect(marker, 'output');
       const handle = await withWorkerPath(marker, target => open(target,
         constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600));
-      try { await handle.writeFile(JSON.stringify({ invocationId: this.invocationId, runDir: this.runDir })); await handle.sync(); }
+      try {
+        this.createdFiles.set(marker, await handle.stat({ bigint: true }));
+        await handle.writeFile(JSON.stringify({ invocationId: this.invocationId, runDir: this.runDir })); await handle.sync();
+      }
       finally { await handle.close(); }
     }
+  }
+
+  async releaseUnstarted() {
+    // Only revalidation refusals reach here; no child has been spawned. Remove
+    // only our original inodes through pinned ancestors, never replacement files.
+    for (const [filename, created] of this.createdFiles) {
+      try {
+        await withWorkerPath(filename, async target => {
+          if (sameFile(created, await lstat(target, { bigint: true }))) await unlink(target);
+        });
+      } catch (error) {
+        if (!['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) throw error;
+      }
+    }
+    await withWorkerPath(this.directory, target => rmdir(target));
+    this.started = false;
+    delete this.invocationRecord.captureDirectory;
+    await this.publishSeal(this.runDir, 'invocation.json', this.invocationRecord, this.inspect);
   }
 
   async finish() {
