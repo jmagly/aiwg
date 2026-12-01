@@ -79,6 +79,20 @@ describe('external loop dispatch resilience', () => {
     expect(output()).not.toMatch(/computePIDMetrics|recording failed|iteration undefined/);
   });
 
+  it('completes with semantic memory enabled through the existing promotion pipeline', async () => {
+    fakeCodex(CodexAdapter);
+    const root = temporary('loop-memory-');
+    const owner = new Orchestrator(root); offline(owner);
+    const result = await owner.execute({ ...options, enableSnapshots: false, enableSemanticMemory: true });
+    expect(result.success, output()).toBe(true);
+    expect(result.iterations).toBe(2);
+    const staging = owner.memoryPromotion.loadStaging();
+    expect(staging.staged.length).toBeGreaterThan(0);
+    expect(staging.staged.every(entry => ['validated', 'rejected'].includes(entry.status))).toBe(true);
+    expect(owner.stateManager.load().iterations.map(iteration => iteration.status)).not.toContain('error');
+    expect(output()).not.toMatch(/extract is not a function/);
+  });
+
   it('stops identical initialization failures early without recording or selecting worker output', async () => {
     const root = temporary('init-failure-');
     const owner = new Orchestrator(root); offline(owner);
