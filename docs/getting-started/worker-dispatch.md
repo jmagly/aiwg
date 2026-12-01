@@ -195,6 +195,8 @@ may lack local-only settings. Null effort is reserved for models with qualified 
 not apply. When no installation approval is recorded, `models resolve` still reports
 `OG_ADAPTER_UNQUALIFIED`; run qualification to diagnose missing role effort.
 
+For one-command preparation, run `aiwg ralph-external --prepare-worker-tree /absolute/tree --branch writer --base origin/main [--from /absolute/control]`. It projects worker settings and policy, protects them from staging, initializes distinct signing trust, writes runtime excludes and finishes with qualification. Re-runs report drift without overwriting edits. Use `--remove-worker-tree /absolute/tree` for clean-tree removal and approval/key cleanup. See `$AIWG_ROOT/docs/getting-started/worker-tree-preparation.md` for prerequisites and recovery.
+
 Qualify each worktree from its own project root. The host installation store retains up to 128 approvals
 keyed by CLI and canonical workspace path; requalifying one workspace replaces only its approval. Each
 record retains its own policy, installation digests, and input/output roots. Approval does not extend to

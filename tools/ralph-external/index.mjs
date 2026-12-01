@@ -366,6 +366,8 @@ USAGE:
   ralph-external --abort
   ralph-external --run-conductor --conductor-root ABS_DIR --deliverable ABS_PATH [--bind ABS_DIR] [--bind-ro ABS_DIR] [--setenv NAME] -- COMMAND [ARG...]
   ralph-external --verify-worker --run-dir DIR --check JSON [--artifact ABS_FILE] [--deliverable ABS_FILE] [--json]
+  ralph-external --prepare-worker-tree PATH --branch NAME --base REF [--from CONTROL]
+  ralph-external --remove-worker-tree PATH [--from CONTROL]
   ralph-external --launch-worker --invocation FILE --run-dir DIR [--retry-of-run-dir DIR [--retry-correction]] [--allow-degraded-worker]
                           Exit 0: confirmed success. Exit 1: confirmed failure
                           (error, timeout, or a confirmed stop with a
@@ -679,6 +681,10 @@ export function workerExitCode(result) {
  * Main entry point
  */
 export async function main(args = process.argv.slice(2)) {
+  if (args.includes('--prepare-worker-tree') || args.includes('--remove-worker-tree')) {
+    process.exitCode = await (await import('./lib/worker-tree-cli.mjs')).runWorkerTreeCli(args);
+    return;
+  }
   if (args.includes('--run-conductor')) {
     const { runConductorCli } = await import('./lib/conductor-isolation.mjs');
     process.exitCode = await runConductorCli(args);

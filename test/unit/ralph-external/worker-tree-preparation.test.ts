@@ -1,0 +1,248 @@
+// Exercise resumable preparation and preservation boundaries without model calls.
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, mkdir, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { prepareDispatchTree, removeDispatchTree, treeGit } from '../../../tools/ralph-external/lib/worker-tree-dispatch.mjs';
+import { checkProjection, digest, readRegular, runtimeExcludes, sourceInputs, validateReceipt } from '../../../tools/ralph-external/lib/worker-tree-projection.mjs';
+import { effectSession, keyStore, openLedger } from '../../../src/effects/host.js';
+import { generateLedgerKeySecret } from '../../../src/effects/keys.js';
+import { initLedgerKeyring } from '../../../src/effects/ledger.js';
+import { withWorkerInstallationStore, writeWorkerInstallationStore } from '../../../src/models/worker-installation-store.mjs';
+
+const roots: string[] = [];
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+});
+async function fixture({ trackedModels = false, pointer = false, credential = false } = {}) {
+  const root = await mkdtemp(path.join(tmpdir(), 'aiwg-tree-unit-'));
+  roots.push(root);
+  const from = path.join(root, 'control');
+  await mkdir(path.join(from, '.aiwg'), { recursive: true });
+  vi.stubEnv('AIWG_CONFIG', path.join(root, 'store'));
+  vi.stubEnv('AIWG_ARTIFACTS_PATH', '');
+  const git = (args: string[], cwd = from, input?: string) => execFileSync('git', args,
+    { cwd, input, encoding: 'utf8', timeout: 30_000, killSignal: 'SIGKILL' }).trim();
+  git(['init', '-q']);
+  await writeFile(path.join(from, '.aiwg/aiwg.config'), '{"version":"1","unrelated":"retained"}');
+  await writeFile(path.join(from, 'README.md'), 'base\n');
+  if (trackedModels) await writeFile(path.join(from, 'models.json'), '{}');
+  if (pointer) await writeFile(path.join(from, '.aiwg-location'), path.join(root, 'external'));
+  git(['add', '-A']);
+  const tree = git(['write-tree']);
+  const base = git(['-c', 'user.name=Synthetic', '-c', 'user.email=worker@example.test',
+    'commit-tree', tree], from, 'base\n');
+  git(['update-ref', 'refs/heads/main', base]);
+  git(['symbolic-ref', 'HEAD', 'refs/heads/main']);
+  const configFile = path.join(from, '.aiwg/aiwg.config');
+  const config = { version: '1', effects: { keyProvider: credential ? { service: 'synthetic-service' }
+    : { type: 'file', path: path.join(root, 'never-read-control-key') } },
+  parallelism: { worker_dispatch: true, clis: {}, groups: {} } };
+  await writeFile(configFile, JSON.stringify(config));
+  await writeFile(path.join(from, 'models.json'), '{"defaults":{}}');
+  const target = path.join(root, 'writer');
+  const options = { target, from, base, branch: 'writer' };
+  const run = vi.fn(async (cwd: string, args: string[]) => {
+    if (args[0] === 'effect') {
+      const session = await effectSession(cwd);
+      const store = keyStore(session, 'current')!;
+      if (!await store.loadSecret()) await store.saveSecret(generateLedgerKeySecret());
+      await initLedgerKeyring(openLedger(session));
+      return {};
+    }
+    await withWorkerInstallationStore([from], async ({ filename, stored }: any) => {
+      stored.registrations.push({ cli: 'synthetic', installation: { cwd } });
+      await writeWorkerInstallationStore(filename, stored, [from]);
+    });
+    return { qualification: { status: 'recorded' } };
+  });
+  const prepare = () => prepareDispatchTree(options, run);
+  const gitDir = () => path.resolve(target, git(['rev-parse', '--git-dir'], target));
+  return { root, from, target, options, config, configFile, git, gitDir, run, prepare };
+}
+
+describe('T-OG-04 resumable dispatch tree preparation', () => {
+  it('protects tracked policies as well as untracked ones and reruns without mutations', async () => {
+    const f = await fixture({ trackedModels: true });
+    await f.prepare();
+    expect(JSON.parse(await readFile(path.join(f.target, '.aiwg/aiwg.config'), 'utf8')).unrelated).toBe('retained');
+    expect(f.git(['ls-files', '-v', 'models.json'], f.target)).toMatch(/^S /);
+    f.git(['add', '-A'], f.target);
+    expect(f.git(['diff', '--cached', '--name-only'], f.target)).toBe('');
+    expect(await f.prepare()).toEqual({ tree: f.target, unchanged: true });
+    expect(f.run).toHaveBeenCalledTimes(2);
+    await removeDispatchTree(f.options);
+    expect(await removeDispatchTree(f.options)).toEqual({ tree: f.target, unchanged: true });
+  });
+
+  it('serializes in-process contenders and recovers a proven dead lock owner', async () => {
+    const f = await fixture();
+    const filename = path.join(f.from, '.git/aiwg-worker-tree.lock');
+    const owner = pathToFileURL(path.resolve('src/utils/owner-lock.mjs')).href;
+    execFileSync(process.execPath, ['--input-type=module', '-e',
+      `import { acquireOwnerLock } from ${JSON.stringify(owner)}; await acquireOwnerLock(${JSON.stringify(filename)});`],
+    { timeout: 30_000, killSignal: 'SIGKILL' });
+    const results = await Promise.all([f.prepare(), prepareDispatchTree({ ...f.options,
+      target: path.join(f.root, 'second'), branch: 'second' }, f.run)]);
+    expect(results.every((result: any) => !result.unchanged)).toBe(true);
+    expect(f.run).toHaveBeenCalledTimes(4);
+  });
+
+  it('cleans a branch created before Git fails worktree creation, then permits retry', async () => {
+    const f = await fixture();
+    const realGit = execFileSync('which', ['git'], { encoding: 'utf8', timeout: 10_000, killSignal: 'SIGKILL' }).trim();
+    const bin = path.join(f.root, 'bin');
+    await mkdir(bin);
+    await writeFile(path.join(bin, 'git'), `#!${process.execPath}
+import { spawnSync } from 'node:child_process';
+const args = process.argv.slice(2);
+if (args[0] === 'worktree' && args[1] === 'add') {
+  const branch = args[args.indexOf('-b') + 1];
+  const result = spawnSync(${JSON.stringify(realGit)}, ['branch', branch, args.at(-1)], { stdio: 'inherit', timeout: 30000, killSignal: 'SIGKILL' });
+  if (result.status !== 0) process.exit(result.status ?? 1);
+  process.stderr.write('synthetic Git lock contention after branch creation');
+  process.exit(128);
+}
+const result = spawnSync(${JSON.stringify(realGit)}, args, { stdio: 'inherit', timeout: 30000, killSignal: 'SIGKILL' });
+process.exit(result.status ?? 1);
+`, { mode: 0o755 });
+    const previousPath = process.env.PATH!;
+    vi.stubEnv('PATH', `${bin}${path.delimiter}${previousPath}`);
+    await expect(f.prepare()).rejects.toThrow('synthetic Git lock contention');
+    expect(f.git(['for-each-ref', '--format=%(refname)', 'refs/heads/writer'])).toBe('');
+    expect(await readRegular(path.join(f.target, 'models.json'))).toBeNull();
+    vi.stubEnv('PATH', previousPath);
+    expect(await f.prepare()).toMatchObject({ unchanged: false });
+  });
+
+  it('resumes an interrupted qualification and never replaces a later personal edit', async () => {
+    const f = await fixture();
+    f.run.mockRejectedValueOnce(new Error('synthetic init failure'));
+    await expect(f.prepare()).rejects.toThrow('synthetic init failure');
+    expect(await f.prepare()).toMatchObject({ unchanged: false });
+    await writeFile(path.join(f.target, 'models.json'), 'personal');
+    await expect(f.prepare()).rejects.toThrow('target drift');
+    await expect(removeDispatchTree(f.options)).rejects.toThrow('target drift');
+    expect(await readFile(path.join(f.target, 'models.json'), 'utf8')).toBe('personal');
+  });
+
+  it('retains a partially qualified tree and retries existing projections', async () => {
+    const f = await fixture();
+    const original = f.run.getMockImplementation()!;
+    f.run.mockImplementation(async (cwd, args) => args[0] === 'doctor'
+      ? { qualification: { status: 'partial' } } : original(cwd, args));
+    await expect(f.prepare()).rejects.toThrow('qualification blocked');
+    f.run.mockImplementation(original);
+    expect(await f.prepare()).toMatchObject({ unchanged: false });
+  });
+
+  it.each(['source', 'identity', 'HEAD', 'index', 'exclude', 'approval', 'approval-content', 'keyring'])('reports %s drift', async kind => {
+    const f = await fixture();
+    await f.prepare();
+    if (kind === 'source') await writeFile(path.join(f.from, 'models.json'), '{}');
+    if (kind === 'identity') f.options.branch = 'different';
+    if (kind === 'HEAD') f.git(['symbolic-ref', 'HEAD', 'refs/heads/main'], f.target);
+    if (kind === 'index') f.git(['update-index', '--no-skip-worktree', '.aiwg/aiwg.config'], f.target);
+    if (kind === 'exclude') await writeFile(path.resolve(f.target, f.git(['rev-parse', '--git-path', 'info/exclude'], f.target)), '');
+    if (kind === 'approval') await writeFile(path.join(f.root, 'store/worker-installations.json'), '{"version":1,"registrations":[]}');
+    if (kind === 'approval-content') {
+      const filename = path.join(f.root, 'store/worker-installations.json');
+      const stored = JSON.parse(await readFile(filename, 'utf8'));
+      stored.registrations[0].changed = true;
+      await writeFile(filename, JSON.stringify(stored));
+    }
+    if (kind === 'keyring') {
+      const ledger = openLedger(await effectSession(f.target));
+      await unlink(ledger.paths().keyring);
+    }
+    await expect(f.prepare()).rejects.toThrow(/drift/);
+  });
+
+  it('does not adopt unmanaged directories or registered worktrees', async () => {
+    const f = await fixture();
+    await mkdir(f.target);
+    await writeFile(path.join(f.target, 'personal'), 'keep');
+    await expect(f.prepare()).rejects.toThrow('unmanaged');
+    await expect(removeDispatchTree(f.options)).rejects.toThrow('unmanaged');
+    await rm(f.target, { recursive: true });
+    f.git(['worktree', 'add', '-b', 'writer', f.target, f.options.base]);
+    await expect(f.prepare()).rejects.toThrow('no preparation receipt');
+    await expect(removeDispatchTree(f.options)).rejects.toThrow('no preparation receipt');
+  });
+
+  it('retains dirty and untracked work during removal', async () => {
+    const f = await fixture();
+    await f.prepare();
+    await writeFile(path.join(f.target, 'personal'), 'keep');
+    await expect(removeDispatchTree(f.options)).rejects.toThrow('dirty');
+    expect(await readFile(path.join(f.target, 'personal'), 'utf8')).toBe('keep');
+    await unlink(path.join(f.target, 'personal'));
+    const receiptPath = path.join(f.gitDir(), 'aiwg-worker-tree.json');
+    const receipt = JSON.parse(await readFile(receiptPath, 'utf8'));
+    receipt.control = '/not-the-control';
+    await writeFile(receiptPath, JSON.stringify(receipt));
+    await expect(removeDispatchTree(f.options)).rejects.toThrow('identity drift');
+  });
+
+  it.each(['pointer', 'override', 'branch'])('refuses unsafe %s preparation without leaving empty branches', async kind => {
+    const f = await fixture({ pointer: kind === 'pointer' });
+    if (kind === 'override') vi.stubEnv('AIWG_ARTIFACTS_PATH', path.join(f.root, 'shared'));
+    if (kind === 'branch') f.git(['branch', 'writer', f.options.base]);
+    await expect(f.prepare()).rejects.toThrow(kind === 'branch' ? /branch already/ : /shared artifact root/);
+    if (kind !== 'branch') expect(f.git(['for-each-ref', '--format=%(refname)', 'refs/heads/writer'])).toBe('');
+  });
+
+  it('preserves credential-store service but assigns a different account', async () => {
+    const f = await fixture({ credential: true });
+    f.run.mockRejectedValueOnce(new Error('synthetic store unavailable'));
+    await expect(f.prepare()).rejects.toThrow('synthetic store unavailable');
+    const config = JSON.parse(await readFile(path.join(f.target, '.aiwg/aiwg.config'), 'utf8'));
+    expect(config.effects.keyProvider).toMatchObject({ type: 'credential-store', service: 'synthetic-service' });
+    expect(config.effects.keyProvider.path).toBeUndefined();
+  });
+
+  it('propagates a real offline doctor refusal and retains a resumable tree', async () => {
+    const f = await fixture();
+    await expect(prepareDispatchTree(f.options)).rejects.toThrow(/doctor blocked/);
+    expect(await readRegular(path.join(f.gitDir(), 'aiwg-worker-tree.json'))).toContain('"ready": false');
+  });
+
+  it('refuses symlinked and malformed projection inputs', async () => {
+    const f = await fixture();
+    expect(await readRegular(path.join(f.root, 'absent'))).toBeNull();
+    await expect(readRegular(f.from)).rejects.toThrow('file drift');
+    await symlink(f.configFile, path.join(f.root, 'link'));
+    await expect(readRegular(path.join(f.root, 'link'))).rejects.toThrow('symlink');
+    await writeFile(f.configFile, '{}');
+    await expect(sourceInputs(f.from)).rejects.toThrow('disabled');
+    await unlink(path.join(f.from, 'models.json'));
+    await expect(sourceInputs(f.from)).rejects.toThrow('needs');
+    await expect(checkProjection(f.from, [{ relative: 'absent', digest: digest('expected') }])).rejects.toThrow('target drift');
+    expect(runtimeExcludes).toContain('/models.json');
+    expect(treeGit(f.from, ['rev-parse', 'HEAD'])).toBe(f.options.base);
+  });
+
+  it('refuses receipt path tampering and inconsistent content before touching any files', async () => {
+    const f = await fixture();
+    await f.prepare();
+    const filename = path.join(f.gitDir(), 'aiwg-worker-tree.json');
+    const original = JSON.parse(await readFile(filename, 'utf8'));
+    for (const alter of [
+      (r: any) => { r.version = 2; }, (r: any) => { r.ready = null; }, (r: any) => { r.files = null; },
+      (r: any) => { r.files.pop(); }, (r: any) => { r.files[0].relative = '../outside'; },
+      (r: any) => { r.files[0].content = 'different'; }, (r: any) => { r.files[0].before = 'invalid'; },
+      (r: any) => { r.files[0].tracked = 'true'; },
+    ]) {
+      const receipt = structuredClone(original);
+      alter(receipt);
+      expect(() => validateReceipt(receipt)).toThrow('receipt drift');
+    }
+    original.files[0].relative = '../outside';
+    await writeFile(filename, JSON.stringify(original));
+    await expect(f.prepare()).rejects.toThrow('receipt drift');
+    await expect(removeDispatchTree(f.options)).rejects.toThrow('receipt drift');
+  });
+});
