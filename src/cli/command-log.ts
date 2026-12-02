@@ -3,6 +3,7 @@ import { existsSync } from 'fs';
 import { createHash } from 'crypto';
 import path from 'path';
 import { getUserStateDir } from '../config/user-state.js';
+import { resolveActiveProvider, type ProviderRuntimeSurface } from './provider-resolution.js';
 import type { AiwgConfig, CommandLogConfig } from '../config/aiwg-config.js';
 import { readAiwgConfig } from '../config/aiwg-config.js';
 import {
@@ -24,6 +25,7 @@ export interface CommandLogEvent {
   exit_status: number;
   aiwg_version: string;
   provider?: string;
+  surface?: ProviderRuntimeSurface;
   project?: {
     root_hash: string;
     relative_path: string;
@@ -62,6 +64,7 @@ export async function maybeAppendCommandLog(input: CommandLogAppendInput): Promi
   const version = await readAiwgVersion(input.frameworkRoot);
   const context = await resolvePathContext(input.cwd);
   const shape = summarizeArgs(input.args);
+  const provider = await resolveActiveProvider({ cwd: input.cwd, env, detectProcess: false });
 
   for (const scope of resolved.scopes) {
     const filePath = resolveLogPath(scope, context.projectRoot, env);
@@ -77,7 +80,8 @@ export async function maybeAppendCommandLog(input: CommandLogAppendInput): Promi
       duration_ms: Math.max(0, Math.round(input.durationMs)),
       exit_status: input.exitStatus,
       aiwg_version: version,
-      provider: env.AIWG_PROVIDER || env.CLAUDE_CODE_ENTRYPOINT || undefined,
+      provider: provider.provider ?? undefined,
+      surface: provider.surface,
       cwd_hash: hashPath(input.cwd),
       scope,
     };

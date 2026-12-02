@@ -22,7 +22,7 @@ complete supported setup unless project policy selects a narrower scope.
 |----------|----------------|--------------|
 | Flue (experimental) | `aiwg use sdlc --provider flue` | Inline AGENTS.md |
 | Google Antigravity CLI | `aiwg use sdlc --provider antigravity` (alias `agy`) | AGENTS.md |
-| Claude Code | `aiwg use sdlc` | CLAUDE.md |
+| [Claude Code CLI / Desktop Code tab](../providers/claude-desktop.md) | `aiwg use sdlc --provider claude` | CLAUDE.md |
 | OpenAI/Codex | `aiwg use sdlc --provider codex` | AGENTS.md |
 | GitHub Copilot | `aiwg use sdlc --provider copilot` | copilot-instructions.md |
 | Cursor | `aiwg use sdlc --provider cursor` | .cursor/rules/ (MDC) |
@@ -42,6 +42,12 @@ complete supported setup unless project policy selects a narrower scope.
 | Custom or unsupported harness | `aiwg use sdlc --provider generic` | AGENTS.md |
 
 ---
+
+Claude Desktop Code tab is a surface of `claude`, sharing the same deployment
+adapter and receipt. It does not increase the 19 named integrations. Desktop
+chat/Cowork and Code Web are nondeployable related surfaces. See the
+[Desktop guide](../providers/claude-desktop.md) for recorded observations and
+unverified behavior.
 
 ## What Gets Deployed
 

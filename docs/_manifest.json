@@ -643,7 +643,9 @@
     "addons/aiwg-utils/choosing-orchestration",
     "frameworks/ops-complete/runbook-scripts",
     "frameworks/cicd-complete/capability-evidence",
-    "frameworks/ops-complete/agent-runner-host-plan"
+    "frameworks/ops-complete/agent-runner-host-plan",
+    "providers/claude-desktop",
+    "architecture/adr-claude-desktop-surface"
   ],
   "sections": [
     {
@@ -4933,6 +4935,20 @@
       "summary": "Use the existing sys-host-audit skill and Sys Host Profiler for live read-only",
       "file": "frameworks/ops-complete/agent-runner-host-plan.md",
       "parent": "frameworks/ops-complete"
+    },
+    {
+      "id": "providers/claude-desktop",
+      "title": "Claude Desktop Code tab",
+      "summary": "Shared Claude provider deployment, runtime surface evidence and verification limits",
+      "file": "providers/claude-desktop.md",
+      "parent": "providers"
+    },
+    {
+      "id": "architecture/adr-claude-desktop-surface",
+      "title": "ADR: Claude Desktop Surface",
+      "summary": "Claude provider identity, shared deployment receipts and runtime evidence boundaries",
+      "file": "architecture/adr-claude-desktop-surface.md",
+      "parent": "reference"
     }
   ],
   "pages": [

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { readAiwgConfig } from '../config/aiwg-config.js';
 import type { Platform } from '../agents/types.js';
+import { detectClaudeSurface, type ProviderRuntimeSurface } from './provider-surface.js';
+export { detectClaudeSurface, type ProviderRuntimeSurface } from './provider-surface.js';
 import {
   getProviderDefinition,
   listProviderDefinitions,
@@ -19,6 +21,7 @@ export type ProviderResolutionSource =
 
 export interface ProviderResolution {
   provider: Platform | null;
+  surface: ProviderRuntimeSurface;
   source: ProviderResolutionSource;
   candidates: Platform[];
   reason: string;
@@ -113,28 +116,28 @@ export async function resolveActiveProvider(options: {
   const env = options.env ?? process.env;
   const explicit = normalizeProviderId(options.explicitProvider);
   if (explicit) {
-    return { provider: explicit, source: 'explicit', candidates: [explicit], reason: '--provider supplied' };
+    return { surface: explicit === 'claude' ? detectClaudeSurface(env) : null, provider: explicit, source: 'explicit', candidates: [explicit], reason: '--provider supplied' };
   }
 
   const envProvider = normalizeProviderId(env.AIWG_PROVIDER ?? env.CLAUDECODE_PROVIDER);
   if (envProvider) {
-    return { provider: envProvider, source: 'env', candidates: [envProvider], reason: 'explicit provider environment variable' };
+    return { surface: envProvider === 'claude' ? detectClaudeSurface(env) : null, provider: envProvider, source: 'env', candidates: [envProvider], reason: 'explicit provider environment variable' };
   }
 
   const runtimeProvider = detectProviderFromRuntimeEnv(env);
   if (runtimeProvider) {
-    return { provider: runtimeProvider, source: 'runtime-env', candidates: [runtimeProvider], reason: 'runtime environment marker' };
+    return { surface: runtimeProvider === 'claude' ? detectClaudeSurface(env) : null, provider: runtimeProvider, source: 'runtime-env', candidates: [runtimeProvider], reason: 'runtime environment marker' };
   }
 
   const testProcessProvider = normalizeProviderId(env.AIWG_TEST_PROCESS_PROVIDER);
   if (testProcessProvider) {
-    return { provider: testProcessProvider, source: 'process', candidates: [testProcessProvider], reason: 'provider process ancestry' };
+    return { surface: testProcessProvider === 'claude' ? detectClaudeSurface(env) : null, provider: testProcessProvider, source: 'process', candidates: [testProcessProvider], reason: 'provider process ancestry' };
   }
 
   if (options.detectProcess !== false && env.AIWG_DISABLE_PROCESS_PROVIDER_DETECTION !== '1') {
     const processProvider = detectProviderFromProcessTree();
     if (processProvider) {
-      return { provider: processProvider, source: 'process', candidates: [processProvider], reason: 'provider process ancestry' };
+      return { surface: processProvider === 'claude' ? detectClaudeSurface(env) : null, provider: processProvider, source: 'process', candidates: [processProvider], reason: 'provider process ancestry' };
     }
   }
 
@@ -142,20 +145,20 @@ export async function resolveActiveProvider(options: {
     const config = await readAiwgConfig(options.cwd);
     const configured = uniqueProviders(config?.providers ?? []);
     if (configured.length === 1) {
-      return { provider: configured[0], source: 'config', candidates: configured, reason: '.aiwg/aiwg.config providers' };
+      return { surface: configured[0] === 'claude' ? detectClaudeSurface(env) : null, provider: configured[0], source: 'config', candidates: configured, reason: '.aiwg/aiwg.config providers' };
     }
     if (configured.length > 1) {
-      return { provider: null, source: 'ambiguous', candidates: configured, reason: 'multiple configured providers' };
+      return { surface: null, provider: null, source: 'ambiguous', candidates: configured, reason: 'multiple configured providers' };
     }
 
     const deployed = uniqueProviders(
       Object.values(config?.installed ?? {}).flatMap((entry) => Object.keys(entry.deployedTo ?? {})),
     );
     if (deployed.length === 1) {
-      return { provider: deployed[0], source: 'deployment', candidates: deployed, reason: 'single deployed provider' };
+      return { surface: deployed[0] === 'claude' ? detectClaudeSurface(env) : null, provider: deployed[0], source: 'deployment', candidates: deployed, reason: 'single deployed provider' };
     }
     if (deployed.length > 1) {
-      return { provider: null, source: 'ambiguous', candidates: deployed, reason: 'multiple deployed providers' };
+      return { surface: null, provider: null, source: 'ambiguous', candidates: deployed, reason: 'multiple deployed providers' };
     }
   } catch {
     // Missing or malformed project config is not fatal for provider detection.
@@ -164,6 +167,7 @@ export async function resolveActiveProvider(options: {
   const fallback = options.defaultProvider ?? null;
   return {
     provider: fallback,
+    surface: fallback === 'claude' ? detectClaudeSurface(env) : null,
     source: fallback ? 'default' : 'ambiguous',
     candidates: fallback ? [fallback] : [],
     reason: fallback ? 'default provider' : 'no provider signal found',

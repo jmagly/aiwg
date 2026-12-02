@@ -301,7 +301,7 @@ describe('steward capabilities provider detection', () => {
 
     expect(result.exitCode).toBe(0);
     const output = consoleSpy.mock.calls.map(([s]) => String(s)).join('\n');
-    expect(output).toContain('(Detected provider: codex)');
+    expect(output).toContain('(Detected provider: codex; surface: unknown)');
     consoleSpy.mockRestore();
   });
 
@@ -318,7 +318,7 @@ describe('steward capabilities provider detection', () => {
 
     expect(result.exitCode).toBe(0);
     const output = consoleSpy.mock.calls.map(([s]) => String(s)).join('\n');
-    expect(output).toContain('(Detected provider: claude-code)');
+    expect(output).toContain('(Detected provider: claude; surface: unknown)');
     consoleSpy.mockRestore();
   });
 });

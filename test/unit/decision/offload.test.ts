@@ -50,7 +50,7 @@ function options(projectRoot: string, overrides: Record<string, unknown> = {}) {
     env: {},
     now: () => Date.UTC(2026, 9, 20, 12, 0, 0),
     id: () => 'correlation-1',
-    resolveProvider: async () => ({ provider: 'codex', source: 'explicit' as const, candidates: ['codex'], reason: 'test' }),
+    resolveProvider: async () => ({ provider: 'codex', surface: null, source: 'explicit' as const, candidates: ['codex'], reason: 'test' }),
     ...overrides,
   };
 }
@@ -168,7 +168,7 @@ describe('decision offload checkpoint', () => {
       const attribution = await runDecisionOffloadCheckpoint({ question:'q', mode:{kind:'yes-no'} },
         { ...base, resolveProvider:stalled, providerTimeoutMs:25, appendOpportunity:async()=>true });
       const journal = await runDecisionOffloadCheckpoint({ question:'q', mode:{kind:'yes-no'} },
-        { ...base, resolveProvider:async()=>({provider:'codex',source:'explicit',candidates:['codex'],reason:'fixture'}),
+        { ...base, resolveProvider:async()=>({provider:'codex',surface:null,source:'explicit',candidates:['codex'],reason:'fixture'}),
           providerTimeoutMs:25, appendOpportunity:stalled, opportunityTimeoutMs:25 });
       process.stdout.write(JSON.stringify({ attribution:attribution.outcome, provider:attribution.opportunity.provider,
         journal:journal.outcome, attemptRecorded:journal.attemptRecorded, opportunityRecorded:journal.opportunityRecorded }));
