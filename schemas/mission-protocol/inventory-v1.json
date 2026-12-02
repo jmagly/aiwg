@@ -1123,7 +1123,9 @@
       "owner": "src/cli",
       "role": "producer-consumer",
       "currentVersion": "unversioned",
-      "statusVocabulary": [],
+      "statusVocabulary": [
+        "unknown"
+      ],
       "serialization": "typescript/javascript",
       "migrationAction": "adapt",
       "migrationReason": "Legacy or transport-specific shape remains behind the versioned Mission codec adapter during the compatibility window."

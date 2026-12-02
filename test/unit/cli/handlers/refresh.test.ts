@@ -186,7 +186,7 @@ describe('syncHandler.execute — default run (no flags)', () => {
 
   it('requires an explicit provider when active-provider detection is ambiguous', async () => {
     const resolver = await import('../../../../src/cli/provider-resolution.js');
-    vi.spyOn(resolver, 'resolveActiveProvider').mockResolvedValue({ provider: null, source: 'ambiguous', candidates: ['codex', 'flue'], reason: 'multiple configured providers' });
+    vi.spyOn(resolver, 'resolveActiveProvider').mockResolvedValue({ provider: null, surface: null, source: 'ambiguous', candidates: ['codex', 'flue'], reason: 'multiple configured providers' });
     mockReadAiwgConfig.mockResolvedValue({ providers: ['codex', 'flue'], installed: { sdlc: { deployedTo: { codex: {}, flue: {} } } }, parallelism: {} });
     const result = await syncHandler.execute(makeCtx(['--skip-update']));
     expect(result.exitCode).toBe(2);

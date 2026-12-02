@@ -4,6 +4,7 @@ import { createHash } from 'crypto';
 import { createInterface } from 'readline';
 import path from 'path';
 import { getUserStateDir } from '../config/user-state.js';
+import { resolveActiveProvider, type ProviderRuntimeSurface } from './provider-resolution.js';
 import type { AiwgConfig, SkillUsageConfig } from '../config/aiwg-config.js';
 import { readAiwgConfig } from '../config/aiwg-config.js';
 import {
@@ -37,6 +38,7 @@ export interface SkillUsageEvent {
   invocation_id?: string;
   source: SkillUsageSource;
   provider?: string;
+  surface?: ProviderRuntimeSurface;
   artifact: {
     kind: SkillUsageArtifactKind;
     id: string;
@@ -135,6 +137,7 @@ export async function maybeAppendSkillUsage(input: SkillUsageAppendInput): Promi
   const identity = classifyCliUsage(input.command, input.args);
   const version = await readAiwgVersion(input.frameworkRoot);
   const context = await resolvePathContext(input.cwd);
+  const provider = await resolveActiveProvider({ cwd: input.cwd, env, detectProcess: false });
 
   for (const scope of resolved.scopes) {
     const filePath = resolveUsagePath(scope, context.projectRoot, env);
@@ -143,7 +146,8 @@ export async function maybeAppendSkillUsage(input: SkillUsageAppendInput): Promi
     const event = buildUsageEvent({
       env,
       source: 'cli',
-      provider: env.AIWG_PROVIDER || env.CLAUDE_CODE_ENTRYPOINT || undefined,
+      provider: provider.provider ?? undefined,
+      surface: provider.surface,
       artifact: {
         kind: identity.kind,
         id: identity.id,
@@ -448,6 +452,7 @@ function buildUsageEvent(input: {
   env: NodeJS.ProcessEnv;
   source: SkillUsageSource;
   provider?: string;
+  surface?: ProviderRuntimeSurface;
   artifact: SkillUsageEvent['artifact'];
   action: SkillUsageAction;
   outcome?: SkillUsageEvent['outcome'];
@@ -475,6 +480,7 @@ function buildUsageEvent(input: {
     invocation_id: input.env.AIWG_INVOCATION_ID,
     source: input.source,
     provider: input.provider,
+    ...(input.surface !== undefined ? { surface: input.surface } : {}),
     artifact: input.artifact,
     action: input.action,
     outcome: input.outcome,

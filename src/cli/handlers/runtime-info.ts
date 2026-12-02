@@ -180,10 +180,12 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
           exitCode: EXIT_CODES.USAGE,
         });
       }
+      const resolution = await resolveActiveProvider({ cwd, explicitProvider: providerName });
       if (hasJson) {
-        console.log(JSON.stringify({ provider: providerName, ...caps }, null, 2));
+        console.log(JSON.stringify({ provider: resolution.provider, surface: resolution.surface, ...caps }, null, 2));
       } else {
         console.log(`\nProvider: ${caps.display_name} (${caps.status})`);
+        console.log(`Surface: ${resolution.surface ?? 'unknown'}`);
         console.log(`Deploy target: ${caps.deploy_target}`);
         console.log(`Aggregated output: ${caps.aggregated_output}`);
         console.log(`\nArtifact paths:`);
@@ -286,11 +288,14 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
     }
 
     const installation = inspectInstallation({ actualRoot: getPackageRoot() });
+    const activeProviderResolution = await resolveActiveProvider({ cwd });
     if (hasJson) {
-      console.log(JSON.stringify({ ...summary, installation }, null, 2));
+      console.log(JSON.stringify({ ...summary, installation, provider: activeProviderResolution.provider, surface: activeProviderResolution.surface }, null, 2));
     } else {
       console.log(`\nRuntime Environment Summary`);
       console.log(`===========================`);
+      console.log(`Provider: ${activeProviderResolution.provider ?? 'unknown'}`);
+      console.log(`Surface: ${activeProviderResolution.surface ?? 'unknown'}`);
       console.log(`\nOS: ${summary.environment.os} (${summary.environment.osVersion}) ${summary.environment.arch}`);
       console.log(`Shell: ${summary.environment.shell}`);
       console.log(`Memory: ${summary.resources.memoryAvailableGb} GB available / ${summary.resources.memoryTotalGb} GB total`);
@@ -342,7 +347,6 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
       // check this replaced was stale (neither is set by current Claude Code)
       // and `ANTHROPIC_API_KEY` was a false positive for any non-Claude
       // session with that key set.
-      const activeProviderResolution = await resolveActiveProvider({ cwd });
       // Only a session signal counts: a project merely configured or deployed
       // for Claude is not a Claude Code agent context.
       const isClaudeCodeContext =

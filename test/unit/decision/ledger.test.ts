@@ -126,7 +126,7 @@ describe('decision ledger', () => {
   }
 
   function stubResolveProvider(provider: string): () => Promise<ProviderResolution> {
-    return async () => ({ provider, source: 'explicit', candidates: [provider], reason: 'test stub' });
+    return async () => ({ provider, surface: null, source: 'explicit', candidates: [provider], reason: 'test stub' });
   }
 
   function askOptions(projectRoot: string, overrides: Partial<RecordDecisionAskOptions> = {}): RecordDecisionAskOptions {
@@ -773,7 +773,7 @@ describe('decision ledger', () => {
       const slowResolver = async (): Promise<ProviderResolution> => {
         await new Promise(resolve => setTimeout(resolve, 80));
         resolverSettled = true;
-        return { provider: 'claude', source: 'explicit', candidates: ['claude'], reason: 'slow' };
+        return { provider: 'claude', surface: null, source: 'explicit', candidates: ['claude'], reason: 'slow' };
       };
       const warnings: string[] = [];
       const record = await recordDecisionAsk(yesNoInput, answeredResult, askOptions(projectRoot, {

@@ -7,7 +7,7 @@ AIWG has **19 named provider integrations**. The source-of-truth registry is
 | Provider ID | Display name | Status | Deployment scope |
 |---|---|---|---|
 | `antigravity` | [Google Antigravity CLI](antigravity.md) | Experimental | Project |
-| `claude` | Claude Code | Stable | Project |
+| `claude` | [Claude Code CLI / Desktop Code tab](claude-desktop.md) | Stable | Project |
 | `codex` | OpenAI Codex | Stable | Mixed project/user |
 | `copilot` | GitHub Copilot | Stable | Project |
 | `cursor` | Cursor IDE | Stable | Project |
@@ -25,6 +25,12 @@ AIWG has **19 named provider integrations**. The source-of-truth registry is
 | `omp` | [Oh My Pi](omp.md) | Experimental | Mixed project/user |
 | `warp` | Warp Terminal | Stable | Project |
 | `devin` | Devin Desktop | Stable compatibility adapter | Project |
+
+Claude Desktop Code tab is a declared surface of `claude`, sharing its adapter
+and deployment receipt. Desktop chat/Cowork and Code Web are nondeployable
+related surfaces. None adds a named integration; the current test-enforced
+count is 19 (the #2628 issue originally said 17). See the
+[Desktop surface guide](claude-desktop.md).
 
 `agy` is the only alias for `antigravity` and is also Google's CLI executable.
 `dsh` selects `deepseek-harness` and is also its CLI executable. Bare

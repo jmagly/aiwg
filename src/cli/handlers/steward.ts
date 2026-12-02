@@ -303,6 +303,9 @@ async function handleSteward(args: string[], ctx?: HandlerContext): Promise<void
           exitCode: EXIT_CODES.USAGE,
         });
       }
+      const session = await resolveActiveProvider({ cwd: ctx ? getProjectDir(ctx, ctx.args) : process.cwd(), explicitProvider: requestedProvider });
+      const identity = normalizeProviderId(requestedProvider) ?? resolved.id;
+      console.log(`  Provider: ${identity}; surface: ${identity === session.provider ? session.surface ?? 'unknown' : 'unknown'}`);
       console.log(formatProvider(resolved.id, resolved.provider, matrix, resolved.projectLocal));
       return;
     }
@@ -347,7 +350,8 @@ async function handleSteward(args: string[], ctx?: HandlerContext): Promise<void
     }
 
     // No flag — show current provider
-    const detected = await detectProvider(ctx);
+    const session = await resolveActiveProvider({ cwd: ctx ? getProjectDir(ctx, ctx.args) : process.cwd() });
+    const detected = capabilityProviderId(session.provider);
     if (!detected) {
       console.log(`  Could not detect active provider. Specify with --provider <name>.`);
       console.log(`  Detection checks explicit env, runtime markers, process ancestry, and unambiguous project config.`);
@@ -359,7 +363,7 @@ async function handleSteward(args: string[], ctx?: HandlerContext): Promise<void
       console.log(`  Detected provider ${detected} not found in capability matrix.`);
       return;
     }
-    console.log(`  (Detected provider: ${detected})`);
+    console.log(`  (Detected provider: ${session.provider}; surface: ${session.surface ?? 'unknown'})`);
     console.log(formatProvider(detected, provider, matrix));
     return;
   }

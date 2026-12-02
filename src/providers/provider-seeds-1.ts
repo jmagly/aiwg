@@ -1,5 +1,6 @@
 // Built-in provider adapter definitions, preserving canonical registry order.
 import type { BuiltInSeed } from './provider-definition-schema.js';
+import { CLAUDE_SURFACES } from './claude-surfaces.js';
 
 export const BUILT_IN_SEEDS_1: BuiltInSeed[] = [
   {
@@ -43,7 +44,7 @@ export const BUILT_IN_SEEDS_1: BuiltInSeed[] = [
     displayName: 'Claude Code',
     aliases: ['claude-code'],
     builtIn: true,
-    surfaces: { primary: 'claude-code', compatibility: ['claude'], precedence: ['.claude/', 'CLAUDE.md'], related: [] },
+    surfaces: { primary: 'claude-code', compatibility: ['claude'], precedence: ['.claude/', 'CLAUDE.md'], related: CLAUDE_SURFACES },
     detection: {
       // CLAUDECODE / CLAUDE_CODE_ENTRYPOINT / CLAUDE_CODE_DESKTOP_APP_VERSION
       // are the markers current Claude Code (CLI and Desktop Code tab)
