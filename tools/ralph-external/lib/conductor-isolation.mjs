@@ -2,7 +2,8 @@
 import { spawnSync } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { probeVerificationIsolationCapabilities } from './verification-isolation.mjs';
+// The conductor still launches systemd units; verifier backend selection must not qualify it.
+import { probeSystemdVerificationCapabilities as probeVerificationIsolationCapabilities } from './verification-systemd.mjs';
 import { buildSystemdClientEnv, CONNECTION_NAMES, isClientControlVariable, resolveSystemdRun } from './systemd-client.mjs';
 import { importImpl } from '../../_resolve-impl.mjs';
 

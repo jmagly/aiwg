@@ -391,7 +391,9 @@ worker-writable roots before authenticating run metadata.
 
 The CLI uses the installed `verifyWorkerArtifact`, `runProtectedCheck` and
 `computeWorktreeTreeDigest` implementation. It checks owned confirmed-stop records
-and live-probes required write/home/network confinement before executing checks.
+and live-probes required write/home/tmp/network confinement before executing checks.
+Linux prefers distro bwrap, with a live-probed systemd alternative. See the
+[per-OS support matrix and qualification gaps](../security/verifier-isolation.md).
 Missing isolation returns `blocked`, `ISOLATION_UNAVAILABLE`, and exit 2; there is
 no degraded override. Move verification to a host that enforces those protections.
 A check failure returns `rejected` and exit 1. Exit 0 returns `accepted` with the

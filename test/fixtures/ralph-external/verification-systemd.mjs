@@ -15,7 +15,7 @@ if (args.includes('--version') || args.includes('Version')) {
 } else if (args.some(arg => arg.startsWith('--unit=aiwg-verify-isolation-probe-'))) {
   const scratch = args.find(arg => arg.startsWith('ReadWritePaths=')).slice('ReadWritePaths='.length);
   writeFileSync(join(scratch, 'ok'), 'positive control');
-  console.log(`NONEWPRIVS:1\nNETNS:net:[fixture]\nHOMECOUNT:${mode === 'missing-home' ? 2 : 0}\nTMPMARK:${join(scratch, 'private-marker')}\nSCRATCHWRITE:0\nTMPWRITE:1\nVARTMPWRITE:1\nHOMEWRITE:1\nDONE:1`);
+  console.log(`ROOTRO:1\nHOMEHIDDEN:1\nTMPMARKWRITE:0\nNONEWPRIVS:1\nNETNS:net:[333]\nHOMECOUNT:${mode === 'missing-home' ? 2 : 0}\nTMPMARK:/tmp/aiwg-verify-fixture-never-created\nSCRATCHWRITE:0\nTMPWRITE:1\nVARTMPWRITE:1\nHOMEWRITE:1\nDONE:1`);
 } else {
   const start = args.indexOf('--');
   if (start < 0) throw new Error('Unexpected fixture command');
