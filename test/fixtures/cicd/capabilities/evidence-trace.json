@@ -1,0 +1,34 @@
+{
+  "inputs_verified": true,
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "inputs": {
+    "workspace": ".",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "harness": "offline-evidence",
+    "report_adapter": "evidence-v1",
+    "timeout_seconds": 60,
+    "max_output_bytes": 8192
+  },
+  "harness": "offline-evidence",
+  "report_adapter": "evidence-v1",
+  "collection_complete": true,
+  "report_verified": true,
+  "report_path": "trace.json",
+  "report_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "trace_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bounds_enforced": true,
+  "redacted": true,
+  "output_bytes": 200,
+  "exit_code": 0,
+  "verdict": "PASS",
+  "reason": "All required cases supported and passed",
+  "gate_value": 1,
+  "cases": [
+    {
+      "id": "case-1",
+      "verdict": "PASS",
+      "reason": "Supported case passed",
+      "trace_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

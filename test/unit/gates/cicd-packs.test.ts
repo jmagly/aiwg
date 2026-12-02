@@ -25,7 +25,7 @@ function outcome(pack: GatePack, gate: GateDefinition, value: number | null) {
 
 describe('cicd gate packs', () => {
   it('registers exactly the authored files and validates shape and core metric contracts', () => {
-    expect(manifest.gatePacks).toEqual(['coverage-floor', 'build-time-budget', 'progressive-rollout-health']);
+    expect(manifest.gatePacks).toEqual(['coverage-floor', 'build-time-budget', 'progressive-rollout-health', 'evidence-verdict']);
     expect(readdirSync(join(bundle, 'gate-packs')).sort())
       .toEqual(manifest.gatePacks.map((name: string) => `${name}.gatepack.yaml`).sort());
     for (const name of manifest.gatePacks) {
@@ -38,6 +38,7 @@ describe('cicd gate packs', () => {
 
   it.each([
     ['coverage-floor', 80, 79.99],
+    ['evidence-verdict', 1, 0],
     ['build-time-budget', 600, 600.01],
   ] as const)('%s holds breaches and missing observations', (name, boundary, breach) => {
     const pack = load(name);

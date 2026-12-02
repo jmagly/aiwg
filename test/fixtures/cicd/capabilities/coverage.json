@@ -1,0 +1,29 @@
+{
+  "inputs_verified": true,
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "inputs": {
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "test_report": "unit.json",
+    "test_report_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "coverage_report": "coverage.json",
+    "report_adapter": "istanbul-json",
+    "suite": "unit",
+    "slice": "unit-lines",
+    "metric": "lines"
+  },
+  "test_report_verified": true,
+  "coverage_report_verified": true,
+  "suite_outcome": "PASS",
+  "suite_exit_code": 0,
+  "tests_total": 3,
+  "tests_failed": 0,
+  "test_report": "unit.json",
+  "test_report_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "report_path": "coverage.json",
+  "report_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "report_adapter": "istanbul-json",
+  "suite": "unit",
+  "slice": "unit-lines",
+  "metric": "lines",
+  "coverage_percent": 80
+}

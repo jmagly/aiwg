@@ -76,7 +76,7 @@ describe('CI/CD capability library (#4424)', () => {
   const manifest = json('agentic/code/frameworks/cicd-complete/manifest.json');
   it('validates every registered capability with no duplicate build definitions', () => {
     expect(registry.registrationErrors).toEqual([]);
-    expect(manifest.capabilities).toHaveLength(15);
+    expect(manifest.capabilities).toHaveLength(20);
     for (const name of manifest.capabilities) {
       const file = registry.capabilities.get(name);
       expect(file, name).toBe(join(root, `agentic/code/frameworks/cicd-complete/capabilities/${name}.yaml`));

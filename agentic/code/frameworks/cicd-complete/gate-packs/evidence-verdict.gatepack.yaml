@@ -1,0 +1,30 @@
+apiVersion: gates.aiwg.io/v1alpha1
+kind: GatePack
+metadata:
+  id: aiwg:cicd-complete/evidence-verdict
+  version: 1.0.0
+  description: Accept only a verified PASS verdict with zero harness exit. FAIL and NOT-EXPRESSIBLE emit 0; missing, malformed or unverified evidence emits no observation and HOLDs. Collection success is not a test verdict.
+spec:
+  metrics:
+    measurement:
+      provider: test.scalar/v1
+      kind: scalar
+      description: ci-evidence-trace gate_value bound to the accepted revision and report; exactly 1 for PASS, otherwise 0. Never feed raw collection status.
+  gates:
+    - id: evidence-verdict-pass
+      kind: value-threshold
+      description: Require the normalized PASS indicator; unavailable evidence cannot promote.
+      metric:
+        provider: test.scalar/v1
+        name: measurement
+      threshold:
+        op: gte
+        value: 1
+      scope:
+        mode: listed
+        slices: [evidence-verdict]
+      direction: higher-is-stricter
+      onFail: HOLD
+      onInsufficient: HOLD
+  combine:
+    rule: max-severity

@@ -1,0 +1,42 @@
+{
+  "inputs_verified": true,
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "inputs": {
+    "workspace": ".",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "manifest": "package.json",
+    "manifest_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "lockfile": "package-lock.json",
+    "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "runtime_evidence": "runtime.json",
+    "package_manager": {
+      "name": "npm",
+      "version": "11.12.1"
+    },
+    "mode": "native-feature",
+    "feature": {
+      "script": "features:sqlite",
+      "package": "better-sqlite3",
+      "version": "12.8.0"
+    }
+  },
+  "exit_code": 0,
+  "runtime_verified": true,
+  "package_manager_verified": true,
+  "lock_verified": true,
+  "frozen_install": true,
+  "manifest_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "manifest_after": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "lock_after": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "dependency_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "base_install_verified": true,
+  "feature": {
+    "script": "features:sqlite",
+    "package": "better-sqlite3",
+    "version": "12.8.0",
+    "script_verified": true,
+    "backend_load_verified": true,
+    "abi_verified": true
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "inputs_verified": true,
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "inputs": {
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "probes": [
+      "runner-headroom",
+      "build-output"
+    ],
+    "timeout_seconds": 10,
+    "max_output_bytes": 4096
+  },
+  "collection_complete": true,
+  "advisory": true,
+  "redacted": true,
+  "probe_allowlist_verified": true,
+  "bounds_enforced": true,
+  "output_bytes": 200,
+  "observations": [
+    {
+      "probe": "runner-headroom",
+      "status": "observed",
+      "exit_code": 0
+    },
+    {
+      "probe": "build-output",
+      "status": "unavailable",
+      "exit_code": 1
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "job": "test",
+    "operation": "pushed commit identity/signatures",
+    "capability": "ci-verify-source",
+    "evidence_fixture": "verify-source.json"
+  },
+  {
+    "job": "test",
+    "operation": "headroom before coverage",
+    "capability": "ci-runner-diagnostics",
+    "evidence_fixture": "runner-diagnostics.json"
+  },
+  {
+    "job": "test",
+    "operation": "headroom before watcher suite",
+    "capability": "ci-runner-diagnostics",
+    "evidence_fixture": "runner-diagnostics.json"
+  },
+  {
+    "job": "test-shards",
+    "operation": "runner headroom",
+    "capability": "ci-runner-diagnostics",
+    "evidence_fixture": "runner-diagnostics.json"
+  },
+  {
+    "job": "build",
+    "operation": "build output listing",
+    "capability": "ci-runner-diagnostics",
+    "evidence_fixture": "runner-diagnostics.json"
+  },
+  {
+    "job": "test",
+    "operation": "offline evidence trace verdicts",
+    "capability": "ci-evidence-trace",
+    "evidence_fixture": "evidence-trace.json"
+  }
+]

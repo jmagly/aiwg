@@ -1,0 +1,49 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsCapability
+metadata:
+  name: ci-runner-diagnostics
+  labels:
+    category: ci
+  annotations:
+    blast-radius: "read-only allowlisted runner and output observations"
+spec:
+  description: >-
+    Collect advisory runner observations for declared probes (runner identity,
+    resources, tool availability or declared output listing). Resolve probe IDs
+    to reviewed read-only adapters; arbitrary commands, recursive home dumps and
+    environment dumps are forbidden. Enforce 1..60 seconds per probe and
+    1..65536 retained bytes total; redact secrets before retention. Record
+    observed, unavailable or error plus each original exit code. Observational
+    failures do not fail a test gate or become passing tests. Verification here
+    proves bounded collection only; missing required probes or unsafe/unbounded
+    collection fail. Use ci-verify-source for security and ci-test for tests.
+    See $AIWG_ROOT/docs/frameworks/cicd-complete/capability-evidence.md.
+  version: "1.0.0"
+  inputs:
+    - {name: revision, type: string, required: true}
+    - {name: probes, type: list, required: true}
+    - {name: timeout_seconds, type: integer, required: true}
+    - {name: max_output_bytes, type: integer, required: true}
+  outputs:
+    - {name: observations, type: list}
+    - {name: collection_complete, type: boolean}
+    - {name: evidence_path, type: path}
+  idempotent: true
+  verification:
+    command: >-
+      jq -e '.inputs_verified == true and .collection_complete == true
+      and .advisory == true and .redacted == true and .probe_allowlist_verified == true
+      and .revision == .inputs.revision
+      and (.revision | type == "string" and test("^([a-f0-9]{40}|[a-f0-9]{64})$"))
+      and (.inputs.timeout_seconds | type == "number" and . >= 1 and . <= 60 and floor == .)
+      and (.inputs.max_output_bytes | type == "number" and . >= 1 and . <= 65536 and floor == .)
+      and (.output_bytes | type == "number" and . >= 0 and floor == .)
+      and .output_bytes <= .inputs.max_output_bytes and .bounds_enforced == true
+      and (.observations | type == "array" and length > 0)
+      and ([.observations[].probe] | sort) == (.inputs.probes | sort)
+      and ([.observations[].probe] | length == (unique | length))
+      and all(.observations[]; (.probe | type == "string" and length > 0)
+      and (.status == "observed" or .status == "unavailable" or .status == "error")
+      and (.exit_code | type == "number" and floor == .))'
+      '{{ evidence_path }}'
+    expect: "true"

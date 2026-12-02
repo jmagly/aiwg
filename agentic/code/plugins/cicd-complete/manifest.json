@@ -54,6 +54,11 @@
     "ci-checkout",
     "ci-cache",
     "ci-setup-runtime",
+    "ci-install-dependencies",
+    "ci-build",
+    "ci-verify-source",
+    "ci-runner-diagnostics",
+    "ci-evidence-trace",
     "ci-lint",
     "ci-test",
     "ci-coverage",
@@ -70,7 +75,8 @@
   "gatePacks": [
     "coverage-floor",
     "build-time-budget",
-    "progressive-rollout-health"
+    "progressive-rollout-health",
+    "evidence-verdict"
   ],
   "constraints": [
     "capacity.spot-first",
