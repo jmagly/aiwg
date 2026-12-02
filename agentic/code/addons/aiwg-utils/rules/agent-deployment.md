@@ -1,7 +1,7 @@
 ---
 enforcement: high
 activation: paths
-summary: Pin model variants in agent definitions and follow provider deployment formats, tool requirements, and agent isolation conventions.
+summary: Use tier aliases with model-role/model-tier metadata in source definitions; compile provider model IDs during deployment and follow tool and isolation conventions.
 bound_to:
   skills:
     - use
@@ -98,10 +98,12 @@ aiwg -deploy-agents --provider factory \
 ---
 name: agent-name
 description: Brief agent description
-model: claude-sonnet-5|claude-opus-5|claude-haiku-4-5  # Pin variant. Bare aliases inherit parent-context attributes — under a 1M-context parent (`claude-opus-5[1m]`), subagent dispatch hits the usage-credit gate. See aiwg #1442.
+model: sonnet
+model-role: coding
+model-tier: standard
 tools: Read, Write, MultiEdit, Bash, WebFetch, Glob, Grep
-orchestration: true|false
-category: sdlc-setup|sdlc-orchestration|sdlc-management|...
+orchestration: false
+category: sdlc-setup
 ---
 
 # Agent Name
@@ -109,23 +111,25 @@ category: sdlc-setup|sdlc-orchestration|sdlc-management|...
 [Agent instructions and capabilities]
 ```
 
-### Model Variant Pinning (CRITICAL)
+### Source Model Policy and Deployment Compilation (CRITICAL)
 
-Always pin a specific model variant in agent/skill/command frontmatter. Bare aliases (`sonnet`, `opus`, `haiku`) are resolved by the parent platform session. When the parent runs on a 1M-context variant such as `opus[1m]`, the alias resolution inherits 1M-context attributes and any subagent dispatch hits the credit-gated path:
+Canonical agent definitions must use a tier alias (`haiku`, `sonnet`, or `opus`) plus provider-neutral `model-role` and `model-tier` metadata. Do not put vendor model IDs or provider-qualified IDs in governed source `model` fields. The enforced source policy is `test/unit/models/corpus-policy.test.ts`; keep examples compliant with that test.
 
-```
-API Error: Usage credits required for 1M context · run /usage-credits to turn them on, or /model to switch to standard context
-```
+Roles are `efficiency`, `coding`, or `reasoning`; tiers are `economy`, `standard`, or `premium`. Choose the cheapest capable tier. Typical combinations are:
 
-Use the pinned 500K-context variants for AIWG agents:
+| Source alias | Role | Tier | Use |
+|---|---|---|---|
+| `model: haiku` | `model-role: efficiency` | `model-tier: economy` | Bounded, routine work |
+| `model: sonnet` | `model-role: coding` | `model-tier: standard` | Implementation work |
+| `model: opus` | `model-role: reasoning` | `model-tier: premium` | Reviewed complex reasoning |
 
-| Bare alias (forbidden) | Pinned variant (required) | Notes |
-|---|---|---|
-| `model: sonnet` | `model: claude-sonnet-5` | Default balanced workhorse |
-| `model: opus` | `model: claude-opus-5` | Complex reasoning (non-1M) |
-| `model: haiku` | `model: claude-haiku-4-5` | Fast/simple tasks |
+Role and tier are separate intent: coding or reasoning work can also use economy when sufficient. Premium defaults require an approved entry in `agentic/code/providers/premium-model-allowlist.v1.json` and matching `model-rationale`; follow the escalation-discipline rule before escalation. Governed skills declare the same intent under `commandHint` using `model`, `modelRole`, and `modelTier` (and `modelRationale` for premium).
 
-`aiwg doctor` flags any agent/skill/command frontmatter using a bare alias.
+Provider model IDs belong in model configuration and generated deployment output. The Claude deployer (`tools/agents/providers/claude.mjs`) compiles bare source aliases to configured `claude` reasoning/coding/efficiency model IDs from the merged `models.json` configuration. Canonical model-worker wrappers use the provider catalog and wrapper resolver. Other providers translate intent to their supported native controls; skill model controls depend on provider capability.
+
+The 1M-context concern in #1442 applies at dispatch: an unresolved Claude alias can inherit a parent's context attributes and hit the usage-credit gate. Use the deployer to produce configured model IDs rather than changing source definitions to vendor IDs. Context opt-ins and explicit operator overrides belong in provider/model configuration; do not assume a fixed context window from a source alias.
+
+`aiwg doctor` reports aliases that still need compilation in deployed agents, not an error for canonical source aliases. Redeploy with `aiwg use <framework> --provider claude --copy` and inspect the generated model selector. Doctor also reports each provider's agent/skill model-control capability; it does not promise pinned skill models on unsupported surfaces.
 
 ### Tool Selection Guidelines
 
