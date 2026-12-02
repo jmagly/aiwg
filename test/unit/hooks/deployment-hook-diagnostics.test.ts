@@ -40,17 +40,21 @@ async function verify(provider: typeof providers[number]) {
     requestedBundles: [], reportMissingReceipt: false });
 }
 
-it.each(providers.flatMap(provider => ['node legacy.cjs', 'node .claude/hooks/aiwg-prompt-discovery.cjs']
-  .map(command => ({ provider, command }))))('scopes old Claude hook warnings for $provider ($command) (#4315)', async ({ provider, command }) => {
+const events = [
+  ['PermissionRequest', 'aiwg-permissions'], ['SessionStart', 'aiwg-session'],
+  ['SubagentStart', 'aiwg-trace'], ['SubagentStop', 'aiwg-trace'], ['UserPromptSubmit', 'aiwg-prompt-discovery'],
+];
+it.each(providers.flatMap(provider => events.flatMap(([event, id]) =>
+  ['node legacy.cjs', `node .claude/hooks/${id}.cjs`].map(command => ({ provider, event, id, command })))))(
+  'scopes old Claude $event warnings for $provider ($command) (#4315)', async ({ provider, event, id, command }) => {
   const baseline = await verify(provider);
   expect(baseline.outcome).toBe(provider === 'codex' ? 'ready' : 'ready-restart-required');
   await fs.mkdir(path.join(home, '.claude'), { recursive: true });
   await fs.writeFile(path.join(home, '.claude/settings.json'), JSON.stringify({ hooks: {
-    UserPromptSubmit: [{ hooks: [{ type: 'command', _aiwg_managed: true,
-      _aiwg_id: 'aiwg-prompt-discovery', command }] }],
+    [event]: [{ hooks: [{ type: 'command', _aiwg_managed: true, _aiwg_id: id, command }] }],
   } }));
   const result = await verify(provider);
-  const duplicate = result.findings.filter(item => item.id === 'context-diagnostic:duplicate-prompt-hook');
+  const duplicate = result.findings.filter(item => item.id === 'context-diagnostic:duplicate-aiwg-hook');
   if (provider === 'claude') {
     expect(duplicate).toHaveLength(1);
     expect(duplicate[0]).toMatchObject({ provider: 'claude', severity: 'advisory' });
@@ -66,7 +70,7 @@ it('keeps all providers ready with a current deferring Claude user hook (#4324)'
   await installAiwgHooks({ frameworkRoot, projectPath: home, scope: 'user' });
   for (const provider of providers) {
     const result = await verify(provider);
-    expect(result.findings.filter(item => item.id === 'context-diagnostic:duplicate-prompt-hook')).toEqual([]);
+    expect(result.findings.filter(item => item.id === 'context-diagnostic:duplicate-aiwg-hook')).toEqual([]);
     expect(result.outcome).toBe(provider === 'codex' ? 'ready' : 'ready-restart-required');
   }
 });

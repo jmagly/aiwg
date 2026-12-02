@@ -2,13 +2,35 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
+import { CLAUDE_HOOK_EVENTS } from './claude-hook-definitions.js';
 
-// Also identifies the already-shipped defer-aware loader in read-only diagnostics.
-export const CLAUDE_USER_PROMPT_DEFERRAL = [
-  "try{const project=p.resolve(process.env.CLAUDE_PROJECT_DIR||process.cwd());",
-  "if(project!==c.anchor){const groups=JSON.parse(fs.readFileSync(p.join(project,'.claude/settings.json'),'utf8')).hooks?.UserPromptSubmit;",
-  "if(Array.isArray(groups)&&groups.some(g=>Array.isArray(g?.hooks)&&g.hooks.some(h=>h?.type==='command'&&h._aiwg_managed===true&&h._aiwg_id==='aiwg-prompt-discovery'&&typeof h.command==='string'&&h.command.trim())))process.exit(0);}}catch{}",
-].join('');
+/** Render one per-event guard; also identifies current loaders in read-only diagnostics. */
+export function userHookDeferral(relative: string, args: string[] = []): string {
+  const claude = CLAUDE_HOOK_EVENTS.find(hook => hook.relative === relative && JSON.stringify(hook.args) === JSON.stringify(args));
+  const muse = relative === '.muse/hooks/aiwg-prompt-discovery.cjs' && args.length === 0;
+  if (!claude && !muse) return '';
+  const event = claude?.event ?? 'UserPromptSubmit';
+  const id = claude?.id ?? 'aiwg-prompt-discovery';
+  const registration = claude
+    ? `h._aiwg_managed===true&&h._aiwg_id==='${id}'`
+    : "records.some(r=>r?.event==='UserPromptSubmit'&&r.id==='aiwg-prompt-discovery'&&(r.group?.matcher||'')===(g.matcher||'')&&r.group?.hooks?.some(v=>v?.type==='command'&&v.command===h.command))";
+  return [
+    `try{const project=p.resolve(process.env.${claude ? 'CLAUDE' : 'MUSE'}_PROJECT_DIR||process.cwd());`,
+    `if(project!==c.anchor){const groups=JSON.parse(fs.readFileSync(p.join(project,'${claude ? '.claude/settings.json' : '.muse/hooks.json'}'),'utf8')).hooks?.${event};`,
+    ...(muse ? ["const records=JSON.parse(fs.readFileSync(p.join(project,'.muse/.aiwg-hooks.json'),'utf8')).hooks;"] : []),
+    `if(Array.isArray(groups)&&groups.some(g=>Array.isArray(g?.hooks)&&g.hooks.some(h=>h?.type==='command'&&${registration}&&typeof h.command==='string'&&h.command.trim())))process.exit(0);}}catch{}`,
+  ].join('');
+}
+
+// Preserve recognition of the already-shipped #4267 prompt loader byte-for-byte.
+export const CLAUDE_USER_PROMPT_DEFERRAL = userHookDeferral('.claude/hooks/aiwg-prompt-discovery.cjs');
+
+/** Only accept the exact previous loader template, allowing its reviewed digest to age. */
+export function isUnguardedUserHookCommand(command: unknown, current: string, relative: string, args: string[] = []): boolean {
+  const guard = userHookDeferral(relative, args);
+  const normalize = (value: string) => value.replace(/digest\('hex'\)!=='[a-f0-9]{64}'/, "digest('hex')!=='REVIEWED'");
+  return !!guard && typeof command === 'string' && normalize(command) === normalize(current.replace(guard, ''));
+}
 
 export function verifiedHookCommand(root: string, relative: string, bytes: Buffer, args: string[] = [], scope?: 'project' | 'user') {
   if (relative.split('/').includes('..') || !/^[.\w/-]+\.(?:cjs|js)$/.test(relative)) throw new Error('Invalid managed hook script path');
@@ -25,9 +47,9 @@ export function verifiedHookCommand(root: string, relative: string, bytes: Buffe
   const loader = [
     "const fs=require('node:fs'),p=require('node:path'),M=require('node:module');",
     `const c=JSON.parse(Buffer.from('${data}','base64').toString());`,
-    // Claude merges project and user hooks. The project registration wins;
+    // Providers merge project and user hooks. The project registration wins;
     // keep the global fallback active when this is the home settings itself.
-    ...(user && relative === '.claude/hooks/aiwg-prompt-discovery.cjs' ? [CLAUDE_USER_PROMPT_DEFERRAL] : []),
+    ...(user ? [userHookDeferral(relative, args)] : []),
     'const root=c.projectEnv?process.env[c.projectEnv]||c.anchor:c.anchor;',
     `const script=p.resolve(root,'${relative}');`,
     "if(p.relative(fs.realpathSync(script),script)!==''||!fs.lstatSync(script).isFile())throw Error('Unsafe AIWG hook path');",
