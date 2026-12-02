@@ -42,7 +42,7 @@ with `script_verified`, `backend_load_verified` and `abi_verified`. A missing or
 unloadable native backend fails. For the current `features:sqlite` policy:
 
 ```text
-npm install --no-save --save-dev --package-lock=false --min-release-age=0 better-sqlite3@12.8.0
+npm install --no-save --save-dev better-sqlite3@12.8.0
 ```
 
 No `latest`, range, lock update or script substitution is equivalent. Keep the

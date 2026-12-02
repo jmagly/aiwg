@@ -235,7 +235,7 @@ jobs:
           test "$(git rev-parse "$SESSION_PRODUCER_COMMIT^{commit}")" = "$SESSION_PRODUCER_COMMIT"
           npm run build:cli
           # Same pinned optional native dependency as the session test lane.
-          npm install --no-save --save-dev --package-lock=false --min-release-age=0 better-sqlite3@12.8.0
+          npm install --no-save --save-dev better-sqlite3@12.8.0
           node -e "const Database = require('better-sqlite3'); new Database(':memory:').close()"
 
       - name: Verify session full-v1 shard through pinned Fortemi API
