@@ -96,6 +96,7 @@
     "quickstart-mmk",
     "guides",
     "guides/external-trigger-jobs",
+    "guides/agent-orchestration",
     "guides/multi-project-workspaces",
     "models",
     "models/claude-optimization",
@@ -1000,6 +1001,13 @@
       "id": "guides",
       "title": "Guides",
       "summary": "Learn AI model optimization and prompting techniques"
+    },
+    {
+      "id": "guides/agent-orchestration",
+      "title": "Agent Orchestration",
+      "summary": "Prompt for bounded delegation, choose worker tiers, and verify condensed returns.",
+      "file": "guides/agent-orchestration.md",
+      "parent": "guides"
     },
     {
       "id": "guides/multi-project-workspaces",
@@ -3225,7 +3233,7 @@
     },
     {
       "id": "orchestration/guide",
-      "title": "Agent Orchestration Guide",
+      "title": "Direct Worker Handoff",
       "summary": "Hand work to helper CLIs, choose a wrapper, write a bounded brief, and accept the result",
       "file": "orchestration/guide.md",
       "parent": "getting-started"

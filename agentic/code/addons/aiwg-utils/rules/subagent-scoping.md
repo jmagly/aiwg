@@ -88,20 +88,19 @@ triggers:
   - "should I delegate this"
   - "how do I split this work"
   - "parallel agents"
+  - "delegate to subagent"
+  - "pick worker model"
+  - "reduce orchestrator context"
 ---
 
 # Subagent Scoping Rules
 
-**Enforcement Level**: HIGH
-**Scope**: All tool-using agents across all platforms
-**Addon**: aiwg-utils (core, universal)
-**Issue**: #314
+**Enforcement Level**: HIGH · **Scope**: All tool-using agents across all platforms
+**Addon**: aiwg-utils (core, universal) · **Issue**: #314
 
 ## Overview
 
-Prevent context overload when delegating to subagents by enforcing focused, single-purpose invocations with minimal context and explicit output boundaries. Overloading causes context overflow/truncation, degraded output, premature termination, and expensive re-runs.
-
-**Core distinction**: These rules primarily limit what goes INTO each subagent, while provider, project, context, framework, and natural-decomposition caps limit concurrent count. Focused delegation is useful only when its coordination cost and shared-state risk are lower than keeping the work local.
+Prevent context overload when delegating to subagents by enforcing focused, single-purpose invocations with minimal context and explicit output boundaries. Overloading causes context overflow/truncation, degraded output, premature termination, and expensive re-runs. **Core distinction**: These rules primarily limit what goes INTO each subagent, while provider, project, context, framework, and natural-decomposition caps limit concurrent count. Focused delegation is useful only when its coordination cost and shared-state risk are lower than keeping the work local.
 
 ## Mandatory Rules
 

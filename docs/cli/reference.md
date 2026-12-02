@@ -4497,10 +4497,11 @@ aiwg show skill research-query --body
 aiwg show agent aiwg-model-coding-worker --json | jq '.providerModels'
 ```
 
-AIWG deploys three provider-native subagent wrappers:
-`aiwg-model-reasoning-worker`, `aiwg-model-coding-worker`, and
-`aiwg-model-efficiency-worker`. Their provider output pins the current catalog
-model for that role. Give a wrapper any bounded assignment; it discovers and
+AIWG deploys model-worker wrappers: `aiwg-model-reasoning-worker`,
+`aiwg-model-coding-worker`, `aiwg-model-efficiency-worker`, plus read-only
+`aiwg-model-explorer` and `aiwg-model-verifier`. Their provider output pins
+catalog models where native controls support it; see
+[wrapper tier enforcement](../configuration/wrapper-tier-enforcement.md). Give a wrapper any bounded assignment; it discovers and
 loads the required AIWG agent, skill, rule, or workflow before executing it.
 Use the `providerModels` mapping rather than hard-coding model identifiers.
 
@@ -6096,6 +6097,73 @@ Resolution order: `$AIWG_CONFIG` env var → `--config-dir` flag → `~/.aiwg/` 
 instead of spawning `$EDITOR`/`$VISUAL` and hanging — it names `aiwg config set <key>
 <value>` and `aiwg config edit --print-path` as the headless alternatives. `aiwg config
 edit --print-path` always works headless, with or without a terminal.
+
+---
+
+### Worker selection policy
+
+Start with [Agent orchestration](../guides/agent-orchestration.md) for prompts,
+keep-local exits, and the tier ladder. AIWG has no top-level `delegation` block.
+Policy is owned by `models.json` at `defaults.workerSelection`; direct worker
+CLIs/groups are owned by project `parallelism` configuration.
+
+```bash
+aiwg config --help
+aiwg models --help
+aiwg config get --project defaults.workerSelection --origins
+```
+
+`config get --project` reads the merged builtin → user → project model policy;
+`--origins` adds source pointers and input digests. `config set/reset --project`
+rejects model-owned `defaults` keys. The supported reviewed pair workflow takes
+JSON proposal inputs and applies a separately authorized proposal:
+
+```bash
+aiwg config set --project --parallelism parallelism.json --worker-selection worker-selection.json --propose proposal.json
+aiwg config set --project --apply proposal.json --authorize <digest>
+```
+
+`--target <directory>` selects the project. Apply also accepts
+`--standing-authorization <file>`; recovery uses `--recover --authorize <digest>`.
+These are configuration writes, not inspection commands. They preserve the
+existing reviewed proposal/apply mechanism.
+
+| `defaults.workerSelection` key | Values / behavior |
+|---|---|
+| `mode` | `default`, `advisory` (omitted prompt default), `off`; off preserves explicit delegation requests. |
+| `returnBudgetTokens` | Positive integer; condensed prompt-rubric budget. Wrapper briefs separately use `delegation.return_budget_tokens`. |
+| `strategy` | `cost-effective` ranks eligible observed cost classes ascending, `balanced` retains configured order, `quality` ranks descending; ties retain order. |
+| `maxAutoTier` | `economy`, `standard`, `premium`, `flagship` (`max-quality` compatibility alias); user restrictions can only be narrowed by project config. A ceiling grants neither premium authorization nor flagship election. |
+| `roleGuidance` / `taskClasses` | Role tier/effort/group constraints and task-to-role mapping; constrained project aliases keep base-role authority. |
+
+Omitted strategy/ceiling preserve legacy qualified-worker ordering without an
+extra ceiling. Generated guidance and native delegation have distinct fallback
+values; see [the guide](../guides/agent-orchestration.md#choose-the-cheapest-capable-worker).
+The [model input schema](../../schemas/models/model-config-compatibility.v1.schema.json)
+and [policy merge](../../src/models/worker-selection-policy.ts) own validation.
+
+Direct `models resolve` accepts these options (complete setup in
+[worker dispatch](../getting-started/worker-dispatch.md)):
+
+| Option | Meaning |
+|---|---|
+| `--role <role>` | `efficiency`, `coding`, `reasoning`, or a configured project alias. |
+| `--task <class>` | Configured task class; built-ins are inventory, implementation, architecture, review. |
+| `--group <group>` | Configured group allowed by the role's guidance. |
+| `--brief`, `--workdir`, `--final-output` | Absolute paths to brief, worker tree, and final result. |
+| `--transport shell\|mcp` | Must match the group's execution transport; default shell. |
+| `--format json\|shell`, `--json` | JSON plan (default) or rendered POSIX command; `--json` selects JSON. |
+| `--max-attempts`, `--timeout-ms`, `--max-output-tokens`, `--max-usd` | Tighten resolved attempt, wall-clock, task-token, and cost limits; larger values fail. |
+| `--authorize-premium` | Premium authorization for this resolution only; agents require explicit human confirmation. |
+
+These flags plan a direct invocation, not a launch. Resolution can bootstrap
+missing worker context in the worktree before returning a launchable plan; it
+is not a universally read-only operation. The direct CLI does not expose a
+flagship-election flag. Artifact-policy resolution is a separate selector path
+(`--agent`/`--skill`, `--provider`, `--tier`); do not confuse an artifact audit
+with a qualified direct-worker invocation. See the owning
+[help](../../src/cli/handlers/models-help.ts) and
+[resolver handler](../../src/cli/handlers/models-worker-resolve.ts).
 
 ---
 

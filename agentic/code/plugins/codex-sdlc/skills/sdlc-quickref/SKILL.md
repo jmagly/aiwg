@@ -102,6 +102,17 @@ aiwg discover "traceability check"             # → check-traceability
 aiwg discover "handoff checklist"              # → flow-handoff-checklist
 ```
 
+### Agent orchestration
+
+```bash
+aiwg discover "delegate to subagent"            # → subagent-scoping
+aiwg discover "pick worker model"               # → subagent-scoping
+aiwg discover "reduce orchestrator context"     # → subagent-scoping
+```
+
+Guide: `$AIWG_ROOT/docs/guides/agent-orchestration.md` (prompts, modes, tiers,
+bounded briefs, condensed returns, provider limits).
+
 ### Team & process
 
 ```bash
@@ -110,6 +121,15 @@ aiwg discover "knowledge transfer"             # → flow-knowledge-transfer
 aiwg discover "retrospective"                  # → flow-retrospective-cycle (score 1.00)
 aiwg discover "cross-team synchronization"     # → flow-cross-team-sync (score 1.00)
 ```
+
+### Feature flags
+
+```bash
+aiwg discover "plan feature flags"             # → feature-flag-plan
+aiwg discover "should this be behind a flag"   # → feature-flag-plan
+```
+
+Guide: `$AIWG_ROOT/docs/frameworks/sdlc-complete/feature-flags.md` (prompts, provider seam, card-only debt review).
 
 ### Production & ops
 
