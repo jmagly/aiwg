@@ -10,7 +10,13 @@
   "author": "AIWG Contributors",
   "license": "MIT",
   "repository": "https://github.com/jmagly/aiwg",
-  "keywords": ["decision", "ruleset", "jev", "llm-subagent", "flow"],
+  "keywords": [
+    "decision",
+    "ruleset",
+    "jev",
+    "llm-subagent",
+    "flow"
+  ],
   "entry": {
     "skills": "skills/",
     "rules": "rules/",
@@ -20,11 +26,28 @@
   },
   "agents": [],
   "commands": [],
-  "skills": ["decision-evaluate", "decision-playground", "decision-offload"],
-  "rules": ["decision-offload"],
-  "gatePacks": ["integrity-ceiling", "absolute-screening"],
+  "skills": [
+    "decision-evaluate",
+    "decision-playground",
+    "decision-offload"
+  ],
+  "rules": [
+    "decision-offload"
+  ],
+  "gatePacks": [
+    "integrity-ceiling",
+    "absolute-screening",
+    "release-qualification",
+    "release-record",
+    "tv12-live",
+    "egress-live",
+    "dag-live"
+  ],
   "dependencies": {
-    "required": ["aiwg-utils", "composition-engine"],
+    "required": [
+      "aiwg-utils",
+      "composition-engine"
+    ],
     "optional": []
   }
 }

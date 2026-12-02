@@ -356,6 +356,8 @@ describe('#2680 synthetic end-to-end collection through the real evaluator and D
       expect(summary).toMatchObject({ source: 'synthetic', stopped: null, planned: 28, dispatched: 28, recordedRows: 28, qualification: 'HOLD',
         credential: { scopedReadsOnly: true, decoyOutcome: 'denied', enumerationOperations: 0 }, privacy: { clean: true, affected: [] } });
       expect(summary.reserved).toEqual({ requests: 28, tokens: 112_000, usd: 0.0112 });
+      expect(JSON.parse(await readFile(join(output, 'offline-egress', 'gate-binding.json'), 'utf8')).kind).toBe('GateBinding');
+      expect(JSON.parse(await readFile(join(output, 'offline-egress', 'gate-report.json'), 'utf8'))).toMatchObject({ kind: 'GateReport', decision: 'HOLD' });
       expect(summary.observed).toMatchObject({ inputTokens: 28 * 300, outputTokens: 28 * 4, providerReportedUsd: null,
         attestedUsd: 28 * 300 * 0.042 / 1e6, ceilingUsd: 28 * 304 * 0.1 / 1e6 });
       expect(summary.stopEvidence).toBeNull();

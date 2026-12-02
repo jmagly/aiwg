@@ -1,3 +1,6 @@
+import { dagLiveGateBinding } from './live-bindings.js';
+import { evaluateLiveGates, boundLiveSpend } from './live-gates.js';
+import { LIVE_ISSUE_CAP_USD, LIVE_PRICE_FLOOR_PER_MILLION } from './live-gate-policy.js';
 /**
  * D12 live paired qualification (#2686): flat single-call FlowGraph baseline versus the
  * compiled dependent decision graph, on the preregistered synthetic workload.
@@ -39,7 +42,7 @@ import type { DecisionProjectionPolicy } from './projection.js';
 
 export { dagLiveDigest };
 /** Hard ceiling from the #2686 assessment; an approval cannot raise it. */
-export const DAG_LIVE_HARD_CAP_USD = 2;
+export const DAG_LIVE_HARD_CAP_USD = LIVE_ISSUE_CAP_USD;
 export const DAG_LIVE_ENV_GATE = 'AIWG_DECISION_DAG_LIVE';
 /** Worst-case provider calls per task: flat baseline is always one. */
 export const DAG_LIVE_MAX_CANDIDATE_CALLS: Record<DagLivePattern, number> = {
@@ -84,7 +87,7 @@ export interface DagLivePriceBound {
   approvalReference: string;
 }
 /** Hard-coded floor. It never replaces the attestation: a higher attested price always wins. */
-export const DAG_LIVE_RESERVE_FLOOR_USD_PER_MTOK = 0.1;
+export const DAG_LIVE_RESERVE_FLOOR_USD_PER_MTOK = LIVE_PRICE_FLOOR_PER_MILLION;
 const rate = (attested: number) => Math.max(attested, DAG_LIVE_RESERVE_FLOOR_USD_PER_MTOK);
 const perRequestMicros = (bound: DagLivePriceBound) => bound.perRequestUsd === undefined ? 0 : Math.ceil(bound.perRequestUsd * 1_000_000);
 /** Worst-case reservation for one call: every token at the dearest rate, never below the per-request price. */
@@ -189,9 +192,14 @@ export class DagLiveBudget {
   /** Set when a settled call reports more than its approved per-call bound. */
   private breached = false;
   constructor(private readonly approval: Pick<DagLiveApproval, 'budget' | 'priceBound'>, private readonly bound: number,
-    private readonly stopFraction: number, readonly started: number, private readonly now: () => number = Date.now) {
+    private readonly stopFraction: number, readonly started: number, private readonly now: () => number = Date.now,
+    binding?: import('../gates/types.js').GateBinding) {
     if (!Number.isSafeInteger(bound) || bound < 1 || !(stopFraction > 0 && stopFraction <= 1)) throw new Error('invalid D12 budget');
-    this.boundMicros = dagLiveReservationMicros(approval.priceBound, bound);
+    const spend = boundLiveSpend(binding, { stopFraction, perRequestTokens: bound,
+      reservationMicros: dagLiveReservationMicros(approval.priceBound, bound) });
+    this.boundMicros = spend.reservationMicros!;
+    this.stopFraction = spend.stopFraction!;
+    this.bound = spend.perRequestTokens!;
   }
   usd(totals: Totals = this.total): number { return totals.usdMicros / 1_000_000; }
   pattern(pattern: DagLivePattern): Totals { const { calls, tokens, usdMicros } = this.patterns.get(pattern) ?? { calls: 0, tokens: 0, usdMicros: 0 }; return { calls, tokens, usdMicros }; }
@@ -815,12 +823,14 @@ export async function runDagLiveQualification(options: {
   await mkdir(directory, { recursive: false, mode: 0o700 });
   // Frozen inputs are persisted before any credential or provider operation.
   await write(join(directory, 'preregistration.json'), preregistration);
+  const gateBinding = dagLiveGateBinding(workload, preregistration, approval);
+  await write(join(directory, 'gate-binding.json'), gateBinding);
   await write(join(directory, 'workload.json'), workload);
   await write(join(directory, 'approval.json'), approval);
   const callsPath = join(directory, 'calls.jsonl'), pairsPath = join(directory, 'pairs.jsonl');
   await writeFile(callsPath, '', { flag: 'wx', mode: 0o600 }); await writeFile(pairsPath, '', { flag: 'wx', mode: 0o600 });
   const started = now();
-  const budget = new DagLiveBudget({ budget: effectiveBudget, priceBound: approval.priceBound }, analysis.perCallTokenBound, analysis.stopRules.budgetStopFraction, started, now);
+  const budget = new DagLiveBudget({ budget: effectiveBudget, priceBound: approval.priceBound }, analysis.perCallTokenBound, analysis.stopRules.budgetStopFraction, started, now, gateBinding);
   const control = new RunControl();
   const calls: DagLiveCall[] = [];
   const adapter = new MeteredJevAdapter(new JevDecisionAdapter({ region: approval.region, ...(synthetic ? { fetch: options.transport } : {}) }),
@@ -904,6 +914,18 @@ export async function runDagLiveQualification(options: {
     priceBound: approval.priceBound,
     analyses, recommendation, promotionDecision: 'pending-reviewer', reviewer: approval.reviewer, automaticPromotion: false };
   await write(join(directory, 'summary.json'), summary);
+  await write(join(directory, 'gate-report.json'), evaluateLiveGates('dag', gateBinding, {
+    'collection-safe': Number(stopped === null), 'patterns-complete': Number(analyses.every(item => item.complete)),
+    'failure-fraction': Math.max(...analyses.map(item => item.measurementFailures / preregistration.tasksPerPattern)),
+    'quality-lower': analyses.every(item => item.quality.difference !== null)
+      ? Math.min(...analyses.map(item => item.quality.difference!.lowerBps)) : null,
+    'call-ratio': analyses.every(item => item.economics.callRatio !== null)
+      ? Math.max(...analyses.map(item => item.economics.callRatio!)) : null,
+    'latency-ratio': analyses.every(item => item.economics.p95LatencyRatio !== null)
+      ? Math.max(...analyses.map(item => item.economics.p95LatencyRatio!)) : null,
+    'extra-tokens': analyses.every(item => item.economics.extraTokensPerTaskUpper !== null)
+      ? Math.max(...analyses.map(item => item.economics.extraTokensPerTaskUpper!)) : null,
+  }, new Date(started).toISOString()));
   // G5 input: observed resources against the approved bounds, pinned by manifest digest.
   const loadManifest = { schema: 'decision-load-manifest/v1', mode: synthetic ? 'synthetic-transport' : 'staged-provider', bounds: {
     calls: approval.budget.calls, tokens: approval.budget.tokens, reservedUsdMicros: capMicros, wallClockMs: approval.budget.wallClockMs,

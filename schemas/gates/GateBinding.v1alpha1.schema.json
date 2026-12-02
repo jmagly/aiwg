@@ -55,6 +55,10 @@
           "default": "PROMOTE",
           "description": "Binding outcome ceiling. HOLD expresses diagnostic/shadow use that can never PROMOTE."
         },
+        "integrityPolicy": {
+          "enum": ["qualification-release/v1", "structural/v1"],
+          "description": "Explicit versioned legacy qualification policy; omitted uses the strict integrity allowlist. Structural evaluation refuses supplied upstream evidence."
+        },
         "registeredAt": { "type": "string", "format": "date-time" },
         "frozenAt": { "type": "string", "format": "date-time" },
         "holdoutAccessedAt": {

@@ -104,7 +104,9 @@ async function run(workload: DagLiveWorkload, fetch: typeof globalThis.fetch, ov
     const directory = join(artifacts, approval.runId);
     const read = async (name: string) => readFile(join(directory, name), 'utf8');
     const files = Object.fromEntries(await Promise.all(['summary.json', 'pairs.jsonl', 'calls.jsonl', 'run-manifest.json', 'evidence-manifest.json',
-      'g5-load-result.json', 'g6-review-request.json'].map(async name => [name, await read(name)])));
+      'g5-load-result.json', 'g6-review-request.json', 'gate-binding.json', 'gate-report.json'].map(async name => [name, await read(name)])));
+    expect(JSON.parse(files['gate-binding.json']!).kind).toBe('GateBinding');
+    expect(JSON.parse(files['gate-report.json']!)).toMatchObject({ kind: 'GateReport', decision: 'HOLD' });
     const decisions = { hold: await recordDagLiveDecision(directory, 'hold', 'roctinam', 'synthetic offline run').catch(error => error as Error) };
     return { result, files, resolveCredential, directory, decisions, issued };
   });

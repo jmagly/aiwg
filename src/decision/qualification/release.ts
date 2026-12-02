@@ -1,4 +1,5 @@
-import { ceilingDecision } from '../../gates/lattice.js';
+import { evaluateQualificationPack } from './gate-pack.js';
+import { releaseRecordGateDefinitions } from './gate-policy.js';
 import { canonicalSha256, matchEvidenceDigest, type EvidenceDigestMode } from '../../gates/stats/index.js';
 import type { LabelStabilityReport } from './drift.js';
 import type { BinarySliceMetrics } from './quality.js';
@@ -9,7 +10,7 @@ export {
   VERIFIED_QUALIFICATION_INTEGRITY_SOURCES, qualificationIntegrityAllowlistProblems,
   type QualificationIntegrityMetadata,
 } from '../../gates/upstream-ceiling.js';
-import { evaluateUpstreamCeiling, type QualificationIntegrityMetadata } from '../../gates/upstream-ceiling.js';
+import { type QualificationIntegrityMetadata } from '../../gates/upstream-ceiling.js';
 
 /** AC8 metrics serialized into the release record from the preregistered held-out evaluation. */
 export interface QualificationReleaseMetrics {
@@ -61,7 +62,8 @@ export interface QualificationReleaseInputs {
 
 export type QualificationReleaseVersion =
   | 'decision-qualification-release/v1'
-  | 'decision-qualification-release/v2';
+  | 'decision-qualification-release/v2'
+  | 'decision-qualification-release/v3';
 
 export interface QualificationReleaseRecord {
   schemaVersion: QualificationReleaseVersion;
@@ -81,6 +83,8 @@ export interface QualificationReleaseRecord {
   metrics: QualificationReleaseMetrics | null;
   integritySnapshot: QualificationIntegritySnapshot | null;
   cacheLayers: Record<QualificationCacheLayer, { runId: string; digest: string; caseIds: string[] }> | null;
+  gateBinding?: import('../../gates/types.js').GateBinding;
+  gateReport?: import('../../gates/types.js').GateReport;
   decision: 'PROMOTE' | 'HOLD' | 'ROLLBACK';
   digest: `sha256:${string}`;
 }
@@ -143,7 +147,6 @@ export function buildQualificationReleaseRecord(
   const suites = manifest.evidence.map(item => ({
     caseId: item.caseId, outcome: item.outcome, evidenceHash: item.digest, verified: verified.get(item.caseId) === true,
   })).sort((a, b) => a.caseId.localeCompare(b.caseId));
-  const integrityGate = evaluateUpstreamCeiling(input.integrity, { policy: 'qualification-release' });
   const withinBudgets = Object.entries(input.budgets).length > 0
     && Object.keys(input.actuals).length === Object.keys(input.budgets).length
     && Object.entries(input.budgets).every(([name, limit]) => input.actuals[name] !== undefined && input.actuals[name] <= limit);
@@ -157,13 +160,20 @@ export function buildQualificationReleaseRecord(
   const snapshotVerified = snapshot !== undefined && /^sha256:[0-9a-f]{64}$/.test(snapshot.digest)
     && Number.isSafeInteger(snapshot.artifactCount) && snapshot.artifactCount > 0;
   const metricsRecorded = input.metrics !== undefined && input.metrics.overall.sampleN > 0;
-  const complete = withinBudgets && benchmarkVerified && snapshotVerified && metricsRecorded && !manifest.dirty && input.reviewer !== null && input.reviewer.trim().length > 0
-    && suites.length === manifest.cases.length && suites.every(item => item.outcome === 'pass' && item.verified)
-    && report.gates.length === 7 && report.gates.every(gate => gate.status === 'pass')
-    && report.decision === 'PROMOTE';
-  const decision = ceilingDecision(integrityGate.ceiling, report.decision, complete ? 'PROMOTE' : 'HOLD');
+  const checks = {
+    'within-budgets': withinBudgets, 'benchmark-verified': benchmarkVerified,
+    'snapshot-verified': snapshotVerified, 'metrics-recorded': metricsRecorded,
+    'workspace-clean': !manifest.dirty, 'reviewer-recorded': input.reviewer !== null && input.reviewer.trim().length > 0,
+    'suites-verified': suites.length === manifest.cases.length && suites.every(item => item.outcome === 'pass' && item.verified),
+    'gates-passed': report.gates.length === 7 && report.gates.every(gate => gate.status === 'pass'),
+    'qualification-promoted': report.decision === 'PROMOTE',
+  };
+  const { binding, gateReport } = evaluateQualificationPack({ id: 'aiwg:decision-engine/release-record',
+    gates: releaseRecordGateDefinitions(), attestations: Object.entries(checks).map(([id, passed]) => ({ id, passed })),
+    now: manifest.generatedAt, integrity: input.integrity, ceiling: report.decision });
+  const decision = gateReport.decision;
   const fields = {
-    schemaVersion: 'decision-qualification-release/v2' as const,
+    schemaVersion: 'decision-qualification-release/v3' as const,
     runId: manifest.runId, sourceCommit: manifest.sourceCommit, dirty: manifest.dirty,
     environment: input.environment, commands: [...input.commands],
     pins: Object.fromEntries(Object.entries(pinned).sort(([a], [b]) => a.localeCompare(b))),
@@ -175,7 +185,7 @@ export function buildQualificationReleaseRecord(
     cacheLayers: input.cacheLayers ? Object.fromEntries(QUALIFICATION_CACHE_LAYERS.map(layer => [layer, {
       runId: input.cacheLayers![layer].manifest.runId, digest: input.cacheLayers![layer].digest,
       caseIds: input.cacheLayers![layer].manifest.evidence.map(item => item.caseId).sort() }])) as QualificationReleaseRecord['cacheLayers'] : null,
-    decision,
+    decision, gateBinding: binding, gateReport,
   };
   return { ...fields, digest: canonicalSha256(fields) };
 }
@@ -192,7 +202,8 @@ export function verifyQualificationReleaseDigest(
 ): EvidenceDigestMode | null {
   if (!record || typeof record !== 'object') return null;
   if (record.schemaVersion !== 'decision-qualification-release/v1'
-    && record.schemaVersion !== 'decision-qualification-release/v2') return null;
+    && record.schemaVersion !== 'decision-qualification-release/v2'
+    && record.schemaVersion !== 'decision-qualification-release/v3') return null;
   const { digest, ...fields } = record;
   const modes = record.schemaVersion === 'decision-qualification-release/v1'
     ? options?.digestModes

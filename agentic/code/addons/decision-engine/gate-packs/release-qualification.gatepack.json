@@ -1,0 +1,271 @@
+{
+  "apiVersion": "gates.aiwg.io/v1alpha1",
+  "kind": "GatePack",
+  "metadata": {
+    "id": "aiwg:decision-engine/release-qualification",
+    "version": "1.0.0",
+    "description": "Retained qualification release policy."
+  },
+  "spec": {
+    "metrics": {
+      "attestations": {
+        "provider": "test.evidence/v1",
+        "kind": "evidence"
+      },
+      "measurement": {
+        "provider": "test.scalar/v1",
+        "kind": "scalar"
+      }
+    },
+    "gates": [
+      {
+        "id": "g0",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": ["G0:case:C01", "G0:case:C02", "G0:case:C03", "G0:case:C04", "G0:case:C05", "G0:case:C06", "G0:case:C07", "G0:case:C08", "G0:case:C09", "G0:case:C10", "G0:case:C11", "G0:case:C12", "G0:case:C13", "G0:case:C14", "G0:case:C15", "G0:case:C16", "G0:case:C17", "G0:case:C18", "G0:case:C19", "G0:case:C20", "G0:case:C21", "G0:case:C22", "G0:case:C23", "G0:case:C24", "G0:case:C25", "G0:case:C26", "G0:case:C27", "G0:case:C28", "G0:case:C29", "G0:case:C30", "G0:case:C31", "G0:case:C32", "G0:case:C33", "G0:case:C34", "G0:case:C35", "G0:case:C36", "G0:case:C37", "G0:case:C38", "G0:case:C39", "G0:case:C40", "G0:case:C41", "G0:case:C42", "G0:case:TV01", "G0:case:TV02", "G0:case:TV03", "G0:case:TV04", "G0:case:TV05", "G0:case:TV06", "G0:case:TV07", "G0:case:TV08", "G0:case:TV09", "G0:case:TV10", "G0:case:TV11", "G0:case:TV12", "G0:case:TV13", "G0:case:TV14", "G0:case:TV15", "G0:case:TV16", "G0:case:TV17", "G0:case:TV18", "G0:case:TV19", "G0:case:TV20", "G0:case:TV21", "G0:case:TV22", "G0:case:TV23", "G0:case:TV24", "G0:case:TV25", "G0:evidence:case-inventory-complete", "G0:evidence:contract-suite-complete", "G0:inventory-valid", "G0:evidence-unique"]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "g0-blocking-findings",
+        "kind": "predicate",
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true,
+        "predicate": {
+          "op": "eq",
+          "left": {
+            "source": "input",
+            "pointer": "/metrics/providers/test.scalar~1v1/metrics/measurement/bySlice/G0/value"
+          },
+          "right": 0
+        }
+      },
+      {
+        "id": "g1",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": ["G1:evidence:runtime-suite-complete"]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "g1-blocking-findings",
+        "kind": "predicate",
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true,
+        "predicate": {
+          "op": "eq",
+          "left": {
+            "source": "input",
+            "pointer": "/metrics/providers/test.scalar~1v1/metrics/measurement/bySlice/G1/value"
+          },
+          "right": 0
+        }
+      },
+      {
+        "id": "g2",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": ["G2:evidence:privacy-scan-clean", "G2:evidence:security-suite-complete"]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "g2-blocking-findings",
+        "kind": "predicate",
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true,
+        "predicate": {
+          "op": "eq",
+          "left": {
+            "source": "input",
+            "pointer": "/metrics/providers/test.scalar~1v1/metrics/measurement/bySlice/G2/value"
+          },
+          "right": 0
+        }
+      },
+      {
+        "id": "g3",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": ["G3:evidence:immutable-splits", "G3:evidence:calibration-qualified"]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "g3-blocking-findings",
+        "kind": "predicate",
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true,
+        "predicate": {
+          "op": "eq",
+          "left": {
+            "source": "input",
+            "pointer": "/metrics/providers/test.scalar~1v1/metrics/measurement/bySlice/G3/value"
+          },
+          "right": 0
+        }
+      },
+      {
+        "id": "g4",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": ["G4:evidence:fault-suite-complete", "G4:evidence:drift-suite-complete"]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "g4-blocking-findings",
+        "kind": "predicate",
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true,
+        "predicate": {
+          "op": "eq",
+          "left": {
+            "source": "input",
+            "pointer": "/metrics/providers/test.scalar~1v1/metrics/measurement/bySlice/G4/value"
+          },
+          "right": 0
+        }
+      },
+      {
+        "id": "g5",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": ["G5:evidence:load-manifest-qualified"]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "g5-blocking-findings",
+        "kind": "predicate",
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true,
+        "predicate": {
+          "op": "eq",
+          "left": {
+            "source": "input",
+            "pointer": "/metrics/providers/test.scalar~1v1/metrics/measurement/bySlice/G5/value"
+          },
+          "right": 0
+        }
+      },
+      {
+        "id": "g6",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": ["G6:evidence:evidence-hashes-verified", "G6:evidence:review-decision-recorded"]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "g6-blocking-findings",
+        "kind": "predicate",
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true,
+        "predicate": {
+          "op": "eq",
+          "left": {
+            "source": "input",
+            "pointer": "/metrics/providers/test.scalar~1v1/metrics/measurement/bySlice/G6/value"
+          },
+          "right": 0
+        }
+      }
+    ],
+    "combine": {
+      "rule": "max-severity"
+    }
+  }
+}

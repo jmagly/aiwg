@@ -1,4 +1,3 @@
-import { ceilingDecision } from '../../gates/lattice.js';
 import type {
   QualificationGateDefinition,
   QualificationGateResult,
@@ -8,30 +7,15 @@ import type {
 import { expectedQualificationCaseIds, validateCaseInventory } from './manifest.js';
 import { deriveGateEvidence, DERIVED_GATE_EVIDENCE, type QualificationEvidenceProof } from './gate-evidence.js';
 
-// Negative evidence always overrides a positive suite result. A release reviewer
-// cannot waive these conditions by supplying passing evidence checks.
-const BLOCKING_FINDINGS: Readonly<Record<string, readonly string[]>> = {
-  G1: ['p0-correctness-failed', 'execution-uncertain'],
-  G2: ['privacy-denied'],
-  G3: ['calibration-data-missing'],
-  G6: ['p0-correctness-failed', 'execution-uncertain', 'privacy-denied', 'calibration-data-missing'],
-};
+import { BLOCKING_FINDINGS, DECISION_RELEASE_GATES, qualificationGateDefinitions, qualificationRequiredInputs } from './gate-policy.js';
+import { evaluateQualificationPack, qualificationEvidenceGate } from './gate-pack.js';
+export { DECISION_RELEASE_GATES } from './gate-policy.js';
 
-export const DECISION_RELEASE_GATES: readonly QualificationGateDefinition[] = [
-  { id: 'G0', title: 'contract and conformance', mandatory: true, requiredCaseIds: [], requiredEvidence: ['case-inventory-complete', 'contract-suite-complete'] },
-  { id: 'G1', title: 'runtime and adapter correctness', mandatory: true, requiredCaseIds: [], requiredEvidence: ['runtime-suite-complete'] },
-  { id: 'G2', title: 'privacy and security', mandatory: true, requiredCaseIds: [], requiredEvidence: ['privacy-scan-clean', 'security-suite-complete'] },
-  { id: 'G3', title: 'calibration and held-out quality', mandatory: true, requiredCaseIds: [], requiredEvidence: ['immutable-splits', 'calibration-qualified'] },
-  { id: 'G4', title: 'operational resilience', mandatory: true, requiredCaseIds: [], requiredEvidence: ['fault-suite-complete', 'drift-suite-complete'] },
-  { id: 'G5', title: 'performance and resource bounds', mandatory: true, requiredCaseIds: [], requiredEvidence: ['load-manifest-qualified'] },
-  { id: 'G6', title: 'release evidence and review', mandatory: true, requiredCaseIds: [], requiredEvidence: ['evidence-hashes-verified', 'review-decision-recorded'] },
-] as const;
-
-function evaluateGate(
+function qualificationGateObservations(
   definition: QualificationGateDefinition,
   manifest: QualificationRunManifest,
   derived: Readonly<Record<string, boolean>>,
-): QualificationGateResult {
+): { result: QualificationGateResult; attestations: { id: string; passed: boolean }[]; required: string[]; blockers: number } {
   const evidenceByCase = new Map(manifest.evidence.map(item => [item.caseId, item]));
   const requiredCases = definition.id === 'G0'
     ? expectedQualificationCaseIds()
@@ -72,7 +56,15 @@ function evaluateGate(
   // Mandatory gates never turn absent evidence into a skip/pass. Skip is reserved
   // for future explicitly optional gates.
   const status = missing.length || failed.length ? (definition.mandatory ? 'fail' : 'skip') : 'pass';
-  return { id: definition.id, title: definition.title, status, missing: missing.sort(), failed: failed.sort() };
+  // One attestation per required input; no suite-complete flag can waive a blocking finding.
+  const required = qualificationRequiredInputs(definition).map(id => id.slice(definition.id.length + 1));
+  const attestations = required.map(id => ({ id: `${definition.id}:${id}`, passed:
+    id === 'inventory-valid' ? !missing.some(item => item.startsWith('inventory:'))
+      : id === 'evidence-unique' ? !failed.some(item => /^(duplicate|unknown)-evidence:/.test(item))
+        : !missing.includes(id) && !failed.some(item => item.startsWith(`${id}:`)) }));
+  return { result: { id: definition.id, title: definition.title, status, missing: missing.sort(), failed: failed.sort() },
+    attestations, required: attestations.map(item => item.id), blockers: failed.filter(item => item.startsWith('finding:')).length };
+
 }
 
 /**
@@ -86,13 +78,23 @@ export function evaluateQualification(
   proof: QualificationEvidenceProof = {},
 ): QualificationReport {
   const derived = deriveGateEvidence(manifest, proof);
-  const gates = definitions.map(definition => evaluateGate(definition, manifest, derived));
-  const mandatoryFailed = gates.some((gate, index) => definitions[index]?.mandatory && gate.status !== 'pass');
+  const observations = definitions.map(definition => qualificationGateObservations(definition, manifest, derived));
+  const active = observations.filter((_, index) => definitions[index]?.mandatory);
+  const checks = qualificationGateDefinitions(definitions);
+  const { binding, gateReport } = evaluateQualificationPack({ id: definitions === DECISION_RELEASE_GATES ? 'aiwg:decision-engine/release-qualification' : 'project:qualification-custom',
+    gates: checks.length ? checks : [qualificationEvidenceGate('optional-only', ['optional-only'])],
+    attestations: active.length ? active.flatMap(item => item.attestations) : [{ id: 'optional-only', passed: true }],
+    scalars: active.map(({ result, blockers }) => ({ slice: result.id, value: blockers })), now: manifest.generatedAt });
+  const gates = observations.map(({ result }, index) => ({ ...result, status: definitions[index]?.mandatory
+    ? gateReport.gateEvidence.some(item => (item.gateId === result.id.toLowerCase() || item.gateId === `${result.id.toLowerCase()}-blocking-findings`) && item.status !== 'pass')
+      ? 'fail' as const : 'pass' as const
+    : result.status }));
   return {
     schemaVersion: 'decision-qualification-report/v1',
     runId: manifest.runId,
     generatedAt: manifest.generatedAt,
-    decision: ceilingDecision('PROMOTE', mandatoryFailed ? 'HOLD' : 'PROMOTE'),
+    decision: gateReport.decision,
+    gateBinding: binding, gateReport,
     gates,
   };
 }

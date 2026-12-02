@@ -114,3 +114,15 @@ export function evaluateUpstreamCeiling(
     problems, compromised,
   };
 }
+
+/** Binding-pinned compatibility policies; no ambient setting can weaken the default allowlist. */
+export function evaluateBindingUpstream(
+  integrity: QualificationIntegrityMetadata | null,
+  policy?: 'qualification-release/v1' | 'structural/v1',
+): ReturnType<typeof evaluateUpstreamCeiling> {
+  if (policy === 'structural/v1') {
+    if (integrity !== null) throw new Error('structural gate binding refuses upstream integrity');
+    return { ceiling: 'PROMOTE', problems: [], compromised: false };
+  }
+  return evaluateUpstreamCeiling(integrity, { policy: policy === 'qualification-release/v1' ? 'qualification-release' : 'allowlist' });
+}

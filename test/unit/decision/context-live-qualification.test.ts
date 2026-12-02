@@ -287,6 +287,8 @@ describe('TV-12 live collector offline guards (not qualification evidence)', () 
       });
       const summary = await o.run();
       expect(summary.source).toBe('synthetic'); expect(summary.qualifiedForEnforcement).toBe(false); expect(summary.collectionSuccess).toBe(!fail);
+      expect(JSON.parse(await readFile(join(runs, s.approval.runId, 'gate-binding.json'), 'utf8')).kind).toBe('GateBinding');
+      expect(JSON.parse(await readFile(join(runs, s.approval.runId, 'gate-report.json'), 'utf8'))).toMatchObject({ kind: 'GateReport', decision: 'HOLD' });
       expect(summary.issueSpend).toEqual({ capUsd: 2, priorUsd: 0, runUsdCeiling: 2 });
       expect(o.dispose).toHaveBeenCalledTimes(1);
       const manifest = JSON.parse(await readFile(join(runs, s.approval.runId, 'run-manifest.json'), 'utf8'));

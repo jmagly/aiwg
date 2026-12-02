@@ -2833,6 +2833,46 @@
         "#2621",
         "docs/decision/discovery-shadow-study.md"
       ]
+    },
+    {
+      "id": "DEC-PHASEGATES-01",
+      "path": "test/fixtures/decision/phase3-golden.json",
+      "origin": "repository-authored",
+      "author": "Joseph Magly",
+      "date": "2026-12-02",
+      "permission": "MIT (repository LICENSE)",
+      "sanitization": "synthetic; no personal inputs",
+      "schemaVersion": "unversioned-json",
+      "digest": "sha256:555a47556ee8adb5034336492a2de84ab791afa23f6b835c4987543b6087e55b",
+      "expectedOutcome": "exact pre-refactor qualification/release decision and digest projections",
+      "links": [
+        "JEV-16",
+        "#2836",
+        "#2837"
+      ],
+      "assumptions": [
+        "Captured offline from f0e2101138ee7be9527de48dd45813e6a93a748b; synthetic fixtures do not assert live qualification."
+      ]
+    },
+    {
+      "id": "DEC-PHASEGATES-02",
+      "path": "test/fixtures/decision/phase3-budget-golden.json",
+      "origin": "repository-authored",
+      "author": "Joseph Magly",
+      "date": "2026-12-02",
+      "permission": "MIT (repository LICENSE)",
+      "sanitization": "synthetic; no personal inputs",
+      "schemaVersion": "unversioned-json",
+      "digest": "sha256:fbc6780ee73f9e943bef6e4c0d05fe10df5a59314ee0cc8f465ea655b814b865",
+      "expectedOutcome": "exact pre-refactor reservation, settlement and cap/clock stop traces",
+      "links": [
+        "JEV-16",
+        "#2836",
+        "#2837"
+      ],
+      "assumptions": [
+        "Captured offline from f0e2101138ee7be9527de48dd45813e6a93a748b; synthetic fixtures do not assert live qualification."
+      ]
     }
   ]
 }

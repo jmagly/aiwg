@@ -1,0 +1,207 @@
+{
+  "apiVersion": "gates.aiwg.io/v1alpha1",
+  "kind": "GatePack",
+  "metadata": {
+    "id": "aiwg:decision-engine/release-record",
+    "version": "1.0.0",
+    "description": "Retained qualification release policy."
+  },
+  "spec": {
+    "metrics": {
+      "attestations": {
+        "provider": "test.evidence/v1",
+        "kind": "evidence"
+      },
+      "measurement": {
+        "provider": "test.scalar/v1",
+        "kind": "scalar"
+      }
+    },
+    "gates": [
+      {
+        "id": "within-budgets",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": [
+            "within-budgets"
+          ]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "benchmark-verified",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": [
+            "benchmark-verified"
+          ]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "snapshot-verified",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": [
+            "snapshot-verified"
+          ]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "metrics-recorded",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": [
+            "metrics-recorded"
+          ]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "workspace-clean",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": [
+            "workspace-clean"
+          ]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "reviewer-recorded",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": [
+            "reviewer-recorded"
+          ]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "suites-verified",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": [
+            "suites-verified"
+          ]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "gates-passed",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": [
+            "gates-passed"
+          ]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "qualification-promoted",
+        "kind": "evidence",
+        "metric": {
+          "provider": "test.evidence/v1",
+          "name": "attestations"
+        },
+        "evidence": {
+          "required": [
+            "qualification-promoted"
+          ]
+        },
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      },
+      {
+        "id": "integrity-ceiling",
+        "kind": "upstream-ceiling",
+        "scope": {
+          "mode": "all"
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true
+      }
+    ],
+    "combine": {
+      "rule": "max-severity"
+    }
+  }
+}

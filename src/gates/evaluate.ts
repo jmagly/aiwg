@@ -1,7 +1,7 @@
 // Validate pinned inputs and combine per-gate outcomes into a deterministic report.
 import { seriesFor, metricKindOf, expandScope, evaluateObservation } from './observations.js';
 import { ceilingDecision, maxOutcome } from './lattice.js';
-import { evaluateUpstreamCeiling, type QualificationIntegrityMetadata } from './upstream-ceiling.js';
+import { evaluateBindingUpstream, type QualificationIntegrityMetadata } from './upstream-ceiling.js';
 import { artifactDigest } from '../decision/validate.js';
 import { GateRegistry, authoredGatePacksOf, gateProvidersOf, resolveGateBinding } from './registry.js';
 import type { ProjectFloors } from './floors.js';
@@ -142,8 +142,8 @@ function rerunProviderOrFail(
   }
 }
 
-function upstreamOutcome(upstream: UpstreamCeiling | null): { ceiling: GateOutcome; problems: string[] } {
-  return evaluateUpstreamCeiling(upstream?.metadata ?? null);
+function upstreamOutcome(upstream: UpstreamCeiling | null, policy?: GateBinding['spec']['integrityPolicy']): { ceiling: GateOutcome; problems: string[] } {
+  return evaluateBindingUpstream(upstream?.metadata ?? null, policy);
 }
 
 /**
@@ -169,6 +169,9 @@ export function evaluateGates(input: EvaluateGatesInput): GateReport {
   if (input.floors === undefined) {
     fail('project floors are required: pass resolveProjectFloors(config) or \'none-explicit-opt-out\' with a documented reason');
   }
+  if (binding.spec.integrityPolicy !== undefined && input.floors !== 'none-explicit-opt-out') {
+    fail('legacy integrity policies require explicit project floors opt-out');
+  }
   const floors = input.floors === 'none-explicit-opt-out' ? undefined : input.floors;
   // Reserve before dispatch: resolve and fully validate the binding (pins,
   // providers, parameters, slices) before any gate observes any metric. The
@@ -179,6 +182,9 @@ export function evaluateGates(input: EvaluateGatesInput): GateReport {
   // cannot empty gates, loosen parameters or forge digests.
   const resolved = resolveGateBinding(binding, authoredGatePacksOf(registry), gateProvidersOf(registry), floors);
   const { packs, parameters } = resolved;
+  if (binding.spec.integrityPolicy === 'structural/v1' && upstream !== null) {
+    fail('structural gate binding refuses upstream integrity');
+  }
   // 1:1 pins<->packs: the pin list and the resolved packs must match exactly.
   if (packs.length !== binding.spec.packs.length) fail('binding pins do not match resolved packs 1:1');
   for (const pack of packs) {
@@ -343,12 +349,12 @@ export function evaluateGates(input: EvaluateGatesInput): GateReport {
       for (const target of targets) {
         const evaluation = evaluateObservation(gate, target.observation,
           { packId: pack.authored.metadata.id, parameters, metrics: effectiveMetrics, upstream, nowMs,
-            slice: target.slice, slices: binding.spec.slices });
+            slice: target.slice, slices: binding.spec.slices, integrityPolicy: binding.spec.integrityPolicy });
         // Upstream-ceiling gates mirror the upstream verdict exactly: compromise
         // rolls back, allowlist problems hold, clean promotes. The gate's own
         // onFail never escalates (or softens) the trusted verdict.
         const outcome = gate.kind === 'upstream-ceiling' && evaluation.status === 'fail'
-          ? upstreamOutcome(upstream).ceiling
+          ? upstreamOutcome(upstream, binding.spec.integrityPolicy).ceiling
           : gateStatusOutcome(evaluation.status, gate);
         gateEvidence.push({
           gateId: gate.id, kind: gate.kind,
@@ -365,7 +371,7 @@ export function evaluateGates(input: EvaluateGatesInput): GateReport {
     }
   }
   const packOutcome = maxOutcome(...gateEvidence.map(entry => entry.outcome));
-  const { ceiling: upstreamCeiling, problems: upstreamProblems } = upstreamOutcome(upstream);
+  const { ceiling: upstreamCeiling, problems: upstreamProblems } = upstreamOutcome(upstream, binding.spec.integrityPolicy);
   const bindingCeiling = binding.spec.ceiling ?? 'PROMOTE';
   const decision = ceilingDecision(packOutcome, upstreamCeiling, bindingCeiling);
   const body = {

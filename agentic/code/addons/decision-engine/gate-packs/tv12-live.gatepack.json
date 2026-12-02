@@ -1,0 +1,152 @@
+{
+  "apiVersion": "gates.aiwg.io/v1alpha1",
+  "kind": "GatePack",
+  "metadata": {
+    "id": "aiwg:decision-engine/tv12-live",
+    "version": "1.0.0",
+    "description": "Retained tv12 live qualification; promotion requires human review."
+  },
+  "spec": {
+    "parameters": {
+      "stopFraction": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 0.8
+      },
+      "issueCapUsd": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 2
+      },
+      "retriesPerUnit": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 1
+      },
+      "minimumMeasured": {
+        "type": "value",
+        "direction": "higher-is-stricter",
+        "default": 12
+      },
+      "approvedUsd": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 0
+      },
+      "approvedTokens": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 0
+      },
+      "approvedRequests": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 0
+      },
+      "approvedWallClockMs": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 0
+      },
+      "reservationMicros": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 0
+      },
+      "priorSpendUsd": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 0
+      },
+      "perRequestTokens": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 4000
+      },
+      "maximumMarginBps": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 0
+      },
+      "extraReserveBps": {
+        "type": "value",
+        "direction": "lower-is-stricter",
+        "default": 0
+      }
+    },
+    "metrics": {
+      "measurement": {
+        "provider": "test.scalar/v1",
+        "kind": "scalar"
+      }
+    },
+    "gates": [
+      {
+        "id": "collection-safe",
+        "kind": "value-threshold",
+        "metric": {
+          "provider": "test.scalar/v1",
+          "name": "measurement"
+        },
+        "scope": {
+          "mode": "listed",
+          "slices": [
+            "collection-safe"
+          ]
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true,
+        "threshold": {
+          "op": "gte",
+          "value": 1
+        }
+      },
+      {
+        "id": "measured",
+        "kind": "value-threshold",
+        "metric": {
+          "provider": "test.scalar/v1",
+          "name": "measurement"
+        },
+        "scope": {
+          "mode": "listed",
+          "slices": [
+            "measured"
+          ]
+        },
+        "direction": "higher-is-stricter",
+        "onFail": "HOLD",
+        "floor": true,
+        "threshold": {
+          "op": "gte",
+          "param": "minimumMeasured"
+        }
+      },
+      {
+        "id": "margin",
+        "kind": "value-threshold",
+        "metric": {
+          "provider": "test.scalar/v1",
+          "name": "measurement"
+        },
+        "scope": {
+          "mode": "listed",
+          "slices": [
+            "margin"
+          ]
+        },
+        "direction": "lower-is-stricter",
+        "onFail": "HOLD",
+        "floor": true,
+        "threshold": {
+          "op": "lte",
+          "param": "maximumMarginBps"
+        }
+      }
+    ],
+    "combine": {
+      "rule": "max-severity"
+    }
+  }
+}

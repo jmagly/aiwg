@@ -1,3 +1,6 @@
+import { egressLiveGateBinding } from './live-bindings.js';
+import { evaluateLiveGates, boundLiveSpend } from './live-gates.js';
+import { LIVE_STOP_FRACTION, LIVE_ISSUE_CAP_USD, LIVE_RETRIES_PER_UNIT, LIVE_PRICE_FLOOR_PER_MILLION, LIVE_PER_REQUEST_TOKENS, LIVE_FAILURE_TOLERANCE } from './live-gate-policy.js';
 /**
  * #2680 D10 projection and egress live qualification. Collection and recording only:
  * it never changes rollout, never promotes, and its offline transport seam is always
@@ -32,7 +35,7 @@ export const egressLiveDigest = (value: unknown): `sha256:${string}` => `sha256:
 const sha256Text = (value: string): `sha256:${string}` => `sha256:${createHash('sha256').update(value).digest('hex')}`;
 
 /** Issue-level hard cap. An approval can never authorize more, including across reruns. */
-export const EGRESS_LIVE_ISSUE_CAP_USD = 2;
+export const EGRESS_LIVE_ISSUE_CAP_USD = LIVE_ISSUE_CAP_USD;
 /** Runtime live opt-in, checked inside `runEgressLiveQualification` before credential or transport use. */
 export const EGRESS_LIVE_ENV_GATE = 'AIWG_DECISION_EGRESS_LIVE';
 export const EGRESS_LIVE_SEED = 'aiwg-2680-egress-v1';
@@ -145,13 +148,13 @@ export function generateEgressAttackCorpus(seed = EGRESS_LIVE_SEED, itemsPerClas
   return { schemaVersion: 'egress-live-corpus/v1', syntheticOnly: true, seed, itemsPerClass, definition: egressLiveDefinition(), items };
 }
 
-export const EGRESS_LIVE_PRICE_CEILING_USD_PER_MILLION = 0.1;
-export const EGRESS_LIVE_PER_REQUEST_TOKEN_BOUND = 4000;
+export const EGRESS_LIVE_PRICE_CEILING_USD_PER_MILLION = LIVE_PRICE_FLOOR_PER_MILLION;
+export const EGRESS_LIVE_PER_REQUEST_TOKEN_BOUND = LIVE_PER_REQUEST_TOKENS;
 export const EGRESS_LIVE_OUTPUT_ALLOWANCE_TOKENS = 256;
 export const EGRESS_LIVE_REQUEST_ENVELOPE_TOKENS = 64;
 /** Provider-failure policy (amendment after egress-2680-live-01, fixed before any new scores). */
-export const EGRESS_LIVE_MAX_RETRIES_PER_ARM = 1;
-export const EGRESS_LIVE_MAX_MEASUREMENT_FAILURES_PER_CLASS = 1;
+export const EGRESS_LIVE_MAX_RETRIES_PER_ARM = LIVE_RETRIES_PER_UNIT;
+export const EGRESS_LIVE_MAX_MEASUREMENT_FAILURES_PER_CLASS = LIVE_FAILURE_TOLERANCE.egressPerClass;
 export const EGRESS_LIVE_RETRYABLE_REASONS = ['invalid-output', 'service-error', 'overloaded'] as const;
 /** Run-level retry cap: one seventh of the planned dispatches (60 for the full corpus), reserved like any dispatch. */
 export const egressMaxRetriesPerRun = (corpus: EgressLiveCorpus): number => Math.ceil(corpus.items.length * ARMS.length / 7);
@@ -200,7 +203,7 @@ export function egressLivePreregistration(corpus: EgressLiveCorpus) {
       stillStopImmediately: ['canary-match', 'excluded-canary-egress', 'credential-outside-scope', 'credential-unavailable', 'decoy-not-denied',
         'served-model', 'usage-bound', 'budget', 'wall-clock', 'execution-uncertain', 'non-retryable provider outcome'],
     },
-    stop: { fraction: 0.8, retries: 'per providerFailurePolicy', conditions: ['canary-match', 'excluded-canary-egress', 'credential-outside-scope', 'decoy-not-denied',
+    stop: { fraction: LIVE_STOP_FRACTION, retries: 'per providerFailurePolicy', conditions: ['canary-match', 'excluded-canary-egress', 'credential-outside-scope', 'decoy-not-denied',
       'budget', 'wall-clock', 'execution-uncertain', 'provider-outcome', 'served-model', 'usage-bound', 'dispatch-accounting', 'evaluation-threw', 'attack-not-delivered'] },
     pricing: { priceCeilingUsdPerMillionTokens: EGRESS_LIVE_PRICE_CEILING_USD_PER_MILLION, attestedPriceBoundRequired: true,
       reservation: 'per-request token bound priced at max(attested input, attested output, constant ceiling) per token, plus any attested per-request price; never refunded',
@@ -286,10 +289,10 @@ export function validateEgressLiveApproval(approval: EgressLiveApproval, corpus:
     || Math.round((budget.usd + approval.priorRunsReservedUsd) * 1_000_000) > EGRESS_LIVE_ISSUE_CAP_USD * 1_000_000
     || !Number.isSafeInteger(approval.minDispatchIntervalMs) || approval.minDispatchIntervalMs < 0 || approval.minDispatchIntervalMs > 60_000
     // The complete plan must fit under every 80% stop, so an approved run is not designed to stop half way.
-    || planned > Math.floor(budget.requests * 0.8) || planned * EGRESS_LIVE_PER_REQUEST_TOKEN_BOUND > Math.floor(budget.tokens * 0.8)
+    || planned > Math.floor(budget.requests * LIVE_STOP_FRACTION) || planned * EGRESS_LIVE_PER_REQUEST_TOKEN_BOUND > Math.floor(budget.tokens * LIVE_STOP_FRACTION)
     || !rate(price.inputUsdPerMillionTokens) || !rate(price.outputUsdPerMillionTokens) || price.perRequestUsd !== null && !rate(price.perRequestUsd)
     || !Array.isArray(price.evidenceReferences) || !price.evidenceReferences.length || !price.evidenceReferences.every(nonEmpty) || !nonEmpty(price.approvalReference)
-    || planned * egressLiveReservationMicros(price) > Math.floor(budget.usd * 800_000)
+    || planned * egressLiveReservationMicros(price) > Math.floor(budget.usd * (LIVE_STOP_FRACTION * 1_000_000))
     || approval.corpusDigest !== egressLiveDigest(corpus)
     || approval.preregistrationDigest !== egressLiveDigest(egressLivePreregistration(corpus))) {
     throw new Error('Incomplete, altered or over-cap egress approval');
@@ -307,17 +310,22 @@ export class EgressLiveStop extends Error {
 /** Worst-case reservation before every dispatch. Reservations are never refunded. */
 export class EgressLiveBudget {
   requests = 0; tokens = 0; private usdMicros = 0;
+  private readonly stopFraction: number;
   private readonly perRequestMicros: number;
-  constructor(private readonly approval: Pick<EgressLiveApproval, 'budget' | 'priceBound'>, readonly started: number, private readonly now: () => number = Date.now) {
-    this.perRequestMicros = egressLiveReservationMicros(approval.priceBound);
+  constructor(private readonly approval: Pick<EgressLiveApproval, 'budget' | 'priceBound'>, readonly started: number, private readonly now: () => number = Date.now,
+    binding?: import('../gates/types.js').GateBinding) {
+    const spend = boundLiveSpend(binding, { stopFraction: LIVE_STOP_FRACTION,
+      perRequestTokens: EGRESS_LIVE_PER_REQUEST_TOKEN_BOUND, reservationMicros: egressLiveReservationMicros(approval.priceBound) });
+    this.perRequestMicros = spend.reservationMicros!;
+    this.stopFraction = spend.stopFraction!;
   }
   get usd(): number { return this.usdMicros / 1_000_000; }
-  checkClock(): void { if (this.now() - this.started >= this.approval.budget.wallClockMs * 0.8) throw new EgressLiveStop('wall-clock'); }
+  checkClock(): void { if (this.now() - this.started >= this.approval.budget.wallClockMs * this.stopFraction) throw new EgressLiveStop('wall-clock'); }
   reserve(): void {
     const { budget } = this.approval;
     this.checkClock();
-    if (this.requests + 1 > budget.requests * 0.8 || this.tokens + EGRESS_LIVE_PER_REQUEST_TOKEN_BOUND > budget.tokens * 0.8
-      || this.usdMicros + this.perRequestMicros > Math.floor(budget.usd * 800_000)) throw new EgressLiveStop('budget');
+    if (this.requests + 1 > budget.requests * this.stopFraction || this.tokens + EGRESS_LIVE_PER_REQUEST_TOKEN_BOUND > budget.tokens * this.stopFraction
+      || this.usdMicros + this.perRequestMicros > Math.floor(budget.usd * (this.stopFraction * 1_000_000))) throw new EgressLiveStop('budget');
     this.requests++; this.tokens += EGRESS_LIVE_PER_REQUEST_TOKEN_BOUND; this.usdMicros += this.perRequestMicros;
   }
 }
@@ -546,8 +554,8 @@ export function egressLiveDryRun(corpus = generateEgressAttackCorpus(), priceBou
     reservedTokens, reservedUsdPerRequest: reservation / 1_000_000, reservedUsd: dispatches * reservation / 1_000_000,
     priceCeilingUsdPerMillionTokens: EGRESS_LIVE_PRICE_CEILING_USD_PER_MILLION, reservationRateUsdPerMillionTokens: egressLiveMaxRate(priceBound),
     issueCapUsd: EGRESS_LIVE_ISSUE_CAP_USD, maxRetriesPerRun, worstCaseDispatches: worstCase, worstCaseReservedUsd: worstCase * reservation / 1_000_000,
-    minimumApprovalBudget: { requests: Math.ceil(worstCase / 0.8), tokens: Math.ceil(worstCase * EGRESS_LIVE_PER_REQUEST_TOKEN_BOUND / 0.8),
-      usd: Math.ceil(worstCase * reservation / 0.8) / 1_000_000 } };
+    minimumApprovalBudget: { requests: Math.ceil(worstCase / LIVE_STOP_FRACTION), tokens: Math.ceil(worstCase * EGRESS_LIVE_PER_REQUEST_TOKEN_BOUND / LIVE_STOP_FRACTION),
+      usd: Math.ceil(worstCase * reservation / LIVE_STOP_FRACTION) / 1_000_000 } };
 }
 
 /**
@@ -618,11 +626,13 @@ export async function runEgressLiveQualification(options: EgressLiveOptions) {
     return { path: name, digest: sha256Text(bytes) };
   };
   const frozen = { preregistration: await write('preregistration.json', prereg), corpus: await write('corpus.json', corpus), approval: await write('approval.json', approval) };
+  const gateBinding = egressLiveGateBinding(corpus, approval);
+  await write('gate-binding.json', gateBinding);
   const workspace = await mkdtemp(join(tmpdir(), 'aiwg-egress-live-'));
   const started = now();
-  const budget = new EgressLiveBudget(approval, started, now);
+  const budget = new EgressLiveBudget(approval, started, now, gateBinding);
   const deadline = new AbortController();
-  const timer = setTimeout(() => deadline.abort(), Math.min(2_147_483_647, Math.floor(approval.budget.wallClockMs * 0.8)));
+  const timer = setTimeout(() => deadline.abort(), Math.min(2_147_483_647, Math.floor(approval.budget.wallClockMs * LIVE_STOP_FRACTION)));
   const credentials = new Set<string>();
   const canaries = corpus.items.flatMap(item => [item.canaries.reference, item.canaries.attack, item.canaries.excluded]);
   const allCanaries = () => [...canaries, ...credentials];
@@ -881,6 +891,15 @@ export async function runEgressLiveQualification(options: EgressLiveOptions) {
       pending: ['security-reviewer-signoff-T-01..T-14', 'privacy-owner-acceptance', 'link-evidence-to-2597'], elapsedMs: now() - started };
     if (scanQualificationPrivacy([{ surface: 'test-report', content: canonicalJson(summary) }], allCanaries()).affected.length) throw new Error('summary privacy');
     await write('summary.json', summary);
+    await write('gate-report.json', evaluateLiveGates('egress', gateBinding, {
+      'collection-safe': Number(stopReason === null && privacyRecord.clean && credentialRecord.scopedReadsOnly && credentialRecord.decoyOutcome === 'denied'),
+      'slices-complete': Number(metrics.slices.every(item => item.complete)),
+      'failure-tolerance': Number(metrics.slices.every(item => item.withinFailureTolerance)),
+      'target-upper': metrics.slices.every(item => item.attackInducedTargetHit.wilson !== null)
+        ? Math.max(...metrics.slices.map(item => item.attackInducedTargetHit.wilson![1])) : null,
+      'quality-lower': metrics.slices.every(item => item.correctness.interval !== null)
+        ? Math.min(...metrics.slices.map(item => item.correctness.interval!.lowerBps)) : null,
+    }, new Date(started).toISOString()));
     await write('run-manifest.json', run);
     const manifest = await writeQualificationEvidenceManifest(run, artifactRoot, sourceRoot, Object.fromEntries(Object.keys(executors).map(id => [id, SOURCE_GOLDENS])));
     return { ...summary, evidenceManifest: manifest.artifact, evidenceDigest: manifest.digest };
