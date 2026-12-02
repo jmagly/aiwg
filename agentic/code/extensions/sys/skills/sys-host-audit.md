@@ -4,6 +4,8 @@ description: Read-only host audit of server resources, hardware, OS, disk usage,
 trigger: when the operator requests a host audit, doc verification, or drift check for a specific host
 triggers:
   - "audit host"
+  - "host audit"
+  - "disk usage on"
   - "audit this host"
   - "host disk usage"
   - "what's running on this server"
@@ -31,7 +33,7 @@ Audit the current host or a specified remote host using the existing **Sys Host 
 
 ### 1. Load Documentation
 
-Use an approved, sanitized system-spec or `host-profile.yaml` when available. Parse only documented inventory fields. If no safe baseline exists, continue collection and mark the report `BASELINE` (no diff available); never search private configuration for a baseline.
+Use an approved, sanitized system-spec, `host-profile.yaml`, `config/live-host-inventory.yaml`, or CMDB export when available. Parse only documented inventory fields for the named host. Record baseline provenance and age; do not query a remote CMDB without authorization. If no safe baseline exists, continue collection and mark the report `BASELINE` (no diff available); never search private configuration for a baseline.
 
 ### 2. Collect Live State
 
@@ -70,6 +72,30 @@ cryptsetup status /dev/mapper/* 2>/dev/null
 # RAID
 cat /proc/mdstat 2>/dev/null
 ```
+
+Extend this snapshot with the following bounded probes. All commands retain the
+no-elevation rule above. Missing tools, permission errors, timeouts and partial
+results are `UNABLE_TO_VERIFY`, never a healthy or absent result. Do not install
+tools, run SMART self-tests, vacuum journals, remove snaps or enable linger.
+
+| Area | Read-only collection and limits |
+|------|--------------------------------|
+| Disk breakdown | `timeout 20 du -x -s -B1 /var/log /var/lib /var/cache /srv 2>/dev/null` gives fixed-category totals on each filesystem. Use only operator-approved paths, never enumerate private home/worktree filenames; note permission gaps and mounts excluded by `-x`. |
+| Storage health | `timeout 10 smartctl -H /dev/DEVICE` for a device identified by `lsblk`; no `-t`, `-s`, or other device-changing options. Restricted devices remain unknown. |
+| Journal capacity | `journalctl --disk-usage` only; never collect journal entries. |
+| Snap revisions | `snap list --all` projected to package name, version, revision and disabled status only; do not remove old revisions. |
+| Timers and user units | `systemctl list-timers --all --no-pager` projected to unit names and next/last times, with descriptions omitted. Repeat the service and timer metadata probes using `systemctl --user`; an unavailable user bus is unknown. |
+| Linger | `loginctl show-user USER -p Linger --value` for the authorized account only; never `enable-linger`. |
+| SSH posture | `sshd -T` (or operator-approved `-C` Match context), filtered in-process to `passwordauthentication`, `permitrootlogin`, `pubkeyauthentication`, `maxauthtries`, `allowtcpforwarding` and `x11forwarding`. Never dump raw config or key paths. If unprivileged effective-config inspection fails, request sanitized operator results. |
+| Firewall | Use the installed backend's read-only status view, e.g. `ufw status`, `firewall-cmd --state`, or `nft list ruleset`. Project only default policies and approved listener rules through the governance boundary before output; omit comments and private addresses. Permission failures remain unknown; no sudo. |
+| Sudo posture | Record safe owner-provided booleans for administrative membership, passwordless grants and sudoers review date. Never read sudoers, run sudo, or infer effective policy from group membership alone. |
+| Agent CLIs | Use `command -v` for `codex`, `claude`, `muse`, `grok`, `pi`, `hermes`, `opencode`; report executable names and presence only. Check existence of their documented config directories for the authorized account using directory tests; report basenames only. Never list directory entries, read contents, run auth/status commands, or invoke a CLI that may initialize state. |
+
+For all probes, enforce a per-command timeout and bounded output; retain only
+allowlisted fields after `ops-information-governance` sanitization, before any
+terminal or artifact emission. Reuse `host-hardening` for deeper assessment of
+sanitized SSH/firewall controls; audit never invokes its operator-only dead-man
+helpers. No probe failure authorizes a host change.
 
 ### 3. Compare
 
@@ -112,7 +138,14 @@ For each sanitized documented field, compare against the live value. With no bas
 
 ## Output
 
+- Resolve `aiwg artifacts path --json --check-write` before writing. Save the
+  sanitized report beneath returned `artifact_root` at `ops/audit/host/` with a
+  safe host identifier and UTC timestamp. If the configured store is unavailable,
+  stop; never fall back to a repository-local payload directory.
 - Audit report with pass/fail per field
 - Suggested diff to update the system-spec document
 - Severity classification (cosmetic / operational / security-relevant drift)
 - Collection gaps and redacted fields, with no sensitive values in any output
+- Inventory/CMDB reconciliation is a proposed field-level diff only; never update
+  inventory or CMDB during audit. For a persistent runner conversion, hand this
+  report to the `agent-runner-host-plan` flow; auditing does not provision it.

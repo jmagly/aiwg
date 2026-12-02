@@ -1,0 +1,25 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsPlaybook
+metadata:
+  name: agent-runner-host-plan
+  labels:
+    category: planning
+    intent: persistent agent runner host; persistent agent host; agent runner host; always-on agent
+  annotations:
+    description: Plan a persistent multi-provider agent runner host from a read-only host audit; never apply host changes.
+    instructions: $AIWG_ROOT/docs/frameworks/ops-complete/agent-runner-host-plan.md
+spec:
+  inventory: fleet-inventory
+  targets:
+    hosts: ["{audited-host}"]
+  vars:
+    host: "{audited-host}"
+    audit_report: "{sanitized-host-audit-report-path}"
+  steps:
+    - id: draft-plan
+      capability: agent-runner-plan-draft
+      inputs:
+        - name: host
+          from: vars.host
+        - name: audit_report
+          from: vars.audit_report

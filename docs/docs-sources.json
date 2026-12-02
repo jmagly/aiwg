@@ -89,6 +89,7 @@
     "source": "agentic/code/frameworks/ops-complete/docs",
     "dest": "docs/frameworks/ops-complete",
     "files": [
+      "agent-runner-host-plan.md",
       "extensions-guide.md",
       "overview.md",
       "packet-verification.md",

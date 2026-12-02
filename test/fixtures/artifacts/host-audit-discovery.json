@@ -5,11 +5,19 @@
     "profile this machine before we put agents on it",
     "check the box's resources and services",
     "inspect server hardware and listening ports",
-    "summarize this computer's memory storage and daemons"
+    "summarize this computer's memory storage and daemons",
+    "disk usage on titan"
   ],
   "topMatch": [
     "audit host",
-    "host disk usage"
+    "host disk usage",
+    "host audit"
+  ],
+  "planning": [
+    "persistent agent runner host",
+    "persistent agent host",
+    "agent runner host",
+    "always-on agent"
   ],
   "negative": [
     { "phrase": "npm supply chain audit", "expected": "npm-supply-chain-audit" },
