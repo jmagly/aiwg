@@ -20,7 +20,7 @@ OpsCapabilities/GatePacks, project feature_flags.provider, and a reviewed bindin
 plan for runners, environments, runtime, artifacts and capability implementations.
 Validate references, cycles, unique job ids, provider id syntax and required inputs.
 Never silently sanitize ids, discard retry policy or choose among environments.
-For multiple environments require an explicit per-job binding. Unsupported trigger
+For multiple environments require an explicit typed job.environment reference. Unsupported trigger
 filters or native controls are blocking findings, never silently omitted fields.
 
 Emit one job per source job with its exact id. `needs` is the union of job
@@ -29,7 +29,8 @@ A stage terminal includes its rollout/gate job. Top-level gates run after all
 jobs (including rollout) of their named stage and block all downstream stages.
 Rollout-local gates run after their named stage, before promotion; a gate whose
 `after` names its own rollout stage runs after that stage's base jobs to avoid
-a cycle. A single-job stage has no matrix or synthetic dependency. Allocate helper
+a cycle. A single-job stage has no synthetic dependency; an explicit matrix
+retains its native strategy and shared workspace per leg. Allocate helper
 ids deterministically (stage + suffix); collision is a blocking finding. Order
 jobs topologically, break ties by source order, preserve mapping key order.
 
@@ -120,3 +121,7 @@ The fixture adds the default progressive-rollout-health gate for flag safety.
 Run `nice -n 19 npx vitest run test/unit/workflow/cicd-provider-rendering.test.ts --config config/vitest.config.js`.
 YAML parsing and static checks do not prove forge acceptance or deployment.
 Record provider validator availability and controlled-trial results separately.
+
+Ordered job/matrix/environment projections follow the additive v1 contract at
+`$AIWG_ROOT/docs/frameworks/cicd-complete/ci-schema-contracts.md`. See the recipe's
+ordered workspace section and the paired ci-pipeline-ordered.yml goldens.

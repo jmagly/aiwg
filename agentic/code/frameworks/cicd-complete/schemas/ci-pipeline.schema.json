@@ -5,76 +5,28 @@
   "description": "CIPipeline v1. Owner: cicd-complete. Consumers: agents and provider extensions. Additive changes only within v1.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "apiVersion",
-    "kind",
-    "metadata",
-    "spec"
-  ],
+  "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": {
-      "const": "cicd.aiwg.io/v1"
-    },
-    "kind": {
-      "const": "CIPipeline"
-    },
-    "metadata": {
-      "$ref": "#/definitions/metadata"
-    },
+    "apiVersion": {"const": "cicd.aiwg.io/v1"},
+    "kind": {"const": "CIPipeline"},
+    "metadata": {"$ref": "#/definitions/metadata"},
     "spec": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "triggers",
-        "environments",
-        "stages",
-        "render"
-      ],
+      "required": ["triggers", "environments", "stages", "render"],
       "properties": {
-        "triggers": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/trigger"
-          },
-          "minItems": 1
-        },
-        "environments": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
-        "stages": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/stage"
-          },
-          "minItems": 1
-        },
-        "gates": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/gate"
-          }
-        },
+        "triggers": {"type": "array", "items": {"$ref": "#/definitions/trigger"}, "minItems": 1},
+        "environments": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "stages": {"type": "array", "items": {"$ref": "#/definitions/stage"}, "minItems": 1},
+        "gates": {"type": "array", "items": {"$ref": "#/definitions/gate"}},
         "render": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "targets"
-          ],
+          "required": ["targets"],
           "properties": {
             "targets": {
               "type": "array",
-              "items": {
-                "enum": [
-                  "gitea-actions",
-                  "github-actions",
-                  "gitlab-ci"
-                ]
-              },
+              "items": {"enum": ["gitea-actions", "github-actions", "gitlab-ci"]},
               "minItems": 1,
               "uniqueItems": true
             }
@@ -87,188 +39,103 @@
     "metadata": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "name"
-      ],
+      "required": ["name"],
       "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "labels": {
-          "type": "object",
-          "description": "User-defined string labels.",
-          "additionalProperties": {
-            "type": "string"
-          }
-        }
+        "name": {"type": "string", "minLength": 1},
+        "labels": {"type": "object", "description": "User-defined string labels.", "additionalProperties": {"type": "string"}}
       }
     },
     "trigger": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "type"
-      ],
+      "required": ["type"],
       "properties": {
-        "type": {
-          "enum": [
-            "push",
-            "pull_request",
-            "schedule",
-            "manual"
-          ]
-        },
-        "branches": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
-        "paths": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
-        "cron": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Cron expression for a schedule trigger."
-        }
+        "type": {"enum": ["push", "pull_request", "schedule", "manual"]},
+        "branches": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "paths": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "cron": {"type": "string", "minLength": 1, "description": "Cron expression for a schedule trigger."}
       },
       "allOf": [
         {
-          "if": {
-            "properties": {
-              "type": {
-                "const": "schedule"
-              }
-            },
-            "required": [
-              "type"
-            ]
-          },
-          "then": {
-            "required": [
-              "cron"
-            ],
-            "properties": {
-              "cron": {}
-            }
-          }
+          "if": {"properties": {"type": {"const": "schedule"}}, "required": ["type"]},
+          "then": {"required": ["cron"], "properties": {"cron": {}}}
         }
       ]
     },
     "stage": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "jobs"
-      ],
+      "required": ["id", "jobs"],
       "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "depends_on": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
-        "jobs": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/job"
-          },
-          "minItems": 1
-        },
-        "rollout": {
-          "$ref": "#/definitions/rollout"
-        }
+        "id": {"type": "string", "minLength": 1},
+        "depends_on": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "jobs": {"type": "array", "items": {"$ref": "#/definitions/job"}, "minItems": 1},
+        "rollout": {"$ref": "#/definitions/rollout"}
       }
     },
     "job": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "id",
-        "capability"
-      ],
+      "required": ["id"],
       "properties": {
-        "runner_pool": { "type": "string", "minLength": 1 },
-        "runner_labels": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
-        "timeout_minutes": { "type": "integer", "minimum": 1 },
-        "median_minutes": { "type": "number", "exclusiveMinimum": 0 },
-        "id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "capability": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Name of an OpsCapability resource."
-        },
+        "runner_pool": {"type": "string", "minLength": 1},
+        "runner_labels": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "timeout_minutes": {"type": "integer", "minimum": 1},
+        "median_minutes": {"type": "number", "exclusiveMinimum": 0},
+        "id": {"type": "string", "minLength": 1},
+        "capability": {"type": "string", "minLength": 1, "description": "Name of an OpsCapability resource."},
         "inputs": {
           "type": "object",
           "description": "Capability-defined inputs; validated by the selected capability.",
           "additionalProperties": true
         },
-        "depends_on": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
+        "depends_on": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
         "retry": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "max_attempts",
-            "backoff"
-          ],
+          "required": ["max_attempts", "backoff"],
           "properties": {
-            "max_attempts": {
-              "type": "integer",
-              "minimum": 1
-            },
+            "max_attempts": {"type": "integer", "minimum": 1},
             "backoff": {
               "type": "string",
               "minLength": 1,
               "description": "Retry delay or policy interpreted by the consumer, e.g. exponential or 30s."
             }
           }
+        },
+        "name": {"type": "string", "minLength": 1},
+        "env": {"$ref": "#/definitions/env"},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Ordered invocations in one runner workspace per matrix leg; ids retain every source step id.",
+          "items": {"$ref": "#/definitions/jobStep"}
+        },
+        "strategy": {"$ref": "#/definitions/jobStrategy"},
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "name"],
+          "properties": {
+            "kind": {"const": "CIEnvironment"},
+            "name": {"type": "string", "minLength": 1},
+            "apiVersion": {"const": "cicd.aiwg.io/v1"}
+          }
         }
-      }
+      },
+      "oneOf": [
+        {"required": ["capability"], "properties": {"capability": {}}},
+        {"required": ["steps"], "properties": {"steps": {}}}
+      ],
+      "dependencies": {"inputs": ["capability"]}
     },
     "gate": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "pack",
-        "after"
-      ],
+      "required": ["pack", "after"],
       "properties": {
-        "pack": {
-          "type": "string",
-          "minLength": 1,
-          "description": "GatePack metadata id (gates.aiwg.io/v1alpha1)."
-        },
-        "after": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Stage id after which this gate runs."
-        },
+        "pack": {"type": "string", "minLength": 1, "description": "GatePack metadata id (gates.aiwg.io/v1alpha1)."},
+        "after": {"type": "string", "minLength": 1, "description": "Stage id after which this gate runs."},
         "parameters": {
           "type": "object",
           "description": "GatePack-defined parameters; validated by the selected pack.",
@@ -279,84 +146,31 @@
     "rollout": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "strategy",
-        "steps"
-      ],
+      "required": ["strategy", "steps"],
       "properties": {
-        "strategy": {
-          "enum": [
-            "canary",
-            "blue-green",
-            "rolling",
-            "flag"
-          ]
-        },
-        "steps": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/rolloutStep"
-          },
-          "minItems": 1
-        },
-        "gates": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/gate"
-          }
-        },
+        "strategy": {"enum": ["canary", "blue-green", "rolling", "flag"]},
+        "steps": {"type": "array", "items": {"$ref": "#/definitions/rolloutStep"}, "minItems": 1},
+        "gates": {"type": "array", "items": {"$ref": "#/definitions/gate"}},
         "rollback": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "on",
-            "capability"
-          ],
+          "required": ["on", "capability"],
           "properties": {
-            "on": {
-              "type": "array",
-              "items": {
-                "enum": [
-                  "gate-failure",
-                  "manual"
-                ]
-              },
-              "minItems": 1,
-              "uniqueItems": true
-            },
-            "capability": {
-              "type": "string",
-              "minLength": 1,
-              "description": "OpsCapability name used to roll back."
-            }
+            "on": {"type": "array", "items": {"enum": ["gate-failure", "manual"]}, "minItems": 1, "uniqueItems": true},
+            "capability": {"type": "string", "minLength": 1, "description": "OpsCapability name used to roll back."}
           }
         }
       },
       "allOf": [
         {
-          "if": {
-            "properties": {
-              "strategy": {
-                "const": "flag"
-              }
-            },
-            "required": [
-              "strategy"
-            ]
-          },
+          "if": {"properties": {"strategy": {"const": "flag"}}, "required": ["strategy"]},
           "then": {
             "properties": {
               "steps": {
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "properties": {
-                    "capability": {
-                      "type": "string",
-                      "minLength": 1,
-                      "default": "progressive-rollout"
-                    }
-                  }
+                  "properties": {"capability": {"type": "string", "minLength": 1, "default": "progressive-rollout"}}
                 }
               }
             }
@@ -368,26 +182,14 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "weight": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "percentage": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 100
-        },
+        "weight": {"type": "number", "minimum": 0, "maximum": 100},
+        "percentage": {"type": "number", "minimum": 0, "maximum": 100},
         "pause": {
           "type": "string",
           "minLength": 1,
           "description": "Duration before continuing, e.g. 5m; consumer interprets units."
         },
-        "gate": {
-          "type": "string",
-          "minLength": 1,
-          "description": "GatePack id to evaluate before continuing."
-        },
+        "gate": {"type": "string", "minLength": 1, "description": "GatePack id to evaluate before continuing."},
         "capability": {
           "type": "string",
           "minLength": 1,
@@ -396,38 +198,67 @@
       },
       "oneOf": [
         {
-          "required": [
-            "weight"
-          ],
-          "not": {
-            "required": [
-              "percentage"
-            ],
-            "properties": {
-              "percentage": {}
-            }
-          },
-          "properties": {
-            "weight": {}
-          }
+          "required": ["weight"],
+          "not": {"required": ["percentage"], "properties": {"percentage": {}}},
+          "properties": {"weight": {}}
         },
         {
-          "required": [
-            "percentage"
-          ],
-          "not": {
-            "required": [
-              "weight"
-            ],
-            "properties": {
-              "weight": {}
-            }
-          },
-          "properties": {
-            "percentage": {}
-          }
+          "required": ["percentage"],
+          "not": {"required": ["weight"], "properties": {"weight": {}}},
+          "properties": {"percentage": {}}
         }
       ]
+    },
+    "env": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+      "additionalProperties": {"type": "string"}
+    },
+    "jobStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "capability"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "capability": {"type": "string", "minLength": 1, "description": "Name of an OpsCapability resource."},
+        "inputs": {
+          "type": "object",
+          "description": "Capability-defined inputs; validated by the selected capability.",
+          "additionalProperties": true
+        },
+        "name": {"type": "string", "minLength": 1},
+        "env": {"$ref": "#/definitions/env"}
+      }
+    },
+    "matrixScalar": {"anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}]},
+    "matrixRow": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+      "additionalProperties": {"$ref": "#/definitions/matrixScalar"}
+    },
+    "jobStrategy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["matrix"],
+      "properties": {
+        "fail_fast": {"type": "boolean"},
+        "matrix": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dimensions"],
+          "properties": {
+            "dimensions": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "not": {"enum": ["include", "exclude"]}},
+              "additionalProperties": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/definitions/matrixScalar"}}
+            },
+            "include": {"type": "array", "items": {"$ref": "#/definitions/matrixRow"}},
+            "exclude": {"type": "array", "items": {"$ref": "#/definitions/matrixRow"}}
+          }
+        }
+      }
     }
   }
 }

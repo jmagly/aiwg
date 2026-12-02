@@ -42,7 +42,8 @@
       "fixtures": {
         "valid": [
           "test/fixtures/cicd/valid/ci-pipeline-canary.json",
-          "test/fixtures/cicd/valid/ci-pipeline-flag.json"
+          "test/fixtures/cicd/valid/ci-pipeline-flag.json",
+          "test/fixtures/cicd/job-execution/pipeline.json"
         ],
         "invalid": [
           "test/fixtures/cicd/invalid/ci-pipeline-unknown-stage.json",
@@ -54,7 +55,7 @@
         {
           "kind": "mirror",
           "path": "agentic/code/plugins/cicd-complete/schemas/ci-pipeline.schema.json",
-          "digest": "sha256:b210fc4211af4326a2dc2a0261968e311ae684ce912db3350723dab2a15e8efc",
+          "digest": "sha256:c3c33b9e1333b12e3f8c0b8fc5ce2aa233eca9773afc5fc0ddbc489301e035db",
           "generated": true
         }
       ],

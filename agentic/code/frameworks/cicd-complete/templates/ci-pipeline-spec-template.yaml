@@ -89,3 +89,17 @@ spec:
 # Card: $AIWG_ROOT/agentic/code/frameworks/sdlc-complete/templates/deployment/feature-toggle-card.md
 # Governing rules by name: dev-pipeline-safety, dev-secret-hygiene,
 # dev-idempotent-builds, dev-ci-self-contained, ci-action-pinning.
+
+# Additive v1 alternative to a job.capability invocation (do not set both):
+# id: test-shards
+# name: Tests (${{ matrix.shard }}/4)
+# environment: {kind: CIEnvironment, name: ci-production}
+# strategy:
+#   fail_fast: false
+#   matrix: {dimensions: {shard: [1, 2, 3, 4]}}
+# steps:
+#   - id: test
+#     capability: ci-test
+#     inputs: {suite: unit, workspace: '.', command: 'npm test -- --shard=${{ matrix.shard }}/4'}
+# Keep checkout/install/build as preceding ordered capabilities in this same job.
+# Require reviewed executionBindings inventory before rendering this alternative.

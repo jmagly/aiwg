@@ -28,6 +28,19 @@ controlled trial. Schema validation alone is not execution evidence.
 6. Populate operating procedures, monitoring and incident routing. Repair failed
    tests at their cause and add regression tests; never re-run to green.
 
+## Ordered preview and drift validation
+
+Run the existing constraint preflight with the reviewed execution bindings before
+projection. Keep ordered capability invocations in one provider job/workspace per
+matrix leg, preserving native ids, names, env, commands and fail-fast. Validate
+both provider previews through the same `--workflow` drift check. Record the full
+source-step map and resolved inventory/trust/runtime in render receipts; local
+inventory validation does not establish live act_runner registration. Prove
+installed and built files are consumed in order in a disposable workspace.
+
+Contract authority: `$AIWG_ROOT/docs/frameworks/cicd-complete/ci-schema-contracts.md`.
+Step conditions, step timeouts and concurrency additions remain later work.
+
 ## Outputs (templates)
 
 - [CI pipeline spec](https://github.com/jmagly/aiwg/blob/main/agentic/code/frameworks/cicd-complete/templates/ci-pipeline-spec-template.yaml): reviewed inputs

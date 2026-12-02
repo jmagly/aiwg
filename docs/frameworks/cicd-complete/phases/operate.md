@@ -56,3 +56,10 @@ Apply the [operate checklist](https://github.com/jmagly/aiwg/blob/main/agentic/c
 - [ ] Rollback rehearsal, release handoff and next review have owners and evidence.
 
 Record the review decision at the agreed cadence; operate continues after acceptance.
+
+For ordered jobs, compare the complete source/provider step map, shared workspace
+scope, native matrix/fail-fast, names/env/commands and typed environment binding
+through ci-drift-check's existing validator. Check every runner pool's reviewed
+local inventory evidence and receipt runtime/trust; live registration remains
+unverified until separately observed. See
+`$AIWG_ROOT/docs/frameworks/cicd-complete/ci-schema-contracts.md`.

@@ -47,3 +47,10 @@ The delivery owner records a decision only when:
   reviewer, date and artifact revision recorded.
 
 Continue to [design](design.md); return here when scope or provider constraints change.
+
+Assess source jobs as workspace groups: inventory every ordered source step,
+installed/built file dependency and matrix execution leg. Record job/step names,
+env, native ids and commands before mapping capabilities. Identify each runner
+label pool and the local registration/trust/runtime evidence needed for a typed
+CIEnvironment binding. Follow
+`$AIWG_ROOT/docs/frameworks/cicd-complete/ci-schema-contracts.md`.

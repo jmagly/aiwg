@@ -93,3 +93,9 @@ root; stop if unavailable. Keep drafts and reports there. Never write literal
 secrets or raw credential-bearing logs. Resolve templates by name with discovery;
 if a template or capability is absent, record the prerequisite and pending work.
 Do not claim execution from schema validation or a proposed procedure.
+
+For ordered jobs, matrices and typed environment references, apply the shared
+preflight and receipt contract at
+`$AIWG_ROOT/docs/frameworks/cicd-complete/ci-schema-contracts.md`. Preserve the
+complete source step map and shared workspace per leg; validate inert previews
+with the existing constraint validator's workflow and execution binding inputs.

@@ -10,7 +10,7 @@ aliases:
 
 # GitHub Actions rendering recipe
 
-Read [the binding and adapter contract](../README.md) first. Version: 1.0.0.
+Read [the binding and adapter contract](../README.md) first. Recipe revision: 1.1.0 (additive CIPipeline v1).
 Apply `cicd-github-actions-safety` and the existing rules by name:
 `ci-action-pinning`, `dev-pipeline-safety`, `dev-secret-hygiene`,
 `dev-idempotent-builds`, `dev-ci-self-contained`.
@@ -34,7 +34,7 @@ on:
 permissions:
   contents: read
 jobs:
-  # Repeat for each exact source job id; no strategy.matrix.
+  # Repeat for each exact source job id; optional native matrix below.
   ci-source-job:
     runs-on: ["[reviewed runner labels]"]
     # Omit needs when empty; expand stage dependencies to terminal jobs.
@@ -239,3 +239,51 @@ validated bytes for installation approval. Missing adapters, unsupported mapping
 or blocking findings stop installation. The fixtures prove static projection
 only; they do not claim provider execution. This shape requires the recovery
 constraints (#4528) before production adoption.
+
+## Ordered shared workspace and matrix projection (v1)
+
+Use the shared contract at
+`$AIWG_ROOT/docs/frameworks/cicd-complete/ci-schema-contracts.md` and preflight
+`renderWithConstraints` with executionBindings before projection. Resolve
+job.environment against the declared CIEnvironments, or the sole legacy default.
+Verify both runner label pools against reviewed local registration inventory;
+retain trust, mode, image/runtime and evidence in the receipt, with live
+registration explicitly unverified. Unknown or ambiguous selection blocks preview.
+Emit container mode as native job.container with the reviewed digest-pinned image.
+Never inject the environment reference into capability inputs.
+
+For `job.steps`, replace the illustrative checkout/cache/invocation/upload list
+above with exactly the source's ordered invocations. Emit each source step id as
+provider step id; preserve optional step name/env. All steps use one job workspace
+per matrix leg: never split installation/build/consumption across needs edges.
+For each invocation use the reviewed capability_command and CI_BINDINGS path;
+set CI_CAPABILITY=step.capability, CI_INPUTS=step.inputs JSON,
+CI_ENVIRONMENT=resolved environment name and CI_RETRY from job.retry when present.
+Map checkout/cache/upload capabilities to their reviewed pinned implementations;
+no implicit helper steps inside an explicit ordered list. Keep all existing
+privileged job guards, approvals and secret protections; move prerequisite
+approval to a separately reviewed helper job when required by the complete map.
+
+Map optional job.name/env unchanged. Translate strategy.fail_fast to fail-fast,
+and strategy.matrix.dimensions to native matrix axes; retain include/exclude.
+Keep `${{ matrix.key }}` unchanged only in scoped names/env/inputs. Preflight
+checks every key on every leg; never pass unresolved shard references to adapters.
+For example, the following job fields extend the existing job fragment:
+
+```yaml
+name: Default tests (shard ${{ matrix.shard }}/4)
+strategy:
+  fail-fast: false
+  matrix:
+    shard: [1, 2, 3, 4]
+env:
+  TEST_SHARD: ${{ matrix.shard }}
+```
+
+Record every source/provider job and step id in the receipt along with expanded
+legs, environment and workspace scope. Validate previews using the existing CLI
+`--workflow` and `--execution-bindings`; ci-drift-check compares these same fields.
+Golden: `$AIWG_ROOT/test/fixtures/cicd/rendered/github-actions/ci-pipeline-ordered.yml`.
+It preserves nine groups/82 ordered steps and 17 legs; it is an inert subset
+projection, not runnable parity for source conditions/timeouts/concurrency.
+Step conditions, step timeouts and concurrency additions belong to later changes.

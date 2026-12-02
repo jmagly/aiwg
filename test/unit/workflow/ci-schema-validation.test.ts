@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import Ajv from 'ajv';
 import { frameworkRegistryId } from '../../../src/config/framework-aliases.js';
 
@@ -148,5 +149,9 @@ describe('CI/CD package registration and projections', () => {
     const source = fs.readFileSync(path.join(ROOT, FRAMEWORK, `schemas/${name}.schema.json`));
     const projection = fs.readFileSync(path.join(ROOT, 'agentic/code/plugins/cicd-complete', `schemas/${name}.schema.json`));
     expect(projection.equals(source)).toBe(true);
+    const catalog = load('schemas/catalog/domains/cicd-complete.json');
+    const entry = catalog.artifacts.find((artifact: any) => artifact.logicalName === `cicd-complete.${name}`);
+    const mirror = entry.projections.find((item: any) => item.path.endsWith(`/${name}.schema.json`));
+    expect(mirror.digest).toBe(`sha256:${createHash('sha256').update(projection).digest('hex')}`);
   });
 });

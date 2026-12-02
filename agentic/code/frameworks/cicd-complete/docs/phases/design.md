@@ -29,6 +29,18 @@ CIEnvironment plan with explicit promotion and rollback decisions.
 7. Start from the selected constraint profile. New constraints are proposals
    until the operator approves adoption. See the [agent guide](../agent-guide.md).
 
+## Job execution contract review
+
+Retain source job groups and a complete ordered step-id map. Identify installed,
+built and evidence files consumed in each shared workspace. Model matrices with
+typed dimensions/include/exclude and explicit fail_fast; review every effective
+leg and matrix expression scope. Bind each job to a CIEnvironment (or the sole
+legacy default), then review local registration inventory, trust and runtime for
+every runner label pool. Keep these bindings out of capability inputs.
+
+Contract authority: `$AIWG_ROOT/docs/frameworks/cicd-complete/ci-schema-contracts.md`.
+Step conditions, step timeouts and concurrency additions remain later work.
+
 ## Outputs (templates)
 
 - [CI pipeline spec](../../templates/ci-pipeline-spec-template.yaml): CIPipeline.

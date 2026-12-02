@@ -1,0 +1,30 @@
+[
+  {
+    "apiVersion": "cicd.aiwg.io/v1",
+    "kind": "CIEnvironment",
+    "metadata": {
+      "name": "aiwg-ci"
+    },
+    "spec": {
+      "runner": {
+        "labels": [
+          "aiwg-ci"
+        ]
+      }
+    }
+  },
+  {
+    "apiVersion": "cicd.aiwg.io/v1",
+    "kind": "CIEnvironment",
+    "metadata": {
+      "name": "ubuntu-latest"
+    },
+    "spec": {
+      "runner": {
+        "labels": [
+          "ubuntu-latest"
+        ]
+      }
+    }
+  }
+]
