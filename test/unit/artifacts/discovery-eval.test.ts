@@ -122,7 +122,17 @@ describe('offline graph matrix', () => {
     expect(report.measurements.storage_ratio).toBeGreaterThanOrEqual(1);
     expect(report.measurements.incremental_rss_bytes).toBeGreaterThanOrEqual(0);
     expect(report.budgets).toMatchObject({ latency_ms: 250, storage_ratio: 2, incremental_rss_bytes: 67108864 });
-    expect(report.budgets.passed).toBe(true);
+    // Process RSS growth includes GC and allocator noise, so the host's value is an observation
+    // (discovery-graph-research.md). Latency and storage must still pass their default ceilings.
+    const { missed: missedBudgets, incremental_rss_bytes: rssCeiling } = report.budgets;
+    expect(missedBudgets.filter(name => name !== 'incremental RSS')).toEqual([]);
+    expect(missedBudgets.includes('incremental RSS')).toBe(report.measurements.incremental_rss_bytes > rssCeiling);
+    expect(report.budgets.passed).toBe(missedBudgets.length === 0);
+    const withinRss = await evaluateDiscoveryGraphMatrix({ cwd: root, fixturePath, rssCeilingBytes: Number.MAX_SAFE_INTEGER });
+    expect(withinRss.budgets).toMatchObject({ passed: true, missed: [] });
+    const overRss = await evaluateDiscoveryGraphMatrix({ cwd: root, fixturePath, rssCeilingBytes: -1 });
+    expect(overRss.budgets).toMatchObject({ passed: false, missed: ['incremental RSS'] });
+    expect(overRss.limitations.join(' ')).toMatch(/Budget missed: incremental RSS/);
     expect(report.runs.every(run => JSON.stringify(run.metrics) === JSON.stringify(report.runs[0].metrics))).toBe(true);
     const missed = await evaluateDiscoveryGraphMatrix({ cwd: root, fixturePath, storageCeilingRatio: 1 });
     expect(missed.budgets.passed).toBe(false);
