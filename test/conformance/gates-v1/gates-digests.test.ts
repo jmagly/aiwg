@@ -46,7 +46,7 @@ describe('qualification digest migration', () => {
     expect(verifyBinaryBenchmarkPlanDigest(plan, labels)).toBe('canonical');
     expect(verifyBinaryBenchmarkPlanDigest(plan, labels, { digestModes: ['canonical'] })).toBe('canonical');
     expect(verifyBinaryBenchmarkPlanDigest(plan, labels, { digestModes: ['legacy'] })).toBeNull();
-    // A legacy digest on freshly built v2 fields never verifies, even allowlisted.
+    // A legacy digest on freshly built v3 fields never verifies, even allowlisted.
     expect(verifyBinaryBenchmarkPlanDigest(freshLegacyPlan() as never, labels, { digestModes: ['canonical', 'legacy'] })).toBeNull();
     // Canonical bytes differ from the legacy encoding for the same plan.
     expect(plan.digest).not.toBe(legacyPlan().digest);
@@ -83,15 +83,15 @@ describe('qualification digest migration', () => {
     expect(metrics.overall.brier).toBeCloseTo(0.04);
   });
 
-  it('writes canonical v2 release digests and rejects legacy digests by default', () => {
+  it('writes canonical v3 release digests and rejects legacy digests by default', () => {
     const { executed, input } = syntheticReleaseInput();
     const record = buildQualificationReleaseRecord(executed, input);
-    expect(record.schemaVersion).toBe('decision-qualification-release/v2');
+    expect(record.schemaVersion).toBe('decision-qualification-release/v3');
     expect(verifyQualificationReleaseDigest(record)).toBe('canonical');
     expect(verifyQualificationReleaseDigest(record, { digestModes: ['canonical'] })).toBe('canonical');
     const { digest: _dropped, ...fields } = record;
     void _dropped;
-    // A legacy digest on freshly built v2 fields never verifies, even allowlisted.
+    // A legacy digest on freshly built v3 fields never verifies, even allowlisted.
     const freshLegacy = { ...fields, digest: legacySha256(fields) };
     expect(verifyQualificationReleaseDigest(freshLegacy)).toBeNull();
     expect(verifyQualificationReleaseDigest(freshLegacy, { digestModes: ['canonical'] })).toBeNull();

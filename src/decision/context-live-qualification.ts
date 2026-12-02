@@ -1,3 +1,6 @@
+import { contextLiveGateBinding } from './live-bindings.js';
+import { evaluateLiveGates, boundLiveSpend } from './live-gates.js';
+import { LIVE_STOP_FRACTION, LIVE_ISSUE_CAP_USD, LIVE_RETRIES_PER_UNIT, LIVE_FAILURE_TOLERANCE } from './live-gate-policy.js';
 /** TV-12 collection-only composition. Never changes production rollout or promotes qualification. */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -41,7 +44,7 @@ export interface ContextLiveHost {
 /** Mirrors the DecisionBinding `credentialRef` pattern, so a reference that binding validation refuses is rejected at approval. */
 export const CREDENTIAL_REF = /^[a-z][a-z0-9.-]+$/;
 /** #2681 hard cap on all TV-12 provider spend: every collection and canary run, reserved amounts. */
-export const TV12_ISSUE_USD_CAP = 2;
+export const TV12_ISSUE_USD_CAP = LIVE_ISSUE_CAP_USD;
 /** Fixed ledger location beneath the canonical artifact root; every run directory lives here. */
 export const contextLiveRunsRoot = (artifactRoot: string): string => join(artifactRoot, 'research', 'qualification', '2681', 'runs');
 const SPEND_LOCK = '.tv12-spend.lock';
@@ -167,12 +170,12 @@ export async function generateContextLiveCorpus(profile: ContextProviderProfile)
   cases.push({ id: 'dominant', dimension: 'dominant', input: { payload: 'synthetic' }, definitions: [dominant, definition('short')] });
   return { schemaVersion: 'context-live-corpus/v1', syntheticOnly: true, profile: structuredClone(profile), cases };
 }
-export const TV12_MAX_RETRIES = 1;
-export const TV12_MIN_MEASURED_CASES = 12;
+export const TV12_MAX_RETRIES = LIVE_RETRIES_PER_UNIT;
+export const TV12_MIN_MEASURED_CASES = LIVE_FAILURE_TOLERANCE.tv12MinimumMeasured;
 const retryableReasons = ['invalid-output', 'service-error', 'overloaded'];
 export function contextLivePreregistration(corpus: ContextLiveCorpus, marginRule: ContextLiveApproval['marginRule']) {
   return { schemaVersion: 'context-live-preregistration/v2', corpusDigest: contextLiveDigest(corpus), estimator: { id: estimator.id, version: estimator.version },
-    metrics: ['absolute-error-tokens', 'undercount-bps'], marginRule, stopFraction: 0.8, automaticPromotion: false,
+    metrics: ['absolute-error-tokens', 'undercount-bps'], marginRule, stopFraction: LIVE_STOP_FRACTION, automaticPromotion: false,
     providerFailurePolicy: { maxRetriesPerRequest: TV12_MAX_RETRIES, retryableReasons: [...retryableReasons], terminalResponsesOnly: true,
       accounting: 'reserve every attempt before dispatch; never refund', exhausted: 'measurement-failure-and-continue',
       marginPopulation: 'fully measured cases only; exclude every partition of a failed case', minimumMeasuredCases: TV12_MIN_MEASURED_CASES,
@@ -222,21 +225,27 @@ export interface ContextLiveRecord {
 }
 /** Pure accounting guard. Reservations are never refunded, including uncertain failed calls. */
 export class ContextLiveBudget {
+  private readonly spend: Record<string, number>;
   requests = 0; tokens = 0; usd = 0;
   private usdMicros = 0;
-  constructor(private readonly approval: Pick<ContextLiveApproval, 'budget' | 'perRequestBound'>, readonly started: number, private readonly now: () => number = Date.now) {}
+  constructor(private readonly approval: Pick<ContextLiveApproval, 'budget' | 'perRequestBound'>, readonly started: number, private readonly now: () => number = Date.now,
+    binding?: import('../gates/types.js').GateBinding) {
+    this.spend = boundLiveSpend(binding, { stopFraction: LIVE_STOP_FRACTION,
+      perRequestTokens: approval.perRequestBound.totalTokens, reservationMicros: Math.ceil(approval.perRequestBound.usd * 1_000_000) });
+  }
   reserve(): void {
-    const { budget, perRequestBound: bound } = this.approval;
-    if (this.requests + 1 > budget.requests * 0.8 || this.tokens + bound.totalTokens > budget.tokens * 0.8
-      || this.usdMicros + Math.ceil(bound.usd * 1_000_000) > Math.floor(budget.usd * 800_000) || this.now() - this.started >= budget.wallClockMs * 0.8) throw new Error('TV-12 budget exhausted');
-    this.requests++; this.tokens += bound.totalTokens; this.usdMicros += Math.ceil(bound.usd * 1_000_000); this.usd = this.usdMicros / 1_000_000;
+    const { budget } = this.approval;
+    const bound = { totalTokens: this.spend.perRequestTokens! };
+    if (this.requests + 1 > budget.requests * this.spend.stopFraction! || this.tokens + bound.totalTokens > budget.tokens * this.spend.stopFraction!
+      || this.usdMicros + this.spend.reservationMicros! > Math.floor(budget.usd * (this.spend.stopFraction! * 1_000_000)) || this.now() - this.started >= budget.wallClockMs * this.spend.stopFraction!) throw new Error('TV-12 budget exhausted');
+    this.requests++; this.tokens += bound.totalTokens; this.usdMicros += this.spend.reservationMicros!; this.usd = this.usdMicros / 1_000_000;
   }
 }
 /** Most requests the 80% stop admits, derived from the same arithmetic as `ContextLiveBudget.reserve`. */
 export function contextLiveRequestCapacity(approval: Pick<ContextLiveApproval, 'budget' | 'perRequestBound'>): number {
   const { budget, perRequestBound: bound } = approval;
-  return Math.min(Math.floor(budget.requests * 0.8),
-    Math.floor(budget.tokens * 0.8 / bound.totalTokens), Math.floor(Math.floor(budget.usd * 800_000) / Math.ceil(bound.usd * 1_000_000)));
+  return Math.min(Math.floor(budget.requests * LIVE_STOP_FRACTION),
+    Math.floor(budget.tokens * LIVE_STOP_FRACTION / bound.totalTokens), Math.floor(Math.floor(budget.usd * (LIVE_STOP_FRACTION * 1_000_000)) / Math.ceil(bound.usd * 1_000_000)));
 }
 export interface ContextLiveEstimate {
   schemaVersion: 'context-live-estimate/v2'; providerCalls: 0; credentialResolved: false;
@@ -259,7 +268,7 @@ export async function estimateContextLiveCollection(approval: ContextLiveApprova
       throw error;
     }
     const { adapter, capabilities } = await contextLiveAdapter(approval, policy);
-    const timeoutMs = Math.max(1, Math.min(30_000, Math.floor(approval.budget.wallClockMs * 0.8)));
+    const timeoutMs = Math.max(1, Math.min(30_000, Math.floor(approval.budget.wallClockMs * LIVE_STOP_FRACTION)));
     cases.push({ id: item.id, dimension: item.dimension, rejectedBeforeDispatch: false, partitions: plan.partitions.map(partition => {
       const selected = input.questions.filter(q => partition.questionIds.includes(q.id));
       const checked = planDecisionContext({ ...input, questions: selected }, corpus.profile, estimator);
@@ -339,7 +348,7 @@ export async function collectContextLiveCase(item: ContextLiveCase, corpus: Cont
       const checked = planDecisionContext(partitionInput, corpus.profile, estimator);
       if (checked.partitions.length !== 1 || checked.partitions[0]!.questionIds.length !== selected.length) throw new Error('TV-12 partition is not one complete request');
       if (checked.partitions[0]!.estimate.aggregateTokens > approval.perRequestBound.totalTokens) throw new Error('TV-12 approved token bound below estimate');
-      const timeoutMs = Math.max(1, Math.min(30_000, Math.floor(approval.budget.wallClockMs * 0.8 - (Date.now() - budget.started))));
+      const timeoutMs = Math.max(1, Math.min(30_000, Math.floor(approval.budget.wallClockMs * LIVE_STOP_FRACTION - (Date.now() - budget.started))));
       const { definitions, target } = contextLivePartitionRequest(item, selected.map(q => q.id), approval, adapter.version, capabilities, timeoutMs);
       const invocationId = `${approval.runId}:${item.id}:${partition.id}:${attempt}`;
       const limits = { concurrency: 1, maxTokens: approval.perRequestBound.totalTokens, maxCostUsd: approval.perRequestBound.usd, allowUnknownCost: false };
@@ -445,13 +454,15 @@ async function collectWithinLedger(approval: ContextLiveApproval, corpus: Contex
   await mkdir(directory, { recursive: false, mode: 0o700 });
   await writeFile(join(directory, 'approval.json'), canonicalJson(approval), { flag: 'wx', mode: 0o600 });
   await writeFile(join(directory, 'preregistration.json'), canonicalJson(contextLivePreregistration(corpus, approval.marginRule)), { flag: 'wx', mode: 0o600 });
+  const gateBinding = contextLiveGateBinding(corpus, approval.marginRule, approval);
+  await writeFile(join(directory, 'gate-binding.json'), canonicalJson(gateBinding), { flag: 'wx', mode: 0o600 });
   await writeFile(join(directory, 'corpus.json'), canonicalJson(corpus), { flag: 'wx', mode: 0o600 });
   const started = Date.now();
   const controller = new AbortController();
-  const deadlineTimer = setTimeout(() => controller.abort(), Math.min(2_147_483_647, Math.floor(approval.budget.wallClockMs * 0.8)));
+  const deadlineTimer = setTimeout(() => controller.abort(), Math.min(2_147_483_647, Math.floor(approval.budget.wallClockMs * LIVE_STOP_FRACTION)));
   const signal = controller.signal;
   try {
-    const budget = new ContextLiveBudget({ ...approval, budget: { ...approval.budget, usd: issueSpend.runUsdCeiling } }, started);
+    const budget = new ContextLiveBudget({ ...approval, budget: { ...approval.budget, usd: issueSpend.runUsdCeiling } }, started, Date.now, gateBinding);
     const expected = new Map<string, number>();
     for (const item of corpus.cases) {
       try { expected.set(item.id, planDecisionContext((await compiled(item, approval.model, approval.region)).input, corpus.profile, estimator).partitions.length); }
@@ -521,6 +532,10 @@ async function collectWithinLedger(approval: ContextLiveApproval, corpus: Contex
       qualifiedForEnforcement: false, pending: ['reviewer-margin-approval', 'versioned-profile-qualification', 'enforce-canary', 'rollback-evidence'],
       reserved: { requests: budget.requests, tokens: budget.tokens, usd: budget.usd }, issueSpend, elapsedMs: Date.now() - started };
     await writeFile(join(directory, 'summary.json'), canonicalJson(summary), { flag: 'wx', mode: 0o600 });
+    const gateReport = evaluateLiveGates('tv12', gateBinding, {
+      'collection-safe': Number(!stopped && !sourceDrift), measured: measured.length, margin: candidateMarginBps,
+    }, new Date(started).toISOString());
+    await writeFile(join(directory, 'gate-report.json'), canonicalJson(gateReport), { flag: 'wx', mode: 0o600 });
     await writeFile(join(directory, 'run-manifest.json'), canonicalJson(run), { flag: 'wx', mode: 0o600 });
     const manifest = await writeQualificationEvidenceManifest(run, runsRoot, sourceRoot,
       Object.fromEntries(corpus.cases.map(item => [item.id, ['src/decision/context-live-qualification.ts', 'src/decision/context-plan.ts', 'src/decision/adapters/jev.ts']])));

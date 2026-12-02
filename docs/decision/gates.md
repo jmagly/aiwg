@@ -1,11 +1,9 @@
 # Gates capability phase 1 core
 
-Experimental, default-off reusable evaluation gates (epic #2824, issues #2826,
-#2827, #2828). The gates *evaluator* is default-off: no decision-runtime path
-evaluates gate packs, so existing behavior is unchanged. The decision runtime
-does reuse the moved statistics and digest helpers under `src/gates/stats/`
-(`quality.ts`, `release.ts` and `gate-evidence.ts` import them); those helpers
-are numerically identical to the pre-move implementations.
+Reusable evaluation gates (epic #2824). D29, D17, D23, qualification G0–G6,
+and live-runner reports use the shared evaluator. These gates grant no dispatch
+or promotion authority. Live studies still require their existing approval and
+environment opt-in; this migration does not enable a live run.
 
 ## What exists
 
@@ -380,3 +378,44 @@ shipped integrity-ceiling pack plus the `coverage-floor` conformance fixture
 pack (`test/conformance/gates-v1/fixtures/`); live discovery ranking against
 a full index is not asserted. No live criterion is met; the harness above is
 what those phases build on.
+
+## Qualification and live-runner compatibility (#2836, #2837)
+
+The decision-engine bundle contributes `release-qualification`, `release-record`,
+`tv12-live`, `egress-live`, and `dag-live` packs through its existing `gatePacks`
+manifest entry. G0 inventory, derived suite evidence, artifact verification and
+legacy diagnostics remain in the qualification metric adapter. Pack evidence
+and floor predicates decide G0–G6. Release records now carry their binding and
+GateReport as `decision-qualification-release/v3`, with a canonical digest.
+Existing v1 records still require the explicit legacy digest allowlist; v2
+records remain canonical-only. Neither old evidence nor old approvals is re-pinned.
+
+A binding can explicitly pin `integrityPolicy: qualification-release/v1` to
+replay the historical qualification-release integrity checks. Omitting this
+field uses the strict allowlist. `structural/v1` denotes the separate structural
+G0–G6 evaluation (or a live report awaiting human review): it permits no supplied
+upstream integrity and makes no integrity claim. The policy is covered by the
+trusted binding digest and report replay. Legacy adapters explicitly opt out of
+ambient project floors so that historical decisions cannot change silently.
+Compatibility policies are refused when project floors are applied. They do not
+change the default integrity policy for other consumers.
+
+Live runners keep their native preregistrations as digest-pinned references in
+GateBindings. Approved spend, reservation bounds, retries, stop fraction and
+failure tolerance use the common parameter namespace. They persist
+`gate-binding.json` before collection and `gate-report.json` beside the native
+summary. Native evidence bytes and verdict vocabulary stay intact; all live
+GateReports have a HOLD ceiling and human promotion records remain separate.
+The ledgers retain their different accounting rules: TV-12/egress never refund
+reservations; DAG settles reported usage and retains a full reservation for
+unknown usage. Every attempt, including retries, reserves before dispatch.
+
+Retained D11 release records and egress/DAG preregistrations are available for
+offline verification. This checkout has no retained TV-12 corpus or provider
+collection. Its existing legacy input path remains usable; synthetic unit
+fixtures test guards without asserting live qualification. The committed Phase 3
+golden vectors were captured from `f0e2101138ee7be9527de48dd45813e6a93a748b`:
+210 qualification projections, 270 release projections and seven budget traces
+cover support, integrity ceilings, missing evidence, caps, clocks, settlement
+and reservation-before-dispatch. These vectors do not stand in for missing
+provider evidence.

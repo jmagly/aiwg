@@ -254,7 +254,7 @@ describe('gates review findings', () => {
   it('H7: a legacy digest on a newly written v2 release record is rejected even under allowlist', () => {
     const { executed, input } = syntheticReleaseInput();
     const record = buildQualificationReleaseRecord(executed, input) as unknown as Record<string, any>;
-    expect(record.schemaVersion).toBe('decision-qualification-release/v2');
+    expect(record.schemaVersion).toBe('decision-qualification-release/v3');
     const { digest: _dropped, ...fields } = record;
     void _dropped;
     const legacy = { ...fields, digest: legacySha256(fields) };

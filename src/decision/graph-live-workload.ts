@@ -1,3 +1,4 @@
+import { LIVE_STOP_FRACTION, LIVE_RETRIES_PER_UNIT, LIVE_PER_REQUEST_TOKENS, LIVE_FAILURE_TOLERANCE } from './live-gate-policy.js';
 /**
  * D12 live qualification workload (#2686): seeded, labelled, synthetic-only tasks for the
  * three graph patterns, plus the per-task decision definitions both arms ask Jev.
@@ -236,7 +237,7 @@ export const DAG_LIVE_ANALYSIS = {
   economics: { maxCallRatio: 3, maxP95LatencyRatio: 4, maxExtraTokensPerTaskUpper: 8000,
     bootstrap: { levelBps: 9000, seed: 0x2686, resamples: 20_000 } },
   /** Call ratios (economics and the stop rule) count first attempts of usable pairs; retries are charged and reported. */
-  stopRules: { maxPatternCallRatio: 3, callRatioBasis: 'first-attempt-calls-of-usable-pairs', budgetStopFraction: 0.8, speculativeAction: 'stop-run' },
+  stopRules: { maxPatternCallRatio: 3, callRatioBasis: 'first-attempt-calls-of-usable-pairs', budgetStopFraction: LIVE_STOP_FRACTION, speculativeAction: 'stop-run' },
   /**
    * Jev returns occasional non-success outcomes (about 2-3% invalid output in the #2613 study). A retryable
    * outcome gets at most one retry, reserved and charged like any call; a second failure makes the TASK a
@@ -245,15 +246,15 @@ export const DAG_LIVE_ANALYSIS = {
    * Identity, accounting, budget and credential anomalies still stop the run at once.
    */
   providerFailurePolicy: {
-    retriesPerCall: 1, retryCharged: true,
+    retriesPerCall: LIVE_RETRIES_PER_UNIT, retryCharged: true,
     retryableOutcomes: ['provider-invalid-output', 'provider-timeout', 'provider-network-transient', 'provider-rate-limited',
       'provider-overloaded', 'provider-service-error', 'unknown-usage'],
-    measurementFailure: 'task-excluded-from-both-arms', maxMeasurementFailureFractionPerPattern: 0.05,
+    measurementFailure: 'task-excluded-from-both-arms', maxMeasurementFailureFractionPerPattern: LIVE_FAILURE_TOLERANCE.dagFractionPerPattern,
     beyondTolerance: 'pattern-insufficient-evidence',
     immediateStops: ['served-model-mismatch', 'usage-exceeded-reservation', 'missing-request-id', 'budget', 'credential-or-authorization',
       'data-boundary-denied', 'invalid-request', 'adapter-exception', 'any-other-provider-outcome'],
   },
-  perCallTokenBound: 4000, concurrency: 1,
+  perCallTokenBound: LIVE_PER_REQUEST_TOKENS, concurrency: 1,
 } as const;
 export interface DagLivePreregistration {
   schemaVersion: 'dag-live-preregistration/v1'; issue: '#2686'; workloadDigest: `sha256:${string}`;

@@ -64,6 +64,8 @@ export interface QualificationReport {
   generatedAt: string;
   decision: 'PROMOTE' | 'HOLD' | 'ROLLBACK';
   gates: QualificationGateResult[];
+  gateBinding?: import('../../gates/types.js').GateBinding;
+  gateReport?: import('../../gates/types.js').GateReport;
 }
 
 export interface QualificationEvidenceSource {

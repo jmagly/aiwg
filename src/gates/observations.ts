@@ -1,6 +1,6 @@
 // Pool metric observations and evaluate each gate against resolved binding parameters.
 import { evaluatePredicate } from '../decision/predicates.js';
-import { evaluateUpstreamCeiling } from './upstream-ceiling.js';
+import { evaluateBindingUpstream } from './upstream-ceiling.js';
 import { clopperPearsonInterval } from './stats/clopper-pearson.js';
 import { wilsonScoreInterval } from './stats/binomial.js';
 import { pairedMeanDifferenceBootstrap } from './stats/bootstrap.js';
@@ -156,6 +156,7 @@ function resolveGateNumber(
 
 export function evaluateObservation(gate: GateDefinition, observation: MetricObservation | null,
   context: { packId: string; parameters: Record<string, number>; metrics: GateMetricsDocument;
+    integrityPolicy?: import('./types.js').GateBinding['spec']['integrityPolicy'];
     upstream: UpstreamCeiling | null; nowMs: number; slice: string | null; slices: string[] }): SliceEvaluation {
   const { packId, parameters, metrics, upstream, nowMs, slice, slices } = context;
   const base = { slice, n: supportOf(observation) };
@@ -338,8 +339,8 @@ export function evaluateObservation(gate: GateDefinition, observation: MetricObs
     case 'upstream-ceiling': {
       if (upstream === null) return { ...base, status: 'insufficient', reason: 'upstream-missing',
         statistic: { method: 'upstream-integrity' } };
-      const { problems, compromised } = evaluateUpstreamCeiling(upstream.metadata);
-      if (!problems.length) {
+      const { problems, compromised, ceiling } = evaluateBindingUpstream(upstream.metadata, context.integrityPolicy);
+      if (!problems.length && ceiling === 'PROMOTE') {
         return { ...base, status: 'pass', reason: 'upstream-clean', statistic: { method: 'upstream-integrity' } };
       }
       return { ...base, status: 'fail', reason: compromised ? 'upstream-compromised' : 'upstream-allowlist',
