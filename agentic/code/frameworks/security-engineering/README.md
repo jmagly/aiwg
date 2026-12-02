@@ -90,6 +90,15 @@ aiwg use security-engineering
 "DFIR readiness for this service"
 ```
 
+## Host-hardening recovery
+
+The existing `host-hardening` skill includes a read-only baseline/static checker
+and an optional operator-sourced `scripts/lib-deadman.sh` for lockout-sensitive
+changes. Operators arm rollback before mutation, verify from a second session,
+and confirm before the deadline. AIWG never runs host changes. See
+`$AIWG_ROOT/docs/security/host-hardening.md` for usage and limits.
+The helper is adapted from the BT6 workspace (`bt6-ops #44`).
+
 ## Standards referenced
 
 NIST SP 800-57, 800-63B, 800-108, 800-208 · RFC 5869 (HKDF), 9106 (Argon2), 8446 (TLS 1.3) · OWASP ASVS 4.0, Cryptographic Storage Cheat Sheet · FIPS 140-3.

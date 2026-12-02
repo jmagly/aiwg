@@ -55,12 +55,16 @@ firewall, SSH, datastore or service change. `--apply` is rejected.
 4. Include dated backup requirements, pre-change SHA-256, verified restore
    procedure and rollback deadline for every affected file/ruleset. Backups
    stay in operator-controlled restricted storage, not in reports. The helper
-   produces backup instructions only; it never creates host backups.
+   `check.mjs` produces backup instructions only; AIWG never creates host backups.
 5. Gate any separately performed SSH change on verified key-based access
    (second session with intended account) AND verified console break-glass
    access. A key file existing is insufficient. Require explicit operator
    authorization for exact changes, `sshd -t` and effective Match review,
    an open recovery session and timed rollback before password/root restriction.
+   For lockout-sensitive changes, name a `lib-deadman.sh` transaction, rollback
+   deadline in seconds and actual expiry time, affected paths, runtime undo steps
+   and second-session confirmation checks. Operators arm it before mutation;
+   every begin/backup/undo registration must succeed before proceeding.
    Network, boot and authentication changes have at least HIGH blast radius.
 6. Hand the plan to the operator for a separate authorized operational change.
    Even explicit apply authorization does not make this read-only skill a
@@ -107,6 +111,23 @@ host ports. Host networking and publish-all require explicit listener review.
 The docker-run checker covers literal `-p`, `--publish`, `-P`; shell-generated,
 multiline or computed commands require manual review.
 
+## Operator-only dead-man helper
+
+`scripts/lib-deadman.sh` is an optional shell library operators source as root
+on systemd Linux hosts. AIWG never invokes it or performs host changes.
+`txn_begin <name> <seconds>` arms rollback; `txn_backup <absolute-path> [...]`
+retains originals or absence; `txn_add_undo '<command>'` registers runtime undo.
+After changing, verify access and named health checks from a second session,
+then run `txn_confirm <name>` before the deadline with a live timer.
+`txn_status <name>` reports `pending`, `confirmed`, `rolling-back`,
+`rolled-back` or `failed`. An expired transaction cannot be confirmed.
+Non-systemd hosts are unsupported. `TXN_ROOT`, `SYSTEMD_RUN` and `SYSTEMCTL`
+are injectable for offline testing; production defaults use private root storage.
+
+See `$AIWG_ROOT/docs/security/host-hardening.md` for the operator sequence,
+validation limits and recovery. Adapted from the BT6 workspace's proven
+`lib-deadman.sh` (bt6-ops #44).
+
 ## Examples
 
 Input: `PasswordAuthentication yes`, `PermitRootLogin yes`, six auth tries.
@@ -123,8 +144,12 @@ service justification. An explicit address alone does not establish safety.
 ## Output and recurring checks
 
 Write the sanitized report beneath resolved
-`.aiwg/security-engineering/reviews/`. The helper emits JSON to stdout with
+`security-engineering/reviews/` within the artifact root. The helper emits JSON to stdout with
 checks, findings, plan and `summary: {status, passed, failed, unknown}`.
+For lockout-sensitive findings, `plan.transaction` proposes a validated name,
+300-second rollback window, actual expiry recording, pre-change backup/undo
+steps, confirmation checks and the exact `txn_confirm` command. Operators review
+and adjust the window; the snapshot timestamp is never the timer start time.
 Exit codes: 0 PASS, 2 FAIL, 3 UNKNOWN, 1 invalid input or prohibited apply.
 Use existing operator scheduling for post-deploy and monthly checks; emit
 `host, capturedAt, status, failed, unknown, report reference` to the operations
