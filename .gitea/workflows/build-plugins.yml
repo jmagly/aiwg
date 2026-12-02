@@ -153,6 +153,13 @@ jobs:
       - name: Verify native shard inventory
         run: node tools/testing/check-native-shards.mjs 2
 
+      - name: Install jq for default tests (node:24 image does not ship it)
+        # CI capability contract tests execute the authored jq predicates.
+        run: |
+          if ! command -v jq >/dev/null 2>&1; then
+            apt-get update && apt-get install -y --no-install-recommends jq
+          fi
+
       - name: Run default test shard
         env:
           # Shared-runner policy: paired Node baselines, median of 7 samples.
