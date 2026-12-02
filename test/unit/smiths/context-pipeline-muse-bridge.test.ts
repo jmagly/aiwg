@@ -43,14 +43,14 @@ function museOpts(projectPath: string, extra: Partial<ContextPipelineOptions> = 
 
 describe('muse bridge content (#227)', () => {
   it('states the trust-gated AGENTS.md load', async () => {
-    const { content } = await buildAgentsMd(museOpts('/tmp/unused'));
+    const { content } = await buildAgentsMd(museOpts(temporaryRoot('muse-bridge-')));
     expect(content).toContain('first-run trust prompt');
     expect(content).toContain('Until the workspace is trusted, this');
     expect(content).toContain('file does not load');
   });
 
   it('uses Muse-native instruction order (AGENTS.md first)', async () => {
-    const { content } = await buildAgentsMd(museOpts('/tmp/unused'));
+    const { content } = await buildAgentsMd(museOpts(temporaryRoot('muse-bridge-')));
     const order = content.indexOf('this AGENTS.md first');
     const workspace = content.indexOf('[WORKSPACE.md](./WORKSPACE.md)');
     const aiwg = content.indexOf('[AIWG.md](./AIWG.md)');
@@ -60,21 +60,21 @@ describe('muse bridge content (#227)', () => {
   });
 
   it('instructs discover-first with aiwg discover / aiwg show', async () => {
-    const { content } = await buildAgentsMd(museOpts('/tmp/unused'));
+    const { content } = await buildAgentsMd(museOpts(temporaryRoot('muse-bridge-')));
     expect(content).toContain('`aiwg discover "<intent>"`');
     expect(content).toContain('`aiwg show <type> <name>`');
     expect(content).toContain('never paste full artifact');
   });
 
   it('makes no false auto-load claims', async () => {
-    const { content } = await buildAgentsMd(museOpts('/tmp/unused'));
+    const { content } = await buildAgentsMd(museOpts(temporaryRoot('muse-bridge-')));
     expect(content).toContain('does not');
     expect(content).toContain('claim Muse auto-loads any other AIWG path');
     expect(content).not.toContain('auto-loads AIWG paths');
   });
 
   it('carries Muse-accurate trust/reload guidance, never Cursor copy', async () => {
-    const { content } = await buildAgentsMd(museOpts('/tmp/unused'));
+    const { content } = await buildAgentsMd(museOpts(temporaryRoot('muse-bridge-')));
     expect(content).toContain('trust the workspace again if');
     expect(content).toMatch(/start a new Muse session/);
     expect(content).not.toContain('Cursor');
@@ -83,25 +83,25 @@ describe('muse bridge content (#227)', () => {
   });
 
   it('ships no CLAUDE.md shim or foreign-provider surface', async () => {
-    const { content } = await buildAgentsMd(museOpts('/tmp/unused'));
+    const { content } = await buildAgentsMd(museOpts(temporaryRoot('muse-bridge-')));
     expect(content).not.toContain('CLAUDE.md');
     expect(content).not.toContain('.cursor');
   });
 
   it('keeps the rule-authority invariant', async () => {
-    const { content } = await buildAgentsMd(museOpts('/tmp/unused'));
+    const { content } = await buildAgentsMd(museOpts(temporaryRoot('muse-bridge-')));
     expect(content).toContain('AIWG rules deployed to this project are binding');
   });
 
   it('is deterministic across builds', async () => {
     expect(buildMuseBridgeText()).toBe(buildMuseBridgeText());
-    const first = await buildAgentsMd(museOpts('/tmp/unused'));
-    const second = await buildAgentsMd(museOpts('/tmp/unused'));
+    const first = await buildAgentsMd(museOpts(temporaryRoot('muse-bridge-')));
+    const second = await buildAgentsMd(museOpts(temporaryRoot('muse-bridge-')));
     expect(second.content).toBe(first.content);
   });
 
   it('other providers keep the generic prose-directive text', async () => {
-    const { content } = await buildAgentsMd({ provider: 'codex', projectPath: '/tmp/unused', sections: [] });
+    const { content } = await buildAgentsMd({ provider: 'codex', projectPath: temporaryRoot('muse-bridge-'), sections: [] });
     expect(content).toContain('Plain Markdown links are not claimed to auto-load');
     expect(content).not.toContain('first-run trust prompt');
   });

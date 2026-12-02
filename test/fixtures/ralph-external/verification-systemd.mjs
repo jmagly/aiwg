@@ -7,7 +7,8 @@ import { spawnSync } from 'node:child_process';
 const root = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const mode = readFileSync(join(root, 'mode.txt'), 'utf8');
-if (mode === 'unavailable') process.exit(1);
+// real-bwrap must never pass on these synthetic answers when the host has no bwrap.
+if (mode === 'unavailable' || mode === 'real-bwrap') process.exit(1);
 if (args.includes('--version') || args.includes('Version')) {
   console.log('259');
 } else if (args.includes('show-environment')) {

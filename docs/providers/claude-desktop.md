@@ -49,7 +49,7 @@ establish a surface without environment evidence.
 
 ## Verification boundary
 
-The [assessment](../planning/claude-desktop-provider/assessment-and-issue-plan.md)
+The assessment (`$AIWG_ROOT/docs/planning/claude-desktop-provider/assessment-and-issue-plan.md`, not published on the docs site)
 records a grissom Desktop Code-tab session on 2026-09-21 (Desktop 2.2553.1,
 Claude Code 2.1.275). Shared paths and its environment markers are recorded
 observations. This change verifies AIWG output with offline simulated

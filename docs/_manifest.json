@@ -131,6 +131,7 @@
     "security/grokbot-path-security-review",
     "security/muse-path-security-review",
     "security/repo-access-manifest",
+    "security/verifier-isolation",
     "fortemi-core-prebuilt-indices",
     "user-level-indices",
     "user-level-project-memory",
@@ -1348,6 +1349,13 @@
       "title": "Workspace Repository Access",
       "summary": "Deny-by-default multi-repository authorization and member policy resolution",
       "file": "security/repo-access-manifest.md",
+      "parent": "reference"
+    },
+    {
+      "id": "security/verifier-isolation",
+      "title": "Verifier isolation backends",
+      "summary": "How AIWG picks and live-probes the sandbox that checks worker output, with per-OS support.",
+      "file": "security/verifier-isolation.md",
       "parent": "reference"
     },
     {
