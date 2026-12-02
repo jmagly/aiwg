@@ -5,7 +5,8 @@ import os from 'node:os';
 import { managedClaudeHooks } from '../../extensions/claude-hooks-installer.js';
 import { managedMuseHooks } from '../../extensions/muse-managed-hooks.js';
 import { managedHookScriptState } from '../../extensions/managed-hook-script-state.js';
-import { diagnoseUserHookCommands } from '../../extensions/user-hook-diagnostics.js';
+import { isUnguardedUserHookCommand } from '../../extensions/verified-hook-command.js';
+import { CLAUDE_HOOK_EVENTS } from '../../extensions/claude-hook-definitions.js';
 import { captureDeploymentOutputs, recordDeploymentOutputs } from '../../providers/deployment-ownership.mjs';
 import * as ui from '../ui.js';
 
@@ -25,17 +26,25 @@ export async function refreshUserHooks(options: {
   const home = os.homedir();
   const directory = path.join(home, `.${provider}`);
   const file = path.join(directory, provider === 'claude' ? 'settings.json' : 'hooks.json');
-  const diagnostics = await diagnoseUserHookCommands();
-  if (!diagnostics.some(diagnostic => diagnostic.path === file)) return;
-  const doc = JSON.parse(await fs.readFile(file, 'utf8'));
+  let doc;
+  try { doc = JSON.parse(await fs.readFile(file, 'utf8')); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
+  const sidecarFile = path.join(directory, '.aiwg-hooks.json');
+  let sidecar: { version: number; hooks: any[] } = { version: 1, hooks: [] };
+  if (provider === 'muse') {
+    try { sidecar = JSON.parse(await fs.readFile(sidecarFile, 'utf8')); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+    if (!Array.isArray(sidecar.hooks)) throw new Error(`${sidecarFile}: invalid hook receipt`);
+  }
   const source = path.join(frameworkRoot, 'agentic/code/addons/aiwg-hooks/hooks');
   const files = await fs.readdir(source);
   const canonical = provider === 'claude'
     ? managedClaudeHooks(files, home, source, 'user').map((hook, i) => ({ ...hook,
+      args: CLAUDE_HOOK_EVENTS.find(entry => entry.event === hook.event)!.args,
       relativeCommand: managedClaudeHooks(files)[i].command }))
     : managedMuseHooks(home, await fs.readFile(path.join(source, 'aiwg-prompt-discovery.cjs')), 'user')
       .filter(hook => hook.id === 'aiwg-prompt-discovery').map(hook => ({ event: hook.event,
-        script: '.muse/hooks/aiwg-prompt-discovery.cjs', command: hook.group.hooks[0].command,
+        hookId: hook.id, args: [], script: '.muse/hooks/aiwg-prompt-discovery.cjs', command: hook.group.hooks[0].command,
         relativeCommand: 'node .muse/hooks/aiwg-prompt-discovery.cjs' }));
   const scripts = new Map<string, Buffer>();
   let count = 0;
@@ -44,7 +53,24 @@ export async function refreshUserHooks(options: {
     if (!Array.isArray(groups)) continue;
     for (const group of groups) {
       for (const entry of Array.isArray(group?.hooks) ? group.hooks : []) {
-        if (entry?.type !== 'command' || relativeCommand(entry.command) !== hook.relativeCommand) continue;
+        if (entry?.type !== 'command' || entry.command === hook.command) continue;
+        const recorded = provider === 'claude'
+          ? entry._aiwg_managed === true && entry._aiwg_id === hook.hookId
+          : sidecar.hooks.some(record => record?.id === hook.hookId && record.event === hook.event
+            && (record.group?.matcher || '') === (group.matcher || '')
+            && record.group?.hooks?.some((item: any) => item?.type === 'command' && item.command === entry.command));
+        if (relativeCommand(entry.command) !== hook.relativeCommand
+          && !(recorded && isUnguardedUserHookCommand(entry.command, hook.command, hook.script, hook.args))) continue;
+        if (provider === 'muse') {
+          // Keep Muse's existing command-based ownership receipt in sync with migration.
+          const receipt = sidecar.hooks.find(record => record?.id === hook.hookId && record.event === hook.event
+            && (record.group?.matcher || '') === (group.matcher || '')
+            && record.group?.hooks?.some((item: any) => item?.command === entry.command));
+          const managedGroup = { ...(group.matcher === undefined ? {} : { matcher: group.matcher }),
+            hooks: [{ ...entry, command: hook.command }] };
+          if (receipt) receipt.group = managedGroup;
+          else sidecar.hooks.push({ id: hook.hookId, event: hook.event, group: managedGroup });
+        }
         entry.command = hook.command;
         scripts.set(hook.script, await fs.readFile(path.join(source, path.basename(hook.script))));
         count++;
@@ -71,11 +97,12 @@ export async function refreshUserHooks(options: {
   }
   const temporary = `${file}.tmp.${process.pid}`;
   try {
+    if (provider === 'muse') await fs.writeFile(sidecarFile, JSON.stringify(sidecar, null, 2) + '\n');
     await fs.writeFile(temporary, JSON.stringify(doc, null, 2) + '\n');
     await fs.rename(temporary, file);
   } finally { await fs.rm(temporary, { force: true }); }
   recordDeploymentOutputs(before, [directory], { frameworkSlug: 'aiwg-hooks',
-    writtenFiles: [file, ...[...scripts.keys()].map(script => path.join(home, script))] });
+    writtenFiles: [file, ...(provider === 'muse' ? [sidecarFile] : []), ...[...scripts.keys()].map(script => path.join(home, script))] });
   if (!quiet) ui.info(`Anchored ${count} ${provider} user hook(s) — backup: ${backup}`);
 }
 

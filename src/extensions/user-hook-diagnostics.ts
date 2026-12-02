@@ -3,14 +3,25 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import type { WorkspaceContextDiagnostic } from '../smiths/context-pipeline/workspace-context-shared.js';
-import { CLAUDE_USER_PROMPT_DEFERRAL } from './verified-hook-command.js';
+import { userHookDeferral } from './verified-hook-command.js';
+import { CLAUDE_HOOK_EVENTS } from './claude-hook-definitions.js';
 
-function hasPromptHook(doc: any, nonDeferringOnly = false): boolean {
-  const groups = doc?.hooks?.UserPromptSubmit;
+function hasHook(doc: any, event: string, id: string, guard = '', records?: any[]): boolean {
+  const groups = doc?.hooks?.[event];
   return Array.isArray(groups) && groups.some(group => Array.isArray(group?.hooks) && group.hooks.some((hook: any) =>
-    hook?.type === 'command' && hook._aiwg_managed === true && hook._aiwg_id === 'aiwg-prompt-discovery'
+    hook?.type === 'command' && (records ? records.some(record => record?.event === event && record.id === id
+      && (record.group?.matcher || '') === (group.matcher || '')
+      && record.group?.hooks?.some((entry: any) => entry?.type === 'command' && entry.command === hook.command))
+      : hook._aiwg_managed === true && hook._aiwg_id === id)
     && typeof hook.command === 'string' && hook.command.trim()
-    && (!nonDeferringOnly || !hook.command.includes(CLAUDE_USER_PROMPT_DEFERRAL))));
+    && (!guard || !hook.command.includes(guard))));
+}
+
+async function museRecords(root: string): Promise<any[]> {
+  try {
+    const records = JSON.parse(await fs.readFile(path.join(root, '.muse/.aiwg-hooks.json'), 'utf8')).hooks;
+    return Array.isArray(records) ? records : [];
+  } catch { return []; }
 }
 
 export async function diagnoseUserHookCommands(projectRoot?: string): Promise<WorkspaceContextDiagnostic[]> {
@@ -20,12 +31,20 @@ export async function diagnoseUserHookCommands(projectRoot?: string): Promise<Wo
     let doc;
     try { doc = JSON.parse(await fs.readFile(file, 'utf8')); }
     catch { continue; } // Existing config diagnostics own unreadable documents.
-    if (provider === 'claude' && projectRoot && path.resolve(projectRoot) !== path.resolve(os.homedir()) && hasPromptHook(doc, true)) {
+    if (projectRoot && path.resolve(projectRoot) !== path.resolve(os.homedir())) {
       try {
-        const projectFile = path.join(projectRoot, '.claude/settings.json');
-        if (hasPromptHook(JSON.parse(await fs.readFile(projectFile, 'utf8')))) {
-          diagnostics.push({ severity: 'warning', code: 'duplicate-prompt-hook', path: projectFile,
-            message: 'Claude user and project settings both register AIWG prompt discovery, but a user hook does not defer to the project hook. Refresh the older global hook with aiwg use all --global --providers claude.' });
+        const projectFile = path.join(projectRoot, `.${provider}`, provider === 'claude' ? 'settings.json' : 'hooks.json');
+        const project = JSON.parse(await fs.readFile(projectFile, 'utf8'));
+        const events = provider === 'claude' ? CLAUDE_HOOK_EVENTS : [{ event: 'UserPromptSubmit',
+          id: 'aiwg-prompt-discovery', relative: '.muse/hooks/aiwg-prompt-discovery.cjs', args: [] }];
+        const userRecords = provider === 'muse' ? await museRecords(os.homedir()) : undefined;
+        const projectRecords = provider === 'muse' ? await museRecords(projectRoot) : undefined;
+        for (const hook of events) {
+          if (hasHook(doc, hook.event, hook.id, userHookDeferral(hook.relative, hook.args), userRecords)
+            && hasHook(project, hook.event, hook.id, '', projectRecords)) {
+            diagnostics.push({ severity: 'warning', code: 'duplicate-aiwg-hook', path: projectFile,
+              message: `${provider} user and project settings both register AIWG ${hook.event} (${hook.id}), but a user hook does not defer to the project hook. Refresh the older global hook with aiwg refresh --provider ${provider} or aiwg use all --global --providers ${provider}.` });
+          }
         }
       } catch { /* Existing config diagnostics own unreadable project settings. */ }
     }

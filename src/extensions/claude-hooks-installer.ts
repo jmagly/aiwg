@@ -34,24 +34,7 @@ import * as path from 'node:path';
 import { captureDeploymentOutputs, recordDeploymentOutputs } from '../providers/deployment-ownership.mjs';
 import { mergeClaudeAttribution, undoClaudeAttribution } from './claude-attribution.js';
 import { managedHookScriptState } from './managed-hook-script-state.js';
-
-/**
- * Hook script → Claude Code hook event mapping.
- *
- * Per the script-source comments at agentic/code/addons/aiwg-hooks/hooks/.
- */
-const HOOK_SCRIPTS: ReadonlyArray<{
-  file: string;
-  events: Readonly<Record<string, string | undefined>>;
-}> = [
-  { file: 'aiwg-permissions.cjs', events: { PermissionRequest: undefined } },
-  { file: 'aiwg-session.cjs', events: { SessionStart: undefined } },
-  { file: 'aiwg-prompt-discovery.cjs', events: { UserPromptSubmit: undefined } },
-  {
-    file: 'aiwg-trace.cjs',
-    events: { SubagentStart: 'start', SubagentStop: 'stop' },
-  },
-];
+import { CLAUDE_HOOK_SCRIPTS as HOOK_SCRIPTS } from './claude-hook-definitions.js';
 
 /** Canonical registrations shared by installation and the read-only drift check. */
 export function managedClaudeHooks(sourceFiles: readonly string[], root?: string, sourceDirectory?: string, scope?: 'project' | 'user') {

@@ -42,7 +42,7 @@ it.each([['user', 'project'], ['project', 'user']])('injects once after installi
   expect(run(await command(home), project, '')).toBe('');
   expect(run(await command(home), root, project)).toBe('');
   expect(JSON.parse(run(await command(project))).hookSpecificOutput.additionalContext).toContain('aiwg discover');
-  expect(await diagnoseWorkspaceContext(project)).not.toContainEqual(expect.objectContaining({ code: 'duplicate-prompt-hook' }));
+  expect(await diagnoseWorkspaceContext(project)).not.toContainEqual(expect.objectContaining({ code: 'duplicate-aiwg-hook' }));
   // Removing the project registration reactivates the user hook without redeploying.
   await fs.rm(path.join(project, '.claude/settings.json'));
   expect(JSON.parse(run(await command(home))).hookSpecificOutput.additionalContext).toContain('aiwg discover');
@@ -50,7 +50,7 @@ it.each([['user', 'project'], ['project', 'user']])('injects once after installi
 
 it('warns for legacy non-deferring user hooks and clears the warning on redeploy', async () => {
   await installAiwgHooks({ frameworkRoot, projectPath: home, scope: 'user' });
-  expect((await diagnoseWorkspaceContext(project)).some(d => d.code === 'duplicate-prompt-hook')).toBe(false);
+  expect((await diagnoseWorkspaceContext(project)).some(d => d.code === 'duplicate-aiwg-hook')).toBe(false);
   await installAiwgHooks({ frameworkRoot, projectPath: project, scope: 'project' });
   const file = path.join(home, '.claude/settings.json');
   const doc = JSON.parse(await fs.readFile(file, 'utf8'));
@@ -59,10 +59,10 @@ it('warns for legacy non-deferring user hooks and clears the warning on redeploy
     .replace(/try\{const project=.+?catch\{\}/, '');
   await fs.writeFile(file, JSON.stringify(doc));
   expect(JSON.parse(run(await command(home))).hookSpecificOutput.additionalContext).toContain('aiwg discover');
-  expect((await diagnoseWorkspaceContext(project)).filter(d => d.code === 'duplicate-prompt-hook')).toHaveLength(1);
-  expect((await diagnoseWorkspaceContext(home)).some(d => d.code === 'duplicate-prompt-hook')).toBe(false);
+  expect((await diagnoseWorkspaceContext(project)).filter(d => d.code === 'duplicate-aiwg-hook')).toHaveLength(1);
+  expect((await diagnoseWorkspaceContext(home)).some(d => d.code === 'duplicate-aiwg-hook')).toBe(false);
   await installAiwgHooks({ frameworkRoot, projectPath: home, scope: 'user' });
-  expect((await diagnoseWorkspaceContext(project)).some(d => d.code === 'duplicate-prompt-hook')).toBe(false);
+  expect((await diagnoseWorkspaceContext(project)).some(d => d.code === 'duplicate-aiwg-hook')).toBe(false);
 });
 
 it('warns if any registered user prompt hook is still non-deferring', async () => {
@@ -74,7 +74,7 @@ it('warns if any registered user prompt hook is still non-deferring', async () =
     _aiwg_id: 'aiwg-prompt-discovery', command: 'node .claude/hooks/aiwg-prompt-discovery.cjs' }] });
   await fs.writeFile(file, JSON.stringify(doc));
   expect(await diagnoseWorkspaceContext(project)).toContainEqual(expect.objectContaining({
-    code: 'duplicate-prompt-hook', severity: 'warning',
+    code: 'duplicate-aiwg-hook', severity: 'warning',
     message: expect.stringContaining('aiwg use all --global --providers claude'),
   }));
 });
