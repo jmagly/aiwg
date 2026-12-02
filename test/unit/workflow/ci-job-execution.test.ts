@@ -99,7 +99,7 @@ describe('matrix semantics and additive schema', () => {
     const data = fixture(); data.pipeline.spec.stages[0].jobs[1].strategy.matrix = matrix;
     expect(registry.validatePipeline(data.pipeline)).toBe(false);
   });
-  it.each(['if', 'timeout_minutes', 'concurrency'])('leaves step %s unsupported for later changes', key => {
+  it.each(['if', 'concurrency'])('rejects malformed or unsupported step %s', key => {
     const data = fixture(); data.pipeline.spec.stages[0].jobs[0].steps[0][key] = 1;
     expect(registry.validatePipeline(data.pipeline)).toBe(false);
   });

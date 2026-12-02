@@ -10,7 +10,7 @@ aliases:
 
 # Gitea Actions rendering recipe
 
-Read [the binding and adapter contract](../README.md) first. Recipe revision: 1.1.0 (additive CIPipeline v1).
+Read [the binding and adapter contract](../README.md) first. Recipe revision: 1.2.0 (additive CIPipeline v1).
 Apply `cicd-gitea-actions-safety` and the existing rules by name:
 `ci-action-pinning`, `dev-pipeline-safety`, `dev-secret-hygiene`,
 `dev-idempotent-builds`, `dev-ci-self-contained`.
@@ -203,6 +203,16 @@ Record every source/provider job and step id in the receipt along with expanded
 legs, environment and workspace scope. Validate previews using the existing CLI
 `--workflow` and `--execution-bindings`; ci-drift-check compares these same fields.
 Golden: `$AIWG_ROOT/test/fixtures/cicd/rendered/gitea-actions/ci-pipeline-ordered.yml`.
-It preserves nine groups/82 ordered steps and 17 legs; it is an inert subset
-projection, not runnable parity for source conditions/timeouts/concurrency.
-Step conditions, step timeouts and concurrency additions belong to later changes.
+It preserves nine groups/82 ordered steps and 17 legs as a legacy compatibility example.
+For the complete governed binding example use ci-pipeline-controls.yml and the
+paired governed-controls inputs described in the README below.
+
+
+## Runtime, predicates and capability bindings (v1)
+
+Apply the [governed controls and capability bindings](../README.md#governed-controls-and-capability-bindings)
+for ci-install-dependencies, ci-build, ci-verify-source, ci-runner-diagnostics,
+ci-evidence-trace, ci-test 2.0.0 and ci-coverage 2.0.0. Preserve every CI_INPUTS
+field. Copy workflow/job concurrency, job/step predicates, timeouts and all env
+scopes; require matching CIEnvironment execution inventory. Unsupported controls
+block at their exact source location. Failure evidence uploads use always().

@@ -15,6 +15,8 @@
       "additionalProperties": false,
       "required": ["triggers", "environments", "stages", "render"],
       "properties": {
+        "env": {"$ref": "#/definitions/env"},
+        "concurrency": {"$ref": "#/definitions/concurrency"},
         "triggers": {"type": "array", "items": {"$ref": "#/definitions/trigger"}, "minItems": 1},
         "environments": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
         "stages": {"type": "array", "items": {"$ref": "#/definitions/stage"}, "minItems": 1},
@@ -81,6 +83,8 @@
         "runner_pool": {"type": "string", "minLength": 1},
         "runner_labels": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
         "timeout_minutes": {"type": "integer", "minimum": 1},
+        "if": {"type": "string", "minLength": 1, "description": "Reviewed native provider predicate; omission retains success semantics."},
+        "concurrency": {"$ref": "#/definitions/concurrency"},
         "median_minutes": {"type": "number", "exclusiveMinimum": 0},
         "id": {"type": "string", "minLength": 1},
         "capability": {"type": "string", "minLength": 1, "description": "Name of an OpsCapability resource."},
@@ -214,6 +218,15 @@
       "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
       "additionalProperties": {"type": "string"}
     },
+    "concurrency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["group", "cancel_in_progress"],
+      "properties": {
+        "group": {"type": "string", "minLength": 1},
+        "cancel_in_progress": {"type": "boolean"}
+      }
+    },
     "jobStep": {
       "type": "object",
       "additionalProperties": false,
@@ -227,6 +240,8 @@
           "additionalProperties": true
         },
         "name": {"type": "string", "minLength": 1},
+        "if": {"type": "string", "minLength": 1, "description": "Native predicate, including always()/success(); preserve failure evidence semantics."},
+        "timeout_minutes": {"type": "integer", "minimum": 1},
         "env": {"$ref": "#/definitions/env"}
       }
     },

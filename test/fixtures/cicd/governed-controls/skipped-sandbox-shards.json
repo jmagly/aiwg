@@ -1,0 +1,40 @@
+{
+  "revision": "e7f6231ee7094961c16d255c11814c8243452eda",
+  "inputs": {
+    "suite": "test-shards-sandbox",
+    "workspace": ".",
+    "command": "AIWG_REQUIRE_PROVIDER_SANDBOX=1 nice -n 19 ./node_modules/.bin/vitest run --config config/vitest.config.js --maxWorkers=4 \\\n  test/conformance/gates-v1/gates-provider-sandbox.test.ts \\\n  test/conformance/gates-v1/gates-provider-isolation.test.ts \\\n  test/conformance/gates-v1/gates-bundle-providers.test.ts\n",
+    "revision": "e7f6231ee7094961c16d255c11814c8243452eda",
+    "report_adapter": "aiwg-suite-v2",
+    "expected_suites": [
+      "test-shards-sandbox"
+    ],
+    "prerequisite_probe": {
+      "id": "user-namespace",
+      "evidence_path": "ci-evidence/test-shards-user-namespace.json"
+    },
+    "not_applicable": {
+      "policy_ref": "operator-policy:sandbox-prerequisite",
+      "reason": "Verified bwrap or user namespace absence; requires separate exclusion decision"
+    }
+  },
+  "prerequisite_probe": {
+    "id": "user-namespace",
+    "revision": "e7f6231ee7094961c16d255c11814c8243452eda",
+    "status": "absent",
+    "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "verified": true,
+    "path": "ci-evidence/test-shards-user-namespace.json"
+  },
+  "outcome": "NOT_APPLICABLE",
+  "reason": "Verified prerequisite absence; separate exclusion review required",
+  "tests_total": null,
+  "tests_failed": null,
+  "report_path": null,
+  "gate_observation": null,
+  "inputs_verified": true,
+  "exit_code": null,
+  "reports": [],
+  "report_verified": false,
+  "report_digest": null
+}

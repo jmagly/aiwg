@@ -125,3 +125,92 @@ Record provider validator availability and controlled-trial results separately.
 Ordered job/matrix/environment projections follow the additive v1 contract at
 `$AIWG_ROOT/docs/frameworks/cicd-complete/ci-schema-contracts.md`. See the recipe's
 ordered workspace section and the paired ci-pipeline-ordered.yml goldens.
+
+
+## Governed controls and capability bindings
+
+Recipe revision 1.2.0 adds optional fields within CIPipeline/CIEnvironment v1.
+Use the existing `renderWithConstraints` and `--execution-bindings` preflight;
+`ci-drift-check` checks the same reviewed preview. New examples live under
+`$AIWG_ROOT/test/fixtures/cicd/governed-controls/`: gitea-actions-pipeline.json,
+gitea-actions-bindings.json and environments.json. The paired golden is
+`$AIWG_ROOT/test/fixtures/cicd/rendered/gitea-actions/ci-pipeline-controls.yml`.
+These are inert binding plans; adapters and live provider validation remain
+installation prerequisites. Fixture report digest placeholders are not measured
+results. Replace them with independently verified reports before acceptance.
+
+Project `spec.env`, job.env and step.env to their exact native scopes without
+flattening; provider precedence is workflow < job < step. Preserve string values,
+including event before/after SHA, serve timeout, shard, performance and cache env.
+Reserved CI_CAPABILITY/CI_INPUTS/CI_ENVIRONMENT/CI_BINDINGS/CI_RETRY keys are rejected
+at every scope. Do not interpolate env values into shell commands.
+
+Map job/step.if verbatim to native `if`; omit it only when absent in source.
+Omission has native success semantics. Explicit `${{ always() }}` uploads still
+run after substantive failure; `${{ success() }}` retains the success gate.
+Push-only identity verification and push/main sandbox predicates must retain both
+event and branch restrictions. Validate provider contexts against the reviewed
+server; GitHub requires github.* and Gitea uses its reviewed gitea.* context (or
+explicitly reviewed compatibility aliases). Never replace them with literals.
+Unsupported expression or provider feature blocks with the full source pointer,
+for example `/spec/concurrency/group` or `/jobs/test/steps/step-02/if`.
+No expression evaluator or deterministic renderer is supplied by this recipe.
+
+Map job.timeout_minutes and step.timeout_minutes to positive native
+timeout-minutes. Workflow/job concurrency maps group unchanged and
+cancel_in_progress to cancel-in-progress, including explicit false. Never infer
+concurrency or timeout ceilings from a runner label. Resolve environment.execution
+against reviewed inventory: container mode requires the exact versioned digest
+image and exact runtime/npm identity. Emit job.container for container mode only.
+Host/hosted mode requires an explicit trusted registration and externally reviewed
+attestation_ref plus SHA-256 attestation_digest matching the environment policy;
+no container may be emitted on that path. Gitea cannot claim hosted execution.
+An ubuntu-latest label alone proves neither hosted infrastructure nor runtime.
+Inventory/live verification are distinct; record live state as unverified.
+
+| Capability | Required provider binding and acceptance semantics |
+|---|---|
+| ci-install-dependencies | Preserve manifest/lock paths and SHA-256, revision, runtime_evidence and exact npm version in CI_INPUTS; locked maps to npm ci. Native-feature consumes a verified base install and the exact package.json features:sqlite script, better-sqlite3@12.8.0, original flags, resolved version and load/ABI probe. Hash manifest/lock before and after. |
+| ci-build | Keep build and build:cli targets distinct, binding dependency/runtime evidence, unchanged lock and exact nonempty output paths. Retain artifact digests and elapsed seconds including retries. Root build's nested CLI/install/web-build phases appear separately in the binding plan. Cockpit install/build/typecheck/test/smoke and release-discovery validation/test/package phases retain separate ordered bindings and child statuses. |
+| ci-verify-source | Push before/after env and CI_INPUTS select the complete push-range. Checkout fetch_depth 0 maps to pinned checkout fetch-depth: 0, persist-credentials: false, and a verified non-shallow repository. Resolve trust policy outside source; propagate every identity, signature, history or verifier error. |
+| ci-runner-diagnostics | Four source observations select allowlisted read-only runner-headroom/build-output probes with 10-second and 4096-byte bounds. Preserve observed/unavailable/error and original exits; collection success supplies no test verdict. |
+| ci-evidence-trace | Bind offline-evidence to the reviewed evidence-v1 adapter; retain per-case verdict/reason/trace digest and original harness exit. Feed verified gate_value to evidence-verdict, never collector exit. FAIL/NOT-EXPRESSIBLE cannot become PASS; missing/invalid reports emit no observation and HOLD. |
+| ci-test 2.0.0 | Preserve revision, command, report_adapter and exact expected_suites. Require independently verified reports for every suite, original statuses and positive actual totals. Both sandbox lanes first emit a separate revision-bound user-namespace probe. Verified absence plus explicit policy/reason records NOT_APPLICABLE with null totals; unknown/missing probe HOLDs. Neither skipped result nor collector success passes a test. Exclusion requires separate review. |
+| ci-coverage 2.0.0 | Preserve exact suite/report paths and digests, metric, slice and adapter; each slice separately binds coverage-floor. Preserve threshold exits inside suite commands. The four coverage roles are explicit in coverage_roles: measured testing-quality, per-file audit-foundations, enforcement proof as ci-lint validation, and changed-code validators/adapters. Absent buckets emit no totals or coverage and require separate exclusion review. |
+
+Upload bindings preserve artifacts, destination_ref, retention_days,
+if_no_files_found: error and source_status_ref in CI_INPUTS. Resolve the pinned
+upload action from ci-action-pins.txt; project the native fragment below through
+the reviewed implementation, preserving the source id, predicate and scoped env:
+
+```yaml
+if: ${{ always() }}
+with:
+  name: "[reviewed artifact name and revision]"
+  path: "[reviewed evidence paths, including original status receipt]"
+  retention-days: 7
+  if-no-files-found: error
+```
+
+Capture substantive status before always-run collection, then re-propagate it.
+A successful upload cannot clear a prior failure. Missing evidence must fail;
+compare evidence input snapshots with accepted bindings and recompute actual
+report/artifact digests before setting verified flags. Keep absent/invalid probe,
+suite, coverage and trace evidence visible without emitting a passing gate value.
+Check the offline failure-evidence.json and skipped-sandbox.json vectors alongside
+both provider goldens; these prove contract preservation, not live execution.
+
+
+The controls golden projects five dependent gate jobs: evidence-verdict plus one
+coverage-floor evaluation per selected slice. Each uses pinned checkout, the
+reviewed container/runtime, explicit timeout and always() to report missing
+failure evidence as HOLD. `CI_GATE_BINDING` selects exactly `trace` or
+`coverage:<slice>` from CI_BINDINGS; require the matching `bindings.gates` job
+entry and reject absent/ambiguous selections. CI_GATE remains the source gate
+JSON. Download the selected immutable run/revision artifact, verify its actual
+report/blob digests and original statuses, then evaluate the pack. Never use the
+collector exit or pool coverage selectors. The conformance upload retains
+ci-evidence/ alongside the original coverage paths so helpers do not depend on
+another job's local filesystem. Gate success requires verified observations;
+missing/invalid evidence exits nonzero. This is a binding contract for the
+project-owned gate adapter, not a shipped runtime implementation.

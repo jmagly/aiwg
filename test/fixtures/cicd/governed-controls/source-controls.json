@@ -1,0 +1,56 @@
+{
+  "revision": "f06afa7e349b83aaf1bfe64a98229e42d7efbd39",
+  "path": ".gitea/workflows/ci.yml",
+  "collection": "local read-only snapshot; no workflow execution",
+  "concurrency": {
+    "group": "ci-${{ gitea.head_ref || gitea.ref }}",
+    "cancel-in-progress": true
+  },
+  "on": {
+    "workflow_dispatch": {},
+    "push": {
+      "branches": [
+        "main",
+        "develop"
+      ]
+    }
+  },
+  "jobs": {
+    "test": {
+      "container": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb",
+      "timeout-minutes": 35
+    },
+    "test-shards": {
+      "container": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb",
+      "timeout-minutes": 30
+    },
+    "wasm": {
+      "container": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb",
+      "timeout-minutes": 10
+    },
+    "deployment": {
+      "container": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb",
+      "timeout-minutes": 40
+    },
+    "artifact-index": {
+      "container": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb",
+      "timeout-minutes": 10
+    },
+    "d29-slow": {
+      "container": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb",
+      "timeout-minutes": 30
+    },
+    "packaging": {
+      "container": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb",
+      "timeout-minutes": 10
+    },
+    "release-discovery": {
+      "container": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb",
+      "timeout-minutes": 15
+    },
+    "build": {
+      "container": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb",
+      "timeout-minutes": 10
+    }
+  }
+}

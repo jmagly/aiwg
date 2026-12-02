@@ -43,7 +43,9 @@
         "valid": [
           "test/fixtures/cicd/valid/ci-pipeline-canary.json",
           "test/fixtures/cicd/valid/ci-pipeline-flag.json",
-          "test/fixtures/cicd/job-execution/pipeline.json"
+          "test/fixtures/cicd/job-execution/pipeline.json",
+          "test/fixtures/cicd/governed-controls/gitea-actions-pipeline.json",
+          "test/fixtures/cicd/governed-controls/github-actions-pipeline.json"
         ],
         "invalid": [
           "test/fixtures/cicd/invalid/ci-pipeline-unknown-stage.json",
@@ -55,7 +57,7 @@
         {
           "kind": "mirror",
           "path": "agentic/code/plugins/cicd-complete/schemas/ci-pipeline.schema.json",
-          "digest": "sha256:c3c33b9e1333b12e3f8c0b8fc5ce2aa233eca9773afc5fc0ddbc489301e035db",
+          "digest": "sha256:fd978d50af5c439f1d7c74c1125cac39f2f6bacd18012927d2824c669d503173",
           "generated": true
         }
       ],
@@ -103,7 +105,7 @@
         {
           "kind": "mirror",
           "path": "agentic/code/plugins/cicd-complete/schemas/ci-environment.schema.json",
-          "digest": "sha256:173066a79c43385b7bc0d03b3f178897a746f57fe95a20031e645ba5d033cab8",
+          "digest": "sha256:c686b93a7eb5b4ae2ba7eb7051d6d2ac4495c951e4dd863107ac8fa1424c2d64",
           "generated": true
         }
       ],

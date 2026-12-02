@@ -28,6 +28,7 @@
         "runner"
       ],
       "properties": {
+        "execution": { "$ref": "#/definitions/execution" },
         "runner": {
           "type": "object",
           "additionalProperties": false,
@@ -100,6 +101,25 @@
     }
   },
   "definitions": {
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "runtime"],
+      "properties": {
+        "mode": { "enum": ["container", "host", "hosted"] },
+        "runtime": { "type": "string", "minLength": 1, "description": "Exact reviewed runtime and package-manager versions, compared with inventory evidence." },
+        "image": { "type": "string", "pattern": "^.+:[^/@]+@sha256:[a-f0-9]{64}$" },
+        "attestation_ref": { "type": "string", "minLength": 1 },
+        "attestation_digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mode": { "const": "container" } }, "required": ["mode"] },
+          "then": { "required": ["image"], "properties": { "image": {} } },
+          "else": { "required": ["attestation_ref", "attestation_digest"], "properties": { "attestation_ref": {}, "attestation_digest": {} }, "not": { "required": ["image"], "properties": { "image": {} } } }
+        }
+      ]
+    },
     "runnerPool": {
       "type": "object",
       "additionalProperties": false,

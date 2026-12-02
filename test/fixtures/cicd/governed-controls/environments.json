@@ -1,0 +1,40 @@
+[
+  {
+    "apiVersion": "cicd.aiwg.io/v1",
+    "kind": "CIEnvironment",
+    "metadata": {
+      "name": "aiwg-ci"
+    },
+    "spec": {
+      "runner": {
+        "labels": [
+          "aiwg-ci"
+        ]
+      },
+      "execution": {
+        "mode": "container",
+        "runtime": "node 24.15.0 / npm 11.12.1",
+        "image": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb"
+      }
+    }
+  },
+  {
+    "apiVersion": "cicd.aiwg.io/v1",
+    "kind": "CIEnvironment",
+    "metadata": {
+      "name": "ubuntu-latest"
+    },
+    "spec": {
+      "runner": {
+        "labels": [
+          "ubuntu-latest"
+        ]
+      },
+      "execution": {
+        "mode": "container",
+        "runtime": "node 24.15.0 / npm 11.12.1",
+        "image": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb"
+      }
+    }
+  }
+]

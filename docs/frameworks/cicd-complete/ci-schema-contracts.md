@@ -91,9 +91,8 @@ Checkout, dependency installation, build and evidence consumers stay in order in
 that workspace. `needs` does not transfer local files between jobs. Do not add
 implicit checkout/cache/upload steps to an explicit ordered list. Job `retry`
 is inherited by each capability invocation; adapters must retain failure evidence.
-Step conditions, step timeouts and concurrency controls are reserved for later
-contract changes (#4477/#4478); reject them rather than inventing semantics.
-Existing job timeout/capacity and opt-in pipeline-shape policies are unchanged.
+Optional step/job predicates, timeouts, scoped env and concurrency are described
+below. Existing capacity and opt-in pipeline-shape policies remain applicable.
 
 `job.strategy` contains optional Boolean `fail_fast` and required `matrix`:
 `dimensions` maps identifier keys to nonempty unique arrays of string, number or
@@ -160,3 +159,38 @@ only the requested ordering/matrix/environment subset. Do not install that
 partial projection as runnable parity until later condition/control work lands.
 A separate safe local test proves installed/built/evidence files flow between
 ordered invocations; no test executes the original source pipeline.
+
+
+## Execution and failure evidence controls (v1)
+
+All additions are optional; old v1 documents remain valid. CIEnvironment may
+specify execution: `{mode, runtime, image}` for container mode. The image is a
+versioned SHA-256 digest reference, and runtime records exact Node/npm versions.
+The existing reviewed runner registration must match every specified field;
+labels, including ubuntu-latest, do not determine infrastructure or runtime.
+Host/hosted execution instead requires `{mode, runtime, attestation_ref,
+attestation_digest}` and trusted inventory with the same external attestation.
+No implicit host fallback is permitted; Gitea rejects hosted registrations.
+The receipt retains reviewed inventory evidence and liveRegistration unverified.
+
+CIPipeline `spec.env` extends the existing string job.env/step.env maps. Preserve
+each scope exactly; native precedence is workflow < job < step. Reserved adapter
+keys are rejected across all scopes. Conditions are optional nonempty native
+`if` strings on jobs and steps; omitted predicates keep native success semantics,
+explicit always() retains failure evidence. Matrix expressions remain limited to
+names/env/inputs; conditions cannot introduce unresolved matrix keys. Provider
+context migration needs a reviewed native expression binding, never string loss.
+
+Job and step `timeout_minutes` are positive integers mapped to timeout-minutes.
+Workflow (`spec.concurrency`) and job concurrency contain required string group
+and Boolean cancel_in_progress, mapped to native group/cancel-in-progress.
+Explicit false is preserved. Preflight/preview drift errors identify the exact
+control location; no control may be silently dropped or widened. Protected job
+guards and approvals must also hold when adding source predicates.
+
+Checkout fetch_depth 0 requires verified complete history before push-range
+signature verification. Failure evidence uploads use step.if always(), missing
+files error, and a retained source_status_ref. Collection never replaces original
+test/threshold/security status. See the paired provider controls goldens and
+binding examples at `$AIWG_ROOT/test/fixtures/cicd/governed-controls/` and the
+provider extension READMEs for the seven strengthened capability bindings.
