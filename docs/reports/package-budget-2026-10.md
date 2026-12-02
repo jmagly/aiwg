@@ -162,3 +162,14 @@ Excluding these would remove shipped, user-selectable frameworks or their plugin
 | Packed package | 20,346 KiB | 23,000 KiB | unchanged |
 
 The new file limit is about 10% over the measured count, the same headroom rule as the earlier amendments. It covers the rest of the ux-complete epic (#4533–#4537) and the cicd agent work (#4529). **Unpacked size now has under 1 MiB of headroom**, so the next bundle growth will reach it; that limit needs its own measured review then, not a pre-emptive raise.
+
+## Amendment, 2026-12-02: limits lowered with the compact prebuilt index (#4487)
+
+The prebuilt Fortemi export now interns repeated strings (package-only v3 shape; the old v2 shape still loads). On a frozen 4,442-item corpus it shrank from 16,701,554 B to 11,203,630 B (32.9%), with identical top-3 results on the release matrix. Measured on the #4487 branch at base e7f6231ee:
+
+| Metric | Value | Old limit | New limit |
+|---|---|---|---|
+| Prebuilt index export | 11,203,640 B | 18,000,000 B | 12,000,000 B |
+| Packed package | 19,155.2 KiB | 23,000 KiB | 21,000 KiB |
+| Unpacked package | 79.26 MiB | 88,000 KiB | 85,000 KiB |
+| Files | 8,934 | 9,700 | unchanged |

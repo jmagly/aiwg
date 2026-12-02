@@ -4,6 +4,10 @@ import path from "path";
 
 const STATIC_BACKEND_FILES = [
   "src/artifacts/fortemi-core-sync.ts",
+  "src/artifacts/fortemi-core-compact.ts",
+  "src/artifacts/fortemi-core-export-reader.ts",
+  "src/artifacts/fortemi-core-export-writer.ts",
+  "src/artifacts/fortemi-core-static-ranking.ts",
   "src/artifacts/fortemi-core-query-adapter.ts",
   "src/artifacts/browser-export.ts",
   "src/artifacts/query-engine.ts",

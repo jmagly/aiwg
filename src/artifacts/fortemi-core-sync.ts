@@ -1,3 +1,5 @@
+import { writeExport } from './fortemi-core-export-writer.js';
+import { readPrebuiltExport, isPrebuiltExportSchema } from './fortemi-core-compact.js';
 import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -54,7 +56,7 @@ interface FortemiCorePrebuiltManifest {
   graph: string;
   generated_at: string;
   export_path: "aiwg-fortemi-index-v2.json";
-  export_schema_version: "aiwg.fortemi.index.export.v2";
+  export_schema_version: string;
   export_checksum: string;
   item_count: number;
   source_index_built_at: string | null;
@@ -122,6 +124,7 @@ interface ExportSnapshot {
   signature: string;
   checksum: string;
   exported: AiwgFortemiIndexExport;
+  schemaVersion: string;
 }
 // Status checks and the query reader often inspect the same large export.
 // Keep at most two private snapshots, and never retain an object exposed to a
@@ -148,8 +151,9 @@ function readExportSnapshot(
   ) return cached;
   exportSnapshots.delete(file);
   const text = fs.readFileSync(file, "utf-8");
-  const exported = JSON.parse(text) as AiwgFortemiIndexExport;
-  const snapshot = { signature, exported, checksum: sha256(text) };
+  const raw = JSON.parse(text);
+  const exported = readPrebuiltExport(raw);
+  const snapshot = { signature, exported, schemaVersion: raw.schema_version, checksum: sha256(text) };
   // A concurrent replacement cannot publish a snapshot under the wrong stamp.
   if (exportSignature(file) === signature) {
     exportSnapshots.set(file, snapshot);
@@ -196,76 +200,6 @@ function readManifestResult(manifestPath: string): {
 function sourceIndexBuiltAt(cwd: string, graph: GraphType): string | null {
   const index = loadGraphIndexFile<ArtifactIndex>(cwd, "metadata.json", graph);
   return typeof index?.builtAt === "string" ? index.builtAt : null;
-}
-
-/**
- * Emit the v2 JSON document without stringifying a collection or a whole record.
- * Strings are escaped in bounded slices too: a single large text field must not
- * reintroduce V8's string limit. Preserve pretty-print bytes for stable checksums.
- */
-function* jsonTokens(value: unknown, maxChars: number, depth = 0, ancestors = new Set<object>()): Generator<string> {
-  if (value && typeof value === "object" && "toJSON" in value && typeof value.toJSON === "function") {
-    value = value.toJSON();
-  }
-  if (typeof value === "string") {
-    yield '"';
-    const sliceChars = Math.floor(maxChars / 6); // A control character can expand to \uXXXX.
-    for (let start = 0; start < value.length;) {
-      let end = Math.min(start + sliceChars, value.length);
-      // Keep surrogate pairs together, including when UTF-8 encoding each write.
-      if (end < value.length && /[\uD800-\uDBFF]/.test(value[end - 1]) && /[\uDC00-\uDFFF]/.test(value[end])) end--;
-      yield JSON.stringify(value.slice(start, end)).slice(1, -1);
-      start = end;
-    }
-    yield '"';
-  } else if (value && typeof value === "object") {
-    if (ancestors.has(value)) throw new TypeError("Converting circular structure to JSON");
-    ancestors.add(value);
-    const array = Array.isArray(value);
-    const entries = Array.isArray(value) ? value.map((item, index) => [String(index), item] as const)
-      : Object.entries(value).filter(([, item]) => item !== undefined && typeof item !== "function" && typeof item !== "symbol");
-    yield array ? "[" : "{";
-    for (let i = 0; i < entries.length; i++) {
-      yield (i === 0 ? "\n" : ",\n") + "  ".repeat(depth + 1);
-      const [key, item] = entries[i];
-      if (!array) {
-        yield* jsonTokens(key, maxChars, depth + 1, ancestors);
-        yield ": ";
-      }
-      yield* jsonTokens(item, maxChars, depth + 1, ancestors);
-    }
-    if (entries.length) yield "\n" + "  ".repeat(depth);
-    yield array ? "]" : "}";
-    ancestors.delete(value);
-  } else {
-    yield JSON.stringify(value) ?? "null";
-  }
-}
-
-/** Write and hash the same bounded chunks; publish only complete exports. */
-function writeExport(file: string, exported: AiwgFortemiIndexExport, maxChars: number): string {
-  const hash = createHash("sha256");
-  const fd = fs.openSync(file, "w");
-  try {
-    const flush = (chunk: string): void => {
-      const bytes = Buffer.from(chunk, "utf-8");
-      hash.update(bytes);
-      for (let offset = 0; offset < bytes.length;) offset += fs.writeSync(fd, bytes, offset, bytes.length - offset);
-    };
-    let pending = "";
-    for (const token of jsonTokens(exported, maxChars)) {
-      if (pending.length + token.length > maxChars) {
-        flush(pending);
-        pending = "";
-      }
-      pending += token;
-    }
-    flush(pending);
-    flush("\n");
-    return hash.digest("hex");
-  } finally {
-    fs.closeSync(fd);
-  }
 }
 
 export function syncFortemiCoreIndex(
@@ -407,14 +341,14 @@ export function getFortemiCoreSyncStatus(
   let exportChecksumMatches = false;
   if (exportExists) {
     try {
-      const { exported, checksum } = readExportSnapshot(
+      const { checksum, schemaVersion } = readExportSnapshot(
         exportPath,
         manifest.export_checksum,
       );
       exportChecksumMatches = checksum === manifest.export_checksum;
       if (exportChecksumMatches) {
-        if (exported.schema_version !== manifest.export_schema_version) {
-          exportReadReason = `export schema '${exported.schema_version}' does not match manifest '${manifest.export_schema_version}'`;
+        if (schemaVersion !== manifest.export_schema_version) {
+          exportReadReason = `export schema '${schemaVersion}' does not match manifest '${manifest.export_schema_version}'`;
         }
       } else {
         exportReadReason = "export checksum does not match manifest";
@@ -487,7 +421,7 @@ export function getFortemiCorePrebuiltStatus(
   let reason: string | null = null;
   if (exportExists) {
     try {
-      const { exported, checksum } = readExportSnapshot(
+      const { exported, checksum, schemaVersion } = readExportSnapshot(
         exportPath,
         prebuiltManifest.export_checksum,
       );
@@ -496,13 +430,13 @@ export function getFortemiCorePrebuiltStatus(
         prebuiltManifest.backend !== "fortemi-core" ||
         prebuiltManifest.graph !== graph ||
         prebuiltManifest.export_path !== "aiwg-fortemi-index-v2.json" ||
-        prebuiltManifest.export_schema_version !== "aiwg.fortemi.index.export.v2"
+        !isPrebuiltExportSchema(prebuiltManifest.export_schema_version)
       ) {
         reason = "prebuilt manifest is incompatible with the requested graph";
       } else if (checksum !== prebuiltManifest.export_checksum) {
         reason = "prebuilt export checksum does not match manifest";
-      } else if (exported.schema_version !== prebuiltManifest.export_schema_version) {
-        reason = `prebuilt export schema '${exported.schema_version}' does not match manifest '${prebuiltManifest.export_schema_version}'`;
+      } else if (schemaVersion !== prebuiltManifest.export_schema_version) {
+        reason = `prebuilt export schema '${schemaVersion}' does not match manifest '${prebuiltManifest.export_schema_version}'`;
       } else if (exported.source?.graph !== graph) {
         reason = `prebuilt export graph '${exported.source?.graph ?? "unknown"}' does not match requested graph '${graph}'`;
       } else if (!Array.isArray(exported.items) || exported.items.length !== prebuiltManifest.item_count) {
@@ -545,7 +479,7 @@ export function getFortemiCoreExecutableSkillStatus(
   const exportPath = path.join(root, "prebuilt", "fortemi-core", graph, "aiwg-fortemi-index-v2.json");
   if (!fs.existsSync(exportPath)) return { sourceExecutableCount: 0, packagedExecutableCount: 0, missing: [] };
 
-  const exported = JSON.parse(fs.readFileSync(exportPath, "utf-8")) as AiwgFortemiIndexExport;
+  const exported = readPrebuiltExport(JSON.parse(fs.readFileSync(exportPath, "utf-8")));
   let sourceExecutableCount = 0;
   let packagedExecutableCount = 0;
   const missing: string[] = [];

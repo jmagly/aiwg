@@ -1,3 +1,4 @@
+import { readPrebuiltExport } from '../../src/artifacts/fortemi-core-compact.js';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { boundedSpawnSync } from '../../src/process/bounded-child-process.mjs';
 import fs from 'node:fs';
@@ -26,8 +27,8 @@ describe('shipped relationship tables', () => {
       const filename = JSON.parse(pack.stdout)[0].filename;
       const unpack = boundedSpawnSync('tar', ['-xzf', path.join(tmp, filename), '-C', tmp], 'long', { encoding: 'utf8' });
       expect(unpack.status, unpack.stderr).toBe(0);
-      const exported = JSON.parse(fs.readFileSync(path.join(installed,
-        'prebuilt/fortemi-core/framework/aiwg-fortemi-index-v2.json'), 'utf8'));
+      const exported = readPrebuiltExport(JSON.parse(fs.readFileSync(path.join(installed,
+        'prebuilt/fortemi-core/framework/aiwg-fortemi-index-v2.json'), 'utf8')));
       const templates = (exported.items as AiwgFortemiRecord[]).filter(item => item.search?.type === 'template');
       expect(templates.length).toBeGreaterThan(100);
       expect(templates.filter(item => !item.search?.capability?.trim()
