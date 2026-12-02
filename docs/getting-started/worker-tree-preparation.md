@@ -8,10 +8,28 @@ From the control workspace, run:
 aiwg ralph-external --prepare-worker-tree /absolute/writer-a --branch writer-a --base origin/main
 ```
 
-Use `--from /absolute/control` when invoking from another directory. Preparation
-requires the control workspace's local `aiwg.config` with worker dispatch enabled
-and its `models.json` policy. The base must resolve to a local commit; preparation
-does not fetch. The branch must be new and the destination must not already exist.
+`--repo /absolute/repository` selects the source Git repository. It defaults to
+Git's toplevel for the current directory, including when invoked from a subdirectory.
+`--from /absolute/control` selects only the settings and policy source; it defaults
+to the current directory and never selects the repository. Preparation requires
+the control workspace's local `aiwg.config` with worker dispatch enabled and its
+`models.json` policy. The base must resolve to a local commit in the source
+repository; preparation refuses with a non-zero exit and names that repository when it cannot resolve the
+base. It does not fetch. The branch must be new and the destination must not
+already exist.
+
+For a control workspace containing a member repository with its own `.git` and
+history, run from inside the member:
+
+```bash
+cd /absolute/control/repos/member
+aiwg ralph-external --prepare-worker-tree /absolute/writer-a --branch writer-a \
+  --base origin/main --from /absolute/control
+```
+
+This creates a member-repository worktree with the control's worker settings.
+From another directory, add `--repo /absolute/control/repos/member` explicitly.
+A base present only in the control repository is refused.
 
 This extends `ralph-external`; it creates no Mission, scheduler or new command
 family. Preparation projects the control's `parallelism` settings and model policy,
@@ -29,12 +47,15 @@ artifact-root pointer, or an active `AIWG_ARTIFACTS_PATH` override, block prepar
 to prevent accidentally sharing a ledger.
 
 Concurrent preparations in the same repository serialize internally using the
-existing owner-lock mechanism in the Git common directory, including key setup
-and qualification. A bounded wait reports `blocked` if another preparation holds
+existing owner-lock mechanism in the source repository's Git common directory,
+including key setup and qualification. A bounded wait reports `blocked` if another preparation holds
 the lock too long. Proven dead owners can be reclaimed; live or unverifiable
 owners remain protected.
 
-A successful command prints one `ready` line. Resolve from the prepared tree:
+A successful command prints one `ready` line naming the source repository and
+resolved base commit, for example `ready "/absolute/writer-a" repo
+"/absolute/control/repos/member" base <full-commit-sha>`. The preparation receipt
+in Git metadata records both as `repo` and `base`. Resolve from the prepared tree:
 
 ```bash
 cd /absolute/writer-a
@@ -61,8 +82,11 @@ To remove a prepared tree, run from its control workspace:
 aiwg ralph-external --remove-worker-tree /absolute/writer-a
 ```
 
-Removal refuses modified projections and dirty tracked or untracked work. It
-revokes only that workspace's approvals, deletes its effect-key account and removes
+Removal uses the source repository recorded in the receipt, including when invoked
+from the control repository with a different history. Use `--from /absolute/control`
+when removing from another directory. An optional `--repo` must match the recorded
+repository. Removal refuses modified projections and
+dirty tracked or untracked work. It revokes only that workspace's approvals, deletes its effect-key account and removes
 the worktree and receipt. Repeating removal of an absent tree succeeds. The branch
 remains available for review; there is no force-removal option. Unmanaged paths are
 never adopted or deleted.

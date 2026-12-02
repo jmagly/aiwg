@@ -42,8 +42,8 @@ async function repositoryLock(common) {
     }
   }
 }
-async function registeredTrees(control) {
-  return treeGit(control, ['worktree', 'list', '--porcelain', '-z']).split('\0')
+async function registeredTrees(repo) {
+  return treeGit(repo, ['worktree', 'list', '--porcelain', '-z']).split('\0')
     .filter(line => line.startsWith('worktree ')).map(line => line.slice(9));
 }
 async function canonical(filename) {
@@ -67,34 +67,36 @@ async function qualificationSnapshot(tree) {
   });
 }
 
-export async function prepareDispatchTree({ target, branch, base, from = process.cwd() }, runCli = cli) {
+export async function prepareDispatchTree({ target, branch, base, repo = process.cwd(), from = process.cwd() }, runCli = cli) {
   const control = await realpath(from);
+  repo = await realpath(treeGit(repo, ['rev-parse', '--show-toplevel']));
   const tree = await canonical(path.resolve(target));
-  const common = await realpath(path.resolve(control, treeGit(control, ['rev-parse', '--git-common-dir'])));
+  const common = await realpath(path.resolve(repo, treeGit(repo, ['rev-parse', '--git-common-dir'])));
   const lease = await repositoryLock(common);
   let created = false;
   let managed = false;
   let baseDigest;
   try {
     const source = await sourceInputs(control);
-    baseDigest = resolveBaseDigest({ repoRoot: control, revision: base });
-    const registered = (await registeredTrees(control)).includes(tree);
+    try { baseDigest = resolveBaseDigest({ repoRoot: repo, revision: base }); }
+    catch { throw new Error(`base ${JSON.stringify(base)} does not resolve to a commit in source repository ${JSON.stringify(repo)}`); }
+    const registered = (await registeredTrees(repo)).includes(tree);
     if (!registered) {
       // A pre-existing directory belongs to the operator, including an empty one.
       const { lstat } = await import('node:fs/promises');
       try { await lstat(tree); throw new Error('unmanaged existing worktree path; retained operator content'); }
       catch (error) { if (error.code !== 'ENOENT') throw error; }
-      treeGit(control, ['check-ref-format', '--branch', branch]);
+      treeGit(repo, ['check-ref-format', '--branch', branch]);
       const ref = `refs/heads/${branch}`;
-      if (treeGit(control, ['for-each-ref', '--format=%(refname)', ref]).split('\n').includes(ref)) throw new Error('branch already exists; retained existing branch');
+      if (treeGit(repo, ['for-each-ref', '--format=%(refname)', ref]).split('\n').includes(ref)) throw new Error('branch already exists; retained existing branch');
       await mkdir(path.dirname(tree), { recursive: true, mode: 0o700 });
       await mkdir(tree, { mode: 0o700 });
       // -b refuses an existing branch; never adopt or reset an unrelated branch.
-      try { treeGit(control, ['worktree', 'add', '-b', branch, tree, baseDigest]); }
+      try { treeGit(repo, ['worktree', 'add', '-b', branch, tree, baseDigest]); }
       catch (error) {
         // Git can create the branch before another Git lock prevents tree creation.
-        if (!(await registeredTrees(control)).includes(tree)) {
-          treeGit(control, ['update-ref', '-d', ref, baseDigest]);
+        if (!(await registeredTrees(repo)).includes(tree)) {
+          treeGit(repo, ['update-ref', '-d', ref, baseDigest]);
           await rmdir(tree).catch(() => {}); // Never recursively remove unexpected content.
         }
         throw error;
@@ -107,14 +109,14 @@ export async function prepareDispatchTree({ target, branch, base, from = process
     let receipt = stored === null ? null : JSON.parse(stored);
     if (receipt) validateReceipt(receipt);
     if (registered && !receipt) throw new Error('unmanaged registered worktree; no preparation receipt');
-    if (receipt && (receipt.tree !== tree || receipt.control !== control || receipt.branch !== branch || receipt.base !== baseDigest)) {
-      throw new Error('preparation identity drift: path, branch, control or base changed');
+    if (receipt && (receipt.tree !== tree || receipt.control !== control || (receipt.repo ?? receipt.control) !== repo || receipt.branch !== branch || receipt.base !== baseDigest)) {
+      throw new Error('preparation identity drift: path, branch, control, repository or base changed');
     }
     if (treeGit(tree, ['symbolic-ref', '--short', 'HEAD']) !== branch
       || treeGit(tree, ['rev-parse', 'HEAD']) !== baseDigest) throw new Error('branch or HEAD drift; retained worktree');
     if (receipt && receipt.source !== source.fingerprint) throw new Error('source drift: control config or models.json changed; retained projection');
     if (!receipt) {
-      receipt = { version: 1, tree, control, branch, base: baseDigest, source: source.fingerprint, ready: false,
+      receipt = { version: 1, tree, control, repo, branch, base: baseDigest, source: source.fingerprint, ready: false,
         files: await projectionPlan({ tree, gitDir, source, git: treeGit }) };
       await saveReceipt(filename, receipt);
     }
@@ -127,7 +129,7 @@ export async function prepareDispatchTree({ target, branch, base, from = process
       for (const file of receipt.files.filter(f => f.tracked)) {
         if (!treeGit(tree, ['ls-files', '-v', '--', file.relative]).startsWith('S ')) throw new Error(`index drift: ${file.relative}`);
       }
-      return { tree, unchanged: true };
+      return { tree, repo, base: baseDigest, unchanged: true };
     }
     await ensureExcludes(tree, treeGit);
     await applyProjection(tree, receipt.files, treeGit);
@@ -137,36 +139,45 @@ export async function prepareDispatchTree({ target, branch, base, from = process
     receipt.ready = true;
     receipt.qualification = await qualificationSnapshot(tree);
     await saveReceipt(filename, receipt);
-    return { tree, unchanged: false };
+    return { tree, repo, base: baseDigest, unchanged: false };
   } catch (error) {
     if (created && !managed) {
       try {
-        treeGit(control, ['worktree', 'remove', tree]);
-        treeGit(control, ['update-ref', '-d', `refs/heads/${branch}`, baseDigest]);
+        treeGit(repo, ['worktree', 'remove', tree]);
+        treeGit(repo, ['update-ref', '-d', `refs/heads/${branch}`, baseDigest]);
       } catch { /* Preserve unexpected changes rather than force-remove them. */ }
     }
     throw error;
   } finally { await lease.release(); }
 }
 
-export async function removeDispatchTree({ target, from = process.cwd() }) {
+export async function removeDispatchTree({ target, repo: requestedRepo, from = process.cwd() }) {
   const control = await realpath(from);
   const tree = await canonical(path.resolve(target));
-  const common = await realpath(path.resolve(control, treeGit(control, ['rev-parse', '--git-common-dir'])));
+  const { lstat } = await import('node:fs/promises');
+  try { await lstat(tree); }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return { tree, unchanged: true };
+  }
+  let gitDir;
+  try { gitDir = path.resolve(tree, treeGit(tree, ['rev-parse', '--git-dir'])); }
+  catch { throw new Error('unmanaged existing path; retained operator content'); }
+  const filename = path.join(gitDir, receiptName);
+  const raw = await readRegular(filename);
+  if (!raw) throw new Error('unmanaged registered worktree; no preparation receipt');
+  const receipt = JSON.parse(raw);
+  validateReceipt(receipt);
+  const repo = receipt.repo ?? receipt.control; // pre-#4637 receipts: control repository
+  if (receipt.tree !== tree || receipt.control !== control
+    || requestedRepo !== undefined && await realpath(treeGit(requestedRepo, ['rev-parse', '--show-toplevel'])) !== repo) {
+    throw new Error('preparation identity drift');
+  }
+  const common = await realpath(path.resolve(repo, treeGit(repo, ['rev-parse', '--git-common-dir'])));
   const lease = await repositoryLock(common);
   try {
-    if (!(await registeredTrees(control)).includes(tree)) {
-      const { lstat } = await import('node:fs/promises');
-      try { await lstat(tree); throw new Error('unmanaged existing path; retained operator content'); }
-      catch (error) { if (error.code !== 'ENOENT') throw error; }
-      return { tree, unchanged: true };
-    }
-    const gitDir = path.resolve(tree, treeGit(tree, ['rev-parse', '--git-dir']));
-    const raw = await readRegular(path.join(gitDir, receiptName));
-    if (!raw) throw new Error('unmanaged registered worktree; no preparation receipt');
-    const receipt = JSON.parse(raw);
-    validateReceipt(receipt);
-    if (receipt.tree !== tree || receipt.control !== control) throw new Error('preparation identity drift');
+    if (!(await registeredTrees(repo)).includes(tree)) throw new Error('preparation identity drift: tree is not registered in recorded source repository');
+    if (await readRegular(filename) !== raw) throw new Error('preparation receipt drift; retained worktree');
     await checkProjection(tree, receipt.files);
     if (treeGit(tree, ['status', '--porcelain', '--untracked-files=all'])) throw new Error('dirty worktree; retained operator work');
     // Capture the configured store while its config still exists; no key values are read.
@@ -178,7 +189,7 @@ export async function removeDispatchTree({ target, from = process.cwd() }) {
       await forgetWorkerApproval({ cwd: control, workspace: tree, yes: true });
     }
     for (const store of stores) await store.deleteSecret();
-    treeGit(control, ['worktree', 'remove', tree]);
+    treeGit(repo, ['worktree', 'remove', tree]);
     return { tree, unchanged: false };
   } finally { await lease.release(); }
 }

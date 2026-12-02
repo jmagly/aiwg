@@ -10,7 +10,10 @@ export const runtimeExcludes = ['/.aiwg/effects/', '/.aiwg/installation.json', '
 
 export function validateReceipt(receipt) {
   const names = ['.aiwg/aiwg.config', 'models.json'];
-  if (receipt.version !== 1 || typeof receipt.ready !== 'boolean' || !Array.isArray(receipt.files)
+  // Receipts written before #4637 have no repo: those trees were always created in the control repository.
+  const repo = receipt.repo ?? receipt.control;
+  if (typeof repo !== 'string' || !path.isAbsolute(repo) || !/^[a-f0-9]{40}$/.test(receipt.base)
+    || receipt.version !== 1 || typeof receipt.ready !== 'boolean' || !Array.isArray(receipt.files)
     || receipt.files.length !== names.length || receipt.files.some((file, index) =>
       file.relative !== names[index] || typeof file.content !== 'string' || digest(file.content) !== file.digest
       || file.before !== null && !/^[a-f0-9]{64}$/.test(file.before) || typeof file.tracked !== 'boolean')) {
