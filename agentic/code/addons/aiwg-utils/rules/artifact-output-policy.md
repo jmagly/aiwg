@@ -24,6 +24,7 @@ Before any durable AIWG plan/review/report/SDLC artifact, MUST resolve `.aiwg/ai
 - Write the canonical artifact to the configured AIWG artifact store first as the unambiguous source of truth. Never substitute, relocate, or omit it because of provider defaults.
 - Treat provider-native destinations as derived exports. Defaults: `canonical: aiwg`, `provider_native: explicit-only`. Only explicit task selection may choose an enabled supported destination; user/provider defaults cannot silently select one.
 - When both outputs are selected, record presentation reference, canonical path, authority, and timestamp in artifact-output provenance.
+- Claude destination IDs are `claude-code.design` and `claude-desktop.artifact`; registration never enables publication.
 - Unknown/unsupported destinations MUST fail safe with a clear diagnostic. Report honestly when the provider acts above AIWG's controllable prompt/tool boundary.
 - Project policy is the ceiling; within it, explicit task selection outranks user preferences and provider defaults. Higher-authority safety, privacy, and project data boundaries always apply.
 

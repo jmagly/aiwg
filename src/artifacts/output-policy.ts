@@ -1,6 +1,9 @@
 import { appendFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+/** Stable Claude presentation IDs; registration does not opt a project in. */
+export const CLAUDE_ARTIFACT_DESTINATIONS = ['claude-code.design', 'claude-desktop.artifact'] as const;
+
 export type ProviderNativeOutputMode = 'disabled' | 'explicit-only' | 'project-default';
 export type ArtifactDestinationUse = 'disabled' | 'user-requested' | 'project-default';
 
@@ -29,7 +32,7 @@ export interface ResolveArtifactOutputOptions {
   userPreference?: ArtifactOutputsConfig;
   explicitDestinations?: string[];
   providerDefaults?: string[];
-  supportedDestinations?: string[];
+  supportedDestinations?: readonly string[];
 }
 
 export function defaultArtifactOutputs(): Required<Pick<ArtifactOutputsConfig, 'canonical' | 'provider_native'>> & Pick<ArtifactOutputsConfig, 'destinations'> {
@@ -113,4 +116,34 @@ export async function recordArtifactOutputProvenance(artifactRoot: string, recor
   const value: ArtifactOutputProvenanceRecord = { schemaVersion: 'aiwg.artifact-output-provenance.v1', createdAt: new Date().toISOString(), ...record };
   await appendFile(path, `${JSON.stringify(value)}\n`, 'utf8');
   return path;
+}
+
+export interface WriteArtifactOutputsOptions extends ResolveArtifactOutputOptions {
+  /** Already resolved writable AIWG artifact root, including external roots. */
+  artifactRoot: string;
+  /** Persist the canonical artifact and return its path before any presentation. */
+  writeCanonical: () => Promise<string>;
+  /** Use a supported adapter and return its provider reference only after success. */
+  present: (destination: string, canonicalPath: string) => Promise<string>;
+}
+
+/** Shared lifecycle for AIWG-controlled exports; never intercepts provider behavior. */
+export async function writeArtifactOutputs(options: WriteArtifactOutputsOptions): Promise<ArtifactOutputSelection & { canonicalPath: string; provenancePaths: string[] }> {
+  const selection = resolveArtifactOutputs(options);
+  const canonicalPath = await options.writeCanonical();
+  const provenancePaths: string[] = [];
+  for (const destination of selection.presentations) {
+    const reference = await options.present(destination, canonicalPath);
+    if (!reference.trim()) throw new Error(`Destination '${destination}' returned no presentation reference; canonical artifact remains at '${canonicalPath}'.`);
+    provenancePaths.push(await recordArtifactOutputProvenance(options.artifactRoot, {
+      canonicalPath, presentationDestination: destination,
+      presentationReference: reference, authority: selection.authority[destination],
+    }));
+  }
+  return { ...selection, canonicalPath, provenancePaths };
+}
+
+/** Claude adapters share the resolver, ordering and provenance with other exports. */
+export function writeClaudeArtifactOutputs(options: Omit<WriteArtifactOutputsOptions, 'supportedDestinations'>) {
+  return writeArtifactOutputs({ ...options, supportedDestinations: CLAUDE_ARTIFACT_DESTINATIONS });
 }
