@@ -6,14 +6,15 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { sampleWorkerProcIdentity } from '../../../tools/ralph-external/lib/worker-process-identity.mjs';
 import { observeWorkerTermination } from '../../../tools/ralph-external/lib/worker-termination.mjs';
-import { sampleWorkerIdentity } from '../../../tools/ralph-external/process-monitor.mjs';
+import { sampleWorkerGroup, sampleWorkerIdentity } from '../../../tools/ralph-external/process-monitor.mjs';
+import { signalOwnedWorker } from '../../../tools/ralph-external/session-launcher.mjs';
 
 const roots = [];
 afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
 });
-const stat = (state, start = '100', parent = process.pid) =>
-  `123 (worker) ${state} ${parent} 123 123 ${Array(15).fill('0').join(' ')} ${start} 0\n`;
+const stat = (state, start = '100', parent = process.pid, flags = 0) =>
+  `123 (worker) ${state} ${parent} 123 123 0 0 ${flags} ${Array(12).fill('0').join(' ')} ${start} 0\n`;
 function fixture(state = 'Z') {
   const procRoot = fs.mkdtempSync(join(tmpdir(), 'aiwg-worker-birth-'));
   roots.push(procRoot);
@@ -80,5 +81,39 @@ describe('T-OG-04 kernel birth capture at exit (#3835)', () => {
       expect(sampleWorkerIdentity(zombie, { includeExited: true })).toMatchObject({ pid: zombie, state: 'Z', executable: null });
       expect(sampleWorkerIdentity(parent.pid)).toMatchObject({ pid: parent.pid, state: expect.stringMatching(/^[RS]$/) });
     } finally { parent.kill('SIGKILL'); }
+  });
+});
+
+// A member inside do_exit() has PF_EXITING (0x4) set and no /exe, but is not a zombie yet.
+describe.runIf(process.platform === 'linux')('group sampling while a member exits', () => {
+  const missingExe = { ...fs, readlinkSync: () => { throw Object.assign(new Error(), { code: 'ENOENT' }); } };
+  const exiting = flags => {
+    const input = fixture('R');
+    fs.writeFileSync(join(input.procRoot, '123/stat'), stat('R', '100', process.pid, flags));
+    return { ...input, fs: missingExe };
+  };
+
+  it('keeps an exiting member as present and owned, without an executable claim', () => {
+    const input = exiting(0x400004);
+    expect(sampleWorkerGroup(123, input)).toEqual([expect.objectContaining({ pid: 123, pgid: 123,
+      uid: process.getuid(), bootId: 'synthetic-boot', sessionId: 123, state: 'R', executable: null })]);
+    expect(sampleWorkerProcIdentity(123, input)).toBeNull(); // Identity capture never accepts it.
+  });
+
+  it('still refuses a live member whose executable is unreadable', () => {
+    expect(sampleWorkerGroup(123, exiting(0x400000))).toBeNull();
+  });
+
+  it('signals an owned group with an exiting member and refuses one it does not own', () => {
+    const [member] = sampleWorkerGroup(123, exiting(0x4));
+    const leader = { ...member, pid: 123, executable: '/usr/bin/worker' };
+    const signals = [];
+    const signal = members => signalOwnedWorker(leader, 'SIGKILL', { sample: () => leader, group: () => members,
+      supervisor: sampleWorkerIdentity(process.pid), kill: (...args) => signals.push(args) });
+    expect(signal([leader, { ...member, pid: 124 }])).toBe(true);
+    expect(signal([leader, { ...member, pid: 124, uid: member.uid + 1 }])).toBe(false);
+    expect(signal([leader, { ...member, pid: 124, sessionId: 999 }])).toBe(false);
+    expect(signal(null)).toBe(false);
+    expect(signals).toEqual([[-123, 'SIGKILL']]);
   });
 });
