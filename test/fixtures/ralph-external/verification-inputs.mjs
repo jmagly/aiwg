@@ -15,6 +15,13 @@ const self = import.meta.url;
 registerHooks({
   load(url, context, nextLoad) {
     const result = nextLoad(url, context);
+    if (url.endsWith('/tools/ralph-external/lib/verification-isolation.mjs')
+      && readFileSync(new URL('./mode.txt', self), 'utf8') !== 'real-bwrap') {
+      // Existing offline CLI fixtures own the synthetic systemd client. Never probe the host bwrap.
+      const binding = '[bwrapVerificationBackend, systemdVerificationBackend]';
+      if (!String(result.source).includes(binding)) throw new Error('Synthetic verifier backend binding changed');
+      return { ...result, source: String(result.source).replace(binding, '[systemdVerificationBackend]') };
+    }
     if (url.endsWith('/tools/ralph-external/lib/worker-invocation-processes.mjs')) {
       // The offline CLI gets a complete synthetic inventory, including any
       // real fixture descendants linked under clients/proc by the test.

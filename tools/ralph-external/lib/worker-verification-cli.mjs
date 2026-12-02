@@ -121,10 +121,10 @@ async function verifyWorkerRunRequest({ runDir, checks, artifactPath, deliverabl
   const capabilities = probeVerificationIsolationCapabilities();
   const missing = missingRequiredCapabilities(capabilities);
   const runnerRef = new URL('./trusted-verification.mjs', import.meta.url).href;
-  if (capabilities.mode !== 'systemd-unit' || missing.length) {
+  if (!capabilities.backend || missing.length) {
     return { status: 'blocked', verifierId: 'trusted-verification@1', runnerRef, artifactDigest: null, evidence: [],
-      findings: [`ISOLATION_UNAVAILABLE: required verification isolation is unavailable (${missing.join(', ')}); use a host with enforced write/home/network confinement`],
-      controlledContext: 'protected checks refused before execution', isolation: { mode: capabilities.mode, degraded: capabilities.degraded }, errorCode: 'ISOLATION_UNAVAILABLE' };
+      findings: [`ISOLATION_UNAVAILABLE: required verification isolation is unavailable (${missing.join(', ')}); ${capabilities.reason}`],
+      controlledContext: 'protected checks refused before execution', isolation: { mode: capabilities.mode, backend: capabilities.backend, degraded: capabilities.degraded, evidence: capabilities.evidence, rejectedBackends: capabilities.rejectedBackends }, errorCode: 'ISOLATION_UNAVAILABLE' };
   }
   // CLI arguments are conductor-owned protected definitions. Register exactly
   // their binaries, never a manifest, PATH search, directory or worker claim.

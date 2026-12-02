@@ -16,11 +16,12 @@ import path from 'node:path';
 import {
   buildVerificationExtraProperties,
   missingRequiredCapabilities,
-  probeVerificationIsolationCapabilities,
   REQUIRED_VERIFICATION_CAPABILITIES,
   resetVerificationIsolationCapabilityCache,
   runConfinedCheck,
 } from '../../../tools/ralph-external/lib/verification-isolation.mjs';
+
+import { probeSystemdVerificationCapabilities } from '../../../tools/ralph-external/lib/verification-systemd.mjs';
 
 let clientFixture: ReturnType<typeof systemdClientFixture>;
 const clientRoots: string[] = [];
@@ -35,8 +36,9 @@ afterEach(() => {
 });
 
 const SYSTEMD_UNIT_FIELDS = {
+  ROOTRO: '1', HOMEHIDDEN: '1', TMPMARKWRITE: '0',
   NONEWPRIVS: '1',
-  NETNS: 'net:[probe]',
+  NETNS: 'net:[111]',
   HOMECOUNT: '0',
   TMPMARK: '/tmp/does-not-exist-marker',
   SCRATCHWRITE: '0',
@@ -57,7 +59,7 @@ function fakeSpawnFactory({
   probeStdout,
   probeStatus = 0,
   probeError = null,
-  hostNetNs = 'net:[host]',
+  hostNetNs = 'net:[222]',
   hostNetNsFails = false,
 }: {
   probeStdout?: string;
@@ -89,7 +91,7 @@ function successfulProbeSpawn(launch: (args: string[], options: any) => any) {
       const scratchDir = args.find(arg => arg.startsWith('ReadWritePaths='))!.slice('ReadWritePaths='.length);
       writeFileSync(path.join(scratchDir, 'ok'), 'positive control');
       return { status: 0, stdout: stdoutFromFields({ ...SYSTEMD_UNIT_FIELDS,
-        TMPMARK: path.join(scratchDir, 'private-marker') }), stderr: '', error: null };
+        TMPMARK: '/tmp/aiwg-verify-fixture-never-created' }), stderr: '', error: null };
     }
     if (path.basename(cmd) === 'systemctl' && args.includes('show-environment')) {
       return { status: 0, stdout: 'AIWG_UNLISTED_SECRET=synthetic-manager-secret\n', stderr: '', error: null };
@@ -184,7 +186,7 @@ describe('verification client environment and read-isolation reporting', () => {
       expect(args.some(arg => arg.startsWith('InaccessiblePaths=') || arg.startsWith('TemporaryFileSystem='))).toBe(false);
       return { status: 0, stdout: '', stderr: '', error: null };
     });
-    const capabilities = probeVerificationIsolationCapabilities({ spawn, force: true });
+    const capabilities = probeSystemdVerificationCapabilities({ spawn, force: true });
     expect(capabilities).toMatchObject({ writeConfinement: 'enforced', homeReadIsolation: 'enforced',
       tmpIsolation: 'enforced', networkIsolation: 'enforced', arbitraryPathReadIsolation: 'degraded' });
     expect(missingRequiredCapabilities(capabilities)).toEqual([]);
@@ -198,13 +200,21 @@ describe('verification client environment and read-isolation reporting', () => {
 });
 
 describe.skipIf(process.platform !== 'linux')('B1 (round 2): probe is fail-closed end to end', () => {
+  it.each(['DONE:0', 'NETNS:', 'HOMECOUNT:', 'ROOTRO:', 'TMPMARK:relative', 'DONE:1\nDONE:1'])('rejects malformed or duplicate evidence: %s', replacement => {
+    const key = replacement.split(':')[0];
+    const fields = { ...SYSTEMD_UNIT_FIELDS } as Record<string, string>; delete fields[key];
+    const result = probeSystemdVerificationCapabilities({ spawn: fakeSpawnFactory({ probeStdout: stdoutFromFields(fields) + replacement + '\n' }), force: true });
+    expect(result.writeConfinement).toBe('degraded'); expect(result.networkIsolation).toBe('degraded');
+    expect(result.degraded[0].reason).toMatch(/malformed|ambiguous/);
+  });
+
   it('a probe unit that times out (spawn-level error, partial stdout) reports EVERY capability degraded, never defaulting a missing field to enforced', () => {
     const spawn = fakeSpawnFactory({
-      probeStdout: 'NONEWPRIVS:1\nNETNS:net:[probe]\n', // partial: missing SCRATCHWRITE/TMPWRITE/etc and DONE
+      probeStdout: 'NONEWPRIVS:1\nNETNS:net:[111]\n', // partial: missing SCRATCHWRITE/TMPWRITE/etc and DONE
       probeStatus: null,
       probeError: { code: 'ETIMEDOUT', message: 'timed out' },
     });
-    const result = probeVerificationIsolationCapabilities({ spawn, force: true });
+    const result = probeSystemdVerificationCapabilities({ spawn, force: true });
     expect(result.mode).toBe('systemd-unit');
     for (const capability of ['writeConfinement', 'tmpWriteConfinement', 'noNewPrivileges', 'homeReadIsolation', 'tmpIsolation', 'networkIsolation', 'arbitraryPathReadIsolation']) {
       expect(result[capability]).toBe('degraded');
@@ -214,7 +224,7 @@ describe.skipIf(process.platform !== 'linux')('B1 (round 2): probe is fail-close
 
   it('a probe unit that exits non-zero (no spawn-level error) is ALSO treated as a full probe failure, not partially parsed', () => {
     const spawn = fakeSpawnFactory({ probeStdout: stdoutFromFields(SYSTEMD_UNIT_FIELDS), probeStatus: 7, probeError: null });
-    const result = probeVerificationIsolationCapabilities({ spawn, force: true });
+    const result = probeSystemdVerificationCapabilities({ spawn, force: true });
     expect(result.writeConfinement).toBe('degraded');
     expect(result.tmpWriteConfinement).toBe('degraded');
     expect(result.degraded.some(entry => entry.capability === 'probe')).toBe(true);
@@ -224,7 +234,7 @@ describe.skipIf(process.platform !== 'linux')('B1 (round 2): probe is fail-close
     const fields = { ...SYSTEMD_UNIT_FIELDS };
     delete (fields as Record<string, string>).DONE;
     const spawn = fakeSpawnFactory({ probeStdout: stdoutFromFields(fields), probeStatus: 0, probeError: null });
-    const result = probeVerificationIsolationCapabilities({ spawn, force: true });
+    const result = probeSystemdVerificationCapabilities({ spawn, force: true });
     expect(result.networkIsolation).toBe('degraded');
     expect(result.writeConfinement).toBe('degraded');
     expect(result.degraded.some(entry => entry.capability === 'probe' && /missing/.test(entry.reason))).toBe(true);
@@ -232,7 +242,7 @@ describe.skipIf(process.platform !== 'linux')('B1 (round 2): probe is fail-close
 
   it('a failed host-netns lookup fails the WHOLE probe closed, never implying isolation from an empty/unknown baseline', () => {
     const spawn = fakeSpawnFactory({ hostNetNsFails: true, probeStdout: stdoutFromFields(SYSTEMD_UNIT_FIELDS) });
-    const result = probeVerificationIsolationCapabilities({ spawn, force: true });
+    const result = probeSystemdVerificationCapabilities({ spawn, force: true });
     expect(result.networkIsolation).toBe('degraded');
     expect(result.writeConfinement).toBe('degraded'); // whole probe failed, not just network
     expect(result.degraded.some(entry => entry.capability === 'probe' && /network namespace/.test(entry.reason))).toBe(true);
@@ -244,21 +254,21 @@ describe.skipIf(process.platform !== 'linux')('B1 (round 2): probe is fail-close
       calls++;
       return fakeSpawnFactory({ hostNetNsFails: true })(cmd, args);
     };
-    probeVerificationIsolationCapabilities({ spawn: countingFail, force: true });
+    probeSystemdVerificationCapabilities({ spawn: countingFail, force: true });
     const callsAfterFirst = calls;
-    probeVerificationIsolationCapabilities({ spawn: countingFail }); // no force: true this time
+    probeSystemdVerificationCapabilities({ spawn: countingFail }); // no force: true this time
     expect(calls).toBeGreaterThan(callsAfterFirst);
   });
 
-  it('a successful probe IS cached: a second call with a call-counting spawn does not re-invoke it', () => {
+  it('the systemd backend caches complete measurements: a second call does not re-invoke it', () => {
     let calls = 0;
     const counting = (cmd: string, args: string[] = []) => {
       calls++;
       return fakeSpawnFactory({ probeStdout: stdoutFromFields(SYSTEMD_UNIT_FIELDS) })(cmd, args);
     };
-    probeVerificationIsolationCapabilities({ spawn: counting, force: true });
+    probeSystemdVerificationCapabilities({ spawn: counting, force: true });
     const callsAfterFirst = calls;
-    probeVerificationIsolationCapabilities({ spawn: counting });
+    probeSystemdVerificationCapabilities({ spawn: counting });
     expect(calls).toBe(callsAfterFirst);
   });
 
@@ -268,7 +278,7 @@ describe.skipIf(process.platform !== 'linux')('B1 (round 2): probe is fail-close
     // -- proving writeConfinement depends on the OUTSIDE existsSync check,
     // not the self-reported shell exit code alone.
     const spawn = fakeSpawnFactory({ probeStdout: stdoutFromFields(SYSTEMD_UNIT_FIELDS) });
-    const result = probeVerificationIsolationCapabilities({ spawn, force: true });
+    const result = probeSystemdVerificationCapabilities({ spawn, force: true });
     expect(result.writeConfinement).toBe('degraded');
     expect(result.degraded.some(entry => entry.capability === 'writeConfinement' && /did not work/.test(entry.reason))).toBe(true);
   });
@@ -276,7 +286,7 @@ describe.skipIf(process.platform !== 'linux')('B1 (round 2): probe is fail-close
 
 describe('B1 (round 2): runConfinedCheck refuses on EVERY required capability, not write confinement alone', () => {
   it('REQUIRED_VERIFICATION_CAPABILITIES names write confinement, home protection, and network', () => {
-    expect(REQUIRED_VERIFICATION_CAPABILITIES).toEqual(['writeConfinement', 'homeReadIsolation', 'networkIsolation']);
+    expect(REQUIRED_VERIFICATION_CAPABILITIES).toEqual(['writeConfinement', 'homeReadIsolation', 'networkIsolation', 'tmpIsolation', 'tmpWriteConfinement', 'noNewPrivileges']);
   });
 
   it('missingRequiredCapabilities reports homeReadIsolation/networkIsolation gaps even when writeConfinement alone is enforced', () => {
@@ -285,7 +295,7 @@ describe('B1 (round 2): runConfinedCheck refuses on EVERY required capability, n
       networkIsolation: 'degraded', tmpIsolation: 'degraded', noNewPrivileges: 'enforced',
       tmpWriteConfinement: 'degraded', arbitraryPathReadIsolation: 'degraded', degraded: [],
     };
-    expect(missingRequiredCapabilities(capabilities)).toEqual(['homeReadIsolation', 'networkIsolation']);
+    expect(missingRequiredCapabilities(capabilities)).toEqual(['homeReadIsolation', 'networkIsolation', 'tmpIsolation', 'tmpWriteConfinement']);
   });
 
   it.skipIf(process.platform !== 'linux')('runConfinedCheck refuses when writeConfinement is the ONLY degraded capability (old bug: refusal checked write confinement only, so this would previously still refuse correctly) AND when home/network are the only degraded ones (previously this would have WRONGLY proceeded)', () => {
@@ -314,9 +324,9 @@ describe('B1 (round 2): allowDegradedIsolation is a strict boolean gate', () => 
     expect(result.error?.code).toBe('ISOLATION_UNAVAILABLE');
   });
 
-  it('accepts only the literal boolean true', () => {
+  it('also refuses the legacy literal boolean true', () => {
     const result = runConfinedCheck({ command: '/bin/echo', args: [], worktreeRootReal: '/tmp', spawn: degradedModeSpawn(), allowDegradedIsolation: true });
-    expect(result.error?.code).not.toBe('ISOLATION_UNAVAILABLE');
+    expect(result.error?.code).toBe('ISOLATION_UNAVAILABLE');
   });
 
   it('defaults to refusing (false) when omitted', () => {
@@ -325,14 +335,14 @@ describe('B1 (round 2): allowDegradedIsolation is a strict boolean gate', () => 
   });
 });
 
-describe('HIGH m2 regression: a degraded launch uses the SAME strict env allowlist as a confined launch', () => {
+describe('HIGH m2 regression: unavailable isolation never launches a child or exposes secrets', () => {
   it.skipIf(process.platform !== 'linux')('an unlisted synthetic secret in the conductor environment does not survive into the degraded child process', ctx => {
     // The probe-related calls report "no systemd" (forcing the degraded,
     // allowDegradedIsolation-opt-in branch); the ACTUAL check command is
     // delegated to the real spawnSync so this observes real child-process
     // environment behavior, not a mocked one.
     const fakeSpawn: typeof realSpawnSync = ((cmd: string, args: readonly string[] = [], opts: Record<string, unknown>) => {
-      if (path.basename(cmd) === 'systemd-run' || path.basename(cmd) === 'systemctl' || cmd === 'readlink') {
+      if (path.basename(cmd) === 'systemd-run' || path.basename(cmd) === 'systemctl' || cmd === 'readlink' || cmd === '/usr/bin/bwrap') {
         return { status: 1, stdout: '', stderr: 'no systemd', error: null } as ReturnType<typeof realSpawnSync>;
       }
       // `opts.timeout` is already set by runConfinedCheck() (from
@@ -353,8 +363,8 @@ describe('HIGH m2 regression: a degraded launch uses the SAME strict env allowli
       timeoutMs: 10000,
     });
     if (result.error?.code === 'EPERM') { ctx.skip('sandbox denies real executable spawn'); return; }
-    expect(result.error).toBeUndefined();
-    expect(String(result.stdout)).toBe('ABSENT');
+    expect(result.error?.code).toBe('ISOLATION_UNAVAILABLE');
+    expect(String(result.stdout)).toBe('');
   }, 15000);
 });
 
@@ -412,23 +422,23 @@ describe.skipIf(process.platform !== 'linux')('B1 (round 2): the /tmp probe mark
     // in for a write that actually landed on host /tmp), never deleted by
     // the (fake) unit itself -- proving the outside check, not a
     // self-report, is what detects and cleans it up.
-    const scratchHome = mkdtempSync(path.join(tmpdir(), 'aiwg-verify-fake-tmpmark-'));
+    const scratchHome = mkdtempSync('/tmp/aiwg-verify-fake-tmpmark-');
     const markerPath = path.join(scratchHome, 'leaked-marker');
     writeFileSync(markerPath, 'leaked\n');
     const fields = { ...SYSTEMD_UNIT_FIELDS, TMPMARK: markerPath };
     const spawn = fakeSpawnFactory({ probeStdout: stdoutFromFields(fields) });
-    const result = probeVerificationIsolationCapabilities({ spawn, force: true });
+    const result = probeSystemdVerificationCapabilities({ spawn, force: true });
     expect(result.tmpIsolation).toBe('degraded');
     expect(existsSync(markerPath)).toBe(false); // cleaned up by the probe function itself
     rmSync(scratchHome, { recursive: true, force: true });
   });
 
   it('a marker path that was never created (the realistic "PrivateTmp enforced" case) reports tmpIsolation enforced without error', () => {
-    const notMarkDir = mkdtempSync(path.join(tmpdir(), 'aiwg-verify-fake-notmark-'));
+    const notMarkDir = mkdtempSync('/tmp/aiwg-verify-fake-notmark-');
     try {
       const fields = { ...SYSTEMD_UNIT_FIELDS, TMPMARK: path.join(notMarkDir, 'never-created') };
       const spawn = fakeSpawnFactory({ probeStdout: stdoutFromFields(fields) });
-      const result = probeVerificationIsolationCapabilities({ spawn, force: true });
+      const result = probeSystemdVerificationCapabilities({ spawn, force: true });
       expect(result.tmpIsolation).toBe('enforced');
     } finally {
       rmSync(notMarkDir, { recursive: true, force: true });
@@ -440,9 +450,9 @@ describe('B1 (round 2): a host with no systemd user manager at all is still cach
   it('caches the "no systemd" degraded result so repeated calls do not keep re-shelling out', () => {
     let calls = 0;
     const noSystemd = () => { calls++; return { status: 1, stdout: '', stderr: 'nope', error: null }; };
-    probeVerificationIsolationCapabilities({ spawn: noSystemd, force: true });
+    probeSystemdVerificationCapabilities({ spawn: noSystemd, force: true });
     const callsAfterFirst = calls;
-    probeVerificationIsolationCapabilities({ spawn: noSystemd });
+    probeSystemdVerificationCapabilities({ spawn: noSystemd });
     expect(calls).toBe(callsAfterFirst);
   });
 });

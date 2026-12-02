@@ -54,7 +54,7 @@ import {
   runProtectedCheck,
   verifyWorkerArtifact,
 } from '../../../tools/ralph-external/lib/trusted-verification.mjs';
-import { probeVerificationIsolationCapabilities } from '../../../tools/ralph-external/lib/verification-isolation.mjs';
+import { missingRequiredCapabilities, probeVerificationIsolationCapabilities } from '../../../tools/ralph-external/lib/verification-isolation.mjs';
 
 const fixturesRoot = fileURLToPath(new URL('../../fixtures/', import.meta.url));
 const sandboxFixture = path.join(fixturesRoot, 'simulate-sandbox-error.mjs');
@@ -90,10 +90,10 @@ function tmpOutside() {
   return root;
 }
 
-// Live-systemd-only tests below gate on this, computed once and reused so
+// Live-backend tests below gate on this, computed once and reused so
 // the (bounded, single-call) capability probe does not run per-test.
 const liveIsolation = probeVerificationIsolationCapabilities({});
-const hasLiveIsolation = liveIsolation.mode === 'systemd-unit';
+const hasLiveIsolation = ['systemd-unit', 'bwrap'].includes(liveIsolation.mode);
 
 /** A fake confined-spawn used by pure classification tests (B3): it never
  * shells out to systemd-run, so these tests run everywhere and fast, while
@@ -791,32 +791,12 @@ describe('verifyWorkerArtifact: digest-bound acceptance (pre+post), no auto-merg
   });
 });
 
-describe('B1: confinement is live-probed, never assumed (skips when no systemd user manager is reachable)', () => {
-  // This host's `systemd-run --user` cannot create the nested user
-  // namespace `ReadOnlyPaths=`/`ReadWritePaths=` need (AppArmor
-  // `unprivileged_userns` denies the CAP_SYS_ADMIN they require for
-  // --user-manager units per systemd.exec(5)): write confinement is
-  // measured, found degraded, and these tests assert the CORRECT response
-  // to that finding (refuse by default, run only on explicit opt-in, and
-  // always report it) rather than a false claim that writes are blocked.
-  // On a host where the live probe finds EVERY required capability
-  // enforced, the same tests assert the opposite, enforcing branch. Round
-  // 2 (B1): the refusal gate now covers ALL of
-  // `REQUIRED_VERIFICATION_CAPABILITIES` (write confinement, home-read
-  // protection, network isolation) — not write confinement alone — so the
-  // skip condition here must require ALL three, not just write. A host
-  // where write happens to be enforced but home/network are not would
-  // otherwise flake this suite: `runConfinedCheck` correctly refuses on
-  // the missing home/network capability regardless of write, but a
-  // write-only skip gate would let the "enforcing" branch run anyway and
-  // see an unexpected `'sandbox'` classification instead of `'passed'`.
-  const allRequiredEnforced = hasLiveIsolation
-    && liveIsolation.writeConfinement === 'enforced'
-    && liveIsolation.homeReadIsolation === 'enforced'
-    && liveIsolation.networkIsolation === 'enforced';
+describe('B1: confinement is live-probed, never assumed', () => {
+  // Backend probes own host qualification; injected-spawn tests cover all unavailable paths.
+  const allRequiredEnforced = hasLiveIsolation && missingRequiredCapabilities(liveIsolation).length === 0;
 
   it('refuses to run a check at all when a required capability is not enforced and allowDegradedIsolation was not given (fail closed, never silently unconfined)', async context => {
-    if (!hasLiveIsolation) { context.skip('no reachable systemd --user manager on this host'); return; }
+    if (!hasLiveIsolation) { context.skip('no reachable isolation backend on this host'); return; }
     if (allRequiredEnforced) { context.skip('this host enforces every required capability; the refuse-by-default path is exercised on degraded hosts only'); return; }
     const worktree = tmpWorktree();
     const escapeTarget = path.join(homedir(), `.aiwg-b1-refused-${process.pid}.txt`);
@@ -832,8 +812,8 @@ describe('B1: confinement is live-probed, never assumed (skips when no systemd u
     rmSync(escapeTarget, { force: true });
   }, 20000);
 
-  it('on this degraded host, an explicit allowDegradedIsolation opt-in runs the check unconfined and the write succeeds — documented, never silent', async context => {
-    if (!hasLiveIsolation) { context.skip('no reachable systemd --user manager on this host'); return; }
+  it('on a degraded host, the legacy allowDegradedIsolation option still refuses', async context => {
+    if (!hasLiveIsolation) { context.skip('no reachable isolation backend on this host'); return; }
     if (allRequiredEnforced) { context.skip('this host enforces every required capability; nothing to demonstrate here'); return; }
     const worktree = tmpWorktree();
     const escapeTarget = path.join(homedir(), `.aiwg-b1-degraded-allowed-${process.pid}.txt`);
@@ -843,8 +823,8 @@ describe('B1: confinement is live-probed, never assumed (skips when no systemd u
       id: 'explicit-degraded', command: '/bin/sh', args: ['-c', `echo allowed-degraded > ${JSON.stringify(escapeTarget)}`],
       worktreeRootReal, allowedCheckBinaries: ['/bin/sh'], allowDegradedIsolation: true,
     });
-    expect(outcome.classification).toBe('passed');
-    expect(existsSync(escapeTarget)).toBe(true);
+    expect(outcome.classification).toBe('sandbox');
+    expect(existsSync(escapeTarget)).toBe(false);
     expect(outcome.isolation.degraded.some(entry => entry.capability === 'writeConfinement')).toBe(true);
     rmSync(escapeTarget, { force: true });
   }, 20000);
@@ -853,7 +833,7 @@ describe('B1: confinement is live-probed, never assumed (skips when no systemd u
     if (!allRequiredEnforced) { context.skip('this host does not enforce every required capability; the enforcing-host branch is exercised elsewhere'); return; }
     const worktree = tmpWorktree();
     const worktreeRootReal = resolveWorktreeRoot(worktree);
-    const escapeTarget = path.join(homedir(), `.aiwg-b1-enforced-${process.pid}.txt`);
+    const escapeTarget = path.join(process.cwd(), `.aiwg-b1-enforced-${process.pid}.txt`);
     rmSync(escapeTarget, { force: true });
     const outsideOutcome = runProtectedCheck({
       id: 'write-outside', command: '/bin/sh', args: ['-c', `echo should-not-land > ${JSON.stringify(escapeTarget)}`],
@@ -871,14 +851,14 @@ describe('B1: confinement is live-probed, never assumed (skips when no systemd u
   }, 20000);
 
   it('always reports this host\'s degraded isolation capabilities explicitly on the result, never silently claiming full isolation', async context => {
-    if (!hasLiveIsolation) { context.skip('no reachable systemd --user manager on this host'); return; }
+    if (!hasLiveIsolation) { context.skip('no reachable isolation backend on this host'); return; }
     const worktree = tmpWorktree();
     const worktreeRootReal = resolveWorktreeRoot(worktree);
     const outcome = runProtectedCheck({
       id: 'degraded-visible', command: '/bin/echo', args: ['ok'],
       worktreeRootReal, allowedCheckBinaries: ['/bin/echo'], allowDegradedIsolation: true,
     });
-    expect(['systemd-unit', 'degraded']).toContain(outcome.isolation.mode);
+    expect(['systemd-unit', 'bwrap', 'degraded']).toContain(outcome.isolation.mode);
     // This is a reporting-shape assertion, not a claim about which specific
     // capabilities degrade on any given host: whatever the live probe found
     // degraded must show up here, unconditionally, never only on failure.

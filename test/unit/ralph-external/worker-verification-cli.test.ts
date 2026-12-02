@@ -56,6 +56,26 @@ function fixture(mode = 'enforced') {
 }
 
 describe('T-OG-04 installed CLI trusted verification', () => {
+  it.skipIf(process.platform !== 'linux')('qualifies real bwrap: node/git accept good content and reject a mutation', ctx => {
+    const f = fixture('real-bwrap');
+    const code = 'if(require("node:child_process").spawnSync("/usr/bin/git", ["--version"], {timeout:5000}).status !== 0) process.exit(3); '
+      + 'if(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).status !== "completed") process.exit(1)';
+    const good = f.invoke(['--check', f.check(code)]);
+    if (good.output.errorCode === 'ISOLATION_UNAVAILABLE') {
+      // Host qualifications are recorded separately; the offline selection tests always run.
+      expect(good.output.status).toBe('blocked');
+      ctx.skip(good.output.findings.join('; '));
+      return;
+    }
+    expect(good.output.status).toBe('accepted');
+    expect(good.output.isolation.backend).toBe('bwrap');
+    writeFileSync(f.artifact, '{"status":"mutated"}');
+    const bad = f.invoke(['--check', f.check(code)]);
+    expect(bad.output.status).toBe('rejected');
+    expect(bad.output.isolation.backend).toBe('bwrap');
+    expect(bad.status).toBe(1);
+  });
+
   it.each([false, true])('forwards every typed publication refusal before executing checks (MCP: %s)', mcp => {
     const f = fixture(), deliverable = path.join(f.root, 'answer.json'), marker = path.join(f.worktree, 'check-ran');
     const check = f.check(`require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'ran')`);

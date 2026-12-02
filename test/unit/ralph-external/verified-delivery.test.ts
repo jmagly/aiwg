@@ -21,7 +21,7 @@ vi.mock('../../../tools/ralph-external/lib/worker-inputs.mjs', async original =>
     ? Buffer.from(JSON.stringify(fake.record)) : actual.boundedPrivateRead(filename, ...args) };
 });
 vi.mock('../../../tools/ralph-external/lib/verification-isolation.mjs', () => ({
-  probeVerificationIsolationCapabilities: () => ({ mode: fake.degraded ? 'degraded' : 'systemd-unit', degraded: [] }),
+  probeVerificationIsolationCapabilities: () => ({ backend: fake.degraded ? null : 'systemd', mode: fake.degraded ? 'degraded' : 'systemd-unit', degraded: [] }),
   missingRequiredCapabilities: () => fake.degraded ? ['homeReadIsolation'] : [],
 }));
 vi.mock('../../../tools/ralph-external/lib/worker-delivery-record.mjs', () => ({ prepareDeliveryRecord: (...args: any[]) => fake.prepare(...args), lookupDeliveryRecord: (...args: any[]) => fake.lookup(...args) }));

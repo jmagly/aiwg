@@ -227,7 +227,7 @@ export function assertInterpreterArgsSafeForDegradedConfinement(command, args = 
   if (allowWorktreeInterpreterArgs === true) return;
   const base = path.basename(String(command));
   if (!INTERPRETER_BASENAMES.has(base)) return;
-  const degraded = !capabilities || capabilities.mode !== 'systemd-unit' || missingRequiredCapabilities(capabilities).length > 0;
+  const degraded = !capabilities || missingRequiredCapabilities(capabilities).length > 0;
   if (!degraded) return;
   const referencesWorktree = worktreeRootReal && args.some(token => {
     if (typeof token !== 'string' || token.length === 0) return false;
@@ -954,6 +954,7 @@ function verifyWorkerArtifactPinned({ worktreeRootReal, artifactPath, checks, al
   const hasSandboxFailure = outcomes.some(outcome => outcome.classification === 'sandbox');
 
   const isolationSummary = {
+    ...outcomes[0]?.isolation,
     mode: outcomes[0]?.isolation?.mode ?? 'n/a',
     degraded: outcomes.flatMap(outcome => outcome.isolation?.degraded ?? []),
   };
