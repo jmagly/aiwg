@@ -43,7 +43,12 @@
             "id": "ci-unit",
             "capability": "ci-test",
             "inputs": {
-              "suite": "unit"
+              "suite": "unit",
+              "workspace": ".",
+              "command": "npm test -- --reporter=json --outputFile=ci-evidence/unit.tests.json",
+              "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "report_adapter": "vitest-json",
+              "expected_suites": ["unit"]
             },
             "retry": {
               "max_attempts": 3,

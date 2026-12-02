@@ -162,3 +162,15 @@ probe/exclusion records, report digests and the collection/verdict distinction.
 Update both provider goldens together when adopting bindings. Project-owned
 adapters remain prerequisites; a resource definition or schema validation is
 not evidence that an install, build, verification or suite has executed.
+
+
+The paired controls goldens show separate dependent gate jobs for the verified
+trace scalar and each coverage selector. CI_GATE_BINDING identifies `trace` or
+`coverage:<slice>` in the reviewed CI_BINDINGS plan and must match its gate job
+entry. Retain ci-evidence/ and raw coverage reports in the immutable provider
+artifact before these jobs run. Gate adapters download by run/revision, compare
+accepted input snapshots, recompute report/blob digests and check original
+statuses. Missing/invalid reports HOLD with a nonzero gate exit; collection
+success alone supplies no verdict. Selectors are evaluated separately, with the
+source pack parameters, never pooled into one coverage observation. Adapter
+implementation remains a project prerequisite; no runtime engine ships here.

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Ajv from 'ajv';
-import { resolveJobExecution, checkJobExecutionDrift } from './job-execution.mjs';
+import { resolveJobExecution, checkJobExecutionDrift, checkGateExecutionDrift, hasExecutionControls } from './job-execution.mjs';
 import { recoveryValidators } from './recovery.mjs';
 import { load } from 'js-yaml';
 import { capacityValidators } from './capacity.mjs';
@@ -109,10 +109,11 @@ export function validateConstraints(pipeline, environments, registry, { phase = 
   if (!['schema', 'render-time', 'audit-time'].includes(phase)) throw new Error(`unknown phase '${phase}'`);
   assertValid(registry.validatePipeline, pipeline, 'CIPipeline');
   const execution = resolveJobExecution(pipeline, environments, executionBindings);
-  if (phase === 'audit-time' && !workflows.length && pipeline.spec.stages.some(stage => stage.jobs.some(job => job.steps || job.strategy || job.environment))) {
+  if (phase === 'audit-time' && !workflows.length && (hasExecutionControls(pipeline, environments) || executionBindings.gates)) {
     throw new Error('job execution: audit requires a workflow preview');
   }
   checkJobExecutionDrift(pipeline, workflows, execution);
+  checkGateExecutionDrift(pipeline, workflows, execution, executionBindings);
   const availableValidators = { ...capacityValidators, ...pipelineShapeValidators({ workflows, shapeBindings }), ...recoveryValidators, ...validators };
   const diagnostics = [];
   const byName = new Map();
@@ -161,11 +162,13 @@ export function renderWithConstraints(pipeline, environments, registry, project,
   if (!result.valid) throw new Error(result.diagnostics.filter(item => item.enforcement === 'blocking')
     .map(item => item.message).join('\n'));
   const output = project(pipeline, environments);
-  if (pipeline.spec.stages.some(stage => stage.jobs.some(job => job.steps || job.strategy || job.environment))) {
+  if (hasExecutionControls(pipeline, environments) || options.executionBindings?.gates) {
     const previews = Array.isArray(output) ? output : [output];
     if (!previews.length) throw new Error('job execution: projection requires a workflow preview');
     checkJobExecutionDrift(pipeline, previews.map(preview => typeof preview === 'string' ? load(preview) : preview),
       resolveJobExecution(pipeline, environments, options.executionBindings));
+    checkGateExecutionDrift(pipeline, previews.map(preview => typeof preview === 'string' ? load(preview) : preview),
+      resolveJobExecution(pipeline, environments, options.executionBindings), options.executionBindings);
   }
   return output;
 }

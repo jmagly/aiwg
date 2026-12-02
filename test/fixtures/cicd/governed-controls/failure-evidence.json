@@ -1,0 +1,33 @@
+{
+  "substantive_statuses": {
+    "test/step-19-testing-quality": 1,
+    "test/step-31": 1
+  },
+  "diagnostics": [
+    {
+      "probe": "runner-headroom",
+      "status": "unavailable",
+      "exit_code": 1
+    }
+  ],
+  "uploads": [
+    {
+      "step": "step-32",
+      "if": "${{ always() }}",
+      "collection_exit": 0,
+      "source_status_preserved": true
+    },
+    {
+      "step": "step-42",
+      "if": "${{ always() }}",
+      "collection_exit": 0,
+      "source_status_preserved": true
+    }
+  ],
+  "trace": {
+    "verdict": "FAIL",
+    "gate_value": 0,
+    "exit_code": 1
+  },
+  "final_job_exit": 1
+}

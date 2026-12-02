@@ -7,8 +7,8 @@ metadata:
   annotations:
     blast-radius: "authorized artifact storage and retention"
 spec:
-  description: "Upload immutable build artifacts and their digest manifest to the authorized artifact store with retention controls. Verify downloaded metadata matches the local digests before exposing artifact references."
-  version: "1.0.0"
+  description: "Upload immutable build artifacts and their digest manifest to the authorized artifact store with retention controls. Verify downloaded metadata matches the local digests before exposing artifact references. Use an explicit step if always() for failure evidence; upload success proves retention only. source_status_ref binds the original substantive command statuses captured before collection, which must remain unchanged and be re-propagated after collection. Missing evidence fails with if_no_files_found error; never fabricate empty passing reports. No credentials or private keys in uploads."
+  version: "1.1.0"
   inputs:
     - name: artifacts
       type: list
@@ -20,6 +20,8 @@ spec:
       type: integer
       required: false
       default: 30
+    - {name: if_no_files_found, type: string, required: false, default: error}
+    - {name: source_status_ref, type: path, required: false}
   outputs:
     - name: artifact_refs
       type: list
@@ -27,7 +29,8 @@ spec:
       type: boolean
     - name: evidence_path
       type: path
+    - {name: source_status_preserved, type: boolean}
   idempotent: true
   verification:
-    command: "jq -e '.digests_verified == true and (.artifact_refs | length > 0)' '{{ evidence_path }}'"
+    command: "jq -e '.digests_verified == true and (.artifact_refs | length > 0) and (if .inputs.if_no_files_found != null then .inputs.if_no_files_found == \"error\" else true end) and (if .inputs.source_status_ref != null then .source_status_preserved == true else true end)' '{{ evidence_path }}'"
     expect: "true"

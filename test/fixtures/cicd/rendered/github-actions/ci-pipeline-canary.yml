@@ -1,5 +1,5 @@
 # Inert golden preview; never installed as AIWG CI.
-# Recipe: agentic/code/extensions/cicd-github-actions/templates/cicd-github-actions-workflow.md v1.0.0
+# Recipe: agentic/code/extensions/cicd-github-actions/templates/cicd-github-actions-workflow.md v1.2.0
 # Source: test/fixtures/cicd/valid/ci-pipeline-canary.json + ci-environment.json
 # Requires reviewed project adapters/bindings and provisioned Node 24 runtime.
 name: ci-canary
@@ -35,7 +35,7 @@ jobs:
         env:
           CI_BINDINGS: ci/bindings.json
           CI_CAPABILITY: ci-test
-          CI_INPUTS: '{"suite":"unit"}'
+          CI_INPUTS: '{"suite":"unit","workspace":".","command":"npm test -- --reporter=json --outputFile=ci-evidence/unit.tests.json","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","report_adapter":"vitest-json","expected_suites":["unit"]}'
           CI_RETRY: '{"max_attempts":3,"backoff":"exponential"}'
         run: node ci/capability.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

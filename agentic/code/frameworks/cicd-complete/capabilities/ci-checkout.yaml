@@ -7,8 +7,8 @@ metadata:
   annotations:
     blast-radius: "workspace files only; repository access is read-only"
 spec:
-  description: "Obtain the requested repository revision into an isolated workspace; record the resolved immutable revision and refuse a mismatch. Apply ci-action-pinning in provider implementations and dev-ci-self-contained for workspace independence."
-  version: "1.0.0"
+  description: "Obtain the requested repository revision into an isolated workspace; record the resolved immutable revision and refuse a mismatch. fetch_depth is a nonnegative integer: zero requests full history, including merge side parents for ci-verify-source push-range verification. Verify the repository is not shallow before setting history_complete; missing history is a hard failure. Provider checkout uses persist-credentials false. Apply ci-action-pinning and dev-ci-self-contained."
+  version: "1.1.0"
   inputs:
     - name: repository
       type: string
@@ -19,6 +19,7 @@ spec:
     - name: workspace
       type: path
       required: true
+    - {name: fetch_depth, type: integer, required: false, default: 1}
   outputs:
     - name: resolved_revision
       type: string
@@ -28,7 +29,8 @@ spec:
       type: boolean
     - name: evidence_path
       type: path
+    - {name: history_complete, type: boolean}
   idempotent: true
   verification:
-    command: "jq -e '.revision_verified == true and (.resolved_revision | length > 0)' '{{ evidence_path }}'"
+    command: "jq -e '.revision_verified == true and (.resolved_revision | length > 0) and (if .inputs.fetch_depth != null then (.inputs.fetch_depth | type == \"number\" and . >= 0 and floor == .) else true end) and (if .inputs.fetch_depth == 0 then .history_complete == true else true end)' '{{ evidence_path }}'"
     expect: "true"

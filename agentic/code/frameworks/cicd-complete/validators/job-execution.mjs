@@ -5,6 +5,10 @@ const jobs = pipeline => pipeline.spec.stages.flatMap(stage => stage.jobs);
 const fail = message => { throw new Error(`job execution: ${message}`); };
 const entries = value => Object.entries(value ?? {});
 const matches = (leg, row) => entries(row).every(([key, value]) => equal(leg[key], value));
+const concurrency = value => value === undefined ? undefined : { group: value.group, 'cancel-in-progress': value.cancel_in_progress };
+export const hasExecutionControls = (pipeline, environments = []) => Boolean(pipeline.spec.env || pipeline.spec.concurrency
+  || jobs(pipeline).some(job => job.steps || job.strategy || job.environment || job.if || job.concurrency)
+  || environments.some(environment => pipeline.spec.environments.includes(environment.metadata.name) && environment.spec.execution));
 const strings = (value, visit, path = '') => {
   if (typeof value === 'string') visit(value, path);
   else if (value && typeof value === 'object') for (const [key, child] of entries(value)) strings(child, visit, `${path}/${key}`);
@@ -88,17 +92,35 @@ function registrationFor(job, environment, bindings) {
     fail(`${job.id}: registration container requires a digest-pinned image`);
   }
   if (bindings.provider === 'gitea-actions' && registration.execution.mode === 'hosted') fail(`${job.id}: Gitea requires an act_runner registration`);
+  const policy = environment.spec.execution;
+  if (policy) {
+    for (const [key, value] of entries(policy)) {
+      if (!equal(registration.execution[key], value)) fail(`/environments/${environment.metadata.name}/spec/execution/${key}: inventory mismatch for ${job.id}`);
+    }
+    if (policy.mode !== 'container' && registration.trust !== 'trusted') fail(`/environments/${environment.metadata.name}/spec/execution: attested host requires trusted inventory`);
+  }
   return { labels, registration };
 }
 
 // Return receipt material, distinguishing reviewed local inventory from live registration.
 export function resolveJobExecution(pipeline, environments, bindings = {}) {
+  for (const [scope, value] of [['/spec/env', pipeline.spec.env], ['/spec/concurrency', pipeline.spec.concurrency],
+    ...jobs(pipeline).map(job => [`/jobs/${job.id}`, { if: job.if, concurrency: job.concurrency,
+      steps: job.steps?.map(step => ({ if: step.if })) }])]) {
+    strings(value, (expression, path) => {
+      const foreign = bindings.provider === 'github-actions' ? 'gitea' : null;
+      if (foreign && new RegExp(`\\$\\{\\{[^}]*\\b${foreign}\\.`).test(expression)) fail(`${scope}${path}: unsupported ${foreign} context for ${bindings.provider}; review a native binding`);
+    });
+  }
   strings(pipeline, (value, path) => {
     if (/\$\{\{[^}]*\bmatrix\b/.test(value) && !/^\/spec\/stages\/\d+\/jobs\/\d+\//.test(path)) fail(`${path}: matrix is outside job scope`);
   });
   const byName = new Map();
   for (const environment of environments) {
     if (byName.has(environment.metadata.name)) fail(`ambiguous CIEnvironment '${environment.metadata.name}'`);
+    strings(environment.spec.execution, (value, path) => {
+      if (value.includes('${{')) fail(`/environments/${environment.metadata.name}/spec/execution${path}: execution policy must be static`);
+    });
     byName.set(environment.metadata.name, environment);
   }
   const seen = new Set();
@@ -111,15 +133,27 @@ export function resolveJobExecution(pipeline, environments, bindings = {}) {
     if (!pipeline.spec.environments.includes(name) || !byName.has(name)) fail(`${job.id}: unresolved CIEnvironment '${name}'`);
     const legs = matrixLegs(job.strategy);
     checkExpressions(job, legs);
-    for (const invocation of [job, ...(job.steps ?? [])]) {
+    for (const invocation of [pipeline.spec, job, ...(job.steps ?? [])]) {
       if (entries(invocation.env).some(([key]) => /^CI_(CAPABILITY|INPUTS|ENVIRONMENT|BINDINGS|RETRY)$/.test(key))) fail(`${job.id}: reserved adapter env key`);
     }
     const ids = new Set();
     for (const step of job.steps ?? []) {
       if (ids.has(step.id)) fail(`${job.id}: duplicate step '${step.id}'`);
       ids.add(step.id);
+      if (step.capability === 'ci-verify-source' && step.inputs?.scope === 'push-range') {
+        const checkout = job.steps.slice(0, job.steps.indexOf(step)).findLast(item => item.capability === 'ci-checkout');
+        if (checkout?.inputs?.fetch_depth !== 0 || checkout.inputs.workspace !== step.inputs.workspace) {
+          fail(`/jobs/${job.id}/steps/${step.id}/inputs/scope: push-range requires preceding full-history checkout in the same workspace`);
+        }
+      }
+      if (bindings.capabilities) {
+        const binding = bindings.capabilities[`${job.id}/${step.id}`];
+        if (!binding || binding.capability !== step.capability || !equal(binding.inputs, step.inputs ?? {})) {
+          fail(`/jobs/${job.id}/steps/${step.id}/inputs: reviewed capability binding mismatch`);
+        }
+      }
     }
-    const needsInventory = job.steps || job.strategy || job.environment || bindings.provider;
+    const needsInventory = job.steps || job.strategy || job.environment || job.if || job.concurrency || pipeline.spec.concurrency || pipeline.spec.env || byName.get(name).spec.execution || bindings.gates || bindings.provider;
     let resolution;
     if (needsInventory) {
       if (!['gitea-actions', 'github-actions'].includes(bindings.provider)
@@ -128,6 +162,7 @@ export function resolveJobExecution(pipeline, environments, bindings = {}) {
       resolution = registrationFor(job, byName.get(name), bindings);
     }
     receipt.push({ job: job.id, environment: name, workspace: 'shared-per-leg', legs,
+      ...(byName.get(name).spec.execution ? { executionPolicy: byName.get(name).spec.execution } : {}),
       steps: (job.steps ?? []).map(step => ({ source: step.id, provider: step.id })),
       ...(resolution ? { labels: resolution.labels, trust: resolution.registration.trust,
         execution: resolution.registration.execution, bindingsPath: bindings.bindings_path ?? 'ci/bindings.json', capabilityCommand: bindings.capability_command, inventoryEvidence: resolution.registration.evidence,
@@ -138,15 +173,25 @@ export function resolveJobExecution(pipeline, environments, bindings = {}) {
 
 // Compare source invocations to an inert recipe projection; helpers remain separate jobs.
 export function checkJobExecutionDrift(pipeline, workflows, receipt) {
+  for (const workflow of workflows) {
+    for (const [key, value] of [['env', pipeline.spec.env], ['concurrency', concurrency(pipeline.spec.concurrency)]]) {
+      if (value !== undefined && !equal(workflow?.[key], value)) fail(`/spec/${key}: workflow drift`);
+    }
+  }
   for (const workflow of workflows) for (const job of jobs(pipeline)) {
-    if (!job.steps && !job.strategy && !job.environment) continue;
-    const rendered = workflow?.jobs?.[job.id];
     const resolved = receipt.find(item => item.job === job.id);
+    if (!job.steps && !job.strategy && !job.environment && !job.if && !job.concurrency
+      && !pipeline.spec.env && !pipeline.spec.concurrency && !resolved.executionPolicy) continue;
+    const rendered = workflow?.jobs?.[job.id];
     if (!rendered) fail(`${job.id}: missing provider job`);
+    if (rendered['continue-on-error'] !== undefined) fail(`/jobs/${job.id}: failure suppression`);
+    for (const [key, value] of [['if', job.if], ['timeout-minutes', job.timeout_minutes], ['concurrency', concurrency(job.concurrency)]]) {
+      if (!equal(rendered[key], value)) fail(`/jobs/${job.id}/${key}: control drift`);
+    }
     if (!equal(rendered.strategy, nativeStrategy(job.strategy))) fail(`${job.id}: matrix strategy drift`);
     if (!equal(rendered.name, job.name) || !equal(rendered.env, job.env)) fail(`${job.id}: name/env drift`);
     if (!equal(rendered['runs-on'], resolved.labels)) fail(`${job.id}: runner label drift`);
-    if (resolved.execution?.mode === 'container' && rendered.container !== resolved.execution.image) fail(`${job.id}: execution runtime drift`);
+    if (!equal(rendered.container, resolved.execution?.mode === 'container' ? resolved.execution.image : undefined)) fail(`${job.id}: execution runtime drift`);
     const sourceIds = (job.steps ?? []).map(step => step.id);
     if ((job.depends_on ?? []).some(id => !(rendered.needs ?? []).includes(id))) fail(`${job.id}: dependency drift`);
     if (job.steps && rendered.steps?.length !== job.steps.length) fail(`${job.id}: unmapped provider steps`);
@@ -159,6 +204,8 @@ export function checkJobExecutionDrift(pipeline, workflows, receipt) {
     }
     for (const [index, step] of (job.steps ?? [job]).entries()) {
       const output = projected[index];
+      if (job.steps && (!equal(output.if, step.if) || !equal(output['timeout-minutes'], step.timeout_minutes))) fail(`/jobs/${job.id}/steps/${step.id}: condition/timeout drift`);
+      if (output['continue-on-error'] !== undefined) fail(`/jobs/${job.id}/steps/${step.id}: failure suppression`);
       let inputs;
       try { inputs = JSON.parse(output.env?.CI_INPUTS ?? '{}'); } catch { fail(`${job.id}/${step.id}: invalid CI_INPUTS`); }
       if (output.env?.CI_CAPABILITY !== step.capability || !equal(inputs, step.inputs ?? {})
@@ -172,5 +219,55 @@ export function checkJobExecutionDrift(pipeline, workflows, receipt) {
       if (job.retry ? !equal(retry, job.retry) : retry !== undefined && !equal(retry, { max_attempts: 1 })) fail(`${job.id}/${step.id}: retry drift`);
       if (output.run !== resolved.capabilityCommand) fail(`${job.id}/${step.id}: missing adapter invocation`);
     }
+  }
+}
+
+// Opt-in report selectors use the existing separate gate jobs and project gate adapter.
+export function checkGateExecutionDrift(pipeline, workflows, receipt, bindings = {}) {
+  if (!bindings.gates) return;
+  if (typeof bindings.gate_command !== 'string' || !bindings.gate_command.trim()) fail('/spec/gates: reviewed gate_command required');
+  const gates = entries(bindings.gates);
+  const observations = new Map([...(bindings.gate_observations?.trace ? [['trace', bindings.gate_observations.trace]] : []),
+    ...(bindings.gate_observations?.coverage ?? []).map(item => [`coverage:${item.slice}`, item])]);
+  const remaining = [...(pipeline.spec.gates ?? [])];
+  for (const [, item] of gates) {
+    const index = remaining.findIndex(gate => equal(gate, item?.gate));
+    if (index < 0) fail('/spec/gates: unbound gate definition');
+    remaining.splice(index, 1);
+  }
+  if (remaining.length || !equal(gates.map(([, item]) => item?.selector).sort(), [...observations.keys()].sort())) fail('/spec/gates: incomplete gate bindings');
+  const sources = new Map(jobs(pipeline).flatMap(job => (job.steps ?? [job])
+    .map(step => [`${job.id}/${step.id}`, step])));
+  for (const [selector, observation] of observations) {
+    const source = sources.get(observation?.source);
+    if (selector === 'trace') {
+      if (source?.capability !== 'ci-evidence-trace' || observation.field !== 'gate_value'
+        || observation.pack !== 'aiwg:cicd-complete/evidence-verdict') fail('/spec/gates: invalid trace gate scalar');
+    } else if (source?.capability !== 'ci-coverage' || observation.field !== 'coverage_percent'
+      || observation.pack !== 'aiwg:cicd-complete/coverage-floor'
+      || ['suite', 'slice', 'metric', 'test_report', 'coverage_report'].some(key => !equal(observation[key], source.inputs?.[key]))) {
+      fail(`/spec/gates: invalid coverage gate selector ${selector}`);
+    }
+  }
+  for (const workflow of workflows) for (const [id, binding] of gates) {
+    const output = workflow?.jobs?.[id];
+    const execution = receipt.find(item => item.environment === binding.environment);
+    const stage = pipeline.spec.stages.find(item => item.id === binding.gate.after);
+    if (!output || !execution?.execution || !stage) fail(`/jobs/${id}: unresolved gate job/environment/stage`);
+    if (!equal(binding.needs, stage.jobs.map(job => job.id)) || !equal(output.needs, binding.needs)
+      || output.if !== binding.if_condition || binding.if_condition !== '${{ always() }}'
+      || !Number.isInteger(binding.timeout_minutes) || binding.timeout_minutes < 1
+      || output['timeout-minutes'] !== binding.timeout_minutes) fail(`/jobs/${id}: gate dependency/condition/timeout drift`);
+    if (!equal(output['runs-on'], execution.labels)
+      || !equal(output.container, execution.execution.mode === 'container' ? execution.execution.image : undefined)) fail(`/jobs/${id}: gate execution drift`);
+    if (output.env !== undefined || output.strategy !== undefined || output['continue-on-error'] !== undefined
+      || output.steps?.length !== 2 || !equal(output.steps[0], binding.checkout)
+      || output.steps[1].id !== 'evaluate' || output.steps[1].run !== bindings.gate_command
+      || output.steps.some(step => step['continue-on-error'] !== undefined)) fail(`/jobs/${id}: gate invocation drift`);
+    let gate;
+    try { gate = JSON.parse(output.steps[1].env?.CI_GATE); } catch { fail(`/jobs/${id}: invalid gate JSON`); }
+    const { CI_GATE, ...env } = output.steps[1].env ?? {};
+    if (!equal(gate, binding.gate) || !equal(env, { CI_GATE_BINDING: binding.selector,
+      CI_ENVIRONMENT: binding.environment, CI_BINDINGS: bindings.bindings_path ?? 'ci/bindings.json' })) fail(`/jobs/${id}: gate input/selector drift`);
   }
 }
