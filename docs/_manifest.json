@@ -642,7 +642,8 @@
     "tools/eval/topology-search-4612-results",
     "addons/aiwg-utils/choosing-orchestration",
     "frameworks/ops-complete/runbook-scripts",
-    "frameworks/cicd-complete/capability-evidence"
+    "frameworks/cicd-complete/capability-evidence",
+    "frameworks/ops-complete/agent-runner-host-plan"
   ],
   "sections": [
     {
@@ -4925,6 +4926,13 @@
       "summary": "These contracts extend the existing capabilities/ library and GatePacks.",
       "file": "frameworks/cicd-complete/capability-evidence.md",
       "parent": "frameworks/cicd-complete"
+    },
+    {
+      "id": "frameworks/ops-complete/agent-runner-host-plan",
+      "title": "Agent Runner Host Plan",
+      "summary": "Use the existing sys-host-audit skill and Sys Host Profiler for live read-only",
+      "file": "frameworks/ops-complete/agent-runner-host-plan.md",
+      "parent": "frameworks/ops-complete"
     }
   ],
   "pages": [

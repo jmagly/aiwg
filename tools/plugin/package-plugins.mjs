@@ -561,7 +561,11 @@ Media archive management framework with 7 specialized agents.
       agents: 'agentic/code/frameworks/ops-complete/agents',
       skills: 'agentic/code/frameworks/ops-complete/skills'
     },
-    extraCopy: ['tools/runbook-script.mjs', 'templates/runbook.md', 'docs/runbook-scripts.md'].map(file =>
+    extraCopy: [
+      'tools/runbook-script.mjs', 'templates/runbook.md', 'docs/runbook-scripts.md',
+      'flows/agent-runner-host-plan.playbook.yaml', 'capabilities/agent-runner-plan-draft.yaml',
+      'templates/agent-runner-host-plan.md', 'docs/agent-runner-host-plan.md',
+    ].map(file =>
       ({ from: `agentic/code/frameworks/ops-complete/${file}`, to: file })),
     readme: `# AIWG Ops Complete
 

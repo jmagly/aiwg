@@ -58,6 +58,7 @@ Operational infrastructure scaffolding. Provides shared agents, schemas, templat
 ```bash
 aiwg discover "ops audit trail"                # → ops-audit-trail
 aiwg discover "ops verify"                     # → ops-verify
+aiwg discover "persistent agent runner host"   # → agent-runner-host-plan (artifact-only planning)
 ```
 
 ### Inventory & playbooks (schema-driven, framework-wide)
@@ -72,6 +73,8 @@ aiwg discover "ops playbook"                   # → ops (playbook schemas)
 ```bash
 # After --ext sys
 aiwg discover "host profile"                   # → sys extension skills
+aiwg discover "audit host"                     # → sys-host-audit (read-only live host)
+aiwg discover "host disk usage"                # → sys-host-audit
 aiwg discover "fleet inventory"                # → sys extension skills
 
 # After --ext it

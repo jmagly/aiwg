@@ -1,0 +1,44 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsCapability
+metadata:
+  name: agent-runner-plan-draft
+  labels:
+    category: planning
+  annotations:
+    blast-radius: artifact-only — reads a sanitized audit and writes a plan; no host mutation
+spec:
+  description: >-
+    Read the sanitized audit_report for host, check host identity and capture age,
+    and produce a reviewable persistent runner plan using the shipped
+    templates/agent-runner-host-plan.md and instructions at
+    $AIWG_ROOT/docs/frameworks/ops-complete/agent-runner-host-plan.md.
+    Before writing, run aiwg artifacts path --json --check-write in the project;
+    use only its returned artifact_root at ops/plans/agent-runner-host/ with a
+    safe host identifier and UTC timestamp. Stop on an unavailable configured
+    store; never fall back to a repository-local payload directory. Apply
+    ops-information-governance before emission. Write the plan, read it back and
+    return its real plan_path only after verifying the saved artifact.
+    Cover service account, systemd linger/restart/MemoryMax/CPUQuota, per-account
+    codex/claude/muse/grok/pi/hermes/opencode install and auth, routing policy,
+    durable worktree/state layout off tmpfs, OpenBao credential custody,
+    observability, blast-radius limits, CMDB reconciliation, and verification
+    and rollback proposals. Mark missing audit evidence UNKNOWN and block the
+    corresponding implementation decisions. Reject --apply and every request
+    to install, authenticate, enable, start or modify anything on the host.
+    Do not invoke host-standup, host-verify or dead-man helpers during planning;
+    document those existing mechanisms for a separately authorized handoff.
+  version: 1.0.0
+  inputs:
+    - name: host
+      type: string
+      required: true
+    - name: audit_report
+      type: path
+      required: true
+  outputs:
+    - name: plan_path
+      type: path
+    - name: unresolved
+      type: list
+  agent: ops-runbook-executor
+  idempotent: false

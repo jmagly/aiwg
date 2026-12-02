@@ -9,6 +9,7 @@ import { discoverHandler } from '../../../src/cli/handlers/subcommands.js';
 const fixture = JSON.parse(readFileSync(resolve('test/fixtures/artifacts/host-audit-discovery.json'), 'utf8')) as {
   positive: string[];
   topMatch: string[];
+  planning: string[];
   negative: { phrase: string; expected: string }[];
 };
 const skill = 'agentic/code/extensions/sys/skills/sys-host-audit.md';
@@ -67,6 +68,11 @@ it.each(fixture.topMatch)('ranks host audit first for "%s"', async phrase => {
 it.each(fixture.positive)('routes "%s" to host audit or profiler in the top three', async phrase => {
   const results = await discover(phrase);
   expect(results.some(result => identities.includes(result.name)), results.map(result => result.name).join(', ')).toBe(true);
+});
+
+it.each(fixture.planning)('ranks the planning flow first for "%s"', async phrase => {
+  const results = await discover(phrase);
+  expect(results[0]).toMatchObject({ type: 'flow', name: 'agent-runner-host-plan' });
 });
 
 it.each(fixture.negative)('keeps unrelated "$phrase" out of host audit routing', async ({ phrase, expected }) => {
