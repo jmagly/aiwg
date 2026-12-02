@@ -1,6 +1,6 @@
 # Fortemi Core Prebuilt Indices
 
-AIWG release packages emit a prebuilt Fortemi Core v2 index for the `framework`
+AIWG release packages emit a compact prebuilt Fortemi Core index for the `framework`
 graph:
 
 ```text
@@ -18,6 +18,25 @@ compaction, except for the allowlisted `search.frontmatter.aiwg_script` field.
 That normalized declaration is runtime-critical: it preserves the entrypoint,
 runtime, working-directory policy, and argument hint needed by `aiwg run skill`
 when discovery is using only the packaged index.
+
+The package storage schema is `aiwg.fortemi.prebuilt.export.v3`. The historical
+`aiwg-fortemi-index-v2.json` filename stays stable for release descriptors and
+cache paths. `manifest.export_schema_version` identifies the bytes on disk.
+A shared `strings` array stores repeated string values once; `{"$s": index}`
+references replace those values anywhere inside `items`. This includes repeated
+summary/text/search descriptions, source/provenance paths, relationship targets,
+and SKOS concept identifiers. Keys, ordering, numbers and unique text stay intact.
+Literal objects containing `$s` or `$o` keys are escaped as `{"$o": object}`.
+References must be safe nonnegative integers inside the string table bounds.
+
+The transition reader in `src/artifacts/fortemi-core-compact.ts` accepts both the
+old `aiwg.fortemi.index.export.v2` shape and package v3, expanding v3 to the exact
+v2 projection before discovery, metadata, dependency and search consumers run.
+The general export/sync format and Fortemi API remain v2. To migrate an old
+prebuilt artifact, run `npm run release:fortemi-index`; no user cache rewrite is
+needed. External readers of package v3 must expand it before using the Fortemi
+API. The signed resource reader validates checksums against stored bytes before
+passing the expanded projection to consumers.
 
 `aiwg index discover ... --graph framework` first uses a valid local cache under
 `.aiwg/.index/fortemi-core/`. If no compatible local framework cache exists, it
@@ -86,3 +105,10 @@ unrelated corpus growth does not silently bloat releases.
 Discovery tie-breaks are deterministic. Equal-score default framework results
 prefer canonical `frameworks/`, `addons/`, and `extensions/` source paths over
 `plugins/` mirror copies, then sort by artifact type, name/title, and path.
+
+The package lint prints bytes for every item field and bundle, including each
+bundle's item count, mean/max item bytes and field breakdown. The shared string
+table is reported separately rather than charged repeatedly to each bundle;
+item totals exclude that table and JSON framing. The default export ceiling is
+12,000,000 bytes. Override `AIWG_FORTEMI_PREBUILT_MAX_BYTES` for an explicit gate
+experiment. Package-wide install budgets are independent of this export ceiling.

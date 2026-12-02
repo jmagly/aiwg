@@ -12,6 +12,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { compactPrebuiltExport, COMPACT_PREBUILT_SCHEMA } from '../../src/artifacts/fortemi-core-compact.ts';
 import { frameworkSourceDigest } from '../../src/artifacts/framework-source-digest.ts';
 import { buildPrebuiltRelations } from '../../src/artifacts/prebuilt-relations.ts';
 import { getGraphIndexDir } from '../../src/artifacts/types.ts';
@@ -101,7 +102,7 @@ try {
   const sourceStatsJson = JSON.stringify(sourceStats) + '\n';
   writeFileSync(path.join(nextRoot, 'source-stats.json'), sourceStatsJson, 'utf8');
 
-  const exportJson = JSON.stringify(exported) + '\n';
+  const exportJson = JSON.stringify(compactPrebuiltExport(exported)) + '\n';
   const checksum = createHash('sha256').update(exportJson).digest('hex');
   const exportPath = path.join(nextRoot, 'aiwg-fortemi-index-v2.json');
   writeFileSync(exportPath, exportJson, 'utf-8');
@@ -112,7 +113,7 @@ try {
     graph: 'framework',
     generated_at: generatedAt,
     export_path: 'aiwg-fortemi-index-v2.json',
-    export_schema_version: 'aiwg.fortemi.index.export.v2',
+    export_schema_version: COMPACT_PREBUILT_SCHEMA,
     export_checksum: checksum,
     item_count: exported.items.length,
     privacy: 'public',

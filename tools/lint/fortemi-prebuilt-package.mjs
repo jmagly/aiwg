@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { readPrebuiltExport, COMPACT_PREBUILT_SCHEMA } from '../../src/artifacts/fortemi-core-compact.ts';
+import { reportPrebuiltSize } from './lib/fortemi-prebuilt-size.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { boundedSpawnSync } from '../../src/process/bounded-child-process.mjs';
@@ -82,12 +84,12 @@ if (!existsSync(manifestPath)) fail(`${manifestRel} is missing`);
 
 const exportText = readFileSync(exportPath, 'utf8');
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-const exported = JSON.parse(exportText);
-// The 2026.9.6 corpus has 4,135 metadata-only records (14,562,168 bytes),
-// including 94 Testing Quality records for its conformance agents and flows.
-// Retain an explicit package budget with about 3% headroom for this corpus;
-// source-body, chunk, checksum, and per-record size checks remain independent.
-const maxExportBytes = Number.parseInt(process.env.AIWG_FORTEMI_PREBUILT_MAX_BYTES ?? '18000000', 10);
+const stored = JSON.parse(exportText);
+const exported = readPrebuiltExport(stored);
+reportPrebuiltSize(stored, exported);
+// 4,442 losslessly compacted records measure about 11.2 MB. Keep normal
+// corpus headroom without returning to the previous 18 MB ceiling.
+const maxExportBytes = Number.parseInt(process.env.AIWG_FORTEMI_PREBUILT_MAX_BYTES ?? '12000000', 10);
 
 if (manifest.schema_version !== 'aiwg.fortemi.prebuilt.v1') {
   fail(`manifest schema_version is ${manifest.schema_version}`);
@@ -97,14 +99,14 @@ if (Buffer.byteLength(exportText, 'utf8') > maxExportBytes) {
 }
 if (manifest.backend !== 'fortemi-core') fail(`manifest backend is ${manifest.backend}`);
 if (manifest.graph !== 'framework') fail(`manifest graph is ${manifest.graph}`);
-if (manifest.export_schema_version !== 'aiwg.fortemi.index.export.v2') {
+if (manifest.export_schema_version !== COMPACT_PREBUILT_SCHEMA) {
   fail(`manifest export_schema_version is ${manifest.export_schema_version}`);
 }
 if (manifest.export_checksum !== sha256(exportText)) {
   fail('manifest checksum does not match aiwg-fortemi-index-v2.json');
 }
-if (exported.schema_version !== 'aiwg.fortemi.index.export.v2') {
-  fail(`export schema_version is ${exported.schema_version}`);
+if (stored.schema_version !== COMPACT_PREBUILT_SCHEMA) {
+  fail(`export schema_version is ${stored.schema_version}`);
 }
 if (exported.source?.graph !== 'framework') fail(`export source.graph is ${exported.source?.graph}`);
 if (!Array.isArray(exported.items) || exported.items.length === 0) {

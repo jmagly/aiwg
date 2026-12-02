@@ -1,3 +1,4 @@
+import { readPrebuiltExport } from '../../../src/artifacts/fortemi-core-compact.js';
 import { describe, expect, it } from 'vitest';
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
@@ -45,7 +46,7 @@ describe('prebuilt package build lock', () => {
       expect(build.status).toBe(0);
       const manifest = JSON.parse(await readFile(path.join(root, 'prebuilt/fortemi-core/framework/manifest.json'), 'utf8'));
       expect(manifest.item_count).toBeGreaterThan(0);
-      const exported = JSON.parse(await readFile(path.join(root, 'prebuilt/fortemi-core/framework/aiwg-fortemi-index-v2.json'), 'utf8'));
+      const exported = readPrebuiltExport(JSON.parse(await readFile(path.join(root, 'prebuilt/fortemi-core/framework/aiwg-fortemi-index-v2.json'), 'utf8')));
       expect(exported.items).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'example' })]));
       await expect(readFile(path.join(lockPath, 'owner'))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
