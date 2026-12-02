@@ -55,10 +55,22 @@ try {
   const datedSuffix = new Date(data.capturedAt).toISOString().replace('.000', '').replaceAll(':', '-');
   const backups = [...new Set([...changes.map(check => check.file), ...findings.map(finding => finding.file)])].map(file => ({ action: 'operator-backup', file, datedSuffix,
     verify: 'Record SHA-256 before change, restrict access, verify restore procedure; never copy secrets into the report' }));
+  const lockoutSensitive = changes.some(check => /^(ssh|firewall|docker|exporters)\./.test(check.id)) || findings.length > 0;
+  const transactionName = `hardening-${datedSuffix.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+  const confirmationChecks = ['new key-based SSH session from a second session', 'IPv4/IPv6 exposure and named service health checks', ...(data.healthChecks ?? [])];
+  const transaction = lockoutSensitive ? {
+    operatorOnly: true, name: transactionName,
+    helper: '$AIWG_ROOT/agentic/code/frameworks/security-engineering/skills/host-hardening/scripts/lib-deadman.sh',
+    rollbackDeadlineSeconds: 300,
+    deadline: 'Operator records actual txn_begin time + 300 seconds (epoch deadline in TXN_DIR/deadline); adjust the reviewed window before beginning',
+    beforeChange: `Source helper as root; txn_begin ${transactionName} 300 must succeed before txn_backup of every affected absolute path and txn_add_undo of runtime restore/reload commands; all must succeed before mutation`,
+    confirmationChecks, confirm: `txn_confirm ${transactionName}`,
+    sequence: 'change -> verify from a second session -> confirm before deadline while timer is live; otherwise allow rollback',
+  } : null;
   const failed = changes.length + findings.length;
   const unknown = checks.filter(check => check.status === 'UNKNOWN').length;
   const report = { host: data.host, capturedAt: data.capturedAt, mode: 'read-only', checks, findings,
-    plan: { backups, diff, ruleReview: 'Review exposure-analysis stale and over-broad rules; map each removal to owner and named service before preparing exact diffs',
+    plan: { backups, diff, transaction, ruleReview: 'Review exposure-analysis stale and over-broad rules; map each removal to owner and named service before preparing exact diffs',
       gates: ['explicit operator authorization', 'verified key-based access', 'verified console break-glass access'],
       safety: ['HIGH blast radius for network/auth changes', 'Test sshd effective Match contexts and syntax before reload',
         'Keep current SSH session and timed rollback; validate second key session before retiring old access',

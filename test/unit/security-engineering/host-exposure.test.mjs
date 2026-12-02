@@ -144,6 +144,13 @@ describe('read-only hardening', () => {
     expect(report.plan.diff).toContain('+PasswordAuthentication no');
     expect(report.plan.gates).toEqual(expect.arrayContaining(['explicit operator authorization', 'verified key-based access', 'verified console break-glass access']));
     expect(report.plan.reverify).toEqual(expect.arrayContaining(['listeners', 'IPv4 firewall', 'IPv6 firewall', 'queue-ready', 'metrics-targets-up']));
+    expect(report.plan.transaction).toMatchObject({
+      operatorOnly: true, name: 'hardening-2026-11-01T00-00-00Z', rollbackDeadlineSeconds: 300,
+      confirm: 'txn_confirm hardening-2026-11-01T00-00-00Z',
+    });
+    expect(report.plan.transaction.helper).toContain('/scripts/lib-deadman.sh');
+    expect(report.plan.transaction.confirmationChecks).toContain('queue-ready');
+    expect(report.plan.transaction.deadline).toContain('actual txn_begin time');
     expect(report.summary.status).toBe('FAIL');
     expect(report.checks.some(check => check.status === 'UNKNOWN')).toBe(true);
   });
@@ -163,6 +170,7 @@ describe('read-only hardening', () => {
     expect(result.report.summary.status).toBe('UNKNOWN');
     expect(result.status).toBe(3);
     expect(result.report.plan.backups).toEqual([]);
+    expect(result.report.plan.transaction).toBeNull();
     expect(readdirSync(result.dir)).toEqual(['snapshot.json']);
   });
   it('rejects apply even with authorization and writes nothing', () => {
