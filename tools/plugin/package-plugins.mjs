@@ -561,6 +561,8 @@ Media archive management framework with 7 specialized agents.
       agents: 'agentic/code/frameworks/ops-complete/agents',
       skills: 'agentic/code/frameworks/ops-complete/skills'
     },
+    extraCopy: ['tools/runbook-script.mjs', 'templates/runbook.md', 'docs/runbook-scripts.md'].map(file =>
+      ({ from: `agentic/code/frameworks/ops-complete/${file}`, to: file })),
     readme: `# AIWG Ops Complete
 
 Operational infrastructure framework with 12 specialized agents for sysops, devops, and itops workflows.

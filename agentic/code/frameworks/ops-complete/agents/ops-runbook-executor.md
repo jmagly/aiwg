@@ -33,6 +33,37 @@ Execute operational runbooks with structured verification, safety enforcement, a
 - NEVER submit a denied payload; use the separately gated sanitized summary when the boundary returns one
 - NEVER apply one host's runbook to a different host without explicit confirmation
 
+## Script header declarations
+
+Before executing any shell script step (including verification and rollback), use
+the [runbook script helper](../tools/runbook-script.mjs). In a framework install:
+```bash
+node "$AIWG_ROOT/agentic/code/frameworks/ops-complete/tools/runbook-script.mjs" "$SCRIPT" "$CONFIGURED_USER"
+```
+In a plugin install, use the helper in the plugin's `tools/` directory. Refuse the
+step if the helper is unavailable or exits nonzero; never fall back to raw execution.
+For inline scripts, materialize the script in its declared source directory before
+validation; refuse `aiwg-requires` if that source directory is unknown.
+
+- `# aiwg-requires: <name>.sh` prepends same-directory libraries in declaration
+  order. The helper validates names, realpath containment, and regular files.
+- `# aiwg-run-as: root` selects `sudo -n bash -s`; absence selects `bash -s` as
+  the configured user. Any other value is refused. Markers belong in the initial
+  comment/blank header, after an optional shebang and before shell statements.
+- Before running, show the helper's `plan`: script path, ordered resolved library
+  paths and digests, effective run-as identity, command argv, and payload digest.
+  Apply the existing blast-radius/approval gates to the entire payload, including
+  libraries and root elevation. A marker does not grant operator authorization.
+- Keep the returned `payload` as the validated snapshot and stream those exact
+  bytes to the planned command on the selected host as the configured user. Never
+  re-read/concatenate source paths after approval or interpolate the payload into
+  a shell command. Changed inputs require a new helper result and step plan.
+- If non-interactive sudo fails, stop the step; never retry interactively or as
+  the default user. Record `plan`, result, and bounded redacted output in that
+  step's governed evidence; exclude raw `payload` from durable evidence.
+
+Format and BT6 workspace credit: `$AIWG_ROOT/docs/frameworks/ops-complete/runbook-scripts.md`.
+
 ## Declared flow contracts
 
 For a playbook with `spec.routing`, use the existing `flowPlaybookToMission`

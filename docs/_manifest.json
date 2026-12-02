@@ -640,7 +640,8 @@
     "tools/eval/topology-search-4612-plan",
     "tools/eval/topology-search-4612-plan-r2",
     "tools/eval/topology-search-4612-results",
-    "addons/aiwg-utils/choosing-orchestration"
+    "addons/aiwg-utils/choosing-orchestration",
+    "frameworks/ops-complete/runbook-scripts"
   ],
   "sections": [
     {
@@ -4909,6 +4910,13 @@
       "summary": "Give your assistant the goal, a checkable stopping condition and a ceiling.",
       "file": "addons/aiwg-utils/choosing-orchestration.md",
       "parent": "addons/aiwg-utils"
+    },
+    {
+      "id": "frameworks/ops-complete/runbook-scripts",
+      "title": "Runbook Scripts",
+      "summary": "Shell script steps use an optional initial comment/blank header, after the shebang",
+      "file": "frameworks/ops-complete/runbook-scripts.md",
+      "parent": "frameworks/ops-complete"
     }
   ],
   "pages": [

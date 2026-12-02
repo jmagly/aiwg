@@ -91,7 +91,8 @@
       "extensions-guide.md",
       "overview.md",
       "packet-verification.md",
-      "quickstart.md"
+      "quickstart.md",
+      "runbook-scripts.md"
     ]
   },
   {
