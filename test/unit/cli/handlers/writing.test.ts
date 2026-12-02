@@ -77,4 +77,17 @@ describe('writing CLI canonical proofread consumer', () => {
     expect((await run(['proofread', '--brief', file, '--profile', 'author', '--output', path.join(cwd, 'blocked.txt')])).exitCode).toBe(1);
     await expect(access(path.join(cwd, 'blocked.txt'))).rejects.toThrow();
   });
+  it('does not export a project-default local presentation without an output path', async () => {
+    const { cwd, file, run } = await setup();
+    await mkdir(path.join(cwd, 'canonical'));
+    await writeFile(path.join(cwd, '.aiwg', 'aiwg.config'), JSON.stringify({ version: '1', artifact_outputs: {
+      provider_native: 'project-default', destinations: { 'local-file': { enabled: true, use_when: 'project-default' } },
+    } }));
+    const result = await run(['proofread', '--brief', file, '--profile', 'author']);
+    expect(result.exitCode).toBe(0);
+    const metadata = JSON.parse(result.message!);
+    expect(await readFile(metadata.canonical, 'utf8')).toContain('Hello the reader.');
+    expect(metadata.presentation).toBeUndefined();
+    await expect(access(path.join(cwd, 'canonical', 'provenance', 'artifact-outputs.jsonl'))).rejects.toThrow();
+  });
 });

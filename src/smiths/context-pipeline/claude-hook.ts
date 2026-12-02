@@ -30,6 +30,7 @@ import {
 } from './workspace-context.js';
 import { dominantLineEnding, withLineEnding } from './line-endings.js';
 import { assertSafeContextFile, writeContextFileSync } from './context-file-safety.js';
+import { CLAUDE_ARTIFACT_DESTINATIONS, type ArtifactOutputsConfig } from '../../artifacts/output-policy.js';
 
 export const CLAUDE_HOOK_START = '<!-- AIWG:claude-md-hook:start -->';
 export const CLAUDE_HOOK_END = '<!-- AIWG:claude-md-hook:end -->';
@@ -39,9 +40,7 @@ export const CLAUDE_HOOK_END = '<!-- AIWG:claude-md-hook:end -->';
  * to load AIWG.md as the project context entry point. Kept short — the
  * actual context lives in AIWG.md.
  */
-type ClaudeArtifactOutputPolicy = { canonical?: string; provider_native?: string; destinations?: Record<string, { enabled?: boolean; use_when?: string }> };
-
-export function buildClaudeHookBlock(_policy: ClaudeArtifactOutputPolicy = {}): string {
+export function buildClaudeHookBlock(_policy: ArtifactOutputsConfig = {}): string {
   return [
     CLAUDE_HOOK_START,
     '',
@@ -51,6 +50,7 @@ export function buildClaudeHookBlock(_policy: ClaudeArtifactOutputPolicy = {}): 
     'Project configuration: `.aiwg/aiwg.config` (not auto-loaded; run `aiwg config show --project` to view it).',
     '',
     'Artifact destination authority: `aiwg show rule artifact-output-policy` (kernel).',
+    `Claude presentation destinations: ${CLAUDE_ARTIFACT_DESTINATIONS.map(id => '`' + id + '`').join(', ')} (subject to that policy and adapter availability).`,
     '',
     '<!--',
     '  This block is managed by `aiwg regenerate` and `aiwg use`.',

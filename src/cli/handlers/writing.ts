@@ -10,7 +10,7 @@ import { createWritingReceipt, writeWritingReceipt } from '../../writing/writing
 import { resolveOutputModes } from '../../output-modes/registry.js';
 import { resolveProjectAiwgDirForWrite } from '../../config/project-artifacts.js';
 import { readAiwgConfig } from '../../config/aiwg-config.js';
-import { resolveArtifactOutputs, recordArtifactOutputProvenance } from '../../artifacts/output-policy.js';
+import { resolveArtifactOutputs, writeArtifactOutputs } from '../../artifacts/output-policy.js';
 import type { WritingChannel } from '../../writing/channel-packs.js';
 import { campaignReport } from '../../writing/campaign-report.js';
 
@@ -75,16 +75,24 @@ async function execute(ctx: HandlerContext): Promise<HandlerResult> {
     budget: { limit: 0, used: 0, unit: 'tokens', measurement: 'exact', tokenizerId: 'no-model-call', tokenizerVersion: '1' },
     fallback: { applied: false }, validators, authorAcceptance: { status: 'pending' },
   });
-  await mkdir(path.dirname(canonical), { recursive: true, mode: 0o700 });
-  await writeFile(canonical, output, { flag: 'wx', mode: 0o600 });
-  const recorded = await writeWritingReceipt(ctx.cwd, receipt);
+  let recorded: Awaited<ReturnType<typeof writeWritingReceipt>>;
   let presentation: string | undefined;
-  if (flags['--output']) {
-    presentation = path.resolve(ctx.cwd, flags['--output']);
-    await writeFile(presentation, output, { flag: 'wx', mode: 0o600 });
-    await recordArtifactOutputProvenance(root, { canonicalPath: canonical, presentationDestination: 'local-file', presentationReference: presentation, authority: 'explicit-task' });
-  }
-  return { exitCode: 0, rawOutput: true, message: JSON.stringify({ canonical, receipt: recorded.path, presentation, action, selected: resolved.modes.map(mode => mode.id), appliedModes: [], modelExecution: 'none', publicationApproval: false }) };
+  await writeArtifactOutputs({
+    artifactRoot: root, project: config?.artifact_outputs,
+    supportedDestinations: flags['--output'] ? ['local-file'] : [], explicitDestinations: flags['--output'] ? ['local-file'] : [],
+    async writeCanonical() {
+      await mkdir(path.dirname(canonical), { recursive: true, mode: 0o700 });
+      await writeFile(canonical, output, { flag: 'wx', mode: 0o600 });
+      recorded = await writeWritingReceipt(ctx.cwd, receipt);
+      return canonical;
+    },
+    async present() {
+      presentation = path.resolve(ctx.cwd, flags['--output']);
+      await writeFile(presentation, output, { flag: 'wx', mode: 0o600 });
+      return presentation;
+    },
+  });
+  return { exitCode: 0, rawOutput: true, message: JSON.stringify({ canonical, receipt: recorded!.path, presentation, action, selected: resolved.modes.map(mode => mode.id), appliedModes: [], modelExecution: 'none', publicationApproval: false }) };
 }
 
 export const writingHandler: CommandHandler = {
