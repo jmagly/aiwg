@@ -9,7 +9,7 @@ add an entry to `PROVIDER_IDS` or a second deployment adapter.
 
 ## Evidence and scope
 
-The [recorded assessment](../planning/claude-desktop-provider/assessment-and-issue-plan.md)
+The recorded assessment (`$AIWG_ROOT/docs/planning/claude-desktop-provider/assessment-and-issue-plan.md`, not published on the docs site)
 describes a Code-tab session on grissom on 2026-09-21, using bundled Claude
 Code 2.1.275 and Desktop 2.2553.1. Its entrypoint was `claude-desktop`; it used
 the Claude Code project paths, `CLAUDE.md`, and `.mcp.json`. That observation
