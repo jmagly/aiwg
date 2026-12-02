@@ -126,8 +126,9 @@ jobs:
       - name: Install SQLite test backend
         # Keep native prebuild plumbing out of the default/package-lock install
         # tree while making the optional production backend mandatory in CI.
-        # This exact-version follow-up must not re-resolve the already-locked
-        # graph through the seven-day age filter; match the publish gate.
+        # It reads the committed lock and keeps the release-age gate, so it adds
+        # the backend without changing any locked package. Do not add
+        # --package-lock=false: that re-resolves the whole graph from the registry.
         # Shared with contributors as `npm run features:sqlite` so a local run
         # and a CI run install the same backend the same way (#2515).
         run: npm run features:sqlite

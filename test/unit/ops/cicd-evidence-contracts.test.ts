@@ -60,7 +60,7 @@ describe('CI capability evidence contracts (#4476, #4481)', () => {
       expect(verify(name, evidence), mapping.job).toBe(true);
     }
     const script = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts['features:sqlite'];
-    expect(script).toBe('npm install --no-save --save-dev --package-lock=false --min-release-age=0 better-sqlite3@12.8.0');
+    expect(script).toBe('npm install --no-save --save-dev better-sqlite3@12.8.0');
   });
 
   it('rejects lock mutation, floating installs, runtime mismatch and missing dependency identity', () => {

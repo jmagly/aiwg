@@ -13,9 +13,9 @@ spec:
     a floating install or a cache hit as proof. mode native-feature additionally
     runs a declared package.json feature script and verifies its exact resolved
     package version and backend load/ABI probe. For features:sqlite preserve
-    better-sqlite3@12.8.0 and all package.json script flags, including --no-save,
-    --save-dev, --package-lock=false and --min-release-age=0; never rewrite the
-    manifest or lock. Hash both before and after. Bind evidence to inputs and
+    better-sqlite3@12.8.0 and the package.json script flags --no-save and
+    --save-dev. The install reads the committed lock and keeps the configured
+    release-age gate; never rewrite the manifest or lock. Hash both before and after. Bind evidence to inputs and
     immutable revision; no arbitrary shell-success adapter. Contract details:
     $AIWG_ROOT/docs/frameworks/cicd-complete/capability-evidence.md.
   version: "1.0.0"
