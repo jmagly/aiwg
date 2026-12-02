@@ -71,3 +71,16 @@ root; stop if unavailable. Keep drafts and reports there. Never write literal
 secrets or raw credential-bearing logs. Resolve templates by name with discovery;
 if a template or capability is absent, record the prerequisite and pending work.
 Do not claim execution from schema validation or a proposed procedure.
+
+## Ordered job, matrix and environment contract
+
+Follow `$AIWG_ROOT/docs/frameworks/cicd-complete/ci-schema-contracts.md` for the
+additive v1 job forms. Preserve one provider job per source id and one workspace
+per matrix leg, all ordered source step ids, commands, names/env and fail-fast.
+Run the existing constraint validator with `--execution-bindings` and use
+`--workflow` to compare the preview's complete step map, matrix scope and runner
+binding. Resolve optional typed job.environment or the sole legacy default;
+missing/ambiguous selections and unknown registrations block rendering.
+Record resolveJobExecution receipt material, local inventory evidence, trust and
+runtime; mark live registration unverified. Do not insert CI environment data
+into capability inputs. Conditions/timeouts/concurrency extensions are later work.

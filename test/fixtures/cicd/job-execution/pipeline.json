@@ -1,0 +1,110 @@
+{
+  "apiVersion":"cicd.aiwg.io/v1", "kind":"CIPipeline", "metadata":{"name":"nine-job-parity"},
+  "spec": {
+    "triggers":[{"type":"push","branches":["main"]}],
+    "environments":["aiwg-ci","ubuntu-latest"],
+    "render":{"targets":["github-actions","gitea-actions"]},
+    "stages":[{"id":"validation","jobs":[
+      {"id":"test","name":"Test","environment":{"kind":"CIEnvironment","name":"aiwg-ci"},"steps":[
+        {"id":"step-01","name":"Checkout code","capability":"ci-checkout","inputs":{"repository":"fixture://aiwg","revision":"e7f6231ee7094961c16d255c11814c8243452eda","workspace":"."}},
+        {"id":"step-02","name":"Verify pushed commit identity and signatures (#3838)","env":{"AIWG_PUSH_BEFORE":"${{ gitea.event.before }}","AIWG_PUSH_AFTER":"${{ gitea.event.after }}"},"capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"node tools/ci/check-commit-identity.mjs"}},
+        {"id":"step-03","name":"Install dependencies","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm ci"}},
+        {"id":"step-04","name":"Lint dependency sources (#1300)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:dep-sources"}},
+        {"id":"step-05","name":"Reject eval-backed module import shims (#2082)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:eval-imports"}},
+        {"id":"step-06","name":"Verify published license boundaries (#2083)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:package-license-boundary"}},
+        {"id":"step-07","name":"Scan known affected package feed (#1353)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"if [ -n \"${AIWG_AFFECTED_PACKAGES_CSV:-}\" ] || [ -f /mnt/ops/users/roctinam/Downloads/22-packages.csv ]; then\n  npm run lint:affected-packages\nelse\n  echo \"Skipping affected-package scan: no CSV source configured on this runner\"\nfi\n"}},
+        {"id":"step-08","name":"Audit dep-graph signatures (#1288 / A12)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:audit-signatures"}},
+        {"id":"step-09","name":"Run type check","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run typecheck"}},
+        {"id":"step-10","name":"Build CLI (required by integration tests that spawn bin/aiwg.mjs)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run build:cli"}},
+        {"id":"step-11","name":"Lint provider context bridge sizes (#3740)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:context-sizes"}},
+        {"id":"step-12","name":"Lint deployed agent definition sizes (#1602)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:agent-sizes"}},
+        {"id":"step-13","name":"Require bundle provider sandbox suite where bwrap is available (#2846)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"if ! command -v bwrap >/dev/null 2>&1; then\n  echo \"::notice::Skipping provider sandbox lane: bwrap is unavailable\"\n  exit 0\nfi\nif ! bwrap --unshare-all --unshare-user --disable-userns --die-with-parent --ro-bind / / -- /bin/true; then\n  echo \"::notice::Skipping provider sandbox lane: bwrap/user namespaces are unavailable\"\n  exit 0\nfi\nAIWG_REQUIRE_PROVIDER_SANDBOX=1 nice -n 19 ./node_modules/.bin/vitest run --config config/vitest.config.js --maxWorkers=4 \\\n  test/conformance/gates-v1/gates-provider-sandbox.test.ts \\\n  test/conformance/gates-v1/gates-provider-isolation.test.ts \\\n  test/conformance/gates-v1/gates-bundle-providers.test.ts\n"}},
+        {"id":"step-14","name":"Install SQLite test backend","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run features:sqlite"}},
+        {"id":"step-15","name":"Verify test runner ownership","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:test-registration"}},
+        {"id":"step-16","name":"Verify test child-process timeouts","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:test-process-timeouts"}},
+        {"id":"step-17","name":"Verify orchestration pack wiring (#2886 S0)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:orchestration-packs"}},
+        {"id":"step-18","name":"Record runner headroom before coverage (#3977)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"node tools/ci/runner-headroom.mjs ."}},
+        {"id":"step-19","name":"Enforce measured testing-quality and audit-foundation coverage","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:coverage:testing-quality && npm run test:coverage:audit-foundations && npm run test:coverage:enforcement && npm run test:coverage:orchestration-changed"}},
+        {"id":"step-20","name":"Run source-bound testing conformance example","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:conformance:example"}},
+        {"id":"step-21","name":"Lint rule activation contracts (#2938)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:rule-activation"}},
+        {"id":"step-22","name":"Lint schemas","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:schemas"}},
+        {"id":"step-23","name":"Validate ops extension templates","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:ops-templates"}},
+        {"id":"step-24","name":"Enforce Mission Protocol inventory and compatibility (#2178/#2180)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:mission-inventory && npm run lint:mission-contract"}},
+        {"id":"step-25","name":"Lint tracked generated artifacts","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:generated-artifacts"}},
+        {"id":"step-26","name":"Verify generated plugin copies match canonical sources (#3061)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:plugin-copies"}},
+        {"id":"step-27","name":"Lint plugin links and provider context (#3745)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:plugin-links\nnpm run lint:claude-context\nnpm run lint:context-firewall\n"}},
+        {"id":"step-28","name":"Verify vault CI migration","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:vault-migration"}},
+        {"id":"step-29","name":"Run contracts in their owning Vitest and Node lanes","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:contract"}},
+        {"id":"step-30","name":"Run conformance suite (offline fixtures, including orchestration S0)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:conformance"}},
+        {"id":"step-31","name":"Run evidence traces (S2 scheduler and MC caller verdicts, offline)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:evidence"}},
+        {"id":"step-32","name":"Preserve testing conformance evidence","capability":"ci-artifact-upload","inputs":{"artifacts":["test-results/conformance-example\ntest-results/test-registration.json\ntest-results/orchestration-pack-registry.json\ntest-results/conformance-fixtures.json\ntest-results/testing-quality-coverage\ntest-results/audit-foundations-coverage\ntest-results/coverage-enforcement\ntest-results/orchestration-changed-coverage\n"],"destination_ref":"fixture://evidence","retention_days":7}},
+        {"id":"step-33","name":"Run Dataset Intelligence conformance contracts (#2242)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:conformance:dataset"}},
+        {"id":"step-34","name":"Enforce adversarial attestation transport conformance (#2092)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:security:attestation-conformance"}},
+        {"id":"step-35","name":"Run node test suite (ralph-external + ralph)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:node"}},
+        {"id":"step-36","name":"Run Cockpit UI and smoke suites (#3729)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm --prefix apps/cockpit run build:web && npm --prefix apps/cockpit run test:web && npm --prefix apps/cockpit run smoke"}},
+        {"id":"step-37","name":"Run storage backend conformance gate (#2190/#2191)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:conformance:storage"}},
+        {"id":"step-38","name":"Verify source-bound storage benchmark claims (#2191)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run verify:storage-claims"}},
+        {"id":"step-39","name":"Sanitize session regression corpus","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run lint:session-fixtures"}},
+        {"id":"step-40","name":"Run mandatory SQLite session suites","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:sessions:sqlite"}},
+        {"id":"step-41","name":"Run production-path session performance gates","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run benchmark:sessions"}},
+        {"id":"step-42","name":"Preserve session performance evidence","capability":"ci-artifact-upload","inputs":{"artifacts":["test-results/session-performance.json"],"destination_ref":"fixture://evidence","retention_days":7}},
+        {"id":"step-43","name":"Record runner headroom (#2553)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"node tools/ci/runner-headroom.mjs ."}},
+        {"id":"step-44","name":"Run UAT","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"node tools/ci/run-with-hang-report.mjs --timeout 3m -- npm run uat"}},
+        {"id":"step-45","name":"Run tier-3 integration suite (#1174)","env":{"AIWG_SERVE_HTTP_TIMEOUT_MS":"30000"},"capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:integration:serve"}}
+      ]},
+      {"id":"test-shards","name":"Default tests (shard ${{ matrix.shard }}/4)","environment":{"kind":"CIEnvironment","name":"ubuntu-latest"},"strategy":{"fail_fast":false,"matrix":{"dimensions":{"shard":[1,2,3,4]}}},"steps":[
+        {"id":"step-01","name":"Checkout code","capability":"ci-checkout","inputs":{"repository":"fixture://aiwg","revision":"e7f6231ee7094961c16d255c11814c8243452eda","workspace":"."}},
+        {"id":"step-02","name":"Install dependencies","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm ci"}},
+        {"id":"step-03","name":"Run type check","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run typecheck"}},
+        {"id":"step-04","name":"Build CLI (required by integration tests that spawn bin/aiwg.mjs)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run build:cli"}},
+        {"id":"step-05","name":"Require bundle provider sandbox suite where bwrap is available (#2846)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"if ! command -v bwrap >/dev/null 2>&1; then\n  echo \"::notice::Skipping provider sandbox lane: bwrap is unavailable\"\n  exit 0\nfi\nif ! bwrap --unshare-all --unshare-user --disable-userns --die-with-parent --ro-bind / / -- /bin/true; then\n  echo \"::notice::Skipping provider sandbox lane: bwrap/user namespaces are unavailable\"\n  exit 0\nfi\nAIWG_REQUIRE_PROVIDER_SANDBOX=1 nice -n 19 ./node_modules/.bin/vitest run --config config/vitest.config.js --maxWorkers=4 \\\n  test/conformance/gates-v1/gates-provider-sandbox.test.ts \\\n  test/conformance/gates-v1/gates-provider-isolation.test.ts \\\n  test/conformance/gates-v1/gates-bundle-providers.test.ts\n"}},
+        {"id":"step-06","name":"Install SQLite test backend","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run features:sqlite"}},
+        {"id":"step-07","name":"Record runner headroom (#2553)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"node tools/ci/runner-headroom.mjs ."}},
+        {"id":"step-08","name":"Verify native shard inventory","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"node tools/testing/check-native-shards.mjs 4"}},
+        {"id":"step-09","name":"Run default test shard","env":{"AIWG_PERF_BUDGET_VERSION_MS":"300","AIWG_PERF_BUDGET_HELP_MS":"750","AIWG_PERF_SAMPLE_COUNT":"7"},"capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"node tools/ci/run-with-hang-report.mjs --timeout 20m -- npm test -- --shard=${{ matrix.shard }}/4 --maxWorkers=4"}}
+      ]},
+      {"id":"wasm","name":"WebAssembly tests (forks)","environment":{"kind":"CIEnvironment","name":"ubuntu-latest"},"steps":[
+        {"id":"step-01","name":"Checkout code","capability":"ci-checkout","inputs":{"repository":"fixture://aiwg","revision":"e7f6231ee7094961c16d255c11814c8243452eda","workspace":"."}},
+        {"id":"step-02","name":"Install locked dependencies","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm ci"}},
+        {"id":"step-03","name":"Build CLI prerequisites","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run build:cli"}},
+        {"id":"step-04","name":"Run WebAssembly tests in forks with TMPDIR leak gate","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"node tools/ci/run-with-hang-report.mjs --timeout 8m -- npm run test:wasm"}}
+      ]},
+      {"id":"deployment","name":"Provider deployment integration (shard ${{ matrix.shard }}/3)","environment":{"kind":"CIEnvironment","name":"ubuntu-latest"},"env":{"AIWG_DEPLOYMENT_SHARD":"${{ matrix.shard }}"},"strategy":{"fail_fast":false,"matrix":{"dimensions":{"shard":[1,2,3]}}},"steps":[
+        {"id":"step-01","name":"Checkout code","capability":"ci-checkout","inputs":{"repository":"fixture://aiwg","revision":"e7f6231ee7094961c16d255c11814c8243452eda","workspace":"."}},
+        {"id":"step-02","name":"Install locked dependencies","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm ci"}},
+        {"id":"step-03","name":"Build CLI prerequisites","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run build:cli"}},
+        {"id":"step-04","name":"Run serial provider deployment integration","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"node tools/ci/run-with-hang-report.mjs --timeout 30m -- npm run test:deployment"}}
+      ]},
+      {"id":"artifact-index","name":"Artifact index integration","environment":{"kind":"CIEnvironment","name":"ubuntu-latest"},"steps":[
+        {"id":"step-01","name":"Checkout code","capability":"ci-checkout","inputs":{"repository":"fixture://aiwg","revision":"e7f6231ee7094961c16d255c11814c8243452eda","workspace":"."}},
+        {"id":"step-02","name":"Install locked dependencies","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm ci"}},
+        {"id":"step-03","name":"Run isolated full-corpus artifact index tests","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:integration:artifact-index"}}
+      ]},
+      {"id":"d29-slow","name":"D29 and D17 study suites","environment":{"kind":"CIEnvironment","name":"ubuntu-latest"},"steps":[
+        {"id":"step-01","name":"Checkout code","capability":"ci-checkout","inputs":{"repository":"fixture://aiwg","revision":"e7f6231ee7094961c16d255c11814c8243452eda","workspace":"."}},
+        {"id":"step-02","name":"Install locked dependencies","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm ci"}},
+        {"id":"step-03","name":"Run D29 and D17 study suites","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"node tools/ci/run-with-hang-report.mjs --timeout 25m -- npm run test:d29-slow"}}
+      ]},
+      {"id":"packaging","name":"Package lifecycle (shard ${{ matrix.shard }}/4)","environment":{"kind":"CIEnvironment","name":"ubuntu-latest"},"env":{"npm_config_cache":"/tmp/aiwg-package-npm-cache","AIWG_PACKAGE_TEST_NPM_CACHE":"/tmp/aiwg-package-npm-cache"},"strategy":{"fail_fast":false,"matrix":{"dimensions":{"shard":[1,2,3,4]}}},"steps":[
+        {"id":"step-01","name":"Checkout code","capability":"ci-checkout","inputs":{"repository":"fixture://aiwg","revision":"e7f6231ee7094961c16d255c11814c8243452eda","workspace":"."}},
+        {"id":"step-02","name":"Install locked dependencies","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm ci"}},
+        {"id":"step-03","name":"Build release prerequisites","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run build"}},
+        {"id":"step-04","name":"Enforce package size and dependency budgets (#3075)","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run check:budgets"}},
+        {"id":"step-05","name":"Run isolated packaging lifecycle tests","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run test:packaging -- --shard=${{ matrix.shard }}/4"}}
+      ]},
+      {"id":"release-discovery","name":"Release discovery and installed package","environment":{"kind":"CIEnvironment","name":"ubuntu-latest"},"steps":[
+        {"id":"step-01","name":"Checkout code","capability":"ci-checkout","inputs":{"repository":"fixture://aiwg","revision":"e7f6231ee7094961c16d255c11814c8243452eda","workspace":"."}},
+        {"id":"step-02","name":"Install locked dependencies","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm ci"}},
+        {"id":"step-03","name":"Build CLI prerequisites","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run build:cli"}},
+        {"id":"step-04","name":"Verify real corpus, tarball and installed discovery","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run ci:fortemi-index"}}
+      ]},
+      {"id":"build","name":"Build","environment":{"kind":"CIEnvironment","name":"ubuntu-latest"},"depends_on":["test","test-shards","wasm","deployment","d29-slow","packaging","release-discovery"],"steps":[
+        {"id":"step-01","name":"Checkout code","capability":"ci-checkout","inputs":{"repository":"fixture://aiwg","revision":"e7f6231ee7094961c16d255c11814c8243452eda","workspace":"."}},
+        {"id":"step-02","name":"Install dependencies","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm ci"}},
+        {"id":"step-03","name":"Build TypeScript","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"npm run build"}},
+        {"id":"step-04","name":"Verify build output","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"echo \"Checking build output...\"\nls -la dist/ || echo \"dist/ directory not found\"\nls -la dist/src/ || echo \"dist/src/ directory not found\"\n"}},
+        {"id":"step-05","name":"Verify .aiwg/ excluded from build","capability":"ci-test","inputs":{"suite":"source-command","workspace":".","command":"if [ -d \"dist/.aiwg\" ] || find dist/ -path '*/.aiwg/*' 2>/dev/null | grep -q .; then\n  echo \"FATAL: .aiwg/ content found in build output!\"\n  exit 1\nfi\necho \"✓ .aiwg/ correctly excluded from build output\"\n"}}
+      ]}
+    ]}]
+  }
+}

@@ -123,3 +123,16 @@ repair trigger/guard in the binding plan and verify it against provider settings
 retain normal environment approvals, branch restrictions and secret protections.
 Audit evidence is separate from a successful render. See
 `$AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md`.
+
+## Ordered job, matrix and environment contract
+
+Follow `$AIWG_ROOT/docs/frameworks/cicd-complete/ci-schema-contracts.md` for the
+additive v1 job forms. Preserve one provider job per source id and one workspace
+per matrix leg, all ordered source step ids, commands, names/env and fail-fast.
+Run the existing constraint validator with `--execution-bindings` and use
+`--workflow` to compare the preview's complete step map, matrix scope and runner
+binding. Resolve optional typed job.environment or the sole legacy default;
+missing/ambiguous selections and unknown registrations block rendering.
+Record resolveJobExecution receipt material, local inventory evidence, trust and
+runtime; mark live registration unverified. Do not insert CI environment data
+into capability inputs. Conditions/timeouts/concurrency extensions are later work.

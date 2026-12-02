@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Ajv from 'ajv';
+import { resolveJobExecution, checkJobExecutionDrift } from './job-execution.mjs';
 import { recoveryValidators } from './recovery.mjs';
 import { load } from 'js-yaml';
 import { capacityValidators } from './capacity.mjs';
@@ -104,9 +105,14 @@ export function resolveEnvironmentConstraints(environment, registry) {
   return [...resolved.values()];
 }
 
-export function validateConstraints(pipeline, environments, registry, { phase = 'render-time', validators = {}, workflows = [], shapeBindings = {} } = {}) {
+export function validateConstraints(pipeline, environments, registry, { phase = 'render-time', validators = {}, workflows = [], shapeBindings = {}, executionBindings = {} } = {}) {
   if (!['schema', 'render-time', 'audit-time'].includes(phase)) throw new Error(`unknown phase '${phase}'`);
   assertValid(registry.validatePipeline, pipeline, 'CIPipeline');
+  const execution = resolveJobExecution(pipeline, environments, executionBindings);
+  if (phase === 'audit-time' && !workflows.length && pipeline.spec.stages.some(stage => stage.jobs.some(job => job.steps || job.strategy || job.environment))) {
+    throw new Error('job execution: audit requires a workflow preview');
+  }
+  checkJobExecutionDrift(pipeline, workflows, execution);
   const availableValidators = { ...capacityValidators, ...pipelineShapeValidators({ workflows, shapeBindings }), ...recoveryValidators, ...validators };
   const diagnostics = [];
   const byName = new Map();
@@ -131,7 +137,10 @@ export function validateConstraints(pipeline, environments, registry, { phase = 
       } else {
         const validator = Object.hasOwn(availableValidators, check.validator) ? availableValidators[check.validator] : undefined;
         if (!validator) throw new Error(`${constraint.id}: unresolved validator '${check.validator}'`);
-        violations = validator({ pipeline, environment, params: constraint.params, phase });
+        const scoped = { ...pipeline, spec: { ...pipeline.spec, stages: pipeline.spec.stages.map(stage => ({
+          ...stage, jobs: stage.jobs.filter(job => execution.find(item => item.job === job.id)?.environment === name),
+        })) } };
+        violations = validator({ pipeline: scoped, environment, params: constraint.params, phase });
         if (!Array.isArray(violations) || violations.some(item => typeof item?.subject !== 'string' || !item.subject || typeof item?.message !== 'string' || !item.message)) {
           throw new Error(`${constraint.id}: invalid validator result`);
         }
@@ -151,7 +160,14 @@ export function renderWithConstraints(pipeline, environments, registry, project,
   for (const diagnostic of result.diagnostics.filter(item => item.enforcement === 'advisory')) warn(diagnostic.message);
   if (!result.valid) throw new Error(result.diagnostics.filter(item => item.enforcement === 'blocking')
     .map(item => item.message).join('\n'));
-  return project(pipeline, environments);
+  const output = project(pipeline, environments);
+  if (pipeline.spec.stages.some(stage => stage.jobs.some(job => job.steps || job.strategy || job.environment))) {
+    const previews = Array.isArray(output) ? output : [output];
+    if (!previews.length) throw new Error('job execution: projection requires a workflow preview');
+    checkJobExecutionDrift(pipeline, previews.map(preview => typeof preview === 'string' ? load(preview) : preview),
+      resolveJobExecution(pipeline, environments, options.executionBindings));
+  }
+  return output;
 }
 
 // Local validation only: no provider calls, plugins executed, or workflow writes.
@@ -162,25 +178,27 @@ export function runConstraintValidation(argv, { stdout = console.log, stderr = c
     const profileFiles = [];
     const workflows = [];
     let shapeBindings = {};
+    let executionBindings = {};
     let phase = 'render-time';
     const inputs = [];
     while (args.length) {
       const arg = args.shift();
-      if (['--extension', '--profile', '--phase', '--workflow', '--shape-bindings'].includes(arg)) {
+      if (['--extension', '--profile', '--phase', '--workflow', '--shape-bindings', '--execution-bindings'].includes(arg)) {
         const value = args.shift();
         if (!value || value.startsWith('--')) throw new Error(`${arg} requires a value`);
         if (arg === '--extension') extensionRoots.push(resolve(value));
         else if (arg === '--profile') profileFiles.push(resolve(value));
         else if (arg === '--workflow') workflows.push(read(resolve(value)));
+        else if (arg === '--execution-bindings') executionBindings = read(resolve(value));
         else if (arg === '--shape-bindings') shapeBindings = read(resolve(value));
         else phase = value;
       } else if (arg.startsWith('--')) throw new Error(`unknown option '${arg}'`);
       else inputs.push(arg);
     }
-    if (!inputs.length) throw new Error('usage: constraints.mjs PIPELINE ENVIRONMENT... [--extension DIR] [--profile FILE] [--phase render-time|audit-time|schema] [--workflow FILE] [--shape-bindings FILE]');
+    if (!inputs.length) throw new Error('usage: constraints.mjs PIPELINE ENVIRONMENT... [--extension DIR] [--profile FILE] [--phase render-time|audit-time|schema] [--workflow FILE] [--shape-bindings FILE] [--execution-bindings FILE]');
     const [pipeline, ...environments] = inputs.map(read);
     const registry = loadConstraintRegistry({ extensionRoots, profileFiles });
-    const result = validateConstraints(pipeline, environments, registry, { phase, workflows, shapeBindings });
+    const result = validateConstraints(pipeline, environments, registry, { phase, workflows, shapeBindings, executionBindings });
     for (const item of result.diagnostics) stderr(`${item.enforcement}: ${item.message}`);
     stdout(JSON.stringify(result));
     return result.valid ? 0 : 1;
