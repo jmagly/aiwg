@@ -1,64 +1,40 @@
-# Comprehensive Guide to Claude Code Subagents
+# Subagents and commands across providers
 
-## Overview
+## Start with a prompt
 
-Subagents in Claude Code allow you to delegate complex, multi-step tasks to specialized AI agents that operate
-autonomously. This reduces task completion time from hours to minutes by enabling parallel execution and leveraging
-specialized expertise.
+> “Delegate a read-only inventory of the authentication paths. Return cited
+> locations and open questions. Keep the implementation here.”
 
-## Core Concepts
+> “Use a standard coding worker for this fix, with disjoint file ownership and
+> the exact regression check. Stop and report if the check cannot run.”
 
-### What Are Subagents
+The [agent orchestration guide](../guides/agent-orchestration.md) owns the
+cheapest-capable ladder, delegation modes, keep-local exits, wrapper catalog,
+brief and return contract, and provider enforcement matrix. The
+[direct handoff guide](../orchestration/guide.md) covers launch and acceptance.
+These examples are prompting patterns, not promises of speed or cost savings.
 
-Subagents are specialized Claude instances launched through the Task tool, each configured for specific domains or task
-types. They operate independently with their own context windows and tool permissions.
+## Core concepts
 
-### Key Benefits
+A subagent handles a bounded assignment with its own context and tool controls
+where the provider supports them. AIWG wrappers express role/tier intent; native
+per-agent selection, global settings, and inherited controls differ by provider.
+Do not assume an unpinned worker uses the intended tier. For example, Claude's
+unpinned `general-purpose` may inherit the session; Codex custom agents carry
+model fields; Hermes uses shared delegation configuration. See
+[wrapper tier enforcement](../configuration/wrapper-tier-enforcement.md).
 
-1. **Parallel Execution**: Launch multiple agents simultaneously for independent tasks
-2. **Specialized Expertise**: Each agent optimized for specific domains
-3. **Context Isolation**: Agents maintain separate contexts, preventing interference
-4. **Resource Efficiency**: Use appropriate models (Haiku, Sonnet, Opus) based on task complexity
+## Task delegation strategy
 
-## Available Agent Types
+With `defaults.workerSelection.mode: default`, delegate bounded read-heavy,
+verbose, independent, or verification work under the
+[subagent-scoping rule](../../agentic/code/addons/aiwg-utils/rules/subagent-scoping.md).
+Omitted mode is advisory; `off` disables automatic guidance while preserving
+explicit requests. Keep trivial reads, coupled edits, serial dependencies, and
+user back-and-forth local. Parallelize only independent work within effective
+caps and verify returns centrally.
 
-### Built-in Agents
-
-#### general-purpose
-
-- **Use Case**: Complex research, multi-step tasks, comprehensive searches
-- **Tools**: Full access to all tools
-- **When to Use**: Open-ended tasks requiring exploration and iteration
-
-#### statusline-setup
-
-- **Use Case**: Configuring Claude Code status line settings
-- **Tools**: Read, Edit
-- **When to Use**: User preference configuration
-
-#### output-style-setup
-
-- **Use Case**: Creating custom output styles
-- **Tools**: Read, Write, Edit, Glob, Grep
-- **When to Use**: Formatting and styling configuration
-
-## Best Practices
-
-### 1. Task Delegation Strategy
-
-#### DO Delegate
-
-- Complex searches across large codebases
-- Multi-step research requiring iteration
-- Independent parallel tasks
-- Specialized domain expertise needs
-
-#### DON'T Delegate
-
-- Simple file reads (use Read tool directly)
-- Single class/function searches (use Glob)
-- Specific file edits (use Edit)
-- Tasks requiring real-time interaction
+## Prompting techniques
 
 ### 2. Prompt Engineering for Subagents
 
@@ -118,7 +94,7 @@ RETURN:
 #### Pattern 2: Divide and Conquer
 
 ```python
-# Split large refactoring across agents
+# Independent ownership first; integrate tests after implementation
 - Agent 1: Refactor authentication module
 - Agent 2: Refactor payment processing
 - Agent 3: Update tests for both modules
@@ -127,7 +103,7 @@ RETURN:
 #### Pattern 3: Research and Implementation
 
 ```python
-# Parallel research and coding
+# Sequence research, then implementation, then verification
 - Agent 1: Research best practices for caching strategy
 - Agent 2: Implement basic caching framework
 - Agent 3: Write comprehensive tests
@@ -137,7 +113,7 @@ RETURN:
 
 ### 1. Agent Chaining
 
-While agents can't communicate directly, you can chain their outputs:
+The conductor can sequence bounded assignments and carry evidence between them:
 
 ```text
 1. Research Agent → Generates implementation plan
@@ -224,7 +200,7 @@ STEPS:
 
 RETURN:
 - Complete test file content
-- Coverage estimate
+- Measured check results, or an explicit limitation if unavailable
 - Any assumptions made
 ```
 
@@ -252,13 +228,14 @@ RETURN:
 
 ### 1. Model Selection
 
-- **Haiku**: Simple searches, basic file operations
-- **Sonnet**: Code analysis, implementation, testing
-- **Opus**: Architecture decisions, complex reasoning
+Choose explorer/efficiency for bounded economy work, coding/verifier for
+standard implementation or checks, and reasoning for authorized premium work.
+The session model never elects worker tiers. Flagship requires user election.
+See the [wrapper catalog](../guides/agent-orchestration.md#choose-the-cheapest-capable-worker).
 
 ### 2. Task Sizing
 
-- Keep tasks under 10 minutes of work
+- Bound attempts, wall-clock time, and return size in the brief
 - Break large tasks into parallel subtasks
 - Be specific to avoid exploration overhead
 
@@ -273,7 +250,7 @@ RETURN:
 ### Example 1: Feature Implementation
 
 ```python
-# Main Claude orchestrates:
+# The conductor sequences bounded assignments:
 1. Requirements analysis agent
 2. Architecture design agent
 3. Parallel implementation agents (frontend/backend)
@@ -311,7 +288,12 @@ Track agent effectiveness by monitoring:
 - Prompt revision frequency
 - Output quality/usefulness
 
-## Custom Commands and Automation
+## Claude Code command examples
+
+The following command and hook syntax is Claude-specific. Other providers use
+their native command/skill surfaces; these paths are not portable.
+
+### Custom Commands and Automation
 
 ### Slash Commands vs Agents
 
@@ -477,39 +459,9 @@ See `docs/commands/examples/development-commands.md` for:
 4. **Security First**: Minimal required permissions
 5. **Documentation**: Include usage examples and edge cases
 
-## Future Considerations
+## Portable worker return
 
-As the subagent system evolves, expect:
-
-- More specialized agent types
-- Inter-agent communication capabilities
-- Persistent agent sessions
-- Custom agent definition support
-- Enhanced command automation
-- Improved hook system integration
-
-## Quick Reference
-
-### Launch Single Agent
-
-```text
-Use Task tool with detailed prompt
-```
-
-### Launch Parallel Agents
-
-```text
-Send single message with multiple Task tool calls
-```
-
-### Agent Best For
-
-- **general-purpose**: Unknown scope, exploration needed
-- **Specific tools**: When you know exactly what's needed
-
-### Don't Use Agents For
-
-- Single file reads
-- Simple grep/searches
-- Direct file edits
-- Real-time interaction needs
+Use the existing `WorkerClaims` contract with criterion verdicts, evidence,
+actual checks, and limitations. A condensed return is not acceptance. Keep the
+exact result artifact and follow the current-head review and oracle requirements
+in [the handoff guide](../orchestration/guide.md#4-acceptance).

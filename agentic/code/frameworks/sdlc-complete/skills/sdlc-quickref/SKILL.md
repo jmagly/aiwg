@@ -102,6 +102,17 @@ aiwg discover "traceability check"             # → check-traceability
 aiwg discover "handoff checklist"              # → flow-handoff-checklist
 ```
 
+### Agent orchestration
+
+```bash
+aiwg discover "delegate to subagent"            # → subagent-scoping
+aiwg discover "pick worker model"               # → subagent-scoping
+aiwg discover "reduce orchestrator context"     # → subagent-scoping
+```
+
+Guide: `$AIWG_ROOT/docs/guides/agent-orchestration.md` (prompts, modes, tiers,
+bounded briefs, condensed returns, provider limits).
+
 ### Team & process
 
 ```bash

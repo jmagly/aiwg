@@ -167,6 +167,17 @@ aiwg discover "reconcile effect"               # → effect-ledger (aiwg effect 
 aiwg discover "did this PR merge"              # → effect-ledger (reconcile tracker.pr.merged)
 ```
 
+### Agent orchestration
+
+```bash
+aiwg discover "delegate to subagent"            # → subagent-scoping
+aiwg discover "pick worker model"               # → subagent-scoping
+aiwg discover "reduce orchestrator context"     # → subagent-scoping
+```
+
+Guide: `$AIWG_ROOT/docs/guides/agent-orchestration.md` (prompts, modes, tiers,
+bounded briefs, condensed returns, provider limits).
+
 ### Steward & policy
 
 ```bash

@@ -1,8 +1,11 @@
-# Agent orchestration guide
+# Direct worker handoff
 
 How to hand bounded work to helper CLIs, pick a wrapper, write the brief, and get the result accepted. Each section starts with what you can ask your assistant, then gives the command reference. Every command is verified against the CLI source.
 
-Out of scope here: research-corpus induction, and the default-delegation policy (which work delegates by default). Those are decided elsewhere; this guide covers only the shipped handoff mechanics.
+Start with [Agent orchestration: delegation and model choice](../guides/agent-orchestration.md)
+for automatic delegation modes, keep-local exits, strategy and ceiling choices,
+and cost/context expectations. This page continues with the existing handoff,
+brief, and acceptance procedure.
 
 ## Prompting for good results
 
@@ -178,8 +181,8 @@ Wrapper model pins are an offline artifact contract: provider or account policy 
 | Band | Meaning | Providers |
 |---|---|---|
 | Pinned | Wrapper carries an exact catalog model | Claude, Codex, Factory, Copilot, Cursor, OpenCode |
-| Inherited | Wrapper mirrors the session or needs exact role configuration | OMP, Antigravity, OpenClaw, OpenHuman, Devin Desktop, Pi, DeepSeek Harness, Grok Build |
-| Global-only | Model comes from run, profile, session, or delegation settings | Warp, Hermes, Grokbot, Muse |
+| Inherited | Wrapper mirrors the session or needs exact role configuration | OMP, OpenClaw, OpenHuman, Devin Desktop, Pi, DeepSeek Harness, Grok Build |
+| Global-only | Model comes from run, profile, session, or delegation settings | Antigravity, Warp, Hermes, Grokbot, Muse |
 
 Native effort fields also vary: Claude, Codex, Factory, and OMP enforce theirs; the rest do not. AIWG never rewrites global provider settings or environment variables to fill these gaps. The authoritative per-provider table is [Wrapper tier enforcement](../configuration/wrapper-tier-enforcement.md).
 
@@ -202,12 +205,14 @@ A recorded decline (`setup.worker_dispatch_offer: "declined"`) only answers the 
 
 ## Background reading
 
-The defaults in this guide (start with the cheapest capable model, hand over a bounded brief, accept work only against evidence) follow from published work on model routing and multi-agent systems. None of these sources is needed to use the guide; they explain why the defaults look the way they do.
+These sources are in the AIWG research corpus. REF numbers are corpus IDs, and
+the certainty shown for each paper is the corpus assessment. They are not AIWG
+measurements, and this guide asserts no saving from them.
 
-- Chen, Zaharia and Zou, [FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance](https://arxiv.org/abs/2305.05176) (2023). Cascading from cheaper to stronger models as needed, the idea behind starting low on the wrapper ladder.
-- Ong et al., [RouteLLM: Learning to Route LLMs with Preference Data](https://arxiv.org/abs/2406.18665) (2024). Routing each request between a stronger and a weaker model to trade cost against quality.
-- Cemri et al., [Why Do Multi-Agent LLM Systems Fail?](https://arxiv.org/abs/2503.13657) (2025). A taxonomy of multi-agent failures; poor task specification and missing verification recur, which is why briefs state their success check and acceptance needs evidence.
-- Kim et al., [Towards a Science of Scaling Agent Systems](https://arxiv.org/abs/2512.08296) (2025). Controlled comparisons of single-agent and multi-agent architectures; coordination has costs, so delegation is a choice per task, not a default for everything.
-- Anthropic, [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) and [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents). Practitioner accounts of orchestrator-worker designs and of keeping each agent's context small and focused.
+- REF-093 — Chen, Zaharia and Zou, [FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance](https://openreview.net/forum?id=cSimKw5p6R). Corpus grade A-; scoped benchmarks.
+- REF-096 — Ong et al., [RouteLLM: Learning to Route LLMs with Preference Data](https://arxiv.org/abs/2406.18665). GRADE MODERATE for the benchmark tradeoffs it shows, LOW for transfer to other workloads.
+- REF-3263 — Cemri et al., [Why Do Multi-Agent LLM Systems Fail?](https://arxiv.org/abs/2503.13657). GRADE MODERATE, for use as a failure taxonomy.
+- REF-086 — Kim et al., [Towards a Science of Scaling Agent Systems](https://arxiv.org/abs/2512.08296). GRADE LOW; a preprint that may change.
+- REF-2584 and REF-130 — Anthropic, [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) and [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents). GRADE LOW; vendor practitioner reports.
 
-These summaries describe what each source studies; see the papers for their measured results and limits.
+Keep the study context and uncertainty when you use any of these findings.

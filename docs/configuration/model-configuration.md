@@ -1,5 +1,17 @@
 # Model Configuration Guide
 
+## Start with a prompt
+
+> “Choose the cheapest capable worker for this task. Show me the effective
+> strategy and ceiling, keep coupled edits local, and ask before premium.”
+
+> “Keep automatic delegation off for this project; I will request workers when
+> needed.”
+
+Use the [agent orchestration guide](../guides/agent-orchestration.md) for the
+mode/tier ladder, bounded briefs, return budgets, and provider limits. State a
+scope, verification oracle, and stop condition before selecting a worker.
+
 ## Overview
 
 AIWG uses a configurable model mapping system that allows users to specify which AI models to use for different agent roles without modifying deployment scripts or documentation.
@@ -28,7 +40,9 @@ Configure prompt policy in project-root `models.json`, under
 `delegation` block. `mode` is `advisory` until the topology measurement gate passes;
 `default` delegates bounded read-heavy, verbose, independent and verification
 work, and `off` keeps work local unless explicitly requested. The condensed return
-budget defaults to 2000 tokens (`returnBudgetTokens`).
+budget defaults to 2000 tokens (`returnBudgetTokens`), a policy value from the
+[rubric renderer](../../src/smiths/context-pipeline/delegation-rubric.ts). The
+wrapper brief has its own default; see the orchestration guide.
 
 For advisory guidance, set this in project-root `models.json`; change `mode` to
 `"off"` to keep work local unless delegation is explicitly requested:
@@ -112,59 +126,13 @@ A project containing only `defaults.workerSelection` keeps shipped Claude pins. 
 
 ## Configuration File Format
 
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AIWG Model Configuration",
-  "version": "1.0.0",
-
-  "claude": {
-    "reasoning": {
-      "model": "claude-opus-5",
-      "description": "Best for complex reasoning, architecture design"
-    },
-    "coding": {
-      "model": "claude-sonnet-5",
-      "description": "Best for code generation, implementation"
-    },
-    "efficiency": {
-      "model": "claude-haiku-4-5",
-      "description": "Best for quick tasks, simple edits"
-    }
-  },
-
-  "factory": {
-    "reasoning": {
-      "model": "claude-opus-5"
-    },
-    "coding": {
-      "model": "claude-sonnet-5"
-    },
-    "efficiency": {
-      "model": "claude-haiku-4-5-20251001"
-    }
-  },
-
-  "openai": {
-    "reasoning": {
-      "model": "gpt-5"
-    },
-    "coding": {
-      "model": "gpt-5-codex"
-    },
-    "efficiency": {
-      "model": "gpt-5-codex"
-    }
-  },
-
-  "shorthand": {
-    "opus": "claude-opus-5",
-    "sonnet": "claude-sonnet-5",
-    "haiku": "claude-haiku-4-5",
-    "inherit": "inherit"
-  }
-}
-```
+Project and user files can contain partial overrides. Provider role mappings and
+canonical `defaults`, `tiers`, and agent overrides are validated by the
+[model schemas](../../schemas/models/model-config-compatibility.v1.schema.json).
+For worker policy use the [orchestration reference](../guides/agent-orchestration.md#delegation-configuration-reference)
+and preserve unrelated provider mappings. Source agents use tier aliases and
+canonical role/tier fields; exact provider identifiers belong in approved
+configuration rather than portable agent definitions.
 
 ## Model Roles
 
@@ -309,109 +277,21 @@ provider IDs.
 - technical-writer
 - configuration-manager
 
-## Customization Examples
+## User and project customization
 
-### Example 1: Use Latest Models
+> “Make this project's coding role use my approved model, preserve the other
+> roles, and show the proposed change before applying it.”
 
-Create `models.json` in your project root:
+Use project-root `models.json` for team policy and
+`~/.config/aiwg/models.json` for user preferences. Omitted provider roles inherit;
+change only the required role. Review model-owned worker selection changes
+through the existing proposal/apply path in the
+[CLI reference](../cli/reference.md#worker-selection-policy). Role and effort
+floors, user ceilings, and flagship election still apply.
 
-```json
-{
-  "factory": {
-    "reasoning": { "model": "claude-opus-4-2" },
-    "coding": { "model": "claude-sonnet-5-0" },
-    "efficiency": { "model": "claude-haiku-4-0" }
-  },
-  "shorthand": {
-    "opus": "claude-opus-4-2",
-    "sonnet": "claude-sonnet-5-0",
-    "haiku": "claude-haiku-4-0"
-  }
-}
-```
-
-### Example 2: Use Same Model for Everything
-
-```json
-{
-  "factory": {
-    "reasoning": { "model": "claude-sonnet-5" },
-    "coding": { "model": "claude-sonnet-5" },
-    "efficiency": { "model": "claude-sonnet-5" }
-  }
-}
-```
-
-### Example 3: Custom Model for Specific Tasks
-
-```json
-{
-  "factory": {
-    "reasoning": { "model": "claude-opus-custom-finetuned" },
-    "coding": { "model": "claude-sonnet-5" },
-    "efficiency": { "model": "claude-haiku-4-5" }
-  }
-}
-```
-
-### Example 4: OpenAI Models
-
-```json
-{
-  "openai": {
-    "reasoning": { "model": "gpt-5-preview" },
-    "coding": { "model": "gpt-5-codex-preview" },
-    "efficiency": { "model": "gpt-5-codex" }
-  }
-}
-```
-
-## User-Level Configuration
-
-To set models for all your projects, create a user-level config:
-
-```bash
-# Create config directory
-mkdir -p ~/.config/aiwg
-
-# Create user models.json
-cat > ~/.config/aiwg/models.json <<'EOF'
-{
-  "factory": {
-    "reasoning": { "model": "claude-opus-5" },
-    "coding": { "model": "claude-sonnet-5" },
-    "efficiency": { "model": "claude-haiku-4-5" }
-  },
-  "shorthand": {
-    "opus": "claude-opus-5",
-    "sonnet": "claude-sonnet-5",
-    "haiku": "claude-haiku-4-5"
-  }
-}
-EOF
-```
-
-## Project-Level Configuration
-
-To override models for a specific project:
-
-```bash
-cd /path/to/project
-
-# Create project models.json
-cat > models.json <<'EOF'
-{
-  "factory": {
-    "reasoning": { "model": "my-custom-reasoning-model" },
-    "coding": { "model": "my-custom-coding-model" },
-    "efficiency": { "model": "my-custom-efficiency-model" }
-  }
-}
-EOF
-
-# Deploy with project-specific models
-aiwg use sdlc --provider factory
-```
+The [orchestration guide](../guides/agent-orchestration.md#delegation-configuration-reference)
+contains a policy fragment and explains per-task overrides through
+`roleGuidance`, `taskClasses`, and explicit invocation intent.
 
 ## Command-Line Overrides
 
