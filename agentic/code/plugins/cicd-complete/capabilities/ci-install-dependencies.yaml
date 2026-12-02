@@ -1,0 +1,61 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsCapability
+metadata:
+  name: ci-install-dependencies
+  labels:
+    category: ci
+  annotations:
+    blast-radius: "isolated dependency tree and explicitly selected native backend"
+spec:
+  description: >-
+    Install from a committed lock with the verified runtime and package manager.
+    mode locked uses the manager frozen/immutable install (npm ci for npm), never
+    a floating install or a cache hit as proof. mode native-feature additionally
+    runs a declared package.json feature script and verifies its exact resolved
+    package version and backend load/ABI probe. For features:sqlite preserve
+    better-sqlite3@12.8.0 and all package.json script flags, including --no-save,
+    --save-dev, --package-lock=false and --min-release-age=0; never rewrite the
+    manifest or lock. Hash both before and after. Bind evidence to inputs and
+    immutable revision; no arbitrary shell-success adapter. Contract details:
+    $AIWG_ROOT/docs/frameworks/cicd-complete/capability-evidence.md.
+  version: "1.0.0"
+  inputs:
+    - {name: workspace, type: path, required: true}
+    - {name: revision, type: string, required: true}
+    - {name: manifest, type: path, required: true}
+    - {name: manifest_digest, type: string, required: true}
+    - {name: lockfile, type: path, required: true}
+    - {name: lock_digest, type: string, required: true}
+    - {name: runtime_evidence, type: path, required: true}
+    - {name: package_manager, type: object, required: true}
+    - {name: mode, type: string, required: true}
+    - {name: feature, type: object, required: false}
+  outputs:
+    - {name: exit_code, type: integer}
+    - {name: revision, type: string}
+    - {name: lock_digest, type: string}
+    - {name: dependency_digest, type: string}
+    - {name: feature, type: object}
+    - {name: evidence_path, type: path}
+  idempotent: true
+  verification:
+    command: >-
+      jq -e 'def digest: type == "string" and test("^sha256:[a-f0-9]{64}$");
+      .inputs_verified == true and .exit_code == 0 and .revision == .inputs.revision
+      and (.revision | type == "string" and test("^([a-f0-9]{40}|[a-f0-9]{64})$"))
+      and .runtime_verified == true and .package_manager_verified == true
+      and .lock_verified == true and .manifest_digest == .inputs.manifest_digest
+      and .manifest_after == .manifest_digest and (.manifest_digest | digest)
+      and .lock_digest == .inputs.lock_digest and .lock_after == .lock_digest
+      and (.lock_digest | digest) and (.dependency_digest | digest)
+      and (if .inputs.mode == "locked" then .frozen_install == true
+      elif .inputs.mode == "native-feature" then
+      .base_install_verified == true and .feature.script == .inputs.feature.script
+      and (.feature.script | type == "string" and length > 0)
+      and .feature.package == .inputs.feature.package
+      and (.feature.package | type == "string" and length > 0)
+      and (.feature.version | type == "string" and test("^[0-9]+[.][0-9]+[.][0-9]+$"))
+      and .feature.version == .inputs.feature.version and .feature.script_verified == true
+      and .feature.backend_load_verified == true and .feature.abi_verified == true
+      else false end)' '{{ evidence_path }}'
+    expect: "true"

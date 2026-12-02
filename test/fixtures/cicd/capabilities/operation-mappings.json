@@ -1,0 +1,110 @@
+[
+  {
+    "job": "test",
+    "operation": "npm ci",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "install.json"
+  },
+  {
+    "job": "test-shards",
+    "operation": "npm ci",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "install.json"
+  },
+  {
+    "job": "wasm",
+    "operation": "npm ci",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "install.json"
+  },
+  {
+    "job": "deployment",
+    "operation": "npm ci",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "install.json"
+  },
+  {
+    "job": "artifact-index",
+    "operation": "npm ci",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "install.json"
+  },
+  {
+    "job": "d29-slow",
+    "operation": "npm ci",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "install.json"
+  },
+  {
+    "job": "packaging",
+    "operation": "npm ci",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "install.json"
+  },
+  {
+    "job": "release-discovery",
+    "operation": "npm ci",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "install.json"
+  },
+  {
+    "job": "build",
+    "operation": "npm ci",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "install.json"
+  },
+  {
+    "job": "test",
+    "operation": "npm run features:sqlite",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "native-feature.json"
+  },
+  {
+    "job": "test-shards",
+    "operation": "npm run features:sqlite",
+    "capability": "ci-install-dependencies",
+    "evidence_fixture": "native-feature.json"
+  },
+  {
+    "job": "test",
+    "operation": "npm run build:cli",
+    "capability": "ci-build",
+    "evidence_fixture": "build.json"
+  },
+  {
+    "job": "test-shards",
+    "operation": "npm run build:cli",
+    "capability": "ci-build",
+    "evidence_fixture": "build.json"
+  },
+  {
+    "job": "wasm",
+    "operation": "npm run build:cli",
+    "capability": "ci-build",
+    "evidence_fixture": "build.json"
+  },
+  {
+    "job": "deployment",
+    "operation": "npm run build:cli",
+    "capability": "ci-build",
+    "evidence_fixture": "build.json"
+  },
+  {
+    "job": "packaging",
+    "operation": "npm run build",
+    "capability": "ci-build",
+    "evidence_fixture": "build.json"
+  },
+  {
+    "job": "release-discovery",
+    "operation": "npm run build:cli",
+    "capability": "ci-build",
+    "evidence_fixture": "build.json"
+  },
+  {
+    "job": "build",
+    "operation": "npm run build",
+    "capability": "ci-build",
+    "evidence_fixture": "build.json"
+  }
+]

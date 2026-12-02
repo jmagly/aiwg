@@ -38,10 +38,14 @@ or execute a pipeline. See [schema ownership and compatibility](ci-schema-contra
 
 An **OpsCapability** (`ops.aiwg.io/v1`) names a bounded operation with inputs,
 outputs and verification requirements. The CI library covers checkout, caching,
-runtime setup, lint, tests, coverage, SBOMs, signing, artifact upload and deployment
+runtime setup, locked/native dependency install, non-container builds, source
+verification, advisory diagnostics, evidence traces, lint, suite reports, coverage, SBOMs, signing, artifact upload and deployment
 handoff. Container pipelines can reuse ops capabilities such as `docker-build`,
 `image-scan` and `docker-push`. A definition does not supply every project's
 implementation: the binding plan must identify actual tools/adapters and inputs.
+
+See [capability evidence and report adapters](capability-evidence.md) for immutable
+inputs, native backend pinning, skip policy, composite suites and coverage slices.
 
 A **GatePack** (`gates.aiwg.io/v1alpha1`) describes how evidence permits or
 blocks progression. The shipped packs are:
@@ -49,6 +53,7 @@ blocks progression. The shipped packs are:
 | Pack | Evidence and parameter examples | Blocking behavior |
 |---|---|---|
 | `aiwg:cicd-complete/coverage-floor` | Coverage for the tested revision; `minCoveragePercent` (default 80) | Below threshold or missing evidence: HOLD |
+| `aiwg:cicd-complete/evidence-verdict` | Verified trace `gate_value` (1 only for PASS with zero exit) | FAIL, NOT-EXPRESSIBLE or missing evidence: HOLD |
 | `aiwg:cicd-complete/build-time-budget` | Build elapsed seconds, including retries; `maxBuildSeconds` (default 600) | Over budget or missing evidence: HOLD |
 | `aiwg:cicd-complete/progressive-rollout-health` | Propagation age, error fraction and p95 latency; `maxErrorRate` (default 0.01), `maxLatencyMs` (default 500) | Propagation/missing evidence: HOLD; observed health failure: ROLLBACK |
 

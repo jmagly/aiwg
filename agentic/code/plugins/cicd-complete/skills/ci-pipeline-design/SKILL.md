@@ -33,14 +33,18 @@ cannot be loaded. These are mandatory operating instructions; rule-side
 2. Draft `cicd.aiwg.io/v1` CIPipeline with `spec.triggers`, `environments`,
    `stages` and `render.targets`. Jobs require ids and capability names; use
    `depends_on` for stage/job order. Select `ci-checkout`, `ci-cache`,
-   `ci-setup-runtime`, `ci-lint`, `ci-test`, `ci-coverage`, `ci-sbom`, `ci-sign`,
+   `ci-setup-runtime`, `ci-install-dependencies`, `ci-build`, `ci-verify-source`,
+   `ci-runner-diagnostics`, `ci-evidence-trace`, `ci-lint`, `ci-test`, `ci-coverage`, `ci-sbom`, `ci-sign`,
    `ci-artifact-upload` and `ci-deploy-handoff` as requirements warrant.
 3. Plan container stages with `docker-build`, `image-scan` and `docker-push`.
    Separate untrusted tests from protected signing, push and deploy jobs.
    Draft CIEnvironment resources with runner labels, `{name, ref}` secrets,
    reviewer counts and branch restrictions. Never embed secret values.
 4. Reference gates `aiwg:cicd-complete/coverage-floor`, `aiwg:cicd-complete/build-time-budget` and
-   `aiwg:cicd-complete/progressive-rollout-health` after explicit stages. For rollout,
+   `aiwg:cicd-complete/progressive-rollout-health` after explicit stages.
+   Gate trace verdicts with `aiwg:cicd-complete/evidence-verdict`, never collection
+   status. Bind suite reports, prerequisite probes and coverage slices using
+   `$AIWG_ROOT/docs/frameworks/cicd-complete/capability-evidence.md`. For rollout,
    plan canary, blue-green, rolling or flag steps with exactly one of `weight`
    or `percentage`, pauses, gates and rollback capability. Explicitly resolve
    omitted flag step capability to `progressive-rollout` in the consumer.

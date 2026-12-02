@@ -1,0 +1,32 @@
+{
+  "inputs_verified": true,
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "inputs": {
+    "workspace": ".",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "dependency_evidence": "install.json",
+    "runtime_evidence": "runtime.json",
+    "target": "build:cli",
+    "artifacts": [
+      "dist/src/cli/index.js"
+    ]
+  },
+  "exit_code": 0,
+  "lock_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "lock_after": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "dependency_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "dependency_verified": true,
+  "runtime_verified": true,
+  "target": "build:cli",
+  "script_verified": true,
+  "artifacts_verified": true,
+  "build_seconds": 4,
+  "artifacts": [
+    {
+      "path": "dist/src/cli/index.js",
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "size_bytes": 100
+    }
+  ]
+}

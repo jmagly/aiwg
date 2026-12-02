@@ -1,0 +1,68 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsCapability
+metadata:
+  name: ci-evidence-trace
+  labels:
+    category: ci
+  annotations:
+    blast-radius: "isolated harness output and bounded verdict report collection"
+spec:
+  description: >-
+    Collect a revision-bound harness report through a named reviewed report
+    adapter. Preserve original harness exit_code and PASS, FAIL or
+    NOT-EXPRESSIBLE verdicts as data with reasons and trace/report digests;
+    NOT-EXPRESSIBLE is unsupported, never PASS. A completed collection may verify
+    with a FAIL verdict or nonzero harness exit; it cannot satisfy ci-test.
+    Enforce timeout_seconds 1..3600 and max_output_bytes 1..1048576, redact
+    before retention and fail collection on absent, malformed or stale evidence.
+    Set gate_value to 1 only for PASS with zero harness exit and all required
+    evidence verified, otherwise 0. Feed that scalar to
+    aiwg:cicd-complete/evidence-verdict; never gate on collection success.
+    See $AIWG_ROOT/docs/frameworks/cicd-complete/capability-evidence.md.
+  version: "1.0.0"
+  inputs:
+    - {name: workspace, type: path, required: true}
+    - {name: revision, type: string, required: true}
+    - {name: harness, type: string, required: true}
+    - {name: report_adapter, type: string, required: true}
+    - {name: timeout_seconds, type: integer, required: true}
+    - {name: max_output_bytes, type: integer, required: true}
+  outputs:
+    - {name: exit_code, type: integer}
+    - {name: verdict, type: string}
+    - {name: cases, type: list}
+    - {name: reason, type: string}
+    - {name: gate_value, type: number}
+    - {name: report_path, type: path}
+    - {name: evidence_path, type: path}
+  idempotent: true
+  verification:
+    command: >-
+      jq -e '.inputs_verified == true and .collection_complete == true
+      and .revision == .inputs.revision
+      and (.revision | type == "string" and test("^([a-f0-9]{40}|[a-f0-9]{64})$"))
+      and .harness == .inputs.harness and (.harness | type == "string" and length > 0)
+      and .report_adapter == .inputs.report_adapter
+      and (.report_adapter | type == "string" and length > 0)
+      and .report_verified == true and (.report_path | type == "string" and length > 0)
+      and (.report_digest | type == "string" and test("^sha256:[a-f0-9]{64}$"))
+      and (.trace_digest | type == "string" and test("^sha256:[a-f0-9]{64}$"))
+      and .bounds_enforced == true and .redacted == true
+      and (.inputs.timeout_seconds | type == "number" and . >= 1 and . <= 3600 and floor == .)
+      and (.inputs.max_output_bytes | type == "number" and . >= 1 and . <= 1048576 and floor == .)
+      and (.output_bytes | type == "number" and . >= 0 and floor == .)
+      and .output_bytes <= .inputs.max_output_bytes
+      and (.exit_code | type == "number" and floor == .)
+      and (.cases | type == "array" and length > 0 and length <= 10000)
+      and ([.cases[].id] | length == (unique | length))
+      and all(.cases[]; (.id | type == "string" and length > 0)
+      and (.verdict == "PASS" or .verdict == "FAIL" or .verdict == "NOT-EXPRESSIBLE")
+      and (.reason | type == "string" and length > 0)
+      and (.trace_digest | type == "string" and test("^sha256:[a-f0-9]{64}$")))
+      and .verdict == (if any(.cases[]; .verdict == "FAIL") then "FAIL"
+      elif any(.cases[]; .verdict == "NOT-EXPRESSIBLE") then "NOT-EXPRESSIBLE" else "PASS" end)
+      and (.verdict == "PASS" or .verdict == "FAIL" or .verdict == "NOT-EXPRESSIBLE")
+      and (.reason | type == "string" and length > 0)
+      and (if .verdict == "PASS" then .exit_code == 0 and .gate_value == 1
+      else .gate_value == 0 end)' '{{ evidence_path }}'
+    expect: "true"

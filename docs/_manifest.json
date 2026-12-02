@@ -641,7 +641,8 @@
     "tools/eval/topology-search-4612-plan-r2",
     "tools/eval/topology-search-4612-results",
     "addons/aiwg-utils/choosing-orchestration",
-    "frameworks/ops-complete/runbook-scripts"
+    "frameworks/ops-complete/runbook-scripts",
+    "frameworks/cicd-complete/capability-evidence"
   ],
   "sections": [
     {
@@ -4917,6 +4918,13 @@
       "summary": "Shell script steps use an optional initial comment/blank header, after the shebang",
       "file": "frameworks/ops-complete/runbook-scripts.md",
       "parent": "frameworks/ops-complete"
+    },
+    {
+      "id": "frameworks/cicd-complete/capability-evidence",
+      "title": "Capability Evidence",
+      "summary": "These contracts extend the existing capabilities/ library and GatePacks.",
+      "file": "frameworks/cicd-complete/capability-evidence.md",
+      "parent": "frameworks/cicd-complete"
     }
   ],
   "pages": [

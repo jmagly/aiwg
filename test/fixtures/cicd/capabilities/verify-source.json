@@ -1,0 +1,35 @@
+{
+  "inputs_verified": true,
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "inputs": {
+    "workspace": ".",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "event_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "before_revision": "dddddddddddddddddddddddddddddddddddddddd",
+    "scope": "push-range",
+    "author": "Example Maintainer <maintainer@example.invalid>",
+    "committer": "Example Maintainer <maintainer@example.invalid>",
+    "trust_policy_ref": "policy:maintainers"
+  },
+  "exit_code": 0,
+  "author": "Example Maintainer <maintainer@example.invalid>",
+  "committer": "Example Maintainer <maintainer@example.invalid>",
+  "trust_policy_verified": true,
+  "signature_verified": true,
+  "signer_fingerprint": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+  "allowed_fingerprints": [
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+  ],
+  "range_verified": true,
+  "scope": "push-range",
+  "before_revision": "dddddddddddddddddddddddddddddddddddddddd",
+  "commits": [
+    {
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "author": "Example Maintainer <maintainer@example.invalid>",
+      "committer": "Example Maintainer <maintainer@example.invalid>",
+      "signature_verified": true,
+      "signer_fingerprint": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+    }
+  ]
+}

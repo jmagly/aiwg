@@ -1,0 +1,35 @@
+{
+  "inputs_verified": true,
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "inputs": {
+    "suite": "unit",
+    "workspace": ".",
+    "command": "npm test",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "report_adapter": "vitest-json",
+    "expected_suites": [
+      "unit"
+    ]
+  },
+  "outcome": "PASS",
+  "exit_code": 0,
+  "tests_total": 3,
+  "tests_failed": 0,
+  "report_verified": true,
+  "report_path": "unit-summary.json",
+  "report_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "reports": [
+    {
+      "suite": "unit",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "adapter": "vitest-json",
+      "path": "unit.json",
+      "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "verified": true,
+      "outcome": "PASS",
+      "exit_code": 0,
+      "tests_total": 3,
+      "tests_failed": 0
+    }
+  ]
+}

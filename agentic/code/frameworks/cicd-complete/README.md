@@ -55,3 +55,4 @@ See [schema ownership and compatibility](docs/ci-schema-contracts.md).
 
 - [Quickstart: assess, design, render and operate a pipeline](docs/quickstart.md)
 - [Overview: concepts, bundles and execution boundaries](docs/overview.md)
+- [Capability evidence, suite adapters and migration](docs/capability-evidence.md)

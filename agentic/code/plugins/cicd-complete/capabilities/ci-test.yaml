@@ -7,8 +7,23 @@ metadata:
   annotations:
     blast-radius: "test workspace and configured test dependencies"
 spec:
-  description: "Run the requested suite in an isolated workspace. Preserve test totals, failures, exit status and a machine-readable report; fail on failed tests, missing results or a nonzero exit. Use aiwg:dev/ci-flake from $AIWG_ROOT/agentic/code/extensions/dev/gate-packs/ci-flake.gatepack.yaml for repeated-run flake gating. Optional recovery contains opt-in policy/job bindings; preserve it in CI_INPUTS and evidence. See $AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md. It grants no execution authority."
-  version: "1.0.0"
+  description: >-
+    Run declared suites in an isolated workspace using a reviewed report_adapter.
+    Preserve each suite revision, report digest, actual totals, failures and
+    original exit including in-command coverage threshold failures. Composite
+    suites require one report per expected suite; split install/build phases
+    into ci-install-dependencies and ci-build when their boundaries matter.
+    Missing/empty/stale reports, failed tests and nonzero exits block acceptance.
+    A separate prerequisite_probe must prove absence before a declared
+    not_applicable policy can record NOT_APPLICABLE; retain probe evidence,
+    reason and policy reference with null totals, never invented tests or PASS.
+    Verification intentionally rejects NOT_APPLICABLE even when policy permits
+    excluding that suite: exclusion requires a separately reviewed decision.
+    Preserve optional recovery in CI_INPUTS and evidence; it grants no authority.
+    Use aiwg:dev/ci-flake for reliability. See
+    $AIWG_ROOT/docs/frameworks/cicd-complete/capability-evidence.md and
+    $AIWG_ROOT/docs/frameworks/cicd-complete/constraint-profiles.md.
+  version: "2.0.0"
   inputs:
     - name: suite
       type: string
@@ -22,6 +37,12 @@ spec:
     - name: recovery
       type: object
       required: false
+    - {name: revision, type: string, required: true}
+    - {name: report_adapter, type: string, required: true}
+    - {name: expected_suites, type: list, required: true}
+    - {name: prerequisite_probe, type: object, required: false}
+    - {name: not_applicable, type: object, required: false}
+    - {name: coverage, type: object, required: false}
   outputs:
     - name: exit_code
       type: integer
@@ -33,7 +54,47 @@ spec:
       type: path
     - name: evidence_path
       type: path
+    - {name: outcome, type: string}
+    - {name: reports, type: list}
+    - {name: prerequisite_probe, type: object}
   idempotent: true
   verification:
-    command: "jq -e '.exit_code == 0 and .tests_total > 0 and .tests_failed == 0' '{{ evidence_path }}'"
+    command: >-
+      jq -e 'def total: type == "number" and . > 0 and floor == .;
+      .inputs_verified == true and .outcome == "PASS" and .exit_code == 0
+      and .revision == .inputs.revision
+      and (.revision | type == "string" and test("^([a-f0-9]{40}|[a-f0-9]{64})$"))
+      and (.tests_total | total) and .tests_failed == 0
+      and .report_verified == true and (.report_path | type == "string" and length > 0)
+      and (.report_digest | type == "string" and test("^sha256:[a-f0-9]{64}$"))
+      and (.inputs.report_adapter | type == "string" and length > 0)
+      and (.reports | type == "array" and length > 0)
+      and ([.reports[].suite] | sort) == (.inputs.expected_suites | sort)
+      and ([.reports[].suite] | length == (unique | length))
+      and (.inputs.revision as $rev | .inputs.report_adapter as $adapter |
+      all(.reports[]; .outcome == "PASS" and .exit_code == 0
+      and .revision == $rev and .adapter == $adapter and .verified == true
+      and (.suite | type == "string" and length > 0)
+      and (.path | type == "string" and length > 0)
+      and (.digest | type == "string" and test("^sha256:[a-f0-9]{64}$"))
+      and (.tests_total | total) and .tests_failed == 0))
+      and .tests_total == ([.reports[].tests_total] | add)
+      and (if .inputs.prerequisite_probe != null then
+      .prerequisite_probe.verified == true and .prerequisite_probe.status == "present"
+      and .prerequisite_probe.revision == .inputs.revision
+      and .prerequisite_probe.id == .inputs.prerequisite_probe.id
+      and (.prerequisite_probe.digest | type == "string" and test("^sha256:[a-f0-9]{64}$"))
+      else true end)
+      and (if .inputs.coverage != null then
+      (.coverage_reports | type == "array" and length > 0)
+      and ([.coverage_reports[].slice] | sort) == (.inputs.coverage.slices | sort)
+      and ([.coverage_reports[].slice] | length == (unique | length))
+      and (.inputs.revision as $rev | [.reports[].suite] as $suites |
+      all(.coverage_reports[]; .revision == $rev and .verified == true
+      and .threshold_exit_code == 0 and (.suite as $suite | $suites | index($suite) != null)
+      and (.slice | type == "string" and length > 0)
+      and (.metric | type == "string" and length > 0)
+      and (.path | type == "string" and length > 0)
+      and (.digest | type == "string" and test("^sha256:[a-f0-9]{64}$"))))
+      else true end)' '{{ evidence_path }}'
     expect: "true"

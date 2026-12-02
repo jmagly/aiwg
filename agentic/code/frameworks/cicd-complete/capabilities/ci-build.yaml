@@ -1,0 +1,55 @@
+apiVersion: ops.aiwg.io/v1
+kind: OpsCapability
+metadata:
+  name: ci-build
+  labels:
+    category: ci
+  annotations:
+    blast-radius: "isolated source workspace and declared non-container artifacts"
+spec:
+  description: >-
+    Build declared package.json targets such as build and build:cli using a
+    verified dependency tree, runtime and unchanged lock. Capture the target
+    script identity, start/end elapsed seconds including retries, exit status
+    and a nonempty artifact manifest with path, size and SHA-256 per output.
+    Independently verify actual files and bind artifacts to revision, lock and
+    dependency digests. No success from exit zero alone or stale output. Split
+    install/build/test phases of cockpit and release-discovery commands when
+    boundaries affect dependencies or gates; do not relabel the composite build.
+    Use aiwg:cicd-complete/build-time-budget after verified build evidence.
+    See $AIWG_ROOT/docs/frameworks/cicd-complete/capability-evidence.md.
+  version: "1.0.0"
+  inputs:
+    - {name: workspace, type: path, required: true}
+    - {name: revision, type: string, required: true}
+    - {name: lock_digest, type: string, required: true}
+    - {name: dependency_evidence, type: path, required: true}
+    - {name: runtime_evidence, type: path, required: true}
+    - {name: target, type: string, required: true}
+    - {name: artifacts, type: list, required: true}
+  outputs:
+    - {name: exit_code, type: integer}
+    - {name: revision, type: string}
+    - {name: artifacts, type: list}
+    - {name: build_seconds, type: number}
+    - {name: evidence_path, type: path}
+  idempotent: true
+  verification:
+    command: >-
+      jq -e 'def digest: type == "string" and test("^sha256:[a-f0-9]{64}$");
+      .inputs_verified == true and .exit_code == 0
+      and .revision == .inputs.revision
+      and (.revision | type == "string" and test("^([a-f0-9]{40}|[a-f0-9]{64})$"))
+      and .lock_digest == .inputs.lock_digest and (.lock_digest | digest)
+      and .lock_after == .lock_digest and (.dependency_digest | digest)
+      and .dependency_verified == true and .runtime_verified == true
+      and .target == .inputs.target and (.target | type == "string" and length > 0)
+      and .script_verified == true and .artifacts_verified == true
+      and (.build_seconds | type == "number" and . >= 0)
+      and (.artifacts | type == "array" and length > 0)
+      and ([.artifacts[].path] | sort) == (.inputs.artifacts | sort)
+      and ([.artifacts[].path] | length == (unique | length))
+      and all(.artifacts[]; (.path | type == "string" and length > 0)
+      and (.digest | digest) and (.size_bytes | type == "number" and . > 0))'
+      '{{ evidence_path }}'
+    expect: "true"
