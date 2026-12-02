@@ -2622,7 +2622,7 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
     profile.health = { version: 1, handshake: 'process-only', outputFraming: 'jsonl', signalParser: 'fixture:jsonl',
       sessionLogLocator: null, progressEvidence: [], stopEvidence: 'fixture:wait-only', fixtureRef: 'fixture:one-shot',
       qualifiedAt: f.request.now, statusOperation: null, cancelOperation: null };
-    f.snapshot.config.parallelism.health = { hardTimeoutSeconds: 5, terminateGraceSeconds: 1 };
+    f.snapshot.config.parallelism.health = { hardTimeoutSeconds: 20, terminateGraceSeconds: 1 }; // ceiling, not a latency check: 5 s expired on a loaded CI runner (run 123910)
     // #2915 review 4 (finding 8): this fixture deliberately retries the
     // exact SAME task (role/task/group/brief content, so the same stable
     // task-chain digest) across many real attempts to exercise the
@@ -3364,7 +3364,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
     profile.health = { version: 1, handshake: 'process-only', outputFraming: 'jsonl', signalParser: 'fixture:jsonl',
       sessionLogLocator: null, progressEvidence: [], stopEvidence: 'fixture:wait-only', fixtureRef: 'fixture:one-shot',
       qualifiedAt: f.request.now, statusOperation: null, cancelOperation: null };
-    f.snapshot.config.parallelism.health = { hardTimeoutSeconds: 5, terminateGraceSeconds: 1 };
+    f.snapshot.config.parallelism.health = { hardTimeoutSeconds: 20, terminateGraceSeconds: 1 }; // ceiling, not a latency check: 5 s expired on a loaded CI runner (run 123910)
     f.snapshot.config.parallelism.retry = { maxAttempts };
     const driver = { qualification: { adapter, adapterId: adapter.id, cliVersion: '1.0.0',
       boundary: { kind: 'os', identity: 'fixture:boundary', digest: qualificationDigest('boundary'), controls: ['sandbox'] } },
@@ -4833,7 +4833,7 @@ async function equivFixtureRoot() {
     profile.health = { version: 1, handshake: 'process-only', outputFraming: 'jsonl', signalParser: 'fixture:jsonl',
       sessionLogLocator: null, progressEvidence: [], stopEvidence: 'fixture:wait-only', fixtureRef: 'fixture:one-shot',
       qualifiedAt: f.request.now, statusOperation: null, cancelOperation: null };
-    f.snapshot.config.parallelism.health = { hardTimeoutSeconds: 5, terminateGraceSeconds: 1 };
+    f.snapshot.config.parallelism.health = { hardTimeoutSeconds: 20, terminateGraceSeconds: 1 }; // ceiling, not a latency check: 5 s expired on a loaded CI runner (run 123910)
     const driver = { qualification: { adapter, adapterId: adapter.id, cliVersion: '1.0.0',
       boundary: { kind: 'os', identity: 'fixture:boundary', digest: qualificationDigest('boundary'), controls: ['sandbox'] } },
       buildInvocation: async (input) => ({ argv: [process.execPath, path.resolve('test/fixtures/ralph-worker-cli.mjs'),
@@ -5433,6 +5433,8 @@ describe('baseline equivalence (#2915 round 8, D6), follow-up scenarios', () => 
       ['CANCELLED', 'HARD_DEADLINE', 'clean-close'].map(winner => ({ mode, winner }))))(
       '$mode preserves $winner when finalization crosses the deadline', async ({ mode, winner }) => {
         const fx = await equivFixtureRoot();
+        // Fake timers: the race offsets below assume the original 5 s deadline; host load cannot affect them.
+        fx.f.snapshot.config.parallelism.health = { hardTimeoutSeconds: 5, terminateGraceSeconds: 1 };
         try {
           const attempt = await fx.freshPlan();
           vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'hrtime'] });
