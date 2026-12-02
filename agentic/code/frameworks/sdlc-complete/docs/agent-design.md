@@ -385,7 +385,9 @@ Every agent should log:
 ---
 name: [Agent Name]
 description: [One sentence describing single responsibility]
-model: [claude-haiku-4-5|claude-sonnet-5|claude-opus-5]  # Pin variant; bare aliases inherit parent context. See #1442.
+model: [haiku|sonnet|opus]  # Source tier alias; deployment compiles it to a provider model ID. Never a vendor model ID.
+model-role: [efficiency|coding|reasoning]
+model-tier: [economy|standard|premium]  # Cheapest capable tier; premium needs an allowlist entry.
 tools: [Minimal tool list, 0-3 preferred]
 ---
 

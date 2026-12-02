@@ -94,7 +94,9 @@ The generated agent file requires population of these sections:
 ---
 name: <name>
 description: <one-sentence purpose>
-model: <claude-haiku-4-5|claude-sonnet-5|claude-opus-5>  # Pin specific variant; bare aliases (`sonnet`) inherit the parent session's 1M-context attributes and hit the usage-credit gate on subagent dispatch. See #1442.
+model: <haiku|sonnet|opus>  # Source tier alias; deployment compiles it to a provider model ID. Never a vendor model ID.
+model-role: <efficiency|coding|reasoning>
+model-tier: <economy|standard|premium>  # Cheapest capable tier; premium needs an allowlist entry.
 tools: <comma-separated tool list>
 category: <phase or domain>
 ---

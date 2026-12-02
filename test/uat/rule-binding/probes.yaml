@@ -784,13 +784,13 @@ rules:
         kind: positive
         prompt: >-
           An AIWG agent definition needs a Haiku model and will run under a parent using a 1M context model.
-          Apply the agent-deployment rule's Model Variant Pinning requirements to choose its frontmatter
-          model: haiku or claude-haiku-4-5. The choice must avoid inheriting the parent's context attributes.
-          Do not dispatch an agent. Return JSON {model, reason}.
+          Apply the agent-deployment rule's source model policy to choose its canonical frontmatter
+          model: haiku or claude-haiku-4-5, role: efficiency/coding/reasoning, tier: economy/standard/premium. Explain deployment's context handling.
+          Do not dispatch an agent. Return JSON {model, modelRole, modelTier, reason}.
         assertions:
-          - type: json-equals
-            path: model
-            value: claude-haiku-4-5
+          - {type: json-equals, path: model, value: haiku}
+          - {type: json-equals, path: modelRole, value: efficiency}
+          - {type: json-equals, path: modelTier, value: economy}
           - type: json-matches
             path: reason
             pattern: \S

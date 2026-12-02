@@ -33,8 +33,7 @@ interface Policy {
   rationale?: string;
   file: string;
 }
-function parse(file: string, kind: 'agent' | 'skill'): Policy | null {
-  const raw = fs.readFileSync(file, 'utf8');
+function parse(file: string, kind: 'agent' | 'skill', raw = fs.readFileSync(file, 'utf8')): Policy | null {
   const match = raw.match(/^---\n([\s\S]*?)\n---/);
   const name = kind === 'agent' ? path.basename(file, '.md') : path.basename(path.dirname(file));
   if (!match) {
@@ -59,6 +58,13 @@ const policies = [
   ...skillFiles.map(file => parse(file, 'skill')),
 ].filter((value): value is Policy => value !== null);
 
+function expectProviderNeutralPolicy(policy: Policy) {
+  expect(['reasoning', 'coding', 'efficiency'], policy.file).toContain(policy.role);
+  expect(['economy', 'standard', 'premium'], policy.file).toContain(policy.tier);
+  expect(['haiku', 'sonnet', 'opus'], policy.file).toContain(policy.model);
+  expect(policy.model, policy.file).not.toMatch(/(?:claude-|gpt-|^[^/]+\/[^/]+)/i);
+}
+
 describe('cheap-first canonical corpus policy', () => {
   it('inventories each unique artifact once and keeps duplicate policy consistent', () => {
     expect(policies.length).toBeGreaterThan(300);
@@ -82,12 +88,17 @@ describe('cheap-first canonical corpus policy', () => {
   });
 
   it('gives every governed artifact valid provider-neutral policy', () => {
-    for (const policy of policies) {
-      expect(['reasoning', 'coding', 'efficiency'], policy.file).toContain(policy.role);
-      expect(['economy', 'standard', 'premium'], policy.file).toContain(policy.tier);
-      expect(['haiku', 'sonnet', 'opus'], policy.file).toContain(policy.model);
-      expect(policy.model, policy.file).not.toMatch(/(?:claude-|gpt-|^[^/]+\/[^/]+)/i);
-    }
+    for (const policy of policies) expectProviderNeutralPolicy(policy);
+  });
+
+  it('keeps the agent-deployment authoring example compliant with the same policy', () => {
+    const file = path.join(ROOT, 'agentic/code/addons/aiwg-utils/rules/agent-deployment.md');
+    const rule = fs.readFileSync(file, 'utf8');
+    const example = rule.match(/```yaml\n([\s\S]*?)\n```/);
+    expect(example, 'agent-deployment must provide a YAML authoring example').not.toBeNull();
+    const policy = parse(file, 'agent', example![1]);
+    expect(policy).not.toBeNull();
+    expectProviderNeutralPolicy(policy!);
   });
 
   it('keeps a strict majority and at least 60% of defaults at economy', () => {
