@@ -8,10 +8,12 @@ import { redactSessionValue } from '../../sessions/policy.js';
 import { resolveImportLimits } from '../../sessions/import-limits.js';
 import { acquireImportLease, type ImportLease } from '../../sessions/import-lease.js';
 import { SessionRepository } from '../../sessions/repository.js';
+import { HOST_CATALOG_WORKSPACE_ID } from '../../sessions/host-catalog.js';
 import { assertTailSupported, tailSession } from '../../sessions/tail.js';
 import { defaultDiscoveryManifestPath, readDiscoveryManifest } from '../../sessions/workspace-discovery.js';
 import type { ParsedArgs } from './sessions.js';
 import type { HandlerContext, HandlerResult } from './types.js';
+import { findSessionReferences, selectSessionReference, sessionReferenceOptions } from './sessions-reference.js';
 
 interface TailContext {
   databasePath(ctx: HandlerContext, args: ParsedArgs): string;
@@ -48,7 +50,12 @@ export async function executeSessionsTail(
       ? helpers.readAuthorizationContext(ctx, args, 'tail', repository).workspaceId : undefined;
     let matches = latest
       ? repository.listSessions({ provider, workspaceId: workspace, limit: 1 }).items
-      : repository.findSessionsByReference(reference!, workspace);
+      : (await findSessionReferences(repository, reference!, {
+        ...sessionReferenceOptions(ctx, args, workspace),
+        nameWorkspaceId: workspace ?? (args.values.has('--grokbot-root')
+          ? helpers.readAuthorizationContext(ctx, args, 'tail', repository).workspaceId : undefined),
+        provider,
+      })).map(match => match.session);
     if (provider) matches = matches.filter(session => session.provider === provider);
     // Account-scoped providers live in the referenced host catalog (#3232).
     const references = repository.listHostSessionReferences().filter(item => !provider || item.provider === provider);
@@ -63,7 +70,10 @@ export async function executeSessionsTail(
         const sessions = latest
           ? references.filter(item => item.hostCatalog === hostPath)
             .flatMap(item => host.getSession(item.sessionId) ?? [])
-          : host.findSessionsByReference(reference!);
+          : (await findSessionReferences(host, reference!, {
+            ...sessionReferenceOptions(ctx, args, HOST_CATALOG_WORKSPACE_ID), provider,
+            authorizedSessionIds: allowed,
+          })).map(match => match.session);
         candidates.push(...sessions.filter(session => allowed.has(session.sessionId))
           .map(session => ({ session, database: hostPath })));
       } finally { host.close(); }
@@ -73,9 +83,7 @@ export async function executeSessionsTail(
         || b.session.sessionId.localeCompare(a.session.sessionId)).slice(0, 1)
       : candidates;
     if (selected.length !== 1) {
-      throw new SessionContractError('INVALID_ARGUMENT', selected.length
-        ? 'session reference is ambiguous; select --workspace or an internal session ID'
-        : 'session not found in the selected catalog and workspace');
+      selectSessionReference(selected.map(({ session }) => ({ session })), reference ?? '--latest');
     }
     const session = selected[0].session;
     if (selected[0].database !== database) {
@@ -119,7 +127,7 @@ export async function executeSessionsTail(
   } catch (error) {
     if (signal.aborted) return { exitCode: 0 };
     const cliError = error instanceof Error && 'code' in error && 'exitCode' in error
-      ? error as Error & { code: string; exitCode: number } : undefined;
+      ? error as Error & { code: string; exitCode: number; details?: unknown } : undefined;
     const code = error instanceof SessionContractError ? error.code
       : cliError ? cliError.code
       : 'code' in Object(error) && (error as { code: string }).code === 'IMPORT_LOCKED'
@@ -127,7 +135,8 @@ export async function executeSessionsTail(
     const message = redactSessionValue(error instanceof Error ? error.message : 'session tail failed').value;
     if (json) {
       console.log(JSON.stringify({ contractVersion: '1.0.0', command: 'sessions.tail', status: 'error',
-        data: null, error: { code, message } }));
+        data: null, error: { code, message,
+          ...(cliError?.details ? { details: redactSessionValue(cliError.details).value } : {}) } }));
       await flushStdout();
     } else console.error(`${code}: ${message}`);
     return { exitCode: cliError?.exitCode ?? (code === 'UNSUPPORTED_PROVIDER' ? 3 : code === 'INVALID_ARGUMENT' ? 2
