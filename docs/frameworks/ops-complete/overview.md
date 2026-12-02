@@ -153,6 +153,7 @@ contract, validator command, and structured reference rules.
 
 - [Quickstart](quickstart.md) — Deploy and first steps
 - [Extensions guide](extensions-guide.md) — Extension details
+- [Runbook script declarations](runbook-scripts.md) — Libraries, run-as identity, validation, and BT6 origin
 - [YAML metalanguage](https://github.com/jmagly/aiwg/blob/main/docs/yaml-metalanguage.md) — Full YAML metalanguage specification
 - `@$AIWG_ROOT/agentic/code/frameworks/ops-complete/rules/RULES-INDEX.md` — All ops rules
 - [Ops evidence governance](https://github.com/jmagly/aiwg/blob/main/docs/ops-evidence-governance.md) — Redaction,
