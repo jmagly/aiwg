@@ -160,17 +160,21 @@ export function sampleWorkerCpuTime(expected, actual, tickRate, previous = null)
 }
 
 /** A failed/partial process listing is unavailable, never proof of absence. */
-export function sampleWorkerGroup(pgid) {
+export function sampleWorkerGroup(pgid, options = {}) {
   if (!Number.isSafeInteger(pgid) || pgid <= 0 || process.platform !== 'linux') return null;
+  const procRoot = options.procRoot ?? '/proc';
   try {
     const members = [];
-    for (const entry of readdirSync('/proc')) {
+    for (const entry of readdirSync(procRoot)) {
       if (!/^\d+$/.test(entry)) continue;
-      const identity = sampleWorkerIdentity(Number(entry));
+      // A member inside do_exit() has lost /exe but is not yet a zombie. Keep it
+      // as an owned, still-present member: it must neither block signalling the
+      // group nor let the group look empty. It carries no executable claim.
+      const identity = sampleWorkerProcIdentity(Number(entry), { ...options, allowExiting: true });
       // A disappeared process is normal; an inaccessible live member is not.
       if (!identity) {
         try {
-          const stat = readFileSync(`/proc/${entry}/stat`, 'utf8');
+          const stat = readFileSync(`${procRoot}/${entry}/stat`, 'utf8');
           const fields = stat.slice(stat.lastIndexOf(')') + 2).split(/\s+/);
           if (Number(fields[2]) === pgid && fields[0] !== 'Z') return null;
         } catch (error) { if (error.code !== 'ENOENT' && error.code !== 'ESRCH') return null; }
