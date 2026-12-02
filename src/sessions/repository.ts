@@ -47,11 +47,12 @@ export interface SessionIdentityRow extends SessionIdentity {
 
 const POLICY_PROVIDER_MIGRATION = 'policy-provider-identity:v2';
 const EVENT_ORIGIN_INTENT_MIGRATION = 'event-origin-intent:v1';
-const VISIBLE_SESSION_PREDICATE = `s.lifecycle != 'tombstoned' AND EXISTS (
+const COMMITTED_SESSION_PREDICATE = `EXISTS (
   SELECT 1 FROM session_events e
   JOIN import_runs r ON r.import_run_id=e.import_run_id
   WHERE e.session_id=s.session_id AND r.status='committed'
 )`;
+const VISIBLE_SESSION_PREDICATE = `s.lifecycle != 'tombstoned' AND ${COMMITTED_SESSION_PREDICATE}`;
 
 interface SqliteStatement {
   run(...params: unknown[]): { changes: number };
@@ -1217,15 +1218,16 @@ export class SessionRepository {
     return row ? effectiveSessionLifecycle(JSON.parse(String(row.data)) as Session) : null;
   }
 
-  findSessionsByReference(reference: string, workspaceId?: string): Session[] {
-    const internal = this.getSession(reference, workspaceId);
-    if (internal) return [internal];
+  findSessionsByReference(reference: string, workspaceId?: string, includeTombstoned = false): Session[] {
+    const visibility = includeTombstoned ? COMMITTED_SESSION_PREDICATE : VISIBLE_SESSION_PREDICATE;
     const query = (predicate: string) => this.db.prepare(
       `SELECT s.data FROM sessions s
-       WHERE ${workspaceId ? 's.workspace_id=? AND' : ''} ${VISIBLE_SESSION_PREDICATE} AND (${predicate})
+       WHERE ${workspaceId ? 's.workspace_id=? AND' : ''} ${visibility} AND (${predicate})
        ORDER BY s.session_id`,
     ).all(...(workspaceId ? [workspaceId, reference] : [reference]))
       .map((row) => effectiveSessionLifecycle(JSON.parse(String(row.data)) as Session));
+    const internal = query('s.session_id=?');
+    if (internal.length) return internal;
     const exact = query('s.native_session_id=?');
     if (exact.length === 1) return exact;
     if (exact.length > 1) {
@@ -1251,7 +1253,7 @@ export class SessionRepository {
     // substr treats %, _ and other characters literally rather than as LIKE patterns.
     return this.db.prepare(
       `SELECT s.data FROM sessions s
-       WHERE ${workspaceId ? 's.workspace_id=? AND' : ''} ${VISIBLE_SESSION_PREDICATE}
+       WHERE ${workspaceId ? 's.workspace_id=? AND' : ''} ${visibility}
        AND (substr(s.native_session_id, 1, length(?))=?
          OR substr(s.session_id, 1, length(?))=?)
        ORDER BY s.session_id`,

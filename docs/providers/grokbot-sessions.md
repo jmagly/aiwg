@@ -23,8 +23,9 @@ AIWG registers `grokbot` with two acquisition paths:
   - `sand.client.slice.account.grok%7Cuser_<ACCOUNT>.roster.last-roster` —
     the account's conversation index (`{schemaVersion, value: {rows: [{id,
     name, description, title, createdAt, updatedAt, lastMessageId, ...}]}}`).
-    Never opened or imported by this adapter (no session content); kept out
-    of `discover()` results entirely.
+    Kept out of `discover()` results and never imported. An explicitly
+    authorized display-name lookup reads only the selected conversations'
+    labels from their same-account roster (see below).
 - During native discovery, every other key — composer-drafts, send-journal,
   experiments, ui-layout, `sand-secrets.json`, `box-secrets-*`, `Cookies`, Local/Session Storage, and
   anything else — is **never decoded for content and never opened**.
@@ -139,6 +140,40 @@ Use the same `--source-id` for later imports of that conversation. Add
 `--dry-run --json` to preview the source. The filename must decode to a
 transcript-replica key; other filenames retain the manual-export path and
 must contain valid AIWG generic interchange data.
+
+### Resolve a desktop display name
+
+Session commands accept internal `session_` IDs, exact provider-native IDs,
+and unique prefixes through the same resolver. Extraction uses the resolved
+internal ID to select evidence, so a native UUID scans the same documents.
+Mutation commands and extraction require `--workspace`; `show` preserves
+catalog-wide native-ID lookup unless a workspace is selected explicitly.
+
+To resolve an exact Grok Bot desktop display name, explicitly authorize its
+store and select the workspace containing the imported conversation:
+
+```bash
+aiwg sessions show "Release planning" --workspace <path-or-id> --grokbot-root /authorized/sand-client-persistence --json
+aiwg sessions extract "Release planning" --workspace <path-or-id> --grokbot-root /authorized/sand-client-persistence --dry-run --json
+```
+
+The display label prefers a nonempty roster `title`, falling back to `name`.
+Labels are trimmed and matched exactly, including case. Only catalog-authorized
+Grok Bot conversations in that workspace can match. Duplicate labels return
+`SESSION_AMBIGUOUS` with scoped candidates; use an internal ID to select one.
+The same references work for tags, deletion, restoration, purge previews,
+export selections, analytics `--session`, forensic timelines, and tail.
+
+With `--grokbot-root`, `show` projects the selected display label as `title`
+and returns `nativeMetadata`. Its `replicaUpdatedAt` is the selected replica's
+filesystem modification time (`replicaUpdatedAtBasis: filesystem-mtime`);
+`catalogUpdatedAt` is the imported session's activity timestamp. These clocks
+are independent: a newer desktop cache does not update imported evidence.
+The lookup never opens replica message content or imports roster metadata.
+Descriptions, cached messages, unselected labels, and unrelated account data
+stay out of the result and catalog. Missing, malformed, unsupported, or
+inaccessible rosters leave ID lookup available with a roster status and no
+display label. Symlink files are rejected and directories are not traversed.
 
 Fail-closed behavior, preserved from the manual-export-only era:
 

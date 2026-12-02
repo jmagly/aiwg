@@ -121,6 +121,7 @@ import { readAiwgConfig } from '../../config/aiwg-config.js';
 import type { CommandHandler, HandlerContext, HandlerResult } from './types.js';
 import { importFromDir } from './sessions-intake.js';
 import { executeSessionsTail } from './sessions-tail.js';
+import { SessionReferenceError, findSessionReferences, resolveSessionReference, selectOptionalSessionReference, sessionReferenceOptions } from './sessions-reference.js';
 
 const JSON_CONTRACT_VERSION = '1.0.0';
 
@@ -258,11 +259,14 @@ Search filters:
   Query syntax: FTS5 terms, quoted phrases, prefixes, AND/OR/NOT
   Follow the opaque nextCursor with the same query and filters
 
-Show identifiers:
+Session identifiers (show, extract, tail, tag, delete, restore, purge, export and --session):
   Internal session_ IDs, exact provider-native IDs, or unique prefixes
-  Native IDs search the selected catalog unless --workspace is explicit
+  For show, native IDs search the selected catalog unless --workspace is explicit
   Internal session_ IDs retain the default workspace scope
   Ambiguous IDs list candidates; select --workspace or an internal ID from list
+  Exact Grok Bot display names require --grokbot-root and workspace scope
+  Names prefer nonempty roster title, falling back to name; ambiguous names fail
+  show reports replica file update time separately from catalog update time
 
 Analytics / forensics:
   --session <id>, --date-from <rfc3339>, --date-to <rfc3339>
@@ -492,26 +496,19 @@ async function executeCommand(
         const scope = catalogScope(ctx, args, repository, workspaceId);
         // Native IDs identify provider transcripts across this local catalog.
         // Explicit workspace selection and internal IDs retain workspace scope.
-        const matches = scoped ? repository.findSessionsByReference(id, workspaceId) : catalogMatches!;
-        if (matches.length > 1) {
-          throw new CliError('SESSION_AMBIGUOUS',
-            `session reference is ambiguous: ${id}; candidates: ${matches.map((session) =>
-              `${session.sessionId} (provider=${session.provider}, workspace=${JSON.stringify(session.workspaceId)})`).join(', ')}; select --workspace or use an internal session ID from sessions list`,
-            EXIT.usage, { catalogScope: scope, candidates: matches.map((session) => ({
-              sessionId: session.sessionId, provider: session.provider, workspaceId: session.workspaceId,
-            })) });
-        }
-        const session = matches[0];
-        if (!session) throw new CliError('SESSION_NOT_FOUND',
-          `session not found: ${id}${scope.hint ? `; ${scope.hint}` : ''}`,
-          EXIT.unavailable, { catalogScope: scope });
+        const { session, nativeMetadata } = await resolveSessionReference(repository, id, {
+          workspaceId: scoped ? workspaceId : undefined,
+          nameWorkspaceId: workspaceId,
+          grokbotRoot: args.values.has('--grokbot-root') ? resolve(ctx.cwd, args.values.get('--grokbot-root')!) : undefined,
+        }, scope);
         // Image references resolve against the blob store: available blobs
         // report their reference, missing ones an explicit unavailable
         // state. Bytes stay out of the response; fetch by digest (#3265).
         const events = repository.listEvents(session.sessionId, session.workspaceId)
           .map((event) => ({ ...event, images: repository.resolveEventImages(event) }));
         return ok(command, {
-          session,
+          session: nativeMetadata?.displayName ? { ...session, title: nativeMetadata.displayName } : session,
+          ...(nativeMetadata ? { nativeMetadata } : {}),
           tags: repository.listTags(session.sessionId, session.workspaceId),
           events,
           catalogScope: catalogScope(ctx, args, repository, session.workspaceId),
@@ -568,7 +565,7 @@ async function executeCommand(
       case 'analytics': {
         const view = requiredPositional(args, 0, 'analytics view');
         const { workspaceId } = readAuthorizationContext(ctx, args, command, repository);
-        const query = analyticsQuery(args, workspaceId);
+        const query = await resolvedAnalyticsQuery(ctx, args, repository, workspaceId);
         // Host references resolve to facts stored under the host catalog;
         // each session counts once by provider + native session id. Without
         // references the single-catalog path below is unchanged.
@@ -603,7 +600,7 @@ async function executeCommand(
         }
         const view = requiredPositional(args, 0, 'forensics view');
         const { workspaceId } = authorizationContext(ctx, args, command);
-        const query = analyticsQuery(args, workspaceId);
+        const query = await resolvedAnalyticsQuery(ctx, args, repository, workspaceId);
         if (view === 'indicators') {
           const items = repository.listAnalyticsFacts({
             ...query,
@@ -613,9 +610,10 @@ async function executeCommand(
         }
         if (view === 'timeline') {
           const target = requiredPositional(args, 1, 'session-id or query');
-          const direct = repository.getSession(target, workspaceId);
+          const direct = selectOptionalSessionReference(await findSessionReferences(repository, target,
+            sessionReferenceOptions(ctx, args, workspaceId)), target);
           const sessionIds = direct
-            ? [target]
+            ? [direct.sessionId]
             : [...new Set(repository.search({
                 query: target,
                 workspaceId,
@@ -677,7 +675,9 @@ async function executeCommand(
       }
       case 'extract': {
         const { workspaceId } = authorizationContext(ctx, args, command);
-        const sessionId = args.positionals[0];
+        const sessionId = args.positionals[0]
+          ? (await resolveSessionReference(repository, args.positionals[0], sessionReferenceOptions(ctx, args, workspaceId))).session.sessionId
+          : undefined;
         const pageSize = boundedInteger(args.values.get('--page-size'), 250, 1, 500, '--page-size');
         const maxDocuments = args.values.has('--max-documents')
           ? boundedInteger(args.values.get('--max-documents'), pageSize, 1, 1_000_000, '--max-documents')
@@ -744,7 +744,7 @@ async function executeCommand(
           ? preview(command, { items, count: items.length, durableMemoryWrites: 0, scan })
           : ok(command, { items, count: items.length, durableMemoryWrites: 0, scan });
       }
-      case 'export': return exportCommand(ctx, args, repository);
+      case 'export': return await exportCommand(ctx, args, repository);
       case 'candidates': {
         const { workspaceId } = readAuthorizationContext(ctx, args, command, repository);
         const state = candidateState(args.values.get('--state'));
@@ -833,8 +833,9 @@ async function executeCommand(
         return ok(command, { preview: promotionPreview, receipt });
       }
       case 'tag': {
-        const id = requiredPositional(args, 0, 'session-id');
         const { workspaceId } = authorizationContext(ctx, args, command);
+        const id = (await resolveSessionReference(repository, requiredPositional(args, 0, 'session-id'),
+          sessionReferenceOptions(ctx, args, workspaceId))).session.sessionId;
         const tag = requiredPositional(args, 1, 'tag');
         if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(tag)) {
           throw new CliError('INVALID_TAG', 'tag must be 1-64 safe identifier characters', EXIT.usage);
@@ -898,8 +899,9 @@ async function executeCommand(
         });
       }
       case 'delete': {
-        const id = requiredPositional(args, 0, 'session-id');
         const { workspaceId } = authorizationContext(ctx, args, command);
+        const id = (await resolveSessionReference(repository, requiredPositional(args, 0, 'session-id'),
+          sessionReferenceOptions(ctx, args, workspaceId))).session.sessionId;
         const counts = repository.deletionPreview(id, workspaceId);
         if (counts.sessions === 0) {
           throw new CliError('SESSION_NOT_FOUND', `session not found: ${id}`, EXIT.unavailable);
@@ -916,8 +918,9 @@ async function executeCommand(
         });
       }
       case 'restore': {
-        const id = requiredPositional(args, 0, 'session-id');
         const { workspaceId } = authorizationContext(ctx, args, command);
+        const id = (await resolveSessionReference(repository, requiredPositional(args, 0, 'session-id'),
+          { ...sessionReferenceOptions(ctx, args, workspaceId), includeTombstoned: true })).session.sessionId;
         if (isDryRun(ctx, args)) return preview(command, { sessionId: id, wouldRestore: true });
         if (!repository.restoreSession(id, workspaceId)) {
           throw new CliError('SESSION_NOT_FOUND', `tombstoned session not found: ${id}`, EXIT.unavailable);
@@ -925,8 +928,12 @@ async function executeCommand(
         return ok(command, { sessionId: id, outcome: 'restored', providerLogsModified: false });
       }
       case 'purge': {
-        const id = requiredPositional(args, 0, 'session-id');
         const { workspaceId } = authorizationContext(ctx, args, command);
+        const reference = requiredPositional(args, 0, 'session-id');
+        // Completed purge receipts retain their internal ID after the row is removed.
+        const id = repository.getCompletedPurge(reference, workspaceId) ? reference
+          : (await resolveSessionReference(repository, reference,
+            { ...sessionReferenceOptions(ctx, args, workspaceId), includeTombstoned: true })).session.sessionId;
         const completed = repository.getCompletedPurge(id, workspaceId);
         if (completed) {
           return ok(command, {
@@ -1367,16 +1374,20 @@ async function exportCommand(
   throw new CliError('UNKNOWN_COMMAND', `unknown export sub-command: ${subVerb}`, EXIT.usage);
 }
 
-function exportPlan(
+async function exportPlan(
   ctx: HandlerContext,
   args: ParsedArgs,
   repository: SessionRepository,
   command: string,
-): { envelope: Envelope; exitCode: number } {
+): Promise<{ envelope: Envelope; exitCode: number }> {
   const workspaceId = normalizeWorkspaceId(ctx.cwd, requiredValue(args, '--workspace'));
   const out = resolve(ctx.cwd, requiredValue(args, '--out'));
   const flagSelection = args.values.get('--session')?.split(',').map((value) => value.trim()).filter(Boolean) ?? [];
-  const sessionIds = [...new Set([...flagSelection, ...args.positionals.slice(1)])];
+  const sessionIds: string[] = [];
+  for (const reference of new Set([...flagSelection, ...args.positionals.slice(1)])) {
+    const { session } = await resolveSessionReference(repository, reference, sessionReferenceOptions(ctx, args, workspaceId));
+    if (!sessionIds.includes(session.sessionId)) sessionIds.push(session.sessionId);
+  }
   const { plan } = buildSessionExportPlan(repository, { workspaceId, sessionIds, projectRoot: ctx.cwd });
   mkdirSync(dirname(out), { recursive: true, mode: 0o700 });
   writeFileSync(out, `${JSON.stringify(plan, null, 2)}\n`, { mode: 0o600 });
@@ -2565,6 +2576,15 @@ function dependentAction(
     | 'origin_unavailable' | 'delete' | 'abort';
 }
 
+async function resolvedAnalyticsQuery(
+  ctx: HandlerContext, args: ParsedArgs, repository: SessionRepository, workspaceId: string,
+): Promise<SessionAnalyticsQuery> {
+  const query = analyticsQuery(args, workspaceId);
+  if (query.sessionId) query.sessionId = (await resolveSessionReference(repository, query.sessionId,
+    sessionReferenceOptions(ctx, args, workspaceId))).session.sessionId;
+  return query;
+}
+
 function analyticsQuery(args: ParsedArgs, workspaceId: string): SessionAnalyticsQuery {
   const providerInput = args.values.get('--provider');
   const statusInput = args.values.get('--status');
@@ -2725,22 +2745,13 @@ function printHuman(value: Envelope): void {
   console.log(JSON.stringify(value.data, null, 2));
 }
 
-class CliError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly exitCode: number,
-    readonly details?: unknown,
-  ) {
-    super(message);
-  }
-}
+class CliError extends SessionReferenceError {}
 
 function normalizeError(error: unknown): {
   error: { code: string; message: string; details?: unknown };
   exitCode: number;
 } {
-  if (error instanceof CliError) {
+  if (error instanceof SessionReferenceError) {
     return {
       error: { code: error.code, message: error.message, details: error.details },
       exitCode: error.exitCode,
