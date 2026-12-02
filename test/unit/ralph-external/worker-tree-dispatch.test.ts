@@ -2,6 +2,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { doctorWorkerCliFixture } from '../../helpers/doctor-worker-cli.js';
@@ -19,7 +20,10 @@ async function fixture() {
   git(['init', '-q']);
   const configPath = path.join(f.project, '.aiwg/aiwg.config');
   const config = await readFile(configPath, 'utf8');
-  await writeFile(configPath, '{"version":"1"}\n');
+  await writeFile(configPath, JSON.stringify({ version: '1', providers: ['codex'], installed: {
+    'aiwg-utils': { version: '2026.11.9', source: 'bundled', installedAt: '2026-11-25T20:15:10.529Z',
+      deployedTo: { codex: { agents: 1, commands: 2, skills: 3, rules: 4 } } },
+  } }));
   await writeFile(path.join(f.project, 'README.md'), 'Synthetic base\n');
   git(['add', '.aiwg/aiwg.config', 'README.md']);
   const tree = git(['write-tree']);
@@ -198,5 +202,56 @@ describe('T-OG-04 worker tree dispatch preparation (#4623)', () => {
     const approvals = JSON.parse(await readFile(path.join(f.config, 'worker-installations.json'), 'utf8'));
     expect(approvals.registrations.some((r: any) => r.installation.cwd === f.target)).toBe(false);
     expect((await f.run(['--remove-worker-tree', f.target])).code).toBe(0);
+  }, 120_000);
+
+  it('removes a prepared tree after the real launch deployment writer refreshes installation stamps', async () => {
+    const f = await fixture();
+    expect((await f.prepare()).code).toBe(0);
+    const configFile = path.join(f.target, '.aiwg/aiwg.config');
+    const before = JSON.parse(await readFile(configFile, 'utf8'));
+    const models = await readFile(path.join(f.target, 'models.json'), 'utf8');
+    // The use handler called by launch context deployment uses these same APIs.
+    // Execute the installed writer with disposable HOME/config, not the host's.
+    await exec(process.execPath, ['--input-type=module', '-e', `
+      import { readFile } from 'node:fs/promises';
+      import { updateInstalled, writeAiwgConfig } from ${JSON.stringify(pathToFileURL(path.join(f.installed, 'dist/src/config/aiwg-config.js')).href)};
+      const config = JSON.parse(await readFile('.aiwg/aiwg.config', 'utf8'));
+      const record = config.installed['aiwg-utils'];
+      updateInstalled(config, 'aiwg-utils', 'codex', record.deployedTo.codex,
+        { version: '2026.11.11', source: record.source });
+      await writeAiwgConfig(process.cwd(), config);
+    `], { cwd: f.target, env: f.env, timeout: 60_000, killSignal: 'SIGKILL' });
+    const after = JSON.parse(await readFile(configFile, 'utf8'));
+    expect(after.installed['aiwg-utils'].version).toBe('2026.11.11');
+    expect(after.installed['aiwg-utils'].installedAt).not.toBe(before.installed['aiwg-utils'].installedAt);
+    expect(await readFile(path.join(f.target, 'models.json'), 'utf8')).toBe(models);
+    const again = await f.prepare();
+    expect(again.code, again.stdout + again.stderr).toBe(0);
+    expect(again.stdout).toContain('unchanged');
+    const result = await f.run(['--remove-worker-tree', f.target]);
+    expect(result.code, result.stdout + result.stderr).toBe(0);
+    await expect(readFile(configFile)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(readFile(after.effects.keyProvider.path)).rejects.toMatchObject({ code: 'ENOENT' });
+    const approvals = JSON.parse(await readFile(path.join(f.config, 'worker-installations.json'), 'utf8'));
+    expect(approvals.registrations.some((r: any) => r.installation.cwd === f.target)).toBe(false);
+  }, 120_000);
+
+  it('names an operator edit and retains the tree, key and approvals', async () => {
+    const f = await fixture();
+    expect((await f.prepare()).code).toBe(0);
+    const filename = path.join(f.target, '.aiwg/aiwg.config');
+    const config = JSON.parse(await readFile(filename, 'utf8'));
+    config.installed['aiwg-utils'].installedAt = '2026-12-02T01:04:04.866Z';
+    config.parallelism.clis.codex.extraWritableRoots = ['/private/operator-value'];
+    await writeFile(filename, JSON.stringify(config));
+    const approvals = await readFile(path.join(f.config, 'worker-installations.json'), 'utf8');
+    const key = await readFile(config.effects.keyProvider.path, 'utf8');
+    const result = await f.run(['--remove-worker-tree', f.target]);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain('.aiwg/aiwg.config#/parallelism/clis/codex/extraWritableRoots');
+    expect(result.stdout + result.stderr).not.toContain('/private/operator-value');
+    expect(await readFile(filename, 'utf8')).toBe(JSON.stringify(config));
+    expect(await readFile(config.effects.keyProvider.path, 'utf8')).toBe(key);
+    expect(await readFile(path.join(f.config, 'worker-installations.json'), 'utf8')).toBe(approvals);
   }, 120_000);
 });

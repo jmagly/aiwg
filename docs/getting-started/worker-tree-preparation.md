@@ -85,8 +85,23 @@ aiwg ralph-external --remove-worker-tree /absolute/writer-a
 Removal uses the source repository recorded in the receipt, including when invoked
 from the control repository with a different history. Use `--from /absolute/control`
 when removing from another directory. An optional `--repo` must match the recorded
-repository. Removal refuses modified projections and
-dirty tracked or untracked work. It revokes only that workspace's approvals, deletes its effect-key account and removes
+repository. Removal refuses modified projections and dirty tracked or untracked work. It
+compares `aiwg.config` structurally, ignoring JSON formatting and object-key order
+and allowing only nonempty string replacements at `installed.<existing bundle>.version`
+and `installed.<existing bundle>.installedAt`. AIWG refreshes these stamps when
+deploying worker context at launch. Added or deleted fields/records, type changes,
+and every other setting (including installation source, deployment counts,
+parallelism and effect-key settings) still block removal. `models.json` has no
+installation stamps and remains byte-for-byte protected.
+
+Refusals identify each drifting JSON Pointer, for example
+`aiwg.config#/parallelism/clis/codex/extraWritableRoots`, without printing values.
+Missing files, malformed JSON and byte-only `models.json` changes identify the
+file's root (`#`) and still block removal. The same comparison protects preparation
+reruns; accepted installation stamps are left untouched.
+
+After these checks pass, removal
+revokes only that workspace's approvals, deletes its effect-key account and removes
 the worktree and receipt. Repeating removal of an absent tree succeeds. The branch
 remains available for review; there is no force-removal option. Unmanaged paths are
 never adopted or deleted.
