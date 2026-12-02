@@ -22,12 +22,12 @@ describe('T-OG-04 preparation CLI contract', () => {
     expect(owners.removeDispatchTree).not.toHaveBeenCalled();
   });
   it.each([true, false])('renders a ready result with unchanged=%s', async unchanged => {
-    owners.prepareDispatchTree.mockResolvedValue({ tree: '/tree with spaces', unchanged });
+    owners.prepareDispatchTree.mockResolvedValue({ tree: '/tree with spaces', repo: '/member repo', base: 'a'.repeat(40), unchanged });
     const print = vi.fn();
     expect(await runWorkerTreeCli(['--prepare-worker-tree', '/tree with spaces', '--branch', 'writer',
-      '--base', 'origin/main', '--from', '/control'], print)).toBe(0);
-    expect(owners.prepareDispatchTree).toHaveBeenCalledWith({ target: '/tree with spaces', branch: 'writer', base: 'origin/main', from: '/control' });
-    expect(print).toHaveBeenCalledWith(`ready "/tree with spaces"${unchanged ? ' unchanged' : ''}`);
+      '--base', 'origin/main', '--from', '/control', '--repo', '/member repo'], print)).toBe(0);
+    expect(owners.prepareDispatchTree).toHaveBeenCalledWith({ target: '/tree with spaces', branch: 'writer', base: 'origin/main', from: '/control', repo: '/member repo' });
+    expect(print).toHaveBeenCalledWith(`ready "/tree with spaces" repo "/member repo" base ${'a'.repeat(40)}${unchanged ? ' unchanged' : ''}`);
   });
   it('renders removal and collapses error newlines', async () => {
     const print = vi.fn();

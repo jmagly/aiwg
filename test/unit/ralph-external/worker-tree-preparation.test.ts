@@ -44,7 +44,7 @@ async function fixture({ trackedModels = false, pointer = false, credential = fa
   await writeFile(configFile, JSON.stringify(config));
   await writeFile(path.join(from, 'models.json'), '{"defaults":{}}');
   const target = path.join(root, 'writer');
-  const options = { target, from, base, branch: 'writer' };
+  const options = { target, from, repo: from, base, branch: 'writer' };
   const run = vi.fn(async (cwd: string, args: string[]) => {
     if (args[0] === 'effect') {
       const session = await effectSession(cwd);
@@ -72,7 +72,7 @@ describe('T-OG-04 resumable dispatch tree preparation', () => {
     expect(f.git(['ls-files', '-v', 'models.json'], f.target)).toMatch(/^S /);
     f.git(['add', '-A'], f.target);
     expect(f.git(['diff', '--cached', '--name-only'], f.target)).toBe('');
-    expect(await f.prepare()).toEqual({ tree: f.target, unchanged: true });
+    expect(await f.prepare()).toEqual({ tree: f.target, repo: f.from, base: f.options.base, unchanged: true });
     expect(f.run).toHaveBeenCalledTimes(2);
     await removeDispatchTree(f.options);
     expect(await removeDispatchTree(f.options)).toEqual({ tree: f.target, unchanged: true });
@@ -89,6 +89,36 @@ describe('T-OG-04 resumable dispatch tree preparation', () => {
       target: path.join(f.root, 'second'), branch: 'second' }, f.run)]);
     expect(results.every((result: any) => !result.unchanged)).toBe(true);
     expect(f.run).toHaveBeenCalledTimes(4);
+  });
+
+  it('resolves and locks the member repository independently of control policy (#4637)', async () => {
+    const f = await fixture();
+    const member = path.join(f.from, 'repos/member');
+    await mkdir(path.join(member, 'subdir'), { recursive: true });
+    f.git(['init', '-q'], member);
+    await writeFile(path.join(member, 'member.txt'), 'member history');
+    f.git(['add', 'member.txt'], member);
+    const base = f.git(['-c', 'user.name=Synthetic', '-c', 'user.email=worker@example.test',
+      'commit-tree', f.git(['write-tree'], member)], member, 'member base\n');
+    f.git(['update-ref', 'refs/heads/main', base], member);
+    f.git(['symbolic-ref', 'HEAD', 'refs/heads/main'], member);
+    await expect(prepareDispatchTree({ ...f.options, repo: member }, f.run))
+      .rejects.toThrow(`does not resolve to a commit in source repository ${JSON.stringify(member)}`);
+    const original = f.run.getMockImplementation()!;
+    f.run.mockImplementation(async (cwd, args) => {
+      expect(await readFile(path.join(member, '.git/aiwg-worker-tree.lock/owner.json'), 'utf8')).toContain('generation');
+      await expect(readFile(path.join(f.from, '.git/aiwg-worker-tree.lock/owner.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+      return original(cwd, args);
+    });
+    const previous = process.cwd();
+    try {
+      process.chdir(path.join(member, 'subdir'));
+      expect(await prepareDispatchTree({ target: f.target, from: f.from, branch: 'writer', base: 'HEAD' }, f.run))
+        .toMatchObject({ repo: member, base, unchanged: false });
+    } finally { process.chdir(previous); }
+    await expect(removeDispatchTree(f.options)).rejects.toThrow('identity drift');
+    await removeDispatchTree({ target: f.target, from: f.from });
+    expect(f.git(['worktree', 'list', '--porcelain'], member)).not.toContain(f.target);
   });
 
   it('cleans a branch created before Git fails worktree creation, then permits retry', async () => {
@@ -231,6 +261,7 @@ process.exit(result.status ?? 1);
     const filename = path.join(f.gitDir(), 'aiwg-worker-tree.json');
     const original = JSON.parse(await readFile(filename, 'utf8'));
     for (const alter of [
+      (r: any) => { r.repo = 'relative'; }, (r: any) => { delete r.repo; r.control = 'relative'; }, (r: any) => { r.base = 'main'; },
       (r: any) => { r.version = 2; }, (r: any) => { r.ready = null; }, (r: any) => { r.files = null; },
       (r: any) => { r.files.pop(); }, (r: any) => { r.files[0].relative = '../outside'; },
       (r: any) => { r.files[0].content = 'different'; }, (r: any) => { r.files[0].before = 'invalid'; },
@@ -240,6 +271,9 @@ process.exit(result.status ?? 1);
       alter(receipt);
       expect(() => validateReceipt(receipt)).toThrow('receipt drift');
     }
+    // A receipt written before #4637 has no repo; its tree was created in the control repository.
+    const { repo: _repo, ...legacy } = structuredClone(original);
+    expect(() => validateReceipt(legacy)).not.toThrow();
     original.files[0].relative = '../outside';
     await writeFile(filename, JSON.stringify(original));
     await expect(f.prepare()).rejects.toThrow('receipt drift');

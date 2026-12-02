@@ -32,10 +32,10 @@ async function fixture() {
   const health = await readFile(healthFile, 'utf8');
   await writeFile(healthFile, health.replace('hostResources: readLiveHostResources({ paths: [cwd]',
     `hostResources: readLiveHostResources({ ...${installedHostResourceReaders()}, paths: [cwd]`));
-  const run = async (args: string[]) => {
+  const run = async (args: string[], cwd = f.project) => {
     try { return { code: 0, ...await exec(process.execPath,
       [path.join(f.installed, 'tools/ralph-external/index.mjs'), ...args],
-      { cwd: f.project, env: f.env, timeout: 120_000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 }) }; }
+      { cwd, env: f.env, timeout: 120_000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024 }) }; }
     catch (error: any) { return { code: error.code, stdout: error.stdout ?? '', stderr: error.stderr ?? '' }; }
   };
   const target = path.join(f.root, 'writer');
@@ -78,6 +78,66 @@ describe('T-OG-04 worker tree dispatch preparation (#4623)', () => {
     expect(again.code, again.stdout + again.stderr).toBe(0);
     expect(again.stdout).toContain('unchanged');
     expect(await readFile(configFile, 'utf8')).toBe(before);
+  }, 120_000);
+
+  it.each([false, true])('uses the member history with explicit --repo=%s and control policy (#4637)', async explicit => {
+    const f = await fixture();
+    const member = path.join(f.project, 'repos/member');
+    const nested = path.join(member, 'src');
+    await mkdir(nested, { recursive: true });
+    f.git(['init', '-q'], member);
+    await writeFile(path.join(member, 'member.txt'), 'member history only\n');
+    f.git(['add', 'member.txt'], member);
+    const tree = f.git(['write-tree'], member);
+    const base = f.git(['-c', 'user.name=Synthetic', '-c', 'user.email=worker@example.test',
+      'commit-tree', tree], member, 'member base\n');
+    f.git(['update-ref', 'refs/heads/main', base], member);
+    f.git(['symbolic-ref', 'HEAD', 'refs/heads/main'], member);
+    f.git(['update-ref', 'refs/remotes/origin/main', base], member);
+    f.git(['update-ref', 'refs/heads/control-only', f.base]);
+    const args = ['--prepare-worker-tree', f.target, '--branch', 'writer', '--base', 'origin/main', '--from', f.project,
+      ...(explicit ? ['--repo', member] : [])];
+    const cwd = explicit ? f.project : nested;
+    const refused = await f.run(args.map(arg => arg === 'origin/main' ? 'control-only' : arg), cwd);
+    expect(refused.code, refused.stdout + refused.stderr).toBe(1);
+    expect(refused.stdout).toContain(`base "control-only" does not resolve to a commit in source repository ${JSON.stringify(member)}`);
+    await expect(readFile(path.join(f.target, '.git'))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(f.git(['for-each-ref', '--format=%(refname)', 'refs/heads/writer'], member)).toBe('');
+    const prepared = await f.run(args, cwd);
+    expect(prepared.code, prepared.stdout + prepared.stderr).toBe(0);
+    expect(prepared.stdout.trim()).toBe(`ready ${JSON.stringify(f.target)} repo ${JSON.stringify(member)} base ${base}`);
+    expect(f.git(['rev-parse', 'HEAD'], f.target)).toBe(base);
+    expect(await readFile(path.join(f.target, 'member.txt'), 'utf8')).toBe('member history only\n');
+    await expect(readFile(path.join(f.target, 'README.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(f.git(['for-each-ref', '--format=%(refname)', 'refs/heads/writer'])).toBe('');
+    const config = JSON.parse(await readFile(path.join(f.target, '.aiwg/aiwg.config'), 'utf8'));
+    const control = JSON.parse(await readFile(path.join(f.project, '.aiwg/aiwg.config'), 'utf8'));
+    expect(config.parallelism).toEqual(control.parallelism);
+    const gitDir = f.git(['rev-parse', '--absolute-git-dir'], f.target);
+    const receipt = JSON.parse(await readFile(path.join(gitDir, 'aiwg-worker-tree.json'), 'utf8'));
+    expect(receipt).toMatchObject({ repo: member, control: f.project, base });
+    const again = await f.run(args, cwd);
+    expect(again.code, again.stdout + again.stderr).toBe(0);
+    expect(again.stdout.trim()).toBe(`${prepared.stdout.trim()} unchanged`);
+    // Removal runs from control; the receipt must select the member's Git registry.
+    const removed = await f.run(['--remove-worker-tree', f.target]);
+    expect(removed.code, removed.stdout + removed.stderr).toBe(0);
+    expect(f.git(['worktree', 'list', '--porcelain'], member)).not.toContain(f.target);
+    expect((await f.run(['--remove-worker-tree', f.target])).code).toBe(0);
+  }, 120_000);
+
+  it('removes a tree whose receipt predates the recorded source repository (#4637 compatibility)', async () => {
+    const f = await fixture();
+    const prepared = await f.prepare(f.target, 'legacy');
+    expect(prepared.code, prepared.stdout + prepared.stderr).toBe(0);
+    const gitDir = f.git(['rev-parse', '--absolute-git-dir'], f.target);
+    const file = path.join(gitDir, 'aiwg-worker-tree.json');
+    const { repo, ...legacy } = JSON.parse(await readFile(file, 'utf8'));
+    expect(repo).toBe(f.project);
+    await writeFile(file, JSON.stringify(legacy));
+    const removed = await f.run(['--remove-worker-tree', f.target]);
+    expect(removed.code, removed.stdout + removed.stderr).toBe(0);
+    expect(f.git(['worktree', 'list', '--porcelain'])).not.toContain(f.target);
   }, 120_000);
 
   it('serializes concurrent processes and gives every tree a distinct signing account and key', async () => {

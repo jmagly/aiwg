@@ -4,7 +4,7 @@ import { prepareDispatchTree, removeDispatchTree } from './worker-tree-dispatch.
 export async function runWorkerTreeCli(args, print = console.log) {
   try {
     const values = new Map();
-    const allowed = new Set(['--prepare-worker-tree', '--remove-worker-tree', '--branch', '--base', '--from']);
+    const allowed = new Set(['--prepare-worker-tree', '--remove-worker-tree', '--branch', '--base', '--from', '--repo']);
     for (let index = 0; index < args.length; index += 2) {
       const flag = args[index];
       if (!allowed.has(flag) || values.has(flag)) throw new Error(`unknown or duplicate argument: ${flag}`);
@@ -18,9 +18,10 @@ export async function runWorkerTreeCli(args, print = console.log) {
     if (!prepare && (values.has('--branch') || values.has('--base'))) throw new Error('remove does not accept --branch or --base');
     const result = await (prepare ? prepareDispatchTree : removeDispatchTree)({
       target: values.get(prepare ? '--prepare-worker-tree' : '--remove-worker-tree'),
-      branch: values.get('--branch'), base: values.get('--base'), from: values.get('--from'),
+      branch: values.get('--branch'), base: values.get('--base'), from: values.get('--from'), repo: values.get('--repo'),
     });
-    print(`${prepare ? 'ready' : 'removed'} ${JSON.stringify(result.tree)}${result.unchanged ? ' unchanged' : ''}`);
+    const source = prepare ? ` repo ${JSON.stringify(result.repo)} base ${result.base}` : '';
+    print(`${prepare ? 'ready' : 'removed'} ${JSON.stringify(result.tree)}${source}${result.unchanged ? ' unchanged' : ''}`);
     return 0;
   } catch (error) {
     print(`blocked ${String(error.message).replace(/[\r\n]+/g, ' ')}`);
