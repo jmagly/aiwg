@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -63,6 +63,28 @@ describe('schema handler', () => {
     expect(output.schema).toBe('aiwg.schema.validation.v1');
     expect(output.diagnostics[0]).toMatchObject({ code: 'SCHEMA_INSTANCE_INVALID', artifactId: 'https://aiwg.io/schemas/example/1.0.0' });
   });
+
+  it.each(['missing-projection', 'missing-authority', 'authority-digest', 'projection-digest'])(
+    'keeps schema lint governance strict for %s', async failure => {
+      const root = fixture();
+      const manifestPath = join(root, 'schemas/catalog/example.json');
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      const artifact = manifest.artifacts[0];
+      if (failure === 'missing-authority') rmSync(join(root, artifact.authority.path));
+      if (failure === 'authority-digest') artifact.digest = 'sha256:' + '0'.repeat(64);
+      if (failure.endsWith('projection') || failure === 'projection-digest') {
+        artifact.projections = [{ kind: 'types', path: 'projection.ts', digest: 'sha256:' + '0'.repeat(64) }];
+        if (failure === 'projection-digest') writeFileSync(join(root, 'projection.ts'), 'changed');
+      }
+      writeFileSync(manifestPath, JSON.stringify(manifest));
+      const result = await schemaHandler.execute(context(root, ['lint']));
+      expect(result.exitCode).toBe(1);
+      const { diagnostics } = JSON.parse(result.message!);
+      expect(diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({
+        code: failure.startsWith('missing-') ? 'SCHEMA_PATH_MISSING' : 'SCHEMA_DIGEST_MISMATCH',
+      })]));
+    },
+  );
 
   it('documents every control-plane operation', async () => {
     const result = await schemaHandler.help!(context(process.cwd(), []));

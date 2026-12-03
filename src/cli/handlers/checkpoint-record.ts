@@ -23,7 +23,7 @@ export function assertCheckpointRecord(value: unknown, source: string): asserts 
   if (!validator) {
     const rootDir = findPackageRoot(import.meta.dirname);
     if (!rootDir) throw new Error('Cannot locate checkpoint schema package root');
-    const loaded = loadSchemaCatalog({ rootDir });
+    const loaded = loadSchemaCatalog({ rootDir, runtimeScope: { ids: [CHECKPOINT_SCHEMA_ID] } });
     if (!loaded.valid || !loaded.catalog) throw new Error('Invalid checkpoint schema catalog');
     validator = new SchemaValidator(new SchemaResolver(loaded.catalog, { rootDir }), { rootDir });
   }
