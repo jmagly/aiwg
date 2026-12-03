@@ -322,7 +322,10 @@ describe('Grok Build 1.0.77 captured headless contracts', () => {
   it('keeps unverified native lifecycle claims conservative across the matrix', () => {
     const caps = getProviderCapabilities('grok-build')!;
     expect(caps.native_features).toEqual({ agent_teams: false, tasks: true, cron: true,
-      mission_control: false, daemon: false, mcp: true, behaviors: false });
+      mission_control: false, daemon: false, mcp: true, behaviors: false,
+      artifacts: false, browser_preview: false, computer_use: false,
+      cross_session_messaging: false, worktree_isolation: false,
+      pr_ci_monitor: false, remote_execution: false });
     expect(caps.daemon_tier).toBe('unsupported');
     for (const feature of ['agent_teams', 'mission_control', 'daemon', 'behaviors'] as const) {
       expect(caps.emulation[feature]).not.toBe('native');

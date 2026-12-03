@@ -12,6 +12,17 @@ worker model selection stays on CLI `-m`. The
 and [native-agent evidence inventory](./grok-build-native-agents.md) record the
 observations and the remaining limits, including unverified user-agent discovery.
 
+## Provider surfaces
+
+The Claude Code base has a distinct Claude Desktop overlay. New vocabulary
+covers artifacts, browser preview, computer use, cross-session messaging,
+worktree isolation, PR/CI monitoring and remote execution. Every base provider
+defaults these keys to unsupported. Desktop support is qualified by cited
+repository evidence; unverified operations and elicitation paths remain explicit.
+See [Claude Desktop capability overlay](claude-desktop-capabilities.md) for
+resolution rules, the three scheduling backends and the **Proposed** `scheduled`
+daemon tier. That tier does not enable the resident daemon feature.
+
 ## Bring your own key
 
 > Use my OpenRouter key with Hermes, OpenCode, Factory Droid or Copilot CLI.
