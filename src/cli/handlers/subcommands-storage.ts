@@ -85,7 +85,7 @@ export const activityLogHandler: CommandHandler = {
   async execute(ctx: HandlerContext): Promise<HandlerResult> {
     try {
       const { main } = await import('../../activity-log/cli.js');
-      await main(ctx.args);
+      await main(ctx.args, ctx.cwd);
       return { exitCode: 0 };
     } catch (error) {
       const result = handlerResultFromError(error);

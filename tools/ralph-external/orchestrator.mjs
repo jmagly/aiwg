@@ -26,6 +26,7 @@ import { SessionLauncher } from './session-launcher.mjs';
 import { OutputAnalyzer } from './output-analyzer.mjs';
 import { PromptGenerator } from './prompt-generator.mjs';
 import { SnapshotManager } from './snapshot-manager.mjs';
+import { markRalphResultUsed } from './lib/ralph-delegation.mjs';
 import { launchRalphCycle } from './lib/ralph-cycle-launch.mjs';
 import { processLoopControl } from './lib/loop-pid-control.mjs';
 import { handleInitializationFailure, recordedOutputs, noRecordedOutput } from './lib/loop-initialization.mjs';
@@ -1022,6 +1023,8 @@ export class Orchestrator {
             criteria: state.completionCriteria,
           },
         });
+
+        await markRalphResultUsed(this, state.loopId);
 
         // Save analysis
         this.stateManager.saveAnalysis(state.currentIteration, analysis);

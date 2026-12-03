@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { planDelegationGate, formatDelegationGate } from './delegation-gate.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -184,7 +185,19 @@ function option(args, name, fallback) {
 
 export default async function topologyLab(args, context) {
   if (args.includes('--help') || args.includes('-h')) {
-    return { exitCode: 0, message: 'Usage: aiwg topology-lab run [fixture.json] [--format json|markdown]' };
+    return { exitCode: 0, message: 'Usage: aiwg topology-lab run [fixture.json] [--format json|markdown] | run --gate-plan <file> --dry-run [--format json|markdown]' };
+  }
+  if (args.includes('--gate-plan')) {
+    if (!args.includes('--dry-run')) throw new Error('Delegation gate definitions require --dry-run; live execution is not implemented.');
+    const allowed = new Set(['--gate-plan', '--dry-run', '--format']);
+    for (let i = 0; i < args.length; i++) {
+      if (!allowed.has(args[i])) throw new Error('Gate inputs must use named flags.');
+      if (args[i] !== '--dry-run' && (!args[++i] || args[i].startsWith('--'))) throw new Error('Missing gate option value.');
+    }
+    const format = option(args, '--format', 'json');
+    if (!['json', 'markdown'].includes(format)) throw new Error('Unknown gate report format.');
+    const report = planDelegationGate(JSON.parse(await fs.readFile(path.resolve(context.cwd, option(args, '--gate-plan')), 'utf8')));
+    return { exitCode: 0, message: format === 'markdown' ? formatDelegationGate(report) : JSON.stringify(report, null, 2) };
   }
   const fixtureArg = args.find((arg, index) => !arg.startsWith('--') && args[index - 1] !== '--format');
   const fixturePath = fixtureArg

@@ -9,6 +9,7 @@ import {
   generateFleetSpendReport,
 } from '../../cost/fleet-report.js';
 import type { CommandHandler, HandlerContext, HandlerResult } from './types.js';
+import { localTelemetryReport } from './metrics-tokens.js';
 
 function option(args: string[], name: string): string | undefined {
   const index = args.indexOf(name);
@@ -18,6 +19,7 @@ function option(args: string[], name: string): string | undefined {
 
 function usage(): string {
   return [
+    'Usage: aiwg cost-report --by-tier [--session <id>] [--activity-log <file>] [--json] (offline)',
     'Usage: aiwg cost-report (--fleet | --key <key_ref> [--key-store <name>]) [--source openrouter] [--config <fleet.yaml>] [--json]',
     '',
     'Reads bot-to-key references from ~/.config/aiwg/fleet.yaml and credentials from',
@@ -34,9 +36,11 @@ export const costReportHandler: CommandHandler = {
   description: 'Observe OpenRouter fleet spend and correlate it with local AIWG activity',
   category: 'utility',
   aliases: [],
+  async help() { return { exitCode: 0, message: usage() }; },
 
   async execute(ctx: HandlerContext): Promise<HandlerResult> {
     if (ctx.args.includes('--help') || ctx.args.includes('-h')) return { exitCode: 0, message: usage() };
+    if (ctx.args.includes('--by-tier')) return localTelemetryReport(ctx, false);
     const keyRef = option(ctx.args, '--key');
     if (ctx.args.includes('--fleet') && keyRef) return { exitCode: 2, message: 'Choose either --fleet or --key, not both.' };
     if (!ctx.args.includes('--fleet') && !keyRef) {

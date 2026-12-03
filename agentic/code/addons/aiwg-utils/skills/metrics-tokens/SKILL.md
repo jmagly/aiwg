@@ -215,3 +215,14 @@ If the session scope is unclear:
 - @$AIWG_ROOT/src/metrics/token-counter.ts — Token counting, MetaGPT baseline constants (REF-013)
 - @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/schemas/flows/token-efficiency.yaml — Token efficiency schema
 - @$AIWG_ROOT/docs/cli-reference.md — CLI reference
+
+## Orchestrator context (offline)
+
+Use `aiwg metrics-tokens --orchestrator-context [--session <id>]
+[--activity-log <file>] [--json]` to read the maximum observed orchestrator
+context for each session from the activity log. This mode never uses the
+character/token heuristic, context budget, or cumulative worker tokens.
+Unobserved context is null/unknown. Hosts record actual high-water marks or
+context samples with `aiwg activity-log telemetry --session <id>
+--orchestrator-context-tokens <integer|unknown>`. Sample before and after
+compaction; a later smaller sample does not erase the maximum.

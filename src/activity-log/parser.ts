@@ -11,6 +11,7 @@
  */
 
 import { type ActivityEntry, isActivityOperation } from './types.js';
+import { parseTelemetry } from './routing-telemetry.js';
 
 /**
  * Pattern: `## [YYYY-MM-DD HH:MM] <operation> | <summary>`
@@ -46,6 +47,10 @@ export function parseLog(content: string): ActivityEntry[] {
     if (line.trim().length === 0) continue;
     const entry = parseLine(line);
     if (entry) out.push(entry);
+    else if (out.length) {
+      const telemetry = parseTelemetry(line);
+      if (telemetry.length) (out[out.length - 1].telemetry ??= []).push(...telemetry);
+    }
   }
   return out;
 }

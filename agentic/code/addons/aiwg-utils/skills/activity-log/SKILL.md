@@ -183,3 +183,23 @@ If the user's intent is ambiguous:
 - @$AIWG_ROOT/agentic/code/addons/aiwg-utils/skills/index/SKILL.md — Artifact index skill (complementary query tool)
 - @$AIWG_ROOT/.aiwg/architecture/storage-design.md — Storage adapter design (#934)
 - @$AIWG_ROOT/docs/cli-reference.md — CLI reference
+
+## Routing telemetry
+
+The existing log accepts additive `aiwg-telemetry: {…}` body lines after the
+canonical header. Older readers still parse the header. The telemetry writer
+allowlists identifiers, numeric observations and tri-state use; never pass
+prompts, outputs, credentials, budget reservations or token estimates.
+
+For native handoffs outside an AIWG conductor, record the actual launch:
+
+```bash
+aiwg activity-log telemetry --start --session <id> --worker-id <id> --orchestrator flow --requested-tier unknown --resolved-tier standard --resolved-model <resolved-model>
+aiwg activity-log telemetry --routing-id <returned-id> --input-tokens <observed-count> --output-tokens unknown --summary-bytes <utf8-bytes> --result-used true
+aiwg activity-log telemetry --session <id> --orchestrator-context-tokens <observed-count>
+```
+
+The start command prints a content-free routing record including its ID.
+Later updates use that ID and preserve fields they omit. Use `unknown` for
+unavailable numbers and `true|false|unknown` for use. Use does not mean
+acceptance. Details: `$AIWG_ROOT/docs/models/orchestration-worker-selection.md`.

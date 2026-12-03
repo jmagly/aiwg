@@ -49,7 +49,7 @@ export async function syncMissionsFromRalph(session: Session, projectRoot: strin
     }
     try {
       const state = managed && mission.managedWorker
-        ? await readManagedWorkerState(mission, scheduler)
+        ? await readManagedWorkerState(mission, scheduler, projectRoot, session.id)
         : JSON.parse(await fs.readFile(ralphStatePath, 'utf-8'));
       const ralphStatus = String(state.status || '').toLowerCase();
       if (managed && mission.admissionRequestId && state.health !== undefined) {

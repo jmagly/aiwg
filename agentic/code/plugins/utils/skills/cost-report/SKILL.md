@@ -192,3 +192,12 @@ If the session is ambiguous:
 - @$AIWG_ROOT/src/metrics/token-counter.ts — Token counting and MetaGPT baseline (REF-013)
 - @$AIWG_ROOT/docs/cli-reference.md — CLI reference
 - @$AIWG_ROOT/docs/guides/openrouter-fleet-costs.md — OpenRouter fleet configuration and security contract
+
+### Routing tiers (offline)
+
+Use `aiwg cost-report --by-tier [--session <id>] [--activity-log <file>] [--json]`
+for measured routing observations. It groups requested tier, resolved tier and
+selected model, and reports input/output tokens, UTF-8 returned-summary bytes,
+result use and observed USD. Unknown values are null, never zero or estimates.
+A partial subtotal is labeled separately from a total. Fleet flags cannot be
+combined with this mode. Details: `$AIWG_ROOT/docs/models/orchestration-worker-selection.md`.

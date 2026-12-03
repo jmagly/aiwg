@@ -52,11 +52,18 @@ Do NOT append when:
 
 ## Log Entry Format
 
-Each entry is exactly one line:
+Each operation header is exactly one line:
 
 ```
 ## [YYYY-MM-DD HH:MM] <operation> | <summary>
 ```
+
+Orchestration telemetry may follow that header as an additive
+`aiwg-telemetry: {…}` body line. Only schema-allowlisted identifiers, numeric
+observations and tri-state result use belong there. Dispatch observations
+record selection and unknown measurements; they do not assert a successful
+operation. Later observations append updates by routing ID. Keep prompts,
+outputs, secrets, reservations and estimates out of telemetry.
 
 **Operation tokens** (use exactly one):
 

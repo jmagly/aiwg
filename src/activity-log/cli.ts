@@ -31,11 +31,16 @@ import { redactText } from '../governance/redaction.js';
 const LOG_PATH = 'activity.log';
 const DEFAULT_LIMIT = 20;
 
-export async function main(args: string[]): Promise<void> {
+export async function main(args: string[], cwd: string = process.cwd()): Promise<void> {
   const subcommand = args[0];
   const subArgs = args.slice(1);
 
   switch (subcommand) {
+    case 'telemetry': {
+      const { recordTelemetryFlags } = await import('./telemetry-cli.js');
+      await recordTelemetryFlags(subArgs, cwd);
+      break;
+    }
     case 'show':
       await handleShow(subArgs);
       break;
@@ -393,6 +398,9 @@ Subcommands:
   show [--since YYYY-MM-DD] [--operation OP] [--limit N]
   append <operation> "<summary>"
   stats
+  telemetry --start --session <id> --worker-id <id> --orchestrator <mission|mc|flow|ralph|team> [--requested-tier <tier|unknown>] [--resolved-tier <tier|unknown>] [--resolved-model <model|unknown>]
+  telemetry --routing-id <id> [--input-tokens <n|unknown>] [--output-tokens <n|unknown>] [--summary-bytes <n|unknown>] [--result-used <true|false|unknown>] [--cost-usd <n|unknown>] [--observed-model <model>]
+  telemetry --session <id> --orchestrator-context-tokens <n|unknown>
   rotate [--keep-last <Nd|N>] [--to <path>]
 
 Operations: ${ACTIVITY_OPERATIONS.join(', ')}

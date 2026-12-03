@@ -10,6 +10,7 @@
  */
 
 import { routeMission } from './agent-router.js';
+import { runRoutedWorker, completeConductorTelemetry, type WorkerTelemetryResult, type ObserveOrchestratorContext } from '../activity-log/routing-telemetry.js';
 import { routeCycleWorker, type RoutedWorkerInvocation } from './cycle-delegation.js';
 import type { ExecutorRegistration } from './executor-registry.js';
 import type { CycleResult, MissionLedger, MissionPlan, WorkerCycle } from './mission-conductor.js';
@@ -119,8 +120,7 @@ export interface FleetLineage {
   runtimeId: string;
 }
 
-export interface FleetRunResult {
-  output?: string;
+export interface FleetRunResult extends WorkerTelemetryResult {
   cost?: number;
   commandId?: string;
   sessionId?: string;
@@ -174,6 +174,7 @@ export interface FleetLedgerStore {
 }
 
 export interface FleetConductorOptions {
+  observeOrchestratorContext?: ObserveOrchestratorContext;
   cwd?: string;
   adapters?: StackAdapterRegistry;
   runWorker: RunFleetWorker;
@@ -381,7 +382,7 @@ export class FleetMissionConductor {
       let result: FleetCycleResult;
       try {
         const selected = await routeCycleWorker(cycle, invocation, ledger.activityLog, this.options.cwd);
-        const ran = await this.runWorker(cycle, executor, selected, lineage);
+        const ran = await runRoutedWorker(selected, plan.missionId, () => this.runWorker(cycle, executor, selected, lineage), this.options.cwd, this.options.observeOrchestratorContext);
         const collapsed = collapseEvents(ran.events);
         const latest = collapsed.latest;
         const observedState = latest?.observedState ?? 'unknown';
@@ -454,6 +455,7 @@ export class FleetMissionConductor {
       if (!best || score > best.score) best = { cycleId: cycle.cycleId, runtime: cycle.runtime, output: cycle.output, score };
     }
     ledger.bestOutput = best;
+    await completeConductorTelemetry(ledger, this.options.cwd, this.options.observeOrchestratorContext);
     ledger.aggregation = aggregate(plan.aggregation, ledger.cycles);
     ledger.parentState = ledger.aggregation.completionEligible
       ? 'completed'

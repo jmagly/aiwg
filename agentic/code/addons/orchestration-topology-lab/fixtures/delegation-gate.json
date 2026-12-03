@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "issue": 2651,
+  "thresholds_confirmed": false,
+  "runs_per_task": 3,
+  "same_prompts": true,
+  "fixed_seeds_where_supported": true,
+  "seeds": [
+    2651,
+    2652,
+    2653
+  ],
+  "task_families": [
+    {
+      "id": "code-change",
+      "task_count": 3,
+      "task_set": [
+        "bounded bug fix",
+        "small feature",
+        "refactoring with regression checks"
+      ],
+      "prompt_set_ref": "operator-frozen-code-change-prompts (pending)",
+      "prompt_set_digest": null,
+      "acceptance_contract_ref": "independent executable checks (pending freeze)"
+    },
+    {
+      "id": "research-synthesis",
+      "task_count": 3,
+      "task_set": [
+        "evidence comparison",
+        "multi-source synthesis",
+        "contradiction resolution"
+      ],
+      "prompt_set_ref": "operator-frozen-research-prompts (pending)",
+      "prompt_set_digest": null,
+      "acceptance_contract_ref": "independent citation and synthesis rubric (pending freeze)"
+    }
+  ],
+  "arms": [
+    {
+      "id": "advisory-flagship",
+      "posture": "current advisory",
+      "orchestrator_tier": "flagship",
+      "planning_estimate": {
+        "calls_per_session": 1,
+        "usd_per_session": 0.45,
+        "basis": "Illustrative only: 20000 input + 2000 output tokens, hypothetical USD/1M 15/75. No price quote or measurement."
+      }
+    },
+    {
+      "id": "advisory-premium",
+      "posture": "current advisory",
+      "orchestrator_tier": "premium",
+      "planning_estimate": {
+        "calls_per_session": 1,
+        "usd_per_session": 0.09,
+        "basis": "Illustrative only: 20000 input + 2000 output tokens, hypothetical USD/1M 3/15."
+      }
+    },
+    {
+      "id": "default-cost-effective",
+      "posture": "experimental delegate-by-default (lab only)",
+      "strategy": "cost-effective",
+      "planning_estimate": {
+        "calls_per_session": 4,
+        "usd_per_session": 0.2454,
+        "basis": "Illustrative only: flagship 10000/1000 tokens at hypothetical USD/1M 15/75 plus 3 economy workers each 6000/500 at 0.8/4. Includes all four calls; excludes unplanned retries."
+      }
+    },
+    {
+      "id": "default-balanced",
+      "posture": "experimental delegate-by-default (lab only)",
+      "strategy": "balanced",
+      "planning_estimate": {
+        "calls_per_session": 4,
+        "usd_per_session": 0.3015,
+        "basis": "Illustrative only: same lead and worker tokens as cost-effective, workers at hypothetical standard USD/1M 3/15. Excludes unplanned retries."
+      }
+    }
+  ],
+  "thresholds": {
+    "orchestrator_peak_context_reduction": {
+      "minimum": 0.3
+    },
+    "accepted_task_rate_difference": {
+      "minimum": -0.05,
+      "unit": "proportion (5 percentage points)"
+    },
+    "cost_per_accepted_task": {
+      "primary": true,
+      "flagship_baseline": "strictly lower",
+      "premium_baseline": "no higher"
+    },
+    "strategy_comparison": {
+      "strategies": [
+        "cost-effective",
+        "balanced"
+      ],
+      "criterion": "confirm the default is the better value"
+    },
+    "delegation_precision": {
+      "minimum": 0.7
+    },
+    "contradiction_rate": {
+      "comparator": "no higher than baseline"
+    },
+    "rework_rate": {
+      "comparator": "no higher than baseline"
+    }
+  },
+  "execution_blockers": [
+    "Thresholds require issue confirmation.",
+    "Freeze prompt and acceptance digests.",
+    "Verify actual price schedule and per-arm model identities; budget retries.",
+    "No current authorization to call models or flip defaults."
+  ],
+  "report_destination": "reports/delegation-gate-<date>.md beneath the configured artifact root",
+  "raw_observations": []
+}

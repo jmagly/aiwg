@@ -149,3 +149,16 @@ Before hand-rolling a Mission, run `aiwg discover "<the goal>"` — a curated Fl
 ## Optional retry context and correction recovery
 
 For dependency missions, opt in with `recoveryPolicy: { version: 1, attemptHistory: true, inputIdentity: true }`. Retries receive bounded prior errors and verifier output through the existing worker prompt and retain the existing retry budget and health gates. Completed tasks record input identities; corrections invalidate only their descendants on resume. Keep completed siblings. See `$AIWG_ROOT/docs/addons/aiwg-utils/mission-recovery.md` for correction requests, stale sets and research caveats.
+
+### Routing observations
+
+AIWG conductors emit content-free routing telemetry automatically. For native
+workers launched by the host, follow the activity-log telemetry contract in
+`$AIWG_ROOT/docs/models/orchestration-worker-selection.md`: record every actual
+launch with `aiwg activity-log telemetry --start --session <id> --worker-id <id>
+--orchestrator mission --requested-tier <tier|unknown> --resolved-tier <tier|unknown>
+--resolved-model <model|unknown>`. Save the returned routing ID; update it with
+measured input/output counts, UTF-8 summary bytes and `--result-used true|false|unknown`
+when the parent consumes or discards the result. Unobserved data remains unknown.
+Record actual orchestrator context samples with `--orchestrator-context-tokens`;
+never substitute cumulative token spend or a character estimate.

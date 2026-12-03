@@ -3,9 +3,11 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { routingReport } from '../../../src/cost/routing-report.js';
+import * as storage from '../../../src/storage/index.js';
 import * as selection from '../../../src/models/delegation.js';
 import { launchRalphCycle } from '../../../tools/ralph-external/lib/ralph-cycle-launch.mjs';
-import { routeRalphWorker } from '../../../tools/ralph-external/lib/ralph-delegation.mjs';
+import { finishRalphTelemetry, markRalphResultUsed, routeRalphWorker } from '../../../tools/ralph-external/lib/ralph-delegation.mjs';
 import { classifySessionAttempt } from '../../../tools/ralph-external/lib/session-attempt.mjs';
 
 let root: string;
@@ -22,6 +24,49 @@ function fixture(model?: string) {
   return { owner, state, options, launch };
 }
 describe('T-OG-08 Ralph native tier resolution', () => {
+  it('preserves a native launcher result and its original error when the activity adapter throws', async () => {
+    const fail = vi.fn().mockRejectedValue(new Error('private storage failure'));
+    vi.spyOn(storage, 'resolveStorage').mockResolvedValue({ read: fail, append: fail, write: fail, list: fail, delete: fail });
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const f = fixture();
+    const result = { exitCode: 0, outputTokens: 12 };
+    f.launch.mockResolvedValue(result);
+    expect(await launchRalphCycle(f.owner, f.state, f.options)).toBe(result);
+    const original = new Error('original launcher error');
+    f.launch.mockRejectedValue(original);
+    await expect(launchRalphCycle(f.owner, f.state, f.options)).rejects.toBe(original);
+    expect(fail).toHaveBeenCalled();
+  });
+
+  it('keeps legacy session identity unknown and ignores unknown session observations', async () => {
+    const f = fixture();
+    const legacy = { objective: f.state.objective, config: f.state.config };
+    const routing = await routeRalphWorker(f.owner, legacy, root);
+    await finishRalphTelemetry(f.owner, legacy, root, routing, { returnedSummaryBytes: 0 });
+    expect(routingReport(await readFile(join(root, '.aiwg/activity.log'), 'utf8')).workers[0]).toMatchObject({ session_id: null, returned_summary_bytes: 0 });
+    const log = await readFile(join(root, '.aiwg/activity.log'), 'utf8');
+    expect(log).not.toContain('orchestrator-context');
+    expect(JSON.parse(await readFile(join(root, 'routing.json'), 'utf8'))).toEqual(routing);
+    expect(routing).not.toHaveProperty('telemetry');
+    await markRalphResultUsed(f.owner, f.state.loopId);
+    expect(await readFile(join(root, '.aiwg/activity.log'), 'utf8')).toBe(log);
+  });
+  it('retains per-field observations and records analyzer consumption by the same attempt ID', async () => {
+    const f = fixture();
+    f.launch.mockResolvedValue({ exitCode: 0, inputTokensObserved: true, inputTokens: 7, outputTokensObserved: false, outputTokens: 0, costObserved: true, costUsd: 0, returnedSummaryBytes: 31 } as any);
+    await launchRalphCycle(f.owner, f.state, f.options);
+    const first = routingReport(await readFile(join(root, '.aiwg/activity.log'), 'utf8')).workers[0];
+    expect(first).toMatchObject({ session_id: 'bounded-worker', input_tokens: 7, output_tokens: null, cost_usd: 0, returned_summary_bytes: 31, result_used: null });
+    await markRalphResultUsed(f.owner, f.state.loopId);
+    const second = routingReport(await readFile(join(root, '.aiwg/activity.log'), 'utf8')).workers[0];
+    expect(second).toMatchObject({ id: first.id, result_used: true, input_tokens: 7 });
+    await markRalphResultUsed(f.owner, 'absent');
+  });
+  it('records attempts whose launch throws without fabricating measurements', async () => {
+    const f = fixture(); f.launch.mockRejectedValue(new Error('fixture launch failure'));
+    await expect(launchRalphCycle(f.owner, f.state, f.options)).rejects.toThrow('fixture launch failure');
+    expect(routingReport(await readFile(join(root, '.aiwg/activity.log'), 'utf8')).workers[0]).toMatchObject({ input_tokens: null, output_tokens: null, result_used: null });
+  });
   it('launches an uncataloged provider with its default model and records that tier policy did not apply', async () => {
     const f = fixture();
     f.state.config.provider = 'stub';

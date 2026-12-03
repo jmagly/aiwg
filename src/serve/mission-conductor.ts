@@ -31,6 +31,7 @@ import type { ContractedStep, StepRoutingV1, FlowRoutingReport } from '../flow/s
 import { declaredDependencies, MissionDependencies, type AuthorizeMissionRetry, type MissionRecovery, type MissionRetryEvidence } from './mission-dependencies.js';
 import { routeMission } from './agent-router.js';
 import { routeCycleWorker, type CycleSelection, type RoutedWorkerInvocation } from './cycle-delegation.js';
+import { markLatestWorkerTelemetry, runRoutedWorker, completeConductorTelemetry, type WorkerTelemetryResult, type ObserveOrchestratorContext } from '../activity-log/routing-telemetry.js';
 import type { ExecutorRegistration } from './executor-registry.js';
 import { StackAdapterRegistry } from './stack-adapters.js';
 import type { GraphExecutionMetadata, GraphRunIdentity } from '../flow/graph-metadata.js';
@@ -147,13 +148,14 @@ export type RunWorker = (
   cycle: WorkerCycle,
   executor: ExecutorRegistration,
   invocation: RoutedWorkerInvocation & { retry?: MissionRetryEvidence; stepInputs?: Record<string, unknown>; loop?: LoopIteration },
-) => { output?: string; cost?: number; workerResult?: CycleResult['workerResult']; nextStep?: string }
-  | Promise<{ output?: string; cost?: number; workerResult?: CycleResult['workerResult']; nextStep?: string }>;
+) => (WorkerTelemetryResult & { cost?: number; workerResult?: CycleResult['workerResult']; nextStep?: string })
+  | Promise<WorkerTelemetryResult & { cost?: number; workerResult?: CycleResult['workerResult']; nextStep?: string }>;
 
 /** Scores a worker output against the mission's outcome; higher is better. */
 export type ScoreOutput = (result: CycleResult) => number;
 
 export interface ConductorOptions {
+  observeOrchestratorContext?: ObserveOrchestratorContext;
   verifyLoop?: VerifyMissionLoop;
   /** Evaluate completed evidence before appending an opt-in dependency batch. */
   evaluateGrowth?: EvaluateMissionGrowth;
@@ -379,14 +381,17 @@ export class MissionConductor {
           const workerInvocation = retry ? { ...selected, retry } : selected;
           const bound = flow ? { ...workerInvocation, stepInputs } : workerInvocation;
           const ran = cycle.loop
-            ? await runMissionLoop(dispatched, iteration => this.runWorker!(structuredClone(dispatched), executor, { ...structuredClone(bound), loop: iteration }), this.opts.verifyLoop)
-            : await this.runWorker(dispatched, executor, bound);
+            ? await runMissionLoop(dispatched, iteration => runRoutedWorker(bound, plan.missionId, () => this.runWorker!(structuredClone(dispatched), executor, { ...structuredClone(bound), loop: iteration }), this.opts.cwd, this.opts.observeOrchestratorContext), this.opts.verifyLoop && (async input => {
+              await markLatestWorkerTelemetry(plan.missionId, cycle.id, this.opts.cwd);
+              return this.opts.verifyLoop!(input);
+            }))
+            : await runRoutedWorker(bound, plan.missionId, () => this.runWorker!(dispatched, executor, bound), this.opts.cwd, this.opts.observeOrchestratorContext);
           loop = cycle.loop && 'loop' in ran ? ran.loop as MissionLoopResultV1 : undefined;
           output = ran.output;
           workerResult = ran.workerResult === undefined ? undefined : structuredClone(ran.workerResult);
           cost = ran.cost ?? 0;
           if (flow && workerResult && workerResult.execution.status !== 'completed') throw new Error('FLOW_STEP_FAILED: adapter execution is not completed');
-          if (flow) flow.accept(cycle, output, ran.nextStep);
+          if (flow) { flow.accept(cycle, output, ran.nextStep); await markLatestWorkerTelemetry(plan.missionId, cycle.id, this.opts.cwd); }
           if (dependencies && workerResult?.execution.status === 'failed') throw new Error('adapter recorded worker failure');
           if (intent) {
             const checked = await reconcile(intent.effectId);
@@ -472,6 +477,7 @@ export class MissionConductor {
         `total cost ${ledger.totalCost}`,
     );
 
+    if (this.runWorker) await completeConductorTelemetry(ledger, this.opts.cwd, this.opts.observeOrchestratorContext);
     return ledger;
   }
 }

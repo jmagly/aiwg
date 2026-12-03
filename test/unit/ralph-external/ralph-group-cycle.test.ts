@@ -1,3 +1,4 @@
+import { routingReport } from '../../../src/cost/routing-report.js';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { rm } from '../../helpers/worker-capture-cleanup.mjs';
 import { join, resolve } from 'node:path';
@@ -50,6 +51,8 @@ async function fixture(time = now) {
     expect(store.read().allowances).toEqual(before.allowances); // Reused claimed reservation is never resubmitted or charged.
     await writeFile(options.invocation.stdoutPath, 'synthetic candidate');
     await writeFile(options.invocation.stderrPath, '');
+    await writeFile(options.invocation.finalPath, JSON.stringify({ version: 1, status: 'completed',
+      summary: 'é🙂', claims: [], artifacts: [], checks: [], limitations: [] }));
     return { exitCode: 0, timedOut: false, health };
   }) };
   const owner = { projectRoot: root, stateManager, sessionLauncher };
@@ -121,10 +124,15 @@ describe('T-OG-08/13 standalone Ralph group cycles', () => {
   it('re-resolves cycles and nested retries within one original task allowance and deadline', async () => {
     const f = await fixture();
     const first = await f.cycle();
+    const firstTelemetry = routingReport(await readFile(join(root, '.aiwg/activity.log'), 'utf8')).workers[0];
+    expect(firstTelemetry).toMatchObject({ session_id: 'ralph-parent', input_tokens: null,
+      output_tokens: null, returned_summary_bytes: 6, result_used: null });
     const scopes = Object.values(f.store.read().allowances!);
     expect(scopes).toHaveLength(2);
     vi.setSystemTime(new Date(Date.parse(now) + 10_000));
     const second = await f.cycle();
+    const secondTelemetry = routingReport(await readFile(join(root, '.aiwg/activity.log'), 'utf8')).workers[1];
+    expect(secondTelemetry.id).not.toBe(firstTelemetry.id);
     const records = Object.values(f.store.read().records);
     expect(records).toHaveLength(2);
     expect(records[1]!.accounting).toMatchObject({ runKey: records[0]!.accounting!.runKey,

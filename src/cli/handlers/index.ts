@@ -145,6 +145,7 @@ import { modelsHandler } from './models.js';
 import { versionsHandler } from './resource-versions.js';
 import { jobHandler } from './job.js';
 import { costReportHandler } from './cost-report.js';
+import { metricsTokensHandler } from './metrics-tokens.js';
 import { evidenceHandler } from './evidence.js';
 import { artifactVerifyHandler } from './artifact-verify.js';
 import { writingHandler } from './writing.js';
@@ -193,6 +194,7 @@ export {
   runHandler,
   jobHandler,
   costReportHandler,
+  metricsTokensHandler,
   evidenceHandler,
   artifactVerifyHandler,
   outputModeHandler,
@@ -397,6 +399,7 @@ export const allHandlers: CommandHandler[] = [
   runHandler,
   jobHandler,
   costReportHandler,
+  metricsTokensHandler,
   evidenceHandler,
   artifactVerifyHandler,
   outputModeHandler,

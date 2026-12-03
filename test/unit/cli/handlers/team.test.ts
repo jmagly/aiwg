@@ -234,6 +234,11 @@ describe('team run', () => {
         const result = await teamHandler.execute(makeCtx(['run', 'sdlc-review']));
         expect(result.exitCode).toBe(0);
         expect(log.mock.calls.flat().join('\n')).toContain('Native team dispatch (Claude Code)');
+        const { routingReport } = await import('../../../../src/cost/routing-report.js');
+        const report = routingReport(readFileSync(join(tmpDir, '.aiwg/activity.log'), 'utf8'));
+        expect(report.workers[0]).toMatchObject({ orchestrator: 'team', worker_id: 'fixture-coder',
+          input_tokens: null, output_tokens: null, returned_summary_bytes: null, result_used: null });
+        expect(report.sessions[0].peak_context_tokens).toBeNull();
       } finally {
         log.mockRestore();
       }
