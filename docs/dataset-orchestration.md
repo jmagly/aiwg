@@ -6,6 +6,8 @@ Use `source --file source.json`, then `check <id>` and bounded `preview <id> --c
 
 Plans bind source/revision identity, adapter and configuration digest, schemas, capability decision, policy, locality/backend/fallback, estimates, approvals, and reconciliation enumeration. Ingest fails before mutation when any binding changes. Reconciliation approval must repeat the exact preview digest and threshold. Reusing an idempotency key with the same plan returns its prior state; reuse with another digest fails.
 
+Adapter read diagnostics participate in the ingest outcome. An error stops the read before backend execution and persists a failed run with zero committed records; its source checkpoint and prior artifacts remain intact. The receipt records codes in `diagnosticCodes`, including warning and informational codes on successful runs. Read exceptions also produce failed receipts. Retrying a failed run reads from the preserved source checkpoint. A backend response that claims a commit but contains an error is recorded as `ambiguous`, because data may have been written. The result is `ok: false` when a run did not commit and its receipt has diagnostic codes; a backend outcome without diagnostics stays `ok: true` with the outcome in `data.status`.
+
 `--offline` rejects network adapters before configuration or backend initialization. Fortemi is unavailable unless a compatible transport is explicitly injected; the currently pinned dependency is not treated as implementing newer Fortemi contracts. Fortemi receipts are verified inputs only, while AIWG remains the canonical ledger authority.
 
 Run `aiwg dataset --help` for the complete action list.

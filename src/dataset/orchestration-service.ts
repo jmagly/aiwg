@@ -1,83 +1,25 @@
+import { executeDatasetIngest, ingestRunOk } from "./orchestration-execution.js";
+import { DatasetOrchestrationError, ok, fail } from "./orchestration-result.js";
+export { DatasetOrchestrationError } from "./orchestration-result.js";
 import { randomUUID } from "node:crypto";
 import { selectDatasetBackend } from "./backend-selection.js";
-import { bindingReceiptCheckpoints, verifyBindingCheckpointReceipt } from "./service-binding-checkpoints.js";
+import { verifyBindingCheckpointReceipt } from "./service-binding-checkpoints.js";
 import {
   computeProcessingPlanDigest,
   computeRunReceiptDigest,
   datasetDigest,
-  DatasetContractError,
   negotiateDatasetCapabilities,
   verifyProcessingPlanDigest,
 } from "./contracts.js";
-import {
-  DEFAULT_ADAPTER_LIMITS,
-  request,
-  sha256Digest,
-} from "./adapter-sdk.js";
+import { DEFAULT_ADAPTER_LIMITS, request, sha256Digest } from "./adapter-sdk.js";
 import type { DatasetOrchestrationRepository } from "./orchestration-repository.js";
-import {
-  DATASET_CONTRACT_VERSION,
-  type CapabilityProfile,
-  type ProcessingPlan,
-  type RunReceipt,
-} from "./types.js";
-import {
-  DATASET_ORCHESTRATION_VERSION,
-  type DatasetAction,
-  type DatasetOrchestrationDependencies,
-  type DatasetResult,
-  type DatasetRunState,
-  type RegisteredSource,
+import { DATASET_CONTRACT_VERSION, type CapabilityProfile, type ProcessingPlan } from "./types.js";
+import type {
+  DatasetOrchestrationDependencies,
+  DatasetResult,
+  DatasetRunState,
+  RegisteredSource,
 } from "./orchestration-types.js";
-
-export class DatasetOrchestrationError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly boundary: DatasetResult["diagnostics"][number]["boundary"] = "input",
-    readonly retryable = false,
-  ) {
-    super(message);
-    this.name = "DatasetOrchestrationError";
-  }
-}
-const ok = <T>(
-  action: DatasetAction,
-  data: T,
-  extra: Partial<DatasetResult<T>> = {},
-): DatasetResult<T> => ({
-  schema: DATASET_ORCHESTRATION_VERSION,
-  action,
-  ok: true,
-  data,
-  diagnostics: [],
-  ...extra,
-});
-const fail = (action: DatasetAction, e: unknown): DatasetResult => {
-  const x =
-    e instanceof DatasetOrchestrationError
-      ? e
-      : e instanceof DatasetContractError
-        ? new DatasetOrchestrationError(e.code, e.message, "plan")
-      : new DatasetOrchestrationError(
-          "DATASET_INTERNAL_ERROR",
-          e instanceof Error ? e.message : String(e),
-          "repository",
-        );
-  return {
-    schema: DATASET_ORCHESTRATION_VERSION,
-    action,
-    ok: false,
-    diagnostics: [
-      {
-        code: x.code,
-        message: x.message,
-        boundary: x.boundary,
-        retryable: x.retryable,
-      },
-    ],
-  };
-};
 
 export class DatasetOrchestrationService {
   constructor(
@@ -299,6 +241,7 @@ export class DatasetOrchestrationService {
             "plan",
           );
         return ok("ingest", prior, {
+          ok: ingestRunOk(prior),
           backend: plan.execution.backend,
           degraded: prior.degraded,
         });
@@ -356,7 +299,7 @@ export class DatasetOrchestrationService {
         backend.capabilities(),
       );
       const runId = `run:${randomUUID()}`;
-      let state: DatasetRunState = {
+      const state: DatasetRunState = {
         runId,
         idempotencyKey: input.idempotencyKey,
         planId: plan.id,
@@ -368,64 +311,10 @@ export class DatasetOrchestrationService {
         freshness: "unknown",
       };
       await this.repo.putRun(state);
-      const records = [];
-      for await (const event of c.adapter.read({
-        ...request(`read:${runId}`, c.configured.config!, {
-          ...c.source.policy,
-          offline: plan.policy.network === "offline",
-        }),
-        checkpoint: c.source.checkpoint,
-        signal: input.signal,
-      })) {
-        if (event.kind === "record") records.push(event.record);
-      }
-      const result = await backend.execute({
-        plan,
-        records,
-        signal: input.signal,
-        priorCheckpoint: c.source.checkpoint,
-      });
-      const receiptDraft: RunReceipt = {
-        contractVersion: DATASET_CONTRACT_VERSION,
-        kind: "RunReceipt",
-        id: `receipt:${runId}`,
-        runId,
-        planId: plan.id,
-        planDigest: plan.planDigest,
-        outcome: result.outcome === "ambiguous" ? "attempted" : result.outcome,
-        committed: result.outcome === "committed",
-        attemptedRecords: result.attemptedRecords,
-        committedRecords: result.committedRecords,
-        rejectedRecords: result.rejectedRecords,
-        createdAt: this.now(),
-        receiptDigest: sha256Digest("pending"),
-        diagnosticCodes: result.diagnostics.map((v) => v.code),
-        ...bindingReceiptCheckpoints(backend.id, c.source.checkpoint, result),
-      };
-      const receipt = {
-        ...receiptDraft,
-        receiptDigest: computeRunReceiptDigest(receiptDraft),
-      };
-      state = {
-        ...state,
-        status: result.outcome,
-        endedAt: this.now(),
-        receipt,
-        ...(result.outcome === "committed"
-          ? { lastCommittedReceipt: receipt, checkpoint: result.checkpoint }
-          : {}),
-        freshness: result.outcome === "committed" ? "current" : "stale",
-      };
-      await this.repo.putRun(state);
-      if (result.outcome === "committed" && result.artifact)
-        await this.repo.putArtifactRecords(
-          result.artifact.id,
-          result.artifact.records.map((v) => v.value),
-        );
-      return ok("ingest", state, {
-        backend: backend.id,
-        degraded: state.degraded,
-      });
+      return await executeDatasetIngest(
+        this.repo, backend, c.adapter, c.source, c.configured.config!, plan, state,
+        () => this.now(), input.signal,
+      );
     } catch (e) {
       return fail("ingest", e);
     }
