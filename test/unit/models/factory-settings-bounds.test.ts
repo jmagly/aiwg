@@ -33,7 +33,12 @@ it('fails closed with default options when Droid is absent from an isolated PATH
 it('rejects settings that grow past the byte bound after stat and closes the handle', async () => {
   const handle = {
     stat: vi.fn(async () => ({ isFile: () => true, size: 10 })),
-    read: vi.fn(async () => ({ bytesRead: 1024 * 1024 + 1 })),
+    read: vi.fn(async (buffer: Buffer) => {
+      // Keep oversized bytes valid JSON so parsing cannot mask a missing size guard.
+      buffer.fill(' ');
+      buffer.write('{"customModels":[]}');
+      return { bytesRead: buffer.length };
+    }),
     close: vi.fn(async () => {}),
   };
   vi.mocked(open).mockResolvedValueOnce(handle as unknown as Awaited<ReturnType<typeof open>>);

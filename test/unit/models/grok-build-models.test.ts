@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -39,14 +39,16 @@ describe('Grok Build model discovery', () => {
     await writeFile(f.user, stale + (mode === 'environment' ? '' : mode === 'split-layers' ? endpoint
       : `[${mode}]\nauth_provider_command = "private-helper"\n` + endpoint));
     if (mode === 'split-layers') await writeFile(f.managed, auth);
+    const runner = vi.fn(async () => { throw new Error('No runtime or endpoint calls expected'); });
     const catalog = await discoverGrokBuildModels({
       env: mode === 'environment' ? { GROK_AUTH_PROVIDER_COMMAND: 'private-helper', GROK_MODELS_BASE_URL: 'https://private-endpoint.invalid' } : {},
       inspectReport: { configSources: { layers: [
         ...(mode === 'split-layers' ? [{ role: 'managed', path: f.managed }] : []),
         { role: 'user', path: f.user },
       ] } },
-      runner: async () => { throw new Error('No runtime or endpoint calls expected'); },
+      runner,
     });
+    expect(runner).not.toHaveBeenCalled();
     expect(catalog.errorKind).toBe('invalid-output');
     expect(catalog.error).toContain('runtime catalog');
     expect(catalog.models).toEqual([]);
