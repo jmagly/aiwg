@@ -171,6 +171,8 @@ export const d17SlowFiles = [
   'test/unit/decision/ensemble-staged-lattice.test.ts',
   // D17-MF probe (#2850): full 5,772-row preparation, shortcut audit, bundle planning and calibrated scoring (about 22 s).
   'test/unit/decision/d17-multifact.test.ts',
+  // Rendering ablation (#2871): full offline generation, shared shortcut audit and request sizing.
+  'test/unit/decision/d17-rendering-ablation.test.ts',
 ];
 export const d29SlowFiles = [
   'test/unit/decision/d29-synthetic-v8.test.mjs',

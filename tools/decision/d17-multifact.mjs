@@ -19,6 +19,7 @@ const D17_CONTEXT_KEYS = ['d17CalibrationDir', 'd17CalibrationReviewFile', 'd17C
 // Everything D17's source digests cover (tools/decision/d17-study.mjs sourceDigests).
 const D17_PINNED_PATHS = ['src', 'schemas', 'tools/decision', 'package.json', 'package-lock.json', 'tsconfig.json'];
 const USAGE = 'D17-MF (#2850) experimental/default-off. --dry-run SEED; --prepare SEED NEW_DIR; '
+  + '--ablation-dry-run SEED (offline #2871 draft); --ablation-synthetic-summary CONFIG.json NEW_OUTPUT.json; '
   + '--bundle PREPARED_DIR APPROVAL.json DEV_REVIEW.json DEV_REVIEW_DIGEST OUTPUT.json D17_CALIBRATION_CONTEXT.json; '
   + '--dev-review-material PREPARED_DIR NEW_OUTPUT.json (private seed; output under the artifact root, contains gold, mode 600); '
   + '--dry-run-ledger BUNDLE.json APPROVAL_DIGEST ARTIFACT_ROOT D17_CALIBRATION_CONTEXT.json; --score CONFIG.json OUTPUT.json.\n'
@@ -27,7 +28,7 @@ const USAGE = 'D17-MF (#2850) experimental/default-off. --dry-run SEED; --prepar
   + 'Collection and scoring run at the exact approved source commit.\n'
   + 'Live collection: tools/decision/heldout-study.mjs --collect-approved, only after operator approval.\n';
 
-async function sourceDigests() {
+export async function sourceDigests() {
   const files = [join(root, 'package.json'), join(root, 'package-lock.json'), join(root, 'tsconfig.json')];
   async function walk(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -232,6 +233,10 @@ export async function runScore([configPath, output, ...extra]) {
 async function main() {
   const args = process.argv.slice(2), mode = args[0] ?? '--help';
   if (mode === '--help') { process.stdout.write(USAGE); return; }
+  if (['--ablation-dry-run', '--ablation-synthetic-summary'].includes(mode)) {
+    const { runRenderingMode } = await import('./d17-rendering-plan.mjs');
+    process.stdout.write(`${JSON.stringify(await runRenderingMode(mode, args.slice(1)))}\n`); return;
+  }
   if (mode === '--bundle') { process.stdout.write(`${JSON.stringify(await runBundle(args.slice(1)))}\n`); return; }
   if (mode === '--dev-review-material') { process.stdout.write(`${JSON.stringify(await runDevReviewMaterial(args.slice(1)))}\n`); return; }
   if (mode === '--score') { process.stdout.write(`${JSON.stringify(await runScore(args.slice(1)))}\n`); return; }
