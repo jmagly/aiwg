@@ -165,7 +165,7 @@ export class DatasetBoundaryValidator {
   private readonly validator: SchemaValidator
 
   constructor(readonly rootDir = defaultRoot) {
-    const loaded = loadSchemaCatalog({ rootDir })
+    const loaded = loadSchemaCatalog({ rootDir, runtimeScope: { ids: [DATASET_CONTRACT_SCHEMA_ID, DATASET_GOVERNANCE_SCHEMA_ID], domains: ['dataset-intelligence'] } })
     if (!loaded.valid || !loaded.catalog) throw new Error(`DATASET_SCHEMA_CATALOG_INVALID: ${loaded.diagnostics.map(item => item.code).join(',')}`)
     this.resolver = new SchemaResolver(loaded.catalog, { rootDir })
     this.validator = new SchemaValidator(this.resolver, { rootDir })

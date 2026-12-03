@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import { createDiagnostic, hasSchemaErrors, SCHEMA_DIAGNOSTIC_CODES } from './diagnostics.js'
 import { diagnosePolicy, resolveEffectivePolicy } from './policy.js'
+import { scopeRuntimeManifests, type RuntimeSchemaScope } from './runtime-scope.js'
 import type {
   CompiledSchemaCatalog,
   CompiledSchemaEntry,
@@ -22,6 +23,8 @@ export interface CompileSchemaCatalogOptions {
   rootDir: string
   inventoryRoots?: string[]
   now?: Date
+  /** Validate only these runtime authorities and their dependencies; omit checkout projections. */
+  runtimeScope?: RuntimeSchemaScope
 }
 
 function parseJson(path: string): unknown {
@@ -50,7 +53,14 @@ function isCatalogSource(value: unknown): value is SchemaCatalogSource {
 function safePath(rootDir: string, path: string): string | undefined {
   const absolute = resolve(rootDir, path)
   const rel = relative(resolve(rootDir), absolute)
-  return rel === '' || (!rel.startsWith(`..${sep}`) && rel !== '..' && !isAbsolute(rel)) ? absolute : undefined
+  if (rel !== '' && (rel.startsWith(`..${sep}`) || rel === '..' || isAbsolute(rel))) return undefined
+  // Resolve the closest existing ancestor too, so missing files behind an
+  // escaping directory symlink fail closed before any schema bytes are read.
+  if (!existsSync(rootDir)) return absolute
+  let ancestor = absolute
+  while (!existsSync(ancestor) && dirname(ancestor) !== ancestor) ancestor = dirname(ancestor)
+  const realRelative = relative(realpathSync(rootDir), realpathSync(ancestor))
+  return realRelative.startsWith(`..${sep}`) || realRelative === '..' || isAbsolute(realRelative) ? undefined : absolute
 }
 
 function sha256(path: string): string {
@@ -124,13 +134,14 @@ export function compileSchemaCatalog(
 ): SchemaCatalogResult {
   const rootDir = resolve(options.rootDir)
   const diagnostics: SchemaDiagnostic[] = []
+  const selectedManifests = options.runtimeScope ? scopeRuntimeManifests(manifests, options.runtimeScope, diagnostics) : manifests
   const entries: CompiledSchemaEntry[] = []
   const ids = new Map<string, string>()
   const names = new Map<string, string>()
   const authorities = new Map<string, string>()
   const declaredPaths = new Map<string, { id: string; projection: boolean }>()
 
-  for (const manifest of [...manifests].sort((a, b) => a.domain.localeCompare(b.domain))) {
+  for (const manifest of [...selectedManifests].sort((a, b) => a.domain.localeCompare(b.domain))) {
     for (const artifact of [...manifest.artifacts].sort((a, b) =>
       `${a.logicalName}\0${a.version}\0${a.id}`.localeCompare(`${b.logicalName}\0${b.version}\0${b.id}`),
     )) {
@@ -165,7 +176,7 @@ export function compileSchemaCatalog(
         }
       }
 
-      for (const projection of artifact.projections ?? []) {
+      for (const projection of options.runtimeScope ? [] : artifact.projections ?? []) {
         const absolute = safePath(rootDir, projection.path)
         if (!absolute) diagnostics.push(createDiagnostic(SCHEMA_DIAGNOSTIC_CODES.pathOutsideRoot, `Projection path escapes repository root: ${projection.path}`, { artifactId: artifact.id, path: projection.path }))
         else if (!existsSync(absolute)) diagnostics.push(createDiagnostic(SCHEMA_DIAGNOSTIC_CODES.missingPath, `Projection path does not exist: ${projection.path}`, { artifactId: artifact.id, path: projection.path }))
@@ -216,7 +227,7 @@ export function compileSchemaCatalog(
   }
 
   entries.sort((a, b) => `${a.artifact.id}\0${a.artifact.version}`.localeCompare(`${b.artifact.id}\0${b.artifact.version}`))
-  const catalog: CompiledSchemaCatalog = { schemaVersion: '1', entries, domains: [...new Set(manifests.map((manifest) => manifest.domain))].sort() }
+  const catalog: CompiledSchemaCatalog = { schemaVersion: '1', entries, domains: [...new Set(selectedManifests.map((manifest) => manifest.domain))].sort() }
   return { catalog, diagnostics, valid: !hasSchemaErrors(diagnostics) }
 }
 
@@ -224,6 +235,10 @@ export function loadSchemaCatalog(options: LoadSchemaCatalogOptions): SchemaCata
   const rootDir = resolve(options.rootDir)
   const catalogPath = resolve(rootDir, options.catalogPath ?? 'schemas/catalog/catalog.json')
   const diagnostics: SchemaDiagnostic[] = []
+  if (!safePath(rootDir, relative(rootDir, catalogPath))) {
+    diagnostics.push(createDiagnostic(SCHEMA_DIAGNOSTIC_CODES.pathOutsideRoot, 'Catalog escapes repository root', { path: relative(rootDir, catalogPath) }))
+    return { diagnostics, valid: false }
+  }
   if (!existsSync(catalogPath)) {
     diagnostics.push(createDiagnostic(SCHEMA_DIAGNOSTIC_CODES.missingPath, `Catalog does not exist: ${relative(rootDir, catalogPath)}`, { path: relative(rootDir, catalogPath) }))
     return { diagnostics, valid: false }

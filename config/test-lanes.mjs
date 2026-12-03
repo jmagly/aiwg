@@ -32,6 +32,7 @@ export const packagingFiles = [
   'test/integration/global-install-native-policy.test.ts',
   'test/integration/tarball-allowlist-packaging.test.ts',
   'test/integration/dataset-contract-packaging.test.ts',
+  'test/integration/schema-runtime-packaging.test.ts',
   'test/integration/mission-contract-packaging.test.ts',
   'test/integration/sessions-muse-package.test.ts',
   'test/integration/sessions-coverage-package.test.ts',
