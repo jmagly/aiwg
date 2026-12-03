@@ -1,3 +1,4 @@
+import type { ClaudeSessionContext, ClaudeSessionMetadata } from './claude-desktop.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { integer, dateTime, number } from '../schema/zod-validation.mjs';
@@ -431,8 +432,9 @@ export interface AuthorizedScope {
   allowedRoots: string[];
   authorizedAccounts?: string[];
   networkOperation?: string;
+  claudeContext?: ClaudeSessionContext;
 }
-export interface SourceDescriptor { provider: SessionProviderId; locator: string; locatorClass: string; nativeSessionId?: string }
+export interface SourceDescriptor { provider: SessionProviderId; locator: string; locatorClass: string; nativeSessionId?: string; claude?: ClaudeSessionMetadata }
 export interface SelectedSource extends SourceDescriptor { sourceId: string; authorizedScope: AuthorizedScope }
 export interface SourceProbe {
   sourceSchemaVersion: string;
@@ -443,6 +445,7 @@ export interface SourceProbe {
    * Provenance only: import authorization always uses the caller's workspace.
    */
   declaredWorkspaceId?: string;
+  warnings?: string[];
 }
 export interface ImportCursor { value: string }
 

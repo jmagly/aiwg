@@ -60,7 +60,7 @@ export async function assertClaudeManifestBoundary(manifest: SessionDiscoveryMan
   }
 }
 
-export async function* discoverJsonl(root: string, maxDepth: number): AsyncIterable<string> {
+export async function* discoverJsonl(root: string, maxDepth: number, ignoredDirectories: readonly string[] = []): AsyncIterable<string> {
   const canonical = await realpath(root);
   const pending = [{ path: root, depth: 0 }];
   while (pending.length) {
@@ -80,7 +80,7 @@ export async function* discoverJsonl(root: string, maxDepth: number): AsyncItera
     for await (const entry of directory) {
       const path = resolve(current.path, entry.name);
       if (entry.isSymbolicLink()) continue;
-      if (entry.isDirectory() && current.depth < maxDepth) children.push(path);
+      if (entry.isDirectory() && !ignoredDirectories.includes(entry.name) && current.depth < maxDepth) children.push(path);
       else if (entry.isFile() && /\.jsonl(?:\.[a-z0-9]+)?$/i.test(entry.name)) files.push(path);
     }
     for (const file of files.sort()) yield file;

@@ -1,3 +1,4 @@
+import { parseClaudeEnvironment } from '../../sessions/claude-desktop.js';
 import { assertClaudeManifestBoundary } from '../../sessions/source-boundary.js';
 import {
   existsSync, linkSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync,
@@ -216,6 +217,7 @@ Options:
                    Imports for other workspaces stay in the selected catalog;
                    use --db to read that catalog from another directory
   --expected-providers <ids>  Explicit scope for this invocation; refresh re-reads workspace config
+  --claude-environment <local|cloud|ssh|wsl>  Declare the execution environment
   --carry-forward <catalog>  Rebuild from sources plus re-redacted stored history (import-discovered)
   --claude-project-dir <directory>  Strict Claude root (repeatable; saved for import)
   --manifest <path>  Override the discovery manifest path
@@ -1176,6 +1178,7 @@ async function importSource(
   };
   const probe = await adapter.inspect(selectedSource);
   const workspaceReport = importWorkspaceReport(workspaceId, args.values.has('--workspace'), probe);
+  workspaceReport.warnings.push(...(probe.warnings ?? []));
   const source = SessionSourceSchema.parse({
     contractVersion: SESSION_CONTRACT_VERSION, sourceId, provider,
     providerProfile: isDsh ? 'native-session-v2-jsonl' : isOmp ? 'native-title-slot-v3' : isClaude
@@ -1671,6 +1674,7 @@ async function discoverWorkspace(
   const previous = exclude.length > 0 && existsSync(manifestPath) ? await readDiscoveryManifest(manifestPath) : undefined;
   const manifest = await discoverWorkspaceHistories({
     workspace,
+    claudeContext: { environment: parseClaudeEnvironment(args.values.get('--claude-environment')) },
     claudeProjectDirs: args.claudeProjectDirs.map(root => resolve(ctx.cwd, root)),
     knownSources: previous?.workspaceId === canonicalWorkspace ? previous.sources : undefined,
     exclude,
@@ -1698,7 +1702,7 @@ async function discoverWorkspace(
     ],
   });
   const data = {
-    warnings: manifest.preflight?.scopeWarnings ?? [],
+    warnings: [...(manifest.preflight?.scopeWarnings ?? []), ...manifest.sources.flatMap(source => source.warnings ?? [])],
     manifest: publicDiscoveryManifest(manifest),
     manifestPath: redactSourceLocator(manifestPath),
     exactManifestRequiredForImport: true,
@@ -1745,7 +1749,8 @@ async function importDiscovered(
     }
   }
   const expected = requestedProviders(args);
-  const warnings = providerScopeWarnings(config?.providers ?? [], manifest.preflight?.expectedProviders ?? [], manifest.preflight?.scopeWarnings);
+  const warnings = [...providerScopeWarnings(config?.providers ?? [], manifest.preflight?.expectedProviders ?? [], manifest.preflight?.scopeWarnings),
+    ...manifest.sources.flatMap(source => source.warnings ?? [])];
   if (expected && JSON.stringify(expected) !== JSON.stringify(manifest.preflight?.expectedProviders)) {
     throw new SessionContractError('INVALID_ARGUMENT',
       'expected provider scope differs from the saved manifest; rediscover with --expected-providers');
@@ -2335,7 +2340,7 @@ function parseArgs(argv: string[]): ParsedArgs {
     '--entity', '--sensitivity', '--extraction-state', '--page-size', '--max-documents',
     '--state', '--reviewer', '--reason', '--policy-version', '--min-confidence',
     '--consumer', '--actor-class', '--reason-code', '--dependent-action', '--basis',
-    '--claude-project-dir', '--carry-forward', '--manifest', '--provider-home', '--codex-root', '--omp-root', '--muse-root', '--dsh-root', '--grokbot-root', '--grok-root', '--grok-active-sessions', '--hermes-root', '--lock-wait-ms', '--min-coverage', '--gap',
+    '--claude-environment', '--claude-project-dir', '--carry-forward', '--manifest', '--provider-home', '--codex-root', '--omp-root', '--muse-root', '--dsh-root', '--grokbot-root', '--grok-root', '--grok-active-sessions', '--hermes-root', '--lock-wait-ms', '--min-coverage', '--gap',
     '--inactivity-threshold', '--expected-providers', '--exclude', '--max-record-bytes', '--max-source-bytes',
     '--control-events',
     '--session', '--status', '--actor', '--group-by',

@@ -24,6 +24,9 @@ export function normalizeSessionBatch(
   const events = records.map((record, index): SessionEvent => {
     const sessionId = stableSessionId(request.source.provider, request.source.sourceId, record.nativeSessionId);
     const native = sanitizeNativeExtensions(record.extensions ?? {});
+    const claude = request.source.provider === 'claude'
+      ? Object.fromEntries(['surface', 'environment', 'workspaceClass', 'hostSession']
+        .filter(key => native.value[key] !== undefined).map(key => [key, native.value[key]])) : {};
     const lineage = ['codex', 'grok-build'].includes(request.source.provider) && native.value.lineage
       ? { lineage: native.value.lineage } : {};
     const images = extractEventImages({
@@ -79,6 +82,7 @@ export function normalizeSessionBatch(
         extensions: {
           [`native.${request.source.provider}`]: {
             ...lineage,
+            ...claude,
             lifecycleEvidence,
           },
         },
@@ -103,6 +107,7 @@ export function normalizeSessionBatch(
       session.extensions[nativeKey] = {
         ...nativeRecord,
         ...lineage,
+        ...claude,
         lifecycleEvidence: selected.evidence,
       };
     }

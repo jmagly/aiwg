@@ -9,6 +9,11 @@ baselines, not compatibility promises.
 | ID | Surface and baseline | Classification | Initial implementation | Confidence |
 |---|---|---|---|---|
 | `claude` | Claude Code documented JSONL and hooks | `documented_local_adapter` | Complete-record JSONL snapshots; lifecycle hooks for active/provisional state | High |
+| `claude` / `desktop` | Desktop Code tab, local project | `documented_local_adapter` | Shared JSONL; explicit session/host pairing; `surface: desktop` only with Desktop evidence | Synthetic conformance |
+| `claude` / `desktop` | Desktop scratch / “No folder” | `documented_local_adapter` | Reported as ephemeral and excluded; explicit transcript import warns | Synthetic conformance |
+| `claude` / `desktop` | Cloud | `unsupported` | Typed `CLAUDE_CLOUD_UNSUPPORTED`; explicitly exported transcript required | Local acquisition unsupported |
+| `claude` / `desktop` | SSH | `unsupported` | Typed `CLAUDE_SSH_UNSUPPORTED`; remote skills never read locally | Local acquisition unsupported |
+| `claude` / `desktop` | WSL | `unsupported` | Typed `CLAUDE_WSL_UNSUPPORTED`; explicit execution environment selection available | Local acquisition unsupported |
 | `codex` | Codex App Server and rollout JSONL | `native_api_export` | App Server first; version-tolerant rollout JSONL fallback | High |
 | `copilot` | VS Code chat JSON export/session sync | `native_api_export` | Explicit JSON export first; experimental local-store adapter separately gated | High |
 | `cursor` | CLI/cloud streams; editor Markdown export | `native_api_export` | CLI/cloud adapters plus lossy editor Markdown import; no supported SQLite collector | High |
@@ -32,6 +37,12 @@ files. Project cleanup defaults and prompt-history retention are separate.
 Sources: [session persistence](https://code.claude.com/docs/en/how-claude-code-works),
 [local storage](https://code.claude.com/docs/en/claude-directory),
 [hooks](https://code.claude.com/docs/en/hooks).
+
+Desktop fixtures and checks: `test/fixtures/sessions/claude/desktop/` and
+`test/unit/sessions/claude-desktop.test.ts`. Pairing is captured only for the
+transcript named by `CLAUDE_CODE_SESSION_ID`, with the host-session locator
+redacted. Existing entries without Desktop evidence retain their previous shape.
+Memory policy is recorded in ADR-004's Proposed Desktop memory section.
 
 ### Codex
 
