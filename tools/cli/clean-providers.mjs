@@ -99,7 +99,13 @@ export function resolveScopedProviderManagedPaths(source = registry) {
     ...(artifactPaths ? Object.values(artifactPaths) : []),
     kernelSkills,
   ].filter(Boolean);
-  return [...new Set(managed)];
+  // Desktop state remains outside bundle cleanup even if a future registry
+  // starts advertising those paths for discovery/verification.
+  return [...new Set(managed)].filter(candidate => {
+    const normalized = candidate.replaceAll('\\', '/').replace(/\/$/, '');
+    return normalized !== '.claude' && !['.claude/worktrees', '.claude/launch.json', '.claude/scheduled-tasks']
+      .some(owned => normalized === owned || normalized.startsWith(`${owned}/`));
+  });
 }
 
 /**

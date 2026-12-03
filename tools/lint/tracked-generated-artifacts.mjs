@@ -9,7 +9,7 @@ const forbiddenPrefixes = [
   'test-output/',
   'test-results/',
   '.agents/',
-  '.claude/',
+  '.claude/', // Includes Desktop launch.json and session worktrees/.
   '.codex/',
   '.cursor/',
   '.factory/',
@@ -24,6 +24,7 @@ const forbiddenPrefixes = [
 ];
 
 const forbiddenFiles = new Set([
+  '.worktreeinclude', // Local worktree-copy policy; AIWG deliberately does not emit it.
   'opencode.json',
   '.hermes.md',
   'tenants.json',

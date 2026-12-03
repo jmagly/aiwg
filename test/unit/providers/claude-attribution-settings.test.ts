@@ -26,6 +26,7 @@ beforeEach(async () => {
   vi.spyOn(os, 'homedir').mockReturnValue(home);
   vi.stubEnv('HOME', home);
   vi.stubEnv('USERPROFILE', home);
+  vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(home, '.claude'));
   vi.stubEnv('AIWG_CONFIG', path.join(home, '.config/aiwg'));
   vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
 });

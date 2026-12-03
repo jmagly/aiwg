@@ -72,6 +72,9 @@ async function seedClaudeDir(projectDir: string): Promise<void> {
   );
   await writeFile(join(projectDir, '.claude', 'settings.local.json'), '{"model":"opus"}', 'utf-8');
   await writeFile(join(projectDir, '.claude', 'launch.json'), '{}', 'utf-8');
+  await writeFile(join(projectDir, '.worktreeinclude'), 'operator-pattern\n');
+  await mkdir(join(projectDir, '.claude/scheduled-tasks/operator'), { recursive: true });
+  await writeFile(join(projectDir, '.claude/scheduled-tasks/operator/SKILL.md'), 'operator prompt');
   await mkdir(join(projectDir, '.claude', 'worktrees', 'feature-x'), { recursive: true });
   await writeFile(
     join(projectDir, '.claude', 'worktrees', 'feature-x', 'session.json'),
@@ -111,7 +114,7 @@ async function runCleanProviders(
   const configDir = options.configDir ?? (await makeScratchConfigDir());
   const { stdout } = await execFileAsync(process.execPath, [SCRIPT], {
     cwd: projectDir,
-    env: { ...process.env, AIWG_CONFIG: configDir },
+    env: { ...process.env, HOME: configDir, USERPROFILE: configDir, AIWG_CONFIG: configDir },
   });
   return { stdout };
 }
@@ -136,6 +139,8 @@ describe('tools/cli/clean-providers.mjs', () => {
     expect(existsSync(join(projectDir, '.claude', 'settings.json.bak.2026-01-01T00-00-00-000Z'))).toBe(true);
     expect(existsSync(join(projectDir, '.claude', 'settings.local.json'))).toBe(true);
     expect(existsSync(join(projectDir, '.claude', 'launch.json'))).toBe(true);
+    expect(await readFile(join(projectDir, '.worktreeinclude'), 'utf8')).toBe('operator-pattern\n');
+    expect(await readFile(join(projectDir, '.claude/scheduled-tasks/operator/SKILL.md'), 'utf8')).toBe('operator prompt');
     expect(
       existsSync(join(projectDir, '.claude', 'worktrees', 'feature-x', 'session.json')),
     ).toBe(true);

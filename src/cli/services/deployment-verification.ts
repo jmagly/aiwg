@@ -27,6 +27,7 @@ import {
 import { USER_SCOPE_PATHS } from '../scope-resolver.js';
 import { withDeploymentStaleness } from './deployment-staleness.js';
 import { deploymentProbeNextCommand, deploymentProbeScope, deploymentIndexesOnly } from './deployment-probe-scope.js';
+import { verifyClaudeDesktop } from './claude-desktop-verification.js';
 
 export type DeploymentScope = 'project' | 'user';
 export type DeploymentOutcome =
@@ -951,6 +952,9 @@ export async function verifyProviderDeployment(
     }
   }
 
+  if (normalized === 'claude' && options.scope === 'project') {
+    findings.push(...await verifyClaudeDesktop(options.outputRoot ?? options.projectRoot));
+  }
   const outcome = classifyOutcome(findings, restartRequired);
   const indexFailed = findings.some((item) => item.id.startsWith('index-'));
   const contextFailed = findings.some((item) => item.id.startsWith('context-') && item.severity === 'blocking');

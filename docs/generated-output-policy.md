@@ -25,10 +25,45 @@ be committed unless it is explicitly listed as tracked source below.
 | `npm run clean` | Alias for `npm run clean:build`. | Source, project records, provider exports. |
 | `npm run clean:build` | `dist`, `build`, `coverage`. | Local provider exports and AIWG cache state. |
 | `npm run clean:local` | Build/test outputs plus `.aiwg/.index`, `.aiwg/.storage-cache`, and `.rlm-prep`. | Source, project records, provider exports. |
-| `npm run clean:providers` | Local provider export directories and provider root files. | Source and project records. |
+| `npm run clean:providers` | Local provider export directories and provider root files; only scoped export subdirectories under `.claude/`. | Source, project records, Desktop `launch.json`, `worktrees/`, scheduled tasks, settings, and `.worktreeinclude`. |
 
 Do not make `clean` remove provider exports by default. Those directories are
 generated, but they may be the local surface an operator is actively testing.
+
+## Claude Desktop surfaces
+
+The Claude adapter adds Desktop output only with positive Desktop runtime evidence
+or the explicit `AIWG_CLAUDE_SURFACE=desktop` opt-in. An ordinary CLI deployment
+keeps its existing output. `CLAUDE_CONFIG_DIR` selects the scheduled-task root;
+otherwise it is `~/.claude`.
+
+New `.claude/launch.json` files use **`autoVerify: false`**. Automatic browser
+verification can run project code and consume model/browser resources; deployment
+does not establish operator consent to that activity. Existing `autoVerify` values
+are preserved. Preview entries are inferred from package.json `dev`, `preview`,
+then `start` scripts, using npm and an explicit script port or a 3000 fallback.
+Review the command and port in Desktop before launching. Projects without those
+scripts get an empty valid configuration list and a diagnostic, rather than an
+invented server command.
+
+The file and each generated configuration carry `_aiwg_managed` and `_aiwg_id`.
+Only entries bearing both expected markers can be refreshed. Operator entries and
+unknown top-level fields are retained; wholly unmanaged or invalid files are left
+untouched with a diagnostic. These files are excluded from whole-file bundle
+ownership receipts, so removal cannot delete a mixed operator/AIWG launch file.
+
+Scheduled task prompts use the same two ownership markers in YAML frontmatter.
+Project-specific names prevent cross-project collisions. Deploying a prompt is
+**degraded support**: the Desktop UI owns schedule, folder, model, and enabled
+state. Deployment and verification give the exact manual step and never claim a
+task is enabled. Prompt refreshes do not write UI state.
+
+`.claude/worktrees/` and `.worktreeinclude` are ignored local session state and
+must not be tracked. AIWG deliberately **does not emit `.worktreeinclude`**:
+copying all local AIWG state could duplicate in-progress work, private inputs or
+external artifact-root pointers. Operators choose narrow include patterns when
+they need state copied into a session worktree. Cleanup preserves that file and
+all Desktop-owned state, including managed preview entries and task prompts.
 
 ## Validation
 
