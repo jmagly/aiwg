@@ -1,6 +1,6 @@
 {
   "name": "agent-loop",
-  "version": "2026.11.11",
+  "version": "2026.12.0",
   "description": "Iterative AI coding loops with automatic recovery - iteration beats perfection",
   "author": {
     "name": "AIWG Contributors",

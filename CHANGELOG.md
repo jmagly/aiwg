@@ -7,9 +7,69 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+## [2026.12.0] - 2026-12-03
+
+### Added
+
+- **Agentic graphs for missions and flows (opt-in).** Work can run as a dependency graph instead of one long loop:
+  - Retries carry bounded attempt history, and correcting an upstream task marks only its descendants stale, so they re-run on resume. Both come from the optional `recoveryPolicy` (#4603).
+  - An evaluate-then-grow policy lets a mission append its next tasks only after the evidence that shapes them exists, within a round limit and a task cap (#4607).
+  - Flow steps can declare typed input and output contracts and allowed successors. The runtime validates each output and picks the next step; an undeclared transition or invalid output is an explicit failure (#4605).
+  - A mission task or flow step can declare a bounded Ralph loop body. Exhaustion fails only that node (#4609).
+
+  Plans without these fields behave as before. Guide: `docs/addons/aiwg-utils/choosing-orchestration.md` (#4616).
+- **Claude Desktop is a declared surface of the `claude` provider.**
+  - Surface detection and a capability overlay (#4657, #4667).
+  - With Desktop detected or requested, a deploy writes a managed `.claude/launch.json` and four scheduled-task prompts. Schedule, folder, model and enabled state must be set in the Desktop UI (#4669).
+  - Session labels, with typed "unsupported" results for cloud, SSH and WSL sessions (#4670).
+  - Warnings when a project MCP server is shadowed by a same-named Desktop server, and a local MCPB launcher builder (#4663).
+  - `claude-desktop.artifact` is a governed output destination (#4660).
+- **`cicd-complete` pipelines:**
+  - `CIPipeline` jobs support ordered steps, typed matrix strategies and environment binding (#4647).
+  - Runtime pinning, timeouts, concurrency, step conditions, scoped env and failure evidence (#4659).
+  - New install, build, source-verification, runner-diagnostics and evidence-trace capabilities (#4648).
+  - Reviewed runtime bindings and an independent render repeatability check (#4666).
+- **Direct workers:**
+  - `aiwg ralph-external --prepare-worker-tree` sets up and qualifies a worker worktree in one step (#4632, #4641).
+  - Briefs can declare `allowedPaths` and `forbiddenPaths`; changes outside them are recorded in the worker's final evidence (#4630).
+  - Codex workers can use scoped cache roots, and qualification reports the prebuilt Nix route (#4622, #4627).
+  - The activity log records worker tier, model, reported tokens and returned summary size. `aiwg cost-report --by-tier` and `aiwg metrics-tokens --orchestrator-context` read it offline (#4665).
+- **Trusted verifier isolation** can use distro bubblewrap as well as systemd, chosen by a live probe. macOS and Windows fail closed with a reason (#4654).
+- **Operations and security:** an extended read-only host audit and an agent-runner host planning flow (#4655), `aiwg-requires` and `aiwg-run-as` runbook script headers (#4640), and a dead-man transaction helper for host-hardening changes (#4639).
+- `aiwg issue plan` and `aiwg issues create` warn when a Gitea issue title contains angle-bracket text, which Gitea strips (#4629).
+- Guides for agent orchestration (#4658) and gate authoring (#4671).
+
+### Changed
+
+- **Model tiers:** 57 agents and skills moved to the tier their work needs: 47 from economy to standard, 9 from standard to economy and 1 from premium to standard. Expect higher cost on the raised ones. Other audited entries are unchanged (#2650).
+- Claude cloud sessions, and Desktop sessions over SSH or WSL, now report "unsupported" in local session discovery. `--claude-environment local` overrides it (#4670).
+- The packaged discovery index uses a compact v3 storage shape, 32.9% smaller on a frozen corpus. Older v2 files still load (#4649).
+- The `agent-deployment` rule matches the enforced model policy: source files use tier aliases, and deployment compiles them to provider model IDs (#4646).
+- Decision qualification gates and live preregistrations evaluate through GatePack, GateBinding and GateReport. Release records move to v3; v1 and v2 still verify (#4656).
+- Sensitivity analysis has stricter authorization, budgets and errors (#4682).
+
 ### Fixed
 
+- **`aiwg checkpoint create` works from the npm package again.** It failed with "Invalid checkpoint schema catalog" because it checked for files the package does not ship. The dataset boundary validator had the same fault. Both now load only the schemas they need (#4685).
+- **`aiwg activity-log rotate` keeps every line.** It used to drop lines its parser did not recognize. Impossible calendar dates are rejected (#4674).
+- Dataset ingest no longer commits a partial run when the adapter reports an error, such as a malformed JSONL line (#4673). `aiwg` composition examples honor the requested name without `--output` (#4672).
+- Canonical memory confirmation requires the exact current preview. It compared only the operation ID (#4691).
+- Concierge session logs omit recognized credential values in maintenance messages. Forms such as `--token VALUE` are still not recognized (#4684, #4693).
+- Crashed quota and effect-ledger locks can be recovered (#4677). Decision job accounting validates every native batch answer reference (#4678). GraphPlaybook validation enforces the date-time format (#4679).
+- Corpus snapshot comparison picks the latest snapshot before the requested date, never a later one (#4681).
+- `tools/cli/deploy.mjs` no longer reads the `--provider` value as the framework (#4684), and agent supervisor shutdown clears its timers (#4692).
+- User-scope Claude hooks no longer run twice in AIWG projects (#4631). `aiwg refresh` upgrades only loaders that match the previous template.
+- Direct workers: a first launch no longer invalidates its own plan (#4621), a launch refused before spawning no longer blocks later attempts (#4628), launched trees can be removed (#4642), and an owned worker group is still signalled while a member exits (#4653).
+- `aiwg sessions` commands resolve native IDs the way `sessions show` does, and Grok Bot display names with `--grokbot-root` (#4595, #4596).
+- External Ralph no longer crashes on each successful iteration with semantic memory enabled (#4613).
+- Rule deployment keeps project-local binding targets that are outside the staged sources (#4634).
 - Discovery bounds partial single-word facet boosts by query coverage and matches whole words, so "design handoff for the checkout flow" ranks the UX studio above checkpoint artifacts in mixed and skill results; schema results no longer promote Checkpoint on "handoff" alone (#4598).
+- CI: optional test backends install from the committed lock with the release-age gate (#4650), deployment shards are balanced by measured durations (#4597), and several timing-dependent tests are deterministic (#4606, #4643, #4652, #4668).
+
+### Research and testing
+
+- The preregistered corpus-snapshot topology study ended in a no-go: all arms scored 15 of 15 and the differences were zero (#4617). The flow topology study could not run (#4608). The D17 rendering ablation is a draft with no data collected (#4664).
+- A census of every test file, with a lint that fails on unresolved ownership (#4662), and the first audit rounds, which corrected tests that accepted wrong behavior (#4676, #4683, #4687, #4690, #4695).
 
 ## [2026.11.11] - 2026-11-29
 

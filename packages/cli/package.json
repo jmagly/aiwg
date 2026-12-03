@@ -1,6 +1,6 @@
 {
   "name": "@aiwg/cli",
-  "version": "2026.11.11",
+  "version": "2026.12.0",
   "description": "Lightweight AIWG CLI for signed, versioned web-backed resources.",
   "type": "module",
   "license": "MIT",
