@@ -35,7 +35,7 @@ function project({ files = {}, include = ['test/unit/**/*.test.ts', 'agentic/cod
 }
 
 function run(root) {
-  const script = `import { runRegistrationGate } from ${JSON.stringify(checker)}; await runRegistrationGate(${JSON.stringify(root)});`;
+  const script = `import { runRegistrationGate } from ${JSON.stringify(checker)}; console.log(JSON.stringify(await runRegistrationGate(${JSON.stringify(root)})));`;
   const child = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
     cwd: root, encoding: 'utf8', timeout: 15_000,
   });
@@ -43,7 +43,7 @@ function run(root) {
   expect(child.signal).toBeNull();
   // An import/startup failure cannot satisfy a negative test: require a real
   // completed gate report before checking its exit and exact diagnostics.
-  const report = JSON.parse(fs.readFileSync(path.join(root, 'test-results/test-registration.json'), 'utf8'));
+  const report = JSON.parse(child.stdout.trim().split('\n').at(-1));
   return { child, report };
 }
 
@@ -51,7 +51,7 @@ function copyChecker(root) {
   const destination = path.join(root, 'tools/testing/check-test-registration.mjs');
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.copyFileSync(fileURLToPath(checker), destination);
-  for (const name of ['check-script-lanes.mjs', 'workflow-commands.mjs', 'package-runner-ownership.mjs']) {
+  for (const name of ['check-script-lanes.mjs', 'workflow-commands.mjs', 'package-runner-ownership.mjs', 'source-runner.mjs', 'reviewed-boundaries.mjs']) {
     fs.copyFileSync(path.join(repo, 'tools/testing', name), path.join(root, 'tools/testing', name));
   }
   expect(fs.readFileSync(destination)).toEqual(fs.readFileSync(fileURLToPath(checker)));
@@ -268,20 +268,32 @@ describe('test runner registration gate', () => {
     expect(child.error).toBeUndefined();
     expect(child.signal).toBeNull();
     expect(child.status).toBe(status);
-    const output = path.join(root, 'test-results/test-registration.json');
-    expect(fs.existsSync(output), 'direct CLI must create its module-root report').toBe(true);
-    expect(fs.existsSync(path.join(other, 'test-results/test-registration.json')), 'cwd decoy must remain untouched').toBe(false);
-    const report = JSON.parse(fs.readFileSync(output, 'utf8'));
-    expect(report.totalFiles).toBe(1);
-    expect(report.files).toEqual([{ file: baseline, runner: 'vitest', lanes: [{ id: 'config/vitest.config.js', live: false }] }]);
-    expect(report.errors).toEqual(status === 0 ? [] : ['Offline lane is not reachable from canonical CI: config/vitest.config.js']);
+    expect(fs.existsSync(path.join(root, 'test-results')), 'direct CLI must not write in module root').toBe(false);
+    expect(fs.existsSync(path.join(other, 'test-results')), 'cwd decoy must remain untouched').toBe(false);
     if (status === 0) {
-      expect(child.stdout.trim()).toBe(`Runner ownership: 1 source files assigned; report ${path.join('test-results', 'test-registration.json')}`);
+      expect(child.stdout.trim()).toBe('Runner ownership: 1 source files assigned; 0 unresolved boundaries.');
       expect(child.stderr).toBe('');
     } else {
       expect(child.stdout).toBe('');
-      expect(child.stderr.trim()).toBe(report.errors[0]);
+      expect(child.stderr.trim()).toBe('Offline lane is not reachable from canonical CI: config/vitest.config.js');
     }
+  });
+
+  it.each([['passing', 'npm run test', 0], ['failing', 'node --version', 1]])('writes the %s gate report only when --report names it', (_kind, ci, status) => {
+    const root = project({ ci });
+    const child = spawnSync(process.execPath, [copyChecker(root), '--report', 'test-results/test-registration.json'], { cwd: root, encoding: 'utf8', timeout: 15_000 });
+    expect(child.status).toBe(status);
+    const report = JSON.parse(fs.readFileSync(path.join(root, 'test-results/test-registration.json'), 'utf8'));
+    expect(report.totalFiles).toBe(1);
+    expect(report.errors).toHaveLength(status);
+  });
+
+  it('keeps a producer for the report that CI uploads and the conformance audit reads', () => {
+    const workflow = fs.readFileSync(path.join(repo, '.gitea/workflows/ci.yml'), 'utf8');
+    expect(workflow).toMatch(/^ {12}test-results\/test-registration\.json$/m);
+    expect(workflow).toContain('run: npm run lint:test-registration -- --report test-results/test-registration.json');
+    const audit = fs.readFileSync(path.join(repo, 'tools/testing/audit-conformance-inventory.mjs'), 'utf8');
+    expect(audit).toContain("'--report', 'test-results/test-registration.json'");
   });
 
   it('imports from an ordinary script without automatic writes and inspects the default module root', () => {
@@ -311,7 +323,7 @@ describe('test runner registration gate', () => {
     expect(report.totalFiles).toBe(1);
     expect(report.files).toEqual([{ file: baseline, runner: 'vitest', lanes: [{ id: 'config/vitest.config.js', live: false }] }]);
     expect(report.errors).toEqual(['Offline lane is not reachable from canonical CI: config/vitest.config.js']);
-    expect(child.stderr.trim()).toBe(report.errors[0]);
+    expect(child.stderr.trim()).toBe('Offline lane is not reachable from canonical CI: config/vitest.config.js');
   });
   it.each(['valid', 'unreachable', 'missing-script', 'duplicate'])('enforces explicit release ownership (%s)', mode => {
     const releaseConfig = 'config/vitest.release-slow.config.js';

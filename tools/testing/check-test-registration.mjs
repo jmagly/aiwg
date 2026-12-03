@@ -3,49 +3,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { globSync } from 'glob';
-import ts from 'typescript';
+import { parseArgs } from 'node:util';
+import { inspectReviewedBoundaries } from './reviewed-boundaries.mjs';
+import { sourceRunner } from './source-runner.mjs';
 import { expandScripts, workflowRunSteps } from './workflow-commands.mjs';
 import { inspectScriptLanes } from './check-script-lanes.mjs';
 import { discoveryIgnore, hasReason, inspectPackageRunners, nestedRoots } from './package-runner-ownership.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-// Discover real runner APIs and inline suites without executing source bodies.
-function sourceRunner(file, body) {
-  if (file.endsWith('.py')) return 'pytest';
-  const source = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true);
-  const imports = source.statements.filter(ts.isImportDeclaration).map(s => s.moduleSpecifier.text);
-  const calls = new Set();
-  let inline = false;
-  function visit(node) {
-    if (ts.isCallExpression(node)) {
-      if (ts.isIdentifier(node.expression)) calls.add(node.expression.text);
-      if ((node.expression.kind === ts.SyntaxKind.ImportKeyword
-        || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
-        && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) imports.push(node.arguments[0].text);
-    }
-    if (ts.isPropertyAccessExpression(node) && node.name.text === 'vitest'
-      && ts.isMetaProperty(node.expression) && node.expression.keywordToken === ts.SyntaxKind.ImportKeyword) inline = true;
-    ts.forEachChild(node, visit);
-  }
-  visit(source);
-  if (inline || imports.includes('vitest')) return 'vitest';
-  if (imports.includes('node:test')) return 'node';
-  if (imports.some(value => ['mocha', '@vscode/test-electron'].includes(value))
-    || (calls.has('suite') && calls.has('test'))) return 'mocha';
-  if (imports.includes('@jest/globals')) return 'jest';
-  if (imports.includes('@playwright/test')) return 'playwright';
-  if (imports.includes('bun:test')) return 'bun';
-  // Legacy synchronous Ralph harnesses rethrow assertions as one Node case.
-  if (file.startsWith('tools/ralph-external/') && imports.some(v => v === 'assert' || v === 'node:assert/strict')) return 'node-file-harness';
-  return 'unknown';
-}
-
 // Inspect declarations and owning lanes without executing test source bodies.
-export async function inspectTestRegistration(root = repositoryRoot) {
+export async function inspectTestRegistration(root = repositoryRoot, { includeLanes = false } = {}) {
   root = path.resolve(root);
   const { nodeFiles, releaseLaneWorkflows = {}, optInPackageTests = [], scriptLaneExemptions = [],
-    packageRunnerLanes = [], unavailableLanes = {}, unavailableTestFiles = {} } = await import(pathToFileURL(path.join(root, 'config/test-lanes.mjs')).href);
+    packageRunnerLanes = [], unavailableLanes = {}, unavailableTestFiles = {}, reviewedDispositions = [] } = await import(pathToFileURL(path.join(root, 'config/test-lanes.mjs')).href);
   const configs = globSync('config/vitest*.config.js', { cwd: root }).sort();
   const lanes = [];
   for (const config of configs) {
@@ -83,8 +54,11 @@ export async function inspectTestRegistration(root = repositoryRoot) {
     candidates.add(file);
     runners.set(file, runner);
   }
+  const reviewed = inspectReviewedBoundaries(root, reviewedDispositions,
+    globSync(['**/*.{ts,tsx,js,jsx,mjs,mts,cts,cjs}', '**/package.json', '.{gitea,github}/workflows/*.{yml,yaml}'], { cwd: root, ignore: ['**/node_modules/**', '**/dist/**', '.worker/**'] }), packageRunners.invokedScripts);
+  const reviewedByPath = new Map(reviewed.records.filter(entry => !entry.failures.length).map(entry => [entry.path, entry]));
   const records = [];
-  const errors = [...packageRunners.errors];
+  const errors = [...packageRunners.errors, ...reviewed.errors];
   // A config file alone is not an enforced lane: expand canonical CI npm scripts
   // and require every offline config to be reachable from that workflow.
   const scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts;
@@ -129,6 +103,7 @@ export async function inspectTestRegistration(root = repositoryRoot) {
     }
   }
   for (const file of [...candidates].sort()) {
+    if (['fixture/helper', 'non-test'].includes(reviewedByPath.get(file)?.role)) continue;
     const runner = runners.get(file) ?? sourceRunner(file, fs.readFileSync(path.join(root, file), 'utf8'));
     const owners = lanes.filter(lane => lane.files.has(file));
     if (runner === 'unknown') errors.push(`${file}: unknown test API; declare an explicit owning runner`);
@@ -168,24 +143,37 @@ export async function inspectTestRegistration(root = repositoryRoot) {
     id: lane.id, reason: unavailableLanes[lane.id], files: [...lane.files].sort(),
   }));
   if (!records.length) errors.push('No candidate test files found');
-  const report = { schemaVersion: 1, scope: 'Root, framework/addon, tools, nested packages/apps and extension sources, including Python test filenames, inline suites and runner entry points. Python tests require an owning lane or an explicit unavailableTestFiles reason. Owned JS/TS input fixtures, addon templates, dependency/build trees and generated plugin mirrors excluded. Package scripts require CI reachability or a reasoned opt-in.', units: 'Source files and imported APIs, not registered or executed cases', totalFiles: records.length, files: records, scriptLanes: scriptLanes.records, unavailableLanes: unavailable, errors };
+  const report = { schemaVersion: 1, reviewedDispositions: reviewed.records, scope: 'Root, framework/addon, tools, nested packages/apps and extension sources, including Python test filenames, inline suites and runner entry points. Python tests require an owning lane or an explicit unavailableTestFiles reason. Owned JS/TS input fixtures, addon templates, dependency/build trees and generated plugin mirrors excluded. Package scripts require CI reachability or a reasoned opt-in.', units: 'Source files and imported APIs, not registered or executed cases', totalFiles: records.length, files: records, scriptLanes: scriptLanes.records, unavailableLanes: unavailable, errors };
+  if (includeLanes) report.configuredLanes = lanes.map(({ files, ...lane }) => ({ ...lane, files: [...files].sort() }));
   return report;
 }
 
-export async function runRegistrationGate(root = repositoryRoot) {
+export async function runRegistrationGate(root = repositoryRoot, { census = false, output, report: reportPath } = {}) {
   root = path.resolve(root);
-  const report = await inspectTestRegistration(root);
+  const report = await inspectTestRegistration(root, { includeLanes: census });
+  if (census) {
+    const { inventoryCensus, writeCensus } = await import('./test-census.mjs');
+    const ledger = await inventoryCensus(root, report);
+    const censusOutput = output ? await writeCensus(root, ledger, output) : null;
+    report.census = { output: censusOutput, totals: ledger.totals, unresolved: ledger.unresolved };
+    report.errors.push(...ledger.unresolved.map(entry => `${entry.path}: census unresolved: ${entry.reasons.join('; ')}`));
+    delete report.configuredLanes;
+  }
   const { errors, totalFiles } = report;
-  const output = path.join(root, 'test-results/test-registration.json');
-  fs.mkdirSync(path.dirname(output), { recursive: true });
-  fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n');
+  // Written only on request: CI evidence upload and the conformance audit read this file.
+  if (reportPath) {
+    const destination = path.resolve(root, reportPath);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, JSON.stringify(report, null, 2) + '\n');
+  }
   if (errors.length) {
     console.error(errors.join('\n'));
     process.exitCode = 1;
-  } else console.log(`Runner ownership: ${totalFiles} source files assigned; report ${path.relative(root, output)}`);
+  } else console.log(`Runner ownership: ${totalFiles} source files assigned; ${report.census?.unresolved.length ?? 0} unresolved boundaries.`);
   return report;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  await runRegistrationGate();
+  const { values } = parseArgs({ options: { census: { type: 'boolean' }, output: { type: 'string' }, report: { type: 'string' } } });
+  await runRegistrationGate(repositoryRoot, { census: values.census, output: values.output, report: values.report });
 }

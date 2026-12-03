@@ -8,7 +8,7 @@
     "agentic/code/addons/testing-quality/lib/contracts.mjs": "9d68b4b397c6d4cccf01092a8cf0c693add518ca72da9f4ef153788a7ad1b301",
     "agentic/code/addons/testing-quality/lib/controls.mjs": "fc65218f7c3e61728fd8b62d22fe98fd9506307d9f328f9005d21eec5fad47e6",
     "agentic/code/addons/testing-quality/lib/coverage.mjs": "5108aff3506c79172169dd868dbcb705380fc40fd36b6146fa353e0f789832ba",
-    "agentic/code/addons/testing-quality/lib/inventory.mjs": "82396f0a3ddee23c61559b3410a040a431e4279b125b5bd4d19b4da64c3687bc",
+    "agentic/code/addons/testing-quality/lib/inventory.mjs": "e0986d4cdccf2f8409bbee40dd15ed8f45c61b5ce10104a9bf03aa91479d7772",
     "agentic/code/addons/testing-quality/lib/normalization.mjs": "9a35d4702a1a15558a85354f9ef56efe2f0e7b76974a49742f0f3dfe9fbbc132",
     "agentic/code/addons/testing-quality/lib/profiles.mjs": "5203172e56015e5c5e54bf40e2d3f8224f07ff1cc144831721b175c592b2b100",
     "agentic/code/addons/testing-quality/lib/research.mjs": "85e28ea486d519526643c073b3bf24cd15275d8b8c2af57fc58aa8735c4b20f6",

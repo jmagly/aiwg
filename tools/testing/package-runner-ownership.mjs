@@ -110,7 +110,7 @@ export function inspectPackageRunners(root, declarations, optIns, unavailable) {
     else if (!Object.hasOwn(packageByName.get(entry.package).scripts, entry.script)) errors.push(`Opt-in package test references missing script: ${entry.package} ${entry.script}`);
     else if (called.has(`${packageByName.get(entry.package).dir}#${entry.script}`)) errors.push(`Opt-in package test is owned by CI; remove it: ${entry.package} ${entry.script}`);
   }
-  return { lanes, errors };
+  return { lanes, errors, invokedScripts: [...called].sort() };
 }
 
 export function hasReason(value) {

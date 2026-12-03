@@ -258,3 +258,12 @@ pre-release validation against real executor implementations.
 | [`../../src/cli/handlers/serve.ts`](../../src/cli/handlers/serve.ts) | HTTP/WS server that wraps the registry |
 | [`#1177`](https://git.integrolabs.net/roctinam/aiwg/issues/1177) | Executor contract epic |
 | [`#1183`](https://git.integrolabs.net/roctinam/aiwg/issues/1183) | This suite implementation issue |
+
+### Dormant runner scaffold
+
+`test/conformance/executor-v1/runner.mjs` is a dormant bootstrap scaffold. It
+declares capability hooks and summary logging but no test cases. No suite imports
+it, and the conformance configuration selects `**/*.test.mjs`, which excludes
+this filename. The category suites own their setup and assertions. The census
+records the scaffold as a justified non-test; adding cases, importing it or
+changing discovery requires a new boundary review.

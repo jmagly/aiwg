@@ -195,7 +195,7 @@
     "test:packaging": "vitest run --config config/vitest.packaging.config.js",
     "test:d29-slow": "vitest run --config config/vitest.d29-slow.config.js",
     "test:conformance:example": "node tools/testing/run-conformance-example.mjs",
-    "lint:test-registration": "node tools/testing/check-test-registration.mjs",
+    "lint:test-registration": "node tools/testing/check-test-registration.mjs --census",
     "lint:test-process-timeouts": "node tools/testing/check-sync-child-process-timeouts.mjs --enforce-product",
     "lint:test-process-timeouts:report": "node tools/testing/check-sync-child-process-timeouts.mjs",
     "lint:tmpdir-leaks": "node tools/testing/check-tmpdir-leaks.mjs",

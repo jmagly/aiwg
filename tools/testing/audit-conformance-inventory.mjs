@@ -19,7 +19,7 @@ const save = async (name, value) => fs.writeFile(path.join(destination, name), J
 
 // The ownership gate reads configured globs and imported runner APIs. Preserve
 // its failures; a lane declaration is not actual runner registration evidence.
-try { boundedExecFileSync(process.execPath, ['tools/testing/check-test-registration.mjs'], 'quick', { cwd: root, stdio: 'inherit' }); }
+try { boundedExecFileSync(process.execPath, ['tools/testing/check-test-registration.mjs', '--report', 'test-results/test-registration.json'], 'quick', { cwd: root, stdio: 'inherit' }); }
 catch (error) {
   // #3062 finding 17: error.message carries the enriched timeout
   // explanation (tier/bound) when this is ETIMEDOUT rather than a real
