@@ -65,6 +65,25 @@ describe('ConciergeOrchestrator (#642)', () => {
   });
 
   describe('handleMessage', () => {
+    it.each([false, true])('sanitizes session logging through the orchestrator (fallback=%s)', async fallback => {
+      const sessionLog = { log: vi.fn() };
+      const orch = new ConciergeOrchestrator({ supervisor: mockSupervisor, sessionLog });
+      if (fallback) orch.router.confidenceThreshold = 1.1;
+      const secret = 'synthetic-orchestrator-value';
+      const message = `aiwg update token=${secret}`;
+      const result = await orch.handleMessage(message);
+      expect(sessionLog.log).toHaveBeenCalledOnce();
+      expect(JSON.stringify(sessionLog.log.mock.calls)).not.toContain(secret);
+      expect(sessionLog.log.mock.calls[0][0].message).toBe('aiwg update token=[REDACTED:sensitive-assignment]');
+      if (fallback) {
+        expect(result.type).toBe('response');
+        expect(mockSupervisor.submit).not.toHaveBeenCalled();
+      } else {
+        expect(result.type).toBe('task-dispatched');
+        expect(mockSupervisor.submit).toHaveBeenCalledWith(message, expect.objectContaining({ agent: 'aiwg-steward' }));
+      }
+    });
+
     it('should handle conversational messages inline', async () => {
       const orch = new ConciergeOrchestrator({ supervisor: mockSupervisor });
       const result = await orch.handleMessage('thanks');

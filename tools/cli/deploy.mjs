@@ -18,15 +18,20 @@ import { isMain } from '../_is-main.mjs';
 const { boundedExecFileSync } = await importImpl(import.meta.url, 'process/bounded-child-process.mjs');
 const { cliCommand } = await importImpl(import.meta.url, 'process/cli-command.mjs');
 
-function parseArg(args, flag) {
-  const idx = args.indexOf(flag);
-  if (idx === -1 || idx + 1 >= args.length) return null;
-  return args[idx + 1];
-}
-
 export async function runDeploy(args = process.argv.slice(2)) {
-  const framework = args.find(a => !a.startsWith('--')) || 'all';
-  const provider = parseArg(args, '--provider');
+  let framework;
+  let provider;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === '--provider') {
+      const value = args[++index];
+      if (!value || value.startsWith('--')) throw new Error('--provider requires a value');
+      provider ??= value;
+    } else if (!arg.startsWith('--')) {
+      framework ??= arg;
+    }
+  }
+  framework ||= 'all';
 
   const deployArgs = ['use', framework];
   if (provider) deployArgs.push('--provider', provider);
