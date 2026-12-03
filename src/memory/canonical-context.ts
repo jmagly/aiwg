@@ -683,7 +683,7 @@ export class CanonicalContextRepository {
           : input.preview.operation === 'import' && input.bundle
             ? this.previewImport(input.bundle, input.allowCrossWorkspace)
             : null;
-      if (!current || current.operationId !== input.preview.operationId) {
+      if (!current || !isDeepStrictEqual(current, input.preview)) {
         throw new Error('confirmation requires the exact current canonical-context preview');
       }
       const receiptPath = requestedReceiptPath;
