@@ -5,6 +5,22 @@
 
 Your assistant starts and supervises the persistent AIWG daemon for the project: lifecycle, agent tasks, schedules, memory, behaviors, and remote-operation surfaces. Every command below is on the real `aiwg daemon` surface (`tools/daemon/index.mjs`); related surfaces are `aiwg housekeeper`, `aiwg behavior`, and `aiwg daemon-init`.
 
+## Claude Desktop background scheduling
+
+Desktop local scheduled tasks and cloud routines are provider-owned background
+jobs. The capability matrix proposes a `scheduled` daemon tier for the Desktop
+Code-tab surface; Claude Code CLI retains `unsupported`, and the resident
+`daemon` feature stays false. This metadata does not establish availability of
+any AIWG lifecycle commands described elsewhere in this guide.
+
+Local tasks require the app open and machine awake, have a 1-minute minimum,
+and run exactly one catch-up per task for missed windows. Cloud routines have a
+1-hour minimum, survive the machine being off, and accept schedule, API and
+GitHub-event triggers. Session `/loop` remains session-scoped. These guarantees
+are distinct from the resident supervision described below. Evidence, limits
+and the **Proposed** tier decision are in
+[Claude Desktop capability overlay](providers/claude-desktop-capabilities.md).
+
 ## Overview
 
 The daemon provides:

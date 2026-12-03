@@ -130,6 +130,7 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
       formatCapabilityTable,
       formatFeatureSupport,
       getProviderCapabilities,
+      capabilityRows,
     } = await import('../../providers/capability-matrix.js');
 
     if (hasFeature) {
@@ -138,7 +139,7 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
         throw new AiwgError({
           code: 'ERR_USAGE_MISSING_VALUE',
           message: '--feature requires a feature name',
-          hint: 'Known: cron, agent_teams, tasks, mcp, behaviors, mission_control',
+          hint: `Known: ${Object.keys(loadCapabilityMatrix().features).join(', ')}`,
           exitCode: EXIT_CODES.USAGE,
         });
       }
@@ -146,7 +147,7 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
         const matrix = loadCapabilityMatrix();
         const featureDef = matrix.features[featureName as keyof typeof matrix.features];
         const support: Record<string, { native: boolean; emulation: string | null }> = {};
-        for (const [key, caps] of Object.entries(matrix.providers)) {
+        for (const [key, caps] of Object.entries(capabilityRows(matrix))) {
           support[key] = {
             native: caps.native_features[featureName as keyof typeof caps.native_features] ?? false,
             emulation: caps.emulation[featureName as keyof typeof caps.emulation] ?? null,
@@ -171,7 +172,8 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
           exitCode: EXIT_CODES.USAGE,
         });
       }
-      const caps = getProviderCapabilities(providerName);
+      const resolution = await resolveActiveProvider({ cwd, explicitProvider: providerName });
+      const caps = getProviderCapabilities(providerName, resolution.surface);
       if (!caps) {
         throw new AiwgError({
           code: 'ERR_USAGE_UNKNOWN_PROVIDER',
@@ -180,7 +182,6 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
           exitCode: EXIT_CODES.USAGE,
         });
       }
-      const resolution = await resolveActiveProvider({ cwd, explicitProvider: providerName });
       if (hasJson) {
         console.log(JSON.stringify({ provider: resolution.provider, surface: resolution.surface, ...caps }, null, 2));
       } else {
@@ -192,6 +193,9 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
         for (const [type, path] of Object.entries(caps.artifact_paths)) {
           console.log(`  ${type}: ${path || 'Indexed (aiwg discover / aiwg show)'}`);
         }
+        if (caps.scheduling) console.log(`\nScheduling: ${JSON.stringify(caps.scheduling, null, 2)}`);
+        if (caps.feature_evidence) console.log(`\nFeature evidence: ${JSON.stringify(caps.feature_evidence, null, 2)}`);
+        if (caps.interaction) console.log(`\nInteraction: ${JSON.stringify(caps.interaction, null, 2)}`);
         console.log(`\nFeatures:`);
         for (const [feat, native] of Object.entries(caps.native_features)) {
           const emu = caps.emulation[feat as keyof typeof caps.emulation];
@@ -203,7 +207,8 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
 
     // Full matrix
     if (hasJson) {
-      console.log(JSON.stringify(loadCapabilityMatrix(), null, 2));
+      const matrix = loadCapabilityMatrix();
+      console.log(JSON.stringify({ ...matrix, resolved_rows: capabilityRows(matrix) }, null, 2));
     } else {
       console.log('\n' + formatCapabilityTable());
     }
@@ -323,6 +328,7 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
       // Scheduler backend detection
       const { boundedExecFileSync } = await import('../../process/bounded-child-process.mjs');
       let schedulerBackend = 'external trigger required (system cron/systemd/CI)';
+      const schedulerDetails: string[] = [];
       let chronyInstalled = false;
 
       for (const tool of ['chronyc', 'chronyd']) {
@@ -353,11 +359,22 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
         activeProviderResolution.provider === 'claude' && isSessionProviderResolution(activeProviderResolution);
 
       if (isClaudeCodeContext) {
-        schedulerBackend = 'native-cron (CronCreate); external trigger outside agent sessions';
+        const { getProviderCapabilities } = await import('../../providers/capability-matrix.js');
+        const caps = getProviderCapabilities(activeProviderResolution.provider!, activeProviderResolution.surface);
+        schedulerBackend = caps?.native_features.cron
+          ? 'native-cron (CronCreate); external trigger outside agent sessions'
+          : schedulerBackend;
+        if (Object.keys(caps?.scheduling ?? {}).length > 1) {
+          schedulerBackend = `${Object.keys(caps!.scheduling!).join(', ')} (provider scheduling contracts)`;
+        }
+        for (const [id, backend] of Object.entries(caps?.scheduling ?? {})) {
+          schedulerDetails.push(`  Scheduling/${id}: ${backend.mechanism}; lifetime=${backend.lifetime}; minimum=${backend.minimum_interval_minutes ?? 'unverified'} min; app-open=${backend.requires_app_open}; awake=${backend.requires_machine_awake}; survives-machine-off=${backend.survives_machine_off}; missed=${backend.missed_runs}; triggers=${backend.triggers.join(',')}`);
+        }
       }
 
       console.log(`\nScheduler:`);
       console.log(`  Backend:  ${schedulerBackend}`);
+      for (const detail of schedulerDetails) console.log(detail);
       console.log(`  Chrony:   ${chronyInstalled ? '✓ installed (precise NTP)' : '✗ not installed (install for precise timing)'}`);
 
       if (!chronyInstalled) {

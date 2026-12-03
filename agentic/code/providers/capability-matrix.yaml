@@ -48,6 +48,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: native
       agent_teams: native
@@ -56,6 +63,119 @@ providers:
       behaviors: hooks
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
+    # cron remains a compatibility summary. Route using these constraints.
+    scheduling:
+      session_loop:
+        status: supported
+        sources: ["docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#1-headline-recommendation"]
+        mechanism: /loop (CronCreate/CronList/CronDelete)
+        lifetime: session
+        requires_app_open: false
+        requires_machine_awake: true
+        survives_machine_off: false
+        missed_runs: none
+        triggers: [schedule]
+        notes: Session-scoped; not a durable background scheduler. Minimum interval unverified.
+    surfaces:
+      claude-desktop:
+        runtime_surface: desktop
+        display_name: Claude Desktop
+        # Proposed taxonomy; provider jobs do not implement resident AIWG daemon lifecycle.
+        daemon_tier: scheduled
+        native_features:
+          artifacts: true
+          browser_preview: true
+          computer_use: true
+          cross_session_messaging: true
+          worktree_isolation: true
+          pr_ci_monitor: true
+          remote_execution: true
+        emulation:
+          artifacts: native
+          browser_preview: native
+          computer_use: native
+          cross_session_messaging: native
+          worktree_isolation: native
+          pr_ci_monitor: native
+          remote_execution: native
+        feature_evidence:
+          artifacts:
+            status: supported
+            sources: ["docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#21-this-session-empirical-grissom-2026-09-21"]
+            notes: Artifact, ArtifactComments and ArtifactData observed. Publish/read/update and shared DB semantics remain unverified.
+          browser_preview:
+            status: supported
+            sources: ["https://code.claude.com/docs/en/desktop", "docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#22-upstream-documentation-fetched-2026-09-21"]
+            notes: Browser pane and .claude/launch.json documented; auto-verify guarantees unverified.
+          computer_use:
+            status: supported
+            sources: ["https://code.claude.com/docs/en/desktop", "docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#22-upstream-documentation-fetched-2026-09-21"]
+          cross_session_messaging:
+            status: supported
+            sources: ["https://code.claude.com/docs/en/desktop", "docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#22-upstream-documentation-fetched-2026-09-21"]
+            notes: Includes crossSessionInbound; availability depends on session settings.
+          worktree_isolation:
+            status: supported
+            sources: ["https://code.claude.com/docs/en/desktop", "docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#22-upstream-documentation-fetched-2026-09-21"]
+          pr_ci_monitor:
+            status: supported
+            sources: ["https://code.claude.com/docs/en/desktop", "docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#22-upstream-documentation-fetched-2026-09-21"]
+          remote_execution:
+            status: supported
+            sources: ["https://code.claude.com/docs/en/desktop", "docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#22-upstream-documentation-fetched-2026-09-21"]
+            notes: Cloud, SSH and WSL are execution environments; deployment and runtime markers remain unverified.
+        scheduling:
+          desktop_local:
+            status: supported
+            sources: ["https://code.claude.com/docs/en/desktop-scheduled-tasks", "docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#22-upstream-documentation-fetched-2026-09-21"]
+            mechanism: Desktop local scheduled task
+            minimum_interval_minutes: 1
+            lifetime: app
+            requires_app_open: true
+            requires_machine_awake: true
+            survives_machine_off: false
+            missed_runs: one-catch-up
+            triggers: [schedule]
+            notes: Exactly one catch-up run per task for missed windows, not replay of every window.
+          cloud_routine:
+            status: supported
+            sources: ["https://code.claude.com/docs/en/desktop-scheduled-tasks"]
+            mechanism: Cloud routine
+            minimum_interval_minutes: 60
+            lifetime: cloud
+            requires_app_open: false
+            requires_machine_awake: false
+            survives_machine_off: true
+            missed_runs: unverified
+            triggers: [schedule, api, github-event]
+            notes: Cloud execution; catch-up semantics unverified. Documentation evidence, not live qualification.
+        interaction:
+          paths:
+            ask_user_question:
+              status: supported
+              tool: AskUserQuestion
+              sources: ["agentic/code/addons/aiwg-utils/rules/native-ux-tools.md"]
+              notes: Inherits Claude Code structured-question tool contract.
+            report_findings:
+              status: unverified
+              tool: ReportFindings
+              sources: []
+              notes: Requested Desktop vocabulary; no tool contract recorded in the repository evidence.
+            widget_elicitation:
+              status: unverified
+              sources: ["docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#1-headline-recommendation"]
+              notes: Widgets recorded as output; elicitation contract and tool name unverified.
+            artifact_elicitation:
+              status: unverified
+              sources: ["docs/planning/claude-desktop-provider/assessment-and-issue-plan.md#21-this-session-empirical-grissom-2026-09-21"]
+              notes: Artifact tools observed; elicitation contract unverified.
     hook_wiring:
       at_link_support: true
       hook_file: AIWG.md
@@ -139,6 +259,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: external-trigger
       agent_teams: aiwg-mc
@@ -147,6 +274,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       hook_file: AIWG-codex.md
@@ -226,6 +360,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: aiwg-mc
@@ -234,6 +375,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       hook_file: AIWG-copilot.md
@@ -285,6 +433,13 @@ providers:
       behaviors: false
       mission_control: true   # Factory Missions maps to MC concept
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: null       # native Missions
@@ -293,6 +448,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: null   # native Missions
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       hook_file: AIWG-factory.md
@@ -335,6 +497,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: aiwg-mc
@@ -343,6 +512,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: true
       hook_file: AIWG-cursor.md
@@ -392,6 +568,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: aiwg-mc
@@ -400,6 +583,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: true
       hook_file: AIWG-opencode.md
@@ -441,6 +631,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: aiwg-mc
@@ -449,6 +646,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: true
       hook_file: AIWG-warp.md
@@ -500,6 +704,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: aiwg-mc
@@ -508,6 +719,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       hook_file: AIWG-windsurf.md
@@ -561,6 +779,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: null
@@ -569,6 +794,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       hook_file: null
@@ -639,6 +871,13 @@ providers:
       behaviors: false     # monitor watches stdout; no persistent behavior contract in tool inventory
       mission_control: false # session-local workflow controls; mission inventory/status/watch lifecycle unproven
       daemon: false        # deferred: ACP frame replay is not resident lifecycle qualification (grok-build-acp.test.ts)
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: native
       agent_teams: aiwg-mc
@@ -647,6 +886,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       hook_file: null
@@ -701,6 +947,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: aiwg-mc
@@ -709,6 +962,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       hook_file: .hermes.md
@@ -770,6 +1030,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: null
@@ -778,6 +1045,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       hook_file: .muse/hooks.json
@@ -818,6 +1092,13 @@ providers:
       behaviors: true
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: aiwg-mc
@@ -826,6 +1107,13 @@ providers:
       behaviors: native
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       context_file: "~/.openclaw/config.yaml"
@@ -875,6 +1163,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: aiwg-mc
@@ -883,6 +1178,13 @@ providers:
       behaviors: aiwg-mc
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       context_file: AGENTS.md
@@ -929,6 +1231,13 @@ providers:
       behaviors: true
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: native
       agent_teams: native
@@ -937,6 +1246,13 @@ providers:
       behaviors: hooks
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       fallback: full-inject
@@ -983,6 +1299,13 @@ providers:
       behaviors: true
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: external-trigger
       agent_teams: native
@@ -991,6 +1314,13 @@ providers:
       behaviors: null
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       fallback: full-inject
@@ -1039,6 +1369,13 @@ providers:
       behaviors: false
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: null
       agent_teams: null
@@ -1047,6 +1384,13 @@ providers:
       behaviors: null
       mission_control: null
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       fallback: full-inject
@@ -1089,6 +1433,13 @@ providers:
       behaviors: true
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: external-trigger
       agent_teams: aiwg-mc
@@ -1097,6 +1448,13 @@ providers:
       behaviors: null
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: false
       fallback: full-inject
@@ -1143,6 +1501,13 @@ providers:
       behaviors: true
       mission_control: false
       daemon: false
+      artifacts: false
+      browser_preview: false
+      computer_use: false
+      cross_session_messaging: false
+      worktree_isolation: false
+      pr_ci_monitor: false
+      remote_execution: false
     emulation:
       cron: external-trigger
       agent_teams: null
@@ -1151,6 +1516,13 @@ providers:
       behaviors: null
       mission_control: aiwg-mc
       daemon: null
+      artifacts: null
+      browser_preview: null
+      computer_use: null
+      cross_session_messaging: null
+      worktree_isolation: null
+      pr_ci_monitor: null
+      remote_execution: null
     hook_wiring:
       at_link_support: true
       fallback: full-inject
@@ -1199,5 +1571,33 @@ features:
     description: >
       Resident AIWG daemon lifecycle. The current production CLI does not expose
       a daemon command; bundled daemon sources are non-routable development artifacts.
+    native_example: null
+    emulation_strategies: {}
+  artifacts:
+    description: Artifact publishing, reading, updating, shared database and comments (consult evidence for verified operations)
+    native_example: null
+    emulation_strategies: {}
+  browser_preview:
+    description: Browser pane and .claude/launch.json preview servers; auto-verification is separately qualified
+    native_example: null
+    emulation_strategies: {}
+  computer_use:
+    description: Provider-controlled computer interaction
+    native_example: null
+    emulation_strategies: {}
+  cross_session_messaging:
+    description: Messaging between sessions, including crossSessionInbound permission
+    native_example: null
+    emulation_strategies: {}
+  worktree_isolation:
+    description: Isolated worktrees for concurrent sessions
+    native_example: null
+    emulation_strategies: {}
+  pr_ci_monitor:
+    description: Pull request and CI monitoring
+    native_example: null
+    emulation_strategies: {}
+  remote_execution:
+    description: Remote cloud, SSH or WSL execution environments
     native_example: null
     emulation_strategies: {}

@@ -1,7 +1,8 @@
 // Formats the steward capability matrix and permission command usage.
-import { isExternalStrategy, type CapabilityMatrix, type FeatureKey, type ProviderCapabilities } from '../../providers/capability-matrix.js';
+import { capabilityRows, isExternalStrategy, type CapabilityMatrix, type FeatureKey, type ProviderCapabilities } from '../../providers/capability-matrix.js';
 export function printFullMatrix(matrix: CapabilityMatrix): void {
-  const { providers, features } = matrix;
+  const { features } = matrix;
+  const providers = capabilityRows(matrix);
   const providerIds = Object.keys(providers);
   const featureIds = Object.keys(features) as FeatureKey[];
 
@@ -98,6 +99,11 @@ export function formatProvider(
 
     lines.push(`\n  ${featureId} — ${status}`);
     if (feat?.description) lines.push(`    ${feat.description}`);
+    const evidence = provider.feature_evidence?.[featureId];
+    if (evidence) {
+      lines.push(`    Evidence: ${evidence.status}; ${evidence.sources.join(', ')}`);
+      if (evidence.notes) lines.push(`    ${evidence.notes}`);
+    }
     if (isNative) {
       if (id === 'antigravity') {
         const examples: Partial<Record<FeatureKey, string>> = {
