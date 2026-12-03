@@ -191,7 +191,7 @@ export function sanitizeNativeExtensions(
     return `[REDACTED:${classification}]`;
   };
 
-  const visit = (value: unknown, key: string, depth: number): unknown => {
+  const visit = (value: unknown, key: string, depth: number, fieldPath = ''): unknown => {
     const classifiedKey = key.replace(/([a-z0-9])([A-Z])/g, '$1-$2');
     nodes += 1;
     if (nodes > limits.maxNodes) return marker('node-limit');
@@ -216,6 +216,10 @@ export function sanitizeNativeExtensions(
         decisions['classified-value'] = (decisions['classified-value'] ?? 0) + 1;
         return redacted.text.replace(CONTROL_CHARACTERS, ' ');
       }
+      // Closed Desktop provenance enums only, never arbitrary native/unknown strings.
+      const desktopField = fieldPath.replace(/^native\.claude\./, '');
+      if ((desktopField === 'surface' && value === 'desktop')
+        || (desktopField === 'environment' && ['local', 'cloud', 'ssh', 'wsl'].includes(value))) return value;
       if (!SAFE_STRING_KEY.test(classifiedKey)) return marker('unclassified-field');
       return value.replace(/\r?\n/g, ' ').replace(CONTROL_CHARACTERS, ' ');
     }
@@ -224,7 +228,7 @@ export function sanitizeNativeExtensions(
     try {
       if (Array.isArray(value)) {
         const selected = value.slice(0, limits.maxArrayItems)
-          .map((entry) => visit(entry, key, depth + 1));
+          .map((entry) => visit(entry, key, depth + 1, `${fieldPath}[]`));
         if (value.length > limits.maxArrayItems) selected.push(marker('array-limit'));
         return selected;
       }
@@ -237,7 +241,7 @@ export function sanitizeNativeExtensions(
           decisions[classification] = (decisions[classification] ?? 0) + count;
         }
         Object.defineProperty(output, safeKey.text.replace(/\r?\n/g, ' ').replace(CONTROL_CHARACTERS, ''), {
-          value: visit(childValue, childKey, depth + 1), enumerable: true, configurable: true, writable: true,
+          value: visit(childValue, childKey, depth + 1, fieldPath ? `${fieldPath}.${childKey}` : childKey), enumerable: true, configurable: true, writable: true,
         });
       }
       if (entries.length > limits.maxObjectKeys) output.__truncated__ = marker('object-key-limit');

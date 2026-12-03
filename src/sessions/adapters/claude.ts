@@ -1,7 +1,9 @@
+import { readClaudeWebExport } from './claude-web-export.js';
+import { annotateClaudeRecord, assertClaudeLocalDiscovery, claudeLocatorMetadata, EPHEMERAL_SESSION_WARNING, isClaudeScratchWorkspace } from '../claude-desktop.js';
 import { discoverJsonl } from '../source-boundary.js';
 import { basename, extname, resolve } from 'node:path';
 import { z } from 'zod';
-import { dateTime, number } from '../../schema/zod-validation.mjs';
+import { dateTime } from '../../schema/zod-validation.mjs';
 import {
   schemaRejectionDetail,
   schemaIssueDetail,
@@ -18,16 +20,14 @@ import {
 } from '../contracts.js';
 import { redactSourceLocator } from '../discovery.js';
 import {
-  readBoundedJson, streamBoundedJsonLines,
+  streamBoundedJsonLines,
   type BoundedJsonRecord, type ReaderLimits,
 } from '../readers.js';
 
+export { CLAUDE_WEB_EXPORT_SCHEMA_VERSION } from './claude-web-export.js';
+
 export const CLAUDE_ADAPTER_VERSION = '1.1.0';
 export const CLAUDE_TRANSCRIPT_SCHEMA_VERSION = '1.0.0';
-/** AIWG's own understanding of the layout it supports; Claude web/account
- *  exports carry no in-band schema version to read instead. */
-export const CLAUDE_WEB_EXPORT_SCHEMA_VERSION = '1.0.0';
-
 const ClaudeRecordSchema = z.looseObject({
   type: z.string().min(1),
   subtype: z.string().optional(),
@@ -67,51 +67,6 @@ const ClaudeHookSchema = z.looseObject({
 type ClaudeRecord = z.infer<typeof ClaudeRecordSchema>;
 type ClaudeHook = z.infer<typeof ClaudeHookSchema>;
 
-/**
- * Claude.ai web/account data export (`conversations.json`): a JSON array of
- * conversations, each carrying its own `chat_messages`. This is a distinct
- * source format from local JSONL transcripts/hooks -- renaming the file does
- * not make it one (#2565). Unrecognized fields are captured via unknownFields
- * rather than dropped, and content the export marks as an attachment/file is
- * recorded as a reference (bytes are not embedded in this export format).
- */
-const ClaudeWebExportAttachmentSchema = z.looseObject({
-  file_name: z.string().optional(),
-  file_type: z.string().optional(),
-  file_size: number().optional(),
-  extracted_content: z.string().optional(),
-});
-
-const ClaudeWebExportContentBlockSchema = z.looseObject({
-  type: z.string().optional(),
-  text: z.string().optional(),
-});
-
-const ClaudeWebExportMessageSchema = z.looseObject({
-  uuid: z.string().min(1),
-  text: z.string().optional(),
-  sender: z.enum(['human', 'assistant']),
-  created_at: z.string().optional(),
-  updated_at: z.string().optional(),
-  content: z.array(ClaudeWebExportContentBlockSchema).optional(),
-  attachments: z.array(ClaudeWebExportAttachmentSchema).optional(),
-  files: z.array(ClaudeWebExportAttachmentSchema).optional(),
-});
-
-const ClaudeWebExportConversationSchema = z.looseObject({
-  uuid: z.string().min(1),
-  name: z.string().optional(),
-  created_at: z.string().optional(),
-  updated_at: z.string().optional(),
-  account: z.looseObject({ uuid: z.string().optional() }).optional(),
-  chat_messages: z.array(ClaudeWebExportMessageSchema),
-});
-
-const ClaudeWebExportSchema = z.array(ClaudeWebExportConversationSchema);
-
-type ClaudeWebExportMessage = z.infer<typeof ClaudeWebExportMessageSchema>;
-type ClaudeWebExportConversation = z.infer<typeof ClaudeWebExportConversationSchema>;
-
 export class ClaudeSessionAdapter implements SessionSourceAdapter {
   readonly provider = 'claude' as const;
   readonly adapterVersion = CLAUDE_ADAPTER_VERSION;
@@ -125,6 +80,7 @@ export class ClaudeSessionAdapter implements SessionSourceAdapter {
   ) {}
 
   async *discover(scope: AuthorizedScope): AsyncIterable<SourceDescriptor> {
+    assertClaudeLocalDiscovery(scope.claudeContext);
     if (scope.allowedRoots.length === 0) {
       throw new SessionContractError(
         'SOURCE_NOT_AUTHORIZED',
@@ -133,7 +89,7 @@ export class ClaudeSessionAdapter implements SessionSourceAdapter {
     }
     let emitted = 0;
     for (const root of [...scope.allowedRoots].sort()) {
-      for await (const locator of discoverJsonl(resolve(root), this.discoveryLimits.maxDepth)) {
+      for await (const locator of discoverJsonl(resolve(root), this.discoveryLimits.maxDepth, ['memory'])) {
         emitted += 1;
         if (emitted > this.discoveryLimits.maxFiles) {
           throw new SessionContractError(
@@ -142,7 +98,9 @@ export class ClaudeSessionAdapter implements SessionSourceAdapter {
             { limit: 'maxFiles', configured: this.discoveryLimits.maxFiles, observed: emitted },
           );
         }
+        const claude = claudeLocatorMetadata(locator, scope.workspaceId, scope.claudeContext);
         yield {
+          ...(claude ? { claude } : {}),
           provider: 'claude',
           locator,
           locatorClass: isHookLocator(locator) ? 'claude-hook-jsonl' : 'claude-transcript-jsonl',
@@ -153,7 +111,7 @@ export class ClaudeSessionAdapter implements SessionSourceAdapter {
 
   async inspect(source: SelectedSource): Promise<SourceProbe> {
     if (source.locatorClass === 'claude-web-export-json') {
-      const parsed = await this.readWebExportSource(source);
+      const parsed = await readClaudeWebExport(source, this.limits);
       return {
         sourceSchemaVersion: parsed.schemaVersion,
         consistency: parsed.consistency,
@@ -168,7 +126,7 @@ export class ClaudeSessionAdapter implements SessionSourceAdapter {
 
   async *stream(source: SelectedSource, cursor?: ImportCursor): AsyncIterable<ProviderRecord> {
     if (source.locatorClass === 'claude-web-export-json') {
-      const parsed = await this.readWebExportSource(source);
+      const parsed = await readClaudeWebExport(source, this.limits);
       const start = parseRecordCursor(cursor?.value);
       for (const record of parsed.records.slice(start)) yield record;
       return;
@@ -193,6 +151,7 @@ export class ClaudeSessionAdapter implements SessionSourceAdapter {
     let sawRecord = false;
     let complete = false;
     let schemaVersion: string | null = null;
+    let ephemeral = false;
     for await (const line of input) {
       sawRecord = true;
       const value = line.value && typeof line.value === 'object'
@@ -209,122 +168,22 @@ export class ClaudeSessionAdapter implements SessionSourceAdapter {
         ? normalizeHooks([line])
         : normalizeTranscript([line], source.locator);
       complete ||= normalized.complete;
+      ephemeral ||= typeof value.cwd === 'string' && isClaudeScratchWorkspace(value.cwd);
       for (const record of normalized.records) {
-        if (outputIndex++ >= start) yield record;
+        if (outputIndex++ >= start) yield annotateClaudeRecord(record, value.cwd, source.authorizedScope.claudeContext, source.claude);
       }
     }
     if (!sawRecord && !input.incompleteTail) {
       throw new SessionContractError('MALFORMED_SOURCE', 'Claude JSONL source is empty', schemaIssueDetail('<root>'));
     }
     return {
+      ...(ephemeral ? { warnings: [EPHEMERAL_SESSION_WARNING] } : {}),
       sourceSchemaVersion: schemaVersion ?? CLAUDE_TRANSCRIPT_SCHEMA_VERSION,
       consistency: complete ? 'complete' : 'provisional',
       operationalState: 'available',
     };
   }
-
-  private async readWebExportSource(source: SelectedSource): Promise<{
-    records: ProviderRecord[];
-    schemaVersion: string;
-    consistency: 'provisional' | 'complete';
-  }> {
-    const { value } = await readBoundedJson(
-      { selectedPath: source.locator, allowedRoots: source.authorizedScope.allowedRoots },
-      this.limits,
-    );
-    const parsed = ClaudeWebExportSchema.safeParse(value);
-    if (!parsed.success) {
-      throw new SessionContractError(
-        'MALFORMED_SOURCE',
-        'Claude web/account export is not a recognized conversations.json layout',
-        schemaRejectionDetail(parsed.error),
-      );
-    }
-    if (parsed.data.length === 0) {
-      throw new SessionContractError('MALFORMED_SOURCE', 'Claude web/account export is empty', schemaIssueDetail('<root>'));
-    }
-    return {
-      records: normalizeWebExport(parsed.data),
-      schemaVersion: CLAUDE_WEB_EXPORT_SCHEMA_VERSION,
-      // The export is a completed snapshot at request time, not a live tail.
-      consistency: 'complete',
-    };
-  }
 }
-
-function normalizeWebExport(conversations: ClaudeWebExportConversation[]): ProviderRecord[] {
-  const output: ProviderRecord[] = [];
-  const seenConversationIds = new Set<string>();
-  for (const conversation of conversations) {
-    if (seenConversationIds.has(conversation.uuid)) {
-      throw new SessionContractError(
-        'DUPLICATE_NATIVE_ID',
-        `Claude web export declares the same conversation uuid twice: ${conversation.uuid}`,
-      );
-    }
-    seenConversationIds.add(conversation.uuid);
-    const seenMessageIds = new Set<string>();
-    for (const [index, message] of conversation.chat_messages.entries()) {
-      if (seenMessageIds.has(message.uuid)) {
-        throw new SessionContractError(
-          'DUPLICATE_NATIVE_ID',
-          `Claude web export conversation ${conversation.uuid} declares the same message uuid twice: ${message.uuid}`,
-        );
-      }
-      seenMessageIds.add(message.uuid);
-      output.push(webExportProviderRecord(conversation, message, index));
-    }
-  }
-  return output;
-}
-
-function webExportProviderRecord(
-  conversation: ClaudeWebExportConversation,
-  message: ClaudeWebExportMessage,
-  sequence: number,
-): ProviderRecord {
-  const text = message.text && message.text.length > 0
-    ? message.text
-    : (message.content ?? []).map((block) => block.text ?? '').filter(Boolean).join('\n');
-  const attachments = [...(message.attachments ?? []), ...(message.files ?? [])];
-  return {
-    nativeSessionId: conversation.uuid,
-    nativeEventId: message.uuid,
-    sequence,
-    kind: 'message',
-    role: message.sender,
-    participant: message.sender,
-    occurredAt: message.created_at,
-    text,
-    rawReference: { locatorClass: 'claude-web-export-json', sequence },
-    extensions: {
-      conversationName: conversation.name,
-      conversationCreatedAt: conversation.created_at,
-      conversationUpdatedAt: conversation.updated_at,
-      provenance: { acquisition: 'claude-web-export-json', schema: CLAUDE_WEB_EXPORT_SCHEMA_VERSION },
-      // Web/account exports reference attachments/files by metadata only; the
-      // export format does not embed original bytes, so this is a coverage
-      // note (#2565 acceptance criteria), not a loss AIWG introduced.
-      ...(attachments.length > 0 ? {
-        attachmentReferences: attachments.map((attachment) => ({
-          fileName: attachment.file_name,
-          fileType: attachment.file_type,
-          fileSize: attachment.file_size,
-          extractedContentAvailable: typeof attachment.extracted_content === 'string',
-        })),
-        metadataLoss: ['attachment bytes unavailable in web/account export format'],
-      } : {}),
-      unknownFields: unknownFields(
-        message as unknown as Record<string, unknown>,
-        WEB_EXPORT_MESSAGE_KEYS,
-      ),
-    },
-  };
-}
-
-const WEB_EXPORT_MESSAGE_KEYS = new Set([
-  'uuid', 'text', 'sender', 'created_at', 'updated_at', 'content', 'attachments', 'files',
-]);
 
 function normalizeTranscript(
   records: BoundedJsonRecord[],

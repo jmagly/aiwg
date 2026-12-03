@@ -24,7 +24,60 @@
           "unknown-major.jsonl",
           "UNKNOWN_SCHEMA_MAJOR"
         ]
-      }
+      },
+      "surfaces": [
+        {
+          "surface": "desktop",
+          "environment": "local",
+          "workspaceClass": "project",
+          "status": "implemented",
+          "fixtures": [
+            "desktop/transcript.jsonl",
+            "desktop/scenarios.json"
+          ],
+          "tests": "test/unit/sessions/claude-desktop.test.ts"
+        },
+        {
+          "surface": "desktop",
+          "environment": "local",
+          "workspaceClass": "ephemeral",
+          "status": "excluded-by-default",
+          "fixtures": [
+            "desktop/scenarios.json"
+          ],
+          "tests": "test/unit/sessions/claude-desktop.test.ts"
+        },
+        {
+          "surface": "desktop",
+          "environment": "cloud",
+          "status": "unsupported",
+          "reasonCode": "CLAUDE_CLOUD_UNSUPPORTED",
+          "fixtures": [
+            "desktop/scenarios.json"
+          ],
+          "tests": "test/unit/sessions/claude-desktop.test.ts"
+        },
+        {
+          "surface": "desktop",
+          "environment": "ssh",
+          "status": "unsupported",
+          "reasonCode": "CLAUDE_SSH_UNSUPPORTED",
+          "fixtures": [
+            "desktop/scenarios.json"
+          ],
+          "tests": "test/unit/sessions/claude-desktop.test.ts"
+        },
+        {
+          "surface": "desktop",
+          "environment": "wsl",
+          "status": "unsupported",
+          "reasonCode": "CLAUDE_WSL_UNSUPPORTED",
+          "fixtures": [
+            "desktop/scenarios.json"
+          ],
+          "tests": "test/unit/sessions/claude-desktop.test.ts"
+        }
+      ]
     },
     {
       "provider": "codex",

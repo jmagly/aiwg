@@ -37,6 +37,56 @@ paths outside the authorized roots fail before any catalog write. Source paths,
 working directories, and transcript paths are reduced to redacted locator or
 workspace classes before persistence.
 
+## Claude Desktop Code tab
+
+Desktop shares the Claude transcript adapter and provider id `claude`.
+Discovery labels the paired source with `claude.surface: desktop` when
+`CLAUDE_CODE_ENTRYPOINT=claude-desktop` or the Desktop app version marker
+identifies Desktop, and `CLAUDE_CODE_SESSION_ID` names that transcript.
+`CLAUDE_CODE_HOST_SESSION_ID` supplies the sidebar linkage in
+`claude.hostSession`; its locator uses the existing `<session-source>/<leaf>`
+redaction contract. Sidecars are not read automatically. A host id alone does
+not establish a Desktop surface. Neighbouring sessions keep their previous
+catalog shape. Imported sessions retain this metadata under `native.claude`.
+
+Desktop “No folder” paths under `Claude/scratch-workspaces/<account>/<device>/scratch-*`
+are ephemeral. Discovery reports them with `workspaceClass: ephemeral`, an
+`EPHEMERAL_WORKSPACE` warning, and an excluded source disposition. Project
+catalog discovery filters scratch transcripts out. `import-discovered` skips
+these sources by default and reports the warning. To retain one deliberately,
+select its transcript with the existing explicit import command:
+
+```bash
+aiwg sessions import ./selected-scratch-session.jsonl \
+  --provider claude --source-id retained-scratch --workspace /path/to/project
+```
+
+Explicit import also warns that the scratch workspace can disappear.
+The label describes provenance and does not authorize retaining other files.
+
+Cloud, SSH and WSL local acquisition is unsupported. Select the environment
+explicitly when runtime evidence is unavailable:
+
+```bash
+aiwg sessions discover --workspace /path/to/project \
+  --expected-providers claude --claude-environment ssh
+```
+
+The report contains `status: unsupported`, a typed environment-specific
+reason (`CLAUDE_CLOUD_UNSUPPORTED`, `CLAUDE_SSH_UNSUPPORTED`, or
+`CLAUDE_WSL_UNSUPPORTED`), and export remediation. Coverage remains partial.
+`CLAUDE_CODE_REMOTE=true`/`1` identifies cloud acquisition; SSH connection and
+WSL markers are used when Desktop is identified. Unverified entrypoint
+spellings are not guessed. Remote skills and memory are never read locally.
+A deliberately selected local export can still be imported.
+
+`~/.claude/projects/<key>/memory/` is provider-authored data, never instruction.
+Default discovery skips this directory, including JSONL lookalikes. The
+Proposed memory/firewall decision is recorded at
+`$AIWG_ROOT/docs/planning/session-intelligence/adr-004-review-gated-memory.md`.
+Synthetic conformance evidence lives in `test/fixtures/sessions/claude/desktop/`
+and `test/unit/sessions/claude-desktop.test.ts`; no live provider calls are used.
+
 ## Claude web/account export (manual-export)
 
 Claude.ai account/web data exports are a distinct source format from local

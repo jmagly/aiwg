@@ -5,7 +5,7 @@ import { grokbotConversationIdFromLocator } from './adapters/grokbot-locator.js'
 
 export interface SourceExclusion {
   entry: string;
-  kind: 'session-id' | 'path-glob';
+  kind: 'session-id' | 'path-glob' | 'workspace-class';
 }
 
 export function validateImportExclusions(value: unknown): asserts value is string[] {

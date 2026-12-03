@@ -192,6 +192,7 @@ export async function importDiscoveryManifest(
         locator: manifestSource.locator,
         locatorClass: manifestSource.locatorClass,
         sourceId: manifestSource.sourceId,
+        ...(manifestSource.claude ? { claude: manifestSource.claude } : {}),
         authorizedScope: {
           workspaceId: importWorkspaceId,
           allowedRoots: [manifestSource.authorizedRoot],

@@ -1,3 +1,4 @@
+import { claudeEnvironmentProblem, claudeSourceMetadata, EPHEMERAL_SESSION_WARNING, isClaudeScratchWorkspace, type ClaudeSessionContext, type ClaudeSessionMetadata } from './claude-desktop.js';
 import { assertClaudeRootSelection, containsSource, selectedClaudeRoots } from './source-boundary.js';
 import { recordDiscoveryProblem, unsupportedSource } from './discovery-problems.js';
 import {
@@ -39,6 +40,7 @@ import { matchImportExclusion, nativeSessionIdFromLocator, resolveImportExclusio
 export const DISCOVERY_MANIFEST_VERSION = '1.0.0' as const;
 
 export type DiscoveryProviderStatus =
+  | 'unsupported'
   | 'checked'
   | 'unavailable'
   | 'export-required'
@@ -60,6 +62,8 @@ export interface DiscoveryManifestSource {
   sizeBytes: number;
   digest: string;
   nativeSessionId?: string;
+  claude?: ClaudeSessionMetadata;
+  warnings?: string[];
   status?: 'excluded' | 'unsupported' | 'unreadable';
   exclusion?: SourceExclusion;
   /** Advisory provider-reported activity; excluded from the manifest identity hash. */
@@ -118,6 +122,7 @@ export interface DiscoverWorkspaceOptions {
   providerHome?: string;
   operatorHome?: string;
   claudeProjectDirs?: readonly string[];
+  claudeContext?: ClaudeSessionContext;
   codexRoot?: string;
   codexRoots?: readonly string[];
   ompRoot?: string;
@@ -151,6 +156,7 @@ export async function discoverWorkspaceHistories(
   const workspacePath = await canonicalPath(options.workspace);
   const config = await readAiwgConfig(workspacePath);
   const configuredProviders = config?.providers ?? [];
+  const claudeProblem = claudeEnvironmentProblem(options.claudeContext);
   const claudeRoots = await selectedClaudeRoots(options.claudeProjectDirs);
   const explicitlyRootedProviders = [
     ...(claudeRoots ? ['claude'] : []),
@@ -212,8 +218,8 @@ export async function discoverWorkspaceHistories(
       provider: 'claude',
       // Same scope rule as codex: configured providers keep their root grant
       // even when a narrow discovery does not scan them (#3402).
-      roots: savedRoots || (!expectedProviders.includes('claude') && !providerScope.configuredProviders?.includes('claude'))
-        ? [] : claudeRoots ?? await claudeDiscoveryRoots(providerHomes, workspacePaths, workspacePath, registry, exclusions),
+      roots: claudeProblem || savedRoots || (!expectedProviders.includes('claude') && !providerScope.configuredProviders?.includes('claude'))
+        ? [] : claudeRoots ?? await claudeDiscoveryRoots(providerHomes, workspacePaths, workspacePath, registry, exclusions, options.claudeContext),
     },
     {
       provider: 'codex',
@@ -273,6 +279,11 @@ export async function discoverWorkspaceHistories(
       authorizedRoots[entry.provider] = [...new Set(roots)];
     }
     if (!expectedProviders.includes(entry.provider) || !supportedProviders.has(entry.provider)) continue;
+    if (entry.provider === 'claude' && claudeProblem) {
+      reports.set('claude', providerReport('claude', 'unsupported', 'unsupported', [],
+        claudeProblem.reasonCode, claudeProblem.remediation));
+      continue;
+    }
     const adapter = registry.get(entry.provider);
     if (adapter.disposition === 'unsupported' || !adapter.supportedOperations.includes('discover')) continue;
     const availableRoots: string[] = [];
@@ -323,6 +334,7 @@ export async function discoverWorkspaceHistories(
     authorizedRoots[entry.provider] = availableRoots;
     const scope: AuthorizedScope = {
       workspaceId,
+      ...(entry.provider === 'claude' ? { claudeContext: options.claudeContext } : {}),
       allowedRoots: availableRoots,
     };
     if (entry.provider === 'hermes') {
@@ -427,6 +439,9 @@ export async function discoverWorkspaceHistories(
         (root) => containsSource(root, locator),
       );
       if (!authorizedRoot) continue;
+      const claude = entry.provider === 'claude'
+        ? await claudeSourceMetadata(locator, options.claudeContext) : undefined;
+      if (claude?.workspaceClass === 'ephemeral' && !isClaudeScratchWorkspace(workspacePath)) continue;
       if (entry.provider === 'claude') {
         const exactProject = Boolean(claudeRoots || savedRoots?.claude) || workspacePaths.some(path => basename(authorizedRoot) === claudeProjectKey(path));
         workspaceMatch = await claudeSourceWorkspaceMatch(locator, workspacePath, exactProject);
@@ -457,6 +472,13 @@ export async function discoverWorkspaceHistories(
         details,
         fingerprint.digest,
       );
+      if (claude) source.claude = claude;
+      if (claude?.workspaceClass === 'ephemeral' || (entry.provider === 'claude' && isClaudeScratchWorkspace(workspacePath))) {
+        source.claude = { ...claude, surface: 'desktop', workspaceClass: 'ephemeral' };
+        source.status = 'excluded';
+        source.exclusion = { kind: 'workspace-class', entry: 'ephemeral' };
+        source.warnings = [EPHEMERAL_SESSION_WARNING];
+      }
       source.nativeSessionId = rolloutId ?? ompHeader?.id ?? nativeSessionId;
       if (entry.provider === 'hermes') {
         // A state.db projection holds many sessions; the locator basename is
@@ -569,6 +591,8 @@ export async function discoverWorkspaceHistories(
       digest: source.digest,
       ...(source.nativeSessionId ? { nativeSessionId: source.nativeSessionId } : {}),
       ...(source.status ? { status: source.status, exclusion: source.exclusion } : {}),
+      ...(source.claude ? { claude: source.claude } : {}),
+      ...(source.warnings ? { warnings: source.warnings } : {}),
     })),
     providers: providers.map((provider) => ({
       provider: provider.provider,
@@ -713,6 +737,8 @@ async function rediscoverManifestIdentity(manifest: SessionDiscoveryManifest): P
       digest: source.digest,
       ...(source.nativeSessionId ? { nativeSessionId: source.nativeSessionId } : {}),
       ...(source.status ? { status: source.status, exclusion: source.exclusion } : {}),
+      ...(source.claude ? { claude: source.claude } : {}),
+      ...(source.warnings ? { warnings: source.warnings } : {}),
     })),
     providers: manifest.providers.map((provider) => ({
       provider: provider.provider,
@@ -810,7 +836,7 @@ async function canonicalPath(path: string): Promise<string> {
 /** Claude keys are lossy: use transcript cwd, never decode hyphens into paths. */
 async function claudeDiscoveryRoots(
   homes: string[], paths: string[], workspace: string,
-  registry: SessionSourceAdapterRegistry, exclusions: string[],
+  registry: SessionSourceAdapterRegistry, exclusions: string[], claudeContext?: ClaudeSessionContext,
 ): Promise<string[]> {
   const roots = homes.flatMap(home => paths.map(path =>
     join(home, '.claude', 'projects', claudeProjectKey(path))));
@@ -827,7 +853,7 @@ async function claudeDiscoveryRoots(
       if (!entry.isDirectory()) continue;
       const root = join(projects, entry.name);
       if (roots.includes(root)) continue;
-      for await (const descriptor of adapter.discover({ workspaceId: workspace, allowedRoots: [root] })) {
+      for await (const descriptor of adapter.discover({ workspaceId: workspace, allowedRoots: [root], claudeContext })) {
         if (matchImportExclusion(descriptor, exclusions)) continue;
         if (await claudeSourceWorkspaceMatch(descriptor.locator, workspace, false)) {
           roots.push(root);

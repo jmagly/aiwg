@@ -123,6 +123,8 @@ export function coveragePreflight(options: {
       entry.remediation = `Running ${runtime.packageName} ${runtime.version} at ${runtime.packageRoot} has no ${provider} adapter. Deliberately select a compatible runtime or use an explicitly authorized supported export; no installation is switched automatically.`;
     } else if (adapter.disposition === 'unsupported' || !adapter.supportedOperations.includes('stream')) {
       entry.disposition = 'unsupported';
+    } else if (report?.disposition === 'unsupported') {
+      entry.disposition = 'unsupported';
     } else if (report?.reasonCode === 'SHARED_ROOT_AUTHORIZATION_REQUIRED') {
       entry.disposition = 'authorization-required';
     } else if (report?.status === 'export-required' || !adapter.supportedOperations.includes('discover')) {

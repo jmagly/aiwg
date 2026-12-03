@@ -1,0 +1,10 @@
+{
+  "classification": "synthetic-structural",
+  "env": {
+    "CLAUDE_CODE_ENTRYPOINT": "claude-desktop",
+    "CLAUDE_CODE_SESSION_ID": "desktop-transcript",
+    "CLAUDE_CODE_HOST_SESSION_ID": "local_synthetic-sidebar"
+  },
+  "scratch": "/home/synthetic/.config/Claude/scratch-workspaces/account-fixture/device-fixture/scratch-20260921-fixture",
+  "environments": ["cloud", "ssh", "wsl"]
+}
