@@ -4,6 +4,15 @@ import { findFiles, readBounded, DEFAULT_EXCLUDES } from './workspace.mjs';
 
 const CONFIG_PATTERNS = ['**/{package.json,package-lock.json,pnpm-lock.yaml,yarn.lock,pyproject.toml,pytest.ini,tox.ini,setup.cfg,go.mod,go.sum,Cargo.toml,Cargo.lock,pom.xml,build.gradle,global.json,*.csproj,vitest.config.*,jest.config.*,tsconfig*.json}'];
 
+/** Byte identity shared with repository ownership censuses; never a review receipt. */
+export async function inventoryIdentity(root, file, maxBytes = 32 * 1024 * 1024) {
+  const identity = await readBounded(root, file, maxBytes);
+  const { data } = identity;
+  let lineCount = data.length && data.at(-1) !== 10 ? 1 : 0;
+  for (const byte of data) if (byte === 10) lineCount++;
+  return { ...identity, lineCount, reviewStatus: 'unreviewed' };
+}
+
 function isPythonUnittestRunner(text) {
   if (/\bunittest\.TestCase\b/.test(text)) return true;
   if (/\bunittest\.main\s*\(/.test(text)) return true;
@@ -60,7 +69,7 @@ export async function inventoryWorkspace(root, protocol) {
   const files = [], diagnostics = [];
   for (const file of paths) {
     try {
-      const { data, hash, size } = await readBounded(root, file, spec.policy.maxFileBytes);
+      const { data, hash, size } = await inventoryIdentity(root, file, spec.policy.maxFileBytes);
       const role = testSet.has(file) ? 'test' : configSet.has(file) ? 'configuration' : 'source';
       const record = { path: file, hash, size, role, isSource: sourceSet.has(file) };
       if (role === 'test') {

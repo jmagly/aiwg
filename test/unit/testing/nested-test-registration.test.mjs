@@ -34,11 +34,11 @@ function project({ files = {}, lanes = [], unavailable = {}, unavailableFiles = 
 
 function run(root) {
   const child = spawnSync(process.execPath, ['--input-type=module', '--eval',
-    `import { runRegistrationGate } from ${JSON.stringify(checker)}; await runRegistrationGate(${JSON.stringify(root)});`],
+    `import { runRegistrationGate } from ${JSON.stringify(checker)}; console.log(JSON.stringify(await runRegistrationGate(${JSON.stringify(root)})));`],
   { cwd: root, encoding: 'utf8', timeout: 15_000 });
   expect(child.error).toBeUndefined();
   expect(child.signal).toBeNull();
-  const report = JSON.parse(fs.readFileSync(path.join(root, 'test-results/test-registration.json'), 'utf8'));
+  const report = JSON.parse(child.stdout.trim().split('\n').at(-1));
   return { child, report };
 }
 

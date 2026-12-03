@@ -134,7 +134,7 @@ jobs:
         run: npm run features:sqlite
 
       - name: Verify test runner ownership
-        run: npm run lint:test-registration
+        run: npm run lint:test-registration -- --report test-results/test-registration.json
 
       - name: Verify test child-process timeouts
         run: npm run lint:test-process-timeouts
