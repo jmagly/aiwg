@@ -272,6 +272,9 @@ describe('controlled preview tampering and unsupported execution', () => {
 
   it('checks legacy capability controls and explicit false without ordered steps', () => {
     const data = fixture(); const job = jobs(data).at(-1); const output = data.workflow.jobs.build;
+    // Exercise the legacy unversioned preview contract, which permits unrelated
+    // inert helpers and partial capability plans. Direct lowering requires a full plan.
+    delete data.bindings.apiVersion; delete data.bindings.kind; delete data.bindings.render_contract;
     delete data.bindings.gates;
     Object.assign(job, { capability: job.steps[2].capability, inputs: job.steps[2].inputs });
     delete job.steps; output.steps = [output.steps[2]];
@@ -282,6 +285,9 @@ describe('controlled preview tampering and unsupported execution', () => {
 
   it('checks an opted-in execution policy and workflow controls on a sole legacy capability', () => {
     const data = fixture(); const job = jobs(data)[0]; const output = data.workflow.jobs.test;
+    // Exercise the legacy unversioned preview contract, which permits unrelated
+    // inert helpers and partial capability plans. Direct lowering requires a full plan.
+    delete data.bindings.apiVersion; delete data.bindings.kind; delete data.bindings.render_contract;
     delete data.bindings.gates;
     Object.assign(job, { capability: job.steps[3].capability, inputs: job.steps[3].inputs });
     delete job.steps; delete job.environment; data.pipeline.spec.environments = ['aiwg-ci'];

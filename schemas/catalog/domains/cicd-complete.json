@@ -200,6 +200,52 @@
       "publication": {
         "public": true
       }
+    },
+    {
+      "logicalName": "cicd-complete.ci-runtime-bindings",
+      "id": "https://aiwg.io/schemas/cicd/v1/ci-runtime-bindings.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "http://json-schema.org/draft-07/schema#",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "cicd-complete"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "agentic/code/frameworks/cicd-complete/schemas/ci-runtime-bindings.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "cicd-render-preflight",
+          "boundary": "Versioned provider execution bindings and reviewed adapter verification"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/cicd/runtime-adapters/bindings.json",
+          "test/fixtures/cicd/governed-controls/gitea-actions-bindings.json",
+          "test/fixtures/cicd/governed-controls/github-actions-bindings.json"
+        ],
+        "invalid": [
+          "test/fixtures/cicd/runtime-adapters/invalid-version.json"
+        ]
+      },
+      "projections": [
+        {
+          "kind": "mirror",
+          "path": "agentic/code/plugins/cicd-complete/schemas/ci-runtime-bindings.schema.json",
+          "digest": "sha256:26d15d988c6299a8d1bf8b7c10364118338ee223a6a68ace1a2c36b510395644",
+          "generated": true
+        }
+      ],
+      "publication": {
+        "public": true
+      }
     }
   ]
 }

@@ -1,0 +1,59 @@
+{
+  "apiVersion": "cicd.aiwg.io/v2",
+  "kind": "CIRuntimeBindings",
+  "render_contract": "ordered-actions/v1",
+  "provider": "gitea-actions",
+  "capability_command": "node capability.mjs",
+  "registrations": [
+    {
+      "environment": "aiwg-ci",
+      "labels": [
+        "aiwg-ci"
+      ],
+      "trust": "trusted",
+      "evidence": "fixture:reviewed-act-runner-inventory",
+      "execution": {
+        "mode": "container",
+        "runtime": "node 24.15.0 / npm 11.12.1",
+        "image": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb"
+      }
+    },
+    {
+      "environment": "ubuntu-latest",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "trust": "trusted",
+      "evidence": "fixture:reviewed-act-runner-inventory",
+      "execution": {
+        "mode": "container",
+        "runtime": "node 24.15.0 / npm 11.12.1",
+        "image": "node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb"
+      }
+    }
+  ],
+  "capabilities": {
+    "lint/check": {
+      "capability": "ci-lint",
+      "version": "1.0.0",
+      "inputs": {
+        "workspace": ".",
+        "command": "node --check sample.mjs",
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "evidence_path": "ci-evidence/lint.json",
+      "implementation": {
+        "path": "lint.mjs",
+        "digest": "sha256:b3372ee0816e845d7041d5220760b62e78ee9d606ccb4deaf97c761c03ac40ca",
+        "definition_digest": "sha256:746354ab31756810e9662136b27ca7afbaabc217f7c38581a97d14ed226622ed",
+        "review_ref": "source-reviewed:offline-node-syntax-lint-v1"
+      }
+    }
+  },
+  "bindings_path": "bindings.json",
+  "adapter": {
+    "path": "capability.mjs",
+    "digest": "sha256:3a33cfea88519d30043384718c8f633d80ea7955485dc273ef2996203f3e50ee",
+    "review_ref": "source-reviewed:ci-env-driver-v1"
+  }
+}

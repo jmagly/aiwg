@@ -132,8 +132,9 @@ for how agents propose, review and adopt a constraint.
 ## What completion means
 
 The framework supplies assistant instructions and contracts. Rendering is
-agent-interpreted, with repeat-render consistency to verify; there is no
-standalone CI render engine or pipeline executor here. Nothing in installation,
+supported by the bounded ordered-actions/v1 direct lowering contract and inert
+agent recipes. The existing preflight checks independent process renders against
+source semantics and byte equality; it is not a pipeline executor. Nothing in installation,
 schema validation or rendering executes a pipeline. Execution belongs to your
 provider and reviewed project implementations under explicit authorization.
 

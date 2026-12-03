@@ -145,7 +145,7 @@ describe('CI/CD package registration and projections', () => {
     expect(skill).toMatch(/^kernel: true$/m);
   });
 
-  it.each(['ci-pipeline', 'ci-environment'])('ships an exact %s schema projection in the plugin', name => {
+  it.each(['ci-pipeline', 'ci-environment', 'ci-runtime-bindings'])('ships an exact %s schema projection in the plugin', name => {
     const source = fs.readFileSync(path.join(ROOT, FRAMEWORK, `schemas/${name}.schema.json`));
     const projection = fs.readFileSync(path.join(ROOT, 'agentic/code/plugins/cicd-complete', `schemas/${name}.schema.json`));
     expect(projection.equals(source)).toBe(true);

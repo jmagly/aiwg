@@ -10,7 +10,7 @@ aliases:
 
 # Gitea Actions rendering recipe
 
-Read [the binding and adapter contract](../README.md) first. Recipe revision: 1.2.0 (additive CIPipeline v1).
+Read [the binding and adapter contract](../README.md) first. Recipe revision: 1.3.0 (additive CIPipeline v1).
 Apply `cicd-gitea-actions-safety` and the existing rules by name:
 `ci-action-pinning`, `dev-pipeline-safety`, `dev-secret-hygiene`,
 `dev-idempotent-builds`, `dev-ci-self-contained`.
@@ -216,3 +216,23 @@ ci-evidence-trace, ci-test 2.0.0 and ci-coverage 2.0.0. Preserve every CI_INPUTS
 field. Copy workflow/job concurrency, job/step predicates, timeouts and all env
 scopes; require matching CIEnvironment execution inventory. Unsupported controls
 block at their exact source location. Failure evidence uploads use always().
+
+## Direct lowering and runtime acceptance (#4479/#4482)
+
+Direct-lowered invocation env includes reserved `CI_BINDING: job-id/step-id` to
+select the exact reviewed implementation without guessing from capability name.
+For ordered job forms use `ordered-actions/v1` in CIRuntimeBindings, the existing
+`lowerJobExecution` via `renderWithConstraints`, and `renderRepeatably` as specified
+in [the versioned binding contract](../README.md#versioned-bindings-and-independent-repeatability-recipe-130).
+Review the binding schema and the paired ordered/controls goldens together.
+No workflow installation follows from a repeatability PASS. Retain the receipt's
+input/binding-plan/template/pin/output/semantic digests, source/step mapping,
+preflight diagnostics and runtime verification result. Mark provider acceptance
+unverified until the target validator has accepted these exact output bytes.
+
+Runtime is HOLD until every invocation has an installed version-matched capability,
+reviewed digest-pinned implementation and actual evidence satisfying its installed
+verification predicate. Always-run collection must propagate the first failure.
+The clean local lint fixture exercises this boundary without running a pipeline.
+Unsupported native controls and protected/rollout paths block direct lowering;
+retain the inert recipe for review rather than emitting installable loss.

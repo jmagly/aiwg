@@ -1,4 +1,5 @@
 {
+  "apiVersion":"cicd.aiwg.io/v1", "kind":"CIRuntimeBindings", "render_contract":"ordered-actions/v1",
   "provider":"gitea-actions",
   "capability_command":"node ci/capability.mjs",
   "registrations":[{"environment":"aiwg-ci","labels":["aiwg-ci"],"trust":"trusted","evidence":"fixture:reviewed-act-runner-inventory","execution":{"mode":"container","runtime":"node 24.15.0 / npm 11.12.1","image":"node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb"}},{"environment":"ubuntu-latest","labels":["ubuntu-latest"],"trust":"trusted","evidence":"fixture:reviewed-act-runner-inventory","execution":{"mode":"container","runtime":"node 24.15.0 / npm 11.12.1","image":"node:24@sha256:050bf2bbe33c1d6754e060bec89378a79ed831f04a7bb1a53fe45e997df7b3bb"}}],

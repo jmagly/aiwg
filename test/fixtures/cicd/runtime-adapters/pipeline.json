@@ -1,0 +1,43 @@
+{
+  "apiVersion": "cicd.aiwg.io/v1",
+  "kind": "CIPipeline",
+  "metadata": {
+    "name": "clean-bound-lint"
+  },
+  "spec": {
+    "triggers": [
+      {
+        "type": "manual"
+      }
+    ],
+    "environments": [
+      "aiwg-ci"
+    ],
+    "stages": [
+      {
+        "id": "validate",
+        "jobs": [
+          {
+            "id": "lint",
+            "steps": [
+              {
+                "id": "check",
+                "capability": "ci-lint",
+                "inputs": {
+                  "workspace": ".",
+                  "command": "node --check sample.mjs",
+                  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "render": {
+      "targets": [
+        "gitea-actions"
+      ]
+    }
+  }
+}

@@ -1,0 +1,224 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://aiwg.io/schemas/cicd/v1/ci-runtime-bindings.schema.json",
+  "title": "CIRuntimeBindings",
+  "description": "Versioned, additive v1 binding envelope. Existing unversioned plans remain preview-only; runtime requires concrete reviewed implementations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "provider",
+    "capability_command",
+    "registrations",
+    "render_contract"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "cicd.aiwg.io/v1"
+    },
+    "kind": {
+      "const": "CIRuntimeBindings"
+    },
+    "render_contract": {
+      "const": "ordered-actions/v1"
+    },
+    "provider": {
+      "enum": [
+        "gitea-actions",
+        "github-actions"
+      ]
+    },
+    "capability_command": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bindings_path": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\x00\\r\\n]+$"
+    },
+    "fixture_only": {
+      "type": "boolean"
+    },
+    "capabilities": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/definitions/capability"
+      }
+    },
+    "registrations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "environment",
+          "labels",
+          "trust",
+          "evidence",
+          "execution"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "environment": {
+            "type": "string",
+            "minLength": 1
+          },
+          "labels": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "trust": {
+            "enum": [
+              "trusted",
+              "untrusted"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          },
+          "execution": {
+            "type": "object",
+            "required": [
+              "mode",
+              "runtime"
+            ],
+            "properties": {
+              "mode": {
+                "enum": [
+                  "container",
+                  "host",
+                  "hosted"
+                ]
+              },
+              "runtime": {
+                "type": "string",
+                "minLength": 1
+              },
+              "image": {
+                "type": "string",
+                "minLength": 1
+              },
+              "attestation_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "attestation_digest": {
+                "type": "string",
+                "pattern": "^sha256:[a-f0-9]{64}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "gate_command": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gates": {
+      "type": "object"
+    },
+    "gate_observations": {
+      "type": "object"
+    },
+    "contracts": {
+      "type": "object"
+    },
+    "coverage_roles": {
+      "type": "array"
+    },
+    "adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "digest",
+        "review_ref"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "allOf": [
+            {
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9_./-]+\\.mjs$"
+            }
+          ]
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "review_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "definitions": {
+    "capability": {
+      "type": "object",
+      "required": [
+        "capability",
+        "version",
+        "inputs",
+        "evidence_path"
+      ],
+      "properties": {
+        "capability": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "inputs": {
+          "type": "object"
+        },
+        "evidence_path": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\x00\\r\\n]+$"
+        },
+        "implementation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "digest",
+            "definition_digest",
+            "review_ref"
+          ],
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\x00\\r\\n]+$"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "definition_digest": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "review_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

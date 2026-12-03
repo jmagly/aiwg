@@ -13,8 +13,7 @@ and `schemas/ci-environment.schema.json`, with unique identities under
 Consumers are the cicd-complete agents and skills (`ci-architect`,
 `ci-renderer`, `ci-pipeline-design`, `ci-render`, `ci-drift-check`), the
 capability library, and the provider extensions `cicd-gitea-actions` and
-`cicd-github-actions`. Rendering is agent-interpreted; no consumer executes
-pipelines. Generated plugin schema copies
+`cicd-github-actions`. Rendering supports the reviewed ordered-actions/v1 direct contract and inert agent recipes; no consumer executes pipelines. Generated plugin schema copies
 are projections, verified byte-for-byte by the fixture suite and plugin-copy lint.
 There is no independent TypeScript or provider-specific contract in this change.
 
@@ -194,3 +193,23 @@ files error, and a retained source_status_ref. Collection never replaces origina
 test/threshold/security status. See the paired provider controls goldens and
 binding examples at `$AIWG_ROOT/test/fixtures/cicd/governed-controls/` and the
 provider extension READMEs for the seven strengthened capability bindings.
+
+## Runtime bindings and repeatability (#4479/#4482)
+
+CIRuntimeBindings uses the additional draft-07 `ci-runtime-bindings.schema.json`
+authority under the same v1 namespace. This adds a versioned envelope to existing
+provider binding plans; CIPipeline and CIEnvironment schemas remain unchanged.
+Unversioned plans remain preview-compatible. Add `apiVersion: cicd.aiwg.io/v1`,
+`kind: CIRuntimeBindings` and `render_contract: ordered-actions/v1` to migrate.
+Runtime acceptance additionally requires reviewed digest-pinned implementations
+matching installed capability versions and definition digests, complete typed inputs
+and verified actual evidence; fixture-only plans remain HOLD.
+
+The existing constraint registry and `--execution-bindings` validate the envelope.
+The existing job-execution module owns direct lowering; `renderWithConstraints`
+checks its projection, and `renderRepeatably` audits two isolated renders against
+source controls plus byte/semantic equality. No parallel provider schema or validator
+is introduced. See the paired provider README runtime/repeatability contracts for
+API arguments, unsupported controls and installation prerequisites. Receipts include
+input, binding-plan, template, pin, output and semantic SHA-256 digests. Fresh-process
+repeatability does not prove independent interpretation or provider acceptance.
