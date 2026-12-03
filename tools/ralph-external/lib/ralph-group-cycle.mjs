@@ -1,4 +1,5 @@
 // Run optional Ralph group cycles through the existing resolver and admission owner.
+import { beginRalphTelemetry } from './ralph-delegation.mjs';
 import { constants } from 'node:fs';
 import { open, writeFile, copyFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -86,7 +87,7 @@ export async function prepareGroupCycle(owner, state, options) {
   await writeFile(request.brief, JSON.stringify(brief), { mode: 0o600, flag: 'wx' });
   const plan = await resolveWorkerInvocation(inputs.snapshot, request, inputs.drivers);
   const { workerRoutingRecord } = await importImpl(import.meta.url, 'models/worker-routing-record.js');
-  if (plan.selected) await writeFile(join(options.outputDir, 'routing.json'), JSON.stringify(workerRoutingRecord('ralph', intent.taskId, plan, inputs.snapshot, state.config.workerTier, request.authority)) + '\n');
+  const routing = plan.selected ? workerRoutingRecord('ralph', intent.taskId, plan, inputs.snapshot, state.config.workerTier, request.authority) : undefined;
   const bindings = managedAttemptBindings(plan);
   const original = previous?.originalBindings ?? bindings;
   const attempt = { attemptId, previousAttemptId: previous?.attemptId ?? null, requestId,
@@ -142,8 +143,10 @@ export async function prepareGroupCycle(owner, state, options) {
   if (!identity?.bootId || !identity.startTicks) throw new Error('Ralph group supervisor birth identity unavailable');
   const execution = { pid: process.pid, startedAt: `${identity.bootId}:${identity.startTicks}:${identity.uid}` };
   scheduler.bindExecution(requestId, admission.leaseGeneration, execution);
+  await beginRalphTelemetry(owner, state, routing);
+  await writeFile(join(options.outputDir, 'routing.json'), JSON.stringify(routing) + '\n');
   return { ...options, projectRoot: owner.projectRoot, invocationPath, runDir, managedAdmission: attempt.admission, loopId, attempt,
-    inputs, loadInputs, scheduler, execution, invocation: plan.invocation };
+    inputs, loadInputs, scheduler, execution, invocation: plan.invocation, routing };
 }
 
 export async function launchGroupCycle(owner, state, options) {
@@ -165,6 +168,14 @@ export async function launchGroupCycle(owner, state, options) {
     persistCycleAttempt(owner, state, options.outputDir, options.attempt);
     await copyFile(options.invocation.stdoutPath, options.stdoutPath);
     await copyFile(options.invocation.stderrPath, options.stderrPath);
-    return { ...result, attempt: options.attempt, stdoutPath: options.stdoutPath, stderrPath: options.stderrPath };
+    let returnedSummaryBytes = null;
+    try {
+      const { readWorkerJson } = await importImpl(import.meta.url, 'cli/handlers/mc-worker.js');
+      const { assertValidWorkerPayload } = await importImpl(import.meta.url, 'mission-protocol/codecs.js');
+      const claims = await readWorkerJson(options.invocation.finalPath);
+      assertValidWorkerPayload('workerClaims', claims);
+      returnedSummaryBytes = Buffer.byteLength(claims.summary, 'utf8');
+    } catch { /* Missing or invalid summaries remain unknown. */ }
+    return { ...result, returnedSummaryBytes, attempt: options.attempt, stdoutPath: options.stdoutPath, stderrPath: options.stderrPath };
   } finally { clearInterval(timer); clearTimeout(deadlineTimer); }
 }

@@ -130,6 +130,8 @@ function displayHelp(): void {
   ]);
 
   helpGroup('METRICS', [
+    ['cost-report --by-tier', 'Report local routing tokens, summaries, use and measured spend by tier'],
+    ['metrics-tokens --orchestrator-context', 'Report observed orchestrator peak context per session'],
     ['cost-report --fleet', 'Observe OpenRouter per-bot MTD spend and correlate local activity'],
   ]);
 

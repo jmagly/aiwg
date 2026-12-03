@@ -1,3 +1,4 @@
+import { startWorkerTelemetry, finishWorkerTelemetry, latestWorkerTelemetry, recordOrchestratorContext } from '../../activity-log/routing-telemetry.js';
 // Mission Control worker operations, extracted from the shared handler.
 import type { HandlerContext } from './types.js';
 
@@ -112,7 +113,14 @@ export async function createMcFlowAdapter(ctx: HandlerContext, bindings: {
   const { managedAllowanceFromOwner } = await import('../../serve/shared-host-scheduler.js');
   const { createManagedCompositionAdapter } = await import(join(ctx.frameworkRoot, 'agentic/code/addons/composition-engine/lib/runtime.mjs'));
   return createManagedCompositionAdapter({ scheduler, allowanceFromOwner: managedAllowanceFromOwner,
-    invokeNode: bindings.invokeNode,
+    invokeNode: async (request: { runId: string }, context: { prepared: { routing: import('../../models/delegation.js').DelegationRecord } }) => {
+      const telemetry = await startWorkerTelemetry(context.prepared.routing, request.runId, ctx.cwd);
+      try {
+        const raw = await bindings.invokeNode(request, context) as { managedEvidence?: { usage?: import('../../mission-protocol/types.js').WorkerUsage }; summary?: string; resultUsed?: boolean | null };
+        await finishWorkerTelemetry(telemetry, { usage: raw?.managedEvidence?.usage, summary: raw?.summary, resultUsed: raw?.resultUsed }, ctx.cwd);
+        return raw;
+      } finally { await recordOrchestratorContext(request.runId, [], ctx.cwd); }
+    },
     prepareNode: async (request: { runId: string; node: { id: string } }) => {
       const binding = await bindings.prepareNode(request);
       const worker = await resolveMcWorker(ctx, { id: request.runId }, {
@@ -138,7 +146,7 @@ export async function createMcFlowAdapter(ctx: HandlerContext, bindings: {
 }
 
 /** Capture completion is evidence for the parent, never an independent gate. */
-export async function readManagedWorkerState(mission: Mission, scheduler: Awaited<ReturnType<typeof createMcAdmissionScheduler>>) {
+export async function readManagedWorkerState(mission: Mission, scheduler: Awaited<ReturnType<typeof createMcAdmissionScheduler>>, cwd?: string, sessionId?: string) {
   const binding = mission.managedWorker!;
   const observation = await readWorkerJson(join(binding.runDir, 'health.json'));
   assertValidWorkerPayload('workerHealthSummary', observation.health);
@@ -170,6 +178,7 @@ export async function readManagedWorkerState(mission: Mission, scheduler: Awaite
     assertValidWorkerPayload('workerClaims', claims);
     result.worker = claims;
   } catch { /* Invalid or absent claims remain separate from execution evidence. */ }
+  if (sessionId) await finishWorkerTelemetry(await latestWorkerTelemetry(sessionId, cwd, mission.id), { usage, summary: result.worker?.summary }, cwd);
   assertValidWorkerPayload('workerResult', result);
   // Use the checkpoint's own directory; request IDs need not contain a session ID.
   const destination = `${binding.invocationPath}.result.json`;

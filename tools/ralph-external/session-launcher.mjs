@@ -4314,6 +4314,10 @@ export class SessionLauncher extends EventEmitter {
         result.toolCallCount = stats.toolCallCount;
         result.errorCount = stats.errorCount;
         result.inputTokens = stats.inputTokens;
+        result.reportedUsage = stats.reportedUsage;
+        result.returnedSummaryBytes = stats.returnedSummaryBytes;
+        result.inputTokensObserved = stats.inputFieldSeen;
+        result.outputTokensObserved = stats.outputFieldSeen;
         result.outputTokens = stats.outputTokens;
         result.totalTokens = stats.totalTokens;
         result.costUsd = stats.costUsd;
@@ -4408,6 +4412,10 @@ export class SessionLauncher extends EventEmitter {
       costUsd: 0,
       usageEvents: 0,
       tokenFieldSeen: false,
+      reportedUsage: { quality: 'reported', inputTokens: null, outputTokens: null, costUsd: null },
+      returnedSummaryBytes: null,
+      inputFieldSeen: false,
+      outputFieldSeen: false,
       costFieldSeen: false,
     };
 
@@ -4444,7 +4452,17 @@ export class SessionLauncher extends EventEmitter {
             stats.completionCount++;
           }
 
+          if (event.type === 'result' && typeof event.result === 'string') stats.returnedSummaryBytes = Buffer.byteLength(event.result, 'utf8');
           const usage = this._extractUsageStats(event);
+          // Attempt totals supersede per-message usage; adding both would
+          // double-count. A single turn cannot establish whole-attempt totals.
+          if (event.type === 'result') stats.reportedUsage = {
+            quality: 'reported', inputTokens: usage.hasInputField ? usage.inputTokens : null,
+            outputTokens: usage.hasOutputField ? usage.outputTokens : null,
+            costUsd: usage.hasCostField ? usage.costUsd : null,
+          };
+          stats.inputFieldSeen ||= usage.hasInputField;
+          stats.outputFieldSeen ||= usage.hasOutputField;
           if (usage.hasTokenField) {
             stats.tokenFieldSeen = true;
           }
@@ -4657,6 +4675,8 @@ export class SessionLauncher extends EventEmitter {
       totalTokens,
       costUsd,
       hasCostField,
+      hasInputField: numberFrom(usage.input_tokens, usage.inputTokens, event.input_tokens, event.inputTokens) !== undefined,
+      hasOutputField: numberFrom(usage.output_tokens, usage.outputTokens, event.output_tokens, event.outputTokens) !== undefined,
       hasTokenField,
       hasUsage: hasTokenField || hasCostField,
     };

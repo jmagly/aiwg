@@ -70,6 +70,8 @@ export async function runOmpTeam({ tasks, cwd = process.cwd(), outputDir = join(
   for (const task of tasks) if (task.parentId && !ids.has(task.parentId)) throw new Error('Unknown OMP parent task');
   // Detect cycles while flattening parent ownership, with no held parent slots.
   for (const task of tasks) { const ancestors = new Set([task.id]); let p = task.parentId; while (p) { if (ancestors.has(p)) throw new Error('Cyclic OMP task graph'); ancestors.add(p); p = tasks.find(t => t.id === p)?.parentId; } }
+  const { startWorkerTelemetry, finishWorkerTelemetry, recordOrchestratorContext } = await importImpl(import.meta.url, 'activity-log/routing-telemetry.js');
+  const sessionId = `team:${randomUUID()}`;
   const { resolveDelegation } = await importImpl(import.meta.url, 'models/delegation.js');
   const routes = new Map();
   for (const task of tasks) {
@@ -92,7 +94,7 @@ export async function runOmpTeam({ tasks, cwd = process.cwd(), outputDir = join(
     let ancestor = task.parentId;
     while (ancestor) { const parent = tasks.find(t => t.id === ancestor); inheritedSignals.push(parent.signal); ancestor = parent.parentId; }
     const taskSignal = AbortSignal.any(inheritedSignals.filter(Boolean));
-    let release, releaseWorkspace, client, agentFile;
+    let release, releaseWorkspace, client, agentFile, telemetry;
     try {
       release = await gate.acquire(taskSignal); releaseWorkspace = await acquireOmpWorkspaceSlot(cwd, gate.limit, taskSignal); record.status = 'running';
       // A dedicated task semaphore of one plus depth=1 makes each admission
@@ -125,6 +127,7 @@ export async function runOmpTeam({ tasks, cwd = process.cwd(), outputDir = join(
       if (profile) args.push('--profile', profile);
       args.push('--model', roleModel);
       client = clientFactory({ cwd, args }); await client.connect();
+      telemetry = await startWorkerTelemetry(routing, sessionId, cwd);
       const prompt = `Execute exactly one native task tool call using agent ${JSON.stringify(nativeAgent)} and name ${JSON.stringify(task.id)}. Do not execute the work yourself. Await its completion and report its output. Worker instruction: ${JSON.stringify({ taskId: task.id, parentId: task.parentId ?? null, ownership: task.ownership, tools: task.tools, readOnly: Boolean(task.readOnly), resultReference: record.output, instruction: task.prompt, constraints: 'Do not spawn descendants. Ownership and read-only are instructions, not a filesystem sandbox.' })}`;
       const result = await client.prompt(prompt, { signal: taskSignal });
       const starts = result.events.filter(e => e.type === 'tool_execution_start' && e.toolName === 'task');
@@ -138,8 +141,10 @@ export async function runOmpTeam({ tasks, cwd = process.cwd(), outputDir = join(
         try { await cleanup(); } catch (error) { record.status = taskSignal.aborted ? 'cancelled' : 'failed'; record.error = record.error ?? `OMP cleanup failed: ${error.message}`; }
       }
     }
+    if (telemetry) await finishWorkerTelemetry(telemetry, { summary: record.summary }, cwd);
     await writeFile(record.output, JSON.stringify(record, null, 2) + '\n'); return record;
   }));
+  await recordOrchestratorContext(sessionId, [], cwd);
   const manifest = { provider: 'omp', nativeTasks: true, maxParallel: gate.limit, recursion: 'flattened AIWG graph; native recursion disabled', filesystemSandbox: false, results };
   await writeFile(join(outputDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   return manifest;

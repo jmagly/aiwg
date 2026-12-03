@@ -1,3 +1,4 @@
+import { startWorkerTelemetry, recordOrchestratorContext } from '../../activity-log/routing-telemetry.js';
 // Mission Control run operations, extracted from the shared handler.
 import type { HandlerContext, HandlerResult } from './types.js';
 import * as ui from '../ui.js';
@@ -312,6 +313,8 @@ export async function mcRun(ctx: HandlerContext): Promise<HandlerResult> {
         mission.admissionLaunchClaimed = true;
         await writeSession(session);
       }
+      if (mission.workerRouting) await startWorkerTelemetry(mission.workerRouting, session.id, projectRoot);
+      await recordOrchestratorContext(session.id, [], projectRoot);
       const result = await launchExternalRalph(frameworkRoot, projectRoot, {
         provider: cfg?.providers[0], workerTier: mission.workerTier ?? mission.workerRouting?.resolved_tier,
         objective: mission.objective,

@@ -194,6 +194,34 @@ describe('SessionLauncher', () => {
   });
 
   describe('parseStreamEvents', () => {
+    it('tracks individual usage-field presence and terminal summary bytes without guessing missing counters', async () => {
+      const stdoutPath = join(testDir, 'partial-usage.log');
+      writeFileSync(stdoutPath, JSON.stringify({ type: 'result', result: 'é🙂', usage: { input_tokens: 0 } }));
+      const { stats } = await launcher.parseStreamEvents(stdoutPath, testDir);
+      expect(stats.inputFieldSeen).toBe(true);
+      expect(stats.outputFieldSeen).toBe(false);
+      expect(stats.returnedSummaryBytes).toBe(6);
+      writeFileSync(stdoutPath, JSON.stringify({ type: 'result', usage: { output_tokens: 2 } }));
+      const other = await launcher.parseStreamEvents(stdoutPath, testDir);
+      expect(other.stats.inputFieldSeen).toBe(false);
+      expect(other.stats.outputFieldSeen).toBe(true);
+      expect(other.stats.returnedSummaryBytes).toBeNull();
+      writeFileSync(stdoutPath, [
+        { type: 'assistant', message: { usage: { input_tokens: 7, output_tokens: 3 } } },
+        { type: 'result', usage: { input_tokens: 7, output_tokens: 3 }, total_cost_usd: 0.02 },
+      ].map(e => JSON.stringify(e)).join('\n'));
+      const total = await launcher.parseStreamEvents(stdoutPath, testDir);
+      expect(total.stats.reportedUsage).toEqual({ quality: 'reported', inputTokens: 7, outputTokens: 3, costUsd: 0.02 });
+      writeFileSync(stdoutPath, JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 7 } } }));
+      const partial = await launcher.parseStreamEvents(stdoutPath, testDir);
+      expect(partial.stats.reportedUsage.inputTokens).toBeNull();
+      writeFileSync(stdoutPath, [
+        { type: 'turn.completed', usage: { input_tokens: 7, output_tokens: 3 } },
+        { type: 'turn.completed', usage: { input_tokens: 9, output_tokens: 4 } },
+      ].map(e => JSON.stringify(e)).join('\n'));
+      expect((await launcher.parseStreamEvents(stdoutPath, testDir)).stats.reportedUsage)
+        .toEqual({ quality: 'reported', inputTokens: null, outputTokens: null, costUsd: null });
+    });
     it('should parse valid stream-json events', async () => {
       const stdoutPath = join(testDir, 'stdout.log');
 

@@ -2,7 +2,7 @@
 import { CheckpointManager } from '../checkpoint-manager.mjs';
 import { prepareNativeAttempt, finishNativeAttempt, persistCycleAttempt } from './session-attempt.mjs';
 import { prepareGroupCycle, launchGroupCycle } from './ralph-group-cycle.mjs';
-import { routeRalphWorker } from './ralph-delegation.mjs';
+import { routeRalphWorker, finishRalphTelemetry } from './ralph-delegation.mjs';
 
 export async function launchRalphCycle(owner, state, { prompt, systemPrompt, outputPaths, iterationDir, timeoutMs }) {
   const routing = state.config.groupWorker ? undefined : await routeRalphWorker(owner, state, iterationDir, state.objective ?? prompt);
@@ -23,8 +23,10 @@ export async function launchRalphCycle(owner, state, { prompt, systemPrompt, out
     const result = state.config.groupWorker ? await launchGroupCycle(owner, state, prepared)
       : await owner.sessionLauncher.launch(prepared);
     if (!state.config.groupWorker) finishNativeAttempt(owner, state, prepared, result);
+    await finishRalphTelemetry(owner, state, iterationDir, routing ?? prepared?.routing, result);
     return result;
   } catch (error) {
+    await finishRalphTelemetry(owner, state, iterationDir, routing ?? prepared?.routing);
     if (!state.config.groupWorker && state.sessionBinding) state.sessionBinding.valid = false;
     const attempt = prepared?.attempt ?? state.currentAttempt;
     if (attempt) {

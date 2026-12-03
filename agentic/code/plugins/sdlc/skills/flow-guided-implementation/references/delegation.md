@@ -21,3 +21,16 @@ routing record: `version`, `orchestrator`, `workerId`, `role`, `requested_tier`,
 `election`, `warnings`. Provider enforcement warnings are retained. Returns are
 condensed (about 2k tokens) with artifact pointers; the parent runs trusted gate
 checks and reconciles claims.
+
+## Routing observations
+
+AIWG conductors record routing telemetry automatically. Native host launches
+follow `$AIWG_ROOT/docs/models/orchestration-worker-selection.md`: after each
+actual launch, run `aiwg activity-log telemetry --start --session <id>
+--worker-id <id> --orchestrator flow --requested-tier <tier|unknown>
+--resolved-tier <tier|unknown> --resolved-model <model|unknown>`. Retain its ID.
+Update with `--routing-id <id> --input-tokens <count|unknown>
+--output-tokens <count|unknown> --summary-bytes <utf8-bytes|unknown>
+--result-used true|false|unknown` when the parent uses or discards the result.
+Record `--session <id> --orchestrator-context-tokens <count|unknown>` at context
+high-water marks. Never log prompts, outputs, secrets or estimates.

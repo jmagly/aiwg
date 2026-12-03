@@ -28,3 +28,17 @@ The exported `summarizeEvaluationRuns()` primitive is also the shared metric
 surface for the composition-engine benchmark. This keeps sample count, success,
 failure, quality, latency, cost, and success-conditioned aggregation consistent
 across topology and composition-policy comparisons.
+
+## Delegation promotion gate (offline definition)
+
+```bash
+aiwg topology-lab run --gate-plan "$AIWG_ROOT/agentic/code/addons/orchestration-topology-lab/fixtures/delegation-gate.json" --dry-run --format markdown
+```
+
+This preregisters #2651's two task families, advisory flagship/premium controls,
+cost-effective/balanced experimental arms, repeat/seeding contract, proposed
+thresholds, and illustrative run/cost estimates. It makes zero model calls and
+emits NOT RUN for every threshold. Thresholds require issue confirmation and
+prompt/acceptance digests require freezing before any live study. No default is
+changed. See `$AIWG_ROOT/docs/models/orchestration-worker-selection.md` for the
+telemetry inventory, measurement definitions and promotion prerequisites.

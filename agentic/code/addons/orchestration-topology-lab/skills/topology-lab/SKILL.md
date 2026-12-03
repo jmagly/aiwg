@@ -22,3 +22,10 @@ The result is an experimental recommendation. Production routing remains out of
 scope until repeated trusted evaluations justify policy.
 
 @implements #2042
+
+For #2651, prepare the unconfirmed delegation gate offline with
+`aiwg topology-lab run --gate-plan "$AIWG_ROOT/agentic/code/addons/orchestration-topology-lab/fixtures/delegation-gate.json" --dry-run`.
+This validates the proposed metrics, task families and planning estimates only.
+Never treat NOT RUN as pass, confirm thresholds from the dry run, make model
+calls, or change delegation defaults. Freeze prompts, acceptance contracts,
+prices and supported seeds and confirm thresholds on the issue before a study.

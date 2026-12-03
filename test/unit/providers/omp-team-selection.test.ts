@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { routingReport } from '../../../src/cost/routing-report.js';
 import * as selection from '../../../src/models/delegation.js';
 import { runOmpTeam } from '../../../tools/providers/omp-teams.mjs';
 
@@ -24,6 +25,7 @@ describe('T-OG-08 OMP worker tier selection', () => {
     const result = await runOmpTeam({ cwd, tasks, model: 'fixture/economy', workerTier: 'economy', clientFactory: client });
     expect(resolve).toHaveBeenCalledWith(expect.objectContaining({ orchestrator: 'team', role: 'efficiency', requestedTier: 'economy' }));
     const worker = result.results[0];
+    expect(routingReport(await readFile(join(cwd, '.aiwg/activity.log'), 'utf8')).workers[0]).toMatchObject({ input_tokens: null, output_tokens: null, returned_summary_bytes: 9, result_used: null });
     expect(worker).toMatchObject({ status: 'completed', model: 'fixture/economy', routing: { resolved_tier: 'economy', election: null } });
     expect(client.mock.calls[0][0].args).toContain('fixture/economy');
     expect(JSON.parse(await readFile(worker.controlArtifacts.config, 'utf8')).task.agentModelOverrides[worker.nativeAgent]).toBe('fixture/economy');
