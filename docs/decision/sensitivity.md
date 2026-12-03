@@ -50,6 +50,15 @@ precision threshold probing, membership-style paths, prototype-mutating JSON
 Pointer segments, missing structural targets, expired authorization, and stale
 or excessive probe windows before inference.
 
+All projected input variants and alternate policy artifacts are schema-checked
+as a batch before any baseline or variant evaluator call. Nested action and
+label values must also belong to the declared authorization domains.
+Authorization expiry is checked again immediately before each new invocation;
+expiry during a run preserves completed rows in a partial, no-action report.
+Evaluator exception text and mismatched returned invocation values are omitted
+from routine failure diagnostics. Each new invocation's attempts count as new
+row spend even when their model and ordinal equal the source attempts.
+
 Only abstentions that acceptance produced are replayed. For primitive-policy
 targets this requires the result's `acceptance` evidence
 (`DecisionAcceptanceEvidence`). Confidence-threshold acceptance records no
@@ -117,6 +126,11 @@ The synthetic offline examples live in
 threshold replay, deterministic outcome/loss-matrix sensitivity, one-field
 input perturbation, and an unchanged no-change control. The unit suite runs
 those examples offline; it does not call Jev or any live provider.
+The `CFX-LOSS-01` regression additionally uses explicit two-by-two loss matrices:
+the caller computes each route's expected loss from stored probabilities and
+encodes it as `10000 - expectedLoss` in existing rule priorities. Changing the
+false-positive cost from 100 to 10000 changes the winning rule without inference.
+This is an authored finite example, not a general loss-matrix optimizer.
 
 ## Comparative policy replay
 
@@ -129,6 +143,27 @@ evidence, not pristine held-out or
 model-quality evidence.
 
 ## Pending live inputs
+
+The v1 contract still has implementation limits. Policy replay rows record a
+result digest but do not retain alternate policy artifacts or their separate
+pins. Reports retain result references and deltas rather than full original and
+variant distributions, served models and uncertainty provenance. Adding these
+fields changes diagnostic report digests and requires a separately versioned
+study; the existing frozen comparative replay evidence must stay unchanged.
+
+Input reevaluation currently trusts a host callback. It does not verify an
+atomic receipt from that callback, perform D10 state projection or call a D10
+authorization service. Checking plan expiry is not authorization revocation
+checking. The analyzer runs serially and checks estimated resource reservations
+before dispatch; it cannot interrupt an uncooperative callback or enforce its
+actual token/cost ceiling. Unchanged variants are always deduplicated, including
+when `retain-control` is requested. All comparisons use the source result even
+when `comparisonBaseline` requests `stability-control`.
+
+Retention fields are metadata, with no sensitivity report read/export/backup
+lifecycle enforcement. Value hashes are unsalted; restricted values and precise
+distribution distances need stronger protection against dictionary attacks and
+differencing. Keep production rollout disabled until these controls exist.
 
 Live Jev calls, representative held-out data, production probe/rate storage,
 human review staffing, durable deletion from all production backups, and any
