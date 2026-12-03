@@ -218,6 +218,17 @@ describe('#2936 startup measurement integration', () => {
 });
 
 describe('memory utility outcomes', () => {
+  it.each([false, true])('records rejection independently when retrieved is %s', async retrieved => {
+    const report = await auditMemory({ provider: 'claude' });
+    const target = report.items.find(item => item.sourcePath === 'WORKSPACE.md')!;
+    const cost = costMemory(report, { usage: {
+      [target.id]: { retrieved, used: false, rejected: true, evidence: 'operator rejected stale advice' },
+    } });
+    expect(cost.items.find(item => item.id === target.id)!.utility).toMatchObject({
+      retrieved, used: false, rejected: true, outcome: 'rejected', evidence: 'operator rejected stale advice',
+    });
+  });
+
   it('records retrieval, exposure, use and rejection independently with no new telemetry', async () => {
     const report = await auditMemory({ provider: 'claude' });
     const target = report.items.find(i => i.sourcePath === 'WORKSPACE.md')!;
