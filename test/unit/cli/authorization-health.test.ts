@@ -19,6 +19,7 @@ beforeEach(async () => {
 afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); await rm(dir, { recursive: true, force: true }); });
 const ledger = async () => openLedger(await effectSession(dir, 'custom'));
 it('counts active and expiring grants at the inclusive seven-day boundary, excluding expired/revoked/future grants', async () => {
+  expect(AUTHORIZATION_EXPIRING_SOON_MS).toBe(7 * 24 * 60 * 60 * 1000);
   const l = await ledger();
   for (const [id, expiry] of [['soon', now + AUTHORIZATION_EXPIRING_SOON_MS], ['later', now + AUTHORIZATION_EXPIRING_SOON_MS + 1], ['expired', now]]) {
     await recordAuthorizationGrant(l, { ...grantFixture(), grantId: String(id), expiresAt: new Date(Number(expiry)).toISOString() });

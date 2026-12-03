@@ -27,6 +27,7 @@ import {
 // is a script entry point (harder to unit test)
 import { mapModel as claudeMapModel, transformAgent as claudeTransformAgent, pinBareModelAlias } from '../../../tools/agents/providers/claude.mjs';
 import { mapModel as factoryMapModel } from '../../../tools/agents/providers/factory.mjs';
+import { deployModelOverrides } from './model-override-deployment.js';
 import { loadModelConfig } from '../../../tools/agents/providers/base.mjs';
 
 describe('Model Override - Claude Provider', () => {
@@ -215,43 +216,24 @@ describe('loadModelConfig', () => {
 });
 
 describe('Blanket --model flag behavior', () => {
-  // These test the expected behavior of the blanket flag
-  // The actual flag parsing is in deploy-agents.mjs main()
+  // Exercise argument parsing, option precedence and provider output together.
 
-  it('blanket should set all tiers when none individually specified', () => {
-    // Simulates: --model sonnet
-    const cfg = { model: 'sonnet', reasoningModel: null, codingModel: null, efficiencyModel: null };
-    if (cfg.model) {
-      if (!cfg.reasoningModel) cfg.reasoningModel = cfg.model;
-      if (!cfg.codingModel) cfg.codingModel = cfg.model;
-      if (!cfg.efficiencyModel) cfg.efficiencyModel = cfg.model;
-    }
+  it('blanket should set all tiers when none individually specified', async () => {
+    const cfg = deployModelOverrides(['--model', 'sonnet']);
     expect(cfg.reasoningModel).toBe('sonnet');
     expect(cfg.codingModel).toBe('sonnet');
     expect(cfg.efficiencyModel).toBe('sonnet');
   });
 
-  it('individual tier should override blanket', () => {
-    // Simulates: --model sonnet --reasoning opus
-    const cfg = { model: 'sonnet', reasoningModel: 'opus', codingModel: null, efficiencyModel: null };
-    if (cfg.model) {
-      if (!cfg.reasoningModel) cfg.reasoningModel = cfg.model;
-      if (!cfg.codingModel) cfg.codingModel = cfg.model;
-      if (!cfg.efficiencyModel) cfg.efficiencyModel = cfg.model;
-    }
+  it('individual tier should override blanket', async () => {
+    const cfg = deployModelOverrides(['--model', 'sonnet', '--reasoning-model', 'opus']);
     expect(cfg.reasoningModel).toBe('opus');
     expect(cfg.codingModel).toBe('sonnet');
     expect(cfg.efficiencyModel).toBe('sonnet');
   });
 
-  it('all individual tiers should override blanket', () => {
-    // Simulates: --model sonnet --reasoning opus --coding haiku --efficiency inherit
-    const cfg = { model: 'sonnet', reasoningModel: 'opus', codingModel: 'haiku', efficiencyModel: 'inherit' };
-    if (cfg.model) {
-      if (!cfg.reasoningModel) cfg.reasoningModel = cfg.model;
-      if (!cfg.codingModel) cfg.codingModel = cfg.model;
-      if (!cfg.efficiencyModel) cfg.efficiencyModel = cfg.model;
-    }
+  it('all individual tiers should override blanket', async () => {
+    const cfg = deployModelOverrides(['--model', 'sonnet', '--reasoning-model', 'opus', '--coding-model', 'haiku', '--efficiency-model', 'inherit']);
     expect(cfg.reasoningModel).toBe('opus');
     expect(cfg.codingModel).toBe('haiku');
     expect(cfg.efficiencyModel).toBe('inherit');

@@ -150,11 +150,17 @@ describe('unregisterHooks (#107 schema)', () => {
     await registerHooks(cwd, 'demo', {
       'on-stop': { file: 'stop.mjs', description: 'stop', hook_event: 'Stop' },
     });
+    await registerHooks(cwd, 'other', {
+      'on-start': { file: 'start.mjs', description: 'start', hook_event: 'SessionStart' },
+    });
     const removed = await unregisterHooks(cwd, 'demo');
     expect(removed).toBe(1);
     const settings = await readSettings();
     expect(Array.isArray(settings.hooks)).toBe(false);
     expect(settings.hooks?.Stop).toBeUndefined(); // event dropped when empty
+    expect(settings.hooks?.SessionStart?.[0].hooks).toEqual([
+      { type: 'command', command: 'aiwg other on-start' },
+    ]);
   });
 
   it('migrates legacy array shape during unregister', async () => {

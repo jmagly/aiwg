@@ -81,7 +81,7 @@ describe("credential stores", () => {
     const [, args, stdin] = run.mock.calls[0];
     expect(args.join(" ")).not.toContain(credentials.accessToken);
     expect(args.join(" ")).not.toContain(credentials.refreshToken);
-    expect(stdin).toContain(credentials.accessToken);
+    expect(stdin).toBe(JSON.stringify(credentials));
   });
 
   it("requires explicit opt-in and enforces a private regular file", async () => {

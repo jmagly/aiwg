@@ -32,10 +32,30 @@ describe('production graph backend resolution (#2188)', () => {
     expect(configuredGraphBackend(root, 'project')).toBe('graphology');
   });
 
-  it('opens SQLite at the deterministic persistent graph path and seeds compatibility JSON', async () => {
+  it('opens JSON and seeds compatibility edges without optional packages', async () => {
+    const root = await project({ graphBackend: 'json' });
+    const indexDir = getGraphIndexDir(root, 'project');
+    await mkdir(indexDir, { recursive: true });
+    await writeFile(join(indexDir, 'dependencies.json'), JSON.stringify({
+      A: { upstream: [], downstream: [{ path: 'B', type: 'depends-on' }] },
+      B: { upstream: [{ path: 'A', type: 'depends-on' }], downstream: [] },
+    }));
+    const active = await openGraphBackend(root, 'project');
+    try {
+      expect(active.type).toBe('json');
+      expect(active.persistentPath).toBeUndefined();
+      expect(active.backend.hasEdge('A', 'B')).toBe(true);
+      expect(active.backend.hasEdge('B', 'A')).toBe(false);
+      expect(active.backend.nodes()).toEqual(['A', 'B']);
+    } finally {
+      await closeGraphBackend(active);
+    }
+  });
+
+  it('opens SQLite at the deterministic persistent graph path and seeds compatibility JSON', async (context) => {
     let available = true;
     try { await import('better-sqlite3'); } catch { available = false; }
-    if (!available) return;
+    if (!available) context.skip('better-sqlite3 is not installed; SQLite persistence is unqualified');
     const root = await project({ graphBackend: 'sqlite' });
     const indexDir = getGraphIndexDir(root, 'project');
     await mkdir(indexDir, { recursive: true });

@@ -205,6 +205,8 @@ describe("AIWG Fortemi browser index export", () => {
 
   it("writes the export JSON for browser import without mutating the index", () => {
     const out = path.join(tmpDir, "exports", "aiwg-fortemi-index.json");
+    const indexFiles = ["metadata.json", "dependencies.json"].map(name => path.join(tmpDir, INDEX_DIR, name));
+    const before = indexFiles.map(file => fs.readFileSync(file));
     const exported = buildAiwgFortemiIndexExport(tmpDir, {
       generatedAt: "2026-01-05T00:00:00.000Z",
     });
@@ -214,9 +216,8 @@ describe("AIWG Fortemi browser index export", () => {
     const parsed = JSON.parse(fs.readFileSync(out, "utf-8"));
     expect(parsed.schema_version).toBe("aiwg.fortemi.index.export.v1");
     expect(parsed.items[0].id).toBe(exported.items[0].id);
-    expect(fs.existsSync(path.join(tmpDir, INDEX_DIR, "metadata.json"))).toBe(
-      true,
-    );
+    expect(fs.existsSync(path.join(tmpDir, INDEX_DIR, "metadata.json"))).toBe(true);
+    indexFiles.forEach((file, i) => expect(fs.readFileSync(file)).toEqual(before[i]));
   });
 
   it("preserves operational live-state provenance in v2 and drops it from v1 compatibility", async () => {

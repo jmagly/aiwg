@@ -282,6 +282,16 @@ describe('civic-action addon', () => {
     expect(evaluatePublication(selfReviewed).findings.map((item) => item.code)).toContain('HUMAN_PUBLICATION_APPROVAL_MISSING');
   });
 
+  it('blocks an otherwise approved publication when the reviewed artifact hash differs', () => {
+    const packet = json('examples/valid/publication-packet.json');
+    expect(evaluatePublication(packet).status).toBe('pass');
+    packet.human_review.artifact_hash = `sha256:${'8'.repeat(64)}`;
+
+    const result = evaluatePublication(packet);
+    expect(result.status).toBe('block');
+    expect(result.findings.map((item) => item.code)).toEqual(['HUMAN_PUBLICATION_APPROVAL_MISSING']);
+  });
+
   it('schema-locks consequential civic actions to review-only outputs', () => {
     const ajv = new Ajv({ allErrors: true, strict: false });
     addFormats(ajv);

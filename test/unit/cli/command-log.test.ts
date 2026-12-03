@@ -132,10 +132,14 @@ describe('command-log', () => {
     await writeAiwgConfig(projectDir, cfg);
 
     await append(projectDir);
+    const logPath = path.join(projectDir, '.aiwg', 'telemetry', 'cli-commands.jsonl');
+    const original = await readFile(logPath, 'utf8');
     await append(projectDir, { command: 'use' });
 
     const active = await readProjectEvents(projectDir);
     await expect(stat(path.join(projectDir, '.aiwg', 'telemetry', 'cli-commands.jsonl.1'))).resolves.toBeDefined();
     expect(active.at(-1)?.command).toBe('use');
+    expect(active).toHaveLength(1);
+    expect(await readFile(`${logPath}.1`, 'utf8')).toBe(original);
   });
 });

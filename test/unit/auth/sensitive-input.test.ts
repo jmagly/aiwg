@@ -53,7 +53,7 @@ describe('standard sensitive input', () => {
     expect(() => sensitiveInputOptions(['--token-env', '--other'], 'token')).toThrow('--token-env requires a value');
     await expect(resolveSensitiveInput({ env: 'bad=value' }, { isTTY: false })).rejects.toThrow('shell variable name');
     await expect(resolveSensitiveInput({ stdin: true }, { isTTY: false, readStdin: async () => 'fixture-one\nfixture-two' })).rejects.toThrow('one non-empty line');
-    await expect(resolveSensitiveInput({ store: 'entry' }, { isTTY: false, readStore: async () => { throw new Error('fixture-sensitive-value'); } })).rejects.toThrow('--value-store: native store entry could not be read.');
+    await expect(resolveSensitiveInput({ store: 'entry' }, { isTTY: false, readStore: async () => { throw new Error('fixture-sensitive-value'); } })).rejects.toEqual(new Error('--value-store: native store entry could not be read.'));
   });
 
   it('allows explicit multiline signing material but still rejects control characters and oversized input', async () => {

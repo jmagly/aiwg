@@ -36,6 +36,17 @@ describe('dataset conformance manifest', () => {
     expect(validateConformanceManifest(weakened).map(item => item.code)).toEqual(expect.arrayContaining(['CONFORMANCE_MOCK_ONLY_STABLE', 'CONFORMANCE_RESOURCE_ENVELOPE_MISSING']))
   })
 
+  it('hashes canonical bytes rather than merely returning a digest-shaped value', () => {
+    // Literal bytes are independent of the production canonicalizer and digest.
+    const bytes = '{"a":{"x":1,"y":2},"z":[3,2]}'
+    const expected = `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+    const value = { z: [3, 2], a: { y: 2, x: 1 } }
+    expect(conformanceDigest(value)).toBe(expected)
+    expect(conformanceDigest({ a: { x: 1, y: 2 }, z: [3, 2] })).toBe(expected)
+    expect(conformanceDigest({ ...value, z: [2, 3] })).not.toBe(expected)
+    expect(conformanceDigest({ ...value, a: { y: 2, x: 2 } })).not.toBe(expected)
+  })
+
   it('binds every committed golden source to the fixed corpus seed', async () => {
     const digestManifest = JSON.parse(await readFile('test/fixtures/dataset-intelligence/v1/digest-manifest.json', 'utf8')) as { corpusVersion: string; seed: string; files: Record<string, string> }
     const manifest = await load()

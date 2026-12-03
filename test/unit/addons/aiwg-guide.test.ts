@@ -50,6 +50,15 @@ describe('aiwg-guide skill (#616)', () => {
       expect(content).toMatch(/\*\*Extraction\*\*:/);
       expect(content).toMatch(/\*\*Action\*\*:/);
       expect(content).toMatch(/\*\*Response\*\*:/);
+      const examples = content.split(/(?=^### Example \d+:)/m)
+        .filter((section) => section.startsWith('### Example '));
+      expect(examples.length).toBeGreaterThanOrEqual(2);
+      for (const example of examples) {
+        for (const field of ['User', 'Extraction', 'Action', 'Response']) {
+          expect(example, `${example.split('\n')[0]} missing ${field}`)
+            .toContain(`**${field}**:`);
+        }
+      }
     });
 
     it('should use @$AIWG_ROOT/ reference convention', async () => {

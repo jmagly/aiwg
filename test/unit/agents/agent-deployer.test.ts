@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createSampleAgents } from './agent-deployer-fixtures.js';
 import { AgentDeployer } from '../../../src/agents/agent-deployer.ts';
 import type { DeploymentTarget, DeploymentOptions } from '../../../src/agents/types.ts';
 import * as fs from 'fs/promises';
@@ -24,10 +25,9 @@ describe('AgentDeployer', () => {
     deployer = new AgentDeployer();
 
     // Create temporary test directories
-    testDir = path.join(tmpdir(), `agent-deploy-test-${Date.now()}`);
+    testDir = await fs.mkdtemp(path.join(tmpdir(), 'agent-deploy-test-'));
     agentsSourceDir = path.join(testDir, 'source-agents');
 
-    await fs.mkdir(testDir, { recursive: true });
     await fs.mkdir(agentsSourceDir, { recursive: true });
 
     // Create sample agent files
@@ -40,63 +40,6 @@ describe('AgentDeployer', () => {
       await fs.rm(testDir, { recursive: true, force: true });
     }
   });
-
-  async function createSampleAgents(dir: string) {
-    const agents = [
-      {
-        name: 'writing-validator',
-        category: 'writing-quality',
-        content: `---
-name: writing-validator
-description: Validates writing quality against AI patterns and ensures authenticity
-category: writing-quality
-model: sonnet
-tools: Read, Write, Bash
-version: 1.0.0
----
-
-# Writing Validator
-
-You are a writing quality validator.`,
-      },
-      {
-        name: 'prompt-optimizer',
-        category: 'writing-quality',
-        content: `---
-name: prompt-optimizer
-description: Optimizes prompts for better AI output quality
-category: writing-quality
-model: opus
-tools: Read, Write
-version: 1.0.0
----
-
-# Prompt Optimizer
-
-You are a prompt optimization expert.`,
-      },
-      {
-        name: 'architecture-designer',
-        category: 'sdlc',
-        content: `---
-name: architecture-designer
-description: Designs scalable system architectures and makes technical decisions
-category: sdlc
-model: opus
-tools: Read, Write, Bash, Grep
-version: 1.0.0
----
-
-# Architecture Designer
-
-You design system architectures.`,
-      },
-    ];
-
-    for (const agent of agents) {
-      await fs.writeFile(path.join(dir, `${agent.name}.md`), agent.content, 'utf-8');
-    }
-  }
 
   describe('loadAgents', () => {
     it('should load agents from specified path', async () => {
@@ -120,6 +63,10 @@ You design system architectures.`,
 
       const agents = await deployer.loadAgents(agentsSourceDir);
 
+      expect(agents).toHaveLength(3);
+      expect(agents.map((agent) => agent.metadata.name).sort()).toEqual([
+        'architecture-designer', 'prompt-optimizer', 'writing-validator',
+      ]);
       expect(agents.some((a) => a.fileName === 'agent-template.md')).toBe(false);
       expect(agents.some((a) => a.fileName === 'README.md')).toBe(false);
     });
@@ -185,7 +132,6 @@ Content`,
       // Mock loadAgents to use our test agents
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       const result = await deployer.deploy(target);
 
       expect(result.deployedCount).toBeGreaterThan(0);
@@ -207,7 +153,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       const result = await deployer.deploy(target);
 
       expect(result.deployedCount).toBeGreaterThan(0);
@@ -238,7 +183,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       const result = await deployer.deploy(target, options);
 
       expect(result.deployedCount).toBe(2); // writing-validator, prompt-optimizer
@@ -259,7 +203,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       const result = await deployer.deploy(target, options);
 
       expect(result.deployedCount).toBe(1);
@@ -274,7 +217,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       // First deployment
       await deployer.deploy(target);
 
@@ -293,15 +235,22 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
+      const first = await deployer.deploy(target);
+      expect(first.deployed).toHaveLength(3);
+      const originalBytes = await Promise.all(first.deployed.map(async ({ targetPath }) => {
+        const content = await fs.readFile(targetPath, 'utf-8');
+        await fs.writeFile(targetPath, 'stale operator content', 'utf-8');
+        return { targetPath, content };
+      }));
 
-      // First deployment
-      await deployer.deploy(target);
-
-      // Second deployment with force
       const result = await deployer.deploy(target, { force: true });
 
       expect(result.deployedCount).toBeGreaterThan(0);
       expect(result.skippedCount).toBe(0);
+      expect(result.failedCount).toBe(0);
+      for (const { targetPath, content } of originalBytes) {
+        expect(await fs.readFile(targetPath, 'utf-8')).toBe(content);
+      }
     });
 
     it('should create backup when requested', async () => {
@@ -312,7 +261,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       // First deployment to create files
       await deployer.deploy(target);
 
@@ -331,7 +279,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       const result = await deployer.deploy(target, { dryRun: true });
 
       expect(result.deployedCount).toBeGreaterThan(0);
@@ -359,7 +306,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       const result = await deployer.deploy(target);
 
       expect(result.failedCount).toBeGreaterThan(0);
@@ -376,7 +322,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       await deployer.deploy(target);
 
       const agentsDir = path.join(projectDir, customPath);
@@ -391,7 +336,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       await deployer.deploy(target);
 
       const agentsDir = path.join(projectDir, '.devin/agents');
@@ -421,7 +365,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       const results = await deployer.deployBatch(targets);
 
       expect(results.size).toBe(2);
@@ -446,7 +389,6 @@ Content`,
 
       const originalLoad = deployer.loadAgents.bind(deployer);
       deployer.loadAgents = async () => originalLoad(agentsSourceDir);
-
       // Deploy agents
       await deployer.deploy(target);
 
@@ -491,6 +433,7 @@ Content`,
 
       const files = await fs.readdir(backupPath);
       expect(files).toContain('test.md');
+      expect(await fs.readFile(path.join(backupPath, 'test.md'), 'utf-8')).toBe('content');
     });
 
     it('should return empty string when no agents directory exists', async () => {
@@ -537,6 +480,7 @@ Content`,
       const files = await fs.readdir(agentsDir);
       expect(files).toContain('original.md');
       expect(files).not.toContain('modified.md');
+      expect(await fs.readFile(path.join(agentsDir, 'original.md'), 'utf-8')).toBe('original content');
     });
 
     it('should throw error when backup does not exist', async () => {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -62,13 +63,27 @@ describe("AuthClient", () => {
       callback.searchParams.set("state", authorize.searchParams.get("state")!);
       await fetch(callback);
     });
-    const fetcher = vi.fn(async () => json(token));
+    const fetcher = vi.fn<typeof fetch>(async () => json(token));
     await new AuthClient(config, store, fetcher, opener, () => new Date("2029-01-01T00:00:00Z")).loginBrowser();
     const authorize = new URL(authorizeUrl);
     const redirect = new URL(authorize.searchParams.get("redirect_uri")!);
     expect(redirect.hostname).toBe("127.0.0.1");
     expect(Number(redirect.port)).toBeGreaterThan(0);
     expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [url, request] = fetcher.mock.calls[0];
+    expect(url).toBe(`${config.baseUrl}/oauth/token`);
+    expect(request?.method).toBe('POST');
+    const exchange = new URLSearchParams(String(request?.body));
+    expect(exchange.get('grant_type')).toBe('authorization_code');
+    expect(exchange.get('code')).toBe('fixture-code');
+    expect(exchange.get('client_id')).toBe(config.clientId);
+    expect(exchange.get('redirect_uri')).toBe(redirect.toString());
+    const verifier = exchange.get('code_verifier');
+    expect(verifier).toMatch(/^[A-Za-z0-9_-]{64}$/);
+    expect(authorize.searchParams.get('code_challenge')).toBe(
+      createHash('sha256').update(verifier!).digest('base64url'),
+    );
     expect(store.value?.accessToken).toBe("aiwg_at_fixture_access");
   });
 
@@ -124,6 +139,8 @@ describe("AuthClient", () => {
       fetcher.mock.calls.filter(([seen]) => String(seen).endsWith("/v1/me")).length === 1 ? json({}, 401) : json({ sub: "acct_fixture", plan: "pro" }));
     const client = new AuthClient(config, store, fetcher, vi.fn(), () => new Date("2029-01-01T00:00:00Z"));
     expect((await client.status()).profile.plan).toBe("pro");
+    expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/oauth/token'))).toHaveLength(1);
+    expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/v1/me'))).toHaveLength(2);
     const headerDump = JSON.stringify(fetcher.mock.calls.map(([, init]) => init?.headers));
     expect(headerDump).not.toContain("aiwg_rt_");
   });

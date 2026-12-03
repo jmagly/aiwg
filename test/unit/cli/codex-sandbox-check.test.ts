@@ -38,7 +38,7 @@ describe('Codex model-free qualification sandbox check', () => {
     }) as any);
     await expect(checkCodexWorkerSandbox({ executable: '/fixture/codex', cwd: '/fixture/tree',
       environment: { PATH: '/usr/bin:/bin' } })).rejects.toThrow(
-      'Codex sandbox no-op check failed; verify PATH and host sandbox support before qualifying again');
+      /^Codex sandbox no-op check failed; verify PATH and host sandbox support before qualifying again$/);
   });
 });
 
