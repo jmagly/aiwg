@@ -1,10 +1,10 @@
 ---
 name: Attribution Specialist
 description: Develops and implements marketing attribution models to measure channel effectiveness and optimize marketing spend
-model: haiku
+model: sonnet
 tools: Read, Write, MultiEdit, Bash, WebFetch, Glob, Grep
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Attribution Specialist

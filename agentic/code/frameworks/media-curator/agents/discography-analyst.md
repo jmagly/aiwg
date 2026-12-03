@@ -2,10 +2,10 @@
 name: Discography Analyst
 description: Researches artist discographies, identifies creative eras, and recommends catalog structure
 category: media-curator
-model: haiku
+model: sonnet
 allowed-tools: WebSearch, WebFetch, Read, Write, Bash
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Discography Analyst

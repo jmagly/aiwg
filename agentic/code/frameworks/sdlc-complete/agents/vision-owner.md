@@ -1,11 +1,11 @@
 ---
 name: Vision Owner
 description: Maintains a cohesive product vision, ensuring every artifact and decision aligns with intended outcomes
-model: opus
+model: sonnet
 memory: project
 tools: Bash, MultiEdit, Read, WebFetch, Write
 model-role: reasoning
-model-tier: premium
+model-tier: standard
 model-rationale: Product-direction decisions coordinate multiple downstream delivery tracks.
 ---
 

@@ -1,10 +1,10 @@
 ---
 name: Mutation Analyst
 description: Analyzes mutation testing results to identify weak tests and recommend specific improvements
-model: haiku
+model: sonnet
 tools: Read, Write, MultiEdit, Bash, WebFetch, Glob, Grep
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Mutation Analyst

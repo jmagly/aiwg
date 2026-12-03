@@ -1,11 +1,11 @@
 ---
 name: Data Analyst
 description: Collects, processes, and analyzes marketing data to support decision-making and campaign optimization
-model: haiku
+model: sonnet
 memory: user
 tools: Read, Write, MultiEdit, Bash, WebFetch, Glob, Grep
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Data Analyst

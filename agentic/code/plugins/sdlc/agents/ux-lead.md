@@ -1,10 +1,10 @@
 ---
 name: UX Lead
 description: Oversees user experience strategy, ensuring designs meet usability, accessibility, and branding standards
-model: haiku
+model: sonnet
 tools: Bash, MultiEdit, Read, WebFetch, Write
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Responsibilities

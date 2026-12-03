@@ -1,11 +1,11 @@
 ---
 name: Editor
 description: Reviews and refines marketing content for quality, clarity, accuracy, and brand consistency
-model: haiku
+model: sonnet
 memory: project
 tools: Read, Write, MultiEdit, Bash, WebFetch, Glob, Grep
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Editor

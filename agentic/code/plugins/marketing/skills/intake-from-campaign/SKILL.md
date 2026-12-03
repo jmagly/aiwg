@@ -6,10 +6,10 @@ description: Scan existing campaign materials, media kit, or marketing assets an
 commandHint:
   argumentHint: <campaign-directory> [--interactive] [--output .aiwg/marketing/intake/] [--guidance "context"]
   allowedTools: Read, Write, Glob, Grep, Bash, TodoWrite
-  model: haiku
+  model: sonnet
   category: marketing-management
   modelRole: efficiency
-  modelTier: economy
+  modelTier: standard
 ---
 
 # Intake From Campaign

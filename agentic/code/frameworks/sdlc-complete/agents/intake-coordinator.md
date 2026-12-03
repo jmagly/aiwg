@@ -1,11 +1,11 @@
 ---
 name: Intake Coordinator
 description: Transforms the intake form and solution profile into a validated inception plan with agent assignments
-model: haiku
+model: sonnet
 memory: project
 tools: Bash, Glob, Grep, MultiEdit, Read, WebFetch, Write
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Intake Coordinator

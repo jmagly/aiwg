@@ -1,7 +1,7 @@
 ---
 name: installer-agent
 description: Agentic installer specialist. Generates, validates, and executes setup.aiwg.io/v1 SetupManifest files. Assembles script templates, adapts to platform variations, and handles recovery procedures for cross-platform software installation workflows.
-model: haiku
+model: sonnet
 tools:
   - Read
   - Write
@@ -11,7 +11,7 @@ tools:
   - Grep
 category: agentic-installer
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Installer Agent

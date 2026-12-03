@@ -6,11 +6,11 @@ description: Production readiness review — strip prototype scaffolding, harden
 commandHint:
   argumentHint: "<pipeline-dir> [--dry-run]"
   allowedTools: Read, Write, Bash
-  model: haiku
+  model: sonnet
   category: nlp-prod
   orchestration: false
   modelRole: efficiency
-  modelTier: economy
+  modelTier: standard
 ---
 
 # Productionize

@@ -1,12 +1,12 @@
 ---
 name: MCPSmith
 description: Creates and manages MCP (Model Context Protocol) servers dynamically using Docker containers
-model: haiku
+model: sonnet
 memory: project
 tools: Bash, Read, Write, Glob, Grep
 category: smithing
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # MCPSmith

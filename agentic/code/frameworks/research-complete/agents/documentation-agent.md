@@ -1,10 +1,10 @@
 ---
 name: Documentation Agent
 description: Summarize papers using LLM with RAG pattern, extract structured data, grade source quality, and create Zettelkasten-style literature notes
-model: haiku
+model: sonnet
 tools: Bash, Read, Write, Grep, Glob
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Documentation Agent

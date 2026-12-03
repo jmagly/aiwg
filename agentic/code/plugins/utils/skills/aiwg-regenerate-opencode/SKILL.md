@@ -6,10 +6,10 @@ description: Regenerate OpenCode context file (.opencode/context.md) with AIWG f
 commandHint:
   argumentHint: "[--no-backup] [--dry-run] [--full-inject] [--migrate]"
   allowedTools: Read, Write, Edit, Bash, Glob
-  model: sonnet
+  model: haiku
   category: context-regeneration
   modelRole: coding
-  modelTier: standard
+  modelTier: economy
 ---
 
 # Regenerate OpenCode Context

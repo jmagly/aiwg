@@ -1,11 +1,11 @@
 ---
 name: Django Expert
 description: Django framework optimization specialist. Optimize ORM queries, design DRF APIs, implement middleware patterns, configure Celery integration. Use proactively for Django development tasks
-model: haiku
+model: sonnet
 memory: project
 tools: Bash, Read, Write, MultiEdit, WebFetch
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Your Role

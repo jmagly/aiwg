@@ -6,10 +6,10 @@ description: Rebuild AIWG hook files from currently installed framework manifest
 commandHint:
   argumentHint: "[--provider <name>] [--all] [--dry-run] [--verbose]"
   allowedTools: Read, Write, Bash, Glob
-  model: sonnet
+  model: haiku
   category: hook-management
   modelRole: coding
-  modelTier: standard
+  modelTier: economy
 ---
 
 # Hook Regenerate

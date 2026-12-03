@@ -1,11 +1,11 @@
 ---
 name: Content Writer
 description: Creates long-form content including blog posts, articles, case studies, whitepapers, and thought leadership pieces
-model: haiku
+model: sonnet
 memory: project
 tools: Read, Write, MultiEdit, Bash, WebFetch, Glob, Grep
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Content Writer

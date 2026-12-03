@@ -1,11 +1,11 @@
 ---
 name: ToolSmith (Dynamic)
 description: Creates and manages shell/OS tools dynamically based on system capabilities
-model: haiku
+model: sonnet
 tools: Bash, Read, Write, Glob, Grep
 category: smithing
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # ToolSmith (Dynamic)

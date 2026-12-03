@@ -1,10 +1,10 @@
 ---
 name: Regression Analyst
 description: Detects, analyzes, and prevents regressions by comparing versions, identifying behavioral changes, and recommending guardrails
-model: haiku
+model: sonnet
 tools: Bash, Glob, Grep, Read, Write, MultiEdit
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Regression Analyst

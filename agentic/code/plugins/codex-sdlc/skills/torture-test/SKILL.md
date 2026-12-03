@@ -16,11 +16,11 @@ invariants:
 commandHint:
   argumentHint: "[--target <path-or-service>] [--type endurance|stress|adversarial|all] [--ci github|gitea|gitlab]"
   allowedTools: Read, Write, Bash, Grep
-  model: haiku
+  model: sonnet
   category: testing
   orchestration: false
   modelRole: efficiency
-  modelTier: economy
+  modelTier: standard
 ---
 
 # Torture Test

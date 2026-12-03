@@ -1,11 +1,11 @@
 ---
 name: Quality Assessor
 description: Assesses evidence quality using GRADE methodology and maintains research corpus quality standards
-model: haiku
+model: sonnet
 memory: user
 tools: Bash, Glob, Grep, Read, Write
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Your Process
