@@ -106,10 +106,12 @@ export function validateSensitivityPlan(value: unknown): SensitivityPlan {
       if (domain && !domain.values.some(value => canonicalJson(value) === canonicalJson(change.value))) {
         problems.push(`variant ${variant.id} value is outside the approved domain for ${change.path}`);
       }
-      const action = actionValue(change.value);
-      if (action && !plan.authorization.authorizedActions.includes(action)) problems.push(`variant ${variant.id} names unauthorized action ${action}`);
-      const label = labelValue(change.value);
-      if (label && !plan.authorization.authorizedLabels.includes(label)) problems.push(`variant ${variant.id} names unauthorized label ${label}`);
+      if (hasUnauthorizedValue(change.value, 'action', plan.authorization.authorizedActions)) {
+        problems.push(`variant ${variant.id} names unauthorized action`);
+      }
+      if (hasUnauthorizedValue(change.value, 'label', plan.authorization.authorizedLabels)) {
+        problems.push(`variant ${variant.id} names unauthorized label`);
+      }
       if (typeof change.value === 'number') {
         const list = precisionPaths.get(change.path) ?? [];
         list.push(change.value);
@@ -187,12 +189,11 @@ function looksExecutable(value: JsonValue): boolean {
   return false;
 }
 
-function actionValue(value: JsonValue): string | null {
-  return value && typeof value === 'object' && !Array.isArray(value) && typeof value.action === 'string' ? value.action : null;
-}
-
-function labelValue(value: JsonValue): string | null {
-  return value && typeof value === 'object' && !Array.isArray(value) && typeof value.label === 'string' ? value.label : null;
+function hasUnauthorizedValue(value: JsonValue, key: 'action' | 'label', allowed: readonly string[]): boolean {
+  if (Array.isArray(value)) return value.some(item => hasUnauthorizedValue(item, key, allowed));
+  if (!value || typeof value !== 'object') return false;
+  return Object.entries(value).some(([name, item]) =>
+    (name === key && (typeof item !== 'string' || !allowed.includes(item))) || hasUnauthorizedValue(item, key, allowed));
 }
 
 function rawValueLeak(value: Record<string, unknown>): boolean {
