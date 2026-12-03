@@ -42,8 +42,11 @@ projects and process ancestry alone. The reserved `web`, `ssh`, `wsl` and
 
 ## Consequences and reconsideration
 
-Deployment output remains independent of surface; an offline CLI deployment
-regression compares file bytes and checks the single `claude` receipt key.
+Shared deployment output remains independent of surface; an offline CLI deployment
+regression compares shared file bytes and checks the single `claude` receipt key.
+Issue #2630 adds positively gated Desktop-only launch and scheduled-task writers
+through this same adapter. Explicit opt-in uses `AIWG_CLAUDE_SURFACE=desktop`;
+the provider selector and shared artifact receipts remain `claude`.
 Telemetry stores normalized provider identity and surface separately. Existing
 capability rows remain provider-wide declarations, not verified Desktop tool
 availability. Per-surface capability qualification belongs to #2629.

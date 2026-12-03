@@ -9,6 +9,7 @@ import { resolveMcpConfigPath } from '../../../src/providers/provider-definition
 import { resolveMuseXdgSkillsDir } from '../../../src/providers/muse-paths.js';
 import { createTemporaryHome } from '../../helpers/temporary-home.mjs';
 import setup from '../../helpers/default-home-setup.mjs';
+import { claudeConfigDir } from '../../../src/providers/claude-desktop.js';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -39,6 +40,7 @@ describe('default lane temporary home', () => {
     expect(process.env.HOME).toBe(home);
     expect(process.env.USERPROFILE).toBe(home);
     expect(process.env.CODEX_HOME).toBeUndefined();
+    expect(claudeConfigDir()).toBe(path.join(home, '.claude'));
     expect(expandProviderHomePath('~/.codex/skills')).toBe(path.join(home, '.codex/skills'));
     expect(resolveProviderPathValue('~/.codex/skills', '.')).toBe(path.join(home, '.codex/skills'));
     expect(resolveMcpConfigPath('codex')).toBe(path.join(home, '.codex/config.toml'));
@@ -64,6 +66,19 @@ describe('default lane temporary home', () => {
       expect(process.env.HOME).toBe(home);
       expect(process.env.CODEX_HOME).toBeUndefined();
     } finally { fixture.cleanup(); }
+  });
+
+  it('replaces an inherited Claude config override with a private test directory', () => {
+    const operator = mkdtempSync(path.join(os.tmpdir(), 'aiwg-operator-config-'));
+    try {
+      vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(operator, '.claude'));
+      const fixture = createTemporaryHome('aiwg-claude-home-');
+      try {
+        expect(fixture.env.CLAUDE_CONFIG_DIR).toBe(path.join(fixture.home, '.claude'));
+        expect(claudeConfigDir(fixture.env)).toBe(path.join(fixture.home, '.claude'));
+        expect(existsSync(path.join(operator, '.claude'))).toBe(false);
+      } finally { fixture.cleanup(); }
+    } finally { rmSync(operator, { recursive: true, force: true }); }
   });
 
   it('removes its owned home and restores setup environment on teardown', () => {

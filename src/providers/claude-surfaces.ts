@@ -21,7 +21,7 @@ export const CLAUDE_SURFACES: ProviderRelatedSurface[] = [
     paths: codePaths,
     notes: [
       'Shared Claude Code paths observed on grissom, 2026-09-21; see docs/planning/claude-desktop-provider/assessment-and-issue-plan.md section 2.1.',
-      'Other Desktop builds and remote environments remain unverified; no additional writers are enabled.',
+      'Desktop-only launch and scheduled-task writers require positive Desktop detection or AIWG_CLAUDE_SURFACE=desktop; remote environments remain unverified.',
     ],
   },
   {

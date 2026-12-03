@@ -31,6 +31,8 @@ export const DEPLOYMENT_HELPER_ENV_ALLOWLIST = Object.freeze([
   'AIWG_DEPLOY_SUBPROCESS', 'AIWG_REPORT_DEPLOY_COLLISIONS', 'CODEX_HOME', 'HERMES_HOME',
   'OPENCLAW_PROFILE', 'OMP_PROFILE', 'PI_PROFILE', 'PI_CONFIG_DIR', 'PI_CODING_AGENT_DIR',
   'AIWG_RESOLVE_IMPL_FROM', 'NODE_ENV', 'VITEST', 'NO_UPDATE_NOTIFIER', 'NO_COLOR', 'CI',
+  // Desktop writers must see the same positive surface evidence and config root as the caller.
+  'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_DESKTOP_APP_VERSION', 'CLAUDE_CONFIG_DIR', 'AIWG_CLAUDE_SURFACE',
 ]);
 
 /** Copy only the helper's declared variable names; never merge the parent. */

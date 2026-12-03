@@ -1,3 +1,7 @@
+# Claude Desktop local session state (preserved by clean:providers)
+.claude/worktrees/
+.worktreeinclude
+
 # .aiwg/ - SDLC Artifacts
 #
 # Choose one of the three strategies below based on your needs:

@@ -418,6 +418,10 @@ async function mainUnlocked(args, internal) {
 
     if (ownershipBefore) preserveDeploymentOutputs(ownershipBefore, ownershipRoots, opts);
     if (ownershipBefore) recordDeploymentOutputs(ownershipBefore, ownershipRoots, opts);
+    if (provider.name === 'claude') {
+      const { deployDesktopSurfaces } = await import('./providers/claude-desktop-deploy.mjs');
+      await deployDesktopSurfaces(cfg.target, opts);
+    }
     if (!cfg.quiet) console.log(`\n=== Deployment complete ===\n`);
   } catch (err) {
     if (preparationActive || internal.finalizeOnly) throw err;

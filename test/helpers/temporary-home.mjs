@@ -26,6 +26,7 @@ export function createTemporaryHome(prefix, directory = os.tmpdir()) {
   }
   const env = {
     HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'),
+    CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
     XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share'),
     XDG_CACHE_HOME: path.join(home, '.cache'), XDG_STATE_HOME: path.join(home, '.local/state'),
     AIWG_CONFIG: path.join(home, '.aiwg'), npm_config_cache: path.join(home, '.npm'),

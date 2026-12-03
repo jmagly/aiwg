@@ -138,6 +138,9 @@ export function captureDeploymentOutputs(roots, { previous } = {}) {
   // `parent` is 'project' for a project root's direct children and 'managed'
   // for files beside a receipt.
   const visit = (root, file, depth, parent) => {
+    // Desktop owns these surfaces. launch.json has entry ownership, never a
+    // whole-file receipt; nested worktrees and task prompts are not bundle exports.
+    if (/(?:^|[/\\])\.claude[/\\](?:launch\.json$|worktrees(?:[/\\]|$)|scheduled-tasks(?:[/\\]|$))/.test(file)) return;
     let stat;
     try { stat = fs.lstatSync(file, { bigint: true }); } catch (error) { if (error.code === 'ENOENT') return; throw error; }
     if (stat.isDirectory()) {

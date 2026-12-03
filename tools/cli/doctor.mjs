@@ -1015,6 +1015,10 @@ export async function runDoctor() {
   }
 
   if (providersToCheck.includes('claude')) {
+    const { inspectClaudeDesktopSettings } = await importImpl(import.meta.url, 'providers/claude-desktop-settings.js');
+    const desktopSettings = await inspectClaudeDesktopSettings(process.cwd());
+    for (const control of desktopSettings.controls) check('Claude Desktop policy', 'warn', control.message);
+    for (const message of desktopSettings.diagnostics) check('Claude Desktop policy', 'warn', message);
     const { checkClaudeAttribution } = await importImpl(import.meta.url, 'extensions/claude-attribution.js');
     const attribution = await checkClaudeAttribution(process.cwd());
     check('Claude attribution', attribution.status, attribution.message);

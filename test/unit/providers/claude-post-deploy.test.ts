@@ -15,6 +15,12 @@ const deploy = (attribution: boolean, mode = 'sdlc') => postDeploy(root, {
 });
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'aiwg-claude-post-'));
+  vi.stubEnv('HOME', path.join(root, 'home'));
+  vi.stubEnv('USERPROFILE', path.join(root, 'home'));
+  vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(root, 'home/.claude'));
+  vi.stubEnv('AIWG_CLAUDE_SURFACE', '');
+  vi.stubEnv('CLAUDE_CODE_ENTRYPOINT', 'cli');
+  vi.stubEnv('CLAUDE_CODE_DESKTOP_APP_VERSION', '');
   vi.stubEnv('AIWG_CONFIG', path.join(root, 'user-config'));
   vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
 });

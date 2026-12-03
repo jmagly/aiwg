@@ -69,6 +69,8 @@ export const PROVIDER_CONVENTIONAL_PATTERNS = [
  */
 export const CLAUDE_SESSION_PATTERNS = [
   '.claude/settings.local.json',
+  '.claude/worktrees/',
+  '.worktreeinclude',
   // Timestamped backups AIWG writes before merging hook entries (#2542).
   '.claude/settings.json.bak.*',
 ];
