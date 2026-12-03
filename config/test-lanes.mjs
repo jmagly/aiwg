@@ -44,7 +44,10 @@ export const artifactIndexFiles = [
   'test/integration/artifacts/incremental-build.test.ts',
   'test/integration/artifacts/multi-graph.test.ts',
 ];
-export const discoveryFiles = ['test/integration/artifacts/discover-fortemi-corpus.test.ts'];
+export const discoveryFiles = [
+  'test/integration/artifacts/discover-fortemi-corpus.test.ts',
+  'test/integration/mcpb-release.test.ts',
+];
 // Full-corpus provider deployment owns one shared immutable source cache and
 // runs serially so multiple child CLIs do not compete inside the default lane.
 export const deploymentFiles = [

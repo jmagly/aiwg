@@ -33,6 +33,7 @@ import { assertCredentialPolicy, CREDENTIAL_POLICIES, credentialReferenceInput, 
 import { getMcpInjectionDefinition, normalizeRuntimeProviderId } from '../providers/provider-definitions.mjs';
 import { manageOmpMcp } from './omp-config.mjs';
 import { claudeDesktopConfigPath, resolveClaudeInstallTarget, legacyClaudeMigration } from './claude-install.mjs';
+import { claudeDesktopCollisions } from './claude-collisions.mjs';
 import { unmanageGrokBuildMcp } from './grok-build-config.mjs';
 
 /**
@@ -532,6 +533,7 @@ enabled_tools = [
     ? classifyMcpDestination(target, scope, config.path, projectBase)
     : { userScope: Boolean(config.userScope), projectRoot: undefined };
   if (config.path) await assertConfigDestination(config.path, projectRoot);
+  for (const warning of await claudeDesktopCollisions(target, scope, ['aiwg'], config.path)) console.warn(warning);
 
   // Handle custom handler (for TOML configs like Codex, or OpenCode JSON)
   if (config.handler) {
@@ -598,7 +600,7 @@ enabled_tools = [
   if (migration.length) console.log('Removed legacy AIWG MCP entry from .claude/settings.local.json');
   console.log(`MCP configuration written to: ${config.path}`);
   console.log(`\nTo use AIWG MCP server with ${target}:`);
-  console.log(`  1. Restart ${target}`);
+  console.log(target === 'claude-code' ? '  1. Start a new CLI or Code-tab session (no Desktop restart required)' : `  1. Restart ${target}`);
   console.log(`  2. AIWG tools and resources will be available`);
 
   return true;
@@ -1700,6 +1702,7 @@ export async function main(args = process.argv.slice(2)) {
           warp: '(UI-based — Settings > AI > MCP Servers)'
         };
         console.log(`[DRY RUN] Config file: ${configPaths[target] || 'unknown'}`);
+        for (const warning of await claudeDesktopCollisions(target, scope, ['aiwg'], configPaths[target])) console.warn(warning);
         break;
       }
 

@@ -1,4 +1,5 @@
 import { prepareAntigravityConfig, resolveAntigravityConfigPath } from './antigravity-config.mjs';
+import { claudeDesktopCollisions } from './claude-collisions.mjs';
 import { tomlString } from './toml-string.mjs';
 import { buildServerConfig as renderServerConfig } from './server-config.mjs';
 import { type Layering, isLowerLayerEntry, loadLayered, lowerEntryQualified, resolveConfigLayers, saveLayerData } from './config-layers.mjs';
@@ -603,6 +604,11 @@ export async function injectServers(
     result.error = 'No servers to inject. Use "aiwg mcp add" first.';
     return result;
   }
+
+  const collisions = await claudeDesktopCollisions(
+    provider, options.scope, allServers.map(server => server.name), configPath,
+  );
+  if (collisions.length) result.warnings = [...(result.warnings || []), ...collisions];
 
   assertCredentialPolicy(allServers, resolveCredentialPolicy({
     flag: options.credentialPolicy, registryPolicy: await registry.getCredentialPolicy(),

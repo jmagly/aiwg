@@ -1,0 +1,30 @@
+{
+  "manifest_version": "0.3",
+  "name": "aiwg",
+  "display_name": "AIWG",
+  "version": "1.0.0",
+  "description": "Connect Claude Desktop to an existing local AIWG installation.",
+  "author": { "name": "AIWG Contributors" },
+  "license": "MIT",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.mjs"],
+      "env": { "AIWG_ROOT": "${user_config.AIWG_ROOT}" }
+    }
+  },
+  "user_config": {
+    "AIWG_ROOT": {
+      "type": "directory",
+      "title": "AIWG installation directory",
+      "description": "Absolute path to an installed AIWG package containing src/mcp/server.mjs and its runtime dependencies. This is a directory locator, never a credential.",
+      "required": true
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=24" }
+  }
+}
