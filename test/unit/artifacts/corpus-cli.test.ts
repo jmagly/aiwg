@@ -9,6 +9,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { corpusMain } from '../../../src/artifacts/corpus-tools/cli.js';
+import { findPreviousSnapshot } from '../../../src/artifacts/corpus-tools/snapshot.js';
 
 let root: string;
 const saved = process.env.AIWG_CORPUS_ROOT;
@@ -114,6 +115,31 @@ describe('corpusMain', () => {
 
   it('snapshot computes delta against the previous report', async () => {
     write('.aiwg/reports/corpus-snapshot-2026-07-01.md', `---\ntype: corpus-snapshot\ndate: 2026-07-01\npapers: 0\nedges: 0\ndensity: 0\nisolatedNodes: 0\norphanCount: 0\n---\n`);
+    await corpusMain(['snapshot', '--delta-only', '--date', '2026-07-12', '--out', 'delta.md'], root);
+    const out = readFileSync(join(root, 'delta.md'), 'utf-8');
+    expect(out).toContain('Previous snapshot: .aiwg/reports/corpus-snapshot-2026-07-01.md');
+    expect(out).toContain('| papers | 0 | 1 | +1 |');
+  });
+
+  it.each([
+    { dates: ['2026-07-20', '2026-08-01'], requested: '2026-07-12', expected: null },
+    { dates: ['2026-07-12'], requested: '2026-07-12', expected: null },
+    { dates: ['2026-07-12'], requested: '2026-07-12T12:30:00Z', expected: null },
+    { dates: ['2026-07-01', '2026-07-20'], requested: '2026-07-12', expected: '2026-07-01' },
+    { dates: ['2026-07-01', '2026-07-10', '2026-07-05', '2026-07-12', '2026-07-20'],
+      requested: '2026-07-12', expected: '2026-07-10' },
+  ])('selects only the latest report before $requested from $dates', ({ dates, requested, expected }) => {
+    for (const date of dates) {
+      write(`.aiwg/reports/corpus-snapshot-${date}.md`, `---\ntype: corpus-snapshot\ndate: ${date}\npapers: 1\n---\n`);
+    }
+    const previous = findPreviousSnapshot(root, requested);
+    if (expected === null) expect(previous).toBeNull();
+    else expect(previous?.date).toBe(expected);
+  });
+
+  it('snapshot --date computes a forward delta when later reports exist', async () => {
+    write('.aiwg/reports/corpus-snapshot-2026-07-01.md', '---\ndate: 2026-07-01\npapers: 0\n---\n');
+    write('.aiwg/reports/corpus-snapshot-2026-07-20.md', '---\ndate: 2026-07-20\npapers: 9\n---\n');
     await corpusMain(['snapshot', '--delta-only', '--date', '2026-07-12', '--out', 'delta.md'], root);
     const out = readFileSync(join(root, 'delta.md'), 'utf-8');
     expect(out).toContain('Previous snapshot: .aiwg/reports/corpus-snapshot-2026-07-01.md');

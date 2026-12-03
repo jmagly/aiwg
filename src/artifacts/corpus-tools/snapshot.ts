@@ -235,7 +235,7 @@ export function findPreviousSnapshot(root: string, date: string): PreviousSnapsh
   const files = fs
     .readdirSync(reports)
     .filter((f) => /^corpus-snapshot-\d{4}-\d{2}-\d{2}\.md$/.test(f))
-    .filter((f) => f !== `corpus-snapshot-${date}.md`)
+    .filter((f) => f < `corpus-snapshot-${date.slice(0, 10)}.md`)
     .sort()
     .reverse();
   const file = files[0];
