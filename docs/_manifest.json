@@ -647,7 +647,8 @@
     "frameworks/cicd-complete/capability-evidence",
     "frameworks/ops-complete/agent-runner-host-plan",
     "providers/claude-desktop",
-    "architecture/adr-claude-desktop-surface"
+    "architecture/adr-claude-desktop-surface",
+    "development/gate-authoring-example"
   ],
   "sections": [
     {
@@ -3210,6 +3211,13 @@
       "summary": "Write GatePack files: structure, gate fields, the outcome lattice, floors and ceilings, enforcedBy rule links, and validation",
       "file": "decision/gate-pack-authoring.md",
       "parent": "decision"
+    },
+    {
+      "id": "development/gate-authoring-example",
+      "title": "Gate Authoring Example",
+      "summary": "Author a GatePack, freeze a pinned GateBinding, evaluate and validate a GateReport offline, and discover bundle packs",
+      "file": "development/gate-authoring-example.md",
+      "parent": "development"
     },
     {
       "id": "getting-started/session-history",

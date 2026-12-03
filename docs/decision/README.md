@@ -146,7 +146,10 @@ integrity-ceiling floor) are a required evaluator input; the opt-out is
 explicit and documented. Addon/extension [bundle
 providers](gate-providers.md) load only with an explicit opt-in and a
 verified code digest plus review attestation. D29 is the first migrated study (absolute-screening pack, HOLD ceiling);
-live criteria remain pending.
+live criteria remain pending. To author a pack, use the
+[authoring reference](gate-pack-authoring.md) and the
+[runnable pack/binding/report example](../development/gate-authoring-example.md), which also
+covers discovery and bundle contributions.
 
 ## D29 scorer-pin disposition (#3730, 2026-10-28)
 

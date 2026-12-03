@@ -1,14 +1,15 @@
 # Gate-pack authoring guide
 
-How to write a `GatePack`: structure, gate fields, the outcome lattice,
-floors and ceilings, rule linkage, and validation. Parent overview:
-[the gates capability](gates.md). The shared lattice (`#2829`), rule
+How to author `GatePack`, preregister `GateBinding`, and retain `GateReport`:
+start with the [runnable offline example](../development/gate-authoring-example.md), then use
+this reference for gate fields, floors, ceilings and rule linkage. Parent overview:
+`$AIWG_ROOT/docs/decision/gates.md`. The shared lattice (`#2829`), rule
 `enforcedBy`, and `aiwg gates coverage` are documented below as they exist.
 
 ## Pack structure
 
 A pack is declarative data (YAML or JSON, `*.gatepack.yaml|yml|json`), closed
-against [`GatePack.v1alpha1`](../../schemas/gates/GatePack.v1alpha1.schema.json):
+against `$AIWG_ROOT/schemas/gates/GatePack.v1alpha1.schema.json`:
 no code, no network, no expressions beyond `DecisionPredicate`. Shipped
 examples: `agentic/code/addons/decision-engine/gate-packs/` (`absolute-screening`
 with parameters, metrics and fourteen gates; `integrity-ceiling` with a single
@@ -183,12 +184,17 @@ whole rule is mechanically enforced.
 ## Validating a pack and running coverage
 
 ```sh
-aiwg gates validate pack test/fixtures/gates/example-extension-pack/example-counter.gatepack.yaml
-aiwg gates list --namespace extension
-aiwg gates show extension:example/counter
+aiwg gates validate pack "$AIWG_ROOT/agentic/code/addons/decision-engine/gate-packs/integrity-ceiling.gatepack.yaml"
+aiwg gates list --namespace aiwg
+aiwg gates show aiwg:decision-engine/integrity-ceiling
 aiwg gates coverage
-aiwg gates coverage --rule <rule-id-or-path> --json
+aiwg gates coverage --rule citation-policy --json
 ```
+
+Set `AIWG_ROOT` to the absolute installation root before running these commands.
+For project-pack loading, manifest contributions and `gate-pack` discovery, see
+[the example and ecosystem walkthrough](../development/gate-authoring-example.md#find-and-contribute-packs).
+For executable addon metrics, follow the existing guide at `$AIWG_ROOT/docs/decision/gate-providers.md`.
 
 `validate` schema-checks plus pack semantics (`validateResolvedPack`) and
 reports `valid: false` (exit 2) instead of throwing
