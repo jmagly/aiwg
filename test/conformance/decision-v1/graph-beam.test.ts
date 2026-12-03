@@ -24,6 +24,17 @@ const manifest = decisionGraphToFlow(graph, { resolvedPins: new Set([pin.digest]
   terminal: 'detail-branch-a', ceilings: [{ beamWidth: 1 }] });
 const bounded = [{ beamWidth: 1 }];
 describe('DAG host-side taxonomy beam gate', () => {
+  it.each([
+    [0.8, 0.2, 'branch-a'],
+    [0.2, 0.8, 'branch-b'],
+  ] as const)('selects the higher score for %s / %s', async (a, b, winner) => {
+    const invoke = graphBeamFlowInvoker(graph, async () => { throw new Error('must not call'); }, bounded);
+    const response = await invoke({ node: { id: 'select', kind: 'skill', sideEffectMode: 'none' },
+      inputs: { 'branch-a': a, 'branch-b': b }, runId: 'rank', nodeRunId: 'rank:select',
+      activationId: 'rank:activation', invocationKey: 'rank:select' });
+    expect(response.outputs).toEqual({ result: [winner],
+      'chosen-branch-a': winner === 'branch-a', 'chosen-branch-b': winner === 'branch-b' });
+  });
   it('DAG-034 routes only top-ranked candidate under narrowed width; equal scores break by ID', async () => {
     expect(validateFlowGraph(manifest, { catalogIds: new Set([skill]) }).valid).toBe(true);
     const calls: string[] = []; const records: any[] = [];

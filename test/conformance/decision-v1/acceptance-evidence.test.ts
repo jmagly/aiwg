@@ -66,6 +66,8 @@ describe('primitive acceptance qualification evidence', () => {
     expect(JSON.parse(JSON.stringify(evidenceManifest))).toEqual(evidenceManifest);
     expect(persisted.artifact).toBe('d08-acceptance-v1/evidence-manifest.json');
     expect(persisted.digest).toMatch(/^sha256:[a-f0-9]{64}$/);
-    expect(JSON.parse(await readFile(join(artifactRoot, persisted.artifact), 'utf8'))).toEqual(evidenceManifest);
+    const persistedBytes = await readFile(join(artifactRoot, persisted.artifact));
+    expect(persisted.digest).toBe(`sha256:${createHash('sha256').update(persistedBytes).digest('hex')}`);
+    expect(JSON.parse(persistedBytes.toString('utf8'))).toEqual(evidenceManifest);
   });
 });

@@ -122,7 +122,11 @@ describe('progressive-rollout approval, propagation and failure paths', () => {
     const { host } = fixture();
     const input = { ...ramp, provider_options: { guarded: true }, stage_durations_seconds: [7200, 7200], metrics: [{ key: 'errors', rollback: true }], randomization_unit: 'organization' };
     expect(await run('progressive-rollout', input, host)).toMatchObject({ status: 'handed-off', rollout_ref: 'native-1' });
-    expect(host.startGuarded).toHaveBeenCalledWith(expect.objectContaining({ projectKey: 'shop', metrics: input.metrics, randomization_unit: 'organization' }));
+    expect(host.startGuarded).toHaveBeenCalledWith(expect.objectContaining({
+      projectKey: 'shop', flags: input.flags, environment: input.environment,
+      percentages: input.percentages, stage_durations_seconds: input.stage_durations_seconds,
+      metrics: input.metrics, randomization_unit: 'organization',
+    }));
     expect(host.setPercentage).not.toHaveBeenCalled(); expect(host.readGate).not.toHaveBeenCalled();
   });
   it('holds without promoting when the gate says HOLD or evidence never appears', async () => {

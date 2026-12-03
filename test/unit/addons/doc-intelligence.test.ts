@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readFile, access } from 'fs/promises';
 import { join } from 'path';
 import { constants } from 'fs';
+import yaml from 'js-yaml';
 
 const ADDON_PATH = 'agentic/code/addons/doc-intelligence';
 const SKILLS = ['doc-scraper', 'pdf-extractor', 'llms-txt-support', 'source-unifier', 'doc-splitter'];
@@ -46,16 +47,21 @@ describe('doc-intelligence addon', () => {
     });
 
     it('should have valid frontmatter in all skills', async () => {
-      const requiredFields = ['name: ', 'description: ', 'tools: '];
+      const requiredFields = ['name', 'description', 'tools'];
 
       await Promise.all(SKILLS.map(async (skill) => {
         const skillPath = join(ADDON_PATH, 'skills', skill, 'SKILL.md');
         const content = await readFile(skillPath, 'utf-8');
 
         expect(content).toMatch(/^---\n/);
+        const frontmatter = content.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+        expect(frontmatter, `${skill} missing frontmatter end`).not.toBeNull();
+        const metadata = yaml.load(frontmatter![1]) as Record<string, unknown>;
         requiredFields.forEach(field => {
-          expect(content, `${skill} missing "${field}"`).toContain(field);
+          expect(metadata[field], `${skill} missing "${field}"`).toEqual(expect.any(String));
+          expect((metadata[field] as string).trim(), `${skill} empty "${field}"`).not.toBe('');
         });
+        expect(metadata.name).toBe(skill);
       }));
     });
 
@@ -109,16 +115,22 @@ describe('doc-intelligence addon', () => {
     });
 
     it('should have valid frontmatter and required fields', async () => {
-      const requiredFields = ['name: ', 'description: ', 'model: ', 'tools: '];
+      const requiredFields = ['name', 'description', 'model', 'tools'];
 
       await Promise.all(AGENTS.map(async (agent) => {
         const agentPath = join(ADDON_PATH, 'agents', `${agent}.md`);
         const content = await readFile(agentPath, 'utf-8');
 
         expect(content, `${agent} missing frontmatter start`).toMatch(/^---\n/);
+        const frontmatter = content.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+        expect(frontmatter, `${agent} missing frontmatter end`).not.toBeNull();
+        const metadata = yaml.load(frontmatter![1]) as Record<string, unknown>;
         requiredFields.forEach(field => {
-          expect(content, `${agent} missing "${field}"`).toContain(field);
+          expect(metadata[field], `${agent} missing "${field}"`).toEqual(expect.any(String));
+          expect((metadata[field] as string).trim(), `${agent} empty "${field}"`).not.toBe('');
         });
+        expect(metadata.name).toBe(agent);
+        expect(metadata.orchestration).toBe(true);
         expect(content, `${agent} not marked as orchestrator`).toContain('orchestration: true');
       }));
     });

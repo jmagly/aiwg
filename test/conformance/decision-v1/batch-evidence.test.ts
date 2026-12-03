@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -46,6 +47,9 @@ describe('native batch qualification evidence', () => {
     expect(linked.manifest.evidence.every(item => item.executable && item.outcome === 'pass'
       && item.sourceGoldens.length === 2)).toBe(true);
     expect(linked.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    const linkedBytes = await readFile(join(artifactRoot, linked.artifact));
+    expect(linked.digest).toBe(`sha256:${createHash('sha256').update(linkedBytes).digest('hex')}`);
+    expect(JSON.parse(linkedBytes.toString('utf8'))).toEqual(linked.manifest);
   });
 
   it.each<[string, Partial<BatchBenchmarkInputs>, Record<string, 'pass' | 'fail'>]>([

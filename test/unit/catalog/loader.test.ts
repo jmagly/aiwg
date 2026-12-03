@@ -125,6 +125,8 @@ describe('Catalog Loader', () => {
 
       const discoveredCatalog = {
         models: {
+          'model-1': { ...builtinCatalog.models['model-1'],
+            displayName: 'Discovered Model 1', source: 'discovered' },
           'model-2': {
             id: 'model-2',
             provider: 'openai',
@@ -162,6 +164,7 @@ describe('Catalog Loader', () => {
       const catalog = await loadCatalog();
 
       expect(catalog.models['model-1']).toBeDefined();
+      expect(catalog.models['model-1']).toEqual(discoveredCatalog.models['model-1']);
       expect(catalog.models['model-2']).toBeDefined();
       expect(catalog.metadata.modelCount).toBe(2);
     });

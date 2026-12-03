@@ -99,9 +99,10 @@ describe('GraphPlaybook planning, execution projection, and replay', () => {
 
     await expect(executeGraphPlaybook(manifest, {
       runId: 'new-run',
-      resumeFrom: { graphId: manifest.metadata.graphId, graphVersion: 'tampered', runId: 'old-run', state: {}, events: [] },
+      resumeFrom: { graphId: manifest.metadata.graphId, graphVersion: 'tampered', runId: 'new-run', state: {}, events: [] },
       invokeNode,
     })).rejects.toMatchObject({ code: 'CHECKPOINT_RESTORE_REJECTED' });
+    expect(invokeNode).not.toHaveBeenCalled();
   });
 
   it('fails closed when a route predicate evaluator fails', async () => {

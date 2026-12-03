@@ -33,20 +33,33 @@ describe('graph.flow.aiwg.io GraphPlaybook profile', () => {
 
   it('validates the required examples with stable graph/run/node/edge identity', () => {
     for (const name of FIXTURES) {
-      const report = validateGraphPlaybook(fixture(name));
+      const graph = fixture(name);
+      const report = validateGraphPlaybook(graph);
       expect(report.valid, `${name}: ${JSON.stringify(report.diagnostics)}`).toBe(true);
       expect(report.normalized.contractVersion).toBe('graph.flow.aiwg.io/v1');
       expect(report.normalized.identity.runId).toBeNull();
       expect(report.normalized.identity.nodeIds.every((id: string) => id.includes(':node:'))).toBe(true);
       expect(report.normalized.identity.edgeIds.every((id: string) => id.includes(':edge:'))).toBe(true);
+      expect(report.normalized.identity.nodeIds).toEqual(
+        graph.spec.nodes.map((node: any) => `${graph.metadata.graphId}:node:${node.id}`),
+      );
+      expect(report.normalized.identity.edgeIds).toEqual(
+        graph.spec.routes.map((route: any) => `${graph.metadata.graphId}:edge:${route.id}`),
+      );
     }
   });
 
   it('rejects duplicate node and edge identifiers through the inherited validator', () => {
-    const graph = fixture();
-    graph.spec.nodes.push(structuredClone(graph.spec.nodes[0]));
-    graph.spec.routes.push(structuredClone(graph.spec.routes[0]));
-    expect(codes(graph)).toContain('FLOW_DUPLICATE_IDENTIFIER');
+    for (const collection of ['nodes', 'routes']) {
+      const graph = fixture();
+      graph.spec[collection].push(structuredClone(graph.spec[collection][0]));
+      const report = validateGraphPlaybook(graph);
+      expect(report.valid).toBe(false);
+      expect(report.diagnostics).toContainEqual(expect.objectContaining({
+        code: 'FLOW_DUPLICATE_IDENTIFIER',
+        path: `/spec/${collection}/${graph.spec[collection].length - 1}/id`,
+      }));
+    }
   });
 
   it('rejects orphan nodes unless they are connected by the Flow topology', () => {
