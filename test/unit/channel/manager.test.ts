@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import fs from 'node:fs/promises';
 import {
   getVersionInfo,
   getPackageRoot,
@@ -65,6 +66,8 @@ describe('getVersionInfo launcher/runtime identity', () => {
 // not hardcode the internal build origin (git.integrolabs.net). These assertions
 // guard against a regression to a hardcoded literal or an origin leak.
 describe('getVersionInfo public URLs (config-driven from package.json)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('surfaces the public repo, homepage, and issues URLs', async () => {
     const info = await getVersionInfo();
     expect(info.repoUrl).toBe('github.com/jmagly/aiwg');
@@ -77,6 +80,29 @@ describe('getVersionInfo public URLs (config-driven from package.json)', () => {
     expect(info.repoUrl).not.toContain('integrolabs');
     expect(info.homepage).not.toContain('integrolabs');
     expect(info.issuesUrl).not.toContain('integrolabs');
+  });
+
+  it.each([
+    { url: 'git+https://example.invalid/team/alternate.git' },
+    'git@example.invalid:team/alternate.git',
+  ])('reads changed public metadata from package.json (repository=%j)', async repository => {
+    const packageJsonPath = join(getPackageRoot(), 'package.json');
+    const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
+    const readFile = fs.readFile.bind(fs);
+    vi.spyOn(fs, 'readFile').mockImplementation((file, options) => file === packageJsonPath
+      ? Promise.resolve(JSON.stringify({
+        ...packageJson,
+        repository,
+        homepage: 'https://example.invalid/home',
+        bugs: { url: 'https://example.invalid/issues' },
+      }))
+      : readFile(file, options));
+
+    expect(await getVersionInfo()).toMatchObject({
+      repoUrl: 'example.invalid/team/alternate',
+      homepage: 'https://example.invalid/home',
+      issuesUrl: 'https://example.invalid/issues',
+    });
   });
 });
 

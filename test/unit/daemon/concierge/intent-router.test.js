@@ -209,6 +209,26 @@ describe('ConciergeIntentRouter', () => {
       expect(result.handler.id).toBe('schedule');
     });
 
+    it('dispatches scheduling through emulation when native cron is unavailable', () => {
+      const capabilityMatrix = {
+        providers: {
+          'emulated-provider': {
+            native_features: { cron: false },
+            emulation: { cron: 'aiwg-daemon' },
+          },
+        },
+      };
+      const router = makeRouter({ capabilityMatrix, provider: 'emulated-provider' });
+
+      expect(router.route('run lint every morning')).toMatchObject({
+        ok: true,
+        fallback: false,
+        category: 'scheduling',
+        provider: 'emulated-provider',
+        handler: { id: 'schedule', type: 'skill' },
+      });
+    });
+
     it('logs routing decisions to session log', () => {
       const sessionLog = makeSessionLog();
       const router = makeRouter({ sessionLog });

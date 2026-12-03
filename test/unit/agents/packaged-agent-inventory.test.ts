@@ -32,6 +32,15 @@ describe('packaged agent inventory', () => {
       mkdirSync(dirname(absolute), { recursive: true });
       writeFileSync(absolute, `---\nname: ${relative}\n---\n`);
     }
+    for (const relative of [
+      'agentic/code/frameworks/sdlc-complete/README.md',
+      'agentic/code/addons/aiwg-utils/skills/example/SKILL.md',
+      'agentic/code/plugins/utils/docs/guide.md',
+    ]) {
+      const absolute = join(root, relative);
+      mkdirSync(dirname(absolute), { recursive: true });
+      writeFileSync(absolute, '# Supporting documentation\n');
+    }
 
     const inventory = await collectPackagedAgentInventory(root);
 
