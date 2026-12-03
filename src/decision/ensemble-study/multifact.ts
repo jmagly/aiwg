@@ -148,7 +148,10 @@ export function d17MfWorldLabel(world: D17MfWorld): D17MfLabel {
   return 'yes';
 }
 
-function render(world: D17MfWorld, next: (bound: number) => number): string {
+export interface D17MfRendering {
+  rule: 'd17' | 'exhaustive'; shuffled: boolean; decoys: boolean; neutralNames: boolean;
+}
+export function d17MfRender(world: D17MfWorld, next: (bound: number) => number, rendering?: D17MfRendering): string {
   const p = D17MF_POOLS[world.pool], chain = world.chain, last = chain.length - 1;
   const header = `${p.framing} Day ${world.day}. There are ${world.quantity} unused counters.`;
   const question = `Question: Is it established that ${chain[0]} can reach ${chain[last]}?`;
@@ -156,7 +159,7 @@ function render(world: D17MfWorld, next: (bound: number) => number): string {
     : world.outcome === 'missing-contrastive' ? `${a} ${p.contrastive} ${b}.`
       : world.outcome === 'missing-negation' ? `${a} does not ${p.base} ${b}.`
         : world.outcome === 'missing-unrelated' ? `${a} ${p.unrelated} ${b}.` : null;
-  if (world.layout === 'd17-faithful') {
+  if (!rendering && world.layout === 'd17-faithful') {
     // Exactly the D17 multi-fact rendering: one relay, fixed order, the D17 rule sentence.
     const [s, r, d] = chain;
     const facts = [`${s} ${p.relation} ${r}.`, linkLine(r!, d!, world.failurePosition === 1), `${r} is ${p.enabled}.`,
@@ -183,11 +186,12 @@ function render(world: D17MfWorld, next: (bound: number) => number): string {
     ['negation', () => { const [a, b] = pair(); return `${a} does not ${p.base} ${b}.`; }],
     ['unrelated', () => { const [a, b] = pair(); return `${a} ${p.unrelated} ${b}.`; }],
     ['disabled', () => `${one()} is ${p.disabled}.`]];
-  for (const [kind, line] of fill) for (let k = chainCount[kind]; k < world.targets[kind]!; k++) decoys.push(line());
+  if (rendering?.decoys !== false) for (const [kind, line] of fill) for (let k = chainCount[kind]; k < world.targets[kind]!; k++) decoys.push(line());
   // Uniform seeded shuffle of every fact line: no position or order carries the label (the rule line stays last).
   const facts = [...links, ...states, ...decoys];
-  for (let i = facts.length - 1; i > 0; i--) { const j = next(i + 1); [facts[i], facts[j]] = [facts[j]!, facts[i]!]; }
-  const rule = exhaustiveRule(world.pool);
+  if (rendering?.shuffled !== false) for (let i = facts.length - 1; i > 0; i--) { const j = next(i + 1); [facts[i], facts[j]] = [facts[j]!, facts[i]!]; }
+  const rule = rendering?.rule === 'd17'
+    ? `An entity can reach a destination if it ${p.relation} a ${p.enabled} relay that ${p.relation} that destination.` : exhaustiveRule(world.pool);
   return `${header}\nFacts:\n${[...facts, rule].join('\n')}\n${question}`;
 }
 
@@ -223,8 +227,25 @@ export function d17MfGenerateCase(rowSeed: string): { row: Omit<HeldoutRow, 'pro
     chain, decoys, failurePosition, failureKind, targets, day: next(365) + 1, quantity: next(99) + 1 };
   const label = d17MfWorldLabel(world);
   const id = createHash('sha256').update(`D17MF:record-id:v1:${seed}:${index}`).digest('hex');
-  return { world, label, row: { id, familyId, split: cell.split, slice: cellKey(cell), input: { payload: render(world, next) },
+  return { world, label, row: { id, familyId, split: cell.split, slice: cellKey(cell), input: { payload: d17MfRender(world, next) },
     requests: [{ id: 'champion', arm: 'baseline', definitionId: D17MF_DEFINITION.metadata.id }], localOutcome: null } };
+}
+
+/** Shared one-hop construction for the offline rendering ablation; uses the MF names, draws, decoys and renderer. */
+export function d17MfRenderingCase(seed: string, cell: D17MfCell, index: number, rendering: D17MfRendering) {
+  if (cell.hops !== 1 || !['yes', 'relay-off', 'missing-contrastive'].includes(cell.outcome)) throw new Error('D17-MF rendering cell');
+  const next = draw(cell.split, `rendering-2871:${seed}:${cell.pool}:${cell.outcome}:${index}`);
+  const neutral = names(next, 7), role = d17Names(next);
+  const world: D17MfWorld = { ...cell, rule: rendering.rule,
+    chain: rendering.neutralNames ? neutral.slice(0, 3) : role,
+    decoys: rendering.decoys ? neutral.slice(3) : [],
+    failureKind: cell.outcome === 'yes' ? null : cell.outcome === 'relay-off' ? 'relay' : 'link',
+    failurePosition: cell.outcome === 'yes' ? null : cell.outcome === 'relay-off' ? 0 : 1,
+    targets: { positive: 2 + next(2), enabled: 1 + next(2), contrastive: 1 + next(2), negation: 1 + next(2),
+      unrelated: 1 + next(2), disabled: 1 + next(2) }, day: next(365) + 1, quantity: next(99) + 1 };
+  const payload = d17MfRender(world, next, rendering), label = d17MfWorldLabel(world);
+  if (d17MfTextOracle(payload) !== label) throw new Error('D17-MF rendering oracle disagreement');
+  return { world, label, payload };
 }
 
 /**

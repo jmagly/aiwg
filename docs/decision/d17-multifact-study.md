@@ -348,6 +348,11 @@ The score config names the run, gold and integrity files and the D17
 calibration context keys, together with their trusted digests and
 `evaluatedAt`.
 
+## Rendering follow-up
+
+The [#2871 rendering ablation draft](d17-rendering-ablation-draft.md) extends this
+tooling offline. It awaits independent development review and operator approval.
+
 ## Remaining
 
 - The live run, after independent review and operator go-ahead.
