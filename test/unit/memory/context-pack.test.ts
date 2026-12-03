@@ -129,6 +129,17 @@ describe('bounded hybrid context packs', () => {
     expect(pack.used.citationCharacters).toBeLessThanOrEqual(100);
   });
 
+  it.each(['contradicted', 'superseded', 'revoked', 'origin-unavailable'] as const)(
+    'excludes %s candidates before selecting evidence', state => {
+      const pack = buildContextPack('catalog', [
+        candidate({ locator: 'active', digest: null }),
+        candidate({ state, locator: 'disposed', text: 'An invalid catalog claim.', score: 2 }),
+      ]);
+      expect(pack.items.map(item => item.locator)).toEqual(['active']);
+      expect(pack.excluded).toEqual([{ locator: 'disposed', reason: state }]);
+    },
+  );
+
   it('combines relevant line and wiki evidence using deterministic lexical fallback', () => {
     const root = mkdtempSync(join(tmpdir(), 'aiwg-context-pack-'));
     roots.push(root);

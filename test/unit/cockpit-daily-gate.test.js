@@ -10,6 +10,19 @@ import {
   validateDailyGateReport,
 } from '../../apps/cockpit/scripts/cockpit-daily-gate-lib.mjs';
 
+// Keep the policy oracle independent of the implementation's exported list.
+const EXPECTED_REQUIRED_CHECKS = [
+  'protected_executor_auth',
+  'authorization_failures_explicit',
+  'inventory_lifecycle_session_pty',
+  'transient_recovery',
+  'bridge_executor_restart_continuity',
+  'managed_pty_working_directory',
+  'upgrade_candidate_smoke',
+  'rollback_smoke',
+  'secret_scan',
+];
+
 function passingInput() {
   return {
     mode: 'live',
@@ -25,7 +38,7 @@ function passingInput() {
       { runtime: 'vm', tier: 'preview', status: 'blocked', evidence: 'preview capacity issue' },
       { runtime: 'host', tier: 'required', status: 'pass', evidence: 'managed tmux session' },
     ],
-    checks: REQUIRED_CHECKS.map((id, index) => ({
+    checks: EXPECTED_REQUIRED_CHECKS.map((id, index) => ({
       id,
       required: true,
       status: 'pass',
@@ -58,14 +71,31 @@ describe('Cockpit daily gate report contract', () => {
   });
 
   it('accepts complete live host/container evidence and deterministically orders rows', () => {
-    const report = buildDailyGateReport(passingInput());
+    const input = passingInput();
+    input.checks.reverse();
+    const report = buildDailyGateReport(input);
+    expect(REQUIRED_CHECKS).toEqual(EXPECTED_REQUIRED_CHECKS);
     expect(report.result).toBe('pass');
     expect(report.runtimes.map((row) => row.runtime)).toEqual(['host', 'container', 'vm', 'apple']);
-    expect(report.checks.map((row) => row.id)).toEqual(REQUIRED_CHECKS);
+    expect(report.checks.map((row) => row.id)).toEqual(EXPECTED_REQUIRED_CHECKS);
     expect(validateDailyGateReport(report)).toEqual({ ok: true, errors: [] });
     const markdown = renderDailyGateMarkdown(report);
+    expect(markdown).toContain('| host | required | pass |');
+    expect(markdown).toContain('| container | required | pass |');
     expect(markdown.indexOf('| host |')).toBeLessThan(markdown.indexOf('| container |'));
     expect(markdown).toContain('Result: **PASS**');
+  });
+
+  it.each(EXPECTED_REQUIRED_CHECKS)('fails closed when required check %s is missing', (id) => {
+    const input = passingInput();
+    input.checks = input.checks.filter((row) => row.id !== id);
+    const report = buildDailyGateReport(input);
+    expect(report.result).toBe('fail');
+    expect(report.required_failures).toContain(`check:${id}:missing`);
+    expect(validateDailyGateReport(report)).toMatchObject({
+      ok: false,
+      errors: expect.arrayContaining([`required check ${id} must appear exactly once`]),
+    });
   });
 
   it.each(['skip', 'blocked', 'fail'])('fails closed when a required check is %s', (status) => {

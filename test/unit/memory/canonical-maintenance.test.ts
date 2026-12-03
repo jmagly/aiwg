@@ -100,8 +100,16 @@ describe('canonical maintenance owner', () => {
     const before = await owner.snapshot();
     await expect(unverified.apply(await operation('demote'), 'unsafe')).rejects.toThrow(/retrieval/i);
     await expect(unverified.apply(await operation('retire'), 'unsafe-retire')).rejects.toThrow(/retrieval/i);
+    const verifyRetrieval = vi.fn(async () => false);
+    const unavailable = new CanonicalMaintenanceOwner(root, { verifyRetrieval });
+    await expect(unavailable.apply(await operation('demote'), 'unavailable-demote')).rejects.toThrow(/retrieval/i);
+    await expect(unavailable.apply(await operation('retire'), 'unavailable-retire')).rejects.toThrow(/retrieval/i);
+    expect(verifyRetrieval).toHaveBeenCalledTimes(2);
     expect(await owner.snapshot()).toBe(before);
     expect(await owner.receipt('unsafe')).toBeUndefined();
+    expect(await owner.receipt('unsafe-retire')).toBeUndefined();
+    expect(await owner.receipt('unavailable-demote')).toBeUndefined();
+    expect(await owner.receipt('unavailable-retire')).toBeUndefined();
   });
 
   it('recategorizes through the canonical owner and retains authority', async () => {

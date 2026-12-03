@@ -101,6 +101,11 @@ describe('memory CLI (#966)', () => {
       const parsed = JSON.parse(stdout.join('\n'));
       expect(Array.isArray(parsed)).toBe(true);
       expect(parsed.length).toBe(3);
+      expect(parsed.map((entry: { path: string }) => entry.path).sort()).toEqual([
+        'research-complete/index.md',
+        'research-complete/notes.md',
+        'sdlc-complete/log.jsonl',
+      ]);
     });
   });
 
