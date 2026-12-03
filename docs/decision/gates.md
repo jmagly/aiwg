@@ -5,6 +5,10 @@ and live-runner reports use the shared evaluator. These gates grant no dispatch
 or promotion authority. Live studies still require their existing approval and
 environment opt-in; this migration does not enable a live run.
 
+To contribute a pack, follow the [authoring reference](gate-pack-authoring.md)
+and the [runnable pack/binding/report example](../development/gate-authoring-example.md),
+including discovery and bundle manifest registration.
+
 ## What exists
 
 - `schemas/gates/GatePack.v1alpha1.schema.json`,

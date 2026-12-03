@@ -11,6 +11,10 @@ core-only path.
 Operator decision §12.4 permits addons/extensions to ship metric-provider
 code. This document describes how that code is made safe.
 
+For core-only metrics, begin with the [pack/binding/report example](../development/gate-authoring-example.md)
+and [authoring reference](gate-pack-authoring.md). Bundle providers extend that
+same registry and binding mechanism; they add review and execution requirements.
+
 ## Threat model
 
 Provider code is untrusted even after review: a reviewed digest proves which
