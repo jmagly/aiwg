@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { syncFortemiCoreIndex } from '../../../src/artifacts/fortemi-core-sync.js';
+import * as fortemiAdapter from '../../../src/artifacts/fortemi-core-query-adapter.js';
 import { buildIndex } from '../../../src/artifacts/index-builder.js';
 import { discoverCapability, showArtifact, compoundGoverningRules, governingRuleFields, governingRuleStats } from '../../../src/artifacts/query-engine.js';
 import { buildRelations, relationId } from '../../../src/artifacts/relations-builder.js';
@@ -267,9 +268,17 @@ describe('compound action discovery (#3292)', () => {
   it('retains governing path, trigger and enforcement metadata through the default Fortemi backend', async () => {
     const expected = await discover('work approval request src/secure/key.ts');
     await syncFortemiCoreIndex(root, { graph: 'project' });
+    const query = vi.spyOn(fortemiAdapter, 'queryFortemiCoreAiwgDiscovery');
     log.mockClear();
     await discoverCapability(root, { phrase: 'work approval request src/secure/key.ts', typeFilter: ['skill'], graph: 'project', backend: 'fortemi-core', json: true, limit: 10 });
     const actual = JSON.parse(String(log.mock.calls.at(-1)?.[0]));
+    expect(query).toHaveBeenCalledExactlyOnceWith(root, expect.objectContaining({
+      graph: 'project', text: 'work approval request src/secure/key.ts', types: ['skill'],
+    }));
+    const queried = await query.mock.results[0].value;
+    expect(queried.reason).toBeUndefined();
+    expect(queried.results.length).toBeGreaterThan(0);
+    expect(actual.query.backend).toBe('fortemi-core');
     const row = actual.results.find((row: any) => row.name === 'work');
     expect(row.bound_rules.map((rule: any) => rule.name)).toEqual(['bound', 'paths', 'trigger']);
     expect(row.rule_stats).toEqual(expected.results.find((row: any) => row.name === 'work').rule_stats);
@@ -283,7 +292,9 @@ describe('compound action discovery (#3292)', () => {
     const sectionCommand = card.drill_in.sections.find((command: string) => command.endsWith('--section "Steps"'));
     expect(sectionCommand).toBeTruthy();
     await showArtifact(root, { name: card.id, graph: 'project', backend: 'local', sections: ['Steps'], json: true });
-    expect(JSON.parse(String(log.mock.calls.at(-1)?.[0])).content).not.toContain('Unneeded detail');
+    const section = JSON.parse(String(log.mock.calls.at(-1)?.[0]));
+    expect(section.content).toBe('## Steps\nPerform synthetic work after the policy check.\n');
+    expect(section.content).not.toContain('Unneeded detail');
     const check = card.required_rule_checks[0];
     await showArtifact(root, { name: check.rule_id, graph: 'project', backend: 'local', body: true, json: true });
     const rule = String(log.mock.calls.at(-1)?.[0]);

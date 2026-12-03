@@ -97,6 +97,16 @@ describe('computeStaleness', () => {
     expect(s.isStale).toBe(false);
   });
 
+  it('counts only complete elapsed days before marking a cadence overdue', () => {
+    const beforeMidnight = new Date('2026-05-26T23:59:59.999Z');
+    expect(computeStaleness('quarterly', daysAgo(90), beforeMidnight)).toEqual({
+      daysSince: 90, windowDays: 90, overdueDays: 0, isStale: false,
+    });
+    expect(computeStaleness('quarterly', daysAgo(90), new Date('2026-05-27T00:00:00Z'))).toEqual({
+      daysSince: 91, windowDays: 90, overdueDays: 1, isStale: true,
+    });
+  });
+
   it('on-demand is never stale (window null, overdue null)', () => {
     const s = computeStaleness('on-demand', daysAgo(9999), TODAY);
     expect(s.windowDays).toBeNull();
