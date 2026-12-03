@@ -67,6 +67,27 @@ describe('tools/cli/deploy.mjs', () => {
     expect(execFile).toHaveBeenLastCalledWith('aiwg', ['use', 'all'], 'long', { stdio: 'inherit' });
   });
 
+  it.each([
+    { args: ['--provider', 'codex'], expected: ['use', 'all', '--provider', 'codex'] },
+    { args: ['sdlc', '--provider', 'codex'], expected: ['use', 'sdlc', '--provider', 'codex'] },
+    { args: ['sdlc'], expected: ['use', 'sdlc'] },
+    { args: [], expected: ['use', 'all'] },
+    { args: ['--provider', 'codex', 'sdlc'], expected: ['use', 'sdlc', '--provider', 'codex'] },
+  ])('passes positional framework and provider separately: $args', async ({ args, expected }) => {
+    const { runDeploy } = await import('../../../tools/cli/deploy.mjs');
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await runDeploy(args);
+    expect(execFile).toHaveBeenCalledExactlyOnceWith('aiwg', expected, 'long', { stdio: 'inherit' });
+  });
+
+  it.each([['--provider'], ['sdlc', '--provider'], ['--provider', '--unknown'], ['--provider', '']])(
+    'rejects a missing provider value without launching: %j', async (...args) => {
+      const { runDeploy } = await import('../../../tools/cli/deploy.mjs');
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      await expect(runDeploy(args)).rejects.toThrow('--provider requires a value');
+      expect(execFile).not.toHaveBeenCalled();
+    });
+
   it('launches the Windows npm shim through Node with literal framework and provider arguments', async () => {
     const { runDeploy } = await import('../../../tools/cli/deploy.mjs');
     const root = mkdtempSync(resolve(tmpdir(), 'aiwg-deploy-shim-'));

@@ -133,8 +133,10 @@ export class AgentSupervisor extends EventEmitter {
       return;
     }
 
+    let checkInterval;
+    let shutdownTimer;
     const waitForCompletion = new Promise((resolve) => {
-      const checkInterval = setInterval(() => {
+      checkInterval = setInterval(() => {
         if (this.running.size === 0) {
           clearInterval(checkInterval);
           resolve();
@@ -143,9 +145,10 @@ export class AgentSupervisor extends EventEmitter {
     });
 
     const timeout = new Promise((resolve) => {
-      setTimeout(() => {
+      shutdownTimer = setTimeout(() => {
         // Force kill remaining
         for (const [taskId, entry] of this.running) {
+          clearTimeout(entry.timeoutTimer);
           try {
             signalChild(entry.process, 'SIGKILL');
           } catch {
@@ -160,8 +163,13 @@ export class AgentSupervisor extends EventEmitter {
       }, timeoutMs);
     });
 
-    await Promise.race([waitForCompletion, timeout]);
-    this.shutdownInProgress = false;
+    try {
+      await Promise.race([waitForCompletion, timeout]);
+    } finally {
+      clearInterval(checkInterval);
+      clearTimeout(shutdownTimer);
+      this.shutdownInProgress = false;
+    }
   }
 
   /**
@@ -293,7 +301,7 @@ export class AgentSupervisor extends EventEmitter {
       this._processQueue();
     });
 
-    this.running.set(task.id, { process: proc, task });
+    this.running.set(task.id, { process: proc, task, timeoutTimer });
     this.emit('task:started', { taskId: task.id, pid: proc.pid });
   }
 }

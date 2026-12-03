@@ -14,6 +14,10 @@
  * @tests   @test/unit/daemon/concierge/intent-router.test.js
  */
 
+import { importImpl } from '../../_resolve-impl.mjs';
+
+const { redactStructured } = await importImpl(import.meta.url, 'governance/redaction.js');
+
 // ---------------------------------------------------------------------------
 // Intent category patterns
 // ---------------------------------------------------------------------------
@@ -373,7 +377,9 @@ export class ConciergeIntentRouter {
       this._sessionLog.log({
         source: 'concierge:intent-router',
         timestamp: new Date().toISOString(),
-        ...entry,
+        // Sanitize the complete entry: fallback suggestions and nested handler
+        // data are logged alongside the message. Keep dispatch data untouched.
+        ...redactStructured(entry, { includeLength: false }).value,
       });
     } catch {
       // Non-fatal — logging failures must not disrupt routing

@@ -282,6 +282,64 @@ describe('ConciergeIntentRouter', () => {
     });
   });
 
+  describe('credential redaction at every logging path', () => {
+    it.each(['dispatch', 'low-confidence', 'no-handler', 'capability-unavailable'])(
+      'retains maintenance diagnostics and sanitizes the complete %s entry', path => {
+        const sessionLog = makeSessionLog();
+        const router = makeRouter({ sessionLog });
+        const secret = 'synthetic-audit-value';
+        const message = `aiwg update token=${secret} then check installation status`;
+        if (path === 'low-confidence') router.confidenceThreshold = 1.1;
+        if (path === 'no-handler') vi.spyOn(router, '_matchHandler').mockReturnValue(null);
+        if (path === 'capability-unavailable') vi.spyOn(router, '_checkCapability').mockReturnValue(false);
+        const result = router.route(message);
+        expect(result.category).toBe('maintenance');
+        expect(result.isSensitive).toBe(false);
+        expect(result.fallback).toBe(path !== 'dispatch');
+        if (result.fallback) expect(result.reason).toBe(path);
+        expect(sessionLog.log).toHaveBeenCalledOnce();
+        const entry = sessionLog.entries[0];
+        expect(entry.message).toBe('aiwg update token=[REDACTED:sensitive-assignment] then check installation status');
+        expect(JSON.stringify(entry)).not.toContain(secret);
+        expect(entry.category).toBe('maintenance');
+      });
+
+    it.each(['dispatch', 'low-confidence', 'no-handler', 'capability-unavailable'])(
+      'redacts credentials carried by spread result fields on %s', path => {
+        const sessionLog = makeSessionLog();
+        const secret = 'synthetic-nested-value';
+        const provider = `provider token=${secret}`;
+        const router = makeRouter({ sessionLog, provider });
+        const handler = { ...DEFAULT_HANDLERS.maintenance, description: `diagnostics password=${secret}` };
+        vi.spyOn(router, '_matchHandler').mockReturnValue(path === 'no-handler' ? null : handler);
+        if (path === 'low-confidence') router.confidenceThreshold = 1.1;
+        if (path === 'capability-unavailable') vi.spyOn(router, '_checkCapability').mockReturnValue(false);
+        vi.spyOn(router, '_buildFallbackSuggestion').mockReturnValue(`diagnostics token=${secret}`);
+        const result = router.route('aiwg update');
+        expect(sessionLog.log).toHaveBeenCalledOnce();
+        expect(JSON.stringify(sessionLog.entries[0])).not.toContain(secret);
+        // Log sanitization must not mutate dispatch data or user responses.
+        expect(result.provider).toBe(['dispatch', 'capability-unavailable'].includes(path) ? provider : null);
+        if (result.fallback) expect(result.suggestion).toContain(secret);
+        else expect(result.handler).toBe(handler);
+      });
+
+    it.each(['aiwg update', 'aiwg doctor; check key rotation status'])(
+      'keeps ordinary maintenance text: %s', message => {
+        const sessionLog = makeSessionLog();
+        const result = makeRouter({ sessionLog }).route(message);
+        expect(result.isSensitive).toBe(false);
+        expect(sessionLog.entries[0].message).toBe(message);
+      });
+
+    it('does not leak input if redaction exceeds the helper byte limit', () => {
+      const sessionLog = makeSessionLog();
+      const router = makeRouter({ sessionLog });
+      expect(() => router.route(`aiwg update ${'x'.repeat(8 * 1024 * 1024 + 1)}`)).not.toThrow();
+      expect(sessionLog.log).not.toHaveBeenCalled();
+    });
+  });
+
   describe('fallback suggestions', () => {
     it('provides clarification suggestion for low-confidence', () => {
       const router = makeRouter({ confidenceThreshold: 0.99 });
