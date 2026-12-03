@@ -57,26 +57,29 @@ export function parseLog(content: string): ActivityEntry[] {
 
 /**
  * Parse a `YYYY-MM-DD HH:MM` UTC timestamp into a Date. Returns null on
- * malformed input.
+ * malformed input or impossible calendar/time components.
  */
 export function parseUtcTimestamp(raw: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/.exec(raw);
   if (!m) return null;
-  const [, y, mo, d, h, mi] = m;
-  const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), 0));
-  if (Number.isNaN(date.getTime())) return null;
+  const [, y, mo, d, h, mi] = m.map(Number);
+  // setUTCFullYear preserves years 0000–0099, which Date.UTC maps to 1900–1999.
+  const date = new Date(0);
+  date.setUTCFullYear(y, mo - 1, d);
+  date.setUTCHours(h, mi, 0, 0);
+  // Date setters normalize out-of-range parts; reject any such rollover.
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1
+    || date.getUTCDate() !== d || date.getUTCHours() !== h
+    || date.getUTCMinutes() !== mi) return null;
   return date;
 }
 
 /**
  * Parse a `YYYY-MM-DD` date (interpreted as UTC midnight). Returns null
- * on malformed input. Used by `--since` filtering.
+ * on malformed input or impossible calendar dates. Used by `--since` filtering.
  */
 export function parseUtcDate(raw: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
   if (!m) return null;
-  const [, y, mo, d] = m;
-  const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), 0, 0, 0));
-  if (Number.isNaN(date.getTime())) return null;
-  return date;
+  return parseUtcTimestamp(`${raw} 00:00`);
 }

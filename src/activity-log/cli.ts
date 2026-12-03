@@ -24,7 +24,7 @@ import {
   type ActivityEntry,
   type ActivityOperation,
 } from './types.js';
-import { parseLog, parseUtcDate } from './parser.js';
+import { parseLine, parseLog, parseUtcDate } from './parser.js';
 import { resolveStorage, type StorageAdapter } from '../storage/index.js';
 import { redactText } from '../governance/redaction.js';
 
@@ -219,7 +219,17 @@ async function handleRotate(args: string[]): Promise<void> {
   const opts = parseRotateArgs(args);
   const adapter = await resolveStorage('activity_log');
   const existing = (await adapter.read(LOG_PATH)) ?? '';
-  const entries = parseLog(existing);
+  // Preserve each physical line, including its whitespace and line ending.
+  // Continuations belong to the preceding recognized entry; a leading prefix
+  // belongs to the archive whenever any entries are rotated.
+  const entries: (ActivityEntry & { raw: string })[] = [];
+  let prefix = '';
+  for (const line of existing.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
+    const entry = parseLine(line);
+    if (entry) entries.push({ ...entry, raw: line });
+    else if (entries.length) entries[entries.length - 1].raw += line;
+    else prefix += line;
+  }
 
   if (entries.length === 0) {
     throw new Error(
@@ -250,12 +260,15 @@ async function handleRotate(args: string[]): Promise<void> {
     );
   }
 
-  // Write archive (full historical content, oldest-first to match log order)
-  const archiveBody = archived.map((e) => formatEntry(e)).join('\n') + '\n';
+  // Select by timestamp as before, but emit raw blocks in source order.
+  const archivedSet = new Set(archived);
+  const archiveBody = prefix + entries.filter((e) => archivedSet.has(e)).map((e) => e.raw).join('');
+  // The fs adapter stages writes then renames: a failed write cannot truncate
+  // the original. Commit the archive first; the two files are not a transaction.
   await adapter.write(archivePath, archiveBody);
 
   // Rewrite the live log with the retained tail
-  const liveBody = kept.length > 0 ? kept.map((e) => formatEntry(e)).join('\n') + '\n' : '';
+  const liveBody = entries.filter((e) => !archivedSet.has(e)).map((e) => e.raw).join('');
   await adapter.write(LOG_PATH, liveBody);
 
   // Append a rotate-record entry to the live log (also exercises the
@@ -264,7 +277,8 @@ async function handleRotate(args: string[]): Promise<void> {
   if (typeof adapter.append === 'function') {
     await adapter.append(
       LOG_PATH,
-      formatEntry({ timestamp: new Date(), operation: 'archive', summary: recordSummary }) + '\n'
+      (liveBody && !liveBody.endsWith('\n') ? '\n' : '') +
+        formatEntry({ timestamp: new Date(), operation: 'archive', summary: recordSummary }) + '\n'
     );
   } else {
     const live = (await adapter.read(LOG_PATH)) ?? '';
@@ -314,10 +328,10 @@ function parseKeepLast(raw: string): NonNullable<RotateArgs['keepLast']> {
   throw new Error(`--keep-last must be <N>d or <N> (got ${JSON.stringify(raw)})`);
 }
 
-function splitForRotation(
-  sortedAsc: ActivityEntry[],
+function splitForRotation<T extends ActivityEntry>(
+  sortedAsc: T[],
   keepLast: RotateArgs['keepLast']
-): { kept: ActivityEntry[]; archived: ActivityEntry[] } {
+): { kept: T[]; archived: T[] } {
   if (!keepLast) {
     return { kept: [], archived: sortedAsc };
   }
@@ -333,8 +347,8 @@ function splitForRotation(
   }
   // duration_ms
   const cutoff = Date.now() - keepLast.ms;
-  const kept: ActivityEntry[] = [];
-  const archived: ActivityEntry[] = [];
+  const kept: T[] = [];
+  const archived: T[] = [];
   for (const e of sortedAsc) {
     if (e.timestamp.getTime() >= cutoff) kept.push(e);
     else archived.push(e);
