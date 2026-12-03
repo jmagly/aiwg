@@ -50,6 +50,22 @@ describe('activity-log/types', () => {
 
 describe('activity-log/parser', () => {
   describe('parseUtcTimestamp', () => {
+    it.each([
+      '2026-00-01 10:00', '2026-13-01 10:00',
+      '2026-01-00 10:00', '2026-01-32 10:00', '2026-04-31 10:00',
+      '2026-02-30 10:00', '2026-02-29 10:00', '1900-02-29 10:00',
+      '2026-03-01 24:00', '2026-03-01 99:00',
+      '2026-03-01 23:60', '2026-03-01 23:99',
+    ])('rejects impossible timestamp %s', (raw) => {
+      expect(parseUtcTimestamp(raw)).toBeNull();
+      expect(parseLine(`## [${raw}] update | impossible`)).toBeNull();
+    });
+
+    it.each(['2024-02-29', '2000-02-29', '2026-12-31', '0099-01-01', '0000-02-29'])
+    ('preserves valid calendar components at 23:59 on %s', (raw) => {
+      expect(parseUtcTimestamp(`${raw} 23:59`)?.toISOString()).toBe(`${raw}T23:59:00.000Z`);
+    });
+
     it('parses canonical timestamps', () => {
       const d = parseUtcTimestamp('2026-04-28 14:33');
       expect(d).toEqual(new Date(Date.UTC(2026, 3, 28, 14, 33)));
@@ -63,6 +79,19 @@ describe('activity-log/parser', () => {
   });
 
   describe('parseUtcDate', () => {
+    it.each([
+      '2026-00-01', '2026-13-01', '2026-01-00', '2026-01-32',
+      '2026-04-31', '2026-02-30', '2026-02-29', '1900-02-29',
+      '2026-03-01 24:00', '2026-03-01 23:60',
+    ])('rejects impossible or non-date input %s', (raw) => {
+      expect(parseUtcDate(raw)).toBeNull();
+    });
+
+    it.each(['2024-02-29', '2000-02-29', '2026-12-31', '0099-01-01', '0000-02-29'])
+    ('preserves valid calendar components at UTC midnight on %s', (raw) => {
+      expect(parseUtcDate(raw)?.toISOString()).toBe(`${raw}T00:00:00.000Z`);
+    });
+
     it('parses YYYY-MM-DD as UTC midnight', () => {
       const d = parseUtcDate('2026-04-28');
       expect(d).toEqual(new Date(Date.UTC(2026, 3, 28)));
@@ -102,6 +131,16 @@ describe('activity-log/parser', () => {
   });
 
   describe('parseLog', () => {
+    it('skips impossible timestamps while retaining valid surrounding entries', () => {
+      const entries = parseLog([
+        '## [2026-03-01 10:00] update | between',
+        '## [2026-02-30 10:00] update | impossible day',
+        '## [2026-03-01 24:00] update | impossible hour',
+        '## [2026-03-05 10:00] update | after',
+      ].join('\n'));
+      expect(entries.map((entry) => entry.summary)).toEqual(['between', 'after']);
+    });
+
     it('skips blank lines and malformed entries', () => {
       const content = [
         '## [2026-04-28 14:33] create | first',
