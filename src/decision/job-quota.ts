@@ -1,6 +1,7 @@
 import { join } from 'node:path';
+import { hostname } from 'node:os';
 import { lstat, mkdir, readFile, rm } from 'node:fs/promises';
-import { acquireDirectoryLock } from '../artifacts/prebuilt-build-lock.js';
+import { acquireDirectoryLock, parseDirectoryLockOwner } from '../artifacts/prebuilt-build-lock.js';
 import { canonicalJson } from '../security/artifact-trust.js';
 import type { DecisionJob } from './job-contract.js';
 import { canonicalizeInitialJob, FileJobStore, JobConflictError, type JobScope, type JobSnapshot, type JobStore } from './job-store.js';
@@ -31,9 +32,10 @@ export async function recoverStaleJobQuotaLock(directory: string,
     const ownerInfo = await lstat(ownerFile);
     if (!ownerInfo.isFile() || (ownerInfo.mode & 0o077) !== 0) throw new JobConflictError('Invalid job lock owner');
     const token = (await readFile(ownerFile, 'utf8')).trim();
-    const match = /^([1-9][0-9]*):([0-9a-f-]{36})$/.exec(token);
-    if (!match || !Number.isSafeInteger(Number(match[1]))) throw new JobConflictError('Invalid job lock owner');
-    const pid = Number(match[1]);
+    const owner = parseDirectoryLockOwner(token);
+    if (!owner) throw new JobConflictError('Invalid job lock owner');
+    if (owner.host !== hostname()) return false;
+    const { pid } = owner;
     const isDead = () => {
       try { process.kill(pid, 0); return false; }
       catch (error) { if ((error as NodeJS.ErrnoException).code === 'ESRCH') return true; throw error; }

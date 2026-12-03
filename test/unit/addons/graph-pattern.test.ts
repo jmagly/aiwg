@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -98,6 +98,36 @@ describe('graph.flow.aiwg.io GraphPlaybook profile', () => {
     const graph = fixture();
     delete graph.spec.nodes.find((node: any) => node.id === 'approval').hitl.deadline;
     expect(codes(graph)).toContain('GRAPH_SCHEMA_INVALID');
+  });
+
+  it.each(['not-a-date', '2026-02-30T10:00:00Z', '2026-12-03T10:00:00'])('rejects malformed HITL deadline %s', deadline => {
+    const graph = fixture();
+    graph.spec.nodes.find((node: any) => node.id === 'approval').hitl.deadline = deadline;
+    expect(validateGraphPlaybook(graph)).toMatchObject({ valid: false, diagnostics: [expect.objectContaining({
+      code: 'GRAPH_SCHEMA_INVALID', path: `/spec/nodes/${graph.spec.nodes.findIndex((node: any) => node.id === 'approval')}/hitl/deadline`, details: expect.objectContaining({ keyword: 'format' }),
+    })] });
+  });
+
+  it.each(['2026-12-03T10:00:00Z', '2026-12-03T10:00:00-05:00'])('accepts valid HITL deadline %s', deadline => {
+    const graph = fixture();
+    graph.spec.nodes.find((node: any) => node.id === 'approval').hitl.deadline = deadline;
+    expect(validateGraphPlaybook(graph).valid).toBe(true);
+  });
+
+  it('validates every shipped fixture and every scaffold template', async () => {
+    for (const name of readdirSync(resolve(ROOT, 'fixtures')).filter(name => name.endsWith('.json'))) {
+      const report = validateGraphPlaybook(fixture(name.slice(0, -5)));
+      expect(report.valid, `${name}: ${JSON.stringify(report.diagnostics)}`).toBe(true);
+    }
+    const cwd = mkdtempSync(resolve(tmpdir(), 'aiwg-graph-templates-'));
+    try {
+      for (const template of ['loop-with-approval', 'screen-fanout-synthesize', 'sandbox-task-with-retry']) {
+        expect((await graphScaffold([template, '--template', template], { cwd })).exitCode).toBe(0);
+        const graph = JSON.parse(readFileSync(resolve(cwd, '.aiwg/workflow/graph', template, 'graph.json'), 'utf8'));
+        const report = validateGraphPlaybook(graph);
+        expect(report.valid, `${template}: ${JSON.stringify(report.diagnostics)}`).toBe(true);
+      }
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
   });
 
   it('rejects retrying side effects without inherited idempotency safeguards', () => {

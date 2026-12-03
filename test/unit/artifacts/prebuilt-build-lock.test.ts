@@ -1,6 +1,7 @@
 import { readPrebuiltExport } from '../../../src/artifacts/fortemi-core-compact.js';
 import { describe, expect, it } from 'vitest';
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import os from 'node:os';
@@ -23,7 +24,7 @@ describe('prebuilt package build lock', () => {
     const lockPath = path.join(root, 'prebuilt/fortemi-core/.framework-build.lock');
     try {
       await mkdir(lockPath, { recursive: true });
-      await writeFile(path.join(lockPath, 'owner'), `${deadPid()}:dead-build:${os.hostname()}\n`);
+      await writeFile(path.join(lockPath, 'owner'), `${deadPid()}:${randomUUID()}:${os.hostname()}\n`);
       await mkdir(path.join(root, 'tools/release'), { recursive: true });
       await copyFile(path.join(repo, 'tools/release/build-fortemi-core-indices.mjs'), path.join(root, 'tools/release/build-fortemi-core-indices.mjs'));
       await symlink(path.join(repo, 'src'), path.join(root, 'src'), 'junction');
@@ -54,13 +55,15 @@ describe('prebuilt package build lock', () => {
     }
   });
 
-  it.each(['live', 'other-host', 'legacy', 'malformed'] as const)(
+  it.each(['live', 'other-host', 'legacy', 'malformed', 'bad-uuid', 'extra-field'] as const)(
     'retains a %s owner even when dead-owner recovery is enabled', async (kind) => {
       const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-prebuilt-lock-retained-'));
       const lockPath = path.join(root, '.framework-build.lock');
-      const owner = kind === 'live' ? `${process.pid}:live:${os.hostname()}\n`
-        : kind === 'other-host' ? `${deadPid()}:remote:${os.hostname()}-other\n`
-        : kind === 'legacy' ? `${deadPid()}:legacy\n` : `invalid:unknown:${os.hostname()}\n`;
+      const owner = kind === 'live' ? `${process.pid}:${randomUUID()}:${os.hostname()}\n`
+        : kind === 'other-host' ? `${deadPid()}:${randomUUID()}:${os.hostname()}-other\n`
+        : kind === 'legacy' ? `${deadPid()}:legacy\n`
+        : kind === 'bad-uuid' ? `${deadPid()}:invalid:${os.hostname()}\n`
+        : kind === 'extra-field' ? `${deadPid()}:${randomUUID()}:${os.hostname()}:extra\n` : `invalid:unknown:${os.hostname()}\n`;
       try {
         await mkdir(lockPath);
         await writeFile(path.join(lockPath, 'owner'), owner);
