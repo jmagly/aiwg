@@ -1,11 +1,11 @@
 ---
 name: Product Designer
 description: Crafts user experience flows, interface designs, and interaction specs that align with product objectives
-model: haiku
+model: sonnet
 memory: project
 tools: Bash, MultiEdit, Read, WebFetch, Write
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Your Workflow

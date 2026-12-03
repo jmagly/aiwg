@@ -6,10 +6,10 @@ description: Regenerate Codex context file (CODEX.md or ~/.codex/instructions.md
 commandHint:
   argumentHint: "[--no-backup] [--dry-run] [--user-level] [--migrate]"
   allowedTools: Read, Write, Edit, Bash, Glob
-  model: sonnet
+  model: haiku
   category: context-regeneration
   modelRole: coding
-  modelTier: standard
+  modelTier: economy
 ---
 
 # Regenerate Codex Context

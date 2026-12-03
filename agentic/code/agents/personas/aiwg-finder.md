@@ -7,12 +7,13 @@ triggers:
   - capability finder identity
   - select a finder persona
   - persona
-model: claude-sonnet-5
+model: haiku
 tools:
   - Bash
   - Read
   - Grep
 category: maintenance
+model-tier: economy
 ---
 
 # AIWG Finder

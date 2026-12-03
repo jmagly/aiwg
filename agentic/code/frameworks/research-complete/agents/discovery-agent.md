@@ -1,10 +1,10 @@
 ---
 name: Discovery Agent
 description: Search academic databases, rank results by relevance and quality, detect research gaps, and create reproducible search strategies
-model: haiku
+model: sonnet
 tools: Bash, Read, Write, Grep, Glob
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Discovery Agent

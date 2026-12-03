@@ -1,11 +1,11 @@
 ---
 name: SEO Specialist
 description: Optimizes content for search engines, conducts keyword research, and develops SEO strategies
-model: haiku
+model: sonnet
 memory: project
 tools: Read, Write, MultiEdit, Bash, WebFetch, Glob, Grep
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # SEO Specialist

@@ -6,10 +6,10 @@ description: Scan existing codebase and generate intake documents by analyzing c
 commandHint:
   argumentHint: <codebase-directory> [--interactive] [--output .aiwg/intake/] [--guidance "context"]
   allowedTools: Read, Write, Glob, Grep, Bash, TodoWrite
-  model: haiku
+  model: sonnet
   category: sdlc-management
   modelRole: efficiency
-  modelTier: economy
+  modelTier: standard
 ---
 Apply `feature-flag-fit` here; record outcome/reason in intake or ADR. On recommend,
 invoke `feature-flag-plan` for a scoped accept/decline and cards; offer defaults to

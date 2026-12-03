@@ -6,10 +6,10 @@ description: Scaffold compact PROF-P entity profiles for unprofiled hub authors 
 commandHint:
   argumentHint: "[--limit N] [--scan N] [--write]"
   allowedTools: Read, Bash, Write
-  model: sonnet
+  model: haiku
   category: research-profiles
   modelRole: coding
-  modelTier: standard
+  modelTier: economy
 ---
 
 # Profile Generate

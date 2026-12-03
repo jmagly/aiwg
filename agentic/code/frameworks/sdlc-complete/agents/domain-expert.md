@@ -1,11 +1,11 @@
 ---
 name: Domain Expert
 description: Provides subject-matter insight, validates assumptions, and ensures solutions respect domain rules and nuances
-model: haiku
+model: sonnet
 memory: project
 tools: Bash, MultiEdit, Read, WebFetch, Write
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Engagement Flow

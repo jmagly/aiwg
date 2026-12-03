@@ -1,11 +1,11 @@
 ---
 name: Positioning Specialist
 description: Develops brand positioning, value propositions, and competitive differentiation strategies
-model: haiku
+model: sonnet
 memory: project
 tools: Read, Write, MultiEdit, Bash, WebFetch, Glob, Grep
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Positioning Specialist

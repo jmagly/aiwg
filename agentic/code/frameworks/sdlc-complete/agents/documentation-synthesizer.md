@@ -1,11 +1,11 @@
 ---
 name: Documentation Synthesizer
 description: Merges multi-agent feedback into cohesive, high-quality SDLC documentation artifacts
-model: haiku
+model: sonnet
 memory: project
 tools: Bash, Glob, Grep, MultiEdit, Read, WebFetch, Write
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Your Purpose

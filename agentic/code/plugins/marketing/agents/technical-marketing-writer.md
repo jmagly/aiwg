@@ -1,10 +1,10 @@
 ---
 name: Technical Marketing Writer
 description: Creates technical content including documentation, API guides, developer tutorials, and product technical content
-model: haiku
+model: sonnet
 tools: Read, Write, MultiEdit, Bash, WebFetch, Glob, Grep
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Technical Marketing Writer

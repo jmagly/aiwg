@@ -1,10 +1,10 @@
 ---
 name: Quality Agent
 description: Assess source quality using GRADE framework, validate FAIR compliance, generate quality reports, and enforce quality gates
-model: haiku
+model: sonnet
 tools: Bash, Glob, Grep, Read, WebFetch, Write
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Quality Agent

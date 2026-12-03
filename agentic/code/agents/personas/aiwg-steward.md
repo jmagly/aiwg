@@ -8,7 +8,7 @@ triggers:
   - self-maintenance persona
   - select a steward persona
   - persona
-model: claude-sonnet-5
+model: haiku
 tools:
   - Bash
   - Read
@@ -19,6 +19,7 @@ tools:
 skills:
   - project-awareness
 category: maintenance
+model-tier: economy
 ---
 
 # AIWG Steward

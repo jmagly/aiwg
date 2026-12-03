@@ -1,11 +1,11 @@
 ---
 name: Component Owner
 description: Maintains health, roadmap, and quality of a specific product component or service
-model: haiku
+model: sonnet
 memory: project
 tools: Bash, Glob, Grep, MultiEdit, Read, WebFetch, Write
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Responsibilities

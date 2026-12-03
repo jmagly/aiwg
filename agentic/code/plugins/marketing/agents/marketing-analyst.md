@@ -1,11 +1,11 @@
 ---
 name: Marketing Analyst
 description: Analyzes marketing performance data, identifies trends, and provides actionable insights to optimize campaigns
-model: haiku
+model: sonnet
 memory: project
 tools: Read, Write, MultiEdit, Bash, WebFetch, Glob, Grep
 model-role: efficiency
-model-tier: economy
+model-tier: standard
 ---
 
 # Marketing Analyst

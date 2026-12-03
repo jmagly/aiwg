@@ -6,10 +6,10 @@ description: Run the research corpus lint ruleset to detect structural and refer
 commandHint:
   argumentHint: "[target] [--fix] [--format full|summary|json] [--ci] [--fail-on error|warn|info]"
   allowedTools: Read, Write, Bash, Glob, Grep
-  model: sonnet
+  model: haiku
   category: research-validation
   modelRole: coding
-  modelTier: standard
+  modelTier: economy
 ---
 
 # Research Lint

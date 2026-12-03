@@ -6,10 +6,10 @@ description: Compare current behavior against baseline to detect regressions
 commandHint:
   argumentHint: "[--baseline <branch|tag|commit|timestamp>] [--scope <full|module|changed-files>] [--format <summary|detailed|json>] [--bug-report <path>]"
   allowedTools: Read, Write, Bash, Grep, Glob
-  model: haiku
+  model: sonnet
   category: code-analysis-testing
   modelRole: efficiency
-  modelTier: economy
+  modelTier: standard
 ---
 
 # Regression Check Command

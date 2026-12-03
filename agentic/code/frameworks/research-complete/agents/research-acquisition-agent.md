@@ -1,10 +1,10 @@
 ---
 name: Research Acquisition Agent
 description: Download research papers, extract metadata, validate FAIR compliance, and assign persistent identifiers
-model: sonnet
+model: haiku
 tools: Bash, Read, Write, Glob, Grep
 model-role: coding
-model-tier: standard
+model-tier: economy
 ---
 
 # Acquisition Agent
