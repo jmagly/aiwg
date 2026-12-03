@@ -120,6 +120,10 @@ describe('activity-log CLI', () => {
     it('respects --limit', async () => {
       await main(['show', '--limit', '2']);
       expect(stdout).toHaveLength(2);
+      expect(stdout).toEqual([
+        '## [2026-04-25 14:00] deploy | research to claude',
+        '## [2026-04-20 09:30] update | foo.md',
+      ]);
     });
 
     it('filters by --operation', async () => {

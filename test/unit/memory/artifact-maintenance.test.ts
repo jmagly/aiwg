@@ -172,6 +172,8 @@ describe('semantic-memory owner maintenance', () => {
   });
 
   it('retires with a tombstone, keeps original source and excludes rebuilt query/discovery results; restore reverses it', async () => {
+    await queryIndex(root, { text: 'Amber' }, { backend: 'local', json: true });
+    expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string).results.map((item: { path: string }) => item.path)).toEqual([first]);
     await owner.apply(await operation('retire'), 'retire');
     expect(fs.existsSync(path.join(root, first))).toBe(true);
     expect(record().tombstone).toMatchObject({ reason: 'Reviewed synthetic maintenance', reviewer: 'synthetic operator', disposition: 'retired' });
@@ -198,6 +200,12 @@ describe('semantic-memory owner maintenance', () => {
     expect(source().body).toBe(bodies[first]);
     const history = (source().data.memoryMaintenance as { history: MemoryRecord[] }).history;
     expect(history.find(item => item.lifecycle === 'retired')?.tombstone).toMatchObject({ disposition: 'retired', reviewer: 'synthetic operator' });
+    output.mockClear();
+    await queryIndex(root, { text: 'Amber' }, { backend: 'local', json: true });
+    expect(JSON.parse(output.mock.calls.at(-1)![0] as string).results.map((item: { path: string }) => item.path)).toEqual([first]);
+    output.mockClear();
+    await discoverCapability(root, { phrase: 'Amber', graph: 'project', backend: 'local', json: true });
+    expect(JSON.parse(output.mock.calls.at(-1)![0] as string).results.map((item: { path: string }) => item.path)).toEqual([first]);
   });
 
   it.each(['supersede', 'split', 'merge'] as const)('%s preserves originals, aliases and replacement lineage', async op => {

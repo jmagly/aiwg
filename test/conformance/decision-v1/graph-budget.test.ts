@@ -12,6 +12,13 @@ const graph: DecisionGraph = { schemaVersion: 'decision-graph/v1', id: 'ledger',
 };
 const plan = planDecisionGraph(graph, new Set([pin.digest]));
 describe('DAG pre-dispatch reservation with fake clock', () => {
+  it.each(['attempts', 'tokens', 'costMicros'] as const)('rejects a %s overrun with time remaining and cancels further dispatch', field => {
+    const ledger = new GraphBudgetLedger(graph, plan, [], () => 0);
+    const estimate = { attempts: 1, tokens: 1, costMicros: 1 };
+    const settle = ledger.reserve(0, estimate);
+    expect(() => settle({ ...estimate, [field]: 2 })).toThrow(/usage exceeded reservation/);
+    expect(() => ledger.reserve(0, estimate)).toThrow(/cancelled/);
+  });
   it('DAG-019 enforces minimum caller ceiling and concurrent stage capacity', () => {
     let now = 0;
     const ledger = new GraphBudgetLedger(graph, plan, [{ tokens: 3 }], () => now);

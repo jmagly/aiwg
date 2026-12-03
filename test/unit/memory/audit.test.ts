@@ -9,6 +9,7 @@ import { main, parseMemoryAuditOptions } from '../../../src/memory/cli.js';
 import { memoryRecordId, type MemoryRecord } from '../../../src/memory/maintenance-record.js';
 import { sha256 } from '../../../src/memory/context-pack.js';
 import { listProviderMemoryAdapters } from '../../../src/memory/provider-memory-adapter.js';
+import { PROVIDER_IDS } from '../../../src/providers/provider-definitions.js';
 import chain from '../../fixtures/memory-maintenance/import-chain.json';
 import cycle from '../../fixtures/memory-maintenance/transitive-include-cycle.json';
 import collision from '../../fixtures/memory-maintenance/alias-collision.json';
@@ -346,6 +347,7 @@ describe('read-only memory inventory', () => {
 
   it('enumerates the complete adapter registry, with opaque hidden content for every provider', async () => {
     const report = await auditMemory();
+    expect(report.providers.map(p => p.id)).toEqual(PROVIDER_IDS);
     expect(report.providers.map(p => p.id)).toEqual(listProviderMemoryAdapters().map(a => a.providerId));
     for (const provider of report.providers) expect(report.items.some(i => i.sourcePath === `provider:${provider.id}:system` && i.observation.status === 'opaque')).toBe(true);
     expect(report.items.every(i => i.observation.evidence.at && i.observation.evidence.source)).toBe(true);

@@ -167,6 +167,9 @@ describe('paired offline benchmark: compiled DAG / independently authored Flow b
         undefined, record => records.push(structuredClone(record)));
       const report = await executeFlowGraph(compiled, { validation: { catalogIds: new Set([skill]) },
         invokeNode: adapter, runId: `dag-${index}` });
+      if (pattern === 'taxonomy-beam') {
+        expect(report.results.select.outputs.result, `DAG winner for task ${index}`).toEqual([current.label]);
+      }
       const receipt = finalizeDecisionGraphRun(graph, plan, report, records, narrow(pattern));
       const dagMs = performance.now() - started;
       outcomes[receipt.outcome] = (outcomes[receipt.outcome] ?? 0) + 1;
@@ -177,6 +180,9 @@ describe('paired offline benchmark: compiled DAG / independently authored Flow b
       started = performance.now();
       const plain = await executeFlowGraph(explicit, { validation: { catalogIds: new Set([skill]) },
         invokeNode: graphBeamFlowInvoker(graph, provider, narrow(pattern)), runId: `flow-${index}` });
+      if (pattern === 'taxonomy-beam') {
+        expect(plain.results.select.outputs.result, `Flow winner for task ${index}`).toEqual([current.label]);
+      }
       const flowMs = performance.now() - started;
       add(flow, plain, baselineAnswer(pattern, plain), current.label, calls - before, flowMs);
       expect(Object.keys(report.results).sort()).toEqual(Object.keys(plain.results).sort());

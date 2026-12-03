@@ -189,8 +189,11 @@ describe('CLI Router Characterization Tests', () => {
         const result1 = runCli(['ralph']);
         const result2 = runCli(['-ralph']);
         const result3 = runCli(['--ralph']);
-        // All should mention ralph in some way
-        expect(result1.stdout + result1.stderr + result2.stdout + result2.stderr + result3.stdout + result3.stderr).toBeDefined();
+        for (const result of [result1, result2, result3]) {
+          expect(result.exitCode, result.stdout + result.stderr).toBe(1);
+          expect(result.stderr).toContain('Objective is required');
+          expect(result.stderr).toContain('Usage: aiwg ralph');
+        }
       });
     });
   });
