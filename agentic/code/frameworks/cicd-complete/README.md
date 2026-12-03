@@ -17,6 +17,10 @@ This end-user framework is separate from AIWG's repository CI and release toolin
 The package ships the kernel [cicd-quickref](skills/cicd-quickref/SKILL.md),
 [CIPipeline](schemas/ci-pipeline.schema.json) and
 [CIEnvironment](schemas/ci-environment.schema.json) draft-07 schemas.
+The additive [CIRuntimeBindings](schemas/ci-runtime-bindings.schema.json) v1
+contract makes reviewed implementations and binding inputs checkable. The existing
+job-execution preflight owns bounded direct lowering and repeatability checks;
+the [schema contract](docs/ci-schema-contracts.md) describes migration and limits.
 It also ships five agents (`ci-architect`, `ci-renderer`, `ci-doctor`,
 `ci-release-engineer`, `supply-chain-guard`), eleven lifecycle skills, seven
 templates, phase guides with gate criteria, a CI capability library with the

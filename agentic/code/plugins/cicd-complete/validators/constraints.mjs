@@ -3,7 +3,9 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import Ajv from 'ajv';
-import { resolveJobExecution, checkJobExecutionDrift, checkGateExecutionDrift, hasExecutionControls } from './job-execution.mjs';
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { resolveJobExecution, checkJobExecutionDrift, checkGateExecutionDrift, checkDirectExecutionDrift, hasExecutionControls } from './job-execution.mjs';
 import { recoveryValidators } from './recovery.mjs';
 import { load } from 'js-yaml';
 import { capacityValidators } from './capacity.mjs';
@@ -70,7 +72,7 @@ export function loadConstraintRegistry({ root = frameworkRoot, extensionRoots = 
   environmentSchema.definitions.knownConstraintId = definitions.size
     ? { enum: [...definitions.keys()] } : { not: {} };
   return { definitions, profiles, environmentSchema, validateEnvironment: compile(environmentSchema),
-    validatePipeline: compile(schema('ci-pipeline')) };
+    validatePipeline: compile(schema('ci-pipeline')), validateBindings: compile(schema('ci-runtime-bindings')) };
 }
 
 export function resolveEnvironmentConstraints(environment, registry) {
@@ -108,12 +110,16 @@ export function resolveEnvironmentConstraints(environment, registry) {
 export function validateConstraints(pipeline, environments, registry, { phase = 'render-time', validators = {}, workflows = [], shapeBindings = {}, executionBindings = {} } = {}) {
   if (!['schema', 'render-time', 'audit-time'].includes(phase)) throw new Error(`unknown phase '${phase}'`);
   assertValid(registry.validatePipeline, pipeline, 'CIPipeline');
+  if (executionBindings.apiVersion !== undefined || executionBindings.kind !== undefined || executionBindings.render_contract !== undefined) {
+    assertValid(registry.validateBindings, executionBindings, 'CIRuntimeBindings');
+  }
   const execution = resolveJobExecution(pipeline, environments, executionBindings);
   if (phase === 'audit-time' && !workflows.length && (hasExecutionControls(pipeline, environments) || executionBindings.gates)) {
     throw new Error('job execution: audit requires a workflow preview');
   }
   checkJobExecutionDrift(pipeline, workflows, execution);
   checkGateExecutionDrift(pipeline, workflows, execution, executionBindings);
+  checkDirectExecutionDrift(pipeline, environments, executionBindings, workflows);
   const availableValidators = { ...capacityValidators, ...pipelineShapeValidators({ workflows, shapeBindings }), ...recoveryValidators, ...validators };
   const diagnostics = [];
   const byName = new Map();
@@ -169,8 +175,53 @@ export function renderWithConstraints(pipeline, environments, registry, project,
       resolveJobExecution(pipeline, environments, options.executionBindings));
     checkGateExecutionDrift(pipeline, previews.map(preview => typeof preview === 'string' ? load(preview) : preview),
       resolveJobExecution(pipeline, environments, options.executionBindings), options.executionBindings);
+    checkDirectExecutionDrift(pipeline, environments, options.executionBindings ?? {},
+      previews.map(preview => typeof preview === 'string' ? load(preview) : preview));
   }
   return output;
+}
+
+// Run the reviewed projection twice with isolated inputs. Callers can use a fresh
+// process per callback; checking each result against the source detects stable
+// misrendering as well as byte instability. This never installs or executes CI.
+export function renderRepeatably(pipeline, environments, registry, project, options = {}) {
+  const { template, pins, executionBindings } = options;
+  if (typeof template !== 'string' || !template || typeof pins !== 'string' || !pins
+    || executionBindings?.render_contract !== 'ordered-actions/v1') {
+    throw new Error('render repeatability: reviewed template, pins and versioned direct binding required');
+  }
+  const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+  const inputs = { pipeline, environments, bindings: executionBindings };
+  const baseline = structuredClone(inputs);
+  const outputs = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const copy = structuredClone(baseline);
+    const output = renderWithConstraints(copy.pipeline, copy.environments, registry,
+      (source, envs) => project(source, envs, copy.bindings), { ...options, executionBindings: copy.bindings });
+    if (!isDeepStrictEqual(copy, baseline)) throw new Error('render repeatability: renderer mutated reviewed inputs');
+    if (typeof output !== 'string') throw new Error('render repeatability: one UTF-8 workflow required');
+    const audit = validateConstraints(copy.pipeline, copy.environments, registry, { ...options,
+      executionBindings: copy.bindings, phase: 'audit-time', workflows: [load(output)] });
+    if (!audit.valid) throw new Error('render repeatability: semantic audit blocked');
+    const actions = new Set(pins.split('\n').filter(line => line.startsWith('action '))
+      .map(line => { const [, action, sha] = line.split(/\s+/); return `${action}@${sha}`; }));
+    const workflow = load(output);
+    for (const job of Object.values(workflow.jobs)) for (const step of job.steps ?? []) {
+      if (step.uses && (!/@[a-f0-9]{40}$/.test(step.uses) || !actions.has(step.uses))) {
+        throw new Error('render repeatability: action absent from reviewed pin manifest');
+      }
+    }
+    outputs.push(output);
+  }
+  if (outputs[0] !== outputs[1]) throw new Error('render repeatability: output bytes differ');
+  if (!isDeepStrictEqual(load(outputs[0]), load(outputs[1]))) throw new Error('render repeatability: semantics differ');
+  return { output: outputs[0], receipt: { apiVersion: 'cicd.aiwg.io/v1', kind: 'CIRenderReceipt',
+    contract: executionBindings.render_contract, provider: executionBindings.provider,
+    input_digest: digest(JSON.stringify({ pipeline, environments })), binding_plan_digest: digest(JSON.stringify(executionBindings)),
+    template_digest: digest(template), pin_digest: digest(pins), output_digest: digest(outputs[0]),
+    semantic_digest: digest(JSON.stringify(load(outputs[0]))), renders: 2, semantic_audit: 'PASS',
+    execution: resolveJobExecution(pipeline, environments, executionBindings),
+    provider_acceptance: 'unverified', installation: 'HOLD until runtime and provider validation' } };
 }
 
 // Local validation only: no provider calls, plugins executed, or workflow writes.

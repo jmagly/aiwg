@@ -136,3 +136,15 @@ missing/ambiguous selections and unknown registrations block rendering.
 Record resolveJobExecution receipt material, local inventory evidence, trust and
 runtime; mark live registration unverified. Do not insert CI environment data
 into capability inputs. Conditions/timeouts/concurrency extensions are later work.
+
+## Versioned binding and repeatability preflight (#4479/#4482)
+
+Use the existing constraint registry's `validateBindings` and the versioned
+CIRuntimeBindings schema for ordered-actions/v1. Call `lowerJobExecution` only
+through `renderWithConstraints`; use `renderRepeatably` with isolated project
+inputs and exact template/pin bytes, preferably a fresh process per render. Audit
+both results against the existing source, job, matrix and gate checks. Equality
+alone cannot detect a repeatable interpretation error. Retain receipt digests and
+explicitly mark live registration/provider acceptance unverified. Read both provider
+README contracts for unsupported controls and runtime preflight. Missing reviewed
+implementations or actual capability evidence keep installation HOLD.

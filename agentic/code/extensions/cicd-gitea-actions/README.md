@@ -13,7 +13,7 @@ framework scaffolds are not discovered by this loader. No registration edit is
 needed. Templates are inert agent inputs, not CI hooks; do not use
 `--ci-hooks-enabled` or copy these files into AIWG's forge directories.
 
-## Rendering contract (agent-interpreted, D2)
+## Rendering contract (D2 revisited, #4479/#4482)
 
 Inputs: reviewed CIPipeline, resolved CIEnvironment resources, installed
 OpsCapabilities/GatePacks, project feature_flags.provider, and a reviewed binding
@@ -135,14 +135,14 @@ Use the existing `renderWithConstraints` and `--execution-bindings` preflight;
 `$AIWG_ROOT/test/fixtures/cicd/governed-controls/`: gitea-actions-pipeline.json,
 gitea-actions-bindings.json and environments.json. The paired golden is
 `$AIWG_ROOT/test/fixtures/cicd/rendered/gitea-actions/ci-pipeline-controls.yml`.
-These are inert binding plans; adapters and live provider validation remain
+These are versioned inert binding plans; reviewed implementations and live provider validation remain
 installation prerequisites. Fixture report digest placeholders are not measured
 results. Replace them with independently verified reports before acceptance.
 
 Project `spec.env`, job.env and step.env to their exact native scopes without
 flattening; provider precedence is workflow < job < step. Preserve string values,
 including event before/after SHA, serve timeout, shard, performance and cache env.
-Reserved CI_CAPABILITY/CI_INPUTS/CI_ENVIRONMENT/CI_BINDINGS/CI_RETRY keys are rejected
+Reserved CI_CAPABILITY/CI_INPUTS/CI_ENVIRONMENT/CI_BINDINGS/CI_BINDING/CI_RETRY keys are rejected
 at every scope. Do not interpolate env values into shell commands.
 
 Map job/step.if verbatim to native `if`; omit it only when absent in source.
@@ -154,7 +154,7 @@ server; GitHub requires github.* and Gitea uses its reviewed gitea.* context (or
 explicitly reviewed compatibility aliases). Never replace them with literals.
 Unsupported expression or provider feature blocks with the full source pointer,
 for example `/spec/concurrency/group` or `/jobs/test/steps/step-02/if`.
-No expression evaluator or deterministic renderer is supplied by this recipe.
+The ordered-actions/v1 direct lowering below preserves reviewed expressions as data; it does not evaluate provider expressions.
 
 Map job.timeout_minutes and step.timeout_minutes to positive native
 timeout-minutes. Workflow/job concurrency maps group unchanged and
@@ -214,3 +214,63 @@ ci-evidence/ alongside the original coverage paths so helpers do not depend on
 another job's local filesystem. Gate success requires verified observations;
 missing/invalid evidence exits nonzero. This is a binding contract for the
 project-owned gate adapter, not a shipped runtime implementation.
+
+## Versioned bindings and independent repeatability (recipe 1.3.0)
+
+Use `$AIWG_ROOT/agentic/code/frameworks/cicd-complete/schemas/ci-runtime-bindings.schema.json`
+for CIRuntimeBindings (`apiVersion: cicd.aiwg.io/v1`). The existing constraint
+registry exposes `validateBindings`; `--execution-bindings` validates versioned
+plans before projection. Existing unversioned inputs remain preview-compatible;
+they cannot authorize the reference runtime. Migration adds apiVersion, kind and
+`render_contract: ordered-actions/v1` without changing CIPipeline/CIEnvironment v1.
+Keep `fixture_only: true` on trial plans containing placeholder evidence.
+
+`lowerJobExecution` in the existing `validators/job-execution.mjs` is the normative
+direct lowering for ordered source jobs, native matrices, scoped env, reviewed
+execution policies, explicit dependencies and the existing bound gate jobs. Call it
+through `renderWithConstraints`, never install its raw result. JSON output is a
+YAML subset, one invocation per line with source mapping order and a final newline.
+No timestamps or implicit capability selection enter the output. Unsupported
+rollouts, protected execution, duplicate triggers, filtered manual/scheduled events,
+missing registrations, cycles and helper collisions block before projection.
+The earlier rollout fragments remain inert agent recipes requiring separate review.
+No approval, gate implementation or action acceptance is inferred from lowering.
+
+Use `renderRepeatably(pipeline, environments, registry, project, options)` with
+`executionBindings`, exact template bytes and pin-manifest bytes. The project
+callback receives isolated `(pipeline, environments, bindings)` on each call.
+Run each call in a fresh process for independent render state; the offline
+repeatability tests exercise this with the complex ordered and controls fixtures.
+Both results pass the existing source/invocation/matrix/gate checks and direct
+contract checks, then must match bytes and parsed semantics. The receipt binds
+input, binding-plan, template, pin, output and semantic SHA-256 digests plus job/step
+mapping and matrix legs. Never treat equality of two serializer calls as proof.
+Tests reject both changing output and repeatable but wrong triggers, matrices,
+commands, dependencies and native controls. This is independent process state and
+source-to-preview checking, not independent agent interpretation or forge acceptance;
+a bug shared by lowering and its dependency/trigger plan can escape. Review those
+mappings separately. Live provider validation remains an installation prerequisite.
+
+The existing capability registry feeds `validators/runtime-bindings.mjs`:
+`preflightRuntimeBindings` reports input pointers, missing implementations, installed
+version/definition mismatches and implementation digest mismatches. A runtime entry
+requires a digest-pinned `adapter` entry point matching `capability_command`, plus
+a reviewed Node implementation path, SHA-256, capability definition SHA-256,
+review reference and immutable evidence destination. `runBoundCapability` selects
+one exact `CI_BINDING` (job-id/step-id) and input snapshot, uses a temporary HOME, invokes the reviewed
+implementation with input/evidence file arguments, then executes the **installed**
+capability's literal jq verification predicate without shell interpolation. jq 1.6
+is sufficient; unsupported verifier forms block. Missing/invalid evidence blocks,
+report files declared in evidence are hashed against actual local bytes, and a
+nonzero original status or supplied first failure is never cleared by collection.
+Automatic retries are unsupported and fail closed. Diagnostic retry adapters must
+be reviewed separately. Output is bounded; child stdout/stderr are discarded.
+
+The clean runtime fixture provides a reviewed real `node --check` lint implementation,
+not a substitute for the other capabilities. Other runtime implementations, report
+normalization, artifact-store downloads, gate/approval/rollout adapters, runtime
+provisioning and provider validators must be reviewed and supplied by the operator.
+The large governed-controls plans deliberately remain `fixture_only` and HOLD.
+The reference does not certify self-asserted evidence flags: reviewed implementations
+are responsible for independent report normalization and immutable revision binding.
+Never bypass a missing implementation with echo or success.

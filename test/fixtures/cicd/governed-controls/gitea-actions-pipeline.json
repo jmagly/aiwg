@@ -2,7 +2,7 @@
   "apiVersion":"cicd.aiwg.io/v1", "kind":"CIPipeline",
   "metadata":{"name": "governed-controls-example"},
   "spec":{
-    "triggers":[{"type":"push","branches":["main","develop"]}],
+    "triggers":[{"type":"push","branches":["main","develop"]},{"type":"manual"}],
     "environments":["aiwg-ci","ubuntu-latest"],
     "render":{"targets":["github-actions","gitea-actions"]},
     "env":{"CI_EVIDENCE_ROOT":"ci-evidence","AIWG_EVENT_SHA":"${{ gitea.sha }}"},

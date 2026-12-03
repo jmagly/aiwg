@@ -134,7 +134,7 @@ export function resolveJobExecution(pipeline, environments, bindings = {}) {
     const legs = matrixLegs(job.strategy);
     checkExpressions(job, legs);
     for (const invocation of [pipeline.spec, job, ...(job.steps ?? [])]) {
-      if (entries(invocation.env).some(([key]) => /^CI_(CAPABILITY|INPUTS|ENVIRONMENT|BINDINGS|RETRY)$/.test(key))) fail(`${job.id}: reserved adapter env key`);
+      if (entries(invocation.env).some(([key]) => /^CI_(CAPABILITY|INPUTS|ENVIRONMENT|BINDINGS|BINDING|RETRY)$/.test(key))) fail(`${job.id}: reserved adapter env key`);
     }
     const ids = new Set();
     for (const step of job.steps ?? []) {
@@ -212,7 +212,7 @@ export function checkJobExecutionDrift(pipeline, workflows, receipt) {
         || output.env?.CI_ENVIRONMENT !== resolved.environment || output.env?.CI_BINDINGS !== resolved.bindingsPath
         || (job.steps && !equal(output.name, step.name))
         || entries(job.steps ? step.env : {}).some(([key, value]) => output.env?.[key] !== value)) fail(`${job.id}/${step.id}: invocation drift`);
-      const allowedEnv = new Set([...Object.keys(step.env ?? {}), 'CI_CAPABILITY', 'CI_INPUTS', 'CI_ENVIRONMENT', 'CI_BINDINGS', 'CI_RETRY']);
+      const allowedEnv = new Set([...Object.keys(step.env ?? {}), 'CI_CAPABILITY', 'CI_INPUTS', 'CI_ENVIRONMENT', 'CI_BINDINGS', 'CI_BINDING', 'CI_RETRY']);
       if (Object.keys(output.env ?? {}).some(key => !allowedEnv.has(key))) fail(`${job.id}/${step.id}: extra invocation env`);
       let retry;
       try { retry = output.env?.CI_RETRY === undefined ? undefined : JSON.parse(output.env.CI_RETRY); } catch { fail(`${job.id}/${step.id}: invalid retry binding`); }
@@ -269,5 +269,152 @@ export function checkGateExecutionDrift(pipeline, workflows, receipt, bindings =
     const { CI_GATE, ...env } = output.steps[1].env ?? {};
     if (!equal(gate, binding.gate) || !equal(env, { CI_GATE_BINDING: binding.selector,
       CI_ENVIRONMENT: binding.environment, CI_BINDINGS: bindings.bindings_path ?? 'ci/bindings.json' })) fail(`/jobs/${id}: gate input/selector drift`);
+  }
+}
+
+// Normative direct lowering of the existing ordered job recipe. Rollout/protection
+// and filtered manual/scheduled events remain blocked, never silently weakened.
+export function directExecutionPlan(pipeline, environments, bindings) {
+  if (bindings.render_contract !== 'ordered-actions/v1') fail('direct lowering requires ordered-actions/v1');
+  if (pipeline.spec.gates?.length && !bindings.gates) fail('/spec/gates: missing reviewed gate bindings');
+  if (bindings.capabilities) {
+    const sources = jobs(pipeline).flatMap(job => (job.steps ?? []).map(step => `${job.id}/${step.id}`));
+    if (!equal(sources.sort(), Object.keys(bindings.capabilities).sort())) fail('/capabilities: incomplete or extra source bindings');
+  }
+  const on = {};
+  for (const [index, trigger] of pipeline.spec.triggers.entries()) {
+    const key = trigger.type === 'manual' ? 'workflow_dispatch' : trigger.type;
+    if (Object.hasOwn(on, key)) fail(`/spec/triggers/${index}: duplicate trigger requires reviewed union semantics`);
+    if (trigger.cron !== undefined && trigger.type !== 'schedule') fail(`/spec/triggers/${index}/cron: unsupported on ${trigger.type}`);
+    if (['manual', 'schedule'].includes(trigger.type) && (trigger.branches || trigger.paths)) {
+      fail(`/spec/triggers/${index}: unsupported filtered ${trigger.type}`);
+    }
+    on[key] = trigger.type === 'schedule' ? [{ cron: trigger.cron }] : Object.fromEntries(
+      ['branches', 'paths'].filter(field => trigger[field] !== undefined).map(field => [field, trigger[field]]));
+  }
+  const stages = new Map(pipeline.spec.stages.map(stage => [stage.id, stage]));
+  if (stages.size !== pipeline.spec.stages.length) fail('/spec/stages: duplicate stage');
+  const ids = new Set(jobs(pipeline).map(job => job.id));
+  const gates = Object.entries(bindings.gates ?? {});
+  for (const [id] of gates) {
+    if (ids.has(id)) fail(`/jobs/${id}: helper id collision`);
+    ids.add(id);
+  }
+  for (const id of ids) {
+    if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id)) {
+      fail(`/jobs/${id}: unsupported provider job id`);
+    }
+  }
+  const dependencies = {};
+  for (const stage of pipeline.spec.stages) {
+    if (stage.rollout) fail(`/stages/${stage.id}/rollout: unsupported by ordered-actions/v1; retain inert agent recipe`);
+    const preceding = (stage.depends_on ?? []).flatMap(id => {
+      if (!stages.has(id)) fail(`/stages/${stage.id}/depends_on: unresolved ${id}`);
+      return [...stages.get(id).jobs.map(job => job.id), ...gates.filter(([, binding]) => binding.gate.after === id).map(([gateId]) => gateId)];
+    });
+    for (const job of stage.jobs) {
+      dependencies[job.id] = [...new Set([...(job.depends_on ?? []), ...preceding])];
+    }
+  }
+  for (const [id, binding] of gates) dependencies[id] = binding.needs;
+  const active = new Set(); const done = new Set(); const order = [];
+  const visit = id => {
+    if (!ids.has(id)) fail(`/jobs/${id}: unresolved dependency`);
+    if (active.has(id)) fail(`/jobs/${id}: dependency cycle`);
+    if (done.has(id)) return;
+    active.add(id);
+    for (const dependency of dependencies[id] ?? []) visit(dependency);
+    active.delete(id); done.add(id); order.push(id);
+  };
+  for (const id of ids) visit(id);
+  for (const environment of environments) {
+    if (pipeline.spec.environments.includes(environment.metadata.name)
+      && (environment.spec.secrets?.length || environment.spec.protection)) {
+      fail(`/environments/${environment.metadata.name}: protected execution requires reviewed approval adapter; unsupported by ordered-actions/v1`);
+    }
+  }
+  return { on, dependencies, order };
+}
+
+export function lowerJobExecution(pipeline, environments, bindings) {
+  const plan = directExecutionPlan(pipeline, environments, bindings);
+  const receipt = resolveJobExecution(pipeline, environments, bindings);
+  const workflow = { name: pipeline.metadata.name, on: plan.on,
+    ...(bindings.provider === 'github-actions' ? { permissions: { contents: 'read' } } : {}),
+    ...(pipeline.spec.env ? { env: pipeline.spec.env } : {}),
+    ...(pipeline.spec.concurrency ? { concurrency: concurrency(pipeline.spec.concurrency) } : {}), jobs: {} };
+  for (const id of plan.order) {
+    const job = jobs(pipeline).find(item => item.id === id);
+    const gate = bindings.gates?.[id];
+    const resolved = receipt.find(item => job ? item.job === id : item.environment === gate.environment);
+    if (!resolved?.execution) fail(`/jobs/${id}: missing execution binding`);
+    const output = { ...(job?.name === undefined ? {} : { name: job.name }), 'runs-on': resolved.labels,
+      ...(resolved.execution.mode === 'container' ? { container: resolved.execution.image } : {}),
+      ...(plan.dependencies[id]?.length ? { needs: plan.dependencies[id] } : {}) };
+    if (job) {
+      for (const [key, value] of [['env', job.env], ['if', job.if], ['timeout-minutes', job.timeout_minutes],
+        ['concurrency', concurrency(job.concurrency)], ['strategy', nativeStrategy(job.strategy)]]) {
+        if (value !== undefined) output[key] = value;
+      }
+      output.steps = (job.steps ?? [job]).map(step => ({ id: step.id,
+        ...(step.name === undefined ? {} : { name: step.name }), ...(step.if === undefined ? {} : { if: step.if }),
+        ...(step.timeout_minutes === undefined ? {} : { 'timeout-minutes': step.timeout_minutes }),
+        env: { ...step.env, CI_BINDING: `${job.id}/${step.id}`, CI_CAPABILITY: step.capability, CI_INPUTS: JSON.stringify(step.inputs ?? {}),
+          CI_ENVIRONMENT: resolved.environment, CI_BINDINGS: resolved.bindingsPath,
+          ...(job.retry ? { CI_RETRY: JSON.stringify(job.retry) } : {}) }, run: bindings.capability_command }));
+    } else {
+      output.if = gate.if_condition; output['timeout-minutes'] = gate.timeout_minutes;
+      output.steps = [gate.checkout, { id: 'evaluate', env: { CI_GATE: JSON.stringify(gate.gate),
+        CI_GATE_BINDING: gate.selector, CI_ENVIRONMENT: gate.environment,
+        CI_BINDINGS: bindings.bindings_path ?? 'ci/bindings.json' }, run: bindings.gate_command }];
+    }
+    workflow.jobs[id] = output;
+  }
+  // JSON is a YAML subset; keep one invocation per line for reviewable goldens.
+  const { jobs: projected, ...header } = workflow;
+  const rows = Object.entries(projected).map(([id, value]) => {
+    const { steps, ...controls } = value;
+    return `    ${JSON.stringify(id)}:${JSON.stringify(controls).slice(0, -1)},"steps":[\n`
+      + steps.map(step => `      ${JSON.stringify(step)}`).join(',\n') + '\n    ]}';
+  });
+  return '# Inert ordered-actions/v1 projection. Runtime and provider acceptance remain unverified.\n'
+    + JSON.stringify(header).slice(0, -1) + ',"jobs":{\n' + rows.join(',\n') + '\n}}\n';
+}
+
+// Independent source-to-preview assertions supplement the existing invocation,
+// matrix and gate checks. No call to lowerJobExecution or serializer equality.
+export function checkDirectExecutionDrift(pipeline, environments, bindings, workflows) {
+  if (bindings.render_contract !== 'ordered-actions/v1') return;
+  const plan = directExecutionPlan(pipeline, environments, bindings);
+  for (const workflow of workflows) {
+    if (workflow.name !== pipeline.metadata.name || !equal(workflow.on, plan.on)) fail('/spec/triggers: name/event drift');
+    const allowed = new Set(['name', 'on', 'jobs', 'env', 'concurrency', 'permissions']);
+    if (Object.keys(workflow).some(key => !allowed.has(key))) fail('/workflow: unsupported native control');
+    if (!equal(workflow.permissions, bindings.provider === 'github-actions' ? { contents: 'read' } : undefined)) {
+      fail('/workflow/permissions: provider permission drift');
+    }
+    for (const key of ['env', 'concurrency']) {
+      const expected = key === 'env' ? pipeline.spec.env : concurrency(pipeline.spec.concurrency);
+      if (!equal(workflow[key], expected)) fail(`/spec/${key}: extra or missing control`);
+    }
+    if (!equal(Object.keys(workflow.jobs ?? {}).sort(), [...plan.order].sort())) fail('/jobs: extra or missing provider job');
+    for (const [id, job] of Object.entries(workflow.jobs)) {
+      const allowedJob = new Set(['name', 'runs-on', 'container', 'needs', 'steps', 'env', 'if', 'timeout-minutes', 'concurrency', 'strategy']);
+      if (Object.keys(job).some(key => !allowedJob.has(key))) fail(`/jobs/${id}: unsupported native control`);
+      if (!equal(job.needs ?? [], plan.dependencies[id] ?? [])) fail(`/jobs/${id}: dependency drift`);
+      if (bindings.gates?.[id]) {
+        if (Object.keys(job).some(key => !['runs-on', 'container', 'needs', 'if', 'timeout-minutes', 'steps'].includes(key))) {
+          fail(`/jobs/${id}: unsupported gate control`);
+        }
+        continue;
+      }
+      const source = jobs(pipeline).find(item => item.id === id);
+      for (const step of job.steps ?? []) {
+        if (source.steps && step.env?.CI_BINDING !== `${id}/${step.id}`) fail(`/jobs/${id}/steps/${step.id}: binding selector drift`);
+        if (Object.keys(step).some(key => !['id', 'name', 'if', 'timeout-minutes', 'env', 'run'].includes(key))) {
+          fail(`/jobs/${id}/steps/${step.id}: unsupported native control`);
+        }
+      }
+    }
   }
 }

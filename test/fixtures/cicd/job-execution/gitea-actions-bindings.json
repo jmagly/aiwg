@@ -1,4 +1,6 @@
 {
+  "apiVersion":"cicd.aiwg.io/v1", "kind":"CIRuntimeBindings", "render_contract":"ordered-actions/v1",
+  "fixture_only":true,
   "provider": "gitea-actions",
   "capability_command": "node ci/capability.mjs",
   "registrations": [
