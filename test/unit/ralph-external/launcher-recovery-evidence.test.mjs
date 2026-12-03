@@ -81,7 +81,9 @@ async function fixture() {
           });
           return { mode: 'degraded', child };
         }
-        return { mode: 'degraded', ownedGroup: true, child: spawn(command, args, { cwd: workdir, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] }) };
+        const child = spawn(command, args, { cwd: workdir, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+        scanScope.pids?.add(String(child.pid));
+        return { mode: 'degraded', ownedGroup: true, child };
       })() });
     expect(result.attemptOutcome).toBe('failed');
     return result;
@@ -101,6 +103,30 @@ async function fakeProviderResponse(script, request) {
   const wire = JSON.parse(output);
   return new Response(null, wire);
 }
+
+// Without a captured worker identity, the marker scan fails closed on any
+// unreadable same-uid process started after the launcher, including unrelated
+// host processes. Cases that opt in run the real scan over only the processes
+// this fixture launched.
+const scanScope = vi.hoisted(() => ({ pids: null, scans: 0 }));
+vi.mock('../../../tools/ralph-external/lib/worker-invocation-processes.mjs', async importOriginal => {
+  const original = await importOriginal();
+  const fs = await import('node:fs');
+  return { ...original, scanWorkerInvocationProcesses: options => {
+    if (!scanScope.pids) return original.scanWorkerInvocationProcesses(options);
+    scanScope.scans += 1;
+    const opendirSync = path => {
+      const directory = fs.opendirSync(path);
+      return { closeSync: () => directory.closeSync(), readSync: () => {
+        for (let entry; (entry = directory.readSync());) if (scanScope.pids.has(entry.name)) return entry;
+        return null;
+      } };
+    };
+    return original.scanWorkerInvocationProcesses({ ...options, fs: { opendirSync, statSync: fs.statSync,
+      openSync: fs.openSync, readSync: fs.readSync, closeSync: fs.closeSync } });
+  } };
+});
+afterEach(() => { scanScope.pids = null; scanScope.scans = 0; });
 
 describe('T-OG-16/22 launcher-owned provider evidence', () => {
   it.each(['shell', 'mcp'])('opens only the resolved provider after three distinct trusted %s observations', async transport => {
@@ -261,6 +287,7 @@ describe('T-OG-16/22 launcher-owned provider evidence', () => {
 
   it('T-OG-16 permits the charged retry when the worker exits before group identity capture', async () => {
     vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
+    scanScope.pids = new Set();
     const breaker = breakerAt();
     const fx = await fixture();
     // Reproduce an unavailable /proc birth sample deterministically, independent of host load.
@@ -273,6 +300,8 @@ describe('T-OG-16/22 launcher-owned provider evidence', () => {
       descendants: 'none', health: { state: 'failed-to-start' } });
     expect(await fx.run(breaker, 2, { task: 'early exit retry', maxAttempts: 2, sampleIdentity }))
       .toMatchObject({ termination: 'confirmed' });
+    expect(scanScope.scans).toBeGreaterThanOrEqual(2);
+    expect(scanScope.pids.size).toBe(2);
     expect(breaker.snapshot().attemptsObserved).toBe(2);
     expect(breaker.snapshot().scopes.every(scope => scope.state === 'closed')).toBe(true);
     await expect(fx.run(breaker, 3, { task: 'early exit retry', maxAttempts: 2 }))
