@@ -30,7 +30,7 @@ export default async function compositionExample(args, context) {
   const outputIndex = args.indexOf('--output');
   const outputArg = outputIndex >= 0 ? args[outputIndex + 1] : undefined;
   if (outputIndex >= 0 && !outputArg) return { exitCode: 2, message: '--output requires a path.' };
-  const name = args.find((value, index) => !value.startsWith('-') && index !== outputIndex + 1) ?? 'linear-flow';
+  const name = args.find((value, index) => !value.startsWith('-') && (outputIndex < 0 || index !== outputIndex + 1)) ?? 'linear-flow';
   if (!names.includes(name)) {
     return { exitCode: 2, message: `Unknown example '${name}'. Available: ${names.join(', ')}` };
   }
