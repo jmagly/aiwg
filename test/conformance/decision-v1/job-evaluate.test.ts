@@ -188,6 +188,25 @@ describe('JOB admission-controlled evaluator bridge', () => {
     expect(batchedTotals.inputTokens).toBe(8); // shared transport once + single evaluation
     expect(batchedTotals.outputTokens).toBe(6);
     expect(batchedTotals.knownCostMicros).toBe(1500);
+    for (const defect of ['answer', 'question', 'revision', 'invocation'] as const) {
+      const changed = structuredClone(batched);
+      const ref = Object.values(changed.result!.spec.evaluations)[1]!.spec.batchResult!;
+      const changedBatch = structuredClone(batch);
+      if (defect === 'answer') ref.answerId = 'other-answer';
+      if (defect === 'question') ref.questionId = 'outside-batch';
+      if (defect === 'revision') ref.receiptRevision = batch.revision + 1;
+      const changedJob = structuredClone(batchJob);
+      changedJob.items[0]!.attempts[0]!.receiptDigest = artifactDigest(changed);
+      // First read is valid; the second reference must check invocation ownership too.
+      let reads = 0;
+      const changedReader = { read: async () => {
+        reads++;
+        return defect === 'invocation' && reads > 1 ? { ...changedBatch, invocationId: 'another-invocation' } : changedBatch;
+      } } as unknown as BatchReceiptStore;
+      await expect.soft(accountDecisionJob(changedJob, new Proxy(receiptStore, {
+        get(target, property) { return property === 'read' ? async () => changed : Reflect.get(target, property); },
+      }), changedReader), defect).rejects.toThrow('Native batch receipt unavailable or outside item invocation');
+    }
     const substituted = structuredClone(batched);
     Object.values(substituted.result!.spec.evaluations)[0]!.spec.batchResult!.answerId = 'other-answer';
     const substitutedJob = structuredClone(result.job);

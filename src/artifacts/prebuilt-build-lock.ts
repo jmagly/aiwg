@@ -10,6 +10,13 @@ export interface DirectoryLockOptions {
   reclaimDeadOwner?: boolean;
 }
 
+/** The owner wire format is shared by every directory-lock recovery reader. */
+export function parseDirectoryLockOwner(token: string): { pid: number; host: string } | null {
+  const match = /^([1-9][0-9]*):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([^:\s]+)$/.exec(token);
+  if (!match || !Number.isSafeInteger(Number(match[1]))) return null;
+  return { pid: Number(match[1]), host: match[3]! };
+}
+
 export class DirectoryLockContentionError extends Error {}
 
 /**
@@ -75,15 +82,16 @@ async function reclaimDeadLock(lockPath: string): Promise<boolean> {
     } catch {
       return false;
     }
-    const [pidText, , host] = owner.split(':');
-    const pid = Number(pidText);
-    if (host !== hostname() || !Number.isSafeInteger(pid) || pid <= 0) return false;
+    const parsed = parseDirectoryLockOwner(owner);
+    if (!parsed || parsed.host !== hostname()) return false;
+    const { pid } = parsed;
     try {
       process.kill(pid, 0);
       return false;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ESRCH') return false;
     }
+    if ((await readFile(path.join(lockPath, 'owner'), 'utf8')).trim() !== owner) return false;
     await rm(lockPath, { recursive: true, force: true });
     return true;
   } finally {

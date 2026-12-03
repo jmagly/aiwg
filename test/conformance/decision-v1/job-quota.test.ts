@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -38,12 +38,12 @@ describe('JOB transactional local-filesystem quotas', () => {
       const store = new FileJobQuotaStore(dir, { principal: limits, project: limits });
       const lock = join(dir, '.quota-lock');
       await mkdir(lock);
-      const live = `${process.pid}:${randomUUID()}`;
+      const live = `${process.pid}:${randomUUID()}:${hostname()}`;
       await writeFile(join(lock, 'owner'), `${live}\n`, { mode: 0o600 });
       let approvals = 0;
       expect(await recoverStaleJobQuotaLock(dir, async () => { approvals++; return true; })).toBe(false);
       expect(approvals).toBe(0);
-      const dead = `99999999:${randomUUID()}`;
+      const dead = `99999999:${randomUUID()}:${hostname()}`;
       await writeFile(join(lock, 'owner'), `${dead}\n`);
       expect(await recoverStaleJobQuotaLock(dir, async () => false)).toBe(false);
       expect(await recoverStaleJobQuotaLock(dir, async owner => { approvals++; expect(owner.token).toBe(dead); return true; })).toBe(true);
@@ -53,29 +53,61 @@ describe('JOB transactional local-filesystem quotas', () => {
   });
   it('recovers a quota lock after its real owner process is killed without running unapproved work', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'job-quota-killed-owner-'));
-    const child = spawn(process.execPath, ['--input-type=module', '-e', `
-      import { mkdir, writeFile } from 'node:fs/promises';
+    const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+      import { acquireDirectoryLock } from './src/artifacts/prebuilt-build-lock.ts';
       import { join } from 'node:path';
-      import { randomUUID } from 'node:crypto';
-      const dir = process.argv[1];
-      await mkdir(join(dir, '.quota-lock'), { mode: 0o700 });
-      await writeFile(join(dir, '.quota-lock', 'owner'), process.pid + ':' + randomUUID() + '\\n', { mode: 0o600 });
+      await acquireDirectoryLock(join(process.argv[1], '.quota-lock'));
       process.stdout.write('locked\\n');
       setInterval(() => {}, 1000);
-    `, dir], { stdio: ['ignore', 'pipe', 'pipe'] });
+    `, dir], { cwd: fileURLToPath(new URL('../../../', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'] });
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       // AC5 exemption (#2604): wait for a real child process to publish its lock before
       // SIGKILL. The event comes from another process, so fake timers cannot stand in for
       // it; the wall-clock timer only bounds a hung child and never decides the outcome.
-      await Promise.race([once(child.stdout!, 'data'), new Promise((_, reject) => setTimeout(() => reject(new Error('child lock timeout')), 3000))]);
+      await Promise.race([once(child.stdout!, 'data'), new Promise((_, reject) => timer = setTimeout(() => reject(new Error('child lock timeout')), 10000))]);
+      clearTimeout(timer);
+      const exited = once(child, 'exit');
       expect(child.kill('SIGKILL')).toBe(true);
-      await once(child, 'exit');
+      await exited;
       let approvals = 0;
       expect(await recoverStaleJobQuotaLock(dir, async owner => { approvals++; expect(owner.pid).toBe(child.pid); return true; })).toBe(true);
       expect(approvals).toBe(1);
       const store = new FileJobQuotaStore(dir, { principal: limits, project: limits });
       expect((await store.acquire(job('after-crash'))).owner).toBe(true);
-    } finally { if (child.exitCode === null) child.kill('SIGKILL'); await rm(dir, { recursive: true, force: true }); }
+    } finally {
+      clearTimeout(timer);
+      if (child.exitCode === null && child.signalCode === null) {
+        const exited = once(child, 'exit'); child.kill('SIGKILL'); await exited;
+      }
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  it('retains remote, replaced and malformed owners without authorizing an unverifiable owner', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'job-quota-owner-checks-'));
+    const lock = join(dir, '.quota-lock');
+    try {
+      await mkdir(lock);
+      const ownerFile = join(lock, 'owner');
+      const dead = `99999999:${randomUUID()}:${hostname()}`;
+      const remote = `${dead}-other`;
+      await writeFile(ownerFile, remote, { mode: 0o600 });
+      let approvals = 0;
+      expect(await recoverStaleJobQuotaLock(dir, async () => { approvals++; return true; })).toBe(false);
+      expect(approvals).toBe(0);
+      await writeFile(ownerFile, dead);
+      expect(await recoverStaleJobQuotaLock(dir, async () => {
+        await writeFile(ownerFile, remote); return true;
+      })).toBe(false);
+      expect(await readFile(ownerFile, 'utf8')).toBe(remote);
+      for (const malformed of ['not-an-owner', `99999999:${randomUUID()}`, `99999999:bad:${hostname()}`]) {
+        await writeFile(ownerFile, malformed);
+        await expect(recoverStaleJobQuotaLock(dir, async () => { approvals++; return true; }))
+          .rejects.toThrow('Invalid job lock owner');
+        expect(await readFile(ownerFile, 'utf8')).toBe(malformed);
+      }
+      expect(approvals).toBe(0);
+    } finally { await rm(dir, { recursive: true, force: true }); }
   });
   it('serializes two real processes against the same project budget without accepting both', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'job-quota-forks-'));

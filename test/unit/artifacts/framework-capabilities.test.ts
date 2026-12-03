@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -277,7 +278,7 @@ describe('framework capabilities outside provider directories (#3304)', () => {
     const receipt = fs.readFileSync(path.join(dir, 'capability-sources.json'), 'utf8');
     const lock = path.join(dir, 'capability-refresh.lock');
     fs.mkdirSync(lock);
-    fs.writeFileSync(path.join(lock, 'owner'), `2147483647:abandoned:${hostname()}\n`);
+    fs.writeFileSync(path.join(lock, 'owner'), `2147483647:${randomUUID()}:${hostname()}\n`);
     write(`${research}/manifest.json`, '{"id":"changed"}');
     const builder = vi.spyOn(indexBuilder, 'buildIndex').mockRejectedValueOnce(new Error('build failed'));
     await expect(refreshFrameworkCapabilities(root)).rejects.toThrow('build failed');

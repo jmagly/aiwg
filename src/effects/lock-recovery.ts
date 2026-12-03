@@ -2,7 +2,7 @@
  * Operator-authorized recovery of a stale effect ledger lock.
  *
  * Ledger locks (`locks/<name>.lock`) are same-host directory locks whose
- * `owner` file holds `<pid>:<uuid>`. A crashed writer leaves its lock behind,
+ * `owner` file holds `<pid>:<uuid>:<hostname>`. A crashed writer leaves its lock behind,
  * and every later writer then times out rather than steal it. This module is
  * the only supported way to clear such a lock. It is modelled on the D16 quota
  * lock recovery (`recoverStaleJobQuotaLock`, `src/decision/job-quota.ts`):
@@ -22,6 +22,8 @@
 
 import { lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { hostname } from 'node:os';
+import { parseDirectoryLockOwner } from '../artifacts/prebuilt-build-lock.js';
 import { EFFECT_EXIT_CODES, EffectLedgerError, usageError, type EffectExitCode } from './errors.js';
 import { payloadDigest, sha256Digest } from './identity.js';
 import { EffectLedger, lookupEffect, recordIntent, recordOutcome, recordReconciled, type EffectReceipt } from './ledger.js';
@@ -35,7 +37,6 @@ export const LOCK_RECOVERY_VERIFIER_VERSION = '1.0.0';
 /** Lock names the ledger creates: one per writer, plus the checkpoint and keyring locks. */
 export const LEDGER_LOCK_NAME_PATTERN = /^(?:writer-[a-z0-9][a-z0-9-]{0,63}|checkpoint|keyring)$/;
 
-const OWNER_PATTERN = /^([1-9][0-9]{0,9}):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const RECOVERY_GUARD = '.recover.guard';
 /** A process that started this long after the owner file was written cannot be its owner. */
 const PID_REUSE_TOLERANCE_MS = 2_000;
@@ -46,7 +47,7 @@ export interface LedgerLockInspection {
   lock: string;
   held: boolean;
   state?: LedgerLockOwnerState;
-  /** `owner-dead`, `owner-live`, `owner-pid-reused`, `owner-unreadable`, `owner-malformed`, `owner-permission-denied` or `not-held`. */
+  /** `owner-dead`, `owner-other-host`, `owner-live`, `owner-pid-reused`, `owner-unreadable`, `owner-malformed`, `owner-permission-denied` or `not-held`. */
   reason: string;
   pid?: number;
   /** `sha256:` over the owner file value. The value itself is never returned. */
@@ -131,11 +132,14 @@ async function inspectAt(paths: LedgerPaths, lock: string): Promise<LedgerLockIn
   } catch {
     return { lock, held: true, state: 'unverifiable', reason: 'owner-unreadable' };
   }
-  const match = OWNER_PATTERN.exec(token);
-  if (!match || !Number.isSafeInteger(Number(match[1]))) {
+  const owner = parseDirectoryLockOwner(token);
+  if (!owner) {
     return { lock, held: true, state: 'unverifiable', reason: 'owner-malformed', lockedAt: ownerInfo.mtime.toISOString() };
   }
-  const pid = Number(match[1]);
+  if (owner.host !== hostname()) {
+    return { lock, held: true, state: 'unverifiable', reason: 'owner-other-host', ownerDigest: sha256Digest(token), lockedAt: ownerInfo.mtime.toISOString() };
+  }
+  const { pid } = owner;
   const lockedAtMs = ownerInfo.mtimeMs;
   const state = pid === process.pid ? { state: 'live' as const, reason: 'owner-live' } : await ownerState(pid, lockedAtMs);
   return { lock, held: true, ...state, pid, ownerDigest: sha256Digest(token), lockedAt: new Date(lockedAtMs).toISOString(), token };

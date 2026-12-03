@@ -2,11 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
+import addFormats from 'ajv-formats';
 import { validateFlowGraph } from '../../composition-engine/lib/validator.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const schema = JSON.parse(fs.readFileSync(path.join(root, 'schemas', 'graph-playbook.schema.json'), 'utf8'));
-const validateSchema = new Ajv({ allErrors: true, strict: false, validateFormats: false }).compile(schema);
+const ajv = new Ajv({ allErrors: true, strict: false });
+addFormats(ajv);
+const validateSchema = ajv.compile(schema);
 
 function diagnostic(code, pathName, message, hint, details) {
   return { code, severity: 'error', path: pathName || '/', message, ...(hint ? { hint } : {}), ...(details ? { details } : {}) };

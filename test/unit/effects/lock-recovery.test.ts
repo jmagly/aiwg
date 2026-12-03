@@ -1,0 +1,68 @@
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { acquireDirectoryLock } from '../../../src/artifacts/prebuilt-build-lock.js';
+import { inspectLedgerLock, recoverStaleLedgerLock } from '../../../src/effects/lock-recovery.js';
+import { ensureLedgerDirectories } from '../../../src/effects/store.js';
+import { harness, type Harness } from './helpers.js';
+
+let h: Harness;
+beforeEach(() => { h = harness(); });
+afterEach(() => { vi.restoreAllMocks(); h.cleanup(); });
+
+// The real writer publishes its token, then exits without releasing the lease.
+function abandonedLock(lock: string): void {
+  const child = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
+    import { acquireDirectoryLock } from './src/artifacts/prebuilt-build-lock.ts';
+    await acquireDirectoryLock(process.argv[1]);
+  `, lock], { cwd: process.cwd(), timeout: 10_000, encoding: 'utf8' });
+  expect(child.error).toBeUndefined();
+  expect(child.status, child.stderr).toBe(0);
+}
+
+describe('effect ledger recovery uses the directory lock writer contract', () => {
+  it('recovers a lock abandoned by the real writer after authorization and records the recovery', async () => {
+    const ledger = h.ledger();
+    await ensureLedgerDirectories(ledger.paths());
+    abandonedLock(join(ledger.paths().locks, 'writer-writer-a.lock'));
+    expect(await inspectLedgerLock(ledger, 'writer-writer-a')).toMatchObject({ state: 'dead' });
+    expect(await recoverStaleLedgerLock(ledger, 'writer-writer-a', { authorize: async () => false }))
+      .toMatchObject({ outcome: 'not-authorized' });
+    expect(await recoverStaleLedgerLock(ledger, 'writer-writer-a', { authorize: async () => true }))
+      .toMatchObject({ outcome: 'recovered', verification: { result: 'present' }, completed: { phase: 'completed' } });
+  });
+
+  it('refuses a real live owner and a remote dead PID without probing the remote PID', async () => {
+    const ledger = h.ledger();
+    await ensureLedgerDirectories(ledger.paths());
+    const lock = join(ledger.paths().locks, 'checkpoint.lock');
+    const release = await acquireDirectoryLock(lock);
+    const authorize = vi.fn(async () => true);
+    expect(await recoverStaleLedgerLock(ledger, 'checkpoint', { authorize })).toMatchObject({ outcome: 'refused', inspection: { state: 'live' } });
+    await release();
+    await mkdir(lock);
+    const token = `99999999:${randomUUID()}:${hostname()}-other`;
+    await writeFile(join(lock, 'owner'), token, { mode: 0o600 });
+    const kill = vi.spyOn(process, 'kill');
+    expect(await recoverStaleLedgerLock(ledger, 'checkpoint', { authorize }))
+      .toMatchObject({ outcome: 'refused', inspection: { state: 'unverifiable', reason: 'owner-other-host' } });
+    expect(kill).not.toHaveBeenCalled();
+    expect(authorize).not.toHaveBeenCalled();
+    expect(await readFile(join(lock, 'owner'), 'utf8')).toBe(token);
+  });
+
+  it('retains an owner replaced during authorization', async () => {
+    const ledger = h.ledger();
+    await ensureLedgerDirectories(ledger.paths());
+    const lock = join(ledger.paths().locks, 'checkpoint.lock');
+    abandonedLock(lock);
+    const replacement = `99999999:${randomUUID()}:${hostname()}`;
+    expect(await recoverStaleLedgerLock(ledger, 'checkpoint', { authorize: async () => {
+      await writeFile(join(lock, 'owner'), replacement); return true;
+    } })).toMatchObject({ outcome: 'refused' });
+    expect(await readFile(join(lock, 'owner'), 'utf8')).toBe(replacement);
+  });
+});
