@@ -170,15 +170,73 @@ the empty `mcpServers` map is removed. Destination and migration writes are
 transactional; malformed or symlinked legacy files are refused before writing.
 Run `aiwg mcp install claude-code --project <dir>` for each older project.
 
-Verification record (2026-10-17, #2625): offline review of the issue's cited
-upstream locations and
-the local provider assessment (`docs/planning/claude-desktop-provider/assessment-and-issue-plan.md`, not published on the docs site)
-agrees on `.mcp.json` / `~/.claude.json` for Code and the Desktop paths above.
-Settings files document MCP approval flags, not server definitions. AIWG therefore
-uses those documented locations. A live Claude Code loading check was not run
-(no network or model calls permitted); whether undocumented settings entries
-are honored remains unverified. Contract tests verify generated files and migration,
-not live client loading.
+### Desktop precedence and the MCPB extension
+
+Desktop chat servers in `claude_desktop_config.json` win over same-named
+project `.mcp.json` servers in local Code-tab sessions. AIWG project install
+and registry injection report these collisions, including during dry runs.
+The project entry is still written for CLI sessions; the warning names both
+files and explains how to remove or rename the Desktop entry. Definitions and
+credential values are never included in the warning. An unreadable or malformed
+Desktop file produces a warning that precedence could not be checked.
+
+Build locally: `node tools/release/build-mcpb.mjs --out dist/release`.
+Verify: `npm run test:release-discovery -- test/integration/mcpb-release.test.ts`.
+
+Open `dist/release/aiwg-<version>.mcpb` in Desktop and select the absolute
+installed AIWG package directory for `AIWG_ROOT`. Node >=24 and an existing
+AIWG installation with runtime dependencies are required. The extension starts
+that installation's existing MCP server. Its only `user_config` field is a
+directory locator; it has no token, password or other credential input.
+See [extension operations and verification limits](desktop-extension.md).
+Publication alongside npm remains pending; no upload workflow is added.
+
+### Enterprise managedMcpServers recipe
+
+Push Desktop managed settings through your organization's device management
+system. For example, the `managedMcpServers` portion can point to an
+administrator-owned resolver wrapper, installed independently of the checkout:
+
+```json
+{
+  "managedMcpServers": {
+    "aiwg": {
+      "command": "/opt/company/bin/aiwg-mcp-resolve",
+      "args": ["--aiwg-root", "/opt/company/aiwg"],
+      "env": {
+        "AIWG_AUTH_LOCATOR_ENV": "AIWG_SERVICE_VAULT_PATH",
+        "AIWG_AUTH_ROLE_LOCATOR": "auth/approle/role/aiwg-desktop"
+      }
+    }
+  }
+}
+```
+
+Use your platform's administrator-owned absolute wrapper path (including on
+Windows). The wrapper above is an operator prerequisite, not an AIWG command.
+The environment entries are **locators only**: a variable name containing a
+vault path and an AppRole path. Never put credential values in managed settings,
+extension settings, repository files or artifact stores, even as examples.
+Do not assume that environment placeholders are expanded by Desktop.
+
+Configure `toolPolicy` on the managed AIWG server with default deny and allow
+only `discover`, `skill-list`, `skill-show`, `rule-list`, and `rule-show`.
+Keep `command-run`, `template-render`, `artifact-write`, authorization and
+optional worker tools denied. Validate the exact `toolPolicy` representation
+against the managed-settings schema shipped with your Desktop version before
+pushing it. This offline checkout contains no authoritative toolPolicy schema;
+the JSON above deliberately needs that policy added before production use.
+Do not deploy it as a restricted configuration until the policy is validated.
+Verify an allowed discovery call and a denied mutation on a managed endpoint.
+
+Bind the OpenBao AppRole with `policy_mode: exact`, explicit leaf grants and
+denials, `token_ttl` of 5 minutes (maximum 15 minutes), `secret_id_ttl` of
+5 minutes and `secret_id_num_uses` of 1. Provision bootstrap material by
+reference. Resolve only at point of use into verified tmpfs, validate the path
+and expected fingerprint, and clean up after one call. Fail closed and never
+log, persist or copy credentials into configuration. See
+[enterprise resolver operations](desktop-extension.md#enterprise-resolver-operations)
+for the operator prerequisites and full lifecycle.
 
 ### Cursor
 

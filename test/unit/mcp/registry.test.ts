@@ -408,6 +408,9 @@ describe("injectServers", () => {
   beforeEach(async () => {
     tempDir = await mkdtemp(join(tmpdir(), "aiwg-mcp-inject-"));
     filesystemBoundary.root = tempDir;
+    vi.stubEnv('HOME', join(tempDir, 'provider-home'));
+    vi.stubEnv('USERPROFILE', join(tempDir, 'provider-home'));
+    vi.stubEnv('APPDATA', join(tempDir, 'provider-home/AppData/Roaming'));
     projectDir = join(tempDir, "project");
     await mkdir(projectDir, { recursive: true });
 
