@@ -1,7 +1,9 @@
 // Load frozen eval inputs and enforce content commitments before any fixture execution.
 import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { validateEvalContract } from './contracts.js';
 import type { FileRef, PilotDataset, ResponseTape } from './pilot-types.js';
@@ -27,9 +29,27 @@ export function shuffle<T>(values: T[], rand: () => number): T[] {
   }
   return copy;
 }
-export async function pinnedFile(root: string, reference: FileRef): Promise<Buffer> {
+const git = promisify(execFile);
+
+export async function pinnedFile(root: string, reference: FileRef, commit?: string): Promise<Buffer> {
   if (path.isAbsolute(reference.ref)) throw new Error('Pinned fixture ref must be relative');
   const base = await realpath(root);
+  if (commit !== undefined) {
+    // Historical verification never falls back to current files or retrieves Git objects.
+    if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('Pinned source commit must be a full commit hash');
+    if (reference.ref.split(/[\\/]/).includes('..')) throw new Error('Pinned fixture ref escapes root');
+    const options = { cwd: base, encoding: 'buffer' as const, timeout: 10_000, maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } };
+    try { await git('git', ['cat-file', '-e', `${commit}^{commit}`], options); }
+    catch {
+      throw new Error(`Pinned source commit ${commit} unavailable; CI checkout requires fetch-depth: 0 (actions/checkout defaults to fetch-depth: 1)`);
+    }
+    let bytes: Buffer;
+    try { bytes = (await git('git', ['cat-file', 'blob', `${commit}:${reference.ref}`], options)).stdout; }
+    catch { throw new Error(`Pinned source missing blob: ${commit}:${reference.ref}`); }
+    if (hash(bytes) !== reference.digest) throw new Error(`Pinned fixture digest mismatch: ${reference.ref} at ${commit}`);
+    return bytes;
+  }
   const target = await realpath(path.resolve(base, reference.ref));
   const relative = path.relative(base, target);
   if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Pinned fixture ref escapes root');

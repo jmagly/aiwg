@@ -9,6 +9,7 @@ import { checkCorpusOutcome } from '../../../tools/eval/src/corpus-checks.js';
 import { corpusBaselineEdges, corpusGraph, executeCorpusFixture, validateCorpusEdges } from '../../../tools/eval/src/corpus-flow.js';
 import { loadCorpusDataset, corpusSplit } from '../../../tools/eval/src/corpus-bindings.js';
 import { AiwgEvalRunner } from '../../../tools/eval/src/runner.js';
+import { digest, hash, pinnedFile } from '../../../tools/eval/src/pilot-files.js';
 
 const fixture = () => authorCorpusCase({ id: 'engineering-only', size: 4, offset: 800, shape: 'star', previous: true });
 const scratch: string[] = [];
@@ -157,7 +158,7 @@ describe('corpus snapshot fixture adapter (engineering, not study scoring)', () 
   });
 
   it('binds 24 unique authored groups and the 9/15 split without executing them', async () => {
-    const dataset = await loadCorpusDataset(process.cwd(), 'tools/eval/datasets/corpus-snapshot.json');
+    const dataset = await loadCorpusDataset(process.cwd(), 'tools/eval/datasets/corpus-snapshot.json', 'finished-study');
     expect(dataset.cases).toHaveLength(24);
     expect(dataset.cases.filter(c => c.split === 'dev')).toHaveLength(9);
     expect(dataset.cases.filter(c => c.split === 'held-out')).toHaveLength(15);
@@ -169,5 +170,56 @@ describe('corpus snapshot fixture adapter (engineering, not study scoring)', () 
     const filename = path.join(root, 'manifest.json');
     await writeFile(filename, JSON.stringify(changed));
     await expect(loadCorpusDataset(process.cwd(), filename)).rejects.toThrow(/commitment/);
+  });
+});
+
+describe('corpus source pin verification', () => {
+  // Recorded phase-C execution, not the preregistration baseline (execution notes line 120).
+  const commit = 'a432dc5ee783c36a52dc8b981eeead6a6bb3d09e';
+  const ref = 'src/artifacts/corpus-tools/snapshot.ts';
+  const pin = { ref, digest: 'sha256:50f644b5cd46b775e052e7456d5d6e9e12e5291bd05dd2f33cf7cbcabfab68c0' };
+
+  it('reads the recorded blob even when the working-tree file has changed', async () => {
+    const bytes = await pinnedFile(process.cwd(), pin, commit);
+    expect(hash(bytes)).toBe(pin.digest);
+    expect(bytes.toString()).toContain('.filter((f) => f !== `corpus-snapshot-${date}.md`)');
+  });
+
+  it('fails closed for an unknown commit and explains CI fetch depth', async () => {
+    await expect(pinnedFile(process.cwd(), pin, '0'.repeat(40)))
+      .rejects.toThrow(/commit.*unavailable.*fetch-depth: 0/);
+  });
+
+  it('fails closed for a wrong historical digest', async () => {
+    await expect(pinnedFile(process.cwd(), { ...pin, digest: hash(Buffer.from('wrong')) }, commit))
+      .rejects.toThrow(/digest mismatch/);
+  });
+
+  it('fails closed for a missing historical blob even if that file exists today', async () => {
+    const root = await mkdtemp(path.join(process.cwd(), '.corpus-pin-test-'));
+    scratch.push(root);
+    // The repository root is real, but this relative ref is untracked and absent at the commit.
+    const filename = path.join(root, 'new-source.ts');
+    await writeFile(filename, 'new source');
+    await expect(pinnedFile(process.cwd(), { ref: path.relative(process.cwd(), filename), digest: hash(Buffer.from('new source')) }, commit))
+      .rejects.toThrow(/missing blob/);
+  });
+
+  it('keeps newly authored or unfinished manifests bound to working-tree bytes', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'aiwg-corpus-new-study-'));
+    scratch.push(root);
+    const dataset = JSON.parse(await readFile('tools/eval/datasets/corpus-snapshot.json', 'utf8'));
+    dataset.flow = { ref: 'flow.yaml', digest: hash(Buffer.from('flow')) };
+    dataset.sources = [{ ref: 'source.ts', digest: hash(Buffer.from('original')) }];
+    const { commitment: _old, ...content } = dataset;
+    dataset.commitment = digest(content);
+    const manifest = path.join(root, 'manifest.json');
+    await writeFile(manifest, JSON.stringify(dataset));
+    await writeFile(path.join(root, 'flow.yaml'), 'flow');
+    await writeFile(path.join(root, 'source.ts'), 'changed');
+    await expect(loadCorpusDataset(root, manifest)).rejects.toThrow(/digest mismatch: source.ts/);
+    await expect(loadCorpusDataset(root, manifest, 'finished-study')).rejects.toThrow(/finished study manifest/);
+    await rm(path.join(root, 'source.ts'));
+    await expect(loadCorpusDataset(root, manifest)).rejects.toThrow(/ENOENT/);
   });
 });
