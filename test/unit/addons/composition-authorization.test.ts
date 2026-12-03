@@ -77,12 +77,14 @@ describe('Flow host-authored action authorization', () => {
     expect(report.evidence.nodes.draft?.authorization).toBeUndefined();
   });
 
-  it.each(['deny', 'escalate', 'missing-receipt', 'missing-file', 'missing-effect', 'failure', 'unavailable'])
+  it.each(['deny', 'escalate', 'deny-with-receipt', 'escalate-with-receipt', 'missing-receipt', 'missing-file', 'missing-effect', 'failure', 'unavailable'])
   ('preserves the human path for %s', async kind => {
     const check = vi.spyOn(hitlCheck, 'checkHitlAuthorization');
     if (kind === 'unavailable') vi.spyOn(impl, 'importImpl').mockRejectedValue(new Error('policy module missing'));
     else if (kind === 'failure') check.mockRejectedValue(new Error('synthetic lookup failure'));
-    else check.mockResolvedValue({ decision: ['deny', 'escalate'].includes(kind) ? kind : 'auto-authorized',
+    else check.mockResolvedValue({ decision: kind.endsWith('-with-receipt') ? kind.split('-')[0]
+      : ['deny', 'escalate'].includes(kind) ? kind : 'auto-authorized',
+      ...(kind.endsWith('-with-receipt') ? { receipt: { file: '/synthetic/receipt', effectId: 'effect' } } : {}),
       ...(kind === 'missing-file' ? { receipt: { effectId: 'effect' } } : {}),
       ...(kind === 'missing-effect' ? { receipt: { file: '/synthetic/receipt' } } : {}),
     } as any);

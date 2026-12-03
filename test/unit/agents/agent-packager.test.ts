@@ -330,6 +330,11 @@ describe('AgentPackager', () => {
 
       expect(packaged).toHaveLength(3);
       expect(packaged.every((p) => p.format === 'claude')).toBe(true);
+      expect(packaged.map((p) => p.agent)).toEqual(agents);
+      for (const [index, item] of packaged.entries()) {
+        expect(item.agent).toBe(agents[index]);
+        expect(item.content).toContain(`name: ${agents[index].metadata.name}\n`);
+      }
     });
   });
 

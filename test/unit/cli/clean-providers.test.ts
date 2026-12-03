@@ -84,8 +84,10 @@ async function seedClaudeDir(projectDir: string): Promise<void> {
 }
 
 async function seedOtherProviderTargets(projectDir: string): Promise<void> {
-  await mkdir(join(projectDir, '.codex', 'agents'), { recursive: true });
-  await writeFile(join(projectDir, '.codex', 'agents', 'a.md'), 'a', 'utf-8');
+  for (const directory of ['.codex', '.factory', '.warp', '.windsurf', '.hermes', '.devin']) {
+    await mkdir(join(projectDir, directory, 'agents'), { recursive: true });
+    await writeFile(join(projectDir, directory, 'agents', 'a.md'), 'a', 'utf-8');
+  }
   await writeFile(join(projectDir, '.hermes.md'), 'hermes context', 'utf-8');
 }
 
@@ -158,6 +160,9 @@ describe('tools/cli/clean-providers.mjs', () => {
 
     expect(existsSync(join(projectDir, '.codex'))).toBe(false);
     expect(existsSync(join(projectDir, '.hermes.md'))).toBe(false);
+    for (const directory of ['.factory', '.warp', '.windsurf', '.hermes', '.devin']) {
+      expect(existsSync(join(projectDir, directory)), directory).toBe(false);
+    }
   });
 
   it('does not error when no provider directories exist', async () => {

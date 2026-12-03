@@ -7,8 +7,8 @@
  * @issue #794
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdirSync, rmSync, writeFileSync, statSync } from 'fs';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import fs, { mkdtempSync, rmSync, writeFileSync, statSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import {
@@ -20,13 +20,14 @@ import {
   type ChecksumManifest,
 } from '../../../src/artifacts/checksum-manifest.js';
 
-const TEST_DIR = join(tmpdir(), `aiwg-manifest-test-${Date.now()}`);
+let TEST_DIR: string;
 
 beforeEach(() => {
-  mkdirSync(TEST_DIR, { recursive: true });
+  TEST_DIR = mkdtempSync(join(tmpdir(), 'aiwg-manifest-test-'));
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   rmSync(TEST_DIR, { recursive: true, force: true });
 });
 
@@ -60,7 +61,9 @@ describe('loadManifest', () => {
   it('returns empty manifest when version is wrong', () => {
     writeFileSync(
       join(TEST_DIR, 'checksum-manifest.json'),
-      JSON.stringify({ version: 99, entries: {} })
+      JSON.stringify({ version: 99, entries: {
+        'unsupported.md': { checksum: 'wrong-version', mtime: '2026-01-01T00:00:00Z', size: 1 },
+      } })
     );
     const m = loadManifest(TEST_DIR);
     expect(m.entries).toEqual({});
@@ -69,16 +72,34 @@ describe('loadManifest', () => {
 
 describe('writeManifest', () => {
   it('writes atomically via temp + rename', () => {
+    const rename = vi.spyOn(fs, 'renameSync');
     const manifest: ChecksumManifest = {
       version: 1,
       generated: '2026-04-13T00:00:00Z',
       entries: { 'a.md': { checksum: 'xyz', mtime: '2026-01-01T00:00:00Z', size: 50 } },
     };
     writeManifest(TEST_DIR, manifest);
+    expect(rename).toHaveBeenCalledExactlyOnceWith(
+      join(TEST_DIR, 'checksum-manifest.json.tmp'), join(TEST_DIR, 'checksum-manifest.json'),
+    );
+    expect(fs.existsSync(join(TEST_DIR, 'checksum-manifest.json.tmp'))).toBe(false);
 
     const loaded = loadManifest(TEST_DIR);
     expect(loaded.entries['a.md'].checksum).toBe('xyz');
     expect(loaded.generated).toBeTruthy();
+  });
+
+  it('preserves the published manifest when the atomic rename fails', () => {
+    const manifestPath = join(TEST_DIR, 'checksum-manifest.json');
+    const previous = JSON.stringify({ version: 1, generated: 'previous', entries: {} });
+    writeFileSync(manifestPath, previous);
+    vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => { throw new Error('rename refused'); });
+
+    expect(() => writeManifest(TEST_DIR, {
+      version: 1, generated: '',
+      entries: { 'new.md': { checksum: 'new', mtime: '2026-01-01T00:00:00Z', size: 1 } },
+    })).toThrow('rename refused');
+    expect(fs.readFileSync(manifestPath, 'utf-8')).toBe(previous);
   });
 
   it('creates the index directory if missing', () => {

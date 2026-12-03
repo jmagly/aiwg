@@ -15,7 +15,12 @@ describe("raw secret store", () => {
       expect(await store.loadSecret()).toBe("c2VjcmV0");
       await store.saveSecret("c2VjcmV0");
       await store.deleteSecret();
+      expect(run).toHaveBeenCalledTimes(3);
       expect(run.mock.calls.every(([cmd]) => cmd === command)).toBe(true);
+      for (const [, args] of run.mock.calls) {
+        expect(args.join(' ')).toContain('effects.aiwg.io');
+        expect(args.join(' ')).toContain('ledger/local/example');
+      }
       const argv = run.mock.calls.map(([, args]) => args.join(" ")).join("\n");
       expect(argv).toContain("effects.aiwg.io");
       expect(argv).toContain("ledger/local/example");

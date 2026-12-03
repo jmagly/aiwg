@@ -51,4 +51,14 @@ describe('Agentic Sandbox activity v1 mirrored contracts', () => {
     expect(validateActivityEvent(fixture('invalid-restricted-event.json'), scope)).toMatchObject({ valid: false });
     expect(validateActivityEvent(fixture('valid-event.json'), { ...scope, agent_id: 'other' })).toMatchObject({ valid: false });
   });
+
+  it('rejects malformed envelopes at the Cockpit runtime boundary', () => {
+    const event = fixture('valid-event.json');
+    const malformed = { ...event, event_id: 'not-a-uuid' };
+    expect(validateEventSchema(malformed)).toBe(false);
+    expect(validateActivityEvent(malformed, event.correlation)).toEqual({
+      valid: false,
+      errors: ['$/event_id has invalid uuid format'],
+    });
+  });
 });

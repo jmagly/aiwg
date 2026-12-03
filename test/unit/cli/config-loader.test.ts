@@ -2,9 +2,10 @@
  * Tests for Config Loader
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { writeFile, mkdir, rm } from 'fs/promises';
-import { resolve } from 'path';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { writeFile, mkdir, mkdtemp, rm } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join, resolve } from 'path';
 import { ConfigLoader, AiwgConfig } from '../../../src/cli/config-loader.ts';
 
 describe('ConfigLoader', () => {
@@ -13,17 +14,14 @@ describe('ConfigLoader', () => {
 
   beforeEach(async () => {
     loader = new ConfigLoader();
-    testDir = resolve(process.cwd(), 'test-temp-config');
-    await mkdir(testDir, { recursive: true });
+    testDir = await mkdtemp(join(tmpdir(), 'aiwg-config-loader-'));
+    vi.spyOn(process, 'cwd').mockReturnValue(testDir);
   });
 
   afterEach(async () => {
     loader.clearCache();
-    try {
-      await rm(testDir, { recursive: true, force: true });
-    } catch {
-      // Ignore cleanup errors
-    }
+    vi.restoreAllMocks();
+    await rm(testDir, { recursive: true, force: true });
   });
 
   describe('load', () => {
@@ -136,7 +134,7 @@ describe('ConfigLoader', () => {
       await writeFile(configPath, JSON.stringify({ version: '1.0' }), 'utf-8');
 
       let config = await loader.findConfigFile(testDir);
-      expect(config).toBeDefined();
+      expect(config).toEqual({ version: '1.0' });
 
       // Cleanup for next test
       await rm(configPath);
@@ -149,7 +147,7 @@ describe('ConfigLoader', () => {
       await mkdir(subDir, { recursive: true });
 
       config = await loader.findConfigFile(subDir);
-      expect(config).toBeDefined();
+      expect(config).toEqual({ version: '1.0' });
 
       // Cleanup for next test
       await rm(parentConfig);
