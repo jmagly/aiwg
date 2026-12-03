@@ -120,6 +120,16 @@ describe('Concierge integration (#642)', () => {
     expect(result.type).toBe('task-dispatched');
     expect(result.taskId).toBe('task-int-4');
     expect(mockSupervisor.submit).toHaveBeenCalledOnce();
+    expect(mockSupervisor.submit).toHaveBeenCalledWith('is aiwg up to date', {
+      agent: 'aiwg-steward',
+      priority: 5,
+      metadata: {
+        source: 'concierge',
+        category: 'maintenance',
+        handlerId: 'aiwg-steward',
+        handlerType: 'agent',
+      },
+    });
   });
 
   it('should report behavior status via getStatus', async () => {

@@ -99,10 +99,17 @@ describe('shared skill copier ownership and stale files (#3035)', () => {
     const receipt = readSidecarManifest(join(destination, 'demo'));
     delete receipt.skillSource;
     writeSidecarManifest(join(destination, 'demo'), receipt, false);
+    const deployed = join(destination, 'demo');
+    const instructions = readFileSync(join(deployed, 'SKILL.md'), 'utf8');
+    const support = readFileSync(join(deployed, 'references/recipe.md'), 'utf8');
+    const manifest = readFileSync(join(deployed, '.aiwg-manifest.json'), 'utf8');
     const addon = skill('addons', 'aiwg-utils', 'demo');
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     deploySkillDir(addon, destination, {});
     expect(warning).toHaveBeenCalledWith(expect.stringContaining('owned by sdlc-complete'));
+    expect(readFileSync(join(deployed, 'SKILL.md'), 'utf8')).toBe(instructions);
+    expect(readFileSync(join(deployed, 'references/recipe.md'), 'utf8')).toBe(support);
+    expect(readFileSync(join(deployed, '.aiwg-manifest.json'), 'utf8')).toBe(manifest);
   });
 
   it('matches moved legacy sources only when both lack slugs and their bundle-relative segments agree', () => {

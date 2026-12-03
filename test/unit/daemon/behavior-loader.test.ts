@@ -118,7 +118,12 @@ describe('DaemonBehaviorLoader (#642)', () => {
       mkdirSync(behaviorDir, { recursive: true });
       writeFileSync(
         join(behaviorDir, 'agent.behavior.md'),
-        '---\nname: agent\nmetadata:\n  scope: agent\n---\n'
+        '---\nname: agent\nmodule: probe.mjs\nmetadata:\n  scope: agent\n---\n'
+      );
+      writeFileSync(join(tmpDir, 'probe.mjs'), 'export default class Probe {}\n');
+      writeFileSync(
+        join(behaviorDir, 'daemon.behavior.md'),
+        '---\nname: daemon\nmodule: probe.mjs\nmetadata:\n  scope: daemon\n---\n'
       );
 
       const loader = new DaemonBehaviorLoader({
@@ -126,7 +131,8 @@ describe('DaemonBehaviorLoader (#642)', () => {
         supervisor: {},
       });
       const active = await loader.loadAll();
-      expect(active.size).toBe(0);
+      expect([...active.keys()]).toEqual(['daemon']);
+      expect(loader.has('agent')).toBe(false);
     });
 
     it('should skip behaviors without module field', async () => {

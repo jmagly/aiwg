@@ -69,6 +69,16 @@ describe('doctor context firewall provider coverage (#3649)', () => {
     const checks = await check(rootDir, providers, true);
     expect(checks.map(item => item.status)).toEqual(['info', 'ok']);
   });
+  it('escalates an unreviewed baseline from warning to error only in strict mode', async () => {
+    const rootDir = await fixture(['CLAUDE.md']);
+    const providers = ['future-provider', 'claude'];
+    for (const strict of [false, true]) {
+      const checks = await check(rootDir, providers, strict);
+      expect(checks.map(item => item.status)).toEqual(['info', strict ? 'error' : 'warn']);
+      expect(checks[1].message).toContain('Review baseline missing');
+      expect(checks[1].message).not.toContain('scan failed');
+    }
+  });
   it('reports unsupported configured providers in the real doctor while scanning siblings', async () => {
     const rootDir = await fixture(['CLAUDE.md', 'AGENTS.md']);
     await mkdir(path.join(rootDir, '.aiwg'), { recursive: true });

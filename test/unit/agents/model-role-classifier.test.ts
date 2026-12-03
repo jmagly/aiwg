@@ -40,6 +40,7 @@ describe('classifyModelRole', () => {
     ['gpt-5.6-luna', 'efficiency'],
   ])('classifies %s as %s', (model, role) => {
     expect(classifyModelRole(model)).toBe(role);
+    expect(modelForRole(model, targetModels)).toBe(targetModels[role as keyof typeof targetModels]);
   });
 
   it('keeps explicit unknown identifiers unknown', () => {
