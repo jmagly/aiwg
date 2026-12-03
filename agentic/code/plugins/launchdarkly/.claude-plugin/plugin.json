@@ -1,6 +1,6 @@
 {
   "name": "launchdarkly",
-  "version": "2026.11.11",
+  "version": "2026.12.0",
   "description": "Governed LaunchDarkly onboarding, SDK integration, staged releases, experiments, lifecycle cleanup and read-only governance.",
   "author": {
     "name": "AIWG Contributors",
