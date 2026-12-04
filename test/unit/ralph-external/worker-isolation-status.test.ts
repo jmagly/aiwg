@@ -46,7 +46,7 @@ describe('trusted unit cgroup reads', () => {
     fixture();
     const spawn = vi.fn(() => ({ status: 0,
       stdout: 'ActiveState=failed\nResult=exit-code\nExecMainStatus=7\nMemoryMax=1024\nTasksCurrent=0\n' }));
-    expect(getWorkerIsolationStatus('foreign.service', { spawn })).toMatchObject({ result: 'exit-code', execMainStatus: 7 });
+    expect(getWorkerIsolationStatus('foreign.service', { spawn })).toMatchObject({ active: false, cgroupEmpty: true, result: 'exit-code', execMainStatus: 7 });
     expect(spawn).toHaveBeenCalledTimes(1);
     expect(spawn.mock.calls[0][1]).toContain('show');
   });

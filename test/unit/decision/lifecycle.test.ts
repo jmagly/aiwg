@@ -44,6 +44,10 @@ describe('common decision lifecycle', () => {
     const deleted = await eraseDecisionSubject('case-7', policy(), f.store, 200);
     expect(deleted).toHaveLength(DECISION_LIFECYCLE_SURFACES.length);
     expect(f.erased).toHaveLength(DECISION_LIFECYCLE_SURFACES.length);
+    expect(f.erased).toEqual(DECISION_LIFECYCLE_SURFACES.map(reference));
+    expect(f.tombstones).toEqual(DECISION_LIFECYCLE_SURFACES.map(surface => ({
+      subject: 'case-7', reference: reference(surface), deletedAt: 200,
+    })));
     for (const surface of DECISION_LIFECYCLE_SURFACES) {
       const ref = reference(surface);
       expect(mayRestoreDecisionReference(ref, 150, 201, policy(), deleted)).toBe(false);

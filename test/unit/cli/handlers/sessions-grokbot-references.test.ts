@@ -135,8 +135,14 @@ describeWithSqlite('Grok Bot session references across commands', () => {
     const flags = ['--grokbot-root', store];
     expect((await run(['tag', 'Release planning', 'release', ...flags])).data.sessionId).toBe(internal);
     for (const reference of [complete, 'Release planning']) {
-      expect((await run(['analytics', 'summary', '--session', reference, ...flags])).exitCode).toBe(0);
-      expect((await run(['forensics', 'timeline', reference, '--authorize-forensics', ...flags])).exitCode).toBe(0);
+      const analytics = await run(['analytics', 'summary', '--session', reference, ...flags]);
+      expect(analytics.exitCode).toBe(0);
+      expect(analytics.data.summary.totals.sessions).toBe(1);
+      expect(analytics.data.summary.totals.facts).toBeGreaterThan(0);
+      const forensic = await run(['forensics', 'timeline', reference, '--authorize-forensics', ...flags]);
+      expect(forensic.exitCode).toBe(0);
+      expect(forensic.data.items.length).toBeGreaterThan(0);
+      expect([...new Set(forensic.data.items.map((item: { sessionId: string }) => item.sessionId))]).toEqual([internal]);
       const plan = await run(['export', 'plan', reference, '--out', join(root, 'plan.json'), ...flags]);
       expect(plan.exitCode, JSON.stringify(plan)).toBe(0);
       expect(plan.data.sessions).toEqual([internal]);

@@ -372,6 +372,19 @@ describeWithSqlite('sessions export CLI (#2564)', () => {
     expect(drift.exitCode).not.toBe(0);
     expect(jsonOutput(log)).toMatchObject({ status: 'error', error: { code: 'SCHEMA_DRIFT' } });
 
+    // Exercise digest verification independently of the byte-length guard.
+    const sameLengthDrift = Buffer.from(original);
+    sameLengthDrift[0] ^= 1;
+    expect(sameLengthDrift.length).toBe(original.length);
+    expect(sameLengthDrift).not.toEqual(original);
+    writeFileSync(outputPath, sameLengthDrift);
+    log.mockClear();
+    const digestDrift = await exportStep('export build (same-length drift)', () => sessionsHandler.execute(context([
+      'export', 'build', '--db', db, '--plan', planPath, '--out', resolve(root, 'digest-drifted-output'), '--json',
+    ], root)));
+    expect(digestDrift.exitCode).not.toBe(0);
+    expect(jsonOutput(log)).toMatchObject({ status: 'error', error: { code: 'SCHEMA_DRIFT' } });
+
     writeFileSync(outputPath, original);
     log.mockClear();
     const buildDir = resolve(root, 'embedded-output');

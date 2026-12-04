@@ -179,6 +179,10 @@ describe('AC12c subject-level backup and restore across lifecycle surfaces', () 
     expect(report.restored.map(item => item.reference.opaqueId).sort()).toEqual(['review-case-8', 'state-case-8', 'trace-case-8']);
     expect(JSON.stringify(Object.values(live).map(map => [...map]))).not.toContain(CANARY);
     expect(live.state.get('state-case-8')).toBe('body:state');
+    expect(Object.fromEntries(Object.entries(live).map(([surface, map]) => [surface, [...map]])))
+      .toEqual(Object.fromEntries(DECISION_LIFECYCLE_SURFACES.map(surface => [surface,
+        ['state', 'review', 'trace'].includes(surface) ? [[`${surface}-case-8`, `body:${surface}`]] : [],
+      ])));
   }));
 
   it('LIFE-BACKUP-02 refuses expired, not-persisted, invalid and handler-less entries and fails closed on restore error', async () => {

@@ -134,8 +134,9 @@ describe('shared bounded HTTPS core (offline transport seam)', () => {
     (transport.req as any).respond(new EventEmitter());
     fire(transport);
     const error = await pending.then(() => { throw new Error('expected rejection'); }, value => value as Error);
-    expect(error.message).toMatch(/^(timeout|request)$/);
+    expect(error.message).toBe(_name);
     expect(String(error.stack ?? '')).not.toMatch(/socket/);
+    expect(transport.req.destroyed).toBe(_name === 'timeout');
   });
 });
 
