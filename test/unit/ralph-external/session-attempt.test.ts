@@ -123,5 +123,8 @@ describe('T-OG-03/08/13 native Ralph continuation', () => {
     vi.spyOn(checkpoints, 'captureAiwgState').mockReturnValue({ files: [], sizes: {} });
     checkpoints.ensureCheckpointsDir();
     expect(checkpoints.captureCheckpoint(1).attempt).toEqual(next.attempt);
+    const saved = JSON.parse(readFileSync(join(root, 'checkpoints', '001-checkpoint.json'), 'utf8'));
+    expect(saved.attempt).toEqual(next.attempt);
+    expect(CheckpointManager.getLatestCheckpoint(root)?.attempt).toEqual(next.attempt);
   });
 });

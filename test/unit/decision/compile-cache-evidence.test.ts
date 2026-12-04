@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { mkdtemp } from '../../helpers/temp-dir.js';
 import {
   evaluateCacheBenchmarkTarget, verifyQualificationArtifacts,
   type QualificationEvidenceManifest, type QualificationRunManifest,
@@ -46,5 +50,16 @@ describe('D30 retained CCP qualification evidence', () => {
     const artifact = json<{ outcome: string; details: { benchmarkTarget: unknown; tests: Array<{ status: string }> } }>(`${root}/${g5.artifact}`);
     expect(artifact.details.benchmarkTarget).toEqual(result.target);
     expect(g5.outcome).toBe(result.target.outcome === 'pass' && artifact.details.tests.every(test => test.status === 'passed') ? 'pass' : 'fail');
+  });
+
+  it.each(run.evidence)('CCP-D11 rejects byte drift in retained $caseId evidence', async item => {
+    const directory = await mkdtemp(join(tmpdir(), 'decision-ccp-evidence-'));
+    const target = join(directory, item.artifact!);
+    await mkdir(dirname(target), { recursive: true });
+    // Preserve valid JSON and all semantic fields; only the byte digest can detect this change.
+    await writeFile(target, `${readFileSync(`${root}/${item.artifact}`, 'utf8')}\n`);
+    expect(await verifyQualificationArtifacts({ ...run, evidence: [item] }, directory)).toEqual([
+      { caseId: item.caseId, verified: false, reason: 'digest-mismatch' },
+    ]);
   });
 });

@@ -311,11 +311,15 @@ describe('D30 compile/prefix cache offline closure', () => {
       invocationId: 'llm', deadlineEpochMs: Date.now() + 1_000, signal: new AbortController().signal, resolveCredential: async () => new Uint8Array() };
     const store = new FileCompileCache<import('../../../src/decision/types.js').JsonValue>(
       await mkdtemp(join(tmpdir(), 'decision-ccp-llm-')), { lifecyclePolicy: lifecyclePolicy() });
+    const outcomes: string[] = [];
     const policy: DecisionCompileCachePolicy = { enabled: true, ttlMs: 10_000, store, context: context(),
+      onResult: ({ outcome }) => { outcomes.push(outcome); },
       identityFor: () => identity({ adapter: { id: 'llm-subagent', version: '1.0.0', promptVersion: 'llm-subagent-decision-prompt/v1' } }) };
     await adapter.evaluate(request);
     await adapter.evaluate(await prepareAdapterRequest(request, adapter, policy));
     await adapter.evaluate(await prepareAdapterRequest(request, adapter, policy));
+    expect(outcomes).toEqual(['miss', 'hit']);
+    expect(prompts).toHaveLength(3);
     expect(new Set(prompts).size).toBe(1);
     expect(JSON.parse(JSON.parse(prompts[0]!)[0]).input).toEqual(fixture('input.json'));
     expect(await adapter.evaluate({ ...request, compiledArtifact: { format: 'llm-subagent-decision-prompt/v1', frame: '[]', outputSchema: '{}' } }))
@@ -377,6 +381,7 @@ describe('D30 compile/prefix cache offline closure', () => {
         (['hit', 'miss', 'bypass', 'rejected'] as const)[index % 4]!, index, 1_000 + index);
       recordDecisionSpanMetrics({ name: 'decision.cache', attributes: mapCacheTelemetry(value).attributes } as never, metrics);
     }
+    expect(metrics.snapshot()).toHaveLength(500);
     const series = new Set(metrics.snapshot().map(point => JSON.stringify(point.dimensions)));
     expect(series.size).toBeLessThanOrEqual(4);
     for (const point of metrics.snapshot()) {

@@ -23,10 +23,13 @@ describe("auth command", () => {
 
   it("stores, replaces and deletes a named value without displaying it", async () => {
     const store = new MemorySecretStore();
+    const unrelated = new MemorySecretStore();
+    await unrelated.saveSecret('unrelated-sensitive-value');
+    const secretStore = vi.fn((name: string) => name === 'example' ? store : unrelated);
     const output: string[] = [];
     vi.spyOn(console, 'log').mockImplementation(line => output.push(String(line)));
     let input = 'fixture-first-sensitive-value';
-    const handler = createAuthHandler({ secretStore: () => store, sensitiveInput: { isTTY: false, readStdin: async () => input } });
+    const handler = createAuthHandler({ secretStore, sensitiveInput: { isTTY: false, readStdin: async () => input } });
     expect((await handler.execute(context(['secret', 'set', 'example', '--value-stdin']))).exitCode).toBe(0);
     expect(await store.loadSecret()).toBe(input);
     input = 'fixture-replacement-sensitive-value';
@@ -34,6 +37,8 @@ describe("auth command", () => {
     expect(await store.loadSecret()).toBe(input);
     expect((await handler.execute(context(['secret', 'delete', 'example']))).exitCode).toBe(0);
     expect(await store.loadSecret()).toBeNull();
+    expect(secretStore.mock.calls).toEqual([['example'], ['example'], ['example']]);
+    expect(await unrelated.loadSecret()).toBe('unrelated-sensitive-value');
     expect(output.join('\n')).not.toContain('fixture-');
   });
 
