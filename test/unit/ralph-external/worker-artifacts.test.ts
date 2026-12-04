@@ -442,9 +442,10 @@ describe('T-OG-15/23 workspace-relative artifacts (#2905)', () => {
   it.each([true, false])('launcher uses the declaration id and cleans after completion (recovery gate %s)', async gated => {
     const f = await launchFixture('success', gated);
     let seen = false;
-    const launchIsolated = (options: any) => {
-      // Synchronous launch boundary observes the already materialized file.
+    const launchIsolated = async (options: any) => {
+      // Observe the private brief before dispatch can consume or clean it.
       seen = true;
+      expect(await readFile(f.filename)).toEqual(workerPromptBrief(f.prompt, f.final));
       return withStopProof(options);
     };
     const result = await f.launch({ launchIsolated });

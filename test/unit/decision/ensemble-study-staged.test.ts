@@ -589,6 +589,7 @@ describe('D17 staged CLIs', () => {
       expect(help.stdout).toContain(word);
     }
     const studyHelp = spawnSync(process.execPath, ['tools/decision/d17-study.mjs', '--help'], { encoding: 'utf8', timeout: 20000 });
+    expect(studyHelp.status, studyHelp.stderr).toBe(0);
     for (const word of ['--prepare-staged', '--bundle', '--dry-run-phases', '--fit-calibration', '--register-calibration']) expect(studyHelp.stdout).toContain(word);
     const dir = await root(), config = join(dir, 'config.json');
     await writeFile(config, JSON.stringify({ run: dir, trustedEvidenceDigest: pin, trustedApprovalDigest: pin, goldFile: config,
