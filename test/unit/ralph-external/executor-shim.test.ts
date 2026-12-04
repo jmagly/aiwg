@@ -1,336 +1,7 @@
-/**
- * Unit tests for ExecutorShim
- *
- * Covers:
- *  - register/deregister (mocked fetch)
- *  - Event translation: supervisor → executor vocabulary
- *  - HITL detection and round-trip
- *  - Dispatch handling
- *  - Token-auth enforcement on REST routes (via the Hono app via shim methods)
- *  - Graceful shutdown: mission.suspended emitted for in-flight missions
- *  - WS client management
- *
- * @issue #1181
- * @see tools/ralph-external/executor-shim.mjs
- */
-
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { EventEmitter } from 'node:events';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { ExecutorShim } from '../../../tools/ralph-external/executor-shim.mjs';
-
-// ── Stub DaemonSupervisor ────────────────────────────────────────────────────
-
-class StubSupervisor extends EventEmitter {
-  constructor() {
-    super();
-    this._running = new Map();
-    this._queue   = [];
-    this._counter = 0;
-    this.killCalls = [];
-  }
-
-  submit(config) {
-    const loopId = config.loopId ?? `loop-${++this._counter}`;
-    this._running.set(loopId, { config, taskId: `task-${this._counter}`, pid: null });
-    // Simulate async start
-    queueMicrotask(() => {
-      const entry = this._running.get(loopId);
-      if (entry) entry.pid = 10000 + this._counter;
-      this.emit('loop:started', { loopId, taskId: `task-${this._counter}` });
-    });
-    return { loopId };
-  }
-
-  cancel(loopId) {
-    if (this._running.has(loopId)) {
-      this._running.delete(loopId);
-      return true;
-    }
-    return false;
-  }
-
-  killProcessGroup(loopId, signal) {
-    this.killCalls.push({ loopId, signal });
-  }
-
-  completeLoop(loopId) {
-    this._running.delete(loopId);
-    this.emit('loop:completed', { loopId });
-  }
-
-  failLoop(loopId, error = 'test error', permanent = false) {
-    this._running.delete(loopId);
-    this.emit('loop:failed', { loopId, error, permanent });
-  }
-
-  async shutdown() { this._running.clear(); }
-
-  status() {
-    return {
-      running: [],
-      queued: [],
-      concurrencyUsed: this._running.size,
-      concurrencyMax: 4,
-      queueDepth: 0,
-      queueMax: 20,
-      budgetUsed: 0,
-      budgetLimit: 0,
-      permanentlyFailed: [],
-      circuitState: { state: 'closed' },
-    };
-  }
-}
-
-// ── Fake WS client ───────────────────────────────────────────────────────────
-
-class FakeWs extends EventEmitter {
-  constructor() {
-    super();
-    this.readyState = 1; // OPEN
-    this.sent = [];
-  }
-  send(data) {
-    this.sent.push(typeof data === 'string' ? JSON.parse(data) : data);
-  }
-  close(code, reason) {
-    this.readyState = 3;
-    this.emit('close', code, reason);
-  }
-}
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function makeShim(overrides = {}) {
-  const supervisor = overrides.supervisor ?? new StubSupervisor();
-  const shim = new ExecutorShim({
-    supervisor,
-    executorId:   'test-executor-uuid-1234',
-    name:         'test-local-executor',
-    version:      '1.0.0',
-    restBase:     'http://127.0.0.1:8200',
-    wsBase:       'ws://127.0.0.1:8200',
-    aiwgServeUrl: 'http://127.0.0.1:7337',
-    ...overrides,
-  });
-  return { shim, supervisor };
-}
-
-function mockFetch(responses) {
-  let idx = 0;
-  vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
-    const resp = responses[idx++] ?? { ok: true, status: 200, json: async () => ({}) };
-    return {
-      ok:   resp.ok ?? true,
-      status: resp.status ?? 200,
-      json: resp.json ?? (async () => resp.body ?? {}),
-      text: resp.text ?? (async () => ''),
-    };
-  }));
-}
-
-// ── Tests ────────────────────────────────────────────────────────────────────
-
-describe('ExecutorShim — constructor', () => {
-  it('throws if supervisor is missing', () => {
-    expect(() => new ExecutorShim({ executorId: 'x', restBase: '', wsBase: '', aiwgServeUrl: '' }))
-      .toThrow('opts.supervisor is required');
-  });
-
-  it('throws if executorId is missing', () => {
-    expect(() => new ExecutorShim({ supervisor: new StubSupervisor(), restBase: '', wsBase: '', aiwgServeUrl: '' }))
-      .toThrow('opts.executorId is required');
-  });
-
-  it('initialises with empty missions and WS clients', () => {
-    const { shim } = makeShim();
-    expect(shim._missions.size).toBe(0);
-    expect(shim._wsClients.size).toBe(0);
-  });
-});
-
-// ── register / deregister ────────────────────────────────────────────────────
-
-describe('ExecutorShim — register', () => {
-  const roots: string[] = [];
-  const tempRoot = () => { const root = mkdtempSync(join(tmpdir(), 'executor-shim-token-')); roots.push(root); return root; };
-  afterEach(() => { vi.unstubAllGlobals(); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
-
-  it('POSTs correct payload and stores token', async () => {
-    const token = 'exec_tk_test123';
-    mockFetch([{ ok: true, status: 201, json: async () => ({
-      executor_id: 'test-executor-uuid-1234',
-      token,
-      registered_at: new Date().toISOString(),
-    }) }]);
-
-    const { shim } = makeShim();
-    const result = await shim.register();
-
-    expect(result).toBe(token);
-    expect(shim._token).toBe(token);
-
-    const call = vi.mocked(fetch).mock.calls[0];
-    const body = JSON.parse(call[1].body);
-    expect(body.executor_id).toBe('test-executor-uuid-1234');
-    expect(body.spec_version).toBe('1.0.0');
-    expect(body.capabilities).toContain('isolation:none');
-    expect(body.capabilities).toContain('hitl');
-    expect(body.capabilities.some(c => c.startsWith('platform:'))).toBe(true);
-    expect(body.transport_endpoints.rest).toBe('http://127.0.0.1:8200');
-    expect(body.transport_endpoints.ws).toBe('ws://127.0.0.1:8200');
-  });
-
-  it('emits registered event', async () => {
-    mockFetch([{ ok: true, status: 201, json: async () => ({
-      executor_id: 'test-executor-uuid-1234',
-      token: 'abc',
-      registered_at: new Date().toISOString(),
-    }) }]);
-
-    const { shim } = makeShim();
-    const events = [];
-    shim.on('registered', e => events.push(e));
-    await shim.register();
-    expect(events).toHaveLength(1);
-    expect(events[0].executorId).toBe('test-executor-uuid-1234');
-  });
-
-  it('sends its current token when registering again', async () => {
-    mockFetch([0, 1].map(() => ({ ok: true, status: 201, json: async () => ({ token: 'prior-token' }) })));
-    const { shim } = makeShim();
-    await shim.register();
-    await shim.register();
-    expect(vi.mocked(fetch).mock.calls[0][1].headers.Authorization).toBeUndefined();
-    expect(vi.mocked(fetch).mock.calls[1][1].headers.Authorization).toBe('Bearer prior-token');
-  });
-
-  it('authenticates an existing identity with an explicitly supplied token', async () => {
-    mockFetch([{ ok: true, status: 201, json: async () => ({ token: 'existing-token' }) }]);
-    await makeShim({ token: 'existing-token' }).shim.register();
-    expect(vi.mocked(fetch).mock.calls[0][1].headers.Authorization).toBe('Bearer existing-token');
-  });
-
-  it('persists a private token and authenticates a restarted shim', async () => {
-    const root = tempRoot();
-    const tokenPath = join(root, 'tokens', 'token.json');
-    mockFetch([0, 1].map(() => ({ ok: true, status: 201, json: async () => ({ token: 'restart-token' }) })));
-    await makeShim({ tokenPath }).shim.register();
-    expect(statSync(tokenPath).mode & 0o777).toBe(0o600);
-    expect(statSync(join(root, 'tokens')).mode & 0o777).toBe(0o700);
-    expect(JSON.parse(readFileSync(tokenPath, 'utf8')).token).toBe('restart-token');
-    await makeShim({ tokenPath }).shim.register();
-    expect(vi.mocked(fetch).mock.calls[1][1].headers.Authorization).toBe('Bearer restart-token');
-    for (const overrides of [{ executorId: 'other-executor' }, { aiwgServeUrl: 'http://other-server:7337' }]) {
-      const other = makeShim({ tokenPath, ...overrides }).shim;
-      mockFetch([{ body: { token: 'different-token' } }]);
-      await other.register();
-      expect(vi.mocked(fetch).mock.calls[0][1].headers.Authorization).toBeUndefined();
-    }
-  });
-
-  it.each(['group', 'other', 'symlink', 'owner'])('refuses an insecure %s cache before registration', async kind => {
-    const root = tempRoot();
-    const tokenPath = join(root, 'token.json');
-    const target = join(root, 'target.json');
-    writeFileSync(target, JSON.stringify({ token: 'private-cache-value' }), { mode: 0o600 });
-    if (kind === 'symlink') symlinkSync(target, tokenPath);
-    else {
-      writeFileSync(tokenPath, readFileSync(target), { mode: 0o600 });
-      if (kind === 'group') chmodSync(tokenPath, 0o640);
-      if (kind === 'other') chmodSync(tokenPath, 0o604);
-    }
-    if (kind === 'owner') vi.spyOn(process, 'getuid').mockReturnValue(statSync(target).uid + 1);
-    mockFetch([]);
-    try {
-      await expect(makeShim({ tokenPath }).shim.register()).rejects.toThrow(/group or other|symlink|not owned/);
-      expect(fetch).not.toHaveBeenCalled();
-    } finally { vi.restoreAllMocks(); }
-  });
-
-  it('rejects malformed cache records without echoing their contents', async () => {
-    const tokenPath = join(tempRoot(), 'token.json');
-    writeFileSync(tokenPath, 'private-cache-value invalid JSON', { mode: 0o600 });
-    await expect(makeShim({ tokenPath }).shim.register()).rejects.toThrow('Executor token cache contains invalid JSON.');
-  });
-
-  it('refuses a public cache directory before requesting a newly issued token', async () => {
-    const directory = join(tempRoot(), 'tokens');
-    mkdirSync(directory, { mode: 0o755 });
-    mockFetch([{ body: { token: 'issued-private-value' } }]);
-    await expect(makeShim({ tokenPath: join(directory, 'token.json') }).shim.register()).rejects.toThrow(/private directory/);
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it('keeps tokens out of events, logs and reflected registration errors', async () => {
-    const token = 'private-executor-value';
-    const logs = [vi.spyOn(console, 'log'), vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')];
-    mockFetch([{ body: { token } }]);
-    const { shim } = makeShim();
-    const events: unknown[] = [];
-    shim.on('registered', event => events.push(event));
-    await shim.register();
-    expect(JSON.stringify(events)).not.toContain(token);
-    expect(logs.flatMap(log => log.mock.calls).flat().join(' ')).not.toContain(token);
-    mockFetch([{ ok: false, status: 403, text: async () => token }]);
-    await expect(shim.register(8)).rejects.toThrow('register HTTP 403');
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error(`transport reflected ${token}`)));
-    await expect(shim.register(8)).rejects.toThrow('transport reflected [REDACTED]');
-  });
-
-  it('retries on failure up to 8 times then throws', async () => {
-    vi.useFakeTimers();
-    const fetchFn = vi.fn().mockRejectedValue(new Error('ECONNREFUSED'));
-    vi.stubGlobal('fetch', fetchFn);
-
-    const { shim } = makeShim();
-    const registerPromise = shim.register();
-    // Attach a no-op handler immediately so the recursive retry rejection
-    // never surfaces as an "unhandled rejection" between timer ticks. The
-    // assertion below still observes the eventual rejection.
-    registerPromise.catch(() => {});
-
-    try {
-      // Advance timers to fast-forward exponential back-off delays
-      for (let i = 0; i < 10; i++) {
-        await vi.runAllTimersAsync();
-      }
-
-      await expect(registerPromise).rejects.toThrow('ECONNREFUSED');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-});
-
-describe('ExecutorShim — deregister', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('DELETEs with bearer token', async () => {
-    mockFetch([
-      { ok: true, status: 201, json: async () => ({ executor_id: 'test-executor-uuid-1234', token: 'tk123', registered_at: new Date().toISOString() }) },
-      { ok: true, status: 204, json: async () => ({}) },
-    ]);
-
-    const { shim } = makeShim();
-    await shim.register();
-    await shim.deregister();
-
-    const calls = vi.mocked(fetch).mock.calls;
-    expect(calls.length).toBe(2);
-    expect(calls[1][1].method).toBe('DELETE');
-    expect(calls[1][1].headers.Authorization).toBe('Bearer tk123');
-  });
-
-  it('is a no-op when not yet registered', async () => {
-    vi.stubGlobal('fetch', vi.fn());
-    const { shim } = makeShim();
-    await expect(shim.deregister()).resolves.toBeUndefined();
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
-  });
-});
+/** Executor mission, HITL, WS and shutdown behavior. Token cache and registration
+ * cases live in executor-shim-registration.test.ts. @issue #1181 */
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { StubSupervisor, FakeWs, makeShim, mockFetch } from '../../helpers/ralph-external/executor-shim.js';
 
 // ── dispatch ─────────────────────────────────────────────────────────────────
 
@@ -470,7 +141,7 @@ describe('ExecutorShim — HITL detection', () => {
     const events = [];
     shim.on('event', e => events.push(e));
 
-    shim.handleStdoutChunk('m-hitl1', 'Continue? (y/N)');
+    shim.handleStdoutChunk('m-hitl1', 'Proceed (y/N)');
 
     const hitl = events.find(e => e.event === 'mission.hitl_required');
     expect(hitl).toBeDefined();
@@ -487,7 +158,7 @@ describe('ExecutorShim — HITL detection', () => {
     const events = [];
     shim.on('event', e => events.push(e));
 
-    shim.handleStdoutChunk('m-hitl2', 'Are you sure you want to continue? (yes/no)');
+    shim.handleStdoutChunk('m-hitl2', 'Proceed (yes/no)');
 
     expect(events.find(e => e.event === 'mission.hitl_required')).toBeDefined();
   });
@@ -622,6 +293,7 @@ describe('ExecutorShim — pause/resume/abort', () => {
 
   it('abort cancels the supervisor loop and emits mission.aborted', async () => {
     const { shim, supervisor } = makeShim();
+    const cancel = vi.spyOn(supervisor, 'cancel');
     shim.dispatch('s', { mission_id: 'm-ab1', objective: 'x', completion: 'y' });
     await new Promise(r => supervisor.once('loop:started', r));
 
@@ -629,6 +301,8 @@ describe('ExecutorShim — pause/resume/abort', () => {
     shim.on('event', e => events.push(e));
 
     const result = shim.abortMission('m-ab1');
+    expect(cancel).toHaveBeenCalledExactlyOnceWith('m-ab1');
+    expect(supervisor._running.has('m-ab1')).toBe(false);
     expect(result.status).toBe('aborted');
     expect(shim._missions.get('m-ab1').state).toBe('aborted');
     const aborted = events.find(e => e.event === 'mission.aborted');

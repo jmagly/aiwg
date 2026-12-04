@@ -4,9 +4,12 @@
  * @implements Issue #25 - Autonomous Overseer
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { EscalationHandler, ESCALATION_LEVELS } from '../../../tools/ralph-external/lib/escalation-handler.mjs';
 import { spawnSync } from 'child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // Mock child_process
 vi.mock('child_process', () => ({
@@ -15,17 +18,21 @@ vi.mock('child_process', () => ({
 
 describe('EscalationHandler', () => {
   let handler;
+  let root;
 
   beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'aiwg-escalation-'));
     handler = new EscalationHandler({
+      projectRoot: root,
       enableNotifications: false, // Disable for testing
-      giteaTokenPath: '/tmp/fake-token',
+      giteaTokenPath: join(root, 'token'),
       giteaUrl: 'https://git.example.com/api/v1',
       repo: 'owner/repo',
     });
 
     vi.clearAllMocks();
   });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
 
   describe('constructor', () => {
     it('should initialize with default options', () => {
@@ -115,6 +122,18 @@ describe('EscalationHandler', () => {
       expect(result.channels).toContain('gitea_issue');
       expect(result.issueNumber).toBe(123);
       expect(result.issueUrl).toBeDefined();
+      expect(spawnSync).toHaveBeenCalledWith('curl', [
+        '-s', '-X', 'POST', '-H', 'Authorization: token fake-token',
+        '-H', 'Content-Type: application/json',
+        'https://git.example.com/api/v1/repos/owner/repo/issues',
+        '-d', expect.any(String),
+      ], { encoding: 'utf8', timeout: 10000, killSignal: 'SIGKILL' });
+      const payload = JSON.parse(spawnSync.mock.calls[0][1].at(-1));
+      expect(payload).toEqual({
+        title: '[Ralph Overseer] CRITICAL: Critical issue',
+        body: expect.stringContaining('Critical task'),
+        labels: [{ name: 'ralph-overseer' }, { name: 'critical' }, { name: 'automated' }],
+      });
     });
 
     it('should attempt Gitea issue for EMERGENCY level', async () => {
@@ -292,14 +311,16 @@ describe('EscalationHandler', () => {
   });
 
   describe('getGiteaToken', () => {
+    it('reads and trims the configured token file', () => {
+      writeFileSync(handler.giteaTokenPath, '  fixture-token\n', { mode: 0o600 });
+      expect(handler.getGiteaToken()).toBe('fixture-token');
+    });
+
     it('should return null if file does not exist', () => {
       const token = handler.getGiteaToken();
       expect(token).toBeNull();
     });
 
-    // Note: Testing actual file read would require mocking fs
-    // which is complex for ESM. In production, this is tested
-    // via integration tests.
   });
 
   describe('getLog', () => {

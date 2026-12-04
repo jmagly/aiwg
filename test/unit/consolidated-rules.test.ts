@@ -403,10 +403,17 @@ describe('Consolidated Rules Functions', () => {
     });
 
     it('still returns files from addons without consolidation', () => {
-      // Addons without consolidation field should still have their rules returned
-      // (most addons don't have rules at all, so we just verify the function runs)
       const files = base.getAddonRuleFiles(REPO_ROOT);
       expect(Array.isArray(files)).toBe(true);
+
+      const addonDir = path.join(TEST_BASE, 'agentic', 'code', 'addons', 'plain-addon');
+      const rulesDir = path.join(addonDir, 'rules');
+      fs.mkdirSync(rulesDir, { recursive: true });
+      fs.writeFileSync(path.join(addonDir, 'manifest.json'), JSON.stringify({ name: 'plain-addon' }));
+      const rulePath = path.join(rulesDir, 'plain-rule.md');
+      fs.writeFileSync(rulePath, '---\nactivation: kernel\n---\n# Plain addon rule\n');
+
+      expect(base.getAddonRuleFiles(TEST_BASE)).toEqual([rulePath]);
     });
 
     it('respects excludeAddons parameter', () => {

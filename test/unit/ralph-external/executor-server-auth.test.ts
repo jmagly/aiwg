@@ -45,6 +45,23 @@ describe('executor REST token authentication', () => {
     expect(response.status).toBe(202);
     expect(shim.dispatch).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ['GET', '', 'getMission', 200],
+    ['POST', '/hitl_response', 'submitHitlResponse', 202],
+    ['POST', '/pause', 'pauseMission', 202],
+    ['POST', '/resume', 'resumeMission', 202],
+    ['POST', '/abort', 'abortMission', 202],
+  ])('accepts the current token for %s mission%s', async (method, suffix, operation, status) => {
+    shim[operation].mockReturnValue({ missionId: 'mission', state: 'running', recentEvents: [] });
+    const body = { hitl_id: 'request', response: 'yes' };
+    const response = await state.fetch(new Request(`http://localhost/api/v1/missions/mission${suffix}`, {
+      method, headers: { authorization: 'Bearer executor-secret', 'content-type': 'application/json' },
+      ...(suffix === '/hitl_response' ? { body: JSON.stringify(body) } : {}),
+    }));
+    expect(response.status).toBe(status);
+    expect(shim[operation]).toHaveBeenCalledExactlyOnceWith('mission', ...(suffix === '/hitl_response' ? [body] : []));
+  });
 });
 
 describe('executor WebSocket token authentication', () => {
