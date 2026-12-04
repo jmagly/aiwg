@@ -43,7 +43,7 @@ describe('Consolidated rules cleanup', () => {
     });
 
     it('is a no-op when cleanRules is not passed (#1143 default-off)', () => {
-      fs.writeFileSync(path.join(rulesDir, 'old-rule.md'), 'old');
+      writeAiwgRule('old-rule.md');
       const removed = base.cleanupOldRuleFiles(rulesDir);
       expect(removed).toHaveLength(0);
       expect(fs.existsSync(path.join(rulesDir, 'old-rule.md'))).toBe(true);

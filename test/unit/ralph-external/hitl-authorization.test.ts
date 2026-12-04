@@ -13,6 +13,7 @@ beforeEach(async () => {
 afterEach(async () => { vi.unstubAllEnvs(); vi.restoreAllMocks(); await rm(dir, { recursive: true, force: true }); });
 it.each([true, false])('checks before escalating a critical pause and retains human review (grant=%s)', async present => {
   if (present) await processGrant(dir);
+  const check = vi.spyOn(hitlCheck, 'checkHitlAuthorization');
   const handler = new EscalationHandler({ projectRoot: dir, repo: 'example/repo', enableNotifications: true });
   const notify = vi.spyOn(handler, 'sendDesktopNotification').mockImplementation(() => {});
   vi.spyOn(handler, 'createIssue').mockResolvedValue({ number: 1, url: 'https://fixture.test/issues/1' });
@@ -20,6 +21,11 @@ it.each([true, false])('checks before escalating a critical pause and retains hu
     intervention: { level: 'pause', requiresApproval: true } });
   expect(result.authorization).toMatchObject({ decision: 'escalate', reason: 'safety-category-requires-explicit-review' });
   expect(result.authorization).not.toHaveProperty('receipt');
+  expect(check).toHaveBeenCalledExactlyOnceWith(dir, {
+    category: 'policy.override', repo: 'example/repo', environment: 'local',
+    resources: ['.aiwg/ralph-external'], verb: 'resume', reversible: false, impact: 'high',
+  });
+  expect(check.mock.invocationCallOrder[0]).toBeLessThan(notify.mock.invocationCallOrder[0]);
   expect(notify).toHaveBeenCalledOnce(); expect(result.channels).toContain('gitea_issue');
 });
 

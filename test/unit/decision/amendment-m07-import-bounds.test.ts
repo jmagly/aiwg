@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   admitEntry, artifactDigest, artifactPin, assertArtifactPin, DEFAULT_ENTRY_LIMITS, DecisionValidationError,
   EntryAdmissionError, parseCompressedDecisionJson, parseDecisionJson, parseDecisionYaml,
@@ -107,10 +107,19 @@ describe('M07 DMN/OPA import bounds on the existing decision admission path', ()
   });
 
   it('M07-BOUND-01 enforces serialized-byte and memory ceilings before JSON.parse', () => {
-    expect(reason(() => parseDecisionJson(`${' '.repeat(DEFAULT_ENTRY_LIMITS.serializedBytes)}{}`))).toBe('serialized-bytes');
-    expect(reason(() => parseDecisionYaml(`${' '.repeat(DEFAULT_ENTRY_LIMITS.serializedBytes)}a: 1`))).toBe('serialized-bytes');
+    const oversized = `${' '.repeat(DEFAULT_ENTRY_LIMITS.serializedBytes)}{}`;
+    const memoryInput = '{"a":"0123456789abcdef"}';
     const tight = { ...DEFAULT_ENTRY_LIMITS, memoryBytes: 64 };
-    expect(reason(() => parseDecisionJson('{"a":"0123456789abcdef"}', tight))).toBe('memory-budget');
+    const parse = vi.spyOn(JSON, 'parse'); // Calls the real parser and records whether admission reached it.
+    try {
+      expect(reason(() => parseDecisionJson(oversized))).toBe('serialized-bytes');
+      expect(parse).not.toHaveBeenCalledWith(oversized);
+      expect(reason(() => parseDecisionJson(memoryInput, tight))).toBe('memory-budget');
+      expect(parse).not.toHaveBeenCalledWith(memoryInput);
+    } finally {
+      parse.mockRestore();
+    }
+    expect(reason(() => parseDecisionYaml(`${' '.repeat(DEFAULT_ENTRY_LIMITS.serializedBytes)}a: 1`))).toBe('serialized-bytes');
     expect(reason(() => parseCompressedDecisionJson(new Uint8Array(DEFAULT_ENTRY_LIMITS.serializedBytes + 1)))).toBe('compressed-bytes');
   });
 

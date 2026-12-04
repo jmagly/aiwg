@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -69,7 +69,7 @@ describe('community nudge policy', () => {
   });
 
   it('throttles intake and footer contexts independently', async () => {
-    const { markNudgeShown, shouldShowNudge } = await loadPolicy();
+    const { markNudgeShown, shouldShowNudge, nudgeStatePath } = await loadPolicy();
     const now = new Date('2026-05-21T18:00:00Z');
     expect(shouldShowNudge('intake', { now })).toBe(true);
     markNudgeShown('intake', { now });
@@ -77,6 +77,12 @@ describe('community nudge policy', () => {
     expect(shouldShowNudge('intake', { now: new Date('2026-09-01T18:00:00Z') })).toBe(true);
 
     markNudgeShown('discovery-footer', { now });
+    expect(JSON.parse(readFileSync(nudgeStatePath(), 'utf8'))).toEqual({
+      'intake-shown': now.toISOString(),
+      'footer-shown': now.toISOString(),
+    });
+    const reloaded = await loadPolicy();
+    expect(reloaded.shouldShowNudge('intake', { now: new Date('2026-06-01T18:00:00Z') })).toBe(false);
     expect(shouldShowNudge('discovery-footer', { now: new Date('2026-05-25T18:00:00Z') })).toBe(false);
     expect(shouldShowNudge('discovery-footer', { now: new Date('2026-05-29T18:00:00Z') })).toBe(true);
   });

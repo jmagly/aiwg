@@ -64,6 +64,7 @@ describe('doctor namespace compatibility through the launcher unit probe', () =>
       // The probe is reported with the result, but it no longer short-circuits
       // qualification: the store is prepared and each CLI is evaluated.
       expect(result.sandboxChecks).toEqual(checks);
+      expect(result.results).toEqual([expect.objectContaining({ cli: 'codex' })]);
       expect(result.results.some((entry: { diagnostics?: Array<{ code: string }> }) =>
         entry.diagnostics?.some(diagnostic => diagnostic.code === 'OG_NATIVE_SANDBOX_UNAVAILABLE'))).toBe(false);
     } finally { vi.unstubAllEnvs(); }

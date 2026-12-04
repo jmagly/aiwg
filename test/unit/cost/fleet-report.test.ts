@@ -67,6 +67,10 @@ describe('OpenRouter fleet cost reporting', () => {
 
     await expect(loadFleetKey('fleet-bot', { homeDir, env: {} })).resolves.toBe('private-token');
 
+    await fs.chmod(keyDirectory, 0o755);
+    await expect(loadFleetKey('fleet-bot', { homeDir, env: {} })).rejects.toThrow(/directory must not be accessible by group or other/);
+    await fs.chmod(keyDirectory, 0o700);
+
     await fs.chmod(keyFile, 0o644);
     await expect(loadFleetKey('fleet-bot', { homeDir, env: {} })).rejects.toThrow(/group or other/);
 
