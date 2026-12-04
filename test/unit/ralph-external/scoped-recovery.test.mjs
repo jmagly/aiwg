@@ -78,8 +78,6 @@ import {
   buildFailureAttribution,
   classifyLaunchOutcomeForRecovery,
   recoveryScopeKeysForInvocation,
-  setDirectRecoveryBreaker,
-  resetDirectRecoveryBreaker,
   admitDirectWorker,
   settleDirectWorker,
   classifyAttemptForSettlement,
@@ -1420,7 +1418,6 @@ describe('#2915 round 8: beginDispatch/commitDispatch/abortDispatch reservation 
     const invocationPath = path.join(root, 'plan.json');
     await writeFile(invocationPath, JSON.stringify(plan));
     const breaker = new ScopedFailureBreaker({ jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     // Force the hook's own `commitDispatch` step to throw (standing in for
     // ANY mid-hook failure, e.g. a real ledger debit error): the point of
     // this test is the HOOK's contract (nothing starts; the reservation is
@@ -1458,7 +1455,7 @@ describe('#2915 round 8: beginDispatch/commitDispatch/abortDispatch reservation 
       // normally -- the failed attempt did not poison the scope/ledger.
       breaker.commitDispatch = realCommitDispatch;
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       // The in-process allowance ledger is a module-level singleton keyed
       // by task-chain digest (role/task/group/brief-content) — this test
       // shares the exact same default digest several OTHER describe blocks
@@ -2599,8 +2596,8 @@ describe('bounded retained state (#2915 P3: scopes, cohorts and dedup sets never
 
 // #3505: real-I/O integration cases below freeze the recovery clock by
 // default. Explicit moving clocks still exercise expiry and canary deadlines.
-// Pass each owned breaker to launchWorker as well as the singleton seam:
-// its dispatch guard reads options.scopedBreaker, not the singleton clock.
+// Pass each owned breaker to launchWorker and destroy only that instance.
+// A timed-out test can still finish after the next test has started (#4736).
 describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
   // Proves the live launchWorker path constructs and consults the scoped
   // breaker: three launcher-observed missing-binary failures open the
@@ -2967,7 +2964,6 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
   it('a post-spawn capture-setup exception actually stops the still-running child instead of abandoning it', async () => {
     const fx = await enoentFixtureRoot();
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     let capturedChild;
     try {
@@ -2997,7 +2993,7 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
       });
       expect(capturedChild.signalCode).toBe('SIGTERM');
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3053,7 +3049,6 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
     const fx = await enoentFixtureRoot();
     let now = 2_000_000;
     const breaker = new ScopedFailureBreaker({ nowMs: () => now, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     let attempt = 0;
     const launchEnoent = async () => {
@@ -3151,7 +3146,7 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
       // scope again afterward through the exact same production path.
       vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3167,7 +3162,6 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
     const fx = await enoentFixtureRoot();
     let now = 4_000_000;
     const breaker = new ScopedFailureBreaker({ nowMs: () => now, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     let attempt = 0;
     const launchEnoent = async () => {
@@ -3244,7 +3238,7 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
       expect(canaryResult.attemptOutcome).not.toBe('succeeded');
       expect(breaker.getState(INSTALL).state).toBe('open');
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       await rm(fx.root, { recursive: true, force: true });
     }
   }, 30_000);
@@ -3259,7 +3253,6 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
     const fx = await enoentFixtureRoot();
     let now = 3_000_000;
     const breaker = new ScopedFailureBreaker({ nowMs: () => now, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     let attempt = 0;
     const launchEnoent = async () => {
@@ -3342,7 +3335,7 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
       expect(breaker.getState(INSTALL).state).toBe('open');
       vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3460,7 +3453,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
   it('exhausted allowance refuses the next attempt', async () => {
     const fx = await ledgerFixtureRoot(1);
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     const spawns = { count: 0 };
     let attempt = 0;
@@ -3486,7 +3478,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       await expect(launchOnce()).rejects.toMatchObject({ code: ALLOWANCE_EXHAUSTED_CODE });
       expect(spawns.count).toBe(1);
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3495,7 +3487,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
   it('five fresh requests with maxAttempts 1 dispatch exactly one', async () => {
     const fx = await ledgerFixtureRoot(1);
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     const spawns = { count: 0 };
     let attempt = 0;
@@ -3526,7 +3517,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       for (const r of rejected) expect(r.reason).toMatchObject({ code: ALLOWANCE_EXHAUSTED_CODE });
       expect(spawns.count).toBe(1);
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3556,7 +3547,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
   it('two concurrent sibling retries through launchWorker with one remaining attempt dispatch exactly one', async () => {
     const fx = await ledgerFixtureRoot(2);
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const spawns = { count: 0 };
     let attempt = 0;
     // Each "sibling retry" is its OWN launcher instance -- exactly like two
@@ -3594,7 +3584,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       expect(rejected[0].reason).toMatchObject({ code: ALLOWANCE_EXHAUSTED_CODE });
       expect(spawns.count).toBe(2);
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3603,7 +3593,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
   it('spawn failure after commit stays charged', async () => {
     const fx = await ledgerFixtureRoot(1);
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     const spawns = { count: 0 };
     try {
@@ -3638,7 +3627,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       expect(spawns.count).toBe(1);
       void taskChainDigest; // kept for readability of the intent above
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3647,7 +3636,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
   it('pre-dispatch refusal refunds attempt and its correction', async () => {
     const fx = await ledgerFixtureRoot(1);
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     const spawns = { count: 0 };
     try {
@@ -3693,7 +3681,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       expect(second).toMatchObject({ termination: 'confirmed', errorCode: 'ENOENT', attemptOutcome: 'failed' });
       expect(spawns.count).toBe(1);
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3703,7 +3691,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
     const fx = await ledgerFixtureRoot(4);
     let now = 1_000_000;
     const breaker = new ScopedFailureBreaker({ nowMs: () => now, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     const spawns = { count: 0 };
     let attempt = 0;
@@ -3744,7 +3731,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       await expect(launchOnce()).rejects.toMatchObject({ code: ALLOWANCE_EXHAUSTED_CODE });
       expect(spawns.count).toBe(4);
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3753,7 +3740,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
   it('disabled dispatch performs zero ledger operations', async () => {
     const fx = await ledgerFixtureRoot(1);
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     const spawns = { count: 0 };
     try {
@@ -3775,7 +3761,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       // No ledger directory was ever created under captureRoot.
       await expect(lstat(path.join(fx.captureRoot, 'ledger'))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3784,7 +3770,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
   it('a tampered policy or an insecurely-moded policy file refuses rather than resetting the chain', async () => {
     const fx = await ledgerFixtureRoot(5);
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     const spawns = { count: 0 };
     const ledgerDir = path.join(fx.captureRoot, 'ledger');
@@ -3835,7 +3820,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       expect(spawns.count).toBe(0);
       expect((await lstat(insecurePolicyPath)).mode & 0o777).toBe(0o666);
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -3983,7 +3968,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
   it('a conductor-declared startup correction past the real ledger-recorded budget is refused through the gated path, ignoring the caller-claimed count', async () => {
     const fx = await ledgerFixtureRoot(5);
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     const spawns = { count: 0 };
     try {
@@ -4019,7 +4003,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       })).rejects.toMatchObject({ code: 'STARTUP_CORRECTION_REFUSED' });
       expect(spawns.count).toBe(1); // the second attempt never reached dispatch
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -4037,7 +4021,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
   it('disabled-dispatch-is-inert for correctStartup: an unqualified, budget-exceeded correction never refuses when recovery is off', async () => {
     const fx = await ledgerFixtureRoot(5);
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     const spawns = { count: 0 };
     try {
@@ -4057,7 +4040,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       // No ledger directory was ever created under captureRoot.
       await expect(lstat(path.join(fx.captureRoot, 'ledger'))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -4126,7 +4109,6 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
   it('an existing ledger directory with an insecure mode refuses rather than being silently used', async () => {
     const fx = await ledgerFixtureRoot(5);
     const breaker = new ScopedFailureBreaker({ nowMs: () => 0, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     const spawns = { count: 0 };
     try {
@@ -4146,7 +4128,7 @@ describe('allowance ledger (#2915 round 8, exclusive-create slots)', () => {
       // Refused, never repaired: the insecure mode is untouched.
       expect((await lstat(ledgerDir)).mode & 0o777).toBe(0o777);
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -5250,8 +5232,11 @@ describe('baseline equivalence (#2915 round 8, D6): frozen 8c812250d6 vs the bra
   // `getDirectRecoveryBreaker()` would `new` if it were called) rather than
   // on the accessor function, since the accessor is called as a same-module
   // local reference that a spy on the re-exported binding cannot intercept.
-  it('directRecoveryEligibility never constructs the shared breaker singleton (pure decision)', () => {
-    resetDirectRecoveryBreaker();
+  it('directRecoveryEligibility never constructs the shared breaker singleton (pure decision)', async () => {
+    // A separate launcher module starts with an empty singleton without
+    // resetting state that a timed-out test may still be using (#4736).
+    const { directRecoveryEligibility: isolatedEligibility } = await import(
+      '../../../tools/ralph-external/session-launcher.mjs?eligibility-purity');
     // Constructed BEFORE the spy is installed, so the explicit-override
     // assertion below exercises a real, fully-functional instance -- only
     // calls made AFTER this point (by `directRecoveryEligibility` itself)
@@ -5261,15 +5246,14 @@ describe('baseline equivalence (#2915 round 8, D6): frozen 8c812250d6 vs the bra
     try {
       // Default (`scopedBreaker` omitted): the only path that used to reach
       // for the lazily-constructed singleton.
-      expect(directRecoveryEligibility({ gateEnabled: true, invocation: { selected: { cli: 'codex' } } }).gated).toBe(true);
+      expect(isolatedEligibility({ gateEnabled: true, invocation: { selected: { cli: 'codex' } } }).gated).toBe(true);
       // Explicit override, both branches: neither ever needs the singleton.
-      expect(directRecoveryEligibility({ gateEnabled: true, scopedBreaker: null }).gated).toBe(false);
-      expect(directRecoveryEligibility({ gateEnabled: true, scopedBreaker: explicitBreaker }).gated).toBe(true);
+      expect(isolatedEligibility({ gateEnabled: true, scopedBreaker: null }).gated).toBe(false);
+      expect(isolatedEligibility({ gateEnabled: true, scopedBreaker: explicitBreaker }).gated).toBe(true);
       expect(ctorSpy).not.toHaveBeenCalled();
     } finally {
       ctorSpy.mockRestore();
       explicitBreaker.destroy();
-      resetDirectRecoveryBreaker();
     }
   });
 });
