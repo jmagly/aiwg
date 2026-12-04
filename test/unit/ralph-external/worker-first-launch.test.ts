@@ -101,6 +101,10 @@ it.each(['missing', 'replacement'])('T-OG-15 releases unstarted claims while pre
     return { snapshot, drivers: f.drivers };
   } })).rejects.toMatchObject({ code: 'OG_PIN_MISMATCH' });
   await expect(lstat(path.join(f.root, '.captures-run'))).rejects.toMatchObject({ code: 'ENOENT' });
+  for (const output of [f.final, `${f.final}.stdout`, `${f.final}.stderr`]) {
+    await expect(lstat(`${output}.launch-owner`)).rejects.toMatchObject({ code: 'ENOENT' });
+    if (output !== f.final) await expect(lstat(output)).rejects.toMatchObject({ code: 'ENOENT' });
+  }
   if (state === 'replacement') expect(await readFile(f.final, 'utf8')).toBe('replacement stays untouched');
   else await expect(lstat(f.final)).rejects.toMatchObject({ code: 'ENOENT' });
 });

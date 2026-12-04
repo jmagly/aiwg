@@ -199,7 +199,8 @@ describe('DMN/OPA decision interoperability profile', () => {
   it('fails closed on unsupported FEEL, executable extensions, remote references, ambiguous order, bounds, and namespace confusion', () => {
     expect(() => importDmnDecisionTable(dmn('FIRST', row('r', 1, 'contains(category, "x")', '-', '"x"')))).toThrow(/Unsupported FEEL/);
     expect(() => importDmnDecisionTable(dmn('FIRST', row('r', 1, '-', '-', '"x"')).replace('</decisionTable>', '<literalExpression><text>1+1</text></literalExpression></decisionTable>'))).toThrow(/script-extension/);
-    expect(() => importDmnDecisionTable(dmn('FIRST', row('r', 1, '-', '-', '"x"')).replace('<definitions ', '<definitions xsi:schemaLocation="https://evil.invalid/dmn.xsd" '))).toThrow(/remote-reference|parse/);
+    expect(() => importDmnDecisionTable(dmn('FIRST', row('r', 1, '-', '-', '"x"')).replace('<definitions ', '<definitions schemaLocation="https://evil.invalid/dmn.xsd" ')))
+      .toThrow(expect.objectContaining({ code: 'dmn-remote-reference' }));
     expect(() => importDmnDecisionTable(dmn('FIRST', row('r', 1, '-', '-', '"x"')).replace(' aiwg:order="1"', ''))).toThrow(/explicit aiwg:order/);
     expect(() => importDmnDecisionTable(dmn('FIRST', row('r', 1, '-', '-', '"x"')), { bounds: { maxRules: 0 } })).toThrow(/rule count/);
     expect(() => importDmnDecisionTable(dmn('FIRST', row('r', 1, '-', '-', '"x"')).replace(DECISION_INTEROP_DMN_NAMESPACE, 'https://example.invalid/dmn'))).toThrow(/namespace/);

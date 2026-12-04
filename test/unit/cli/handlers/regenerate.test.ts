@@ -125,6 +125,8 @@ describe('regenerateHandler', () => {
     }
     expect(existsSync(join(tmpDir, '.aiwg/AIWG.md'))).toBe(false);
     const adapter = readFileSync(join(tmpDir, 'AGENTS.md'), 'utf8');
+    expect(adapter).toContain('WORKSPACE.md');
+    expect(adapter).toContain('AIWG.md');
     expect(adapter.indexOf('WORKSPACE.md')).toBeLessThan(adapter.indexOf('AIWG.md'));
     expect(adapter).not.toContain('## Context Finalization');
   });
@@ -147,7 +149,11 @@ describe('regenerateHandler', () => {
     expect(workspace).toContain('Keep project guidance.');
     expect(agents).toContain('Keep agent guidance.');
     expect(claude).toContain('Keep Claude guidance.');
+    expect(agents).toContain('WORKSPACE.md');
+    expect(agents).toContain('AIWG.md');
     expect(agents.indexOf('WORKSPACE.md')).toBeLessThan(agents.indexOf('AIWG.md'));
+    expect(claude).toContain('@WORKSPACE.md');
+    expect(claude).toContain('@AIWG.md');
     expect(claude.indexOf('@WORKSPACE.md')).toBeLessThan(claude.indexOf('@AIWG.md'));
     expect(agents.match(/AIWG:provider-bootstrap:start/g)).toHaveLength(1);
     expect(claude.match(/AIWG:provider-bootstrap:start/g)).toHaveLength(1);
@@ -250,6 +256,8 @@ describe('regenerateHandler', () => {
     const copilotPath = join(tmpDir, '.github', 'copilot-instructions.md');
     expect(existsSync(copilotPath)).toBe(true);
     const content = readFileSync(copilotPath, 'utf8');
+    expect(content).toContain('@WORKSPACE.md');
+    expect(content).toContain('@AIWG.md');
     expect(content.indexOf('@WORKSPACE.md')).toBeLessThan(content.indexOf('@AIWG.md'));
     expect(content).not.toContain('## Context Finalization');
   });
@@ -299,6 +307,7 @@ describe('regenerateHandler', () => {
       '--provider', 'codex', '--legacy', '--no-aiwg-md', '--no-agents-md',
     ]));
     expect(result.exitCode).toBe(0);
+    expect(existsSync(join(tmpDir, 'AIWG.md'))).toBe(false);
     expect(existsSync(join(tmpDir, 'AGENTS.md'))).toBe(false);
     expect(existsSync(join(tmpDir, '.aiwg', 'AIWG.md'))).toBe(false);
   });
