@@ -44,9 +44,9 @@ async function captureProcessOutput<T>(run: () => Promise<T>): Promise<{ value: 
   const stderr: string[] = [];
   const originalOut = process.stdout.write.bind(process.stdout);
   const originalErr = process.stderr.write.bind(process.stderr);
-  process.stdout.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => { stdout.push(String(chunk));
+  process.stdout.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => { stdout.push(typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8'));
     return typeof rest.at(-1) === 'function' ? ((rest.at(-1) as () => void)(), true) : true; }) as typeof process.stdout.write;
-  process.stderr.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => { stderr.push(String(chunk));
+  process.stderr.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => { stderr.push(typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8'));
     return typeof rest.at(-1) === 'function' ? ((rest.at(-1) as () => void)(), true) : true; }) as typeof process.stderr.write;
   const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map(method =>
     vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
@@ -192,10 +192,15 @@ describe('D10 real-evaluation privacy capture harness (#2597 AC7)', () => {
   });
 
   it('PRV-EGRESS-CAPTURE-02 the harness detects a canary that does reach a captured stream', async () => {
-    const captured = await captureProcessOutput(async () => { process.stderr.write(`leak ${CANARIES.credential}\n`); });
-    const report = scanQualificationPrivacy(QUALIFICATION_PRIVACY_SURFACES.map(surface => ({ surface,
-      content: surface === 'stderr' ? captured.stderr : '' })), [CANARIES.credential]);
-    expect(report).toEqual({ clean: false, missing: [], affected: ['stderr'] });
+    const text = `leak ${CANARIES.credential}\n`;
+    for (const stream of ['stdout', 'stderr'] as const) {
+      for (const chunk of [text, Buffer.from(text), new TextEncoder().encode(text)]) {
+        const captured = await captureProcessOutput(async () => { process[stream].write(chunk); });
+        const report = scanQualificationPrivacy(QUALIFICATION_PRIVACY_SURFACES.map(surface => ({ surface,
+          content: surface === 'stdout' ? captured.stdout : surface === 'stderr' ? captured.stderr : '' })), [CANARIES.credential]);
+        expect(report).toEqual({ clean: false, missing: [], affected: [stream] });
+      }
+    }
   });
 });
 
