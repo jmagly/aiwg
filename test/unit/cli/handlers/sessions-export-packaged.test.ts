@@ -209,7 +209,8 @@ describeWithSqlite.skipIf(missingBuild)('packaged sessions export journey (#2567
   });
 
   it('fails the build when registered bytes drift after planning', async () => {
-    await registerAnalysisOutput(sessionIds[0], Buffer.from('original bytes\n', 'utf8'));
+    const original = Buffer.from('original bytes\n', 'utf8');
+    await registerAnalysisOutput(sessionIds[0], original);
     expectOk(runCli([
       'sessions', 'export', 'plan', '--workspace', 'default', '--db', db,
       '--out', 'selection.json', ...sessionIds, '--json',
@@ -218,6 +219,17 @@ describeWithSqlite.skipIf(missingBuild)('packaged sessions export journey (#2567
     expectCliError(runCli([
       'sessions', 'export', 'build', '--db', db, '--plan', 'selection.json',
       '--out', 'export-drifted', '--include-bytes', '--json',
+    ], root), 'SCHEMA_DRIFT');
+
+    // Keep size unchanged so only the digest check can reject this drift.
+    const sameLengthDrift = Buffer.from(original);
+    sameLengthDrift[0] ^= 1;
+    expect(sameLengthDrift.length).toBe(original.length);
+    expect(sameLengthDrift).not.toEqual(original);
+    writeFileSync(resolve(root, 'output/reports/result.md'), sameLengthDrift);
+    expectCliError(runCli([
+      'sessions', 'export', 'build', '--db', db, '--plan', 'selection.json',
+      '--out', 'export-digest-drifted', '--include-bytes', '--json',
     ], root), 'SCHEMA_DRIFT');
   });
 

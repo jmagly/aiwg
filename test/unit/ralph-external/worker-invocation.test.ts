@@ -67,14 +67,19 @@ afterEach(async () => {
 });
 
 describe('S1 pure installed-path invocation preparation (T-OG-03/14/15/17)', () => {
-  it.each(['invocation_build_failed', 'invocation_prepare_failed', 'installation_recheck_unavailable', 'qualified_workspace_mismatch'] as const)(
-    'publishes only the fixed %s check summary (#3516)', reason => {
+  it.each([
+    ['invocation_build_failed', 'Worker adapter could not build the invocation; check the selected model, effort, permissions and request paths.'],
+    ['invocation_prepare_failed', 'Worker invocation preparation failed; check installation evidence, policy, paths and environment, then qualify again.'],
+    ['installation_recheck_unavailable', 'The selected profile requires an installation recheck, but the installed driver has no preparation method. Restore the qualified driver and qualify again.'],
+    ['qualified_workspace_mismatch', 'Worker workdir differs from the qualified workspace. Use the qualified workspace or run aiwg doctor --probe-workers --qualify from the requested workdir.'],
+  ] as const)(
+    'publishes only the fixed %s check summary (#3516)', (reason, message) => {
       const error = new WorkerInvocationCheckError('OG_ADAPTER_UNQUALIFIED', reason);
       const sensitive = 'Bearer synthetic-token ENV_VALUE=synthetic-secret /home/private-user/driver';
       error.message = sensitive;
       error.cause = new Error(sensitive);
       const diagnostic = workerInvocationDiagnostic(error, '/parallelism/clis/codex/invocationProfile');
-      expect(diagnostic).toMatchObject({ code: 'OG_ADAPTER_UNQUALIFIED', reason,
+      expect(diagnostic).toMatchObject({ code: 'OG_ADAPTER_UNQUALIFIED', reason, message,
         pointer: reason === 'qualified_workspace_mismatch' ? '/request/workdir'
           : reason === 'invocation_build_failed' ? '/invocation/buildInvocation' : '/invocation/prepareWorkerInvocation' });
       expect(JSON.stringify(diagnostic)).not.toMatch(/synthetic-token|synthetic-secret|private-user/);

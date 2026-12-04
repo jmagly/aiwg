@@ -324,7 +324,7 @@ describe('S1 scoped installation qualification (T-OG-03/10/14/15/19)', () => {
     await truncate(executable, 296865480);
     f.request.executable = executable;
     const scope = await driver.inspectWorkerInstallation(f.request);
-    expect(scope.binary.sha256).toMatch(/^sha256:[a-f0-9]{64}$/);
+    expect(scope.binary.sha256).toBe('sha256:71118c306fee79d5ffebf2486cd212c0e67e050ad5a8285f4b4e184888aa55f6');
     await truncate(executable, 1024 * 1024 * 1024 + 1);
     await expect(driver.inspectWorkerInstallation(f.request)).rejects.toThrow('Binary exceeds qualification byte bound');
   });

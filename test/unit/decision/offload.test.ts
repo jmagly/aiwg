@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -231,6 +231,16 @@ describe('decision offload checkpoint', () => {
     const parsed = JSON.parse((await readFile(file, 'utf8')).trim());
     expect(parsed).toMatchObject({ phase: 'completed', correlationId: 'opportunity-1' });
     expect(parsed).not.toHaveProperty('projectRoot');
+    if (process.platform !== 'win32') {
+      expect((await stat(file)).mode & 0o777).toBe(0o600);
+      const original = await readFile(file, 'utf8');
+      await chmod(file, 0o644);
+      const warn = vi.fn();
+      expect(await appendDecisionOpportunity(opportunity({ correlationId: 'unsafe' }), projectRoot, warn)).toBe(false);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(await readFile(file, 'utf8')).toBe(original);
+      expect((await stat(file)).mode & 0o777).toBe(0o644);
+    }
   });
 });
 
