@@ -409,6 +409,10 @@ describe('D23 comparative policy replay', () => {
     const ledger = readFileSync(resolve(directory, 'probe-ledger.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
     expect(ledger.filter(item => item.kind === 'reserved')).toHaveLength(1200);
     expect(ledger.filter(item => item.kind === 'completed')).toHaveLength(1200);
+    expect(ledger).toEqual(artifacts.corpus.roots.flatMap(({ id }) => [0, 1].flatMap(repetition => [
+      { kind: 'reserved', id, repetition, identity: artifacts.corpus.hostIdentity },
+      { kind: 'completed', id, repetition, reportDigest: input.roots.find(root => root.id === id)!.report.digest },
+    ])));
     await expect(writeReplayStudy(directory)).rejects.toThrow(/EEXIST/);
     const packets = JSON.parse(readFileSync(resolve(directory, 'review-packets.json'), 'utf8'));
     expect(packets.packets).toHaveLength(44);

@@ -80,6 +80,7 @@ describe('planDirectWorkerLaunch gate-then-launch (T-OG-16, FR-OG-107/108)', () 
     const launchCall = calls.find(call => call[0] === clientFixture.binary)!;
     expect(launchCall).toContain('MemoryMax=4G');
     expect(launchCall).toContain('MemorySwapMax=0');
+    expect(launchCall.slice(-4)).toEqual(['--', '/usr/bin/fixture-worker', '--role', 'coding']);
   });
 
   it('refuses a silent unconfined launch on a passing gate without a reachable systemd user manager', async () => {

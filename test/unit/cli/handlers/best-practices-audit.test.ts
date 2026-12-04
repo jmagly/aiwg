@@ -63,8 +63,9 @@ describe('parseAuditFlags', () => {
   });
 
   it('rejects an invalid --depth value silently (not stored, but still forwarded)', () => {
-    const { audit } = parseAuditFlags(['target', '--depth', 'extreme']);
+    const { audit, rest } = parseAuditFlags(['target', '--depth', 'extreme']);
     expect(audit.depth).toBeUndefined();
+    expect(rest).toEqual(['target', '--depth', 'extreme']);
   });
 
   it('parses --cite-threshold as a positive integer', () => {
