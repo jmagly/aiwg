@@ -859,7 +859,9 @@ describe('D24 round-2 review regressions', () => {
       reference: item.reference, createdAt: 100 })), lifecyclePolicy, tombstones,
     { 'preprocessing-lineage': vi.fn(async () => undefined) }, 300);
     expect(restored.restored).toEqual([]);
-    expect(restored.refused.every(item => item.reason === 'tombstoned')).toBe(true);
+    expect(restored.refused).toEqual(lineageLinks.map(item => ({
+      entry: { subject: 'case-2617', reference: item.reference, createdAt: 100 }, reason: 'tombstoned',
+    })));
   });
 
   it('MML-CACHE-01 refuses the result cache for lineage requests so a cache hit cannot bypass the gate', async () => {

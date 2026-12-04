@@ -21,6 +21,7 @@ describe('projection offline benchmark fixture', () => {
     for (let i = 0; i < 55; i++) {
       const input = { allowed: 'fixture excerpt', adjacent: `synthetic-restricted-canary-${i}` };
       const projected = await projectDecisionState(input, policy);
+      expect(projected.state).toEqual({ excerpt: 'fixture excerpt' });
       digests.push(projected.evidence.projectedDigest);
       expect(JSON.stringify(projected)).not.toContain(input.adjacent);
       await expect(dispatchProjectedDecisionState(input, { ...policy, region: 'unapproved' },

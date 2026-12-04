@@ -61,8 +61,9 @@ describe('sourced config pricing', () => {
     expect(preview).toHaveProperty('diff', expect.arrayContaining([expect.objectContaining({ key: 'decision.ask.cost.jev_input_per_mtok', before: null, after: 0.042 })]));
     expect(fetch).toHaveBeenCalledWith(JEV_PRICING_SOURCE, expect.objectContaining({ redirect: 'error', credentials: 'omit', signal: expect.any(AbortSignal) }));
     expect(await readFile(file, 'utf8')).toBe(original);
-    await decisionPricing({ cwd, fetch, refresh: true, model: 'jev-1.13.0' });
-    expect(JSON.parse(await readFile(file, 'utf8')).decision).toMatchObject({ enabled: true, ask: { passes: 7, cost: { llm_per_mtok: 20, jev_per_mtok: 0.5, jev_model: 'jev-1.13.0' } } });
+    await decisionPricing({ cwd, fetch, refresh: true, model: 'jev-1.13.0', now: new Date('2026-10-23') });
+    expect(JSON.parse(await readFile(file, 'utf8')).decision).toMatchObject({ enabled: true, ask: { passes: 7, cost: { llm_per_mtok: 20, jev_per_mtok: 0.5, jev_model: 'jev-1.13.0',
+      jev_input_per_mtok: 0.042, jev_output_per_mtok: 0, source: 'typesafe-docs', checked_at: '2026-10-23' } } });
     await decisionPricing({ cwd, refresh: true, offline: true }); // reuse selected version
   });
 

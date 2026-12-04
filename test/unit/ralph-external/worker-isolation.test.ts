@@ -706,6 +706,15 @@ describe('stopWorkerUnit (#2892 M2)', () => {
     expect(result).toMatchObject({ ok: false, diagnostic: 'Unit not loaded.' });
   });
 
+  it.each([
+    { label: 'exit 2', status: 2, error: null, stderr: 'Failed to stop unit.', diagnostic: 'Failed to stop unit.' },
+    { label: 'timeout', status: null, error: new Error('stop timed out'), stderr: '', diagnostic: 'stop timed out' },
+  ])('reports failure for $label', ({ status, error, stderr, diagnostic }) => {
+    const spawn = vi.fn(() => ({ status, error, stdout: '', stderr }));
+    expect(stopWorkerUnit('aiwg-worker-demo-9', { spawn: spawn as never })).toEqual({ ok: false, diagnostic });
+    expect(spawn).toHaveBeenCalledOnce();
+  });
+
   it('rejects an unsafe unit name', () => {
     expect(() => stopWorkerUnit('bad; rm -rf')).toThrow(/unit-safe/);
   });
