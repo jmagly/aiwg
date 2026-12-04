@@ -1,78 +1,17 @@
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readAiwgConfigCandidate, writeAiwgConfig, emptyConfig } from '../../../src/config/aiwg-config.js';
 import {
   askDecision,
   DecisionAskUsageError,
-  JEV_CREDENTIAL_REF,
   jevCredentialPath,
   lookupJevCredential,
   JevDecisionAdapter,
   setupJev,
-  type AdapterObservation,
-  type DecisionAdapter,
-  type DecisionAdapterRequest,
 } from '../../../src/decision/index.js';
 
-const SECRET = 'fixture-token-never-print';
-
-class FakeAdapter implements DecisionAdapter {
-  readonly id = 'jev';
-  readonly version = '1.0.0';
-  constructor(private readonly confidence = 0.93) {}
-
-  async capabilities() {
-    return {
-      answerKinds: ['choice', 'ordinal-score', 'truth-probability'] as const,
-      features: ['typed-output', 'structured-entries'],
-      maxOptions: 255,
-      maxLevels: 10,
-      confidenceProfiles: ['typesafe-distribution-v1', 'typesafe-truth-v1'],
-      executable: true,
-      egress: { mode: 'network' as const, origin: 'https://api.typesafe.ai', region: 'us' },
-    };
-  }
-
-  async evaluate(request: DecisionAdapterRequest): Promise<AdapterObservation> {
-    const token = new TextDecoder().decode(await request.resolveCredential(JEV_CREDENTIAL_REF));
-    expect(token).toBe(SECRET);
-    const kind = request.definition.spec.answer.kind;
-    const usage = { inputTokens: 12, outputTokens: 3, costUsd: null };
-    if (kind === 'truth-probability') return {
-      status: 'success',
-      reason: 'none',
-      value: this.confidence,
-      uncertainty: { source: 'provider', profile: 'typesafe-truth-v1', calibration: 'vendor-claimed', confidence: null, distribution: null, calibrationRef: null },
-      actualModel: 'jev-1.13.0',
-      usage,
-      requestId: null,
-    };
-    if (kind === 'ordinal-score') return {
-      status: 'success',
-      reason: 'none',
-      value: 2,
-      uncertainty: { source: 'provider', profile: 'typesafe-distribution-v1', calibration: 'vendor-claimed', confidence: this.confidence, distribution: { 0: 0.05, 1: 0.05, 2: 0.9, 3: 0, 4: 0 }, calibrationRef: null },
-      actualModel: 'jev-1.13.0',
-      usage,
-      requestId: null,
-    };
-    return {
-      status: 'success',
-      reason: 'none',
-      value: 'beta',
-      uncertainty: { source: 'provider', profile: 'typesafe-distribution-v1', calibration: 'vendor-claimed', confidence: this.confidence, distribution: { alpha: 1 - this.confidence, beta: this.confidence }, calibrationRef: null },
-      actualModel: 'jev-1.13.0',
-      usage,
-      requestId: null,
-    };
-  }
-}
-
-function enabledEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
-  return { AIWG_DECISION_ENABLED: '1', JEV_API_KEY: SECRET, ...extra };
-}
+import { FakeAdapter, SECRET, enabledEnv, scripted, temporaryAskHome } from './ask-helper.js';
 
 describe('decision ask', () => {
   it('ordinary ask never invokes a baseline, including on Jev fallback', async () => {
@@ -96,30 +35,7 @@ describe('decision ask', () => {
     directories = [];
   });
 
-  async function configHome(): Promise<string> {
-    const directory = await mkdtemp(path.join(tmpdir(), 'aiwg-ask-'));
-    directories.push(directory);
-    return directory;
-  }
-
-  function scripted(values: Array<number | 'abstain' | 'error'>, delayMs = 0) {
-    let calls = 0;
-    let active = 0;
-    let peak = 0;
-    const adapter = new FakeAdapter();
-    const evaluate = vi.spyOn(adapter, 'evaluate').mockImplementation(async request => {
-      const value = values[calls++ % values.length]!;
-      active += 1;
-      peak = Math.max(peak, active);
-      try {
-        if (delayMs) await new Promise(resolve => setTimeout(resolve, delayMs));
-        if (value === 'error') throw new Error('fake Jev failure');
-        if (value === 'abstain') return { ...await new FakeAdapter().evaluate(request), status: 'abstained', reason: 'insufficient-information', value: undefined, uncertainty: null } as AdapterObservation;
-        return new FakeAdapter(value).evaluate(request);
-      } finally { active -= 1; }
-    });
-    return { adapter, evaluate, peak: () => peak };
-  }
+  const configHome = () => temporaryAskHome(directories);
 
   it('runs ten independent unanimous passes with bounded concurrency and summed usage', async () => {
     const fake = scripted([0.93]);
@@ -484,6 +400,16 @@ describe('decision ask', () => {
       mode: { kind: 'yes-no' },
       context: 'x'.repeat(32 * 1024 + 1),
     }, { env: enabledEnv(), adapter: new FakeAdapter() })).rejects.toBeInstanceOf(DecisionAskUsageError);
+    const adapter = new FakeAdapter();
+    const evaluate = vi.spyOn(adapter, 'evaluate');
+    const input = { question: 'Proceed?', mode: { kind: 'yes-no' } as const, passes: 1, escalationPasses: 1 };
+    const boundary = 'é'.repeat(16 * 1024);
+    await expect(askDecision({ ...input, context: boundary }, { env: enabledEnv(), adapter }))
+      .resolves.toMatchObject({ status: 'answered' });
+    expect(evaluate).toHaveBeenCalledOnce();
+    await expect(askDecision({ ...input, context: boundary + 'x' }, { env: enabledEnv(), adapter }))
+      .rejects.toMatchObject({ reason: 'context-too-large' });
+    expect(evaluate).toHaveBeenCalledOnce();
   });
 
   it('validates choice and scale usage', async () => {
