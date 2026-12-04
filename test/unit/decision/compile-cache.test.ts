@@ -292,14 +292,17 @@ describe('decision compile and provider-prefix cache', () => {
 
   it('CCP-004 coordinates cold fills across independent filesystem cache instances', async () => {
     const directory = await tmpDir('decision-compile-cache-lock-');
-    const first = new FileCompileCache<string>(directory, { ...lifecycle(), lockPollMs: 1, lockTimeoutMs: 1_000 });
-    const second = new FileCompileCache<string>(directory, { ...lifecycle(), lockPollMs: 1, lockTimeoutMs: 1_000 });
+    // The waiter's budget covers the leader's lock fsync, compile and publish fsync on a
+    // loaded disk; the 25 ms timeout test owns the timeout behaviour (#4703).
+    const options = { ...lifecycle(), lockPollMs: 1, lockTimeoutMs: 20_000 };
+    const first = new FileCompileCache<string>(directory, options);
+    const second = new FileCompileCache<string>(directory, options);
     let calls = 0; let release!: () => void;
     const blocked = new Promise<void>(resolve => { release = resolve; });
     const compile = async () => { calls += 1; await blocked; return 'compiled-once'; };
     const left = first.getOrCompile(identity(), context(), 1_000, compile);
     const right = second.getOrCompile(identity(), context(), 1_000, compile);
-    await expect.poll(() => calls).toBe(1);
+    await expect.poll(() => calls, { timeout: 20_000 }).toBe(1);
     release();
     const results = await Promise.all([left, right]);
     expect(calls).toBe(1);
