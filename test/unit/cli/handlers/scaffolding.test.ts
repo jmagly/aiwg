@@ -67,6 +67,7 @@ describe('Scaffolding Handlers', () => {
       const result = await addAgentHandler.execute(mockContext);
 
       expect(result.exitCode).toBe(0);
+      expect(createScriptRunner).toHaveBeenCalledWith('/mock/framework/root');
       expect(mockRun).toHaveBeenCalledWith(
         'tools/scaffolding/add-agent.mjs',
         ['test-agent', '--category', 'testing']

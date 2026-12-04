@@ -131,11 +131,14 @@ describe('repoAccessHandler', () => {
 
   it('explains unlisted paths without mutating state', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const manifestPath = path.join(projectDir, '.aiwg', 'ops', 'security', 'repo-access.manifest.yaml');
+    const before = await fs.readFile(manifestPath);
 
     const result = await repoAccessHandler.execute(makeCtx(['explain', '--path', '../other']));
 
     expect(result.exitCode).toBe(0);
     expect(log.mock.calls.map(([line]) => String(line)).join('\n')).toContain('Matched repo: none');
+    expect(await fs.readFile(manifestPath)).toEqual(before);
   });
 
   it('returns usage error for missing action', async () => {

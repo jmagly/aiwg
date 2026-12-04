@@ -38,6 +38,39 @@ export function extractOutputModes(args: string[]): { args: string[]; modes: str
   return { args: cleaned, modes };
 }
 
+const cmdMetaChars = /([()\][%!^"`<>&|;, *?])/g;
+
+/**
+ * Quote one argument for a `cmd /d /s /c "..."` operand, as cross-spawn does
+ * for a non-batch target: escape quotes and trailing backslashes for the
+ * target's argv parser, wrap in quotes, then caret-escape cmd metacharacters.
+ */
+export function quoteCmdArgument(value: string): string {
+  const argument = String(value)
+    .replace(/(?=(\\+?)?)\1"/g, '$1$1\\"')
+    .replace(/(?=(\\+?)?)\1$/, '$1$1');
+  return `"${argument}"`.replace(cmdMetaChars, '^$1');
+}
+
+/**
+ * Build the shell invocation for a configured script. Extra arguments are
+ * appended like `npm run`: on POSIX they travel as positional parameters
+ * (`"$@"`), so they are never parsed as shell code.
+ */
+export function buildScriptInvocation(
+  command: string,
+  args: readonly string[] = [],
+  platform: NodeJS.Platform = process.platform,
+): { file: string; args: string[]; windowsVerbatimArguments?: boolean } {
+  if (platform === 'win32') {
+    if (args.length === 0) return { file: 'cmd', args: ['/c', command] };
+    return { file: 'cmd', args: ['/d', '/s', '/c', `"${[command, ...args.map(quoteCmdArgument)].join(' ')}"`],
+      windowsVerbatimArguments: true };
+  }
+  if (args.length === 0) return { file: 'sh', args: ['-c', command] };
+  return { file: 'sh', args: ['-c', `${command} "$@"`, 'aiwg-run', ...args] };
+}
+
 /**
  * Execute a shell command with inherited stdio.
  * Returns the exit code.
@@ -45,17 +78,16 @@ export function extractOutputModes(args: string[]): { args: string[]; modes: str
 function runScript(
   command: string,
   env: Record<string, string>,
-  cwd: string
+  cwd: string,
+  args: readonly string[] = [],
 ): Promise<number> {
   return new Promise((resolve, reject) => {
-    const isWindows = process.platform === 'win32';
-    const shell = isWindows ? 'cmd' : 'sh';
-    const shellFlag = isWindows ? '/c' : '-c';
-
-    const child = spawn(shell, [shellFlag, command], {
+    const invocation = buildScriptInvocation(command, args);
+    const child = spawn(invocation.file, invocation.args, {
       stdio: 'inherit',
       env: { ...process.env, ...env },
       cwd,
+      ...(invocation.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
     });
 
     child.on('error', reject);
@@ -188,7 +220,11 @@ export const runHandler: CommandHandler = {
 
     let exitCode: number;
     try {
-      exitCode = await runScript(command, env, projectDir);
+      // Arguments after the script name are forwarded; a leading `--` only
+      // separates them from `aiwg run` options.
+      const forwarded = parsed.args.slice(1);
+      if (forwarded[0] === '--') forwarded.shift();
+      exitCode = await runScript(command, env, projectDir, forwarded);
     } catch (error) {
       const result = handlerResultFromError(error);
       return { ...result, message: `Error executing script: ${result.message}` };

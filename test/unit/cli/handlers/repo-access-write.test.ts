@@ -18,7 +18,7 @@ function ctx(args: string[]): HandlerContext {
   return { args, rawArgs: ['repo-access', ...args], cwd: root, frameworkRoot: root };
 }
 
-async function readConfig(): Promise<{ repos?: Array<{ name: string; allowed: string[] }> }> {
+async function readConfig(): Promise<{ repos?: Array<{ name: string; path: string; allowed: string[] }> }> {
   return JSON.parse(await fs.readFile(path.join(root, '.aiwg', 'aiwg.config'), 'utf8'));
 }
 
@@ -40,12 +40,12 @@ afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
 describe('repo-access add (#2531)', () => {
   it('registers the first repo with no manifest present', async () => {
     const result = await repoAccessHandler.execute(
-      ctx(['add', '--path', './child', '--name', 'child', '--allow', 'read,write']),
+      ctx(['add', '--path', './nested/child', '--name', 'child', '--allow', 'read,write']),
     );
     expect(result.exitCode).toBe(0);
     const config = await readConfig();
     expect(config.repos).toHaveLength(1);
-    expect(config.repos?.[0]).toMatchObject({ name: 'child', allowed: ['read', 'write'] });
+    expect(config.repos?.[0]).toMatchObject({ name: 'child', path: './nested/child', allowed: ['read', 'write'] });
   });
 
   it('rejects an unknown action instead of writing it', async () => {

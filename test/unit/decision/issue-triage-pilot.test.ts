@@ -675,7 +675,7 @@ describe('issue triage evaluation gates (#2618 review round 2)', () => {
     const listener = (reason: unknown) => { rejections.push(reason); };
     beforeEach(() => { rejections.length = 0; process.on('unhandledRejection', listener); });
     afterEach(() => { process.off('unhandledRejection', listener); });
-    const settle = () => new Promise(done => setTimeout(done, 20));
+    const settle = () => new Promise<void>(done => setImmediate(done));
     const prior = { route: 'issue-planner' };
     const artifact = async () => runIssueTriageShadow(pack(), issue(), corpus(), response(), calibration);
 
@@ -683,21 +683,33 @@ describe('issue triage evaluation gates (#2618 review round 2)', () => {
       const resolved = await artifact();
       const recorder = vi.fn(() => { throw new Error('recorder down'); });
       expect(applyIssueTriagePilot(true, prior, () => resolved, recorder)).toBe(prior);
-      expect(recorder).toHaveBeenCalled();
+      expect(recorder).toHaveBeenCalledTimes(2);
+      expect(recorder).toHaveBeenNthCalledWith(1, resolved);
+      expect(recorder).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        schemaVersion: 'decision-issue-triage-shadow-failure/v1',
+        error: { name: 'Error', message: 'recorder down' },
+      }));
       await settle();
       expect(rejections).toEqual([]);
     });
 
     it('TRIAGE-CONTAIN-02 leaves no unhandled rejection when the recorder throws or rejects on async paths', async () => {
+      const resolved = await artifact();
       const throwing = vi.fn(() => { throw new Error('recorder down'); });
-      expect(applyIssueTriagePilot(true, prior, artifact, throwing)).toBe(prior);
+      expect(applyIssueTriagePilot(true, prior, () => Promise.resolve(resolved), throwing)).toBe(prior);
       expect(applyIssueTriagePilot(true, prior, () => Promise.reject(new Error('shadow down')), throwing)).toBe(prior);
       const rejecting = vi.fn(() => Promise.reject(new Error('async recorder down')));
-      expect(applyIssueTriagePilot(true, prior, artifact, rejecting)).toBe(prior);
+      expect(applyIssueTriagePilot(true, prior, () => Promise.resolve(resolved), rejecting)).toBe(prior);
       expect(applyIssueTriagePilot(true, prior, () => { throw new Error('sync shadow down'); }, rejecting)).toBe(prior);
       await settle();
-      expect(throwing).toHaveBeenCalled();
-      expect(rejecting).toHaveBeenCalled();
+      for (const [recorder, messages] of [[throwing, ['recorder down', 'shadow down']],
+        [rejecting, ['async recorder down', 'sync shadow down']]] as const) {
+        expect(recorder).toHaveBeenCalledTimes(3);
+        expect(recorder).toHaveBeenCalledWith(resolved);
+        for (const message of messages) expect(recorder).toHaveBeenCalledWith(expect.objectContaining({
+          schemaVersion: 'decision-issue-triage-shadow-failure/v1', error: { name: 'Error', message },
+        }));
+      }
       expect(rejections).toEqual([]);
     });
   });
