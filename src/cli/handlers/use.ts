@@ -2580,9 +2580,16 @@ Options:
   --force                   Re-write every artifact, replacing files AIWG does
                             not currently manage. Use this to reclaim a
                             directory left behind by an older AIWG install.
-  --copy [bundle]           Opt in to provider copies for this bundle (or one bundle with all)
-  --copy-all                Mirror standard-tier skills into the project; for
-                            all, restore the full agent, command and rule surface
+  --copy [bundle]           Copy this bundle into the provider tree instead of
+                            index-only. For one bundle, same as --copy-all.
+                            With all, --copy <bundle> copies only that bundle
+                            and indexes the rest
+  --copy-all                Copy the full surface: agents, commands, rules and
+                            skills. Kernel skills go to the provider's skills
+                            directory; standard skills go to
+                            <provider>/.aiwg/skills/ (e.g. .claude/.aiwg/skills/).
+                            With all, restores the full agent, command and
+                            rule surface
   --dry-run                 Preview the deployment without writing files
   --quiet, -q               Suppress deployer progress output
   --verbose, -v             Show per-artifact deploy decisions
