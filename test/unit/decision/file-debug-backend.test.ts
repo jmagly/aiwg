@@ -48,6 +48,13 @@ describe('durable encrypted debug sidecar', () => {
     expect(await sidecar(root, () => now).capture.read('case-7', id)).toBeNull();
     expect((await readdir(root))).not.toContain(`${id}.json`);
     expect((await readFile(join(root, 'audit.jsonl'), 'utf8'))).not.toContain(canary);
+    const events = (await readFile(join(root, 'audit.jsonl'), 'utf8')).split('\n').filter(Boolean)
+      .map(line => JSON.parse(line));
+    expect(events).toEqual([
+      { operation: 'capture', id, scope: 'case-7' },
+      { operation: 'read', id, scope: 'case-7' },
+      { operation: 'expire', id, scope: 'case-7' },
+    ]);
   }));
 
   it('sweeps expired records after restart, denies adjacent scope and path traversal', async () => withRoot(async root => {

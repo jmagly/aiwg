@@ -1,5 +1,5 @@
 import { mkdtemp } from '../../../helpers/temp-dir.js';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -15,11 +15,14 @@ function context(cwd: string, args: string[]): HandlerContext {
 afterEach(() => { delete process.env.AIWG_SESSION_ID; });
 
 describe('output-mode handler', () => {
-  it('rejects an invalid proposed project stack without persisting it', async () => {
+  it.each([false, true])('rejects an invalid proposed project stack without persisting it (existing=%s)', async existing => {
     const cwd = await mkdtemp(join(tmpdir(), 'aiwg-output-mode-handler-'));
     process.env.AIWG_SESSION_ID = `test-${Date.now()}`;
     const profileDir = join(cwd, '.aiwg', 'output-modes');
     await mkdir(profileDir, { recursive: true });
+    const statePath = join(cwd, '.aiwg', 'output-modes.yaml');
+    const originalState = 'version: 1\nmodes: [unaltered]\n# Preserve these exact bytes on rejection.\n';
+    if (existing) await writeFile(statePath, originalState);
     await writeFile(join(profileDir, 'dependent.yaml'), [
       'id: dependent', 'version: 1.0.0', 'description: requires a missing mode',
       'kind: structure', 'stage: structure', 'instructions: test',
@@ -30,7 +33,9 @@ describe('output-mode handler', () => {
     const result = await outputModeHandler.execute(context(cwd, ['enable', 'dependent', '--scope', 'project']));
     expect(result).toMatchObject({ exitCode: 1 });
     expect(result.message).toContain("requires 'missing-mode'");
-    expect(await readOutputModeState(cwd, 'project')).toEqual({ version: 1, modes: [] });
+    expect(await readOutputModeState(cwd, 'project')).toEqual({ version: 1, modes: existing ? ['unaltered'] : [] });
+    if (existing) expect(await readFile(statePath, 'utf8')).toBe(originalState);
+    else await expect(readFile(statePath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('provides command-specific help', async () => {

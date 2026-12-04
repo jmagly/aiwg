@@ -138,13 +138,16 @@ describe.each([false, true])('#3675 launcher final validation, recovery=%s', rec
     const f = await fixture(recovery);
     await writeFile(path.join(f.cwd, 'answer.txt'), 'actual artifact');
     const final = { ...valid(), artifacts: [{ path: 'answer.txt', digest: digest('actual artifact'), change: 'created' }] };
-    const { result, evidence } = await f.launch(final);
+    const { result, evidence, exit } = await f.launch(final);
     expect(result.errorCode).toBeFalsy();
     expect(await readFile(f.final, 'utf8')).toBe(JSON.stringify(final));
     expect(result.finalOutputFailure).toBeUndefined();
     expect(evidence.terminalSuccess).toBe(true);
     expect(evidence.verified).toBe(false);
     expect(evidence.errors).toBeUndefined();
+    expect(result.health.state).toBe('completed');
+    expect(exit.health.state).toBe('completed');
+    expect(f.parseFinal).toHaveBeenCalledTimes(1);
   });
 
   it.each(['missing.txt', '../outside.txt', 'linked.txt'])('refuses an artifact unavailable within the worker tree: %s', async filename => {
@@ -171,9 +174,12 @@ describe.each([false, true])('#3675 launcher final validation, recovery=%s', rec
     const f = await fixture(recovery);
     // Muse-style extraction parses the vendor JSONL event stream and would discard plain claims.
     f.drivers.codex.extractFinal = () => ({ events: [], text: null });
-    const { result, evidence } = await f.launch(JSON.stringify(valid()));
+    const { result, evidence, exit } = await f.launch(JSON.stringify(valid()));
     expect(result.errorCode ?? null).toBeNull();
     expect(evidence).toMatchObject({ source: 'worker-output', terminalSuccess: true });
+    expect(result.health.state).toBe('completed');
+    expect(exit.health.state).toBe('completed');
+    expect(f.parseFinal).toHaveBeenCalledTimes(1);
   });
 
   it('validates the schema after stdout extraction too', async () => {
