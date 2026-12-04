@@ -3032,7 +3032,8 @@
       "role": "fixture-or-test",
       "currentVersion": "unversioned",
       "statusVocabulary": [
-        "done"
+        "done",
+        "running"
       ],
       "serialization": "typescript/javascript",
       "migrationAction": "retain",
