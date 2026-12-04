@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import {
-  closeSync, constants as fsConstants, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync,
+  closeSync, constants as fsConstants, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync,
   readlinkSync, rmSync, truncateSync, writeFileSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -32,11 +32,11 @@ function fixture() {
   writeFileSync(artifact, 'bounded artifact');
   return { root, artifact };
 }
-// Some sandbox mounts fail the required same-device check.
+// Observe the host prerequisite independently of the implementation under test.
+// A broken pinArtifact must fail these cases rather than mark them unsupported.
 const supportsPinnedFixtures = process.platform === 'linux' && (() => {
   const { root, artifact } = fixture();
-  try { const pinned = pinArtifact(root, artifact); closeSync(pinned.fd); return true; }
-  catch { return false; }
+  return lstatSync(root).dev === lstatSync(artifact).dev;
 })();
 
 function expectDescriptorsClosed() {

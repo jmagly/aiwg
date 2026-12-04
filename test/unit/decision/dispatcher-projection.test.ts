@@ -70,6 +70,7 @@ describe('decision-evaluate dispatcher projection boundary (#2678)', () => {
     expect(observed.bodies.every(body => JSON.stringify(body.state)
       === JSON.stringify({ verified: {}, untrusted: { message: input.message } }))).toBe(true);
     // The credential crosses only in the transport header, never to stdout.
+    expect(observed.authorization).toEqual(Array(3).fill(`Bearer ${env.AIWG_TEST_DISPATCH_TOKEN}`));
     expect(stdout.chunks.join('')).not.toContain('synthetic-dispatch-credential-canary');
   });
 

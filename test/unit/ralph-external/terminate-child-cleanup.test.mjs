@@ -58,9 +58,10 @@ describe('additional ChildProcess cleanup paths with failed spawns', () => {
     const { defaultCommandRunner } = await import('../../../src/auth/credential-store.ts');
     const child = fixture();
     const pending = defaultCommandRunner('/missing', []);
-    child.stdout.emit('data', Buffer.alloc(1024 * 1024 + 1));
+    child.stdout.emit('data', Buffer.from('bounded output'));
+    child.stderr.emit('data', Buffer.alloc(1024 * 1024 + 1));
     child.emit('close', -2);
-    expect(await pending).toMatchObject({ exitCode: -2 });
+    expect(await pending).toEqual({ exitCode: -2, stdout: 'bounded output', stderr: '' });
     expect(child.kill).not.toHaveBeenCalled();
   });
 
@@ -291,18 +292,23 @@ describe('remaining bounded cleanup boundaries', () => {
     } finally { mockSpawnSync.mockReset(); }
   });
 
-  it('sandbox self-test timeout refuses signaling, then reports failed startup', async () => {
+  it.each([undefined, 123])('sandbox self-test timeout signals only a valid PID at its deadline, then reports failed startup (%s)', async pid => {
     const loader = await import('../../../src/gates/providers/loader.ts');
     loader.configureIsolationSandboxForTests({ bwrapPath: process.execPath });
     vi.useFakeTimers();
     const child = fixture();
+    child.pid = pid;
     try {
       const pending = loader.probeIsolationSandbox();
       expect(mockSpawn).toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(10_000);
+      // The self-test deadline is 15s; an earlier error would bypass cleanup.
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(child.kill).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(child.kill.mock.calls).toEqual(pid === undefined ? [] : [['SIGKILL']]);
       child.emit('error', new Error('spawn ENOENT'));
       expect(await pending).toMatchObject({ ok: false, reason: expect.stringContaining('failed to start') });
-      expect(child.kill).not.toHaveBeenCalled();
+      expect(child.kill.mock.calls).toEqual(pid === undefined ? [] : [['SIGKILL']]);
     } finally { loader.configureIsolationSandboxForTests(null); }
   });
 
