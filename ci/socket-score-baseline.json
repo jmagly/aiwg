@@ -227,10 +227,10 @@
       "depth": "transitive",
       "type": "cve",
       "classification": "accepted-risk",
-      "rationale": "GHSA-mrhx-c7xc-m3w5 in the zod 3.25.76 copy nested under @fortemi/core, which pins zod ^3.24. AIWG itself uses zod 4.6.7 and passes no schemas across the boundary. Waiting on a Fortemi release with zod 4.",
+      "rationale": "GHSA-mrhx-c7xc-m3w5 in the zod 3.25.76 copy nested under @fortemi/core, which pins zod ^3.24. AIWG itself uses zod 4.6.7 and passes no schemas across the boundary. Re-reviewed 2026-12-04 against @fortemi/core 2026.9.9 (still the latest release): zod there backs only the MCP tool input schemas, which AIWG does not import; the shard validators AIWG calls use JSON.parse and structural checks. Waiting on a Fortemi release with zod 4.",
       "owner": "AIWG maintainers",
-      "reviewedOn": "2026-10-25",
-      "expiresOn": "2026-12-15",
+      "reviewedOn": "2026-12-04",
+      "expiresOn": "2027-02-04",
       "revalidateWhen": "@fortemi/core publishes a zod 4 release, or AIWG starts passing untrusted input into Fortemi tool schemas.",
       "reviewedVersion": "3.25.76",
       "issue": "roctinam/aiwg#3577"
