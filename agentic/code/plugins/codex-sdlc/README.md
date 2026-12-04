@@ -9,7 +9,7 @@ AIWG SDLC framework packaged as a Codex plugin.
 aiwg use sdlc --provider codex --as-plugin
 
 # Or package directly
-node tools/plugin/package-plugins.mjs --plugin codex-sdlc
+node tools/plugin/package-plugins.mjs --plugin codex-sdlc --provider codex
 ```
 
 Then install in Codex via the `/plugins` command or the repo marketplace.

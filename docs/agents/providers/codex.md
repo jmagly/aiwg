@@ -442,7 +442,7 @@ AIWG can be deployed as a Codex plugin bundle, generating a `.codex-plugin/plugi
 aiwg use sdlc --provider codex --as-plugin
 
 # Or package the plugin bundle separately
-node tools/plugin/package-plugins.mjs --plugin codex-sdlc
+node tools/plugin/package-plugins.mjs --plugin codex-sdlc --provider codex
 ```
 
 The bundle is written to `agentic/code/plugins/sdlc/` and a marketplace entry is created at `.agents/plugins/marketplace.json` so your team can install it via the Codex `/plugins` panel without any external registry.
