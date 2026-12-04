@@ -116,9 +116,9 @@ describe('setup-run headless safety (#3062)', () => {
     expect(scriptCall!.options.stdio).toBe('inherit');
   });
 
-  it('runs a verify/detect shell command bounded with stdin ignored when no terminal is attached', async () => {
+  it.each(['verify', 'detect'])('runs a %s shell command bounded with stdin ignored when no terminal is attached', async (type) => {
     mockIsInteractive.mockReturnValue(false);
-    writeManifest(tmpDir, baseManifest([{ id: 'check', type: 'verify', commands: ['true'] }]));
+    writeManifest(tmpDir, baseManifest([{ id: 'check', type, commands: ['true'] }]));
 
     const result = await runSetupManifest({
       cwd: tmpDir, frameworkRoot: REPO_ROOT, platform: 'linux', paramValues: {}, skip: new Set(), yes: true,

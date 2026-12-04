@@ -81,11 +81,18 @@ describeWithSqlite('sessions tail CLI', () => {
     newer.source.sourceId = newer.selectedSource.sourceId = 'newer-source';
     const text = (await readFile(newer.selectedSource.locator, 'utf8')).replaceAll('2026-07-27', '2026-10-27');
     await writeFile(newer.selectedSource.locator, text);
+    const outside = await tailFixture(resolve(root, 'outside'));
+    outside.source.sourceId = outside.selectedSource.sourceId = 'outside-source';
+    outside.selectedSource.authorizedScope.workspaceId = 'other-workspace';
+    await writeFile(outside.selectedSource.locator,
+      (await readFile(outside.selectedSource.locator, 'utf8')).replaceAll('2026-07-27', '2026-11-27'));
     const repository = new SessionRepository(database);
     let latest;
     try {
       await new IncrementalSessionImporter(repository).import({ ...newer, workspaceId: 'workspace-fixture', policyVersion: '1.0.0' });
-      latest = repository.listSessions({ provider: 'claude', limit: 1 }).items[0];
+      await new IncrementalSessionImporter(repository).import({ ...outside, workspaceId: 'other-workspace', policyVersion: '1.0.0' });
+      latest = repository.listSessions({ provider: 'claude', workspaceId: 'workspace-fixture', limit: 1 }).items[0];
+      expect(latest.sourceId).toBe('newer-source');
     } finally { repository.close(); }
     await newer.append();
     expect((await sessionsHandler.execute(context(root, ['tail', '--provider', 'claude', '--latest',

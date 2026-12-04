@@ -75,8 +75,13 @@ describe('decision projection policy schema', () => {
   it('SCHEMA-PROJ-02 accepts the optional maxSensitivity ceiling and rejects unknown values', () => {
     for (const maxSensitivity of ['public', 'internal', 'confidential', 'restricted']) {
       expect(projectionSchema({ ...projection(), maxSensitivity })).toBe(true);
+      const value = projection();
+      value.fields.forEach(field => { field.sensitivity = 'public'; });
+      expect(() => validateProjectionPolicy({ ...value, maxSensitivity: maxSensitivity as DecisionProjectionPolicy['maxSensitivity'] })).not.toThrow();
     }
     expect(projectionSchema({ ...projection(), maxSensitivity: 'secret' })).toBe(false);
+    expect(() => validateProjectionPolicy({ ...projection(), maxSensitivity: 'secret' as DecisionProjectionPolicy['maxSensitivity'] }))
+      .toThrow('projection sensitivity ceiling is invalid');
   });
 
   it.each(LIFECYCLE_FIELDS)('SCHEMA-PROJ-03 rejects a field missing lifecycle/provenance metadata %s', key => {

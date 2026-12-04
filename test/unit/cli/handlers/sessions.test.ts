@@ -1555,6 +1555,8 @@ describeWithSqlite('sessions CLI catalog lifecycle', () => {
         }],
       },
     });
+    await sessionsHandler.execute(context(['candidates', '--state', 'pending', ...dbArgs]));
+    expect(jsonOutput(log).data.items).toEqual([]);
     await sessionsHandler.execute(context([
       'extract', sessionId, '--workspace', 'workspace-fixture', ...dbArgs,
     ]));
