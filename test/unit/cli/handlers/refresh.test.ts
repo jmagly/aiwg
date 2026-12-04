@@ -83,6 +83,7 @@ import {
 } from '../../../../src/cli/handlers/refresh.js';
 import { getFrameworkRoot } from '../../../../src/channel/manager.mjs';
 import * as ui from '../../../../src/cli/ui.js';
+import * as managedDeployment from '../../../../src/cli/handlers/refresh-managed-deployment.js';
 // Backward-compat alias for existing test references
 const syncHandler = refreshHandler;
 
@@ -177,11 +178,19 @@ describe('syncHandler.execute — default run (no flags)', () => {
     expect(result.exitCode).toBe(0);
 
     const calls = mockRun.mock.calls.map(([script]: [string]) => script);
-    expect(calls).toContain('tools/cli/runtime-info.mjs');
-    expect(calls).toContain('tools/cli/version.mjs');
-    expect(calls).toContain('tools/cli/update.mjs');
-    expect(mockUseExecute).toHaveBeenCalled();
-    expect(calls).toContain('tools/cli/doctor.mjs');
+    expect(calls).toEqual([
+      'tools/cli/runtime-info.mjs',
+      'tools/cli/version.mjs',
+      'tools/cli/update.mjs',
+      'tools/cli/doctor.mjs',
+    ]);
+    expect(mockUseExecute).toHaveBeenCalledTimes(2);
+    const updateOrder = mockRun.mock.invocationCallOrder[2];
+    const doctorOrder = mockRun.mock.invocationCallOrder[3];
+    for (const deployOrder of mockUseExecute.mock.invocationCallOrder) {
+      expect(deployOrder).toBeGreaterThan(updateOrder);
+      expect(deployOrder).toBeLessThan(doctorOrder);
+    }
   });
 
   it('requires an explicit provider when active-provider detection is ambiguous', async () => {
@@ -425,12 +434,16 @@ describe('syncHandler.execute — deployment resilience', () => {
 
     const result = await syncHandler.execute(makeCtx());
     expect(result.exitCode).toBe(0);
+    expect(ui.warn).toHaveBeenCalledWith('Health check found issues (run `aiwg doctor` for details)');
+    expect(ui.success).not.toHaveBeenCalledWith('Health check passed');
   });
 });
 
 describe('syncHandler.execute — stale deployment detection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Hook-file checks are a separate boundary; the synthetic framework has no hook corpus.
+    vi.spyOn(managedDeployment, 'checkManagedDeployment').mockResolvedValue([]);
     mockRun.mockResolvedValue({ exitCode: 0 });
     mockRefreshAllPackages.mockResolvedValue([]);
   });
@@ -451,9 +464,11 @@ describe('syncHandler.execute — stale deployment detection', () => {
     });
     mockHashManifest.mockResolvedValue('new-hash');
 
-    // Stale detection is non-fatal — sync still exits 0 regardless of stale detection result
     const result = await syncHandler.execute(makeCtx());
     expect(result.exitCode).toBe(0);
+    expect(mockHashManifest).toHaveBeenCalledWith('/mock/framework/root/agentic/code/frameworks/sdlc-complete/manifest.json');
+    expect(ui.warn).toHaveBeenCalledWith("Stale deployment: sdlc — run 'aiwg use sdlc' to redeploy");
+    expect(ui.success).not.toHaveBeenCalledWith('All deployments up to date');
   });
 
   it('reports all up to date when hashes match', async () => {
@@ -466,6 +481,9 @@ describe('syncHandler.execute — stale deployment detection', () => {
 
     const result = await syncHandler.execute(makeCtx());
     expect(result.exitCode).toBe(0);
+    expect(mockHashManifest).toHaveBeenCalledWith('/mock/framework/root/agentic/code/frameworks/sdlc-complete/manifest.json');
+    expect(ui.success).toHaveBeenCalledWith('All deployments up to date');
+    expect(ui.warn).not.toHaveBeenCalledWith(expect.stringContaining('Stale deployment: sdlc'));
   });
 });
 

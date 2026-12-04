@@ -323,9 +323,21 @@ describe('INTOP review regressions: supported export and standards constraints',
 describe('INTOP review regressions: sanitized and truthful OPA logs', () => {
   it('does not leak sensitive values merely because their object keys look harmless', () => {
     const data = envelope();
-    data.input = { message: 'Bearer SECRET_CANARY', url: 'file:///home/private/LOCATOR_CANARY', email: 'PERSON_CANARY@example.test' };
-    const serialized = JSON.stringify(exportOpaDecisionLog(storedResult(), data));
-    for (const canary of ['SECRET_CANARY', 'LOCATOR_CANARY', 'PERSON_CANARY']) expect(serialized).not.toContain(canary);
+    const sensitive = { message: 'Bearer SECRET_CANARY', url: 'file:///home/private/LOCATOR_CANARY', email: 'PERSON_CANARY@example.test' };
+    data.input = { ...sensitive, evidence: { ...sensitive, ordinary: 'visible' } };
+    for (const allowlist of [undefined, ['/message', '/url', '/email', '/evidence']]) {
+      data.inputProjectionAllowlist = allowlist;
+      const exported = exportOpaDecisionLog(storedResult(), data);
+      const serialized = JSON.stringify(exported);
+      for (const canary of ['SECRET_CANARY', 'LOCATOR_CANARY', 'PERSON_CANARY']) expect(serialized).not.toContain(canary);
+      expect(exported.input).toEqual(allowlist ? {
+        message: '[redacted]', url: '[redacted]', email: '[redacted]', evidence: { ordinary: 'visible' },
+      } : {});
+    }
+    const stored = storedResult();
+    stored.spec.outcome = { evidence: { ...sensitive, ordinary: 'visible' } };
+    data.result = stored.spec.outcome;
+    expect(exportOpaDecisionLog(stored, data).result).toEqual({ evidence: { ordinary: 'visible' } });
   });
 
   it('does not leak a sensitive scalar input', () => {
