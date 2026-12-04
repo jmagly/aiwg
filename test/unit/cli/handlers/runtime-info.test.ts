@@ -137,12 +137,11 @@ describe('Runtime Info Command Handler', () => {
 
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
+      const expected = structuredClone(await mockDiscovery.discover.getMockImplementation()!());
       const result = await runtimeInfoHandler.execute(mockContext);
 
       expect(mockDiscovery.discover).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('"tools"')
-      );
+      expect(JSON.parse(String(consoleSpy.mock.calls[0][0]))).toEqual(expected);
       expect(result.exitCode).toBe(0);
 
       consoleSpy.mockRestore();
@@ -200,12 +199,11 @@ describe('Runtime Info Command Handler', () => {
 
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
+      const expected = structuredClone(await mockDiscovery.verify.getMockImplementation()!());
       const result = await runtimeInfoHandler.execute(mockContext);
 
       expect(mockDiscovery.verify).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('"total"')
-      );
+      expect(JSON.parse(String(consoleSpy.mock.calls[0][0]))).toEqual(expected);
       expect(result.exitCode).toBe(0);
 
       consoleSpy.mockRestore();
@@ -276,12 +274,11 @@ describe('Runtime Info Command Handler', () => {
 
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
+      const expected = structuredClone(await mockDiscovery.checkTool.getMockImplementation()!());
       const result = await runtimeInfoHandler.execute(mockContext);
 
       expect(mockDiscovery.checkTool).toHaveBeenCalledWith('git');
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('"available"')
-      );
+      expect(JSON.parse(String(consoleSpy.mock.calls[0][0]))).toEqual(expected);
       expect(result.exitCode).toBe(0);
 
       consoleSpy.mockRestore();
@@ -323,12 +320,11 @@ describe('Runtime Info Command Handler', () => {
 
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
+      const expected = structuredClone(await mockDiscovery.getSummary.getMockImplementation()!());
       const result = await runtimeInfoHandler.execute(mockContext);
 
       expect(mockDiscovery.getSummary).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('"environment"')
-      );
+      expect(JSON.parse(String(consoleSpy.mock.calls[0][0]))).toMatchObject(expected);
       expect(result.exitCode).toBe(0);
 
       consoleSpy.mockRestore();

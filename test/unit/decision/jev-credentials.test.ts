@@ -31,9 +31,12 @@ describe('Jev runtime sensitive-value lookup', () => {
     await legacy();
     expect(filename).toBe(path.join(root, 'aiwg', 'credentials', 'jev.json'));
     await expect(lookupJevCredential(options)).resolves.toEqual({ source: 'file', token: SECRET, region: 'us', enabled: false });
+    await expect(resolveJevCredentialBytes('typesafe-api', options)).rejects.toMatchObject({ category: 'denied' });
     await legacy({ token: SECRET, region: 'eu', endpoint: 'https://jev.example/v1', enabled: true });
     await expect(lookupJevCredential(options)).resolves.toEqual({ source: 'file', token: SECRET, region: 'eu', endpoint: 'https://jev.example/v1', enabled: true });
     expect(new TextDecoder().decode(await resolveJevCredentialBytes('typesafe-api', options))).toBe(SECRET);
+    await expect(resolveJevCredentialBytes('typesafe-api', { ...options, env: { ...options.env, AIWG_DECISION_ENABLED: '0' } }))
+      .rejects.toMatchObject({ category: 'denied' });
   });
 
   it('keeps primary/alias/file precedence and file metadata for environment credentials', async () => {

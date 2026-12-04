@@ -121,7 +121,8 @@ describe('sdlcAccelerateHandler.execute — spawnable provider (claude)', () => 
   it('spawns the agent binary with correct args', async () => {
     spawnExitsWith(0);
     const result = await sdlcAccelerateHandler.execute(makeCtx(['My project']));
-    expect(mockSpawn).toHaveBeenCalledWith('claude', expect.any(Array), expect.objectContaining({ stdio: 'inherit' }));
+    expect(mockBuildAgentArgs).toHaveBeenCalledWith('/sdlc-accelerate My project', { provider: 'claude' });
+    expect(mockSpawn).toHaveBeenCalledWith('claude', ['--print', '/sdlc-accelerate My project'], expect.objectContaining({ stdio: 'inherit' }));
     expect(result.exitCode).toBe(0);
   });
 

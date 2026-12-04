@@ -34,7 +34,7 @@ function makeCtx(tmpDir: string, args: string[] = []): HandlerContext {
     args,
     rawArgs: ['run', ...args],
     cwd: tmpDir,
-    frameworkRoot: tmpDir,
+    frameworkRoot: join(tmpDir, 'framework'),
   };
 }
 
@@ -178,6 +178,51 @@ describe('runHandler', () => {
       const { readFileSync } = await import('fs');
       const written = readFileSync(outFile, 'utf-8').trim();
       expect(written).toBe(tmpDir);
+    });
+
+    it.skipIf(process.platform === 'win32')('forwards arguments after the script name verbatim, without shell parsing', async () => {
+      const { writeFileSync, readFileSync, existsSync } = await import('fs');
+      writeFileSync(join(tmpDir, 'probe.cjs'), "require('node:fs').writeFileSync('args.json', JSON.stringify(process.argv.slice(2)));\n");
+      await writeConfig(tmpDir, { probe: `"${process.execPath}" probe.cjs` });
+      const { runHandler } = await import('../../../../src/cli/handlers/run.js');
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const hostile = ['plain', 'two words', '$(touch pwned)', '; touch pwned', "it's", '--flag=value'];
+      expect((await runHandler.execute(makeCtx(tmpDir, ['probe', ...hostile]))).exitCode).toBe(0);
+      expect(JSON.parse(readFileSync(join(tmpDir, 'args.json'), 'utf8'))).toEqual(hostile);
+      expect(existsSync(join(tmpDir, 'pwned'))).toBe(false);
+
+      // A leading `--` only separates forwarded arguments; output-mode after it is forwarded.
+      expect((await runHandler.execute(makeCtx(tmpDir, ['probe', '--', '--output-mode', 'x']))).exitCode).toBe(0);
+      expect(JSON.parse(readFileSync(join(tmpDir, 'args.json'), 'utf8'))).toEqual(['--output-mode', 'x']);
+
+      expect((await runHandler.execute(makeCtx(tmpDir, ['probe']))).exitCode).toBe(0);
+      expect(JSON.parse(readFileSync(join(tmpDir, 'args.json'), 'utf8'))).toEqual([]);
+    });
+  });
+
+  describe('script invocation', () => {
+    it('keeps the existing shell call when no arguments are forwarded', async () => {
+      const { buildScriptInvocation } = await import('../../../../src/cli/handlers/run.js');
+      expect(buildScriptInvocation('echo hi', [], 'linux')).toEqual({ file: 'sh', args: ['-c', 'echo hi'] });
+      expect(buildScriptInvocation('echo hi', [], 'win32')).toEqual({ file: 'cmd', args: ['/c', 'echo hi'] });
+    });
+
+    it('passes POSIX arguments as positional parameters', async () => {
+      const { buildScriptInvocation } = await import('../../../../src/cli/handlers/run.js');
+      expect(buildScriptInvocation('node x.js', ['a b', '$(id)'], 'linux'))
+        .toEqual({ file: 'sh', args: ['-c', 'node x.js "$@"', 'aiwg-run', 'a b', '$(id)'] });
+    });
+
+    it('quotes Windows arguments and caret-escapes cmd metacharacters', async () => {
+      const { buildScriptInvocation, quoteCmdArgument } = await import('../../../../src/cli/handlers/run.js');
+      expect(quoteCmdArgument('plain')).toBe('^"plain^"');
+      expect(quoteCmdArgument('a&b|c')).toBe('^"a^&b^|c^"');
+      expect(quoteCmdArgument('say "hi"')).toBe('^"say^ \\^"hi\\^"^"');
+      expect(quoteCmdArgument('dir\\')).toBe('^"dir\\\\^"');
+      expect(buildScriptInvocation('node x.js', ['a&b'], 'win32')).toEqual({
+        file: 'cmd', args: ['/d', '/s', '/c', '"node x.js ^"a^&b^""'], windowsVerbatimArguments: true,
+      });
     });
   });
 });
