@@ -111,12 +111,22 @@ describe('T-OG-14 published package installed adapter paths', () => {
     const npmEnv = { PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'), npm_config_cache: process.env.AIWG_PACKAGE_TEST_NPM_CACHE ?? path.join(root, 'cache'),
       npm_config_userconfig: path.join(root, 'empty.npmrc'), npm_config_globalconfig: path.join(root, 'empty-global.npmrc'),
       npm_config_update_notifier: 'false' };
-    await exec('npm', ['install', path.join(root, packed.filename), '--ignore-scripts', '--no-audit', '--no-fund',
-      // A transient registry 5xx (seen on main CI, 2026-10-29) must not fail the package check; retries stay inside the 90 s cap.
-      // A provided warm cache is preferred, and the registry still serves any miss (CI run 96515 hit the cap cold).
-      '--fetch-retries=2', '--fetch-retry-mintimeout=1000', '--fetch-retry-maxtimeout=5000', '--fetch-timeout=10000', ...(process.env.AIWG_PACKAGE_TEST_NPM_CACHE ? ['--prefer-offline'] : [])], {
-      cwd: root, timeout: 90_000, maxBuffer: 65536, env: npmEnv,
-    });
+    const installStarted = Date.now();
+    try {
+      await exec('npm', ['install', path.join(root, packed.filename), '--ignore-scripts', '--no-audit', '--no-fund',
+        // A transient registry 5xx (seen on main CI, 2026-10-29) must not fail the package check; retries stay inside the 90 s cap.
+        // A provided warm cache is preferred, and the registry still serves any miss (CI run 96515 hit the cap cold).
+        '--fetch-retries=2', '--fetch-retry-mintimeout=1000', '--fetch-retry-maxtimeout=5000', '--fetch-timeout=10000', ...(process.env.AIWG_PACKAGE_TEST_NPM_CACHE ? ['--prefer-offline'] : []),
+        // HTTP-level logging shows which registry requests finished, and how long each took, before the cap (CI run 125711 lost that output).
+        '--loglevel=http'], {
+        cwd: root, timeout: 90_000, maxBuffer: 8 * 1024 * 1024, env: npmEnv,
+      });
+    } catch (error: any) {
+      const tail = String(error?.stderr ?? '').trim().split('\n').slice(-40).join('\n');
+      throw new Error(`npm install of ${packed.filename} failed after ${Date.now() - installStarted} ms `
+        + `(killed=${Boolean(error?.killed)}, signal=${error?.signal ?? 'none'}, code=${error?.code ?? 'none'}); last npm log lines:\n${tail || '(no npm output)'}`,
+        { cause: error });
+    }
     const installed = path.join(root, 'node_modules', target);
     expect((await lstat(installed)).isSymbolicLink()).toBe(false);
     await expect(lstat(path.join(installed, 'src'))).rejects.toMatchObject({ code: 'ENOENT' });
