@@ -130,6 +130,11 @@ describe('policy-selected native sandbox launch', () => {
     expect(result.isolation).toBe('native-sandbox');
     expect(f.probeNativeSandbox).not.toHaveBeenCalled();
     expect(f.syncSpawn).not.toHaveBeenCalled();
+    expect(f.asyncSpawn).toHaveBeenCalledOnce();
+    const transportArgv = f.asyncSpawn.mock.calls[0][1] as string[];
+    const workerArgv = transportArgv.slice(transportArgv.indexOf('--') + 1);
+    expect(workerArgv).toEqual(f.plan.invocation!.argv);
+    expect(workerArgv[workerArgv.indexOf('-s') + 1]).toBe('read-only');
   });
 
   it.each(['external', 'none', 'danger-full-access', 'unknown'])('refuses native-sandbox with sandbox=%s', async sandbox => {

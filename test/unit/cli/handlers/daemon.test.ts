@@ -8,6 +8,8 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { HandlerContext } from '../../../../src/cli/handlers/types.js';
+import { createScriptRunner } from '../../../../src/cli/handlers/script-runner.js';
+import { getFrameworkRoot } from '../../../../src/channel/manager.mjs';
 
 // ── Mocks ────────────────────────────────────────────────────
 
@@ -134,6 +136,15 @@ describe('daemonInitHandler', () => {
 // ── daemonHandlers array ──────────────────────────────────────
 
 describe('daemonHandlers', () => {
+  it.each([daemonHandler, behaviorHandler, daemonInitHandler])('uses the resolved installation for $id', async (handler) => {
+    vi.clearAllMocks();
+    vi.mocked(getFrameworkRoot).mockResolvedValueOnce('/resolved/installation');
+    mockRun.mockResolvedValueOnce({ exitCode: 0 });
+    await handler.execute({ ...makeCtx(), frameworkRoot: '/context/installation' });
+    expect(getFrameworkRoot).toHaveBeenCalledExactlyOnceWith();
+    expect(createScriptRunner).toHaveBeenCalledExactlyOnceWith('/resolved/installation');
+  });
+
   it('exports exactly 3 handlers', () => {
     expect(daemonHandlers).toHaveLength(3);
     expect(daemonHandlers).toContain(daemonHandler);

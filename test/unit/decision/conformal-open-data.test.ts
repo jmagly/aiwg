@@ -523,6 +523,19 @@ describe('conformal open-data v2 experiment (#2613)', () => {
       const preregReport = JSON.parse(await readFile(join(otherPrereg, 'report/report.v2.json'), 'utf8'));
       expect(preregReport.provenance.representative).toBe(false);
       expect(preregReport.provenance.reasons.join(' ')).toMatch(/preregistration/);
+
+      // Forgery 4: keep every reservation and record, but remove one settlement and rechain.
+      const unsettled = await temporary('aiwg-conformal-unsettled-');
+      const firstSettlement = ledger.find(entry => entry.type === 'settle');
+      expect(firstSettlement).toBeDefined();
+      const withoutSettlement = ledger.filter(entry => entry !== firstSettlement);
+      expect(withoutSettlement).toHaveLength(ledger.length - 1);
+      await writeJsonl(join(unsettled, scoresName), genuine);
+      await writeJsonl(join(unsettled, ledgerName), rechain(withoutSettlement));
+      runFixtureAnalysis({ output: join(unsettled, 'report'), scoresPath: join(unsettled, scoresName) });
+      const unsettledReport = JSON.parse(await readFile(join(unsettled, 'report/report.v2.json'), 'utf8'));
+      expect(unsettledReport.provenance.representative).toBe(false);
+      expect(unsettledReport.provenance.reasons.join(' ')).toMatch(/matching ledger reservation and settlement/);
     });
   });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { HandlerContext } from '../../../../src/cli/handlers/types.js';
@@ -40,11 +41,13 @@ describe('cockpit handler', () => {
   });
 
   it('dry-runs opt-in acquisition without installing anything', async () => {
+    expect(existsSync(process.env.AIWG_COCKPIT_HOME!)).toBe(false);
     const result = await installCockpit(ctx, ['--dry-run']);
 
     expect(result.exitCode).toBe(0);
     expect(result.message).toContain(`${COCKPIT_PACKAGE_NAME}@2026.6.1`);
     expect(result.message).toContain(process.env.AIWG_COCKPIT_HOME);
+    expect(existsSync(process.env.AIWG_COCKPIT_HOME!)).toBe(false);
   });
 
   it('shows the acquisition command when cockpit is absent', async () => {
