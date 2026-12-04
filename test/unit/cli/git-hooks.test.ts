@@ -3,9 +3,10 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { writeFile, mkdir, rm, chmod, readFile } from 'fs/promises';
+import { writeFile, mkdir, rm, chmod, readFile, mkdtemp, stat } from 'fs/promises';
 import { existsSync } from 'fs';
-import { resolve } from 'path';
+import { resolve, join } from 'path';
+import { tmpdir } from 'os';
 import { GitHookInstaller } from '../../../src/cli/git-hooks.ts';
 import { exec } from 'child_process';
 import { promisify } from 'util';
@@ -17,21 +18,16 @@ describe('GitHookInstaller', () => {
   let testDir: string;
 
   beforeEach(async () => {
-    testDir = resolve(process.cwd(), 'test-temp-git');
-    await mkdir(testDir, { recursive: true });
+    testDir = await mkdtemp(join(tmpdir(), 'aiwg-git-hooks-'));
 
     // Initialize git repo
-    await execAsync('git init', { cwd: testDir });
+    await execAsync('git init', { cwd: testDir, timeout: 10_000, killSignal: 'SIGKILL' });
 
     installer = new GitHookInstaller(testDir);
   });
 
   afterEach(async () => {
-    try {
-      await rm(testDir, { recursive: true, force: true });
-    } catch {
-      // Ignore cleanup errors
-    }
+    await rm(testDir, { recursive: true, force: true });
   });
 
   describe('isGitRepository', () => {
@@ -63,6 +59,7 @@ describe('GitHookInstaller', () => {
       const content = await readFile(hookPath, 'utf-8');
       expect(content).toContain('#!/bin/sh');
       expect(content).toContain('# AIWG');
+      expect((await stat(hookPath)).mode & 0o111).toBe(0o111);
     });
 
     it('should include AIWG marker', async () => {
@@ -142,6 +139,7 @@ describe('GitHookInstaller', () => {
 
       const hookPath = resolve(testDir, '.git', 'hooks', 'pre-push');
       expect(existsSync(hookPath)).toBe(true);
+      expect((await stat(hookPath)).mode & 0o111).toBe(0o111);
     });
 
     it('should include AIWG marker', async () => {

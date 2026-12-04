@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { constants } from 'node:fs';
 
-const probe = vi.hoisted(() => ({ counts: {}, recording: false }));
+const probe = vi.hoisted(() => ({ counts: {}, synced: [], recording: false }));
 vi.mock('node:fs/promises', async importOriginal => {
   const actual = await importOriginal();
   const count = name => {
@@ -17,7 +17,11 @@ vi.mock('node:fs/promises', async importOriginal => {
       const result = await actual[name](...args);
       if (name === 'open') {
         const sync = result.sync.bind(result);
-        result.sync = async () => { count('sync'); return sync(); };
+        result.sync = async () => {
+          count('sync');
+          if (probe.recording) probe.synced.push(await actual.realpath(`/proc/self/fd/${result.fd}`));
+          return sync();
+        };
       }
       return result;
     }])) };
@@ -34,12 +38,17 @@ describe('allowance ledger filesystem work', () => {
     try {
       for (let n = 0; n < maxAttempts; n += 1) {
         probe.counts = {};
+        probe.synced = [];
         probe.recording = true;
         const ledger = await reserveDirectWorkerAllowance({ captureRoot: root,
           taskChainDigest: 'work-bound', invocationId: `inv-${n}`, maxAttempts });
         await debitDirectWorkerAllowance(ledger);
         probe.recording = false;
         samples.push({ ...probe.counts });
+        // Equal work across samples cannot establish durability by itself.
+        // Both the charged inode and the directory entry naming it must sync.
+        expect(probe.synced).toContain(join(ledger.dir, `attempt-${n + 1}.charged`));
+        expect(probe.synced).toContain(ledger.dir);
       }
       console.log('ledger filesystem work:', JSON.stringify(samples));
       // Only the six additional O_EXCL probes need opens. Directory
