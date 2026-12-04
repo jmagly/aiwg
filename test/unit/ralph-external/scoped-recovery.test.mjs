@@ -46,6 +46,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadRecoveryModuleGraph } from '../../helpers/recovery-module-graph.mjs';
 import { reapedWorkerSpawn as directSpawn } from '../../helpers/reaped-worker-spawn.mjs';
+import { publishRecoveryFixtureRecord } from '../../helpers/recovery-fixture-record.mjs';
 import { slowIdentityPublication, finalCaptureEvidence } from '../../helpers/scoped-recovery-evidence.mjs';
 import { workerResolutionFixture } from '../../fixtures/worker-resolution.js';
 import { systemdClientFixture } from '../../fixtures/systemd-client.js';
@@ -2785,13 +2786,14 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
     const fx = await enoentFixtureRoot();
     let now = 1_000_000;
     const breaker = new ScopedFailureBreaker({ nowMs: () => now, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     let attempt = 0;
     const launchOnce = async () => {
       attempt += 1;
       return launcher.launchWorker({
         scopedBreaker: breaker,
+        publishRecord: publishRecoveryFixtureRecord,
+        dispatchGuard: { nowMs: () => now },
         invocationPath: await fx.freshPlan(),
         runDir: path.join(fx.root, `run-${attempt}`),
         inputs: { snapshot: fx.f.snapshot, drivers: fx.drivers },
@@ -2817,6 +2819,8 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
       const refusedRunDir = path.join(fx.root, `run-${attempt + 1}`);
       await expect(launcher.launchWorker({
         scopedBreaker: breaker,
+        publishRecord: publishRecoveryFixtureRecord,
+        dispatchGuard: { nowMs: () => now },
         invocationPath: await fx.freshPlan(),
         runDir: refusedRunDir,
         inputs: { snapshot: fx.f.snapshot, drivers: fx.drivers },
@@ -2847,6 +2851,8 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
       now += 120_000;
       await expect(launcher.launchWorker({
         scopedBreaker: breaker,
+        publishRecord: publishRecoveryFixtureRecord,
+        dispatchGuard: { nowMs: () => now },
         invocationPath: await fx.freshPlan(),
         runDir: path.join(fx.root, `run-${attempt + 1}`),
         inputs: { snapshot: fx.f.snapshot, drivers: fx.drivers },
@@ -2874,7 +2880,7 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
       expect(breaker.getState(INSTALL).episodeCooldownMs).toBe(480_000);
       expect(breaker.snapshot().attemptsObserved).toBe(7);
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
@@ -2892,13 +2898,14 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
     const fx = await enoentFixtureRoot();
     let now = 4_000_000;
     const breaker = new ScopedFailureBreaker({ nowMs: () => now, jitterMs: () => 0 });
-    setDirectRecoveryBreaker(breaker);
     const launcher = new SessionLauncher();
     let attempt = 0;
     const launchEnoent = async (drivers = fx.drivers) => {
       attempt += 1;
       return launcher.launchWorker({
         scopedBreaker: breaker,
+        publishRecord: publishRecoveryFixtureRecord,
+        dispatchGuard: { nowMs: () => now },
         // Independent task captures share the recovery scope, not retry lineage.
         invocationPath: await fx.freshPlan(), runDir: path.join(await mkdtemp(path.join(fx.root, 'leak-task-')), `leak-run-${attempt}`),
         inputs: { snapshot: fx.f.snapshot, drivers }, now: fx.f.request.now,
@@ -2946,7 +2953,7 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
       const nextCanary = await launchEnoent();
       expect(nextCanary).toMatchObject({ termination: 'confirmed', errorCode: 'ENOENT', attemptOutcome: 'failed' });
     } finally {
-      resetDirectRecoveryBreaker();
+      breaker.destroy();
       vi.unstubAllEnvs();
       await rm(fx.root, { recursive: true, force: true });
     }
