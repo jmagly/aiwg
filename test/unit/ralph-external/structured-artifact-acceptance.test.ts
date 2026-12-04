@@ -277,6 +277,9 @@ describe('protected semantic instrument in existing acceptance harness', () => {
       const r = new EvalHarness({ score: { command: 'protected-semantic-instrument' } }, { workingDir: tree,
         runner: { run: () => { const s = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 10000 }); return { code: s.status, stdout: s.stdout, stderr: s.stderr }; } } }).run();
       expect(r.optimizer_feedback.status).toBe(status === 'accepted' ? 'pass' : 'error');
+      expect(r.optimizer_feedback).toEqual(status === 'accepted'
+        ? { status: 'pass', score: 100, pass_count: 13, total_count: 13 }
+        : { status: 'error' });
       expect(r.optimizer_feedback).not.toHaveProperty('fields');
       expect(r.optimizer_feedback).not.toHaveProperty('raw');
     }

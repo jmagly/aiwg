@@ -325,7 +325,6 @@ describe('D17-MF collector-boundary guards', () => {
   }, 120_000);
 });
 
-
 describe('D17-MF calibrated scoring', () => {
   let template: HeldoutAttempt;
   beforeAll(async () => {
@@ -472,11 +471,14 @@ describe('D17-MF sealed D17 source', () => {
     await writeFile(join(dir, 'notes.md'), 'outside the pinned paths\n');
     await expect(assertD17SealedSource(dir, commit)).resolves.toBeTruthy();
   });
-
   it('refuses another commit, local changes and untracked or ignored files under pinned paths', async () => {
     const { dir, commit } = await sealedRepo();
     await expect(assertD17SealedSource(dir, 'b'.repeat(40))).rejects.toThrow('commit mismatch');
     await expect(assertD17SealedSource(dir, 'not-a-commit')).rejects.toThrow('D17 sealed source');
+    for (const name of ['schemas/schema.json', 'tools/decision/probe.mjs', 'package.json', 'package-lock.json', 'tsconfig.json']) {
+      const path = join(dir, name); await mkdir(join(path, '..'), { recursive: true }); await writeFile(path, '{}\n');
+      await expect(assertD17SealedSource(dir, commit), name).rejects.toThrow('local changes'); await rm(path);
+    }
     await writeFile(join(dir, 'src/a.ts'), 'export const a = 2;\n');
     await expect(assertD17SealedSource(dir, commit)).rejects.toThrow('local changes');
     git(dir, 'checkout', '-q', '--', 'src/a.ts');

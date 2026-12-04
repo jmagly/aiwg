@@ -216,6 +216,10 @@ describe('gatesHandler', () => {
     const packs = JSON.parse(listed.message ?? '{}').packs as Array<{ id: string }>;
     expect(packs.map(pack => pack.id)).toContain('aiwg:decision-engine/integrity-ceiling');
     const namespaced = await gatesHandler.execute(ctx(['list', '--namespace', 'aiwg']));
+    expect(namespaced.exitCode).toBe(0);
+    expect(JSON.parse(namespaced.message ?? '{}').packs).toContainEqual(expect.objectContaining({
+      id: 'aiwg:decision-engine/integrity-ceiling',
+    }));
     expect(JSON.parse(namespaced.message ?? '{}').packs.every((pack: { namespace: string }) => pack.namespace === 'aiwg')).toBe(true);
     const ruleCoverage = await gatesHandler.execute(ctx(['list', '--rule']));
     expect(ruleCoverage.exitCode).toBe(0);

@@ -17,7 +17,21 @@ describe('trusted systemd client', () => {
     roots.push(first.root, last.root);
     rmSync(first.binary);
     mkdirSync(first.binary);
-    vi.stubEnv('PATH', ['', '.', 'relative', first.root, last.root].join(path.delimiter));
+    // Each unsafe PATH entry points at a real executable in an owned cwd.
+    const bait = systemdClientFixture(); roots.push(bait.root);
+    mkdirSync(path.join(bait.root, 'relative'));
+    symlinkSync(bait.binary, path.join(bait.root, 'relative', 'systemd-run'));
+    const previousCwd = process.cwd();
+    try {
+      process.chdir(bait.root);
+      for (const entry of ['', '.', 'relative']) {
+        vi.stubEnv('PATH', [entry, first.root, last.root].join(path.delimiter));
+        expect(resolveSystemdRun()).toBe(realpathSync(last.binary));
+      }
+    } finally {
+      process.chdir(previousCwd);
+    }
+    vi.stubEnv('PATH', [first.root, last.root].join(path.delimiter));
     expect(resolveSystemdRun()).toBe(realpathSync(last.binary));
     rmSync(first.binary, { recursive: true });
     writeFileSync(first.binary, 'not executable', { mode: 0o600 });

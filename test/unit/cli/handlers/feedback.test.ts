@@ -120,6 +120,9 @@ describe('feedbackHandler.execute — arg parsing', () => {
     await feedbackHandler.execute(makeCtx(['--title', 'test', '--body', 'desc']));
     // Should complete without error and fall through to stdout print
     expect(logSpy).toHaveBeenCalled();
+    const printed = logSpy.mock.calls.flat().join('\n');
+    expect(printed).toContain('Submitting other report: "test"');
+    expect(printed).toContain('## Feedback\n');
     logSpy.mockRestore();
     restore();
   });
@@ -295,6 +298,15 @@ describe('feedbackHandler.execute — submission via gh CLI', () => {
 
     expect(result.exitCode).toBe(0);
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('gh issue create failed'));
+    const openCommand = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open';
+    const browserCall = mockSpawnSync.mock.calls.find(call => call[0] === openCommand);
+    expect(browserCall).toBeDefined();
+    const url = new URL(browserCall![1][0]);
+    expect(url.origin + url.pathname).toBe('https://github.com/jmagly/aiwg/issues/new');
+    expect(url.searchParams.get('title')).toBe('title');
+    expect(url.searchParams.get('body')).toContain('## Bug Report');
+    expect(url.searchParams.get('body')).toContain('**Title**: title');
+    expect(url.searchParams.get('body')).toContain('body');
     warnSpy.mockRestore();
     logSpy.mockRestore();
     restore();
