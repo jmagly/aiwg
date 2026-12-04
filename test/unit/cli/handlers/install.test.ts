@@ -156,8 +156,12 @@ describe('installHandler', () => {
       expect(mockInstallPackage).toHaveBeenCalled();
       expect(mockRun).toHaveBeenCalledWith(
         'tools/agents/deploy-agents.mjs',
-        expect.arrayContaining(['--copy-all', '--provider', 'copilot']),
-        expect.anything()
+        [
+          '--source', '/home/user/.cache/aiwg/packages/roko/ring-methodology@latest',
+          '--deploy-commands', '--deploy-skills', '--deploy-rules', '--copy-all',
+          '--provider', 'copilot', '--target', '/tmp/myproject', '--namespace', 'roko', '--quiet',
+        ],
+        { capture: true }
       );
       expect(mockRecordDeployment).toHaveBeenCalledWith(
         'roko/ring-methodology',

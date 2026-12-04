@@ -22,14 +22,15 @@ function fixture() {
     put: async record => { records.set(record.id, record); },
     get: async id => records.get(id) ?? null,
     delete: async id => { records.delete(id); },
-    listExpired: async (scope, before) => [...records.values()].filter(record => record.scope === scope && record.expiresAt <= before),
+    listExpired: vi.fn(async (scope: string, before: number) => [...records.values()]
+      .filter(record => record.scope === scope && record.expiresAt <= before)),
     audit,
   };
   const authorize = vi.fn(async (scope: string) => scope === 'approved');
   const resolveKey = vi.fn(async () => new Uint8Array(32).fill(7));
   let now = 1000;
   const sidecar = new DecisionDebugSidecar(policy(), backend, resolveKey, authorize, lifecycle(), () => now);
-  return { sidecar, records, audit, authorize, resolveKey, advance: (time: number) => { now = time; } };
+  return { sidecar, records, audit, authorize, resolveKey, backend, advance: (time: number) => { now = time; } };
 }
 
 describe('authorized encrypted debug sidecar', () => {
@@ -75,12 +76,22 @@ describe('authorized encrypted debug sidecar', () => {
   it('rechecks scope and expiry against live records returned by an untrusted sweep index', async () => {
     const f = fixture();
     const first = await f.sidecar.capture('approved', Buffer.from('keep-until-expired'));
+    const foreign = await f.sidecar.capture('approved', Buffer.from('foreign-expired'));
+    const staleCandidates = [first, foreign].map(id => structuredClone(f.records.get(id)!));
+    f.records.get(foreign)!.scope = 'other';
     f.advance(1100);
     const second = await f.sidecar.capture('approved', Buffer.from('still-live'));
-    f.records.get(second)!.scope = 'other';
+    staleCandidates.push({ ...structuredClone(f.records.get(second)!), expiresAt: 1100 });
+    vi.mocked(f.backend.listExpired).mockResolvedValueOnce(staleCandidates);
+    f.resolveKey.mockClear();
     expect(await f.sidecar.sweepExpired('approved')).toBe(1);
     expect(f.records.has(first)).toBe(false);
+    expect(f.records.has(foreign)).toBe(true);
     expect(f.records.has(second)).toBe(true);
+    expect(f.records.size).toBe(2);
+    expect(f.resolveKey).not.toHaveBeenCalled();
+    expect(f.audit.mock.calls.filter(([event]) => (event as { operation: string }).operation === 'expire'))
+      .toEqual([[{ operation: 'expire', id: first, scope: 'approved' }]]);
   });
 
   it('fails closed on authorization, audit, or integrity failure', async () => {
