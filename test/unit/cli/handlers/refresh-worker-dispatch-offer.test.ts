@@ -92,9 +92,13 @@ describe('aiwg refresh — worker dispatch opt-in hint (#3050)', () => {
 
   it('prints the hint when dispatch is off and two or more worker CLIs are detected', async () => {
     detected.clis = ['codex', 'muse'];
+    const config = await mockReadAiwgConfig();
+    const before = structuredClone(config);
     const result = await refreshHandler.execute(makeCtx());
     expect(result.exitCode).toBe(0);
     expect(uiMocks.info).toHaveBeenCalledWith(expect.stringContaining('aiwg config set --project parallelism.worker_dispatch true'));
+    expect(config).toEqual(before);
+    expect(mockWriteAiwgConfig).not.toHaveBeenCalled();
   });
 
   it('prints nothing when only one worker CLI is detected', async () => {

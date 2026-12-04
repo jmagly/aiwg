@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { recordManagedCopy } from '../../../helpers/managed-copy-fixture.js';
 import { installAiwgHooks, managedClaudeHooks } from '../../../../src/extensions/claude-hooks-installer.js';
 import { managedMuseHooks } from '../../../../src/extensions/muse-managed-hooks.js';
 import { refreshUserHooks } from '../../../../src/cli/handlers/refresh-user-hooks.js';
@@ -98,13 +100,24 @@ it.each(['claude', 'muse'])('dry-run leaves anchored %s settings and ownership r
 });
 
 it('upgrades a previous reviewed digest without accepting edits to the loader body', async () => {
-  const { file, doc } = await fixture('claude');
+  const { directory, file, doc } = await fixture('claude');
+  const script = path.join(directory, 'hooks/aiwg-session.cjs');
+  const current = await fs.readFile(path.join(source, 'aiwg-session.cjs'));
+  const previous = Buffer.concat([current, Buffer.from('\n// previous reviewed release\n')]);
+  await fs.writeFile(script, previous);
+  recordManagedCopy(script);
+  const previousDigest = createHash('sha256').update(previous).digest('hex');
   doc.hooks.SessionStart[0].hooks[0].command = doc.hooks.SessionStart[0].hooks[0].command
-    .replace(/digest\('hex'\)!=='[a-f0-9]{64}'/, `digest('hex')!=='${'a'.repeat(64)}'`);
+    .replace(/digest\('hex'\)!=='[a-f0-9]{64}'/, `digest('hex')!=='${previousDigest}'`);
   await fs.writeFile(file, JSON.stringify(doc));
   await refresh('claude');
   const result = JSON.parse(await fs.readFile(file, 'utf8'));
   expect(result.hooks.SessionStart[0].hooks[0].command).toContain("hooks?.SessionStart");
+  expect(await fs.readFile(script)).toEqual(current);
+  const currentDigest = createHash('sha256').update(current).digest('hex');
+  expect(result.hooks.SessionStart[0].hooks[0].command).toContain(`digest('hex')!=='${currentDigest}'`);
+  const receipt = JSON.parse(await fs.readFile(path.join(directory, 'hooks/.aiwg-manifest.json'), 'utf8'));
+  expect(receipt.managed['aiwg-session.cjs'].hash).toBe(`sha256:${currentDigest}`);
 });
 
 it('refuses an anchored loader upgrade before backups or writes when scripts have operator edits', async () => {

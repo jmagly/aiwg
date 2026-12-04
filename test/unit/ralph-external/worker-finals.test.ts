@@ -134,6 +134,9 @@ describe('#2890 round 2: the scanner matches JSON.parse own-property semantics',
   it('rejects a string input carrying a literal lone surrogate instead of replacing it', async () => {
     const lone = JSON.stringify({ ...claims(), summary: 'x' }).replace('"x"', '"\uD800"');
     await expect(parse(lone, { format: 'json' })).rejects.toThrow(/Malformed/);
+    // The default JSONL stream path must reject the same string, not encode it to U+FFFD.
+    await expect(parse(`{"type":"result","result":${lone}}`)).rejects.toThrow(/Malformed worker stream UTF-8/);
+    await expect(parse(`{"type":"result","result":${lone}}`, { format: 'jsonl' })).rejects.toThrow(/Malformed worker stream UTF-8/);
   });
 });
 
@@ -190,6 +193,10 @@ describe('#2915 parseWorkerAttemptFinal reuses per-CLI extraction (no per-adapte
   it.each(cases)('$name: a strictly-valid final yields attemptOutcome succeeded; an invalid one never does', async ({ adapter, valid, invalid }) => {
     await expect(adapter.parseWorkerAttemptFinal(valid, { observation: attemptObservation(true) })).resolves.toEqual(claims());
     await expect(adapter.parseWorkerAttemptFinal(invalid, { observation: attemptObservation(true) })).rejects.toThrow();
+    for (const attemptOutcome of ['failed', 'uncertain', undefined]) {
+      await expect(adapter.parseWorkerAttemptFinal(valid, { observation: { ...attemptObservation(true), attemptOutcome } }))
+        .rejects.toThrow(/Worker attempt evidence/);
+    }
     // The exact same bytes are refused via the CONFIRMED-termination entry
     // point too (degraded attempts never produce confirmed termination, so
     // production never actually calls this with `termination: 'confirmed'`,
