@@ -223,6 +223,8 @@ describe('aiwg init — worker dispatch opt-in offer (#3050)', () => {
     it('non-interactive: hints but never writes when dispatch is off and two CLIs are detected', async () => {
       await writeExistingConfig();
       detected.clis = ['codex', 'muse'];
+      const ui = await import('../../../../src/cli/ui.js');
+      const hint = vi.spyOn(ui, 'dim');
       const { initHandler } = await import('../../../../src/cli/handlers/init.js');
       const result = await initHandler.execute(makeCtx(tmpDir, ['--non-interactive']));
       expect(result.exitCode).toBe(0);
@@ -231,6 +233,8 @@ describe('aiwg init — worker dispatch opt-in offer (#3050)', () => {
       const cfg = await readAiwgConfig(tmpDir);
       expect(cfg!.parallelism?.worker_dispatch).toBeUndefined();
       expect(cfg!.setup?.worker_dispatch_offer).toBeUndefined();
+      expect(hint).toHaveBeenCalledWith(expect.stringContaining('aiwg config set --project parallelism.worker_dispatch true'));
+      expect(hint).toHaveBeenCalledWith(expect.stringContaining('--worker-dispatch enable|decline'));
     });
 
     it('interactive: a decline is remembered and not re-asked on a later run', async () => {

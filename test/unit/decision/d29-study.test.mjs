@@ -17,7 +17,7 @@ import { collectHeldoutStudy } from '../../../src/decision/heldout/collector.js'
 import { heldoutRunsRoot, readHeldoutJournal } from '../../../src/decision/heldout/journal.js';
 import { CalibrationRegistry, calibrationArtifactDigest } from '../../../src/decision/calibration/registry.js';
 import { evaluateSdlcEvidenceScreening, applySdlcScreeningToGateOutcome } from '../../../src/decision/sdlc-screening.js';
-import { offlineD29GateInputs, freezeAdmissionClock, preparedOnce, PREPARE_HOOK_TIMEOUT, ADMISSION_CLOCK } from './d29-test-support.mjs';
+import { offlineD29GateInputs, freezeAdmissionClock, assertCalibrationLineage, PREPARE_HOOK_TIMEOUT, ADMISSION_CLOCK } from './d29-test-support.mjs';
 
 freezeAdmissionClock();
 
@@ -777,7 +777,7 @@ describe('D29 collector integration', () => {
       attempt.result.receiptDigest = heldoutDigest(attempt.result.receipt);
       return attempt;
     }));
-    const mapping = fitReadinessMapping(small, attempts);
+    const mapping = assertCalibrationLineage(fitReadinessMapping(small, attempts), small.corpus, attempts);
     expect(Object.values(mapping.cells).every(cell => cell.n >= small.analysis.calibration.minimumCellN)).toBe(true);
     expect(mapping.cells['citation:true'].ready).toBe(mapping.cells['citation:true'].n);
     expect(mapping.cells['citation:false'].ready).toBe(0);

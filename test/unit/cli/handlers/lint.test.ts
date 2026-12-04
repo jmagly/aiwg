@@ -77,4 +77,16 @@ describe('lintHandler', () => {
     expect(mockLintMain).toHaveBeenCalledWith([]);
     expect(result.exitCode).toBe(0);
   });
+
+  it('preserves the lint CLI nonzero exit code', async () => {
+    const previousExitCode = process.exitCode;
+    mockLintMain.mockImplementationOnce(async () => { process.exitCode = 2; });
+    try {
+      const result = await lintHandler.execute(baseContext);
+      expect(mockLintMain).toHaveBeenCalledWith([]);
+      expect(result.exitCode).toBe(2);
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+  });
 });

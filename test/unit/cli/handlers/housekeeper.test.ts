@@ -214,7 +214,9 @@ describe('job management', () => {
 
     const listedJson = await housekeeperHandler.execute(makeCtx(['job', 'list', '--json']));
     expect(listedJson.exitCode).toBe(0);
-    expect(JSON.parse(listedJson.message!).jobs).toHaveLength(1);
+    expect(JSON.parse(listedJson.message!).jobs).toEqual([
+      { id: 'nightly', kind: 'cache.prune', cron: '0 2 * * *', retries: 1 },
+    ]);
 
     const disabled = await housekeeperHandler.execute(makeCtx(['job', 'disable', '--id', 'nightly', '--non-interactive']));
     expect(disabled.exitCode).toBe(0);

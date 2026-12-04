@@ -15,7 +15,7 @@ import { LedgerSigningKey } from '../../../src/effects/keys.js';
 import { createGenesisKeyring } from '../../../src/effects/keyring.js';
 import { signHeldoutAccess } from '../../../src/decision/heldout/access.js';
 import { heldoutDigest } from '../../../src/decision/heldout/contract.js';
-import { afterAll, beforeAll, beforeEach, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 export const ADMISSION_CLOCK = Object.freeze(['performance']);
 
@@ -51,6 +51,15 @@ export function preparedOnceMissCount() { return preparedMisses; }
 /** Timeouts sized from CI under load (a v7 prepare hook took over 30 s, V8-06 over 120 s). */
 export const PREPARE_HOOK_TIMEOUT = 300_000;
 export const MULTI_AUDIT_TIMEOUT = 180_000;
+
+/** Check provenance against ordered calibration inputs, independently of the fitted mapping. */
+export function assertCalibrationLineage(mapping, corpus, attempts) {
+  const lineage = corpus.rows.filter(row => row.split === 'calibration' && row.requests.length)
+    .flatMap(row => attempts.filter(attempt => attempt.rowId === row.id).map(heldoutDigest));
+  expect(lineage.length).toBeGreaterThan(0);
+  expect(mapping.evidenceDigest).toBe(heldoutDigest(lineage));
+  return mapping;
+}
 
 /** Explicit synthetic host records for offline report probes; never used by production scoring. */
 export function offlineD29GateInputs(prepared, analysis, firstTestAccessAt, anchoredAt = analysis.native.frozenAt) {

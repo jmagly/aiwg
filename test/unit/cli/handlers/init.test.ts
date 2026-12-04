@@ -398,11 +398,18 @@ describe('initHandler', () => {
       const { initHandler } = await import('../../../../src/cli/handlers/init.js');
 
       // First init
-      await initHandler.execute(makeCtx(tmpDir, ['--non-interactive']));
+      await initHandler.execute(makeCtx(tmpDir, [
+        '--non-interactive', '--providers', 'codex', '--default-scripts', 'false', '--script', 'custom=echo custom',
+      ]));
+      const { readAiwgConfig } = await import('../../../../src/config/aiwg-config.js');
+      expect(await readAiwgConfig(tmpDir)).toMatchObject({ providers: ['codex'], scripts: { custom: 'echo custom' } });
 
       // Second init with --force
       const result = await initHandler.execute(makeCtx(tmpDir, ['--non-interactive', '--force']));
       expect(result.exitCode).toBe(0);
+      const config = await readAiwgConfig(tmpDir);
+      expect(config!.providers).toEqual(['claude']);
+      expect(config!.scripts).toEqual({ deploy: 'aiwg use all', doctor: 'aiwg doctor', sync: 'aiwg sync' });
     });
   });
 });

@@ -49,6 +49,7 @@ describe('job CLI handler', () => {
     expect(String(log.mock.calls.at(-1)?.[0])).toContain('"valid":true');
     expect((await jobHandler.execute(context(['render-cron', flow]))).exitCode).toBe(0);
     expect(String(log.mock.calls.at(-1)?.[0])).toContain('aiwg job run');
+    expect(String(log.mock.calls.at(-1)?.[0])).toContain(`0 * * * * aiwg job run '${flow}' --once`);
   });
 
   it('requires explicit single-shot mode', async () => {
