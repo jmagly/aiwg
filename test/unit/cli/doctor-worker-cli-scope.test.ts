@@ -24,6 +24,7 @@ describe('scopeDiagnosticsToCli', () => {
 
   it('keeps the requested CLI group diagnostic and static wiring errors blocking', () => {
     const rows = scopeDiagnosticsToCli([harnessUnqualified, wiring], parallelism, 'codex')
+    expect(rows).toEqual([harnessUnqualified, wiring])
     expect(rows.every(row => row.blocking !== false)).toBe(true)
   })
 

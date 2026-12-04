@@ -118,8 +118,18 @@ describe('T-OG-05/06 Ralph CLI dispatch and recovery boundaries', () => {
     doubles.watch.mockRejectedValue(new Error('sensitive diagnostic text'));
     await invoke(['--status', '--workers', '--run-dir', root, ...(json ? ['--json'] : [])]);
     await vi.waitFor(() => expect(process.exitCode).toBe(1));
-    if (json) expect(console.log).toHaveBeenCalledWith(expect.stringContaining('STATUS_REQUEST_FAILED'));
+    if (json) {
+      expect(console.log).toHaveBeenCalledOnce();
+      expect(JSON.parse(String(vi.mocked(console.log).mock.calls[0][0]))).toEqual({
+        version: 1, sampledAt: expect.any(String), scope: 'direct-conductor',
+        observerCoverage: 'unobserved', workers: [], breakers: [], nextCheckAt: null,
+        complete: false, findings: ['STATUS_REQUEST_FAILED'], exitCode: 1,
+      });
+    }
     else expect(console.error).toHaveBeenCalledWith('Worker status: STATUS_REQUEST_FAILED');
+    for (const method of [console.log, console.error, console.warn]) {
+      expect(vi.mocked(method).mock.calls.flat().join(' ')).not.toContain('sensitive diagnostic text');
+    }
     expect(doubles.execute).not.toHaveBeenCalled();
   });
 });

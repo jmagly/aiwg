@@ -6,6 +6,9 @@ const enforced = { mode: 'systemd-unit', writeConfinement: 'enforced', homeReadI
 describe('T-OG-04 confined conductor', () => {
   it('binds every grant, protects every deliverable, keeps network and removes manager connections', () => {
     const args = buildConductorArgs(options);
+    expect(args).toContain('ReadOnlyPaths=/');
+    expect(args).toContain('ReadWritePaths=/srv/conductor');
+    expect(args).toContain('ReadWritePaths=/home/test/.codex');
     for (const property of ['BindPaths=/srv/conductor', 'BindPaths=/home/test/.codex', 'ReadOnlyPaths=/srv/conductor/deliver', 'ProtectHome=tmpfs', 'PrivateTmp=yes', 'NoNewPrivileges=yes', 'InaccessiblePaths=/run/user /run/dbus']) expect(args).toContain(property);
     expect(args).toContain('--pipe'); expect(args).toContain('--wait');
     expect(args).toContain('--setenv=API_KEY');
