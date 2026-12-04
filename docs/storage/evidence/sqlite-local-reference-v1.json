@@ -1,11 +1,11 @@
 {
   "schemaVersion": "aiwg.sqlite-graph-benchmark/v1",
   "evidenceId": "sqlite-local-reference-v1",
-  "observedAt": "2026-09-05T04:44:32.803Z",
-  "validUntil": "2026-12-04T04:44:32.803Z",
+  "observedAt": "2026-12-04T06:35:23.446Z",
+  "validUntil": "2027-03-04T06:35:23.446Z",
   "subject": {
     "branch": "main",
-    "commit": "8dae7094e7565bb941d7f8866170702281008544",
+    "commit": "e50ccfbc46fb00204d55b43d4ba87bf3c4368adb",
     "sourceFiles": [
       "src/artifacts/backends/sqlite-backend.ts",
       "tools/benchmarks/sqlite-graph.ts"
@@ -13,7 +13,7 @@
     "sourceDigest": "501a5c661e3653bbf2b8c34c71cbe0812c860acd72ee282481722f72a92b4e8c"
   },
   "runtime": {
-    "node": "v24.12.0",
+    "node": "v24.22.1",
     "platform": "linux",
     "arch": "x64"
   },
@@ -40,24 +40,24 @@
     "observedDigest": "3961ba6906c85863dd1dd57f0ea4c5fab5b6b1038ab3b11cad174078e080ccce"
   },
   "measured": {
-    "writeMs": 3935.91,
-    "writesPerSecond": 5081.16,
+    "writeMs": 641.44,
+    "writesPerSecond": 31178.45,
     "writeLatencyMs": {
-      "p50": 202.21,
-      "p95": 225.59,
-      "p99": 225.59
+      "p50": 29.04,
+      "p95": 42.68,
+      "p99": 42.68
     },
-    "queryMs": 1858.98,
-    "queryPairsPerSecond": 537.93,
+    "queryMs": 635.28,
+    "queryPairsPerSecond": 1574.12,
     "queryLatencyMs": {
-      "p50": 1.09,
-      "p95": 2,
-      "p99": 2.7
+      "p50": 0.4,
+      "p95": 0.59,
+      "p99": 1.29
     },
-    "eventLoopDelayMsP50": 203.92,
-    "eventLoopDelayMsP95": 225.93,
-    "eventLoopDelayMsP99": 225.93,
-    "eventLoopDelayMsMax": 225.93,
+    "eventLoopDelayMsP50": 30.28,
+    "eventLoopDelayMsP95": 42.99,
+    "eventLoopDelayMsP99": 42.99,
+    "eventLoopDelayMsMax": 42.99,
     "databaseBytes": 2379776,
     "walBytes": 4157112,
     "writeAmplification": 5.63,
@@ -69,9 +69,9 @@
     "walBusy": 0,
     "walFrames": 609,
     "checkpointedFrames": 0,
-    "cpuUserMicros": 3991169,
-    "cpuSystemMicros": 708481,
-    "rssBytes": 422797312
+    "cpuUserMicros": 1209404,
+    "cpuSystemMicros": 237405,
+    "rssBytes": 442187776
   },
   "interpretation": "Reference-host observation only; not a universal support limit."
 }
