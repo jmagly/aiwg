@@ -342,6 +342,7 @@ describe('models resolve production installation loading', () => {
     expect(result.result.exitCode, result.output).toBe(0);
     expect(result.plan.invocation.argv).toContain(path.join(f.installed, 'ralph-worker-cli.mjs'));
     expect(result.plan.invocation.selected.qualificationDigest).toBe(f.record.installation.evidence.scopeDigest);
+    expect(await readFile(path.join(f.installed, 'driver-imported'), 'utf8')).toBe('imported');
     await expect(readFile(f.finalPath)).rejects.toMatchObject({ code: 'ENOENT' });
     await writeFile(path.join(f.installed, 'driver.mjs'), '// changed');
     expect((await f.call()).result.exitCode).toBe(2);
@@ -444,6 +445,7 @@ describe('models resolve production installation loading', () => {
       await expect(loadWorkerInputs({ cwd: f.cwd, frameworkRoot: f.frameworkRoot, args: [], rawArgs: [] }))
         .rejects.toMatchObject({ code: 'OG_ADAPTER_UNQUALIFIED', details: { rejections: [{ registration: 0, reason: expectedReason }] } });
       expect(hasInstalledProvider(f.record.adapter.id)).toBe(false);
+      await expect(readFile(path.join(f.installed, 'driver-imported'))).rejects.toMatchObject({ code: 'ENOENT' });
       const result = await f.call();
       expect(result.plan.status).toBe('blocked');
       expect(result.plan.invocation).toBeUndefined();
@@ -460,14 +462,12 @@ describe('models resolve production installation loading', () => {
     expect(result.reason).toContain('aiwg doctor --probe-workers --qualify');
     await expect(readFile(path.join(f.configDir, 'worker-installations.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
-
   it('verifies existing approvals with public keys while the private key is unavailable', async () => {
     const f = await productionFixture();
     await writeFile(path.join(f.configDir, 'worker-installations.json'), JSON.stringify({ version: 1, registrations: [f.record] }), { mode: 0o600 });
     await rm(f.signing.keyPath);
     expect((await f.call()).result.exitCode).toBe(0);
   });
-
   it('keeps a forged peer disabled and retains its diagnostic while loading a signed approval', async () => {
     const f = await productionFixture();
     const forged = { ...structuredClone(f.record), cli: 'forged-cli' };

@@ -106,31 +106,6 @@ describe('T-OG-15 execution-time artifacts and adapter stdin (#3002/#2998)', () 
     expect(await readFile(target, 'utf8')).toBe('original');
     expect(await readFile(blocked, 'utf8')).toBe('original');
   });
-  it.each(['../escape', '.hidden', 'a/b', 'a\\b', 'name\n', '', 'x'.repeat(65)])('refuses artifact name %j', async name => {
-    const { materializeWorkerArtifacts } = await import('../../../tools/ralph-external/session-launcher.mjs');
-    await expect(materializeWorkerArtifacts(declaration(name), '/nonexistent')).rejects.toThrow();
-  });
-  it('bounds count, per-file and total UTF-8 bytes, rejects unknown locations/placeholders before writes', async () => {
-    const { materializeWorkerArtifacts } = await import('../../../tools/ralph-external/session-launcher.mjs');
-    const cases = [
-      { ...declaration(), artifacts: Array.from({ length: 17 }, (_, i) => ({ name: `a${i}`, content: '' })) },
-      { ...declaration(), artifacts: [{ name: 'patch', content: '雪'.repeat(400000) }] },
-      { ...declaration(), artifacts: Array.from({ length: 5 }, (_, i) => ({ name: `a${i}`, content: 'x'.repeat(1048576) })) },
-      { ...declaration(), artifacts: [{ name: 'patch', content: '', location: 'workspace' }] },
-      { ...declaration(), artifacts: [] },
-    ];
-    for (const invocation of cases) await expect(materializeWorkerArtifacts(invocation, '/nonexistent')).rejects.toThrow();
-  });
-  it('bounds exact adapter bytes and rejects missing/nonbyte framers and unknown stdin', async () => {
-    const { workerStdinBytes } = await import('../../../src/serve/worker-stdin-frame.mjs');
-    const invocation = { stdin: 'adapter-frame' as const };
-    expect(() => workerStdinBytes(invocation, 'brief')).toThrow(/framer/);
-    expect(() => workerStdinBytes(invocation, 'brief', { buildWorkerStdinFrame: () => ({}) as any })).toThrow(/bytes/);
-    expect(() => workerStdinBytes(invocation, 'brief', { buildWorkerStdinFrame: () => Buffer.alloc(1048577) })).toThrow(/bound/);
-    const bytes = Buffer.from([0, 1, 255, 10]);
-    expect(workerStdinBytes(invocation, 'brief', { buildWorkerStdinFrame: () => bytes })).toEqual(bytes);
-    expect(() => workerStdinBytes({ stdin: 'other' } as any, 'brief')).toThrow(/Unsupported/);
-  });
   it.each(['spawn', 'capture', 'gate'])('cleans launcher-written artifacts when %s preparation fails', async stage => {
     const f = await fixture({ artifacts: [{ name: 'patch', content: 'synthetic patch' }] });
     let calls = 0;

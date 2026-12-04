@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+
+writeFileSync(new URL('./driver-imported', import.meta.url), 'imported');
 
 export const interfaceVersion = 1;
 export function register(factory) {
