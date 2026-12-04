@@ -64,5 +64,10 @@ describe('calibration promotion and rollback receipts', () => {
     const first = createCalibrationGovernanceReceipt(draft);
     await store.append(first);
     await expect(store.append(first)).rejects.toThrow('does not extend');
+    const disconnected = createCalibrationGovernanceReceipt({
+      ...draft, receiptId: 'promotion:2', sequence: 2, previousReceiptDigest: hash('f'),
+    });
+    await expect(store.append(disconnected)).rejects.toThrow('does not extend');
+    expect(await store.readHistory()).toEqual([first]);
   });
 });

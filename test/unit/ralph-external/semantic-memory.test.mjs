@@ -4,7 +4,7 @@
  * @implements @.aiwg/working/issue-ralph-external-completion.md Section L3
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { existsSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'fs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,6 +28,7 @@ describe('SemanticMemory', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     // Cleanup
     if (existsSync(TEST_DIR)) {
       rmSync(TEST_DIR, { recursive: true });
@@ -209,16 +210,18 @@ describe('SemanticMemory', () => {
       expect(updated.successRate).toBe(0.88);
     });
 
-    it('should update timestamp', async () => {
+    it('should update timestamp', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-03T12:00:00.000Z'));
       const stored = memory.store('strategy', 'test-fix', { description: 'Test' });
       const originalTime = stored.updatedAt;
 
-      // Wait a bit
-      await new Promise(resolve => setTimeout(resolve, 10));
+      vi.setSystemTime(new Date('2026-12-03T12:00:01.000Z'));
 
       memory.update(stored.id, { confidence: 0.9 });
-      const updated = memory.retrieve(stored.id);
+      const updated = new SemanticMemory(TEST_DIR).load().learnings.find(learning => learning.id === stored.id);
       expect(updated.updatedAt).not.toBe(originalTime);
+      expect(updated.updatedAt).toBe('2026-12-03T12:00:01.000Z');
     });
 
     it('should not update immutable fields', () => {

@@ -31,8 +31,8 @@ function applyIO(): PlanApplyIO {
   return { exists: async () => false, installMode: async () => ({ devMode: false, method: 'test', root: '' }),
     readEnv: () => 'synthetic-value', readCredentialFile: async () => { throw new Error('Credential files must never be read'); },
     now: () => INTERVIEW_TIME, save: async () => {},
-    owners: { configureProvider: owner, verifyProvider: owner, writeProjectConfig: owner,
-      deployFramework: owner, registerProject: owner, recordDecline: owner, configureWorkerDispatch: async () => {} },
+    owners: { configureProvider: vi.fn(owner), verifyProvider: vi.fn(owner), writeProjectConfig: vi.fn(owner),
+      deployFramework: vi.fn(owner), registerProject: vi.fn(owner), recordDecline: vi.fn(owner), configureWorkerDispatch: vi.fn(async () => {}) },
   };
 }
 beforeEach(() => {
@@ -113,6 +113,22 @@ describe('guided setup interactive/headless parity matrix', () => {
     const fromFlags = await applyGuidedPlan(headless, inventory, headlessIO);
     expect(fromInteractive.result).toEqual(fromFlags.result);
     expect(interactiveOwner.mock.calls).toEqual(headlessOwner.mock.calls);
+    const coreOwners = ['writeProjectConfig', 'registerProject'] as const;
+    const providerOwners = ['configureProvider', 'verifyProvider', 'deployFramework'] as const;
+    const owners = [...coreOwners, ...providerOwners, 'recordDecline', 'configureWorkerDispatch'] as const;
+    for (const owner of owners) {
+      const count = coreOwners.includes(owner as typeof coreOwners[number]) ? 1
+        : providerOwners.includes(owner as typeof providerOwners[number]) ? Number(workers > 0)
+          : owner === 'recordDecline' ? Number(workers < 2) : Number(workers === 2);
+      for (const io of [interactiveIO, headlessIO]) {
+        expect(io.owners[owner]).toHaveBeenCalledTimes(count);
+        if (count) expect(io.owners[owner]).toHaveBeenCalledWith(expect.objectContaining({
+          action: expect.objectContaining({ workspace: target, scope }),
+        }));
+      }
+      expect(vi.mocked(interactiveIO.owners[owner]!).mock.calls)
+        .toEqual(vi.mocked(headlessIO.owners[owner]!).mock.calls);
+    }
     expect(JSON.parse(withoutAnswerMetadata(fromInteractive.plan))).toEqual(JSON.parse(withoutAnswerMetadata(fromFlags.plan)));
     expect(fromFlags.result.classification).toBe(workers === 0 ? 'failure' : 'success');
   });

@@ -277,6 +277,7 @@ export class MemoryPromotion {
     const staging = this.loadStaging();
     let promoted = 0;
     let skipped = 0;
+    const stored = new Set();
 
     const validatedLearnings = staging.staged.filter(s => s.status === 'validated');
 
@@ -294,6 +295,7 @@ export class MemoryPromotion {
           }
         );
 
+        stored.add(staged);
         promoted++;
       } catch (e) {
         console.error('Failed to promote learning:', e.message);
@@ -301,9 +303,10 @@ export class MemoryPromotion {
       }
     }
 
-    // Clear staged learnings if requested
+    // Clear only the learnings that were stored; one whose store failed
+    // stays staged so it can be promoted again.
     if (clearAfter) {
-      staging.staged = staging.staged.filter(s => s.status !== 'validated');
+      staging.staged = staging.staged.filter(s => !stored.has(s));
       this.saveStaging(staging);
     }
 

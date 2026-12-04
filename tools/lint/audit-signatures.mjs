@@ -139,6 +139,16 @@ try {
 const invalid = Array.isArray(auditJson.invalid) ? auditJson.invalid : [];
 const missing = Array.isArray(auditJson.missing) ? auditJson.missing : [];
 
+// npm reports its own failures (offline, registry or auth errors) as an
+// `error` object with a nonzero exit and no signature lists. Nothing was
+// verified, so that must not read as a pass.
+if (auditJson?.error || (result.status !== 0 && invalid.length === 0 && missing.length === 0)) {
+  const code = auditJson?.error?.code ?? `exit ${result.status ?? result.signal ?? 'unknown'}`;
+  console.error(`✗ \`npm audit signatures\` did not verify any signatures (${code}).`);
+  if (auditJson?.error?.summary) console.error(`  ${auditJson.error.summary}`);
+  process.exit(2);
+}
+
 // ---------------------------------------------------------------------------
 // Apply waiver policy
 // ---------------------------------------------------------------------------
