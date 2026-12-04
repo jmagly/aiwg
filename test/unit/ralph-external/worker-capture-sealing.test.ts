@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { workerInvocationFixture } from '../../fixtures/worker-single-invocation.js';
+import { claims } from '../../fixtures/ralph-worker-protocol.mjs';
 import { rm } from '../../helpers/worker-capture-cleanup.mjs';
 import { ScopedFailureBreaker } from '../../../tools/ralph-external/lib/consecutive-failure-circuit-breaker.mjs';
 import { verifyRetryPredecessor } from '../../../tools/ralph-external/session-launcher.mjs';
@@ -37,6 +38,9 @@ describe('T-OG-15 attempt capture preservation (#3832, partial)', () => {
     const result = await f.launch(gated ? {} : { scopedBreaker: null });
     expect(result.termination).toBe('confirmed');
     const invocation = await record(f.runDir, 'invocation.json');
+    const expectedStdout = Buffer.from(`${JSON.stringify({ type: 'result', result: claims() })}\n`);
+    expect(await readFile(invocation.paths.stdout)).toEqual(expectedStdout);
+    expect(await readFile(invocation.captures.stdout)).toEqual(expectedStdout);
     const exit = await record(f.runDir, 'exit.json');
     expect(exit.captureSeal).toEqual(result.captureSeal);
     expect(exit.captureSeal.directory).toBe(invocation.captureDirectory);

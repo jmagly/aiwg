@@ -413,6 +413,16 @@ describe('D17 scorer with recorded injected-transport observations', () => {
     expect(native.pairedDeltas.every(delta => delta.pairs === 1200)).toBe(true);
     expect(native.pairedDeltas.find(delta => delta.metric === 'cost')?.delta)
       .toBe(c.reservations[2].cost + c.reservations[3].cost);
+    expect(native.pairedDeltas.map(({ metric, delta, pairs }) => ({ metric, delta, pairs }))).toEqual([
+      { metric: 'abstention', delta: 0, pairs: 1200 },
+      { metric: 'calibration', delta: 0, pairs: 1200 },
+      { metric: 'cost', delta: c.reservations[2].cost + c.reservations[3].cost, pairs: 1200 },
+      { metric: 'latency', delta: 0, pairs: 1200 },
+      { metric: 'quality', delta: 0, pairs: 1200 },
+      { metric: 'risk-coverage', delta: 0, pairs: 1200 },
+      { metric: 'slice', delta: 0, pairs: 1200 },
+      { metric: 'tokens', delta: 48, pairs: 1200 },
+    ]);
     for (const role of ['champion', 'challenger'] as const) {
       const wrongModel = structuredClone(record); wrongModel[role].actualModel = 'unobserved-model';
       await expect(buildD17NativeReport({ ...nativeInput, record: wrongModel })).rejects.toThrow('native execution pins');

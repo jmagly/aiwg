@@ -22,6 +22,14 @@ it('T-OG-04 leaves blocked and preview plans unprepared', async () => {
   expect(ensure).not.toHaveBeenCalled();
 });
 
+it.each([undefined, ''])('T-OG-04 leaves launchable plans without a workdir unprepared (%s)', async cwd => {
+  const ensure = vi.spyOn(context, 'ensureWorkerContextBootstrap')
+    .mockResolvedValue({ ensured: true, providers: ['codex'], skippedBridges: [] });
+  const missingWorkdir = { invocation: { ...plan.invocation, cwd } } as WorkerCommandPlan;
+  expect(await ensureResolvedWorkerContext(missingWorkdir, snapshot)).toBe(false);
+  expect(ensure).not.toHaveBeenCalled();
+});
+
 it('T-OG-04 refuses an unmapped worker before deploying context', async () => {
   const ensure = vi.spyOn(context, 'ensureWorkerContextBootstrap');
   await expect(ensureResolvedWorkerContext(plan, { config: {} } as WorkerPlanSnapshot))

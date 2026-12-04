@@ -173,8 +173,9 @@ describe('models CLI handler', () => {
   });
 
   it('supports dry-run and atomic selected skill updates', async () => {
-    const { root, skill } = await fixture();
+    const { root, agent, skill } = await fixture();
     const before = await readFile(skill, 'utf8');
+    const agentBefore = await readFile(agent, 'utf8');
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     expect((await run(root, [
       'set', '--skill', 'check', '--tier', 'premium', '--provider', 'codex', '--dry-run',
@@ -182,9 +183,11 @@ describe('models CLI handler', () => {
       .toBe(0);
     expect(String(log.mock.calls[0]?.[0])).toContain('unsupported');
     expect(await readFile(skill, 'utf8')).toBe(before);
+    expect(await readFile(agent, 'utf8')).toBe(agentBefore);
     expect((await run(root, ['set', '--skill', 'check', '--tier', 'premium'])).exitCode)
       .toBe(0);
     expect(await readFile(skill, 'utf8')).toContain('modelTier: premium');
+    expect(await readFile(agent, 'utf8')).toBe(agentBefore);
   });
 
   it('migrates legacy skill hints and preserves unrelated content', async () => {

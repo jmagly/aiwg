@@ -42,6 +42,16 @@ describe('T-OG-08 MC and team tier handoffs', () => {
   it('MC records the common route and forwards tier intent to Ralph', async () => {
     expect((await mcRun(context(['fixture', '--accept-cost']))).exitCode).toBe(0);
     expect(mocks.launch).toHaveBeenCalledWith(process.cwd(), root, expect.objectContaining({ workerTier: 'economy' }));
+    const expectedRoute = expect.objectContaining({
+      version: 1, orchestrator: 'mc', workerId: 'fixture-worker', role: 'efficiency',
+      requested_tier: 'economy', resolved_tier: 'economy',
+      resolved_model: expect.stringMatching(/haiku/), wrapper: 'aiwg-model-efficiency-worker',
+    });
+    expect(session.missions[0].workerRouting).toEqual(expectedRoute);
+    expect(mocks.write).toHaveBeenCalledWith(expect.objectContaining({
+      missions: expect.arrayContaining([expect.objectContaining({ id: 'fixture-worker', workerRouting: expectedRoute })]),
+    }));
+    expect(mocks.log).toHaveBeenCalledWith('fixture', expect.objectContaining({ event: 'mission_started', routing: expectedRoute }));
     expect(mocks.log).toHaveBeenCalledWith('fixture', expect.objectContaining({ event: 'mission_started', routing: session.missions[0].workerRouting }));
   });
 
