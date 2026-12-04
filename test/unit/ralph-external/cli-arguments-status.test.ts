@@ -132,6 +132,11 @@ describe('T-OG-05/06 Ralph status output without provider probes', () => {
   it('marks unknown usage and absent efficiency evidence without inventing values', () => {
     statusFixture({}); printStatus(root);
     expect(output()).toContain('unknown'); expect(output()).toContain('not exhausted'); expect(output()).toContain('N/A');
+    for (const label of ['Total Tokens', 'Output Tokens', 'Tool Calls', 'Spend', 'Runtime']) {
+      expect(output().split('\n').find(line => line.trimStart().startsWith(`${label}:`)))
+        .toMatch(new RegExp(`^\\s*${label}:\\s+unknown$`));
+    }
+    vi.mocked(console.log).mockClear();
     statusFixture({ budget_usage: { total_tokens: 5 }, iterations: [] }); printStatus(root);
     expect(output()).toMatch(/Total Tokens:\s+5/);
   });

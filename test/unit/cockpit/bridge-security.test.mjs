@@ -115,14 +115,14 @@ describe('Cockpit bridge UI security', () => {
     const assign = (role) => sockets[0].listeners.message({ data: JSON.stringify({ op: 'role_assigned', payload: { role } }) });
     assign(payload);
     expect(get('role-badge').children).toEqual([]);
-    expect(get('cmd').disabled).toBe(true);
+    expect([get('cmd').disabled, get('cmd-send').disabled]).toEqual([true, true]);
     assign('controller');
     expect(get('role-badge').children[0].textContent).toBe('controller');
     expect(get('cmd').disabled).toBe(false);
     expect(get('cmd-send').disabled).toBe(false);
     assign('observer');
     expect(get('role-badge').children[0].attributes.class).toBe('badge observer');
-    expect(get('cmd').disabled).toBe(true);
+    expect([get('cmd').disabled, get('cmd-send').disabled]).toEqual([true, true]);
   });
 
   it('rejects foreign and executable attach URLs before opening a WebSocket', () => {

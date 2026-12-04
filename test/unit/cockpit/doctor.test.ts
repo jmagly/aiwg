@@ -13,6 +13,10 @@ interface FixtureOptions {
   deepBody?: any;
   listeners?: string;
   runtimeError?: boolean;
+  runtimeMode?: number;
+  runtimeOwned?: boolean;
+  runtimeToken?: string;
+  runtimePort?: number;
   docker?: boolean;
   kvm?: boolean;
 }
@@ -23,9 +27,9 @@ function probes(options: FixtureOptions = {}): CockpitDoctorProbes {
     async readRuntime() {
       if (options.runtimeError) throw new Error('missing');
       return {
-        record: { token: 'bridge-bearer-DO-NOT-EMIT', port: 8140, pid: 42 },
-        mode: 0o600,
-        owned: true,
+        record: { token: options.runtimeToken ?? 'bridge-bearer-DO-NOT-EMIT', port: options.runtimePort ?? 8140, pid: 42 },
+        mode: options.runtimeMode ?? 0o600,
+        owned: options.runtimeOwned ?? true,
       };
     },
     async fetchJson(url) {
@@ -93,6 +97,20 @@ describe('Cockpit topology-aware connection doctor (#2139)', () => {
     expect(report.topology.operator_access).toBe('ssh-local-forward');
     expect(report.rows.find(item => item.id === 'ssh-forward')?.code).toBe('forward_ready');
     expect(report.rows.find(item => item.id === 'topology')?.code).toBe('topology_declared');
+  });
+
+  it.each([
+    ['world-readable', { runtimeMode: 0o644 }],
+    ['group-readable', { runtimeMode: 0o640 }],
+    ['wrong owner', { runtimeOwned: false }],
+    ['missing credential', { runtimeToken: '' }],
+    ['missing port', { runtimePort: 0 }],
+  ] as const)('blocks %s runtime metadata', async (_name, fixture) => {
+    const report = await runCockpitDoctor(base, probes(fixture));
+    expect(report.status).toBe('blocked');
+    expect(report.rows.find(item => item.id === 'bridge-runtime')).toMatchObject({
+      status: 'blocked', code: 'runtime_insecure',
+    });
   });
 
   it('validates a declared SSH reverse forward without changing executor-host semantics', async () => {

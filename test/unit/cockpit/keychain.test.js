@@ -88,4 +88,10 @@ describe('Cockpit OS-keychain adapter contracts (#1595)', () => {
     await expect(adapter.store(TOKEN, ACCOUNT)).rejects.toThrow(/disabled/);
     expect(calls).toHaveLength(0);
   });
+
+  it.each([{}, { AIWG_COCKPIT_ENABLE_KWALLET: '0' }])('refuses KWallet without explicit opt-in: %j', async (env) => {
+    const { adapter, calls } = harness({ os: 'linux', available: ['kwallet-query'], env });
+    await expect(adapter.store(TOKEN, ACCOUNT)).rejects.toThrow(/no supported OS keychain command/);
+    expect(calls).toEqual([]);
+  });
 });
