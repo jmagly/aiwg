@@ -76,7 +76,13 @@ describe('decision driver', () => {
       'input.json',
       'ruleset.json',
     ]);
+    for (const [filename, content] of Object.entries(setup.files)) {
+      expect(JSON.parse(await readFile(written.files[filename]!, 'utf8'))).toEqual(content);
+    }
     await expect(materializeSyntheticClassificationSetup(dir, {}, { frameworkRoot: '/pkg/aiwg' })).rejects.toThrow(/Refusing to overwrite/);
+    for (const [filename, content] of Object.entries(setup.files)) {
+      expect(JSON.parse(await readFile(written.files[filename]!, 'utf8'))).toEqual(content);
+    }
     const request = JSON.parse(await readFile(written.files['dispatcher-request.json']!, 'utf8'));
     expect(request.definitionPaths).toEqual(['definition-category.json']);
   });

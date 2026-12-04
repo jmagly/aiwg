@@ -458,6 +458,7 @@ describe('marketplaceHandler', () => {
         expect.objectContaining({
           configDir: '/tmp/myproject/.aiwg',
           ref: SAMPLE_CATALOG_ENTRY.resolvedCommit,
+          expectedEnvelope: SAMPLE_ENVELOPE,
           expectedLockId: SAMPLE_LOCK.lockId,
           catalogId: SAMPLE_CATALOG_ENTRY.catalogId,
           verify: true,
