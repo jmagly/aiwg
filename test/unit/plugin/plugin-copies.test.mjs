@@ -179,6 +179,21 @@ describe('generated plugin copies', () => {
     expect(fs.readFileSync(marketplacePath)).toEqual(before);
   });
 
+  it('checks the Codex SDLC bundle, including its script wrapper (#4696)', () => {
+    const bundle = 'codex-sdlc';
+    const skill = path.join(pluginsDir, bundle, 'skills/build-poc/SKILL.md');
+    fs.appendFileSync(skill, '\nstale fixture\n');
+    fs.unlinkSync(path.join(pluginsDir, bundle, 'README.md'));
+    fs.writeFileSync(path.join(pluginsDir, bundle, 'skills/obsolete.md'), 'obsolete fixture');
+    expect(check()).toEqual([
+      `Changed: agentic/code/plugins/${bundle}/skills/build-poc/SKILL.md`,
+      `Unexpected: agentic/code/plugins/${bundle}/skills/obsolete.md`,
+      `Missing: agentic/code/plugins/${bundle}/README.md`,
+    ]);
+    const wrapper = fs.readFileSync(path.join(pluginsDir, bundle, 'skills/address-issues-threat-assess/scripts/assess.mjs'), 'utf8');
+    expect(wrapper).toContain('"../../../../../frameworks/sdlc-complete/skills/address-issues-threat-assess/scripts/assess.mjs"');
+  });
+
   it('preserves separately generated provider metadata and curated templates', () => {
     fs.mkdirSync(path.join(pluginsDir, 'line-memory/.cursor-plugin'), { recursive: true });
     fs.writeFileSync(path.join(pluginsDir, 'line-memory/.cursor-plugin/plugin.json'), '{}');

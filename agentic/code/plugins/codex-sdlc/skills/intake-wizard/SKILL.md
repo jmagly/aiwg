@@ -21,6 +21,10 @@ commandHint:
   modelRole: efficiency
   modelTier: economy
 ---
+Apply `feature-flag-fit` here; record outcome/reason in intake or ADR. On recommend,
+invoke `feature-flag-plan` for a scoped accept/decline and cards; offer defaults to
+no, skip stays silent, and prior declines suppress repeat suggestions. [AIWG guidance]
+
 
 <!-- AIWG-SKILL-CALLOUT -->
 > **Skill access pattern (post-kernel-pivot, 2026.5+)**
@@ -32,7 +36,7 @@ commandHint:
 > aiwg show skill <name> --body
 > ```
 >
-> Only kernel-listed skills (`aiwg-doctor`, `aiwg-refresh`, `aiwg-status`, `aiwg-help`, `use`, `steward`) are directly invokable as slash commands. See [skill-discovery rule](https://github.com/jmagly/aiwg/blob/main/agentic/code/addons/aiwg-utils/rules/skill-discovery.md).
+> Only kernel-listed skills (`aiwg-doctor`, `aiwg-refresh`, `aiwg-status`, `aiwg-help`, `use`, `aiwg-steward-routing` on Claude Code) are directly invokable as slash commands. See [skill-discovery rule](https://github.com/jmagly/aiwg/blob/main/agentic/code/addons/aiwg-utils/rules/skill-discovery.md).
 
 
 # Intake Wizard

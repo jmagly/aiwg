@@ -342,7 +342,7 @@ AIWG SDLC framework packaged as a Codex plugin.
 aiwg use sdlc --provider codex --as-plugin
 
 # Or package directly
-node tools/plugin/package-plugins.mjs --plugin codex-sdlc
+node tools/plugin/package-plugins.mjs --plugin codex-sdlc --provider codex
 \`\`\`
 
 Then install in Codex via the \`/plugins\` command or the repo marketplace.
@@ -809,7 +809,7 @@ Options:
   --output PATH         Standalone archive output (default: dist/plugins)
   --clean, -c           Clean plugins directory before packaging
   --dry-run, -n         Show what would be done without writing
-  --check               Verify all default Claude outputs without writing to the checkout
+  --check               Verify generated Claude and Codex bundle copies without writing
   --help, -h            Show this help message
 
 Examples:
@@ -1114,6 +1114,34 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) runCli();
   }
 }
 
+// Copy a Codex bundle's sources and README. Shared by packaging and --check so
+// the drift check regenerates exactly what packaging writes.
+function copyCodexBundle(config, pluginDir, dryRun = false) {
+  for (const [type, srcPath] of Object.entries(config.sources || {})) {
+    const destPath = path.join(pluginDir, type);
+    console.log(`  📁 Copying ${type}...`);
+    const count = copyDir(srcPath, destPath, dryRun);
+    console.log(`     ${count} files`);
+  }
+  if (config.readme && !dryRun) {
+    fs.writeFileSync(path.join(pluginDir, 'README.md'), config.readme);
+    console.log('  📄 Created README.md');
+  }
+}
+
+// Extras, canonical script wrappers and published links for non-Claude
+// bundles. repoRoot lets --check generate into a temporary tree whose
+// wrapper paths match the checked-in layout.
+function finishProviderPluginCopy(pluginDir, config, repoRoot = ROOT_DIR) {
+  for (const extra of config.extraCopy || []) {
+    const destination = path.join(pluginDir, extra.to);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.cpSync(path.join(ROOT_DIR, extra.from), destination, { recursive: true });
+  }
+  writeCanonicalScriptWrappers(pluginDir, config.scriptWrappers, repoRoot);
+  rewritePublishedLinks(pluginDir);
+}
+
 // Package a Codex-format plugin (generates .codex-plugin/plugin.json + marketplace.json)
 async function packageCodexPlugin(name, config, options) {
   console.log(`\n📦 Packaging ${config.displayName} (Codex plugin format)...`);
@@ -1127,7 +1155,7 @@ async function packageCodexPlugin(name, config, options) {
     srcRoot: ROOT_DIR
   });
 
-  const pluginDir = path.join(PLUGINS_DIR, name);
+  const pluginDir = path.join(options.pluginsDir || PLUGINS_DIR, name);
 
   if (options.clean) {
     console.log('  🧹 Cleaning existing files...');
@@ -1136,20 +1164,7 @@ async function packageCodexPlugin(name, config, options) {
     }
   }
 
-  // Copy sources into the plugin directory for self-containment
-  for (const [type, srcPath] of Object.entries(config.sources || {})) {
-    const destPath = path.join(pluginDir, type);
-    console.log(`  📁 Copying ${type}...`);
-    const count = copyDir(srcPath, destPath, options.dryRun);
-    console.log(`     ${count} files`);
-  }
-
-  // Write README
-  if (config.readme && !options.dryRun) {
-    const readmePath = path.join(pluginDir, 'README.md');
-    fs.writeFileSync(readmePath, config.readme);
-    console.log('  📄 Created README.md');
-  }
+  copyCodexBundle(config, pluginDir, options.dryRun);
 
   console.log(`  ✅ ${config.displayName} packaged successfully`);
 }
@@ -1270,6 +1285,16 @@ export function checkPackagedPlugins({ pluginsDir = PLUGINS_DIR,
     const options = { pluginsDir: path.join(temporary, 'plugins'),
       marketplacePath: path.join(temporary, 'marketplace.json') };
     for (const [name, config] of Object.entries(PLUGIN_CONFIGS)) {
+      if (config.pluginType === 'codex') {
+        // Generate into <temp>/agentic/code/plugins so wrapper paths match (#4696).
+        const generated = path.join(temporary, 'codex', 'agentic/code/plugins', name);
+        copyCodexBundle(config, generated);
+        finishProviderPluginCopy(generated, config, path.join(temporary, 'codex'));
+        const roots = [...Object.keys(config.sources || {}), ...(config.extraCopy || []).map(extra => extra.to)];
+        if (config.readme) roots.push('README.md');
+        for (const root of roots) compare(path.join(generated, root), path.join(pluginsDir, name, root), `agentic/code/plugins/${name}/${root}`);
+        continue;
+      }
       if (config.pluginType && config.pluginType !== 'claude') continue;
       packagePlugin(name, config, options);
       const generated = path.join(options.pluginsDir, name);
@@ -1310,7 +1335,7 @@ async function main() {
     if (differences.length) {
       throw new Error(`Generated plugin copies are stale:\n${differences.join('\n')}\nRun npm run package-plugins and review the diff.`);
     }
-    console.log('✓ All generated Claude plugin copies match canonical sources.');
+    console.log('✓ All generated Claude and Codex plugin copies match canonical sources.');
     return;
   }
 
@@ -1410,17 +1435,7 @@ async function main() {
       if (!options.dryRun) {
         const pluginDir = path.join(PLUGINS_DIR, name);
         // Claude already copied extras; other providers need the same docs.
-        if (provider !== 'claude') {
-          for (const extra of config.extraCopy || []) {
-            const destination = path.join(pluginDir, extra.to);
-            fs.mkdirSync(path.dirname(destination), { recursive: true });
-            fs.cpSync(path.join(ROOT_DIR, extra.from), destination, { recursive: true });
-          }
-        }
-        if (provider !== 'claude') {
-          writeCanonicalScriptWrappers(pluginDir, config.scriptWrappers);
-          rewritePublishedLinks(pluginDir);
-        }
+        if (provider !== 'claude') finishProviderPluginCopy(pluginDir, config);
         reportPluginLinks(pluginDir);
       }
     }
