@@ -436,7 +436,7 @@ describe('decision ledger', () => {
       threshold: 0.8, fallbackReason: null, model: 'jev-1.13.0', usage: { inputTokens: 12, outputTokens: 3 },
       latencyMs: 42, caller: null,
     });
-    expect(record.questionDigest).toMatch(/^[a-f0-9]{64}$/);
+    expect(record.questionDigest).toBe('7d2a89fa56032bf20bd4f17f72c81fc49ad0a202dd5c8e563e083fdf24239b4c');
     expect(record.contextDigest).toBeNull();
     expect(record.estimatedLlmTokensAvoided).toBeGreaterThan(0);
     expect(record.estimationMethod).toMatchObject({ version: 'aiwg-decision-savings/v2', llm_per_mtok: 15, jev_per_mtok: 0.2 });

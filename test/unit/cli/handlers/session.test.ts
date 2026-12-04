@@ -534,19 +534,19 @@ describe('sessionHandler.execute — doctor and repair', () => {
   });
 
   it('does not bypass a failed canonical sync with npm from PATH', async () => {
-    let doctorCallCount = 0;
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     mockSpawnSync.mockImplementation((_cmd: string, args: string[]) => {
       if (Array.isArray(args) && args.includes('doctor')) {
-        doctorCallCount++;
         return { status: 1 }; // always fails
       }
-      if (Array.isArray(args) && args.includes('sync')) return { status: 0 };
+      if (Array.isArray(args) && args.includes('sync')) return { status: 1 };
       return { status: 0 };
     });
     mockReadAiwgConfig.mockResolvedValue({ providers: ['claude'], installed: {} });
 
     await sessionHandler.execute(makeCtx([]));
 
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Auto-repair could not resolve all issues.'));
     expect(mockSpawnSync.mock.calls.some((c: unknown[]) => c[0] === 'npm')).toBe(false);
   });
 
@@ -658,7 +658,7 @@ describe('sessionHandler.execute — launch behavior', () => {
     const result = await sessionHandler.execute(makeCtx(['--provider', 'cursor']));
 
     expect(result.exitCode).toBe(0);
-    // Should have printed guidance, not launched binary
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Open Cursor in your project directory.'));
     const launchCalls = mockSpawnSync.mock.calls.filter(
       (c: unknown[]) => c[0] === 'cursor',
     );
