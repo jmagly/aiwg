@@ -10,6 +10,7 @@ import { prepareWorkerInvocation, resolveWorkerInvocation } from '../../../src/s
 import { qualificationDigest } from '../../../src/models/qualification-digest.mjs';
 import { importImpl } from '../../../tools/_resolve-impl.mjs';
 import { ScopedFailureBreaker } from '../../../tools/ralph-external/lib/consecutive-failure-circuit-breaker.mjs';
+import { createWorkerHealthObserver } from '../../../tools/ralph-external/lib/worker-health.mjs';
 import { SessionLauncher, publishWorkerRecord, resetInProcessAllowanceLedger } from '../../../tools/ralph-external/session-launcher.mjs';
 
 // Match the launcher's owner before fixture-time source overrides. A built
@@ -19,6 +20,7 @@ const { registerWorkerRecoveryCapabilities } = await importImpl(import.meta.url,
 const roots = [];
 const breakers = [];
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   resetInProcessAllowanceLedger();
   for (const breaker of breakers.splice(0)) breaker.destroy();
@@ -52,6 +54,10 @@ async function fixture(settings = {}) {
     claims: [], artifacts: [], checks: [], limitations: [] };
   const driver = { qualification: { adapter, adapterId: adapter.id, cliVersion: '1.0.0',
     boundary: { kind: 'os', identity: 'fixture:boundary', digest: qualificationDigest('boundary'), controls: ['sandbox'] } },
+    createHealthObserver: options => {
+      settings.beforeCapture?.();
+      return createWorkerHealthObserver(options);
+    },
     buildInvocation: async input => ({ argv: [executable, '--final-output', input.finalPath,
       settings.embeddedOutput ? `unrelated-prefix:${input.finalPath}` : extraArgument], stdin: 'closed', envNames: [] }),
     extractFinal: text => { try { return JSON.parse(text).result; } catch { return null; } } };
@@ -82,7 +88,10 @@ async function fixture(settings = {}) {
     expect(plan.invocation, JSON.stringify(plan.diagnostics)).toBeDefined();
     const invocationPath = path.join(root, `plan-${name}.json`);
     fs.writeFileSync(invocationPath, JSON.stringify(plan));
-    return new SessionLauncher().launchWorker({ invocationPath, runDir: path.join(root, `run-${name}`), captureRoot,
+    const launcher = new SessionLauncher();
+    // Expire the task after spawn failure, before the correction guard runs.
+    if (settings.expire) launcher.once('complete', () => { now = 6_000; });
+    return launcher.launchWorker({ invocationPath, runDir: path.join(root, `run-${name}`), captureRoot,
       loadInputs: async () => {
         loads += 1;
         if (loads === 3 && settings.expireOnRefresh) now = 6_000;
@@ -110,7 +119,9 @@ async function fixture(settings = {}) {
         const child = new EventEmitter();
         child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.unref = () => {};
         if (settings.unconfirmed) child.pid = 2_000_000_000;
-        setImmediate(() => {
+        launcher.once('launched', () => {
+          settings.onLaunched?.();
+          if (settings.expireDuringCapture) now = 6_000;
           if (dispatches === 1) {
             if (!settings.unchanged) executable = '/qualified/refreshed-worker';
             if (settings.changeArgument) extraArgument = 'changed';
@@ -123,7 +134,6 @@ async function fixture(settings = {}) {
               driver.qualification.installation.evidence = { ...proof };
             }
             if (settings.cancel) cancelled = true;
-            if (settings.expire) now = 6_000;
           }
           if (settings.rotateEachAttempt && dispatches > 2) executable = `/qualified/refreshed-worker-${dispatches}`;
           if (settings.workerText) {
@@ -145,6 +155,34 @@ async function fixture(settings = {}) {
 }
 
 describe('direct startup executable correction', () => {
+  it('rechecks the injected clock when a real timer wakes before the task deadline', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const fx = await fixture({ success: true, onLaunched: () => vi.advanceTimersByTime(5_000) });
+    expect(await fx.launch()).toMatchObject({ timedOut: false, attemptOutcome: 'succeeded',
+      startupCorrection: { state: 'applied' } });
+    expect(fx.dispatches).toBe(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('still classifies capture as timed out when the injected deadline is reached', async () => {
+    const fx = await fixture({ expireDuringCapture: true });
+    expect(await fx.launch()).toMatchObject({ timedOut: true, errorCode: 'ENOENT' });
+    expect(fx.dispatches).toBe(1);
+  });
+
+  it('keeps capture on the injected task clock when the real clock advances during startup', async () => {
+    const read = process.hrtime.bigint.bind(process.hrtime);
+    let offset = 0n;
+    const fx = await fixture({ success: true, beforeCapture: () => {
+      offset += 6_000_000_000n;
+      vi.spyOn(process.hrtime, 'bigint').mockImplementation(() => read() + offset);
+    } });
+    const result = await fx.launch();
+    expect(result).toMatchObject({ timedOut: false, attemptOutcome: 'succeeded',
+      startupCorrection: { state: 'applied' } });
+    expect(fx.dispatches).toBe(2);
+  });
+
   it('refreshes one qualified binding with fresh plan/output/run paths and keeps both attempts', async () => {
     const fx = await fixture({ success: true });
     const result = await fx.launch();

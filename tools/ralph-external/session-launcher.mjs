@@ -631,6 +631,8 @@ async function launchOneWorker(owner, options) {
   const supervisor = sampleWorkerIdentity(process.pid);
   const launchTime = new Date().toISOString();
   const monotonicStart = process.hrtime.bigint().toString();
+  const captureStartedAtMs = options.dispatchGuard
+    ? typeof dispatchGuard.nowMs === 'function' ? dispatchGuard.nowMs() : Date.now() : Number(BigInt(monotonicStart)) / 1e6;
   const profile = inputs.drivers[invocation.selected.cli].qualification.adapter.invocationProfiles[invocation.selected.profileRef];
   const captures = { stdout: join(runDir, profile.health?.outputFraming === 'jsonl' ? 'stdout.events.jsonl' : 'stdout.log'),
     stderr: join(runDir, 'stderr.log') };
@@ -793,7 +795,7 @@ async function launchOneWorker(owner, options) {
     const canaryNowMs = admission.breaker?.nowMs ?? (() => Date.now());
     const result = await captureOneWorker(owner, { child: outcome.child, outcome, invocation, invocationId, supervisor,
       launchTime, monotonicStart, publish, publishFailures, paths, handles, inspect, inputs, profile, baselineContent, options, brief, stdinBytes, runDir, scope,
-      canaryDeadlineMs, canaryNowMs,
+      canaryDeadlineMs, canaryNowMs, dispatchGuard: options.dispatchGuard ? dispatchGuard : null, captureStartedAtMs,
       // #2915 review 4 (finding 7): recovery-specific attempt parsing
       // (`getWorkerRecoveryCapabilities(driver).parseWorkerAttemptFinal`) and `result.attemptOutcome`
       // publication only run when recovery is actually gated — disabled
@@ -949,8 +951,11 @@ function drainChildStdio(child, timeoutMs) {
 
 async function captureOneWorker(owner, ctx) {
   const { child, outcome, invocation, invocationId, supervisor, launchTime, monotonicStart, publish, paths, handles, options,
-    canaryDeadlineMs = null, canaryNowMs = () => Date.now(), recoveryGated = false } = ctx;
+    canaryDeadlineMs = null, canaryNowMs = () => Date.now(), dispatchGuard, captureStartedAtMs, recoveryGated = false } = ctx;
   const hasTransport = outcome.mode === 'systemd-unit' || outcome.transportSupervisor;
+  const nowMs = dispatchGuard
+    ? () => typeof dispatchGuard.nowMs === 'function' ? dispatchGuard.nowMs() : Date.now()
+    : () => Number(process.hrtime.bigint()) / 1e6;
   // Spawn-time capture keeps a fast-exiting worker's identity (#3835).
   const sampleIdentity = options.sampleIdentity ?? (pid => sampleWorkerIdentity(pid, { includeExited: true }));
   // Separate hook from `sampleIdentity` (the worker-side sampler): this one
@@ -993,7 +998,7 @@ async function captureOneWorker(owner, ctx) {
   let sawClose = false;
   const driver = ctx.inputs.drivers[invocation.selected.cli];
   const observationOptions = { provider: driver.qualification.adapter.provider, profile: ctx.profile,
-    effectiveHealth: invocation.health, invocationId, startedAt: Number(BigInt(monotonicStart)) / 1e6,
+    effectiveHealth: invocation.health, invocationId, now: nowMs, startedAt: captureStartedAtMs,
     launchTime, contentDigest: ctx.baselineContent, sessionId: options.healthSessionLog?.sessionId ?? null,
     runId: options.healthSessionLog?.runId ?? null, maxOutputBytes: invocation.maxOutputBytes };
   const observer = driver.createHealthObserver?.(observationOptions) ?? createWorkerHealthObserver(observationOptions);
@@ -1337,19 +1342,25 @@ async function captureOneWorker(owner, ctx) {
   // whether a second canary could otherwise be admitted over it.
   const hardRemaining = () => {
     const taskRemainingMs = Math.min(invocation.health?.hardTimeoutSeconds ?? invocation.limits.wallSeconds,
-      invocation.limits.wallSeconds) * 1000 - (Number(process.hrtime.bigint() - BigInt(monotonicStart)) / 1e6);
+      invocation.limits.wallSeconds) * 1000 - (nowMs() - captureStartedAtMs);
     const canaryRemainingMs = canaryDeadlineMs === null ? Infinity : canaryDeadlineMs - canaryNowMs();
-    return Math.max(0, Math.min(taskRemainingMs, canaryRemainingMs));
+    return Math.max(0, Math.min(taskRemainingMs, canaryRemainingMs, (dispatchGuard?.deadlineAtMs ?? Infinity) - nowMs()));
   };
   // Grace is clipped at stop time; forceful cancellation is never scheduled
   // beyond this fixed ceiling, including tasks shorter than startup/grace.
-  later(() => {
+  const enforceDeadline = () => {
+    // Timer delivery is only a wakeup; the injected task clock owns expiry.
+    const remaining = hardRemaining();
+    // setTimeout fires after 1 ms past 2^31-1 ms; clamp so a long task
+    // re-arms instead of spinning.
+    if (remaining > 0) { later(enforceDeadline, Math.min(remaining, 2_147_483_647)); return; }
     observer.check();
     // Snapshot/IPC diagnostics precede stop. A slow disk cannot postpone the
     // monotonic hard cancellation target.
     reportHealth(); stop('HARD_DEADLINE');
-  }, hardRemaining());
-  const identityCapture = createWorkerIdentityCapture();
+  };
+  later(enforceDeadline, Math.min(hardRemaining(), 2_147_483_647));
+  const identityCapture = createWorkerIdentityCapture({ now: nowMs });
   const observeIdentity = async (firstSample) => {
     if (settled) return;
     let candidate = !hasTransport ? firstSample === undefined ? sampleIdentity(child.pid) : firstSample : null;
