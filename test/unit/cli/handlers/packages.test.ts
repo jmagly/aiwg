@@ -100,6 +100,9 @@ describe('packagesHandler', () => {
 
       expect(result.exitCode).toBe(0);
       expect(mockList).toHaveBeenCalled();
+      const ui = await import('../../../../src/cli/ui.js');
+      expect(ui.dim).toHaveBeenCalledWith('  No remote packages installed.');
+      expect(ui.dim).toHaveBeenCalledWith('  Install a package: aiwg install owner/name');
     });
 
     it('defaults to list when no subcommand given', async () => {
