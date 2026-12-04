@@ -1,3 +1,4 @@
+import { boundedQualificationInteger as boundedInteger, withQualificationTimeout as withTimeout } from './timeout.js';
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
@@ -104,14 +105,6 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_ARTIFACT_BYTES = 1024 * 1024;
 const DEFAULT_CONCURRENCY = 4;
 
-function boundedInteger(value: number | undefined, fallback: number, minimum: number, maximum: number): number {
-  if (value === undefined) return fallback;
-  if (!Number.isSafeInteger(value) || value < minimum || value > maximum) {
-    throw new Error(`qualification bound must be an integer in [${minimum}, ${maximum}]`);
-  }
-  return value;
-}
-
 function safeSegment(value: string, label: string): string {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value)) throw new Error(`unsafe ${label}: ${value}`);
   return value;
@@ -126,27 +119,6 @@ function canonicalJson(value: unknown): string {
 
 function digest(bytes: string | Buffer): `sha256:${string}` {
   return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
-}
-
-async function withTimeout<T>(
-  timeoutMs: number,
-  operation: (signal: AbortSignal) => T | Promise<T>,
-): Promise<T> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      Promise.resolve().then(() => operation(controller.signal)),
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => {
-          controller.abort();
-          reject(new Error(`qualification execution exceeded ${timeoutMs}ms`));
-        }, timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
 }
 
 async function writeArtifact(

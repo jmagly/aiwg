@@ -173,6 +173,14 @@ The run still stops at once on any of these:
 Rows completed before a stop are already persisted. Stdout and stderr are captured and
 withheld for the run's lifetime, and the CLI prints only the final summary.
 
+Local filesystem and receipt operations have a 10-second wait limit. The complete
+evaluator call is bounded by its existing 20-second total limit, including receipt
+acquisition and persistence. A stalled operation rejects with its name (for example,
+`egress receipt acquire` or `egress prior-spend scan`), restores stream capture, and
+leaves completed evidence in place. Dispatch sleeps also observe the real collection
+deadline, even when an offline test supplies a frozen accounting clock. Retry a failed
+collection with a new run ID.
+
 ## Credentials
 
 `tools/decision/openbao-kv-credential-resolver.mjs` is a small, never-logging OpenBao
