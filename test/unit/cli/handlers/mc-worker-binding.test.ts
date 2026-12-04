@@ -253,7 +253,9 @@ describe('T-OG-08 Flow project owner binding', () => {
     await expect(adapter.invokeNode(request)).rejects.toMatchObject({ usage: { tokens: 7, costUsd: null } });
     expect(invokeNode).toHaveBeenCalledOnce();
     expect(resolve).toHaveBeenCalledWith(f.snapshot, expect.objectContaining({ role: f.intent.role }), f.drivers);
-    expect(store.read().records[f.intent.requestId]).toMatchObject({ state: 'uncertain', reservedSlots: 1 });
+    expect(store.read().records[f.intent.requestId]).toMatchObject({ state: 'uncertain', reservedSlots: 1,
+      accounting: { usage: { inputTokens: 5, outputTokens: 2, cacheTokens: null, reasoningTokens: null,
+        costUsd: null, quality: 'reported', reservedTokens: f.intent.limits.tokens, reservedUsd: null } } });
   });
 
   it('delivers qualified MCP Flow values only after shared proof settlement', async () => {

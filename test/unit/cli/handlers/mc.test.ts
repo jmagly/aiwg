@@ -191,6 +191,8 @@ describe('mc start', () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const result = await mcHandler.execute(makeCtx(['start', '--name', 'Sprint 4']));
     expect(result.exitCode).toBe(0);
+    const saved = JSON.parse(inMemoryFs.store.get(`.aiwg/ralph-external/mc/sessions/${result.message}/session.json`)!);
+    expect(saved.name).toBe('Sprint 4');
     consoleSpy.mockRestore();
   });
 });

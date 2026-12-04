@@ -142,6 +142,10 @@ describe('mount and environment contract', () => {
     const argv = wrapBwrapVerification(['/bin/echo', 'a b', "x'y"], { worktree, outputDir, scratch: [scratch], home });
     expect(argv.slice(-4)).toEqual(['--', '/bin/echo', 'a b', "x'y"]);
     expect(argv.indexOf('--bind')).toBeGreaterThan(argv.indexOf('--tmpfs'));
+    const binds = argv.flatMap((arg, index) => arg === '--bind' ? [argv.slice(index + 1, index + 3)] : []);
+    expect(binds).toEqual([[worktree, worktree], [outputDir, outputDir], [scratch, scratch]]);
+    const lastPrivateMount = argv.lastIndexOf('--tmpfs');
+    expect(argv.indexOf('--bind')).toBeGreaterThan(lastPrivateMount);
     expect(argv).toContain('--unshare-net'); expect(argv.slice(argv.indexOf('--ro-bind'), argv.indexOf('--ro-bind') + 3)).toEqual(['--ro-bind', '/', '/']);
   });
   it.each(['/', '/tmp', '/proc', '/usr', 'relative'])('refuses unsafe home %s', home => {

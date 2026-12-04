@@ -1,4 +1,5 @@
 import * as fs from 'node:fs/promises';
+import { getEventListeners } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -151,13 +152,18 @@ describe('#4697 egress operation deadlines', () => {
     const parent = new AbortController();
     const remove = vi.spyOn(parent.signal, 'removeEventListener');
     await expect(withQualificationTimeout(10, async () => 1, 'success', parent.signal)).resolves.toBe(1);
+    expect(getEventListeners(parent.signal, 'abort')).toEqual([]);
     await expect(withQualificationTimeout(10, async () => { throw new Error('failed'); }, 'failure', parent.signal)).rejects.toThrow('failed');
+    expect(getEventListeners(parent.signal, 'abort')).toEqual([]);
     const stalled = withQualificationTimeout(10, () => new Promise<never>(() => {}), 'cancel', parent.signal);
+    expect(getEventListeners(parent.signal, 'abort')).toHaveLength(1);
     const rejected = expect(stalled).rejects.toThrow('cancel interrupted by deadline');
     parent.abort(); await rejected;
+    expect(getEventListeners(parent.signal, 'abort')).toEqual([]);
     const neverStarted = vi.fn();
     await expect(withQualificationTimeout(10, neverStarted, 'already aborted', parent.signal)).rejects.toThrow('already aborted');
     expect(neverStarted).not.toHaveBeenCalled();
+    expect(getEventListeners(parent.signal, 'abort')).toEqual([]);
     expect(remove).toHaveBeenCalledTimes(4); expect(vi.getTimerCount()).toBe(0);
   });
 });
