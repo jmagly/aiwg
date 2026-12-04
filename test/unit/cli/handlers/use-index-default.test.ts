@@ -167,3 +167,13 @@ it('lets an explicit parent copy request apply when a local declaration has no r
     expect((await projectLocalDeploymentContext(ctx, root, 'local-helper', 'claude', false)).args).toContain('--copy-all');
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+describe('use help explains the copy flags (#4698)', () => {
+  it('says when --copy and --copy-all are equivalent and where standard skills go', async () => {
+    const { useHandler } = await import('../../../../src/cli/handlers/use.js');
+    const help = (await useHandler.help()).message ?? '';
+    expect(help).toContain('For one bundle, same as --copy-all.');
+    expect(help).toContain('With all, --copy <bundle> copies only that bundle');
+    expect(help).toContain('<provider>/.aiwg/skills/');
+  });
+});
