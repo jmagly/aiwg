@@ -243,6 +243,12 @@ describe('SessionLauncher', () => {
       expect(stats.totalEvents).toBe(6);
       expect(stats.toolCallCount).toBe(1);
       expect(stats.errorCount).toBe(1);
+      const saved = JSON.parse(readFileSync(path!, 'utf8'));
+      expect(saved.stats).toEqual(stats);
+      expect(saved.events).toEqual(mockEvents.map((data, index) => ({
+        type: ['message_start', 'content_block_start', 'content_block_delta', 'tool_call', 'error', 'message_stop'][index],
+        timestamp: expect.any(Number), data,
+      })));
     });
 
     it('should handle empty stdout file', async () => {

@@ -67,14 +67,24 @@ describe('Handler Coverage', () => {
       });
     }
 
-    // Informational: show which commands are opted out (not a failure)
-    if (disabledCommands.length > 0) {
-      it('should document which commands are cliDisabled', () => {
-        const disabledIds = disabledCommands.map((cmd) => cmd.id);
-        // This assertion always passes — it exists only to surface the list in test output
-        expect(disabledIds).toEqual(disabledIds);
-      });
-    }
+    // Keep the reviewed exemption inventory explicit, including an empty set.
+    it('should document which commands are cliDisabled', () => {
+      const disabledIds = disabledCommands.map((cmd) => cmd.id);
+      // Adding an exemption changes CLI coverage and requires explicit review.
+      expect(disabledIds.sort()).toEqual([
+        'address-issues',
+        'best-practices-audit',
+        'checkpoint',
+        'cleanup-audit',
+        'cost-history',
+        'doc-consolidate',
+        'doc-sync',
+        'metrics-tokens',
+        'reproducibility-validate',
+        'sdlc-accelerate',
+        'snapshot',
+      ]);
+    });
   });
 
   describe('allHandlers registry integrity', () => {

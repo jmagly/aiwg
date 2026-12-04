@@ -93,8 +93,9 @@ describe("dataset CLI handler (#2236)", () => {
     expect(getSource).not.toHaveBeenCalled();
   });
   it("returns a stable machine-readable error envelope", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "aiwg-dataset-show-"));
     const result = await datasetHandler.execute(
-      context(["show", "missing", "--json"]),
+      { ...context(["show", "missing", "--json"]), cwd },
     );
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.message!)).toMatchObject({
@@ -105,19 +106,47 @@ describe("dataset CLI handler (#2236)", () => {
     });
   });
   it("dispatches every supported CLI action through one provided orchestration service", async () => {
-    const calls: string[] = [];
+    const calls: { method: string; args: unknown[] }[] = [];
     const result = (action: string) => ({ schema: "aiwg.dataset-orchestration/v1", action, ok: true, data: {}, diagnostics: [] });
-    const service = new Proxy({}, { get: (_target, property) => vi.fn(async () => { calls.push(String(property)); return result(String(property)); }) }) as any;
+    const service = new Proxy({}, { get: (_target, property) => vi.fn(async (...args: unknown[]) => {
+      calls.push({ method: String(property), args });
+      return result(String(property));
+    }) }) as any;
     const cwd = await mkdtemp(join(tmpdir(), "aiwg-dataset-binding-"));
-    await writeFile(join(cwd, "input.json"), "{}\n");
+    const input = { id: "source:reviewed", config: { retained: true } };
+    await writeFile(join(cwd, "input.json"), JSON.stringify(input));
+    const signal = new AbortController().signal;
     for (const action of DATASET_ACTIONS) {
       const args = action === "source" || action === "plan" ? [action, "--file", "input.json", "--json"]
-        : action === "ingest" ? [action, "plan:test", "--digest", "a".repeat(64), "--idempotency-key", "once", "--json"]
+        : action === "check" ? [action, "object:test", "--offline", "--json"]
+        : action === "preview" ? [action, "object:test", "--count", "7", "--offline", "--json"]
+        : action === "ingest" ? [action, "plan:test", "--digest", "a".repeat(64), "--idempotency-key", "once",
+          "--approve", "approval:one,approval:two", "--reconciliation-digest", "b".repeat(64),
+          "--reconciliation-threshold", "0.75", "--json"]
         : [action, "object:test", "--json"];
-      const response = await executeDatasetCommand({ ...context(args), cwd }, service);
+      const response = await executeDatasetCommand({ ...context(args), cwd, signal }, service);
       expect(response.exitCode, action).toBe(0);
+      expect(response.rawOutput, action).toBe(true);
       expect(JSON.parse(response.message!).action).toBe(action);
     }
-    expect(calls).toEqual([...DATASET_ACTIONS]);
+    expect(calls).toEqual([
+      { method: "source", args: [input] },
+      { method: "check", args: ["object:test", true] },
+      { method: "preview", args: ["object:test", 7, true, signal] },
+      { method: "plan", args: [input] },
+      { method: "ingest", args: [{
+        planId: "plan:test", planDigest: "a".repeat(64), idempotencyKey: "once",
+        approvalIds: ["approval:one", "approval:two"],
+        reconciliationApproval: { previewDigest: "b".repeat(64), threshold: 0.75 }, signal,
+      }] },
+      { method: "status", args: ["object:test"] },
+      { method: "show", args: ["object:test"] },
+      { method: "verify", args: ["object:test"] },
+      { method: "query", args: ["object:test"] },
+      { method: "lineage", args: ["object:test"] },
+      { method: "export", args: ["object:test"] },
+      { method: "cancel", args: ["object:test"] },
+      { method: "retry", args: ["object:test", signal] },
+    ]);
   });
 });
