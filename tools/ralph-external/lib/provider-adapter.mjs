@@ -378,6 +378,9 @@ export class ProviderAdapter {
       final = parse(output, Math.min(limit, WORKER_MAX_JSON_BYTES));
     } else if (format === 'jsonl') {
       if (typeof output !== 'string' && !(output instanceof Uint8Array)) fail('Worker stream must be UTF-8 bytes or text.');
+      // Encoding would silently replace lone surrogates with U+FFFD; reject,
+      // as the JSON path does.
+      if (typeof output === 'string' && !output.isWellFormed()) fail('Malformed worker stream UTF-8.');
       const bytes = typeof output === 'string' ? Buffer.from(output, 'utf8') : output;
       if (bytes.byteLength > limit) fail('Worker stream exceeds byte bound.');
       let stream;
