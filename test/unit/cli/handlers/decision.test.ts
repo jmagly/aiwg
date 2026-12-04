@@ -536,6 +536,17 @@ describe('decisionHandler', () => {
     expect(badKind.exitCode).toBe(2);
     expect(JSON.parse(badKind.message ?? '{}')).toMatchObject({ reason: 'invalid-kind' });
 
+    for (const command of ['history', 'stats']) {
+      const badStatus = await decisionHandler.execute({
+        args: [command, '--status', 'bogus', '--json'],
+        rawArgs: [],
+        cwd: dir,
+        frameworkRoot: process.cwd(),
+      });
+      expect(badStatus.exitCode).toBe(2);
+      expect(JSON.parse(badStatus.message ?? '{}')).toMatchObject({ reason: 'invalid-status' });
+    }
+
     const badGroupBy = await decisionHandler.execute({
       args: ['stats', '--group-by', 'bogus', '--json'],
       rawArgs: [],

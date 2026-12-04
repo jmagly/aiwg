@@ -36,6 +36,7 @@ describe('D29 signed first-access creation (#3747)', () => {
     expect(host.open).toHaveBeenCalledExactlyOnceWith({ scope });
     expect(access).toMatchObject({ schemaVersion: 'decision-d29-access/v2', firstTestAccessAt: at,
       analysisDigest: trust.bundle.preregistration.studyAnalysisDigest, frozenBundleDigest: heldoutDigest(trust.bundle),
+      anchoredAt: trust.bundle.preregistration.frozenAt, reference: `heldout-run:${trust.bundle.approval.runId}`,
       runId: trust.bundle.approval.runId, signature: { keyid: trust.signingKey.keyid } });
     expect(() => verifyHeldoutAccess(access, trust.keyring)).not.toThrow();
     const edits = { anchoredAt: '2026-10-01T01:00:00.000Z', reference: 'forged', runId: 'other-run',
@@ -57,7 +58,9 @@ describe('D29 signed first-access creation (#3747)', () => {
 
   it('uses injected throwaway trust without consulting host configuration', async () => {
     const trust = fixture();
-    const access = await createHeldoutAccess(trust.bundle, '2026-10-02T00:00:00.000Z', '/synthetic/project', trust);
+    const anchoredAt = '2026-10-01T12:00:00.000Z';
+    const access = await createHeldoutAccess(trust.bundle, '2026-10-02T00:00:00.000Z', '/synthetic/project', trust, anchoredAt);
+    expect(access.anchoredAt).toBe(anchoredAt);
     expect(() => verifyHeldoutAccess(access, trust.keyring)).not.toThrow();
     expect(host.session).not.toHaveBeenCalled(); expect(host.read).not.toHaveBeenCalled();
   });

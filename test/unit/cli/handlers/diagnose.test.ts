@@ -31,7 +31,11 @@ beforeEach(() => {
   cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aiwg-diagnose-test-'));
   vi.stubEnv('AIWG_DIAGNOSE_TEST_TOKEN', secret);
   spawnSync.mockReturnValue({ status: 1, stdout: '', stderr: '' });
-  readAiwgConfig.mockResolvedValue({ token: secret });
+  readAiwgConfig.mockResolvedValue({
+    token: secret,
+    nested: { apiKey: secret, label: 'public' },
+    profiles: [{ password: secret, name: 'fixture' }],
+  });
 });
 
 afterEach(() => {
@@ -51,6 +55,8 @@ describe('diagnose secret opt-in', () => {
     const bundle = JSON.parse(String(output.mock.calls[0]![0]));
     expect(bundle.manifest.sanitized).toBe(true);
     expect(bundle.config.token).toBe('<redacted>');
+    expect(bundle.config.nested).toEqual({ apiKey: '<redacted>', label: 'public' });
+    expect(bundle.config.profiles).toEqual([{ password: '<redacted>', name: 'fixture' }]);
     expect(JSON.stringify(output.mock.calls)).not.toContain(secret);
     expect(stderr).not.toHaveBeenCalled();
     expect(JSON.stringify(spawnSync.mock.calls.map(call => call.slice(0, 2)))).not.toContain(secret);
@@ -64,6 +70,8 @@ describe('diagnose secret opt-in', () => {
     const bundle = JSON.parse(String(output.mock.calls[0]![0]));
     expect(bundle.manifest.sanitized).toBe(false);
     expect(bundle.config.token).toBe(secret);
+    expect(bundle.config.nested).toEqual({ apiKey: secret, label: 'public' });
+    expect(bundle.config.profiles).toEqual([{ password: secret, name: 'fixture' }]);
     expect(events).toEqual(['stderr', 'stdout']);
     const warning = stderr.mock.calls.map(call => String(call[0])).join('');
     expect(warning).toContain('output contains secrets');

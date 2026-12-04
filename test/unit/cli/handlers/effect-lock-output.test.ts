@@ -5,6 +5,7 @@
  * Offline only.
  */
 import { createPrivateKey } from 'node:crypto';
+import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -90,7 +91,7 @@ describe('aiwg effect recover-lock', () => {
     await seed();
     const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
     try {
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await once(child, 'spawn');
       plantLock('writer-other', `${child.pid}:${randomUUID()}:${hostname()}`, new Date(Date.now() - 3_600_000));
       const result = await env.run(['recover-lock', '--lock', 'writer-other', '--authorize']);
       expect(result.exitCode).toBe(5);
@@ -145,5 +146,9 @@ describe('aiwg effect output', () => {
     const help = await createEffectHandler().help!({ args: [], rawArgs: ['effect'], cwd: env.project, frameworkRoot: process.cwd() });
     for (const sub of EFFECT_SUBCOMMANDS) expect(help.message).toContain(`aiwg effect ${sub}`);
     expect(help.message).toBe(effectUsage());
+    for (const meaning of [
+      '0 present or recorded', '1 internal error', '2 usage error', '3 absent',
+      '4 unknown', '5 conflict', '6 integrity failure', '7 artifact root unavailable',
+    ]) expect(help.message).toContain(meaning);
   });
 });
