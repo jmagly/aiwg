@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collectBenchmark, analyzeBenchmark, splitBenchmarkHoldout, validateBenchmarkCapture,
@@ -263,6 +263,7 @@ describe('benchmark CLI with injected clients', () => {
       '--capture', 'capture.json', '--baseline-price', 'price.json', '--json'];
     const result = await runBenchmark(live, deps);
     expect(result.collection).toMatchObject({ calls: 12, stopReason: 'complete' });
+    expect(statSync(join(cwd, 'capture.json')).mode & 0o777).toBe(0o600);
     const prior = JSON.parse(readFileSync(join(cwd, 'capture.json'), 'utf8'));
     h.baseline.mockClear(); h.jev.mockClear();
     const replay = await runBenchmark(['--replay', 'capture.json', '--json'], { cwd, env: {}, print });
@@ -270,6 +271,7 @@ describe('benchmark CLI with injected clients', () => {
     expect(h.baseline).not.toHaveBeenCalled(); expect(h.jev).not.toHaveBeenCalled();
     await runBenchmark(['--live', '--max-calls', '12', '--max-usd', '1', '--extend', 'capture.json', '--passes', '3', '--json'], deps);
     const extended = JSON.parse(readFileSync(join(cwd, 'capture.json'), 'utf8'));
+    expect(statSync(join(cwd, 'capture.json')).mode & 0o777).toBe(0o600);
     expect(extended.capture.rows[0].jev).toHaveLength(3);
     expect(extended.capture.rows[0].baseline).toEqual(prior.capture.rows[0].baseline);
     expect(h.baseline).not.toHaveBeenCalled(); expect(h.jev).toHaveBeenCalledTimes(12);

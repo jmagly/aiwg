@@ -72,7 +72,7 @@ describe('T-OG-08 managed one-shot admission guard', () => {
     expect(delayed.deadlineAtMs).toBe(first.deadlineAtMs);
     expect(delayed.deadlineAtMs - Date.now()).toBe(20_000);
   });
-  it.each(['generation', 'selection', 'path', 'cancel', 'expiry', 'deadline', 'tokens', 'unclaimed', 'supervisor', 'birth'])('refuses %s before worker spawn', async mismatch => {
+  it.each(['generation', 'selection', 'path', 'cancel', 'expiry', 'deadline', 'tokens', 'cost', 'unclaimed', 'supervisor', 'birth'])('refuses %s before worker spawn', async mismatch => {
     const f = await fixture();
     if (mismatch === 'generation') f.options.managedAdmission.generation += 1;
     if (mismatch === 'selection') f.invocation.selected.member = 'different';
@@ -81,6 +81,10 @@ describe('T-OG-08 managed one-shot admission guard', () => {
     if (mismatch === 'expiry') vi.setSystemTime(new Date(Date.parse(now) + 61_000));
     if (mismatch === 'deadline') vi.setSystemTime(new Date(Date.parse(now) + 31_000));
     if (mismatch === 'tokens') f.invocation.limits.tokens = 101;
+    if (mismatch === 'cost') {
+      f.store.transact(snapshot => { snapshot.records.request!.accounting!.reservation.costUsd = 1; });
+      Object.assign(f.invocation.limits, { costUsd: 2 });
+    }
     if (mismatch === 'unclaimed') f.store.transact(snapshot => { delete snapshot.records.request!.launchClaimedAt; });
     if (mismatch === 'supervisor') f.scheduler.bindExecution('request', 1, { pid: process.pid + 1, startedAt: 'different-birth' });
     if (mismatch === 'birth') f.scheduler.bindExecution('request', 1, { pid: process.pid, startedAt: 'different-birth' });

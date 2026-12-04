@@ -577,7 +577,10 @@ describe('native shared-state decision batching', () => {
 
   it.each([
     ['adapter', (candidate: ReturnType<typeof candidatesForMatrix>[number]) => {
-      candidate.adapter = { ...candidate.adapter, id: 'jev-alternate' };
+      candidate.adapter = { ...candidate.adapter, id: 'jev-alternate', evaluateMany: candidate.adapter.evaluateMany! };
+    }],
+    ['adapter version', (candidate: ReturnType<typeof candidatesForMatrix>[number]) => {
+      candidate.adapter = { ...candidate.adapter, version: '2.0.0', evaluateMany: candidate.adapter.evaluateMany! };
     }],
     ['target', (candidate: ReturnType<typeof candidatesForMatrix>[number]) => {
       candidate.target = { ...candidate.target, subagent: { id: 'worker', version: '2', digest: `sha256:${'d'.repeat(64)}` } };

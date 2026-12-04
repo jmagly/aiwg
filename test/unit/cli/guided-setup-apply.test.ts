@@ -189,6 +189,16 @@ describe('guided setup review and apply', () => {
     expect(JSON.parse(result.message!).classification).toBe(status === 'recorded' ? 'success' : 'partial');
     expect(writeAiwgConfig).toHaveBeenCalledWith(harness.project, expect.objectContaining({ parallelism: expect.objectContaining({ worker_dispatch: true, ...settings }) }));
     expect(vi.mocked(boundedSpawnSync).mock.calls.some(([, args]) => args.includes('doctor') && args.includes('--probe-workers') && args.includes('--qualify'))).toBe(true);
+    const qualificationCalls = vi.mocked(boundedSpawnSync).mock.calls.filter(([, args]) => args.includes('--qualify'));
+    expect(qualificationCalls).toHaveLength(1);
+    for (const [command, args, , options] of qualificationCalls) {
+      expect(command).toBe(process.execPath);
+      expect(options?.cwd).toBe(harness.project);
+      expect(args).not.toContain(SENTINEL_VALUE);
+      expect(options?.env).toBeDefined();
+      expect(options!.env).not.toHaveProperty(SENTINEL_ENV);
+      expect(Object.values(options!.env!)).not.toContain(SENTINEL_VALUE);
+    }
     expect(vi.mocked(boundedSpawnSync).mock.calls.flatMap(([, args]) => args)).not.toContain('--daemon');
   });
 
@@ -255,6 +265,23 @@ describe('guided setup review and apply', () => {
     const { remainingPlanActions } = await import('../../../src/discovery/plan-store.js');
     expect(remainingPlanActions(plan)).toEqual([]);
     expect(JSON.stringify(plan)).not.toContain(SENTINEL_VALUE);
+  });
+
+  it.each([false, true])('writes explicit %s delivery policy answers instead of their defaults', async answer => {
+    const answers: SetupPlan['answers'] = {};
+    const put = (id: string, value: PlanValue) => { answers[id] = { value, source: 'interview', answeredAt: INTERVIEW_TIME }; };
+    const delivery = { require_ci_green: answer, auto_close_issues: answer, issue_comment_on_cycle: answer };
+    put(questionId('targets', 'workspaces', harness.project), [harness.project]);
+    put(questionId('tools', 'provider', harness.project, 'codex'), true);
+    put(questionId('capabilities', 'delivery', harness.project), delivery);
+    const plan = buildInterviewPlan({ inventory, workspaceRoot: harness.project, providers: ['codex'] }, answers, INTERVIEW_TIME);
+    plan.actions = plan.actions.filter(action => action.kind === 'write-project-config');
+    expect(plan.actions).toHaveLength(1);
+    await writeSetupPlan(harness.project, plan);
+    const result = await setupHandler.execute(harness.ctx(['--apply', '--yes']));
+    expect(result.exitCode).toBe(0);
+    const written = vi.mocked(writeAiwgConfig).mock.calls.at(-1)?.[1];
+    expect(written?.delivery).toMatchObject(delivery);
   });
 
   it('configure-provider preserves an existing provider file without modifying it', async () => {
@@ -351,5 +378,9 @@ describe('guided setup review and apply', () => {
     for (const file of files) {
       expect(allowed.some(root => file === root || file.startsWith(`${root}/`))).toBe(true);
     }
+    // The config owner is mocked, so its destinations leave no filesystem trace.
+    expect(writeAiwgConfig).toHaveBeenCalledOnce();
+    expect(writeAiwgConfig).toHaveBeenCalledWith(harness.project,
+      expect.objectContaining({ providers: ['codex'] }));
   });
 });

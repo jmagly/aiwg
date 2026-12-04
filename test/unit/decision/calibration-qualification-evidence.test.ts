@@ -17,6 +17,14 @@ const fileDigest = async (path: string) => `sha256:${createHash('sha256').update
 afterEach(async () => Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))));
 
 describe('D09 calibration qualification and retained evidence', () => {
+  it('CAL-PROVENANCE-01 rejects a profile registered after holdout access even with a valid digest', async () => {
+    const rollout = JSON.parse(await readFile('docs/decision/evidence/calibration-rollout-v1.json', 'utf8'));
+    const { digest: _digest, ...payload } = JSON.parse(await readFile(rollout.calibrationArtifact, 'utf8')) as CalibrationArtifact;
+    payload.splitProvenance.holdoutAccessedAt = '2026-09-21T00:00:00.000Z';
+    const altered = { ...payload, digest: calibrationArtifactDigest(payload) };
+    expect(() => new CalibrationRegistry().registerArtifact(altered)).toThrow('preregistered before holdout access');
+  });
+
   it('runs the named CAL compatibility cross-product and vendor TV-10 through the qualification runner', async () => {
     const evidenceIds = await calibrationEvidenceIds();
     const item: QualificationCase = { id: 'TV10', kind: 'vendor', mandatory: true, candidateTests: [

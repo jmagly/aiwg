@@ -309,6 +309,7 @@ describe('MemoryPromotion', () => {
       const stored = semanticMemory.query({ type: 'strategy' });
       expect(stored.length).toBe(1);
       expect(stored[0].content.description).toBe('TDD approach');
+      expect(stored[0]).toMatchObject(staging.staged[0].learning);
     });
 
     it('should auto-validate before promotion', () => {
@@ -383,6 +384,28 @@ describe('MemoryPromotion', () => {
 
       const staging2 = promotion.loadStaging();
       expect(staging2.staged.length).toBe(1);
+    });
+
+    it('keeps a learning staged when storing it fails', () => {
+      const learning = (id, description) => ({
+        id,
+        learning: { type: 'strategy', taskType: 'test-fix', content: { description }, confidence: 0.8, successRate: 0.9, sourceLoops: [] },
+        status: 'validated',
+        stagedAt: new Date().toISOString(),
+      });
+      const staging = promotion.loadStaging();
+      staging.staged.push(learning('stored', 'stores'), learning('fails', 'store throws'));
+      promotion.saveStaging(staging);
+      const store = promotion.semanticMemory.store.bind(promotion.semanticMemory);
+      promotion.semanticMemory.store = (type, taskType, content, metadata) => {
+        if (content.description === 'store throws') throw new Error('synthetic store failure');
+        return store(type, taskType, content, metadata);
+      };
+
+      const result = promotion.promote({ autoValidate: false, clearAfter: true });
+
+      expect(result).toEqual({ promoted: 1, skipped: 1 });
+      expect(promotion.loadStaging().staged.map(entry => entry.id)).toEqual(['fails']);
     });
   });
 

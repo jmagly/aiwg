@@ -23,6 +23,9 @@ describe('T-OG-14 packaged managed one-shot entry point', () => {
     }
     expect(() => parseManagedWorkerLaunchArgs(args.slice(0, -2))).toThrow(/fenced admission/);
     expect(() => parseManagedWorkerLaunchArgs([...args.slice(0, -1), '0'])).toThrow(/generation/);
+    for (const generation of ['1.5', '9007199254740992']) {
+      expect(() => parseManagedWorkerLaunchArgs([...args.slice(0, -1), generation])).toThrow(/generation/);
+    }
   });
 
   it.each(['aiwg', '@aiwg/cli'])('%s loads the shipped session owner without source or the unshipped loop entry point', async name => {
