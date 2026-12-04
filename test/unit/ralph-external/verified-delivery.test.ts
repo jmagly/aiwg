@@ -213,7 +213,9 @@ describe('T-OG-04 verified publication and receipt ordering', () => {
       return async () => { expect(readFileSync(destination, 'utf8')).toBe('accepted'); return fake.complete(); };
     });
     expect(await verifyWorkerRun(request())).toMatchObject({ status: 'accepted', deliveryRecord: { phase: 'completed' } });
-    expect(fake.prepare.mock.calls[0][1]).toMatchObject({ invocationId: 'owned-1', runDir: request().runDir, deliverablePath: destination, verifierId: 'trusted-verification@1' });
+    expect(fake.prepare).toHaveBeenCalledOnce();
+    expect(fake.prepare.mock.calls[0][1]).toMatchObject({ invocationId: 'owned-1', runDir: request().runDir, deliverablePath: destination, verifierId: 'trusted-verification@1',
+      artifactDigest: `sha256:${createHash('sha256').update('accepted').digest('hex')}` });
   });
   it.each(['rejected', 'blocked'])('never publishes or records %s output', async status => {
     fake.status = status;

@@ -384,6 +384,16 @@ describe('D17 ensemble runtime (#2611)', () => {
     expect(result.pairedDeltas.map(item => item.metric).sort()).toEqual(
       ['abstention', 'calibration', 'cost', 'latency', 'quality', 'risk-coverage', 'slice', 'tokens']);
     expect(result.pairedDeltas.find(item => item.metric === 'quality')).toEqual({ metric: 'quality', delta: 0.01, pairs: 2 });
+    expect(result.pairedDeltas).toEqual([
+      { metric: 'quality', delta: 0.01, pairs: 2 },
+      { metric: 'calibration', delta: 0.001, pairs: 2 },
+      { metric: 'risk-coverage', delta: 0.02, pairs: 2 },
+      { metric: 'abstention', delta: -0.01, pairs: 2 },
+      { metric: 'latency', delta: 20, pairs: 2 },
+      { metric: 'tokens', delta: 5, pairs: 2 },
+      { metric: 'cost', delta: 5, pairs: 2 },
+      { metric: 'slice', delta: 0.02, pairs: 2 },
+    ]);
     expect(seen[0]!.split(':').at(-1)).toBe(seen[1]!.split(':').at(-1));
   });
 

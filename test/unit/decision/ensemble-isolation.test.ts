@@ -4,6 +4,7 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROOT, applyPatch, readFixture, records } from './ensemble-fixtures.js';
 
@@ -66,16 +67,34 @@ describe('ENS D17 contract isolation: no adapter, transport or credential path (
     const visit = (file: string): void => {
       if (seen.has(file)) return; seen.add(file);
       const source = readFileSync(file, 'utf8');
-      for (const match of source.matchAll(/^(?:import|export)\s+(type\s+)?[^'"]*from\s+'([^']+)'/gm)) {
-        const [, typeOnly, specifier] = match;
-        if (!specifier!.startsWith('.')) {
+      const syntax = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+      const check = (reference: ts.Expression | ts.TypeNode, typeOnly: boolean): void => {
+        const literal = ts.isLiteralTypeNode(reference) ? reference.literal : reference;
+        expect(ts.isStringLiteralLike(literal), `${file} has a nonliteral module reference`).toBe(true);
+        if (!ts.isStringLiteralLike(literal)) return;
+        const specifier = literal.text;
+        if (!specifier.startsWith('.')) {
           expect(['node:crypto', 'node:fs', 'node:path', 'node:url', 'node:util', 'node:zlib', 'ajv/dist/2020.js', 'ajv-formats', 'yaml'], `${file} imports ${specifier}`).toContain(specifier);
-          continue;
+          return;
         }
-        const target = resolve(dirname(file), specifier!.replace(/\.js$/, '.ts'));
+        const target = resolve(dirname(file), specifier.replace(/\.js$/, '.ts'));
         expect(forbidden.test(target), `${file} imports ${target}`).toBe(false);
         if (!typeOnly) visit(target);
-      }
+      };
+      const inspect = (node: ts.Node): void => {
+        if (ts.isImportDeclaration(node)) check(node.moduleSpecifier, node.importClause?.isTypeOnly === true);
+        else if (ts.isExportDeclaration(node) && node.moduleSpecifier) check(node.moduleSpecifier, node.isTypeOnly);
+        else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && node.moduleReference.expression) {
+          check(node.moduleReference.expression, node.isTypeOnly);
+        } else if (ts.isImportTypeNode(node)) check(node.argument, true);
+        else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword
+          || ts.isIdentifier(node.expression) && node.expression.text === 'require')) {
+          expect(node.arguments.length, `${file} has a module load without a specifier`).toBeGreaterThan(0);
+          check(node.arguments[0]!, false);
+        }
+        ts.forEachChild(node, inspect);
+      };
+      inspect(syntax);
     };
     visit(resolve(ROOT, 'src/decision/ensemble/index.ts'));
     expect([...seen].some(file => file.endsWith('ensemble/aggregate.ts'))).toBe(true);
