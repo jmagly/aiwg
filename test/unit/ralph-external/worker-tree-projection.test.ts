@@ -71,15 +71,18 @@ describe('worker projection installation stamp drift (#4638)', () => {
     value.installed.bundle.source = 'SECRET_ONE';
     value['a/b~c'] = 'SECRET_TWO';
     value.effects.keyProvider.account = 'SECRET_THREE';
-    await expect(check(value)).rejects.toThrow(
-      `target drift: ${configPath}#/a~1b~0c, ${configPath}#/effects/keyProvider/account, ${configPath}#/installed/bundle/source; retained operator content`);
+    await expect(check(value)).rejects.toMatchObject({
+      message: `target drift: ${configPath}#/a~1b~0c, ${configPath}#/effects/keyProvider/account, ${configPath}#/installed/bundle/source; retained operator content`,
+    });
   });
 
   it.each([configPath, 'models.json'])('blocks malformed, missing and non-object %s without parser values', async relative => {
     const file = receipt(baseline(), relative);
     await expect(checkProjection(tree, [file])).rejects.toThrow(`target drift: ${relative}#;`);
     await writeFile(path.join(tree, relative), '{"SECRET": invalid}');
-    await expect(checkProjection(tree, [file])).rejects.toThrow(`target drift: ${relative}#; retained operator content`);
+    await expect(checkProjection(tree, [file])).rejects.toMatchObject({
+      message: `target drift: ${relative}#; retained operator content`,
+    });
     await expect(check(null, file)).rejects.toThrow(`target drift: ${relative}#;`);
     await expect(check(1, file)).rejects.toThrow(`target drift: ${relative}#;`);
   });

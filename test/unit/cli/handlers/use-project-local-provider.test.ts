@@ -189,7 +189,20 @@ describe('aiwg use project-local provider bundles (#1717)', () => {
     expect(state.run).not.toHaveBeenCalled();
   });
 
-  it('prepares two built-in providers concurrently and finalizes them in commit order', async () => {
+  it('hands two built-in providers to preparation and finalizes each after its commit', async () => {
+    const events: string[] = [];
+    state.prepare.mockImplementationOnce(async () => {
+      events.push('prepare');
+      return { run: (work: () => Promise<unknown>) => work(), commit: state.commit, dispose: state.dispose };
+    });
+    state.commit.mockImplementation(async (order: number) => {
+      events.push(`commit:${order}`);
+      return {};
+    });
+    state.finalize.mockImplementation(async (_root: string, deployArgs: string[]) => {
+      events.push(`finalize:${deployArgs[deployArgs.indexOf('--provider') + 1]}`);
+    });
+    state.dispose.mockImplementation(async () => { events.push('dispose'); });
     mkdirSync(join(projectDir, '.aiwg'), { recursive: true });
     writeFileSync(join(projectDir, '.aiwg', 'aiwg.config'), JSON.stringify({
       version: '1', providers: ['cursor', 'claude'], installed: {}, scripts: {},
@@ -205,6 +218,9 @@ describe('aiwg use project-local provider bundles (#1717)', () => {
     expect(state.dispose).toHaveBeenCalledTimes(1);
     expect(state.finalize).toHaveBeenCalledTimes(2);
     expect(state.finalize.mock.calls.map(([, deployArgs]) => deployArgs[deployArgs.indexOf('--provider') + 1])).toEqual(['cursor', 'claude']);
+    expect(events).toEqual([
+      'prepare', 'commit:0', 'finalize:cursor', 'commit:1', 'finalize:claude', 'dispose',
+    ]);
   });
 
   it('retains serial fallback for user-scope and dry-run multi-provider deployment', async () => {

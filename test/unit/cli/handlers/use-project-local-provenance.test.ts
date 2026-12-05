@@ -107,8 +107,8 @@ describe('aiwg use project-local managed-marker provenance (#2502)', () => {
     rmSync(frameworkRoot, { recursive: true, force: true });
   });
 
-  it('stamps project-local artifacts with a non-bundled source and the manifest version', async () => {
-    writeExtensionWithAgent(projectDir, 'repro-ext', '1.2.3');
+  it.each(['1.2.3', '9.8.7'])('forwards the project-local source and manifest version %s to the deployer', async (version) => {
+    writeExtensionWithAgent(projectDir, 'repro-ext', version);
 
     const args = ['sdlc', '--provider', 'claude', '--target', projectDir, '--dry-run', '--no-utils'];
     const result = await useHandler.execute({
@@ -122,13 +122,15 @@ describe('aiwg use project-local managed-marker provenance (#2502)', () => {
     const bundleArgs = argsForSource(join(projectDir, '.aiwg', 'extensions', 'repro-ext'));
     expect(bundleArgs).toBeDefined();
     expect(bundleArgs).toEqual(expect.arrayContaining(['--deploy-source', 'project-local']));
-    expect(bundleArgs).toEqual(expect.arrayContaining(['--deploy-version', '1.2.3']));
+    expect(bundleArgs).toEqual(expect.arrayContaining(['--deploy-version', version]));
+    expect(bundleArgs![bundleArgs!.indexOf('--deploy-source') + 1]).toBe('project-local');
+    expect(bundleArgs![bundleArgs!.indexOf('--deploy-version') + 1]).toBe(version);
     // The marker source is what refresh's prune gate keys on; `bundled` here is
     // what caused the artifact to be deleted as stale.
     expect(bundleArgs![bundleArgs!.indexOf('--deploy-source') + 1]).not.toBe('bundled');
   });
 
-  it('falls back to unknown only when the manifest omits a version', async () => {
+  it('rejects a manifest without a version before deployment', async () => {
     const dir = join(projectDir, '.aiwg', 'extensions', 'no-version-ext');
     mkdirSync(join(dir, 'agents'), { recursive: true });
     writeFileSync(
@@ -149,13 +151,15 @@ describe('aiwg use project-local managed-marker provenance (#2502)', () => {
       '---\nname: no-version-agent\ndescription: Agent.\nmodel: claude-sonnet-4-6\ntools: Read\n---\n\n# Agent\n',
     );
 
-    const args = ['sdlc', '--provider', 'claude', '--target', projectDir, '--dry-run', '--no-utils'];
-    await useHandler.execute({ cwd: projectDir, frameworkRoot, rawArgs: ['use', ...args], args });
+    // The manifest schema requires a version, so this target cannot reach the
+    // deployer's legacy unknown-version fallback.
+    const args = ['no-version-ext', '--provider', 'claude', '--target', projectDir, '--dry-run', '--no-utils'];
+    const result = await useHandler.execute({ cwd: projectDir, frameworkRoot, rawArgs: ['use', ...args], args });
 
-    const bundleArgs = argsForSource(dir);
-    if (bundleArgs) {
-      expect(bundleArgs[bundleArgs.indexOf('--deploy-source') + 1]).toBe('project-local');
-      expect(bundleArgs[bundleArgs.indexOf('--deploy-version') + 1]).toBe('unknown');
-    }
+    expect(result.exitCode, result.message).toBe(1);
+    expect(result.message).toContain("Project-local bundle 'no-version-ext' failed manifest validation");
+    expect(result.message).toContain('no-version-ext/manifest.json');
+    expect(result.message).toContain('version:');
+    expect(state.run).not.toHaveBeenCalled();
   });
 });
