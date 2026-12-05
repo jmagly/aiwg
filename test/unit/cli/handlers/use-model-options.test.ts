@@ -7,13 +7,14 @@ import {
 } from '../../../../src/cli/handlers/use.js';
 
 describe('use model option parity', () => {
-  it('forwards model, tier, filter, and persistence options to every deploy path', () => {
+  it('collects model, tier, filter, and both persistence options for deployment', () => {
     expect(collectUseModelDeployArgs([
       '--target', '/tmp/project',
       '--model-tier', 'economy',
       '--filter', 'review-*',
       '--filter-role', 'coding',
       '--reasoning-model', 'provider/reasoning',
+      '--save',
       '--save-user',
       '--verbose',
     ])).toEqual([
@@ -21,6 +22,7 @@ describe('use model option parity', () => {
       '--filter', 'review-*',
       '--filter-role', 'coding',
       '--reasoning-model', 'provider/reasoning',
+      '--save',
       '--save-user',
     ]);
   });

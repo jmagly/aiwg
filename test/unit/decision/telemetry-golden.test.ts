@@ -409,6 +409,11 @@ const scenarios: Record<string, Observe> = {
     const spans: DecisionTelemetrySpan[] = [];
     await evaluateDecisionRuleset(base(spans, { jev: adapter('jev', async input => success(input.alias)) }, () => 1_000));
     spans[0]!.context.traceState = `vendor=${CANARY}`;
+    // Allowed metadata must still reject canaries, including mixed-case substrings.
+    spans[0]!.attributes['gen_ai.request.model'] = `prefix-${CANARY.toLowerCase()}-suffix`;
+    spans[1]!.events.push({ name: 'retry.scheduled', timeUnixMs: 1, attributes: { 'aiwg.decision.reason': CANARY } });
+    spans[0]!.links.push({ traceId: '9'.repeat(32), spanId: '9'.repeat(16), relationship: 'review',
+      attributes: { 'aiwg.review.id': CANARY } });
     spans[1]!.events.push({ name: 'debug.dump', timeUnixMs: 1, attributes: { 'aiwg.decision.reason': CANARY } });
     const trace: DecisionTelemetryTrace = { schemaVersion: 'decision-telemetry/v1', traceId: spans[0]!.context.traceId, spans };
     const internalRequestIds = spans.filter(span => span.attributes['aiwg.provider.request_id'] !== undefined).length;

@@ -10,6 +10,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { publishWorkerRecord } from '../../../tools/ralph-external/session-launcher.mjs';
+import { workerExitCode } from '../../../tools/ralph-external/index.mjs';
 import { qualificationDigest } from '../../../src/models/qualification-digest.mjs';
 import { workerStdinDocument } from '../../../src/serve/worker-stdin-frame.mjs';
 import { workerPromptBrief } from '../../../tools/ralph-external/lib/worker-prompt.mjs';
@@ -258,9 +259,12 @@ describe('T-OG-15/20 one attached invocation without managed state', () => {
     expect(result.health.state).not.toBe('completed');
   });
 
-  it('a realistic multi-event Pi stream that fails to settle never reaches completed health', async () => {
+  it.each(['missing-answer', 'missing-settlement'])('a realistic multi-event Pi stream with %s never reaches completed health', async scenario => {
     const f = await fixture();
-    const result = await launchPiStream(f, piStream(null), 'aiwg-worker-synthetic-pi-failed');
+    const claims = { version: 1, status: 'completed', summary: 'synthetic only', claims: [], artifacts: [], checks: [], limitations: [] };
+    const stream = scenario === 'missing-answer' ? piStream(null)
+      : piStream(JSON.stringify(claims)).split('\n').filter(line => !line.includes('agent_settled')).join('\n');
+    const result = await launchPiStream(f, stream, 'aiwg-worker-synthetic-pi-failed');
     expect(result.exitCode, JSON.stringify(result)).toBe(0);
     expect(result.health.state).not.toBe('completed');
   });
@@ -462,10 +466,7 @@ describe('T-OG-15/20 one attached invocation without managed state', () => {
     expect(result.exitCode).not.toBe(0);
     expect(typeof result.exitCode).toBe('number');
     // index.mjs's CLI mapping must likewise never fold this into exit 0.
-    const cliExitCode = result.errorCode || result.timedOut ? 1
-      : result.termination === 'confirmed' ? (result.exitCode === 0 ? 0 : 1)
-      : 2;
-    expect(cliExitCode).not.toBe(0);
+    expect(workerExitCode(result)).not.toBe(0);
   });
 
   it('MAJOR regression (#2895): a failing intermediate publish does not block the final exit.json', async () => {
