@@ -264,6 +264,14 @@ describe('bounded offline network analyzer (#2280)', () => {
       const written = await writePacketEvidence(bundle, { root: outputRoot, path: outputPath, format });
       expect(written.identity.byteLength).toBeGreaterThan(0);
       expect(written.path).toBe(outputPath);
+      const persisted = await readFile(outputPath, 'utf8');
+      if (format === 'json' || format === 'jsonl') {
+        expect(JSON.parse(persisted)).toEqual(bundle);
+      } else {
+        expect(persisted).toContain(`# Packet evidence\n`);
+        expect(persisted).toContain(`- Bundle: ${bundle.bundle_id}`);
+        expect(persisted).toContain(String(bundle.evidence_items[0].statement));
+      }
     }
     await expect(writePacketEvidence(bundle, { root: outputRoot, path: path.join(directory, 'escape.json'), format: 'json' }))
       .rejects.toThrow('below the allowed root');

@@ -166,6 +166,12 @@ describe('transcribe-media WhisperX adapter', () => {
       const argvLog = readFileSync(fake.argvLogPath, 'utf8');
       expect(argvLog).toContain('--min_speakers');
       expect(argvLog).toContain('--max_speakers');
+      expect(argvLog.trim().split('\n')).toEqual([
+        fake.mediaPath, '--output_dir', join(dir, 'native'), '--output_format', 'json',
+        '--model', 'base', '--device', 'cpu', '--compute_type', 'int8',
+        '--diarize', '--diarize_model', 'pyannote/speaker-diarization-community-1',
+        '--min_speakers', '2', '--max_speakers', '2',
+      ]);
       expect(argvLog).not.toContain('top-secret-token');
       expect(JSON.stringify(sidecar)).not.toContain('top-secret-token');
     } finally {

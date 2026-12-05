@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -79,6 +79,12 @@ describe('marketplace cross-asset bridge', () => {
     }]);
     expect(statement.predicate.derivation.materials.map((item: { name: string }) => item.name))
       .toEqual(materials().map(item => item.name));
+    expect(statement.predicate.derivation.materials).toEqual(materials().map(material => ({
+      name: material.name,
+      uri: material.uri,
+      mediaType: material.mediaType,
+      digest: { sha256: createHash('sha256').update(material.bytes).digest('hex') },
+    })));
     expect(marketplaceArtifactScope(envelope)).toEqual({
       assetType: 'marketplace-envelope',
       namespace: 'acme',
