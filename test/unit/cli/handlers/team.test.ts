@@ -96,6 +96,10 @@ describe('team (no subcommand)', () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const result = await teamHandler.execute(makeCtx([]));
     expect(result.exitCode).toBe(0);
+    const output = consoleSpy.mock.calls.flat().join('\n');
+    expect(output).toContain('Usage: aiwg team <subcommand>');
+    expect(output).toContain('list                   List available teams');
+    expect(output).toContain('info <name>');
     consoleSpy.mockRestore();
   });
 
@@ -120,6 +124,8 @@ describe('team list', () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const result = await teamHandler.execute(makeCtx(['list']));
     expect(result.exitCode).toBe(0);
+    const row = consoleSpy.mock.calls.flat().map(String).find(line => line.includes('sdlc-review'));
+    expect(row).toMatch(/sdlc-review\s+2\s+sequential\s+Core SDLC review team/);
     consoleSpy.mockRestore();
   });
 
@@ -155,6 +161,12 @@ describe('team info', () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const result = await teamHandler.execute(makeCtx(['info', 'sdlc-review']));
     expect(result.exitCode).toBe(0);
+    const output = consoleSpy.mock.calls.flat().join('\n');
+    for (const term of ['SDLC Review', 'sdlc-review', 'Core SDLC review team',
+      'requirements-analyst', '[lead]', 'Analyze requirements',
+      'test-architect', '[reviewer]', 'Review test coverage', 'elaboration, construction']) {
+      expect(output).toContain(term);
+    }
     consoleSpy.mockRestore();
   });
 

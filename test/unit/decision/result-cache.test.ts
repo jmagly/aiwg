@@ -24,6 +24,18 @@ const evidence = (overrides: Partial<CachedResultEvidence> = {}): CachedResultEv
 
 describe('semantic decision result cache', () => {
   it('is disabled unless policy is explicit and side-effect-free', async () => { const fill = vi.fn(async () => evidence()); const cache = new DecisionResultCache(new MemoryResultCacheStore()); const out = await cache.evaluate({ actor, policy: { ...policy, enabled: false }, identity: identity(), callerInvocationId: 'c', nowEpochMs: 1_000 }, fill); expect(out.receipt.disposition).toBe('bypass'); expect(fill).toHaveBeenCalledOnce(); });
+  it('bypasses an enabled cache when the decision may have side effects', async () => {
+    const store = new MemoryResultCacheStore();
+    const cache = new DecisionResultCache(store);
+    const fill = vi.fn(async () => evidence());
+    const request = { actor, policy: { ...policy, sideEffectFree: false }, identity: identity(),
+      callerInvocationId: 'first', nowEpochMs: 1_000 };
+    const first = await cache.evaluate(request, fill);
+    const second = await cache.evaluate({ ...request, callerInvocationId: 'second' }, fill);
+    expect([first.receipt.disposition, second.receipt.disposition]).toEqual(['bypass', 'bypass']);
+    expect(fill).toHaveBeenCalledTimes(2);
+    expect(await store.read(actor, digestResultCacheIdentity(identity()))).toBeNull();
+  });
   it('canonicalizes equivalent projected objects and changes every semantic pin', () => { const base = digestResultCacheIdentity(identity()); expect(digestResultCacheIdentity(identity({ projectedInput: { a: 'é', b: 2 } }))).toBe(base); expect(digestResultCacheIdentity(identity({ promptDigest: digest('a') }))).not.toBe(base); expect(digestResultCacheIdentity(identity({ primitive: 'ordinal-score' }))).not.toBe(base); });
   it('misses for each independent semantic dimension', () => {
     const baseline = digestResultCacheIdentity(identity());
@@ -94,7 +106,20 @@ describe('semantic decision result cache', () => {
     }
   });
   it('bypasses expired and unknown alias compatibility', async () => { const fill = vi.fn(async () => evidence()); const cache = new DecisionResultCache(new MemoryResultCacheStore()); const alias = identity({ modelCompatibility: { mode: 'alias', alias: 'latest', snapshotId: 's1', approvedActualModels: ['model-v1'], validUntilEpochMs: 999 } }); const out = await cache.evaluate({ actor, policy, identity: alias, callerInvocationId: 'c', nowEpochMs: 1_000 }, fill); expect(out.receipt.disposition).toBe('bypass'); });
-  it('does not publish an actual model outside the compatibility snapshot', async () => { const store = new MemoryResultCacheStore(); const cache = new DecisionResultCache(store); const alias = identity({ modelCompatibility: { mode: 'alias', alias: 'latest', snapshotId: 's1', approvedActualModels: ['model-v1'], validUntilEpochMs: 2_000 } }); await cache.evaluate({ actor, policy, identity: alias, callerInvocationId: 'c', nowEpochMs: 1_000 }, async () => evidence({ actualModel: 'model-v2' })); expect(await store.read(actor, digestResultCacheIdentity(alias))).toBeNull(); });
+  it('does not publish an actual model outside the compatibility snapshot', async () => {
+    const store = new MemoryResultCacheStore();
+    const cache = new DecisionResultCache(store);
+    const alias = identity({ requestedModel: 'latest', modelCompatibility: { mode: 'alias', alias: 'latest',
+      snapshotId: 's1', approvedActualModels: ['model-v1'], validUntilEpochMs: 2_000 } });
+    const request = { actor, policy, identity: alias, callerInvocationId: 'c', nowEpochMs: 1_000 };
+    const unapproved = await cache.evaluate(request, async () => evidence({ actualModel: 'model-v2' }));
+    expect(unapproved.receipt.disposition).toBe('cache-miss-fill');
+    expect(unapproved.receipt.providerAttempted).toBe(true);
+    expect(await store.read(actor, digestResultCacheIdentity(alias))).toBeNull();
+    // Same alias and window admit an approved version, proving this is not a policy bypass.
+    await cache.evaluate({ ...request, callerInvocationId: 'approved' }, async () => evidence());
+    expect((await store.read(actor, digestResultCacheIdentity(alias)))?.evidence.actualModel).toBe('model-v1');
+  });
   it('reuses only an approved actual version inside an alias snapshot window', async () => { const fill = vi.fn(async () => evidence()); const cache = new DecisionResultCache(new MemoryResultCacheStore()); const alias = identity({ requestedModel: 'latest', modelCompatibility: { mode: 'alias', alias: 'latest', snapshotId: 's1', approvedActualModels: ['model-v1'], validUntilEpochMs: 2_000 } }); const req = { actor, policy, identity: alias, callerInvocationId: 'a', nowEpochMs: 1_000 }; await cache.evaluate(req, fill); const hit = await cache.evaluate({ ...req, callerInvocationId: 'b', nowEpochMs: 1_100 }, fill); expect(hit.receipt.disposition).toBe('cache-hit'); expect(hit.evidence.actualModel).toBe('model-v1'); expect(fill).toHaveBeenCalledOnce(); });
   it('supports explicit invalidation and deletion without stale fallback', async () => { const store = new MemoryResultCacheStore(); const cache = new DecisionResultCache(store); const key = digestResultCacheIdentity(identity()); const req = { actor, policy, identity: identity(), callerInvocationId: 'a', nowEpochMs: 1_000 }; await cache.evaluate(req, async () => evidence()); const entry = await store.read(actor, key); expect(await store.invalidate(actor, key, entry!.entryId)).toBe(true); expect(await store.read(actor, key)).toBeNull(); await cache.evaluate({ ...req, nowEpochMs: 1_100 }, async () => evidence()); expect(await store.delete(actor, key)).toBe(true); expect(await store.read(actor, key)).toBeNull(); });
   it('prevents cross-workspace access and exposes the same denial', async () => { const store = new MemoryResultCacheStore(); await expect(store.read({ ...actor, workspaceId: 'other', permissions: [] }, digest('a'))).rejects.toBeInstanceOf(ResultCacheAccessDeniedError); await expect(store.read({ ...actor, permissions: [] }, digest('a'))).rejects.toBeInstanceOf(ResultCacheAccessDeniedError); });

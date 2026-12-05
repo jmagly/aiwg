@@ -7,6 +7,7 @@ import { ChildProcessTransport, MAX_MCP_FRAME_BYTES } from '../../../src/mcp/too
 import { stopOverflowWorker } from '../../../tools/ralph-external/lib/worker-overflow.mjs';
 import { sampleWorkerGroup, sampleWorkerIdentity } from '../../../tools/ralph-external/process-monitor.mjs';
 import { signalOwnedWorker } from '../../../tools/ralph-external/session-launcher.mjs';
+import { getWorkerIsolationStatus } from '../../../tools/ralph-external/lib/worker-isolation-status.mjs';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -26,6 +27,17 @@ describe('MCP overflow stop authority', () => {
     expect(calls).toEqual(['kill', 'stop']);
     expect(killUnit).toHaveBeenCalledWith(unit.unit, { timeoutMs: expect.any(Number) });
     expect(result).toEqual({ termination: 'confirmed', delivered: true });
+  });
+
+  it.each([
+    ['unknown', { termination: 'uncertain', delivered: true, diagnostic: 'OG_WORKER_MCP_STOP_UNCONFIRMED' }],
+    ['inactive', { termination: 'confirmed', delivered: true }],
+  ] as const)('confirms termination only for a definite inactive unit state (ActiveState=%s)', async (state, expected) => {
+    // Real systemctl parsing: an unrecognised ActiveState yields active: null, which is not "stopped".
+    const spawn = () => ({ status: 0, stdout: `ActiveState=${state}\nResult=success\nMemoryMax=1024\nTasksCurrent=0\n` });
+    const unitStatus = (name: string, options: { timeoutMs: number }) => getWorkerIsolationStatus(name, { ...options, spawn });
+    const result = await stopOverflowWorker(unit, { stopUnit: () => ({ ok: true }), killUnit: () => ({ ok: true }), unitStatus, deadlineMs: 0 });
+    expect(result).toEqual(expected);
   });
 
   it('reports a stop failure only when both the unit SIGKILL and the stop fail (#3691)', async () => {

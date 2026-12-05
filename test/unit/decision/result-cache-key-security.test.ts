@@ -29,6 +29,8 @@ describe('result-cache key construction security review', () => {
   });
 
   it('RCK-01 uses a full SHA-256 over structure-preserving canonical JSON', () => {
+    // Fixed SHA-256 vector over this fixture's canonical JSON, computed independently.
+    expect(digestResultCacheIdentity(identity())).toBe('sha256:c9b3dc7bb5d572d1344c24c84f3e3af35d55c8a4832994b82f7cca043d683ba0');
     expect(key({ text: 'x' })).toMatch(/^sha256:[a-f0-9]{64}$/);
     const distinct = [
       { value: '1' }, { value: 1 }, { value: true }, { value: 'true' }, { value: null }, {},

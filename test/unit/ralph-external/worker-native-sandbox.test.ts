@@ -81,6 +81,24 @@ describe('native sandbox unit preflight', () => {
     expect(argv.join(' ')).not.toContain(ENV.HOME);
   });
 
+  it.each(['environment', 'cwd', 'mechanism'])('reprobes changed %s before reusing sandbox success', changed => {
+    const clients = systemdClientFixture(); roots.push(clients.root); vi.stubEnv('PATH', clients.root);
+    let status = 0;
+    const spawn = vi.fn((_binary: string, args: string[]) => args.includes('show-environment')
+      ? { status: 0, stdout: '' } : { status, stderr: 'sandbox denied' });
+    const options = { spawn, cache: new Map(), probeHooks, cwd: '/synthetic/work', env: ENV, envNames: ['PATH', 'HOME'] };
+    expect(workerIsolation.probeWorkerNativeSandbox(options).ok).toBe(true);
+    expect(workerIsolation.probeWorkerNativeSandbox(options).ok).toBe(true);
+    expect(spawn).toHaveBeenCalledTimes(2);
+    status = 1;
+    const variation = changed === 'environment' ? { env: { ...ENV, PATH: '/different/bin' } }
+      : changed === 'cwd' ? { cwd: '/different/work' }
+      : { probeHooks: { codex: () => ({ mechanism: 'custom', command: '/synthetic/probe', args: ['--check'] }) } };
+    expect(workerIsolation.probeWorkerNativeSandbox({ ...options, ...variation }))
+      .toMatchObject({ ok: false, code: 'OG_NATIVE_SANDBOX_UNAVAILABLE' });
+    expect(spawn).toHaveBeenCalledTimes(4);
+  });
+
   it.each(['uid_map: Operation not permitted', 'loopback: Failed RTM_NEWADDR: Operation not permitted'])
     ('reports bounded namespace probe failure: %s', detail => {
       const clients = systemdClientFixture(); roots.push(clients.root); vi.stubEnv('PATH', clients.root);
