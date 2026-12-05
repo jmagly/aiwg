@@ -96,7 +96,6 @@ vi.mock('../../../../src/config/aiwg-config.js', async importOriginal => ({
 import { stewardHandler } from '../../../../src/cli/handlers/steward.js';
 import { readAiwgConfig } from '../../../../src/config/aiwg-config.js';
 
-// ── Helpers ───────────────────────────────────────────────────
 
 const providerEnvKeys = [
   'CLAUDE_CODE_VERSION',
@@ -175,10 +174,7 @@ function validProviderManifest(overrides: Record<string, unknown> = {}): Record<
   };
 }
 
-// ── Tests ─────────────────────────────────────────────────────
-
 describe('stewardHandler metadata', () => {
-
   it('T-OG-12 keeps onboarding and scheduling procedures discoverable and authorized', () => {
     const readSkill = (name: string) => readFileSync(new URL(
       `../../../../agentic/code/addons/aiwg-utils/skills/${name}/SKILL.md`, import.meta.url), 'utf8');
@@ -344,6 +340,12 @@ describe('steward capabilities --all', () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const result = await stewardHandler.execute(makeCtx(['capabilities', '--all']));
     expect(result.exitCode).toBe(0);
+    const output = consoleSpy.mock.calls.map(([value]) => String(value)).join('\n');
+    expect(output).toContain('Provider Capability Matrix (v1.0)');
+    expect(output).toMatch(/Feature\s+claude-code\s+codex\s+pi/);
+    expect(output).toMatch(/cron\s+✓\s+~\s+~/);
+    expect(output).toMatch(/mission_control\s+~\s+~\s+~/);
+    expect(output).toMatch(/daemon\s+~\s+✓\s+-/);
     consoleSpy.mockRestore();
   });
 });

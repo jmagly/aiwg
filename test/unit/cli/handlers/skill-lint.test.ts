@@ -266,8 +266,11 @@ describe('skill-lint rubric', () => {
   it('respects rubric thresholds (lenient passes more than strict)', async () => {
     const lenient = await lintSkillFile(path.join(tmpDir, 'stub/SKILL.md'), 'lenient');
     const strict = await lintSkillFile(path.join(tmpDir, 'stub/SKILL.md'), 'strict');
-    // Lenient threshold (40) may admit a stub that strict (80) rejects.
-    expect(lenient.passes || !strict.passes).toBe(true);
+    expect(lenient.score).toBe(strict.score);
+    expect(lenient.score).toBeGreaterThanOrEqual(40);
+    expect(strict.score).toBeLessThan(80);
+    expect(lenient.passes).toBe(true);
+    expect(strict.passes).toBe(false);
   });
 
   it('aggregates a directory into a report with average and failed count', async () => {

@@ -310,6 +310,7 @@ describe('D10 incomplete context cannot route to automatic action (#2678, #2597 
       projection: { resolve: () => projectionPolicy({ allowIncompleteContext: true }), incompleteContext: true,
         onEvidence: evidence } }).request);
     expect(incomplete.evaluate).toHaveBeenCalled();
+    expect(evidence).toHaveBeenCalledTimes(3);
     expect(evidence.mock.calls.every(([value]) => value.evidence.incompleteContext === true
       && value.evidence.automaticActionAllowed === false)).toBe(true);
     expect(result.spec.status).toBe('review');
