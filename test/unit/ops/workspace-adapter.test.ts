@@ -2,10 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
+import { boundedExecFileSync } from '../../../src/process/bounded-child-process.mjs';
 import {
   OpsRegistry,
   opsWorkspaceToWorkspaceConfig,
 } from '../../../src/ops/registry.js';
+
+// Keep attempted pushes observable without allowing any remote process to run.
+vi.mock('../../../src/process/bounded-child-process.mjs', () => ({
+  boundedExecFileSync: vi.fn(),
+}));
 
 describe('ops general workspace adapter', () => {
   const tempDirs: string[] = [];
@@ -97,6 +103,7 @@ describe('ops general workspace adapter', () => {
 
     expect(log.mock.calls.map(([line]) => String(line)).join('\n'))
       .toContain('denied: workspace member does not allow push');
+    expect(boundedExecFileSync).not.toHaveBeenCalled();
   });
 
   it('fails closed when the canonical workspace config is malformed', async () => {
@@ -133,5 +140,6 @@ describe('ops general workspace adapter', () => {
 
     expect(log.mock.calls.map(([line]) => String(line)).join('\n'))
       .toContain('Refusing workspace push — invalid canonical config');
+    expect(boundedExecFileSync).not.toHaveBeenCalled();
   });
 });

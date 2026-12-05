@@ -118,6 +118,11 @@ describe('network analysis security governance (#2279)', () => {
       limits: { ...scope.limits, durationSeconds: 301 },
     }, now)).toThrow('limits exceed authorization');
 
+    expect(() => assertLiveCaptureAuthorized(activePolicy, authorization, {
+      ...scope,
+      destination: { ...scope.destination, path: '/evidence/other/capture.pcapng' },
+    }, now)).toThrow('destination exceeds authorization');
+
     expect(() => assertLiveCaptureAuthorized(activePolicy, authorization, scope, new Date('2026-09-05T21:00:00Z')))
       .toThrow('is not active');
   });

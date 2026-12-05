@@ -110,6 +110,9 @@ describe('research packet-evidence induction (#2275)', () => {
       displayFilterDigest: expect.stringMatching(/^sha256:/),
       captureFilterDigest: expect.stringMatching(/^sha256:/),
     });
+    const context = (evidence.capture.analysis_contexts as Array<Record<string, unknown>>)[0];
+    expect(source.analysisContexts[0].displayFilterDigest).toBe(context.display_filter_digest);
+    expect(source.analysisContexts[0].captureFilterDigest).toBe(context.capture_filter_digest);
   });
 
   it('keeps inferred behavior separate and linked to observed input evidence', async () => {

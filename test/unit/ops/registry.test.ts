@@ -35,13 +35,16 @@ describe('OpsRegistry', () => {
   });
 
   describe('save', () => {
-    it('should write ops.yaml to config directory', async () => {
+    it('should persist ops.json to config directory and reload its contents', async () => {
       const registry = new OpsRegistry(tempDir);
       const data = await registry.load();
+      data.defaultWorkspace = 'saved-workspace';
       await registry.save(data);
 
       const filePath = join(tempDir, 'ops.json');
       expect(existsSync(filePath)).toBe(true);
+      expect(JSON.parse(await readFile(filePath, 'utf-8'))).toEqual(data);
+      expect(await new OpsRegistry(tempDir).load()).toEqual(data);
     });
   });
 

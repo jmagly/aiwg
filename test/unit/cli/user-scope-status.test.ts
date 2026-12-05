@@ -80,7 +80,9 @@ describe('global-only home install (#4028)', () => {
     expect(unqualified.status).toBe(0);
     expect(JSON.parse(unqualified.stdout).deployment_verification.scope).toBe('project');
     // Explicit user scope still shows the global install and an actionable context repair.
-    const probe = JSON.parse(cli(['status', '--probe', '--json', '--scope', 'user'], project).stdout);
+    const user = cli(['status', '--probe', '--json', '--scope', 'user'], project);
+    expect(user.status, user.stderr + user.stdout).toBe(1);
+    const probe = JSON.parse(user.stdout);
     expect(probe.checks.framework_count).toBe(1);
     expect(probe.checks.provider_deployment_count).toBe(5);
     expect(probe.engaged).toBe(false);
