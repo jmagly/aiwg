@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DecisionProjectionError, dispatchProjectedDecisionState, projectDecisionState,
@@ -26,6 +27,9 @@ describe('decision state projection', () => {
     expect(JSON.stringify(projected.evidence)).not.toContain('must-not-cross');
     expect(projected.evidence).toMatchObject({ subject: 'case-7', incompleteContext: false, automaticActionAllowed: true });
     expect(projected.evidence.projectedDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
+    const expectedDigest = createHash('sha256')
+      .update('{"evidence":{"score":2},"report":"untrusted"}').digest('hex');
+    expect(projected.evidence.projectedDigest).toBe(`sha256:${expectedDigest}`);
   });
 
   it.each([

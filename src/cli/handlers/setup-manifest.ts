@@ -1224,6 +1224,23 @@ export async function runSetupManifest(options: RunOptions): Promise<HandlerResu
       message: `setup-run: refusing before executing any step:\n${blockers.map((b) => `  - ${b}`).join('\n')}`,
     };
   }
+  // Prerequisite checks run before any step; required ones abort (schema:
+  // spec.prerequisites, detect exit 0 = present). Optional misses warn.
+  const prerequisiteEnv = { ...process.env, ...params.values };
+  const missingPrerequisites: string[] = [];
+  for (const prereq of manifest.spec.prerequisites ?? []) {
+    console.log(`  prerequisite: ${prereq.name}`);
+    if (runShell(prereq.detect, validation.manifestDir, prerequisiteEnv).ok) continue;
+    const line = `${prereq.name}${prereq.install_hint ? ` (${prereq.install_hint})` : ''}`;
+    if (prereq.required === false) console.error(`setup-run: optional prerequisite missing: ${line}`);
+    else missingPrerequisites.push(line);
+  }
+  if (missingPrerequisites.length > 0) {
+    return {
+      exitCode: 1,
+      message: `setup-run: required prerequisite(s) missing; no step was executed:\n${missingPrerequisites.map((item) => `  - ${item}`).join('\n')}`,
+    };
+  }
   // Resolve required ask inputs before any scripts can consume them.
   for (const step of askSteps) {
     const missing = missingAskParams(step, params.values).filter(name => params.missing.includes(name));

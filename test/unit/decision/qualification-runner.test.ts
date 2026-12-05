@@ -67,6 +67,34 @@ describe('decision qualification executable runner', () => {
     expect(first).toMatchObject({ schemaVersion: 'decision-qualification-artifact/v1', caseId: 'TV01', outcome: 'pass' });
   });
 
+  it('RUNNER-MECHANICS-02 bounds active executors by the configured concurrency', async () => {
+    const root = await artifactRoot();
+    const cases: QualificationCase[] = ['TV01', 'TV02', 'TV03'].map(id =>
+      ({ id, kind: 'vendor', mandatory: true, candidateTests: [] }));
+    const seen: string[] = [];
+    let started!: () => void;
+    const firstStarted = new Promise<void>(resolve => { started = resolve; });
+    let release!: () => void;
+    const barrier = new Promise<void>(resolve => { release = resolve; });
+    const run = executeQualificationPlan({
+      manifest: manifest(cases), artifactRoot: root, concurrency: 1,
+      executors: Object.fromEntries(cases.map(({ id }) => [id, async () => {
+        seen.push(id);
+        started();
+        await barrier;
+        return { outcome: 'pass' as const };
+      }])),
+    });
+    try {
+      await firstStarted;
+      expect(seen).toEqual(['TV01']);
+    } finally {
+      release();
+      await run;
+    }
+    expect(seen).toEqual(['TV01', 'TV02', 'TV03']);
+  });
+
   it('derives failure and skip evidence rather than accepting claimed outcomes', async () => {
     const root = await artifactRoot();
     const cases: QualificationCase[] = [

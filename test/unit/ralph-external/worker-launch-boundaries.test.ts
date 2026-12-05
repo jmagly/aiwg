@@ -120,6 +120,19 @@ describe('T-OG-23 pre-spawn boundaries and ownership', () => {
     expect(kill).not.toHaveBeenCalled();
   });
 
+  it.each(['SIGTERM', 'SIGKILL'])('delivers %s once to a freshly verified owned group', signal => {
+    const supervisor = sampleWorkerIdentity(process.pid)!;
+    const pid = Math.max(supervisor.pid, supervisor.pgid) + 1;
+    const identity = { ...supervisor, pid, pgid: pid };
+    const sample = vi.fn(() => ({ ...identity }));
+    const group = vi.fn(() => [{ ...identity }]);
+    const kill = vi.fn();
+    expect(signalOwnedWorker(identity, signal, { sample, group, kill, supervisor })).toBe(true);
+    expect(sample).toHaveBeenCalledExactlyOnceWith(pid);
+    expect(group).toHaveBeenCalledExactlyOnceWith(pid);
+    expect(kill).toHaveBeenCalledExactlyOnceWith(-pid, signal);
+  });
+
   it('adopts only explicit partial manual records and supports no-scratch context with unknowns', async () => {
     const f = await fixture();
     await mkdir(f.runDir, { mode: 0o700 });

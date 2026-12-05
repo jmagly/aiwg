@@ -98,7 +98,7 @@ async function run(combination: Array<[string, Cell]>) {
   const policy = basePolicy();
   for (const [, cell] of combination) cell.apply(policy, policy.fields[0]!);
   const resolveCredential = vi.fn(async () => 'credential');
-  const dispatch = vi.fn(async () => 'sent');
+  const dispatch = vi.fn(async (_request: unknown) => 'sent');
   try {
     await dispatchProjectedDecisionState({ message: 'fixture', adjacent: 'must-not-cross' }, policy, { resolveCredential, dispatch });
     return { outcome: 'allow' as Outcome, resolveCredential, dispatch };
@@ -121,6 +121,10 @@ describe('D10 projection policy matrix (#2597 AC2)', () => {
       if (expectedAllow) {
         expect(outcome, label).toBe('allow');
         expect(dispatch, label).toHaveBeenCalledOnce();
+        expect(resolveCredential, label).toHaveBeenCalledOnce();
+        expect(dispatch.mock.calls[0]?.[0], label).toMatchObject({
+          state: { excerpt: 'fixture' }, credential: 'credential',
+        });
         expect(JSON.stringify(dispatch.mock.calls[0]), label).not.toContain('must-not-cross');
       } else {
         expect(['data-boundary-denied', 'invalid-policy'], label).toContain(outcome);

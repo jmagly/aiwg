@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { captureQualificationLifetime } from '../../../src/decision/qualification/capture.js';
 import { withQualificationPrivacyScan } from '../../../src/decision/qualification/runner.js';
 import { QUALIFICATION_PRIVACY_SURFACES } from '../../../src/decision/qualification/privacy.js';
@@ -26,6 +26,19 @@ describe('decision qualification lifetime capture', () => {
     expect(bySurface['thrown-error']).toBe('');
     expect(process.stdout.write).toBe(write);
     expect(console.log).toBe(log);
+  });
+
+  it('PRV-LIFETIME-05 forwards stream writes to the original sinks by default', async () => {
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const callback = vi.fn();
+    const bytes = new TextEncoder().encode('stderr-bytes');
+    await captureQualificationLifetime(async () => {
+      process.stdout.write('stdout-line', callback);
+      process.stderr.write(bytes);
+    });
+    expect(stdout).toHaveBeenCalledWith('stdout-line', callback);
+    expect(stderr).toHaveBeenCalledWith(bytes);
   });
 
   it('PRV-LIFETIME-03 captures a thrown error, including its cause, without rethrowing', async () => {

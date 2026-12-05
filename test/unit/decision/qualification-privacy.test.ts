@@ -5,6 +5,9 @@ const captures = (): QualificationPrivacyCapture[] => QUALIFICATION_PRIVACY_SURF
 
 describe('qualification privacy surface scans', () => {
   it('PRV-SURFACE-01 requires an observed capture for each required surface', () => {
+    expect(QUALIFICATION_PRIVACY_SURFACES).toEqual([
+      'stdout', 'stderr', 'test-report', 'trace', 'receipt', 'snapshot', 'export', 'thrown-error', 'activity-record',
+    ]);
     const marker = 'private@example.invalid';
     const missing = scanQualificationPrivacy(captures().filter(item => item.surface !== 'stderr'), [marker]);
     expect(missing).toEqual({ clean: false, missing: ['stderr'], affected: [] });
