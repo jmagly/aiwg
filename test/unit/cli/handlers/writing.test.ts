@@ -1,13 +1,14 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writingHandler } from '../../../../src/cli/handlers/writing.js';
 import { parseWriterProfile } from '../../../../src/writing/writer-profile.js';
 import { WriterProfileStore } from '../../../../src/writing/writer-profile-store.js';
 import { writingBriefHash } from '../../../../src/writing/writing-brief.js';
 
 const roots: string[] = [];
+beforeEach(() => vi.stubEnv('AIWG_DECISION_ENABLED', '0'));
 afterEach(async () => { vi.unstubAllEnvs(); await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
 async function setup() {
   const cwd = await mkdtemp(path.join(tmpdir(), 'writing-cli-')); roots.push(cwd);

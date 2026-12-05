@@ -11,6 +11,16 @@ import { EFFECT_EXIT_CODES } from '../../../src/effects/index.js';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 const codes = [...new Set(Object.values(EFFECT_EXIT_CODES))].sort((a, b) => a - b);
+const outcomes = [
+  [EFFECT_EXIT_CODES.ok, 'present or recorded'],
+  [EFFECT_EXIT_CODES.internal, 'internal error'],
+  [EFFECT_EXIT_CODES.usage, 'usage error'],
+  [EFFECT_EXIT_CODES.absent, 'absent'],
+  [EFFECT_EXIT_CODES.unknown, 'unknown'],
+  [EFFECT_EXIT_CODES.conflict, 'conflict'],
+  [EFFECT_EXIT_CODES.integrity, 'integrity failure'],
+  [EFFECT_EXIT_CODES.artifactRootUnavailable, 'artifact root unavailable'],
+] as const;
 
 describe('aiwg effect documentation', () => {
   const reference = read('docs/cli/reference.md');
@@ -30,10 +40,12 @@ describe('aiwg effect documentation', () => {
 
   it('documents every exit code in the help text, the reference and the man page', () => {
     const manExit = man.split('.B aiwg effect')[1] ?? '';
-    for (const code of codes) {
-      expect(help, `help: ${code}`).toMatch(new RegExp(`\\b${code} [a-z]`));
+    for (const [code, outcome] of outcomes) {
+      expect(help, `help: ${code}`).toMatch(new RegExp(`\\b${code} ${outcome}\\b`));
       expect(section, `reference: ${code}`).toContain(`| \`${code}\` |`);
       expect(manExit, `man: ${code}`).toMatch(new RegExp(`^\\.B ${code}$`, 'm'));
+      expect(section, `reference outcome: ${code}`).toMatch(new RegExp(`\\| \`${code}\` \\| ${outcome}\\b`, 'i'));
+      expect(manExit, `man outcome: ${code}`).toMatch(new RegExp(`^\\.B ${code}\\n${outcome}\\b`, 'im'));
     }
   });
 
@@ -42,5 +54,8 @@ describe('aiwg effect documentation', () => {
     const table = contract.split('<!-- effect-exit-codes:begin -->')[1]?.split('<!-- effect-exit-codes:end -->')[0] ?? '';
     const documented = [...table.matchAll(/^\| `(\d+)` \|/gm)].map(match => Number(match[1]));
     expect(documented).toEqual(codes);
+    const documentedOutcomes = [...table.matchAll(/^\| `(\d+)` \| ([^|]+) \|/gm)]
+      .map(match => [Number(match[1]), match[2].trim()]);
+    expect(documentedOutcomes).toEqual(outcomes);
   });
 });

@@ -67,6 +67,17 @@ describe('gate authoring documentation', () => {
     expect(json(join(example!, 'discovered-packs.json')).results).toContainEqual(expect.objectContaining({
       type: 'gate-pack', name: 'aiwg:decision-engine/integrity-ceiling',
     }));
+    const listed = JSON.parse(execFileSync(process.execPath, [join(root, 'bin/aiwg.mjs'),
+      'gates', 'list', '--namespace', 'project', '--pack-dir', 'counter.gatepack.json'], {
+      cwd: example, encoding: 'utf8', timeout: 30_000,
+      env: { ...process.env, HOME: join(example!, 'home'), XDG_CONFIG_HOME: join(example!, 'home/.config'),
+        AIWG_ARTIFACTS_PATH: join(directory, 'artifacts') },
+    }));
+    expect(listed.schema).toBe('aiwg-gates-list/v1');
+    expect(listed.packs).toEqual([expect.objectContaining({
+      id: 'project:authoring-counter', version: '1.0.0', namespace: 'project', gates: 1,
+      digest: binding.spec.packs[0].digest, resolvedDigest: binding.spec.packs[0].resolvedDigest,
+    })]);
     // An observed blocking failure must override both diagnostic HOLD ceilings.
     const metrics = json(join(example!, 'metrics.json'));
     metrics.providers['test.proportion/v1'].metrics['false-ready'].bySlice.blocking.events = 1;
