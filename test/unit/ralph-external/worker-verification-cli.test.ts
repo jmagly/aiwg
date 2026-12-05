@@ -111,10 +111,16 @@ describe('T-OG-04 installed CLI trusted verification', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.output).toMatchObject({ version: 1, kind: 'worker-verification', status: 'accepted',
       isolation: { mode: 'systemd-unit' }, exitCode: 0 });
-    expect(result.output.artifactDigest).toMatch(/^sha256:/);
+    expect(result.output.artifactDigest).toBe(`sha256:${createHash('sha256').update(readFileSync(f.artifact)).digest('hex')}`);
     expect(result.output.treeDigest).toMatch(/^fd-tree:sha256:/);
     expect(result.output.evidence).toHaveLength(1);
     expect(result.output.runnerRef).toBe(new URL('../../../tools/ralph-external/lib/trusted-verification.mjs', import.meta.url).href);
+    writeFileSync(path.join(f.worktree, 'unrelated.txt'), 'changed tree, same artifact');
+    const changed = f.invoke();
+    expect(changed.status, changed.stderr).toBe(0);
+    expect(changed.output.status).toBe('accepted');
+    expect(changed.output.artifactDigest).toBe(result.output.artifactDigest);
+    expect(changed.output.treeDigest).not.toBe(result.output.treeDigest);
   });
 
   it('copies only the verifier-accepted digest to --deliverable', () => {

@@ -185,7 +185,12 @@ describe('owned unit result cleanup', () => {
 
   it('uses a literal pinned unit rather than a mutated outcome name and handles zero status', async () => {
     const f = setup(); f.outcome.unit = 'foreign.service';
-    await publishWorkerUnitExit(async () => {}, f.outcome, { ...native, execMainStatus: 0 }, {}, f);
+    const publish = vi.fn(async (_name: string, _value: unknown) => {});
+    const result = {};
+    await publishWorkerUnitExit(publish, f.outcome, { ...native, execMainStatus: 0 }, result, f);
+    expect(result).toMatchObject({ nativeResult: 'signal', nativeExecMainStatus: 0 });
+    expect(publish).toHaveBeenCalledExactlyOnceWith('exit.json',
+      expect.objectContaining({ nativeResult: 'signal', nativeExecMainStatus: 0 }));
     expect(f.spawn.mock.calls[1][1]).toEqual(['--user', 'reset-failed', '--', 'aiwg-worker-owned-1']);
   });
 

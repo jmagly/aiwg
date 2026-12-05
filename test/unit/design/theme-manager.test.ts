@@ -44,6 +44,7 @@ describe('design theme manager', () => {
     expect(json.themeId).toBe('signal-garden');
     expect(markdown).toContain('## Content slots');
     expect(registry.templates).toHaveLength(1);
+    expect(registry.templates).toEqual([json]);
     expect(registry.themes).toHaveLength(0);
   });
 
@@ -54,9 +55,11 @@ describe('design theme manager', () => {
     const markdown = await readFile(join(root, 'themes', 'signal-garden.md'), 'utf8');
     const registry = JSON.parse(await readFile(join(root, 'registries', 'theme-registry.json'), 'utf8'));
     expect(json.status).toBe('selected');
+    expect(json).toMatchObject(selectedTheme());
     expect(markdown).toContain('# Signal Garden');
     expect(registry.usageHistory).toHaveLength(1);
     expect(registry.usageHistory[0].snapshot.motifs).toContain('signal nodes');
+    expect(registry.themes).toEqual([json]);
   });
 
   it('detects repetition and rewards genuinely distinct candidates', () => {

@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 const state = vi.hoisted(() => ({
   versionInfo: { version: '2026.8.16', channel: 'stable', devMode: false },
@@ -95,6 +99,31 @@ describe('provider receipt source resolution', () => {
     const onlineOptions = state.resolveWebRelease.mock.calls[1][0];
     expect(await onlineOptions.credentialProvider()).toBe('synthetic-resource-bearer');
     expect(JSON.stringify(onlineOptions)).not.toContain('synthetic-resource-bearer');
+  });
+
+  it.each([false, true])('uses verified cached source bytes without reading a credential (supplied=%s)', async supplied => {
+    state.versionInfo = { version: '2026.8.16', channel: 'stable', devMode: false };
+    const root = mkdtempSync(join(tmpdir(), 'aiwg-receipt-cache-'));
+    const relative = 'agentic/code/frameworks/sdlc-complete/manifest.json';
+    const content = '{"id":"sdlc","version":"1.0.0"}\n';
+    const credentialProvider = vi.fn(async () => 'synthetic-unused-bearer');
+    try {
+      mkdirSync(dirname(join(root, relative)), { recursive: true });
+      writeFileSync(join(root, relative), content);
+      state.resolveWebRelease.mockResolvedValue({
+        descriptors: new Map([[`raw/${relative}`, {
+          sha256: createHash('sha256').update(content).digest('hex'), size: Buffer.byteLength(content),
+        }]]), manifestDigest: 'synthetic-verified-manifest',
+      });
+      await expect(resolveProviderReceiptSource({ ...options, projectRoot: join(root, 'project'), frameworkRoot: root,
+        ...(supplied ? { credentialProvider } : {}),
+      })).resolves.toMatchObject({ sourceVerifications: { sdlc: {
+        status: 'verified', artifact: { name: 'aiwg:bundle-inventory:sdlc' }, policy: 'aiwg-signed-web-release',
+      } } });
+      expect(state.resolveWebRelease).toHaveBeenCalledExactlyOnceWith({ selector: '2026.8.16', offline: true });
+      expect(credentialProvider).not.toHaveBeenCalled();
+      expect(state.credentialProvider).not.toHaveBeenCalled();
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
 });
