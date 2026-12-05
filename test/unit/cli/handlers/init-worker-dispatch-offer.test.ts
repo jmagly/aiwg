@@ -127,11 +127,12 @@ describe('aiwg init — worker dispatch opt-in offer (#3050)', () => {
   });
 
   describe('interactive (new config)', () => {
-    /** Providers prompt answer '', add-default-scripts answer '' (= no,
-     * skipping the custom-script sub-prompts), then the worker-dispatch
-     * question (only asked when the offer applies and not dry-run). */
+    /** Providers prompt answer '', add-default-scripts answer 'n' (skipping
+     * the custom-script sub-prompts; Enter would accept the [Y/n] default,
+     * #4764), then the worker-dispatch question (only asked when the offer
+     * applies and not dry-run). */
     function queueFor(workerDispatchAnswer: string): string[] {
-      return ['', '', workerDispatchAnswer];
+      return ['', 'n', workerDispatchAnswer];
     }
 
     it('offers and enables on yes, with two or more worker CLIs detected', async () => {
@@ -179,7 +180,7 @@ describe('aiwg init — worker dispatch opt-in offer (#3050)', () => {
       // Only the providers + add-scripts answers are needed; if the offer
       // wrongly fired it would consume this 'y' as the worker-dispatch
       // answer and incorrectly enable dispatch.
-      rlQueue.answers = ['', ''];
+      rlQueue.answers = ['', 'n'];
       const { initHandler } = await import('../../../../src/cli/handlers/init.js');
       const result = await initHandler.execute(makeCtx(tmpDir));
       expect(result.exitCode).toBe(0);
@@ -200,7 +201,7 @@ describe('aiwg init — worker dispatch opt-in offer (#3050)', () => {
       // were (wrongly) asked during a dry run, it would have nothing left
       // to consume and would fall back to '' (decline) rather than 'y' —
       // so to prove it was never asked at all, assert neither field is set.
-      rlQueue.answers = ['', ''];
+      rlQueue.answers = ['', 'n'];
       const { initHandler } = await import('../../../../src/cli/handlers/init.js');
       const result = await initHandler.execute(makeCtx(tmpDir, ['--dry-run']));
       expect(result.exitCode).toBe(0);
@@ -315,7 +316,7 @@ describe('aiwg init — worker dispatch opt-in offer (#3050)', () => {
 
     it('suppresses the interactive question when given with a terminal attached', async () => {
       detected.clis = ['codex', 'muse'];
-      rlQueue.answers = ['', '']; // providers + add-scripts only; dispatch question must not be asked
+      rlQueue.answers = ['', 'n']; // providers + add-scripts only; dispatch question must not be asked
       const { initHandler } = await import('../../../../src/cli/handlers/init.js');
       const result = await initHandler.execute(makeCtx(tmpDir, ['--worker-dispatch', 'enable']));
       expect(result.exitCode).toBe(0);

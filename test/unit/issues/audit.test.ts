@@ -151,6 +151,9 @@ describe('bounded issue-audit', () => {
     const fake = fakeTracker(1);
     await runIssueAudit(fake.tracker, { checkpoint });
     await expect(runIssueAudit(fake.tracker, { checkpoint, guidance: 'changed' })).rejects.toThrow('checkpoint-scope-mismatch');
+    const saved = JSON.parse(await readFile(checkpoint, 'utf8'));
+    await writeFile(checkpoint, JSON.stringify({ ...saved, version: 2 }));
+    await expect(runIssueAudit(fake.tracker, { checkpoint })).rejects.toThrow('checkpoint-invalid');
     await writeFile(checkpoint, '{broken');
     await expect(runIssueAudit(fake.tracker, { checkpoint })).rejects.toThrow('checkpoint-invalid');
   });

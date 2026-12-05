@@ -535,6 +535,11 @@ export async function applyInteractivePrompts(
 ): Promise<SetupProjectOptions> {
   const remoteNames = plan.remotes.map(r => r.name);
   const current = plan.next;
+  // Enter accepts the default shown in brackets. askString returns '' for an
+  // empty answer (its fallback applies only on timeout), which left these
+  // fields blank and failed plan validation (#4764).
+  const askDefault = async (prompt: string, fallback: string): Promise<string> =>
+    (await askString(rl, prompt, fallback, signal)) || fallback;
   console.log('');
   console.log('Detected git remotes:');
   for (const remote of plan.remotes) {
@@ -549,21 +554,21 @@ export async function applyInteractivePrompts(
   // a supplied value skips the corresponding `ask*` call entirely.
   const primary = supplied.primary ?? (remoteNames.length > 0
     ? await askChoice(rl, `Primary remote [${current.remotes?.primary}]: `, remoteNames, current.remotes?.primary, signal)
-    : await askString(rl, `Primary remote [${current.remotes?.primary}]: `, current.remotes?.primary ?? 'origin', signal));
+    : await askDefault(`Primary remote [${current.remotes?.primary}]: `, current.remotes?.primary ?? 'origin'));
   const issueProvider = supplied.issueProvider
     ?? await askChoice(rl, `Issue provider (${ISSUE_PROVIDERS.join('/')}): `, ISSUE_PROVIDERS, plan.issueProvider, signal);
   const issueTracker = issueProvider === 'local'
     ? 'local'
     : supplied.issueTracker ?? (remoteNames.length > 0
       ? await askChoice(rl, `Issue tracker remote [${current.remotes?.issue_tracker}]: `, remoteNames, current.remotes?.issue_tracker, signal)
-      : await askString(rl, `Issue tracker remote [${current.remotes?.issue_tracker}]: `, current.remotes?.issue_tracker ?? primary, signal));
+      : await askDefault(`Issue tracker remote [${current.remotes?.issue_tracker}]: `, current.remotes?.issue_tracker ?? primary));
   const ci = supplied.ci ?? (remoteNames.length > 0
     ? await askChoice(rl, `CI remote [${current.remotes?.ci}]: `, remoteNames, current.remotes?.ci, signal)
-    : await askString(rl, `CI remote [${current.remotes?.ci}]: `, current.remotes?.ci ?? primary, signal));
+    : await askDefault(`CI remote [${current.remotes?.ci}]: `, current.remotes?.ci ?? primary));
   const deliveryMode = supplied.deliveryMode
     ?? await askChoice(rl, `Delivery mode (${DELIVERY_MODES.join('/')}): `, DELIVERY_MODES, current.delivery?.mode as DeliveryMode, signal);
   const defaultBranch = supplied.defaultBranch
-    ?? await askString(rl, `Default branch [${current.delivery?.default_branch}]: `, current.delivery?.default_branch ?? 'main', signal);
+    ?? await askDefault(`Default branch [${current.delivery?.default_branch}]: `, current.delivery?.default_branch ?? 'main');
   const requireCiGreen = supplied.requireCiGreen
     ?? await askYesNo(rl, 'Require CI green before done? [Y/n]: ', current.delivery?.require_ci_green ?? true, signal);
   const autoCloseIssues = supplied.autoCloseIssues
