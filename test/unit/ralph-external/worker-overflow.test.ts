@@ -8,9 +8,10 @@ import { stopOverflowWorker } from '../../../tools/ralph-external/lib/worker-ove
 import { sampleWorkerGroup, sampleWorkerIdentity } from '../../../tools/ralph-external/process-monitor.mjs';
 import { signalOwnedWorker } from '../../../tools/ralph-external/session-launcher.mjs';
 import { getWorkerIsolationStatus } from '../../../tools/ralph-external/lib/worker-isolation-status.mjs';
+import { systemdClientFixture } from '../../fixtures/systemd-client.js';
 
 const roots: string[] = [];
-afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+afterEach(() => { vi.unstubAllEnvs(); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 describe('MCP overflow stop authority', () => {
   const unit = { mode: 'systemd-unit', unit: 'aiwg-overflow-test.service' };
@@ -34,6 +35,8 @@ describe('MCP overflow stop authority', () => {
     ['inactive', { termination: 'confirmed', delivered: true }],
   ] as const)('confirms termination only for a definite inactive unit state (ActiveState=%s)', async (state, expected) => {
     // Real systemctl parsing: an unrecognised ActiveState yields active: null, which is not "stopped".
+    // The client fixture makes systemctl resolvable on hosts without systemd (CI containers).
+    const client = systemdClientFixture(); roots.push(client.root); vi.stubEnv('PATH', client.root);
     const spawn = () => ({ status: 0, stdout: `ActiveState=${state}\nResult=success\nMemoryMax=1024\nTasksCurrent=0\n` });
     const unitStatus = (name: string, options: { timeoutMs: number }) => getWorkerIsolationStatus(name, { ...options, spawn });
     const result = await stopOverflowWorker(unit, { stopUnit: () => ({ ok: true }), killUnit: () => ({ ok: true }), unitStatus, deadlineMs: 0 });

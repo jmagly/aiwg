@@ -3217,7 +3217,11 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
       child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.unref = () => {};
       child.pid = 2147483645;
       completePreliminaryProbe(breaker, [INSTALL]);
-      const canaryResult = await launcher.launchWorker({
+      // Emit only after capture has attached its listeners ('launched'); an
+      // earlier exit is never observed and the attempt ends at the 20 s hard
+      // deadline instead of on the worker's claimed failure.
+      const launched = new Promise((resolve) => launcher.once('launched', resolve));
+      const canaryPromise = launcher.launchWorker({
         scopedBreaker: breaker,
         invocationPath: twinPlanPath, runDir: path.join(fx.root, `twin-run-${attempt}`),
         inputs: { snapshot: fx.f.snapshot, drivers: { codex: successDriver } }, now: fx.f.request.now,
@@ -3225,17 +3229,20 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
         isolation: { mode: 'degraded', reason: 'synthetic unavailable manager' }, allowDegraded: true,
         launchIsolated: async (options) => {
           await options.onDispatchCommit?.();
-          queueMicrotask(() => {
-            child.stdout.end(failedClaimsLine); child.stderr.end();
-            child.emit('exit', 0, null); child.emit('close', 0, null);
-          });
           return { mode: 'degraded', child };
         },
       });
+      await launched;
+      child.stdout.end(failedClaimsLine); child.stderr.end();
+      child.emit('exit', 0, null); child.emit('close', 0, null);
+      const canaryResult = await canaryPromise;
       // Clean process-level exit (0), schema-valid final -- but the
       // claimed status is 'failed', so the attempt never reaches
       // 'succeeded' and the scope is never closed through this path.
-      expect(canaryResult.attemptOutcome).not.toBe('succeeded');
+      expect(canaryResult).toMatchObject({ exitCode: 0, timedOut: false, stopReason: null });
+      // A clean exit whose final is not a strictly valid 'completed' claim is
+      // 'uncertain' by contract (never 'succeeded', never fabricated 'failed').
+      expect(canaryResult.attemptOutcome).toBe('uncertain');
       expect(breaker.getState(INSTALL).state).toBe('open');
     } finally {
       breaker.destroy();
