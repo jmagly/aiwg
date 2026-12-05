@@ -8,9 +8,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { execFileSync } from 'child_process';
 import { tmpdir } from 'os';
 import {
   AIWG_GITIGNORE_SENTINEL,
+  AIWG_GITIGNORE_TRAVERSAL,
   detectAiwgBlanketIgnore,
   appendAiwgSourceTrackBlock,
   checkBundleManifestIgnored,
@@ -148,6 +150,7 @@ describe('project-local-gitignore', () => {
       expect(content).toContain('!.aiwg/extensions/');
       expect(content).toContain('!.aiwg/frameworks/');
       expect(content).toContain('!.aiwg/plugins/');
+      expect(content).toContain('!.aiwg/providers/');
     });
 
     it('is idempotent — running twice does not duplicate the block', async () => {
@@ -179,6 +182,42 @@ describe('project-local-gitignore', () => {
       const content = readFileSync(join(tmpDir, '.gitignore'), 'utf8');
       // Should not produce a malformed line like ".aiwg/# AIWG..."
       expect(content).toMatch(/\.aiwg\/\n/);
+    });
+
+    // Real `git check-ignore` decides whether the block actually tracks sources (#4760).
+    function gitRepo(gitignore: string): void {
+      execFileSync('git', ['init', '-q', tmpDir], { timeout: 10_000 });
+      for (const dir of ['.aiwg/addons/example', '.aiwg/working']) mkdirSync(join(tmpDir, dir), { recursive: true });
+      writeFileSync(join(tmpDir, '.aiwg/addons/example/manifest.json'), '{}\n');
+      writeFileSync(join(tmpDir, '.aiwg/aiwg.config'), '{}\n');
+      writeFileSync(join(tmpDir, '.aiwg/working/scratch.txt'), 'runtime\n');
+      writeFileSync(join(tmpDir, '.gitignore'), gitignore);
+    }
+    const manifest = '.aiwg/addons/example/manifest.json';
+
+    it.skipIf(process.platform === 'win32').each(['.aiwg', '.aiwg/', '/.aiwg/', '.aiwg/*', '.aiwg/**'])(
+      'makes bundle sources tracked under a %s blanket ignore while runtime files stay ignored', async blanket => {
+        gitRepo(`node_modules\n${blanket}\n`);
+        expect(await checkBundleManifestIgnored(tmpDir, manifest)).toBe(true);
+        expect((await appendAiwgSourceTrackBlock(tmpDir)).added).toBe(true);
+        expect(await checkBundleManifestIgnored(tmpDir, manifest)).toBe(false);
+        expect(await checkBundleManifestIgnored(tmpDir, '.aiwg/aiwg.config')).toBe(false);
+        expect(await checkBundleManifestIgnored(tmpDir, '.aiwg/working/scratch.txt')).toBe(true);
+      });
+
+    it.skipIf(process.platform === 'win32')('repairs an older managed block that never made sources traversable', async () => {
+      gitRepo(`.aiwg/\n${AIWG_GITIGNORE_SENTINEL}\n!.aiwg/aiwg.config\n!.aiwg/quickref.json\n` +
+        '!.aiwg/quickref.config.json\n!.aiwg/addons/\n');
+      expect(await checkBundleManifestIgnored(tmpDir, manifest)).toBe(true);
+      const result = await appendAiwgSourceTrackBlock(tmpDir);
+      expect(result).toEqual({ added: true,
+        reason: 'updated managed block to track !.aiwg/, .aiwg/*, !.aiwg/addons/**' });
+      const lines = readFileSync(join(tmpDir, '.gitignore'), 'utf8').split('\n');
+      const sentinel = lines.indexOf(AIWG_GITIGNORE_SENTINEL);
+      expect(lines.slice(sentinel + 1, sentinel + 3)).toEqual([...AIWG_GITIGNORE_TRAVERSAL]);
+      expect(await checkBundleManifestIgnored(tmpDir, manifest)).toBe(false);
+      expect(await checkBundleManifestIgnored(tmpDir, '.aiwg/working/scratch.txt')).toBe(true);
+      expect(await appendAiwgSourceTrackBlock(tmpDir)).toEqual({ added: false, reason: 'block already present — no change' });
     });
 
     it('preserves original .gitignore content', async () => {

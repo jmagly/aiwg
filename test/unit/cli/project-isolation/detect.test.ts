@@ -3,12 +3,17 @@
 // implementation drift toward reading file contents without the tests
 // noticing).
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { detectProjectSignal, isUnsuitableCwd } from '../../../../src/cli/project-isolation/detect.js';
 import { PROJECT_SIGNALS, MAX_PARENT_DEPTH } from '../../../../src/cli/project-isolation/signals.js';
+
+vi.mock('node:fs', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return { ...actual, readdirSync: vi.fn(actual.readdirSync) };
+});
 
 describe('detectProjectSignal', () => {
   let root: string;
@@ -81,9 +86,18 @@ describe('detectProjectSignal', () => {
   });
 
   it('handles unreadable parent gracefully (returns false rather than throwing)', () => {
-    // We don't have permission to actually chmod tmpdirs reliably across
-    // CI runners, so we just confirm the walk terminates when it reaches
-    // a filesystem root — that's the same termination path.
+    // Keep every walked parent in this private tree. Inject EACCES because
+    // chmod cannot reliably deny access when the runner is root.
+    const deep = join(root, 'a', 'b', 'c', 'd');
+    mkdirSync(deep, { recursive: true });
+    vi.mocked(readdirSync).mockImplementation(() => {
+      throw Object.assign(new Error('permission denied'), { code: 'EACCES' });
+    });
+    expect(detectProjectSignal(deep)).toEqual({ found: false, signal: null, foundAt: null });
+    expect(readdirSync).toHaveBeenCalledWith(deep);
+  });
+
+  it('terminates at the filesystem root without throwing', () => {
     const result = detectProjectSignal('/');
     // root itself may or may not contain signals depending on the host;
     // assertion is just that we don't throw.

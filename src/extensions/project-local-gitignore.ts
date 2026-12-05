@@ -39,19 +39,52 @@ export const AIWG_GITIGNORE_SENTINEL = '# AIWG project-local bundle source — t
  * The canonical block we append when a project blanket-ignores `.aiwg/`
  * but doesn't yet un-ignore the source directories.
  */
+const AIWG_SOURCE_DIRS = ['addons', 'extensions', 'frameworks', 'plugins', 'providers'] as const;
+
+/**
+ * Git never descends into an excluded directory, so child negations under a
+ * `.aiwg` / `.aiwg/` ignore have no effect, and under `.aiwg/**` a directory
+ * negation does not re-include the files inside it. The block therefore
+ * re-opens `.aiwg/`, re-ignores only its direct children, and negates each
+ * source directory together with its contents (#4760).
+ */
+export const AIWG_GITIGNORE_TRAVERSAL = ['!.aiwg/', '.aiwg/*'] as const;
+
 export const AIWG_GITIGNORE_BLOCK = [
   '',
   AIWG_GITIGNORE_SENTINEL,
+  ...AIWG_GITIGNORE_TRAVERSAL,
   '!.aiwg/aiwg.config',
   '!.aiwg/quickref.json',
   '!.aiwg/quickref.config.json',
-  '!.aiwg/addons/',
-  '!.aiwg/extensions/',
-  '!.aiwg/frameworks/',
-  '!.aiwg/plugins/',
-  '!.aiwg/providers/',
+  ...AIWG_SOURCE_DIRS.flatMap(dir => [`!.aiwg/${dir}/`, `!.aiwg/${dir}/**`]),
   '',
 ].join('\n');
+
+/**
+ * Bring an older managed block up to the traversable form: insert the
+ * traversal lines right after the sentinel and a `/**` negation after each
+ * source-directory negation. Returns the repaired lines and what was added.
+ */
+function repairManagedBlock(lines: string[]): { lines: string[]; added: string[] } {
+  const out = [...lines];
+  const added: string[] = [];
+  const sentinel = out.findIndex(line => line.trim() === AIWG_GITIGNORE_SENTINEL);
+  const following = out.slice(sentinel + 1, sentinel + 1 + AIWG_GITIGNORE_TRAVERSAL.length).map(l => l.trim());
+  if (following.join('\n') !== AIWG_GITIGNORE_TRAVERSAL.join('\n')) {
+    out.splice(sentinel + 1, 0, ...AIWG_GITIGNORE_TRAVERSAL);
+    added.push(...AIWG_GITIGNORE_TRAVERSAL);
+  }
+  for (const dir of AIWG_SOURCE_DIRS) {
+    const index = out.findIndex(line => line.trim() === `!.aiwg/${dir}/`);
+    const contents = `!.aiwg/${dir}/**`;
+    if (index !== -1 && !out.some(line => line.trim() === contents)) {
+      out.splice(index + 1, 0, contents);
+      added.push(contents);
+    }
+  }
+  return { lines: out, added };
+}
 
 export interface BlanketIgnoreReport {
   /** True when `.gitignore` contains a rule that ignores `.aiwg/` wholesale. */
@@ -169,15 +202,21 @@ export async function appendAiwgSourceTrackBlock(
   if (report.hasManagedBlock) {
     const path = join(projectDir, '.gitignore');
     let existing = await readFile(path, 'utf8');
+    const newline = existing.includes('\r\n') ? '\r\n' : '\n';
+    const repaired = repairManagedBlock(existing.split(/\r?\n/));
+    existing = repaired.lines.join(newline);
     const required = ['!.aiwg/quickref.json', '!.aiwg/quickref.config.json'];
     const missing = required.filter(negation =>
       !existing.split(/\r?\n/).some(line => line.trim() === negation)
     );
     if (missing.length > 0) {
-      const sep = existing.endsWith('\n') ? '' : '\n';
-      existing = `${existing}${sep}${missing.join('\n')}\n`;
+      const sep = existing.endsWith('\n') ? '' : newline;
+      existing = `${existing}${sep}${missing.join(newline)}${newline}`;
+    }
+    const added = [...repaired.added, ...missing];
+    if (added.length > 0) {
       await writeFile(path, existing, 'utf8');
-      return { added: true, reason: `updated managed block to track ${missing.join(', ')}` };
+      return { added: true, reason: `updated managed block to track ${added.join(', ')}` };
     }
     return { added: false, reason: 'block already present — no change' };
   }

@@ -260,6 +260,8 @@ describe('project-local-doctor (DC-1)', () => {
     expect(r.output).toContain('foo');
     expect(r.output).toContain('bar');
     expect(r.output).toContain('custom-provider');
+    expect(r.output).toMatch(/extensions\s+2\s+\((?:bar, foo|foo, bar)\)/);
+    expect(r.output).toMatch(/providers\s+1\s+\(custom-provider\)/);
   });
 
   it('surfaces validation errors with structured rows', async () => {
