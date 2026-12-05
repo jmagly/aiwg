@@ -155,16 +155,15 @@ describe('generateHelp', () => {
         .split('\n')
         .filter((line) => line.trim() && !line.includes(':'));
 
-      if (commandLines.length > 1) {
-        const descriptionColumns = commandLines.map((line) => {
-          const match = line.match(/\s{2}[^\s]+.*?\s{2,}/);
-          return match ? match[0].length : 0;
-        });
-
-        // All should be padded to similar column
-        const maxCol = Math.max(...descriptionColumns);
-        expect(maxCol).toBeGreaterThan(0);
-      }
+      expect(commandLines).toHaveLength(3);
+      const descriptions = ['List frameworks', 'Remove framework', 'Install framework'];
+      const descriptionColumns = descriptions.map(description => {
+        const line = commandLines.find(line => line.endsWith(description));
+        expect(line).toBeDefined();
+        return line!.indexOf(description);
+      });
+      expect(descriptionColumns[0]).toBeGreaterThan(0);
+      expect(new Set(descriptionColumns).size).toBe(1);
     });
   });
 

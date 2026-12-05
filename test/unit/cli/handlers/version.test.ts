@@ -130,6 +130,9 @@ describe('versionHandler.execute — stable channel', () => {
     await versionHandler.execute(makeCtx());
     // channelLabel is called with 'stable'; mock returns ''
     expect(channelLabel).toHaveBeenCalledWith('stable');
+    const banner = consoleSpy.mock.calls.map(call => String(call[0])).find(line => line.includes('aiwg'));
+    expect(banner).toBeDefined();
+    expect(banner).not.toMatch(/\[[^\]]+\]/);
     consoleSpy.mockRestore();
   });
 });
@@ -148,6 +151,9 @@ describe('versionHandler.execute — next channel', () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     await versionHandler.execute(makeCtx());
     expect(channelLabel).toHaveBeenCalledWith('next');
+    const banner = consoleSpy.mock.calls.map(call => String(call[0])).find(line => line.includes('aiwg'));
+    expect(banner).toBeDefined();
+    expect(banner).toContain('[next]');
     consoleSpy.mockRestore();
   });
 });
@@ -166,6 +172,9 @@ describe('versionHandler.execute — nightly channel', () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     await versionHandler.execute(makeCtx());
     expect(channelLabel).toHaveBeenCalledWith('nightly');
+    const banner = consoleSpy.mock.calls.map(call => String(call[0])).find(line => line.includes('aiwg'));
+    expect(banner).toBeDefined();
+    expect(banner).toContain('[nightly]');
     consoleSpy.mockRestore();
   });
 });
@@ -187,8 +196,13 @@ describe('versionHandler.execute — edge channel', () => {
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation((s) => output.push(String(s)));
     const { dim } = await import('../../../../src/cli/ui.js');
     await versionHandler.execute(makeCtx());
-    // dim is called for git info on edge channel
     expect(dim).toHaveBeenCalled();
+    expect(dim).toHaveBeenCalledWith('    git: abc1234 (main)');
+    expect(dim).toHaveBeenCalledWith('    path: /usr/local/lib/node_modules/aiwg');
+
+    await versionHandler.execute(makeCtx(['--verbose']));
+    expect(dim).toHaveBeenCalledWith('    git:       abc1234 (main)');
+    expect(dim).toHaveBeenCalledWith('    edge:      /home/user/.local/share/ai-writing-guide');
     consoleSpy.mockRestore();
   });
 });
@@ -208,6 +222,9 @@ describe('versionHandler.execute — dev mode', () => {
     await versionHandler.execute(makeCtx());
     // devMode overrides channel to 'dev'
     expect(channelLabel).toHaveBeenCalledWith('dev');
+    const banner = consoleSpy.mock.calls.map(call => String(call[0])).find(line => line.includes('aiwg'));
+    expect(banner).toBeDefined();
+    expect(banner).toContain('[dev]');
     consoleSpy.mockRestore();
   });
 });
