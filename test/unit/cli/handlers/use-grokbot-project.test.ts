@@ -117,12 +117,27 @@ describe('grokbot project-scope bridge-only deploy (#3648)', () => {
       await import('../../../../src/cli/services/deployment-verification.js');
     const probe = await buildDeploymentStatusProbe(project, frameworkRoot,
       { provider: 'grokbot', bundle: 'decision-engine' }) as {
-      status: string; checks: { malformed_config: boolean };
+      status: string; engaged: boolean; project_root: string;
+      checks: { malformed_config: boolean; framework_count: number; provider_deployment_count: number };
     };
     expect(probe.status).not.toBe('needs-repair');
+    expect(['ready', 'ready-restart-required', 'degraded']).toContain(probe.status);
+    expect(probe.engaged).toBe(true);
+    expect(probe.project_root).toBe(project);
+    expect(probe.checks.framework_count).toBe(1);
+    expect(probe.checks.provider_deployment_count).toBe(1);
     expect(probe.checks.malformed_config).toBe(false);
     const doctor = await verifyConfiguredDeployments(project,
       { provider: 'grokbot', bundle: 'decision-engine' }, frameworkRoot);
+    expect(doctor.requestedBundles).toEqual(['decision-engine']);
+    expect(doctor.providers).toHaveLength(1);
+    expect(doctor.providers[0]).toMatchObject({
+      provider: 'grokbot', scope: 'project',
+      counts: { agents: 0, commands: 0, skills: 0, rules: 0, behaviors: 0 },
+    });
+    expect(doctor.providers[0].phases).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'verify', state: 'passed' }),
+    ]));
     expect(doctor.findings.filter(finding => finding.severity === 'blocking')).toEqual([]);
   });
 

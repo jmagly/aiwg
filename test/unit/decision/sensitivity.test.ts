@@ -1480,6 +1480,9 @@ describe('D23 sensitivity contracts (#2616)', () => {
       now: () => 1_000,
     };
     const before = await evaluateDecisionRuleset(request);
+    expect(before.spec.status).toBe('completed');
+    expect(before.spec.outcome).toEqual({ route: 'approve', label: 'low-risk' });
+    expect(before.spec.evaluations.risk?.spec.attempts).toHaveLength(1);
     const disabledPlan = { ...pinnedPlan('triage-input-field'), mode: 'disabled' as const };
     expect(disabledPlan.mode).toBe('disabled');
     const disabledReport = await analyzeDecisionSensitivity({
@@ -1503,6 +1506,7 @@ describe('D23 sensitivity contracts (#2616)', () => {
   it('CFX-DISABLED-02 a disabled sensitivity plan performs no analysis or inference', async () => {
     const built = artifacts();
     const plan = { ...pinnedPlan('triage-input-field'), mode: 'disabled' as const };
+    let calls = 0;
     const report = await analyzeDecisionSensitivity({
       plan,
       sourceRuleset: built.ruleset,
@@ -1513,8 +1517,12 @@ describe('D23 sensitivity contracts (#2616)', () => {
       probeIdentity: PROBE_IDENTITY,
       now: () => 1_000,
       probeState: probeState(),
-      reevaluate: async request => resultWith(request.input, request.invocationId),
+      reevaluate: async request => {
+        calls += 1;
+        return resultWith(request.input, request.invocationId);
+      },
     });
+    expect(calls).toBe(0);
     expect(report.status).toBe('rejected');
     expect(report.rows).toEqual([]);
     expect(report.budget.backendCalls).toBe(0);
