@@ -186,6 +186,18 @@ Body
     expect(await readFile(join(issuesRoot, event.body_path!), 'utf-8')).toContain('longer markdown comment');
   });
 
+  it('requires every requested label when filtering issues', async () => {
+    await provider.init({ prefix: 'LABEL' });
+    const matching = await provider.createIssue({ title: 'Both labels', labels: ['docs', 'bug'] });
+    await provider.createIssue({ title: 'Docs only', labels: ['docs'] });
+    await provider.createIssue({ title: 'Bug only', labels: ['bug'] });
+
+    const result = await provider.listIssues({ filter: { labels: ['docs', 'bug'] } });
+    expect(result.issues.map(issue => issue.id)).toEqual([matching.fields.id]);
+    expect(result.nextCursor).toBeNull();
+    expect((await provider.listIssues({ filter: { labels: ['missing'] } })).issues).toEqual([]);
+  });
+
   it('rebuilds the JSON index from canonical issue files', async () => {
     await provider.init({ prefix: 'DOCS' });
     await provider.createIssue({ title: 'First', body: 'one', labels: ['docs'] });

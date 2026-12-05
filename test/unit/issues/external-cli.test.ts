@@ -81,6 +81,11 @@ describe('external issue metadata through the verified tracker', () => {
     await run(['comment', '12', '--body-file', file]);
     await run(['close', '12', '--reason', 'Work complete.']);
     expect(writes().map(call => call.method)).toEqual(['POST', 'POST', 'PATCH']);
+    expect(writes().map(call => [call.path, call.body])).toEqual([
+      ['/repos/acme/project/issues/12/comments', { body: 'Progress: implementation ready.' }],
+      ['/repos/acme/project/issues/12/comments', { body: 'Work complete.' }],
+      ['/repos/acme/project/issues/12', { state: 'closed' }],
+    ]);
     await expect(run(['comment', '12', '--body', 'Update AGENTS.md for the project.']))
       .rejects.toThrow(/authorization-required/);
     expect(writes()).toHaveLength(3);

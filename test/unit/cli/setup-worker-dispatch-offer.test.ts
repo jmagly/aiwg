@@ -25,7 +25,7 @@ vi.mock('../../../src/models/worker-dispatch-offer.js', async (importOriginal) =
 });
 
 import { buildSetupProjectPlan, applyInteractivePrompts, setupHandler } from '../../../src/cli/handlers/setup.js';
-import { getConfigPath } from '../../../src/config/aiwg-config.js';
+import { getConfigPath, writeAiwgConfig } from '../../../src/config/aiwg-config.js';
 import type { HandlerContext } from '../../../src/cli/handlers/types.js';
 
 function makeTmpDir(name: string): string {
@@ -133,6 +133,11 @@ describe('aiwg setup project — worker dispatch opt-in offer (#3050)', () => {
     const first = await buildSetupProjectPlan({ projectDir: tmp, yes: true, workerDispatchChoice: 'decline' });
     expect(first.next.setup?.worker_dispatch_offer).toBe('declined');
     expect(first.workerDispatchOffer.shouldOffer).toBe(false);
+    await writeAiwgConfig(tmp, first.next);
+
+    const subsequent = await buildSetupProjectPlan({ projectDir: tmp, yes: true });
+    expect(subsequent.next.setup?.worker_dispatch_offer).toBe('declined');
+    expect(subsequent.workerDispatchOffer.shouldOffer).toBe(false);
   });
 
   it('interactive prompt defaults to no (decline) on empty input', async () => {
@@ -285,7 +290,10 @@ describe('aiwg setup project — worker dispatch opt-in offer (#3050)', () => {
       frameworkRoot: tmp,
     } as HandlerContext;
 
-    detected.clis = [];
+    const enabled = await buildSetupProjectPlan({ projectDir: tmp, yes: true, workerDispatchChoice: 'enable' });
+    await writeAiwgConfig(tmp, enabled.next);
+    expect(readConfig(tmp).parallelism).toEqual(expect.objectContaining({ worker_dispatch: true }));
+
     const result = await setupHandler.execute(ctx);
     expect(result.exitCode).toBe(0);
     const printed = JSON.parse(String(logSpy.mock.calls[0]![0])) as { worker_dispatch_offer?: { should_offer: boolean } };

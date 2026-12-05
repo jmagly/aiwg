@@ -129,6 +129,15 @@ describe('live issue sync clients', () => {
 
     expect(result.snapshot.external_id).toBe('42');
     expect(result.commentMappings).toEqual([{ local_event_id: 'evt-1', external_comment_id: '1001' }]);
+    expect(fetchFn.mock.calls.map(([url, init]) => ({
+      url, method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    }))).toEqual([
+      { url: 'https://api.github.com/repos/acme/project/issues', method: 'POST',
+        body: { title: 'Local issue', body: 'Body', labels: ['sync'] } },
+      { url: 'https://api.github.com/repos/acme/project/issues/42/comments', method: 'POST', body: { body: 'Comment' } },
+      { url: 'https://api.github.com/repos/acme/project/issues/42', method: 'GET', body: undefined },
+      { url: 'https://api.github.com/repos/acme/project/issues/42/comments', method: 'GET', body: undefined },
+    ]);
   });
 
   it('loads tokens only from provider-specific environment variables', () => {
