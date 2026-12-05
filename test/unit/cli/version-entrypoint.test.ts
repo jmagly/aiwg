@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { spawnSync } from 'node:child_process';
 import { getVersionInfo } from '../../../src/channel/manager.mjs';
 
 const repo = path.resolve(import.meta.dirname, '../../..');
@@ -54,6 +55,18 @@ describe('version launcher entrypoint', () => {
     expect(result.output).toContain('launcher: 2026.9.20');
     expect(result.output).toContain('runtime: 2026.10.3');
     expect(result.output).toContain(`runtime path: ${runtime}`);
+
+    // Include the executable's exit status in the launcher contract.
+    const native = spawnSync(process.execPath, [path.join(repo, 'bin/aiwg.mjs'), flag], {
+      cwd: root, encoding: 'utf8', timeout: 30_000,
+      env: { ...process.env, HOME: root, USERPROFILE: root, NO_UPDATE_NOTIFIER: '1' },
+    });
+    expect(native.error).toBeUndefined();
+    expect(native.status, native.stderr).toBe(0);
+    const repoVersion = JSON.parse(readFileSync(path.join(repo, 'package.json'), 'utf8')).version;
+    expect(native.stdout).toContain(`launcher: ${repoVersion}`);
+    expect(native.stdout).toContain('runtime: 2026.10.3');
+    expect(native.stdout).toContain(`runtime path: ${runtime}`);
   });
 
   it('passes launcher identity to the runtime and leaves JSON to the handler', async () => {

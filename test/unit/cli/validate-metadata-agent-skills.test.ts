@@ -87,10 +87,21 @@ describe('validate-metadata Agent Skills integration', () => {
       'discovery',
       fixtures,
     );
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stderr).toBe(0);
     const report = JSON.parse(result.stdout) as {
-      agentSkills: { summary: { scanned: number } };
+      agentSkills: {
+        summary: { scanned: number };
+        files: Array<{ file: string; state: string }>;
+      };
     };
 
     expect(report.agentSkills.summary.scanned).toBe(2);
+    expect(report.agentSkills.files.map(({ file, state }) => ({
+      file: path.relative(fixtures, file), state,
+    }))).toEqual([
+      { file: path.join('flow-syntax', 'SKILL.md'), state: 'warning' },
+      { file: path.join('minimal', 'SKILL.md'), state: 'valid' },
+    ]);
   });
 });
