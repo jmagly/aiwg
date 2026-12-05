@@ -111,6 +111,23 @@ describe('pinned, authenticated review authorization', () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
+  it('HITL-SEPARATION denies approval by the current proposal editor', async () => {
+    const h = await fixture(1); await h.create('low', 1);
+    const edited = await h.act('bob', () => h.service().edit(scope('bob'), 'review-a',
+      { kind: 'fixture', revised: true }, 'edit for independent review', 'edited-resume-token'));
+    expect(edited.proposals.at(-1)?.editor.id).toBe('bob');
+    await expect(h.act('bob', () => h.service().decide(scope('bob'), 'review-a', 'approve', 'approve own edit')))
+      .rejects.toBeInstanceOf(ReviewAccessError);
+    expect(await h.store.read('review-a', 'tenant-a', 'project-a')).toEqual(edited);
+    const approved = await h.act('carol', () => h.service().decide(scope('carol'), 'review-a', 'approve', 'independent review'));
+    expect(approved.status).toBe('approved');
+    expect(approved.decisions).toMatchObject([{ reviewer: { id: 'carol' }, proposalVersion: 2 }]);
+    const execute = vi.fn(async () => 'revised effect');
+    const receipt = await h.act('erin', () => h.service().resume(scope('erin'), 'review-a', 'edited-resume-token', execute));
+    expect(receipt).toMatchObject({ proposalVersion: 2, result: 'revised effect' });
+    expect(execute).toHaveBeenCalledExactlyOnceWith(receipt.effectId, { kind: 'fixture', revised: true });
+  });
+
   it('HITL-REVALIDATE rejects policy replacement or revoked action authorization without erasing approval', async () => {
     const h = await fixture(1); await h.create('low', 1);
     await h.act('bob', () => h.service().decide(scope('bob'), 'review-a', 'approve', 'yes'));

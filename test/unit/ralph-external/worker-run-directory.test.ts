@@ -1,5 +1,5 @@
 // Exercise parent creation boundaries independently of invocation path preflight.
-import { mkdtemp, mkdir, lstat, symlink, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, lstat, readFile, symlink, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
@@ -46,6 +46,7 @@ it('refuses an existing file component and preserves its bytes', async () => {
   await writeFile(parent, 'keep');
   await expect(createAttemptRunDirectory(path.join(parent, 'attempt'), project)).rejects.toThrow(/directory without symlinks/);
   expect((await lstat(parent)).isFile()).toBe(true);
+  expect(await readFile(parent, 'utf8')).toBe('keep');
 });
 
 it('preserves exclusive attempt creation with an existing external parent', async () => {

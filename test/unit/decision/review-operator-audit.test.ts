@@ -64,7 +64,10 @@ it('HITL-AUDIT-RECOVERY blocks an effect until a failed operator audit append is
   const stored = await store.read('review-a', 'tenant-a', 'project-a');
   expect(stored?.status).toBe('approved');
   expect(await audit.read()).toHaveLength(0);
-  const execute = async () => ({ done: true });
+  const execute = async () => {
+    expect((await audit.read()).map(record => record.event_id)).toEqual([stored!.events.at(-1)!.operatorDecisionEventId]);
+    return { done: true };
+  };
   const receipt = await service().resume(actor('bob'), 'review-a', 'token', execute);
   expect(receipt.result).toEqual({ done: true });
   expect((await audit.read()).map(record => record.event_id)).toEqual([stored!.events.at(-1)!.operatorDecisionEventId]);

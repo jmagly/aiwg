@@ -51,10 +51,11 @@ it('passes exact staged contract bytes to the bound adapter and retains all fram
   const args = [f.briefPath, f.workdir, 'fixture', 'fixture-adapter', digest('scope'), digest(f.brief),
     path.join(f.root, 'store.json'), digest('store'), 'null', 'synthetic-model', f.finalPath];
   const buildWorkerStdinFrame = vi.fn((bytes: Buffer) => JSON.stringify({ prompt: bytes.toString() }));
-  const load = vi.spyOn(installations, 'loadRecordedWorkerInstallations').mockResolvedValue({ drivers: { fixture: {
+  const driver = {
     qualification: { adapterId: 'fixture-adapter', adapter: { invocation: { stdin: 'adapter-frame' } },
       installation: { evidence: { scopeDigest: digest('scope') } } }, buildWorkerStdinFrame,
-  } } } as any);
+  };
+  const load = vi.spyOn(installations, 'loadRecordedWorkerInstallations').mockResolvedValue({ drivers: { fixture: driver } } as any);
   expect(JSON.parse((await frameShellWorkerPrompt(packageRoot, args)).toString())).toEqual({
     prompt: workerPromptBrief(f.brief, f.finalPath).toString(),
   });
@@ -62,6 +63,10 @@ it('passes exact staged contract bytes to the bound adapter and retains all fram
     { stdin: 'adapter-frame', selected: { model: 'synthetic-model' } });
   expect(load).toHaveBeenCalledWith(expect.objectContaining({ cwd: f.workdir, cli: 'fixture',
     storePath: args[6], storeDigest: args[7], policy: undefined }));
+  load.mockResolvedValueOnce({ drivers: { fixture: { ...driver, qualification: { ...driver.qualification,
+    adapter: { invocation: { stdin: 'closed' } } } } } } as any);
+  await expect(frameShellWorkerPrompt(packageRoot, args)).rejects.toThrow('Adapter stdin binding changed');
+  expect(buildWorkerStdinFrame).toHaveBeenCalledTimes(1);
   for (const index of [2, 3, 4]) {
     const changed = [...args]; changed[index] = 'changed';
     await expect(frameShellWorkerPrompt(packageRoot, changed)).rejects.toThrow('Adapter stdin binding changed');

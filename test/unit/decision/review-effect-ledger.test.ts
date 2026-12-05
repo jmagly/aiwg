@@ -140,6 +140,8 @@ describe('journaledReviewExecutor over the effect ledger', () => {
     const effect = vi.fn(async (id: string) => { ctx.probe.performed.push(id); return { delivered: true }; });
     ctx.probe.setMode('unknown');
     await expect(executorFor(ctx, 'r-3', effect)(idOf('r-3'), action)).rejects.toThrow(new ReviewConflictError('Effect outcome remains unknown'));
+    await expect(executorFor(ctx, 'r-3', effect, true)(idOf('r-3'), action)).rejects.toThrow(new ReviewConflictError('Effect outcome remains unknown'));
+    expect(effect).not.toHaveBeenCalled();
     ctx.probe.setMode('absent');
     await expect(executorFor(ctx, 'r-3', effect)(idOf('r-3'), action)).rejects.toThrow(new ReviewConflictError('Effect outcome remains uncertain'));
     expect(effect).not.toHaveBeenCalled();

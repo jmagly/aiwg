@@ -43,7 +43,9 @@ describe('review crash-recovery audit', () => {
   });
   it('REV-REC-03 transcript-only claims, scope substitution and mismatched receipts never prove completion', async () => {
     for (const attempt of [null, { workspaceId: '/other', sessionId: 'previous-session', reviewId: 'review-a', effectId: 'effect-a' },
-      { workspaceId: '/workspace/aiwg', sessionId: 'other', reviewId: 'review-a', effectId: 'effect-a' }]) {
+      { workspaceId: '/workspace/aiwg', sessionId: 'other', reviewId: 'review-a', effectId: 'effect-a' },
+      { workspaceId: '/workspace/aiwg', sessionId: 'previous-session', reviewId: 'other', effectId: 'effect-a' },
+      { workspaceId: '/workspace/aiwg', sessionId: 'previous-session', reviewId: 'review-a', effectId: 'other' }]) {
       const source = sources(); source.catalog.findAttempt = vi.fn(async () => attempt);
       expect(await source.reconcile()('effect-a')).toBeNull();
       expect(source.ledger.completedReceipt).not.toHaveBeenCalled();
