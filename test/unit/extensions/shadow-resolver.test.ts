@@ -156,6 +156,12 @@ describe('shadow-resolver (#1036)', () => {
 
     const dups = result.resolutions.filter((r) => r.verdict === 'refuse-duplicate');
     expect(dups).toHaveLength(2);
+    expect(dups.map(r => r.bundleId).sort()).toEqual(['bar', 'foo']);
+    for (const duplicate of dups) {
+      expect(duplicate.blocking).toBe(true);
+      expect(duplicate.artifactId).toBe('shared-rule');
+      expect(duplicate.artifactType).toBe('rule');
+    }
     expect(result.blockedBundleIds.has('foo')).toBe(true);
     expect(result.blockedBundleIds.has('bar')).toBe(true);
   });

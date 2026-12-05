@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const mockReadAiwgConfig = vi.hoisted(() => vi.fn());
+const mockReadProc = vi.hoisted(() => vi.fn());
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...actual,
+    readFileSync: (file: Parameters<typeof actual.readFileSync>[0], options: any) =>
+      typeof file === 'string' && file.startsWith('/proc/')
+        ? mockReadProc(file)
+        : actual.readFileSync(file, options),
+  };
+});
 
 vi.mock('../../../src/config/aiwg-config.js', () => ({
   readAiwgConfig: mockReadAiwgConfig,
@@ -91,11 +103,23 @@ describe('resolveActiveProvider', () => {
       scripts: {},
     });
 
+    const parent = process.pid + 100_000;
+    const proc = new Map([
+      [`/proc/${process.pid}/stat`, `${process.pid} (test worker) S ${parent} 0`],
+      [`/proc/${process.pid}/cmdline`, '/usr/bin/node\0vitest\0'],
+      [`/proc/${parent}/stat`, `${parent} (codex) S 1 0`],
+      [`/proc/${parent}/cmdline`, '/usr/local/bin/codex\0--model\0fixture\0'],
+    ]);
+    mockReadProc.mockImplementation((file: string) => {
+      if (!proc.has(file)) throw new Error(`Unexpected proc read: ${file}`);
+      return proc.get(file);
+    });
     const resolution = await resolveActiveProvider({
       cwd: '/mock/project',
-      env: { AIWG_TEST_PROCESS_PROVIDER: 'codex' },
+      env: {},
       detectProcess: true,
     });
+    expect(mockReadProc.mock.calls.map(([file]) => file)).toEqual([...proc.keys()]);
 
     expect(resolution.provider).toBe('codex');
     expect(resolution.source).toBe('process');

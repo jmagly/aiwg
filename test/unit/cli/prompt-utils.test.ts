@@ -113,6 +113,8 @@ describe('askString', () => {
     controller.abort('user-cancel');
     await expect(promise).rejects.toBe('user-cancel');
     expect(mock.closeSpy).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(mock.iface.listenerCount('close')).toBe(0);
   });
 
   it('rejects synchronously when signal is already aborted at call time', async () => {
@@ -122,6 +124,8 @@ describe('askString', () => {
     const promise = askString(mock.iface, 'Name? ', '', controller.signal);
     await expect(promise).rejects.toBe('pre-aborted');
     expect(mock.closeSpy).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(mock.iface.listenerCount('close')).toBe(0);
   });
 });
 

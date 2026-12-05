@@ -4,6 +4,8 @@ import { mkdtemp, readFile, rm, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { installAiwgHooks, managedClaudeHooks } from '../../../src/extensions/claude-hooks-installer.js';
 
 const frameworkRoot = fileURLToPath(new URL('../../../', import.meta.url));
@@ -31,4 +33,19 @@ it('deploys and registers prompt discovery idempotently alongside operator hooks
     _aiwg_managed: true, _aiwg_id: 'aiwg-prompt-discovery',
   });
   expect(groups).toHaveLength(2);
+  const installed = groups.flatMap((g: { hooks: { _aiwg_id?: string; command: string }[] }) => g.hooks)
+    .find((hook: { _aiwg_id?: string }) => hook._aiwg_id === 'aiwg-prompt-discovery');
+  const loader = /^node -e "(.*)"$/.exec(installed.command);
+  expect(loader).not.toBeNull();
+  const marker = path.join(projectPath, 'tampered-hook-ran');
+  await writeFile(path.join(projectPath, '.claude/hooks/aiwg-prompt-discovery.cjs'),
+    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed');`);
+  const rejected = spawnSync(process.execPath, ['-e', loader![1]], {
+    cwd: projectPath, encoding: 'utf8', timeout: 10_000,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: projectPath },
+  });
+  expect(rejected.error).toBeUndefined();
+  expect(rejected.status).toBe(1);
+  expect(rejected.stderr).toContain('AIWG hook changed; redeploy and review');
+  expect(existsSync(marker)).toBe(false);
 });
