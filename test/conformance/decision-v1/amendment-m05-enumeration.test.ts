@@ -114,8 +114,15 @@ describe('M05 object-level authorization and non-enumerability', () => {
     const parsed = JSON.parse(page.body) as { handles: string[]; next: string };
     expect(parsed.handles).toHaveLength(1);
     expect(parsed.next).toMatch(/^dc1_/);
-    expect(page.body).not.toMatch(/jobA|jobB|owner/);
-    for (const handle of handles) expect(handle).not.toMatch(/jobA|jobB|owner/);
+    // Tokens are opaque base64url, so a plaintext-looking substring can occur by chance in the
+    // encoded text. Check the decoded token bytes and the body with tokens masked instead.
+    const plaintext = /jobA|jobB|owner/;
+    const tokens = [...handles, ...parsed.handles, parsed.next];
+    for (const token of tokens) {
+      expect(token).toMatch(/^d[jc]1_[A-Za-z0-9_-]+$/);
+      expect(Buffer.from(token.slice(4), 'base64url').toString('latin1')).not.toMatch(plaintext);
+    }
+    expect(page.body.replace(/d[jc]1_[A-Za-z0-9_-]+/g, '<token>')).not.toMatch(plaintext);
     for (const principal of ['neighbor', 'foreign']) {
       const stolen = await h.call(principal, 'GET', `?cursor=${parsed.next}`);
       const forged = await h.call(principal, 'GET', `?cursor=dc1_${randomBytes(60).toString('base64url')}`);
