@@ -281,6 +281,12 @@ describe('HookRegistry', () => {
 
       expect(registry.getHandlers('pre-command')).toHaveLength(0);
       expect(registry.getHandlers('post-command')).toHaveLength(0);
+      expect(registry.size).toBe(0);
+      expect(registry.getAllHandlers()).toEqual([]);
+      for (const id of ['hook-1', 'hook-2']) {
+        expect(registry.has(id)).toBe(false);
+        expect(registry.get(id)).toBeUndefined();
+      }
     });
   });
 

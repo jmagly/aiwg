@@ -128,7 +128,15 @@ describe('T-OG-04 prompt-led orchestration guide (#4611)', () => {
 
   it.each([true, false, 'invalid'])('executes typed routing for approved=%s', async approved => {
     cli('discover', prompts[3], '--limit', '1');
-    const ledger = await new MissionConductor({ runWorker: c => ({ output: JSON.stringify(c.id === 'judge' ? { approved } : 'done'), cost: 2 }) }).conduct(typed(), pool);
+    const dispatched: Array<{ id: string; inputs: unknown }> = [];
+    const ledger = await new MissionConductor({ runWorker: (c, _executor, invocation) => {
+      dispatched.push({ id: c.id, inputs: structuredClone(invocation.stepInputs) });
+      return { output: JSON.stringify(c.id === 'judge' ? { approved } : 'done'), cost: 2 };
+    } }).conduct(typed(), pool);
+    expect(dispatched).toEqual([
+      { id: 'judge', inputs: {} },
+      ...(approved === 'invalid' ? [] : [{ id: approved ? 'publish' : 'reject', inputs: approved ? { approved: true } : {} }]),
+    ]);
     if (approved === 'invalid') {
       expect(ledger.cycles[0].reason).toContain('FLOW_INVALID_OUTPUT');
       expect(ledger.totalCost).toBe(2);

@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { execSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -164,6 +165,8 @@ describe('Claude hook upgrades', () => {
   });
 
   it('refreshes trace hooks missing their event-specific subcommands (#134)', async () => {
+    await fs.writeFile(path.join(frameworkRoot, 'agentic/code/addons/aiwg-hooks/hooks/aiwg-trace.cjs'),
+      'process.stdout.write(JSON.stringify(process.argv.slice(2)));\n');
     const claudeDir = path.join(projectPath, '.claude');
     await fs.mkdir(claudeDir, { recursive: true });
     await fs.writeFile(
@@ -203,6 +206,12 @@ describe('Claude hook upgrades', () => {
     expect(traceCommand('SubagentStop')).toBe(
       expectedCommand('SubagentStop'),
     );
+    for (const [event, argument] of [['SubagentStart', 'start'], ['SubagentStop', 'stop']]) {
+      const output = execSync(traceCommand(event)!, {
+        cwd: projectPath, encoding: 'utf8', timeout: 10_000, killSignal: 'SIGKILL',
+      });
+      expect(JSON.parse(output)).toEqual([argument]);
+    }
     expect(
       result?.warnings.filter((warning) => warning.includes('Refreshed stale')),
     ).toHaveLength(2);

@@ -9,6 +9,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import type {
   HookEvent,
   HookContext,
@@ -18,6 +20,27 @@ import type {
 } from '../../../../src/cli/hooks/types.js';
 
 describe('Hook Types', () => {
+  it('typechecks the interface examples against the exported declarations', () => {
+    // Vitest transpiles tests without checking their type annotations, and the
+    // root tsconfig excludes tests. Compile these examples so their declared
+    // types, including supported lifecycle literals, are part of the oracle.
+    const program = ts.createProgram([fileURLToPath(import.meta.url)], {
+      noEmit: true,
+      strict: true,
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      skipLibCheck: true,
+      types: ['node'],
+    });
+    const diagnostics = ts.formatDiagnostics(ts.getPreEmitDiagnostics(program), {
+      getCanonicalFileName: file => file,
+      getCurrentDirectory: ts.sys.getCurrentDirectory,
+      getNewLine: () => '\n',
+    });
+    expect(diagnostics).toBe('');
+  });
+
   describe('HookEvent', () => {
     it('should support pre-command lifecycle event', () => {
       const event: HookEvent = 'pre-command';

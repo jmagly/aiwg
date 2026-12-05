@@ -81,6 +81,11 @@ describe('installAiwgHooks', () => {
     expect(installed).toContain('aiwg-permissions.cjs');
     expect(installed).toContain('aiwg-session.cjs');
     expect(installed).toContain('aiwg-trace.cjs');
+    for (const file of ['aiwg-permissions.cjs', 'aiwg-session.cjs', 'aiwg-trace.cjs']) {
+      expect(await fs.readFile(path.join(claudeHooksDir, file))).toEqual(
+        await fs.readFile(path.join(frameworkRoot, 'agentic/code/addons/aiwg-hooks/hooks', file)),
+      );
+    }
   });
 
   it('writes settings.json with hooks as an object keyed by event name (#107)', async () => {
