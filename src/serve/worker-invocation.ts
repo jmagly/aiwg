@@ -4,6 +4,7 @@ import { WorkerRequestArgumentError, type WorkerCommandRequest } from './worker-
 export { parseWorkerCommandArgs, type WorkerCommandRequest } from './worker-command-request.js';
 /** One nonlaunching typed renderer shared by models resolve and Ralph. */
 import path from 'node:path';
+import { WorkerContextBootstrapError } from '../config/worker-context.js';
 import { loadWorkerQuotaObservations } from '../models/worker-quota-observations.mjs';
 import { inspectWorkerPath as inspectPath, workerOutputPaths, readBrief, assertConductorWorkerPlan } from './worker-invocation-paths.js';
 export { inspectWorkerPath } from './worker-invocation-paths.js';
@@ -417,6 +418,8 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
 /** Public diagnostics contain fixed summaries or explicit typed policy and path details. */
 export function workerInvocationDiagnostic(error: unknown, pointer: string,
   fallback: WorkerPolicyDiagnostic['code'] = 'OG_CONFIG_REFERENCE'): WorkerPolicyDiagnostic {
+  if (error instanceof WorkerContextBootstrapError) return { code: error.code, pointer: '/request/workdir',
+    message: `${error.message}${error.workdir ? ` (workdir: ${error.workdir})` : ''} Next: ${error.remedy}.` };
   if (error instanceof WorkerQualificationPolicyError) return { code: error.code, pointer: error.pointer, message: error.message };
   if (error instanceof WorkerQualificationEnvironmentError) return { code: error.code, pointer: error.pointer, message: error.message };
   if (error instanceof WorkerRoleEffortError) return { code: error.code, pointer: error.pointer, message: error.message };
@@ -438,6 +441,7 @@ export function workerInvocationDiagnostic(error: unknown, pointer: string,
   const messages: Record<WorkerPolicyDiagnostic['code'], string> = {
     OG_SANDBOX_EXTERNAL: "The CLI's own sandbox is disabled by explicit external policy; isolation relies on the per-task worktree and launcher resource scope.",
     OG_NATIVE_SANDBOX_UNAVAILABLE: 'Native sandbox unavailable inside systemd user units; select policy launchMode native-sandbox or allow unprivileged user namespaces through host AppArmor policy.',
+    OG_WORKER_CONTEXT_UNAVAILABLE: 'Worker context bootstrap is unavailable; deploy AIWG into the worker workdir before launch.',
     OG_CONFIG_REFERENCE: 'Invalid request or configuration reference; check the paths and settings.',
     OG_PIN_MISMATCH: 'Worker selection or pinned evidence changed; resolve again.',
     OG_MODEL_UNAPPROVED: 'The selected model lacks current approved observation evidence.',

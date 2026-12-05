@@ -14,15 +14,13 @@
  * pass an already-loaded config object instead.
  */
 
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import {
-  getProviderArtifactPathStrings,
-  getProviderDefinition,
-  normalizeProviderDefinitionId,
-} from '../providers/provider-definitions.js';
+import { workerContextBootstrapStatus } from './worker-context-status.js';
+export { workerContextBootstrapStatus, type WorkerContextBootstrapStatus } from './worker-context-status.js';
+import { normalizeProviderDefinitionId } from '../providers/provider-definitions.js';
 import {
   emptyConfig,
   readAiwgConfig,
@@ -154,82 +152,6 @@ export function resolveWorkerContextProvidersFromConfig(
     );
   }
   return { providers, skipped };
-}
-
-/** Complete managed sections are required; a bootstrap marker alone is insufficient. */
-function ruleSection(content: string, owner: string): string {
-  return content.match(new RegExp(`<!--\\s*AIWG:${owner}:start\\s*-->([\\s\\S]*?)<!--\\s*AIWG:${owner}:end\\s*-->`))?.[1].trim() ?? '';
-}
-function readNonempty(file: string): string {
-  try { return readFileSync(file, 'utf8').trim(); } catch { return ''; }
-}
-function hasRuleBootstrap(content: string, workdir: string, provider: string, rulesDir: string | null): boolean {
-  // Older complete inline deployments remain usable during migration.
-  if (ruleSection(content, 'rule-startup')) return true;
-  const hook = ruleSection(content, `rule-hook-${provider}`);
-  if (!ruleSection(content, 'rule-core') || !rulesDir) return false;
-  const entry = path.join(rulesDir, 'RULES-INDEX.md');
-  if (!hook.includes(`\`${entry.replaceAll('\\', '/')}\``)) return false;
-  const indexFile = path.resolve(workdir, entry);
-  const index = readNonempty(indexFile);
-  if (!index) return false;
-  return [...index.matchAll(/\]\(\.\/([^)]*\.md)\)/g)]
-    .every(match => Boolean(readNonempty(path.resolve(path.dirname(indexFile), match[1]))));
-}
-
-export interface WorkerContextBootstrapStatus {
-  present: boolean;
-  missing: string[];
-}
-
-/**
- * Check that a worker workdir already carries one provider's bootstrap:
- * the kernel artifact dirs (`use all` writes kernel skills, rules,
- * behaviors — never the full agent/command surface) and, for providers
- * whose contract targets AGENTS.md, the AIWG rule sections.
- */
-export function workerContextBootstrapStatus(
-  { workdir, provider }: { workdir: string; provider: string },
-): WorkerContextBootstrapStatus {
-  const missing: string[] = [];
-  const definition = getProviderDefinition(provider);
-  if (!definition) {
-    return { present: false, missing: [`unknown provider '${provider}'`] };
-  }
-  const paths = getProviderArtifactPathStrings(provider);
-  const kernelDirs = [
-    definition.paths.kernelSkills,
-    paths?.rules ?? null,
-    paths?.behaviors ?? null,
-  ].filter((dir): dir is string => typeof dir === 'string' && dir.length > 0);
-  const requiredDirs = kernelDirs.length > 0
-    ? kernelDirs
-    : Object.values(paths ?? {}).filter((dir): dir is string => typeof dir === 'string' && dir.length > 0);
-  for (const dir of [...new Set(requiredDirs)]) {
-    const absolute = path.isAbsolute(dir) ? dir : path.join(workdir, dir);
-    let entries: string[] | null = null;
-    try {
-      entries = readdirSync(absolute);
-    } catch {
-      entries = null;
-    }
-    if (!entries || entries.length === 0 || (dir === paths?.rules &&
-      !entries.some(name => /\.(md|mdc)$/.test(name) && readNonempty(path.join(absolute, name))))) {
-      missing.push(`provider dir '${dir}'`);
-    }
-  }
-  if ((definition.context?.bootstrapTargets ?? []).includes('AGENTS.md')) {
-    let content: string | null = null;
-    try {
-      content = readFileSync(path.join(workdir, 'AGENTS.md'), 'utf8');
-    } catch {
-      content = null;
-    }
-    if (!content || !hasRuleBootstrap(content, workdir, definition.id, paths?.rules ?? null)) {
-      missing.push('AGENTS.md rule sections');
-    }
-  }
-  return { present: missing.length === 0, missing };
 }
 
 export interface SyncWorkerContextProvidersOptions {

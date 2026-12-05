@@ -78,6 +78,18 @@ in any position in the stream, including strictly after an earlier
 affirmative success, since a later clean-looking event must never repair
 an earlier failure and vice versa.
 
+## Worker context bootstrap
+
+Before resolving a direct worker, AIWG checks the selected workdir's deployed
+kernel directories and `.cursor/rules/RULES-INDEX.mdc`, including local `.mdc`
+links in that index. A normal `aiwg use all --provider cursor --scope project
+--target <workdir> --yes` deploy supplies this bootstrap. Cursor loads its native
+rules directory, as Claude does for its rules; neither requires an AGENTS.md
+rule hook. Codex, Muse and Devin retain their existing AGENTS.md rule hooks.
+
+If the automatic deploy cannot supply the bootstrap, resolution blocks with
+`OG_WORKER_CONTEXT_UNAVAILABLE`, the workdir, missing items and the next command.
+
 ## Authentication
 
 Desktop account login uses the OS keyring. On Linux, the worker needs the

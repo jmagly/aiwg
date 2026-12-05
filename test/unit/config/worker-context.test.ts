@@ -323,10 +323,10 @@ describe('one-pass deploy through the real use handler: every provider, AGENTS.m
     try {
       // The worktree base predates the orchestration CLI: its config knows
       // only muse, while the union (config providers plus orchestration
-      // CLIs) already includes codex.
+      // CLIs) already includes Codex, Cursor and Devin.
       await writeAiwgConfig(project, emptyConfig(['muse']));
-      const synced = await syncWorkerContextProviders({ workdir: project, providers: ['muse', 'codex'] });
-      expect(synced).toEqual({ providers: ['muse', 'codex'], updated: true });
+      const synced = await syncWorkerContextProviders({ workdir: project, providers: ['muse', 'codex', 'cursor', 'devin'] });
+      expect(synced).toEqual({ providers: ['muse', 'codex', 'cursor', 'devin'], updated: true });
 
       vi.resetModules();
       const { UseHandler } = await import('../../../src/cli/handlers/use.js');
@@ -339,11 +339,14 @@ describe('one-pass deploy through the real use handler: every provider, AGENTS.m
         cwd: project, frameworkRoot: repoRoot, rawArgs: ['use', ...handlerArgs], args: handlerArgs,
       });
       expect(result.exitCode, result.message).toBe(0);
-      for (const provider of ['muse', 'codex']) {
+      for (const provider of ['muse', 'codex', 'cursor', 'devin']) {
         expect(workerContextBootstrapStatus({ workdir: project, provider }),
           `${provider} bootstrap missing after one pass`).toEqual({ present: true, missing: [] });
       }
       const agentsMd = readFileSync(path.join(project, 'AGENTS.md'), 'utf8');
+      expect(agentsMd).not.toContain('AIWG:rule-hook-cursor:');
+      expect(readFileSync(path.join(project, '.cursor/rules/RULES-INDEX.mdc'), 'utf8')).not.toBe('');
+      for (const provider of ['muse', 'codex', 'devin']) expect(agentsMd).toContain(`AIWG:rule-hook-${provider}:start`);
       expect(agentsMd).toMatch(/<!--\s*AIWG:[A-Za-z0-9_-]+:start\s*-->/);
     } finally {
       vi.unstubAllEnvs();
