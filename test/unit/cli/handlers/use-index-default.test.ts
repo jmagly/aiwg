@@ -28,8 +28,10 @@ describe('copy selection', () => {
     expect(execute).not.toHaveBeenCalled();
   });
   it.each([['sdlc', '--copy'], ['sdlc', '--copy', 'sdlc'], ['sdlc', '--copy', 'sdlc-complete']])('copies just the named target with %j', async (...args) => {
-    const execute = vi.fn().mockResolvedValue({ exitCode: 0 });
-    await executeCopySelection(context(args), execute);
+    const result = { exitCode: 0, message: 'Selected bundle copied', rawOutput: true };
+    const execute = vi.fn().mockResolvedValue(result);
+    expect(await executeCopySelection(context(args), execute)).toBe(result);
+    expect(execute).toHaveBeenCalledTimes(1);
     expect(execute.mock.calls[0][0].args).toEqual(['sdlc', '--copy-all']);
   });
   it('copies one selected bundle and indexes the rest of all', async () => {
@@ -116,11 +118,25 @@ it('accepts empty indexed selections while still detecting lost kernels and miss
     expect(await deploymentIndexesOnly(root, 'codex', ['synthetic-framework'])).toBe(false);
     expect(await deploymentIndexesOnly(root, 'claude', ['synthetic-framework'], 'user')).toBe(false);
     expect(await deploymentIndexesOnly(root, 'claude', [])).toBe(false);
-    const result = await verifyProviderDeployment({ projectRoot: root, frameworkRoot: root, provider: 'claude', scope: 'project', requestedBundles: ['synthetic-framework'], contextOptOut: true });
+    const verify = () => verifyProviderDeployment({ projectRoot: root, frameworkRoot: root, provider: 'claude', scope: 'project', requestedBundles: ['synthetic-framework'], contextOptOut: true });
+    const result = await verify();
     expect(result.findings.some(finding => finding.severity === 'blocking' && finding.id.startsWith('index-'))).toBe(true);
+    expect(result.findings.map(finding => finding.id)).not.toContain('provider-artifacts-missing');
     flags.skills = 1;
     await save();
     expect(await deploymentIndexesOnly(root, 'claude', ['synthetic-framework'])).toBe(false);
+    const kernel = join(root, '.claude/skills/synthetic-kernel');
+    await mkdir(kernel, { recursive: true });
+    await writeFile(join(kernel, 'SKILL.md'), '# Synthetic kernel');
+    const present = await verify();
+    expect(present.counts.skills).toBe(1);
+    expect(present.findings.map(finding => finding.id)).not.toContain('provider-artifacts-missing');
+    await rm(kernel, { recursive: true });
+    const lost = await verify();
+    expect(lost.counts.skills).toBe(0);
+    expect(lost.findings).toContainEqual(expect.objectContaining({
+      id: 'provider-artifacts-missing', severity: 'blocking', provider: 'claude',
+    }));
     flags.skills = 0;
     flags.copy = true;
     await save();

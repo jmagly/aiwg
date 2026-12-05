@@ -38,7 +38,7 @@ async function fixture({ trackedModels = false, pointer = false, credential = fa
   git(['update-ref', 'refs/heads/main', base]);
   git(['symbolic-ref', 'HEAD', 'refs/heads/main']);
   const configFile = path.join(from, '.aiwg/aiwg.config');
-  const config = { version: '1', effects: { keyProvider: credential ? { service: 'synthetic-service' }
+  const config = { version: '1', effects: { keyProvider: credential ? { service: 'synthetic-service', account: 'synthetic-control-account' }
     : { type: 'file', path: path.join(root, 'never-read-control-key') } },
   parallelism: { worker_dispatch: true, clis: {}, groups: {} } };
   await writeFile(configFile, JSON.stringify(config));
@@ -231,6 +231,8 @@ process.exit(result.status ?? 1);
     await expect(f.prepare()).rejects.toThrow('synthetic store unavailable');
     const config = JSON.parse(await readFile(path.join(f.target, '.aiwg/aiwg.config'), 'utf8'));
     expect(config.effects.keyProvider).toMatchObject({ type: 'credential-store', service: 'synthetic-service' });
+    expect(config.effects.keyProvider.account).toBe(`worker-tree/${digest(f.target)}`);
+    expect(config.effects.keyProvider.account).not.toBe(f.config.effects.keyProvider.account);
     expect(config.effects.keyProvider.path).toBeUndefined();
   });
 
