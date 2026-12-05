@@ -79,6 +79,15 @@ describe('decision structured entry contract', () => {
     expect(() => admitEntry(make())).toThrow();
   });
 
+  it('rejects an array accessor without invoking its getter', () => {
+    const getter = vi.fn(() => 1);
+    const value = [1];
+    Object.defineProperty(value, 0, { get: getter });
+    expect(() => admitEntry(value)).toThrowError(EntryAdmissionError);
+    expect(() => admitEntry(value)).toThrow(/accessor-or-hidden-field/);
+    expect(getter).not.toHaveBeenCalled();
+  });
+
   it('rejects duplicate JSON keys, unsupported fields, and primitive domain violations', () => {
     expect(() => parseDecisionJson('{"a":1,"a":2}')).toThrow(/duplicate/);
     const value = structured();

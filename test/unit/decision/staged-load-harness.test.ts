@@ -1,5 +1,5 @@
-import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -310,5 +310,37 @@ describe('D05 staged load harness (offline only)', () => {
     const existing = join(dir, 'existing.json'); writeFileSync(existing, 'retained');
     await expect(loadQualificationMain(args.filter(arg => arg !== '--live').map(arg => arg === join(dir, 'result.json') ? existing : arg), {})).rejects.toThrow(/EEXIST/);
     expect(readFileSync(existing, 'utf8')).toBe('retained');
+  });
+
+  it('accepts CLI output directly in the checkout parent, and still refuses one inside the checkout', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'd05-load-parent-')); paths.push(dir);
+    const checkout = join(dir, 'checkout'); mkdirSync(checkout);
+    const manifestPath = join(dir, 'manifest.json'); writeFileSync(manifestPath, bytes);
+    vi.spyOn(process, 'cwd').mockReturnValue(checkout);
+    const run = (output: string) => loadQualificationMain(['--manifest', manifestPath, '--commit', commit,
+      '--network-path', 'offline', '--output', output], {});
+    // An existing file stops the run at the append-only reservation, after both boundary checks
+    // have accepted the path: EEXIST proves the parent directory counts as outside the checkout.
+    const beside = join(dir, 'existing.json'); writeFileSync(beside, 'retained');
+    await expect(run(beside)).rejects.toThrow(/EEXIST/);
+    expect(readFileSync(beside, 'utf8')).toBe('retained');
+    await expect(run(join(checkout, 'result.json'))).rejects.toThrow(/outside the source tree/);
+  });
+
+  it.each(['direct', 'symlink'])('refuses %s CLI output inside the source tree before reserving it', async route => {
+    const dir = mkdtempSync(join(tmpdir(), 'd05-load-output-')); paths.push(dir);
+    const manifestPath = join(dir, 'manifest.json'); writeFileSync(manifestPath, bytes);
+    const linkedSource = join(dir, 'source'); symlinkSync(process.cwd(), linkedSource, 'dir');
+    const filename = `d05-result-${basename(dir)}.json`;
+    const sourceOutput = join(process.cwd(), filename); paths.push(sourceOutput);
+    writeFileSync(sourceOutput, 'retained');
+    sourceGit.mockClear();
+    const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network forbidden'));
+    const output = route === 'direct' ? sourceOutput : join(linkedSource, filename);
+    await expect(loadQualificationMain(['--manifest', manifestPath, '--commit', commit,
+      '--network-path', 'offline', '--output', output], {})).rejects.toThrow(/output.*(?:outside|inside) the source tree/);
+    expect(readFileSync(sourceOutput, 'utf8')).toBe('retained');
+    expect(sourceGit).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
   });
 });

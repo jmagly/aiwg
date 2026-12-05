@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFile, mkdir, open, unlink, realpath } from 'node:fs/promises';
-import { dirname, resolve, relative, sep } from 'node:path';
+import { dirname, isAbsolute, resolve, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { importImpl } from '../_resolve-impl.mjs';
 
@@ -28,7 +28,12 @@ export async function loadQualificationMain(args, env = process.env) {
   if (live && !env[credentialEnv]?.trim()) throw new Error('--live requires the caller-supplied environment credential');
   const root = process.cwd();
   const output = resolve(values['--output']);
-  const outsideSource = (base, target) => { const path = relative(base, target); return path.startsWith(`..${sep}`); };
+  // `..` itself is the checkout's parent (an output directly beside the checkout); an absolute
+  // relative path is another root (Windows drive). Both are outside the source tree.
+  const outsideSource = (base, target) => {
+    const path = relative(base, target);
+    return path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path);
+  };
   if (!outsideSource(root, output)) throw new Error('Load evidence output must be outside the source tree');
   await mkdir(dirname(output), { recursive: true });
   if (!outsideSource(await realpath(root), await realpath(dirname(output)))) throw new Error('Load evidence output resolves inside the source tree');
