@@ -219,6 +219,16 @@ describe('Git-native marketplace provenance', () => {
       lossless: true,
       contractValid: true,
     });
+    const core = await import('@fortemi/core');
+    const validation = await core.validateFullV1ShardArchive(converted.archive);
+    expect(validation.valid, validation.errors.join('; ')).toBe(true);
+    const members = core.unpackTarGz(converted.archive);
+    const canonical = canonicalJson(envelope);
+    const escaped = JSON.stringify(canonical).slice(1, -1);
+    expect([...members.values()].some(bytes => {
+      const text = Buffer.from(bytes).toString('utf8');
+      return text.includes(canonical) || text.includes(escaped);
+    })).toBe(true);
     const index = envelopeToFortemiIndex(envelope);
     expect(index.items[0]?.type).toBe('aiwg.artifact');
     expect(index.items[0]?.text).toBe(canonicalJson(envelope));

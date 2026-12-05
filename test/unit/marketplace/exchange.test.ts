@@ -388,6 +388,12 @@ describe('marketplace exchange', () => {
     expect(imported.verification.status).toBe('verified');
     expect(imported.entry.attestationPath && fs.existsSync(imported.entry.attestationPath)).toBe(true);
     expect(Object.keys(imported.entry.materialPaths ?? {})).toHaveLength(7);
+    expect(JSON.parse(fs.readFileSync(imported.entry.attestationPath!, 'utf8'))).toEqual(evidence.attestation);
+    for (const material of materials) {
+      const sidecar = imported.entry.materialPaths?.[material.uri];
+      expect(sidecar, material.uri).toBeDefined();
+      expect(fs.readFileSync(sidecar!)).toEqual(Buffer.from(material.bytes));
+    }
     expect(imported.entry.dependencyLockIds).toEqual([]);
     expect(Object.values(imported.nextArtifactTrustState?.channels ?? {})).toHaveLength(1);
   });

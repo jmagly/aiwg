@@ -11,6 +11,9 @@ import { describe, it, expect } from 'vitest';
 import { existsSync } from 'fs';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { mkdtempSync } from '../../helpers/temp-dir.js';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const UPDATE_SCRIPT = resolve(__dirname, '../../../tools/cli/update.mjs');
@@ -47,6 +50,22 @@ describe('tools/cli/update.mjs — file', () => {
     const content = readFileSync(UPDATE_SCRIPT, 'utf-8');
     expect(content).toContain('Unknown channel');
     expect(content).toContain('process.exit(1)');
+
+    const home = mkdtempSync(resolve(tmpdir(), 'aiwg-update-invalid-channel-'));
+    const result = spawnSync(process.execPath, [UPDATE_SCRIPT, '--channel', 'invalid-channel', '--offline'], {
+      cwd: home, encoding: 'utf8', timeout: 30_000,
+      env: {
+        ...process.env, HOME: home, USERPROFILE: home, AIWG_CONFIG: resolve(home, '.aiwg'),
+        XDG_CONFIG_HOME: resolve(home, '.config'), XDG_DATA_HOME: resolve(home, '.local/share'),
+        XDG_CACHE_HOME: resolve(home, '.cache'), XDG_STATE_HOME: resolve(home, '.local/state'),
+        AIWG_RESOLVE_IMPL_FROM: 'dist', AIWG_INSTALL_MODE: 'source', npm_config_offline: 'true',
+      },
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain('Unknown channel: invalid-channel');
+    expect(result.stderr).toContain('Valid channels: latest, stable, next, nightly');
+    expect(result.stdout).toBe('');
   });
 });
 
@@ -164,5 +183,15 @@ describe('tools/cli/config-gitignore.mjs — file', () => {
     const content = readFileSync(SCRIPT, 'utf-8');
     // Should handle no .gitignore case
     expect(content).toMatch(/\.gitignore/);
+
+    const project = mkdtempSync(resolve(tmpdir(), 'aiwg-gitignore-create-'));
+    const result = spawnSync(process.execPath, [SCRIPT, '--fix'], {
+      cwd: project, encoding: 'utf8', timeout: 30_000,
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stderr).toBe(0);
+    const gitignore = resolve(project, '.gitignore');
+    expect(existsSync(gitignore)).toBe(true);
+    expect(readFileSync(gitignore, 'utf-8')).toContain('.aiwg/working/');
   });
 });

@@ -5,8 +5,8 @@
  * @issue #787
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdirSync, rmSync, writeFileSync } from 'fs';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import {
@@ -19,15 +19,15 @@ import {
 } from '../../../src/marketplace/cache.js';
 import type { PackageBundle } from '../../../src/marketplace/types.js';
 
-const TEST_CACHE = join(tmpdir(), `aiwg-marketplace-cache-test-${Date.now()}`);
+let TEST_CACHE: string;
 
 beforeEach(() => {
-  process.env.AIWG_CACHE_DIR = TEST_CACHE;
-  mkdirSync(TEST_CACHE, { recursive: true });
+  TEST_CACHE = mkdtempSync(join(tmpdir(), 'aiwg-marketplace-cache-test-'));
+  vi.stubEnv('AIWG_CACHE_DIR', TEST_CACHE);
 });
 
 afterEach(() => {
-  delete process.env.AIWG_CACHE_DIR;
+  vi.unstubAllEnvs();
   rmSync(TEST_CACHE, { recursive: true, force: true });
 });
 
@@ -124,10 +124,12 @@ describe('uncachePackage', () => {
     };
 
     cachePackage(bundle);
+    cachePackage({ ...bundle, metadata: { ...bundle.metadata, version: '2.0.0' } });
     expect(isCached('clawhub', 'plugin-a', '1.0.0')).toBe(true);
 
     expect(uncachePackage('clawhub', 'plugin-a', '1.0.0')).toBe(true);
     expect(isCached('clawhub', 'plugin-a', '1.0.0')).toBe(false);
+    expect(isCached('clawhub', 'plugin-a', '2.0.0')).toBe(true);
   });
 
   it('removes all versions when no version specified', () => {

@@ -44,7 +44,8 @@ it('excludes hidden manifests from every flat deployment count (#4317)', async (
   const dashboard = await buildWorkspaceStatus(root);
   expect(dashboard.providerDeployments.find(p => p.name === 'claude-code')?.counts)
     .toEqual({ agents: 1, commands: 1, rules: 1 });
-  expect(dashboard.providerDeployments.find(p => p.name === 'codex')?.counts.agents).toBe(1);
+  expect(dashboard.providerDeployments.find(p => p.name === 'codex')?.counts)
+    .toEqual({ agents: 1, rules: 1 });
 });
 
 it('shows configured Muse with shared kernel skills, rules and hooks (#4318)', async () => {
