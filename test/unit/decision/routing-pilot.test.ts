@@ -172,6 +172,13 @@ describe('D28 routing pilot (#2620)', () => {
     expect(report.reasons).toEqual(expect.arrayContaining(['failure-rate', 'fallback-rate', 'net-economics', 'quality-non-inferiority', 'rework-rate']));
     expect(report.comparisons.economics.netSavingsMicros).toBeLessThan(0);
     expect(report.arms.map(item => item.arm)).toEqual(['fixed', 'heuristic', 'jev-assisted']);
+    const held = buildRoutingShadowReport({
+      id: 'routing-shadow-held', preregistration, trustedPreregistrationDigest: preregistration.digest,
+      holdoutAccessedAt: HOLDOUT_AT, evaluatedAt: EVALUATED_AT,
+      observations: pairedObservations(tasks), integrity: integrity('HOLD'),
+    });
+    expect(held.reasons).toEqual([]);
+    expect(held.decision).toBe('HOLD');
   });
 
   it('ROUTE-D17-01 restores the prior routing policy via D17 APIs without changing active pins', async () => {

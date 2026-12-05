@@ -124,6 +124,11 @@ describe('T-OG-01 optional scope parsing and failures', () => {
     await writeFile(path.join(f.cwd, 'README.md'), 'allowed');
     await writeFile(runtime, 'runtime');
     expect(inspectWorkerScope(scope, f.cwd).scopeViolations).toEqual([]);
+    const sibling = `${runtime}-extra`;
+    await writeFile(sibling, 'outside');
+    expect(inspectWorkerScope(scope, f.cwd).scopeViolations)
+      .toEqual([{ path: 'output[1]-extra', reason: 'outside-allowed-paths' }]);
+    await unlink(sibling);
     await mkdir(path.join(f.cwd, 'private'));
     await writeFile(path.join(f.cwd, 'private/secret'), 'forbidden');
     expect(inspectWorkerScope({ ...scope, allowedPaths: ['**'] }, f.cwd).scopeViolations)

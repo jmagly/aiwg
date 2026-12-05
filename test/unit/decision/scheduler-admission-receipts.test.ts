@@ -70,12 +70,18 @@ function request(invocationId: string, scheduler: DecisionSchedulerPolicy, adapt
   };
 }
 
-const stores: Array<{ label: string; create: () => Promise<{ store: DecisionReceiptStore; cleanup: () => Promise<void> }> }> = [
-  { label: 'memory', create: async () => ({ store: new MemoryDecisionReceiptStore(), cleanup: async () => undefined }) },
+const stores: Array<{ label: string; create: () => Promise<{
+  store: DecisionReceiptStore; reopen: () => DecisionReceiptStore; cleanup: () => Promise<void>;
+}> }> = [
+  { label: 'memory', create: async () => {
+    const store = new MemoryDecisionReceiptStore();
+    return { store, reopen: () => store, cleanup: async () => undefined };
+  } },
   { label: 'file', create: async () => {
     const root = await mkdtemp(join(tmpdir(), 'admission-receipts-'));
-    return { store: new FileDecisionReceiptStore(join(root, 'receipts'), { integrityKey: randomBytes(32) }),
-      cleanup: () => rm(root, { recursive: true, force: true }) };
+    const integrityKey = randomBytes(32);
+    const reopen = () => new FileDecisionReceiptStore(join(root, 'receipts'), { integrityKey });
+    return { store: reopen(), reopen, cleanup: () => rm(root, { recursive: true, force: true }) };
   } },
 ];
 
@@ -112,7 +118,7 @@ const rejections: RejectionCase[] = [
 describe('admission rejections with durable receipts (#2670)', () => {
   describe.each(stores)('$label receipt store', ({ label: storeLabel, create }) => {
     it.each(rejections)('CNC-ADMIT-RECEIPT-001 records $label as a not-sent terminal outcome', async ({ label, evidence, reason, scheduler }) => {
-      const { store, cleanup } = await create();
+      const { store, reopen, cleanup } = await create();
       try {
         // The deadline case moves the injected clock past the attempt deadline for
         // exactly one reading, the controller's pre-admission check.
@@ -133,7 +139,7 @@ describe('admission rejections with durable receipts (#2670)', () => {
           expect(evaluation.spec.attempts[0]!.admission).toMatchObject({ decision: 'reject', reason: evidence });
         }
         expect(Object.keys(result.spec.evaluations)).toEqual(['category', 'severity', 'core_unavailable']);
-        const receipt = await store.read(invocationId, 'default');
+        const receipt = await reopen().read(invocationId, 'default');
         expect(receipt?.state).toBe('completed');
         expect(receipt?.result?.spec.evaluations.category?.spec.attempts[0]?.admission?.reason).toBe(evidence);
       } finally {
@@ -142,7 +148,7 @@ describe('admission rejections with durable receipts (#2670)', () => {
     });
 
     it('CNC-ADMIT-RECEIPT-002 still records a dispatched attempt with an unknown outcome as execution-uncertain', async () => {
-      const { store, cleanup } = await create();
+      const { store, reopen, cleanup } = await create();
       try {
         const jev = adapter('jev', () => ({ ...observe('category'), status: 'error', reason: 'service-error', value: undefined }));
         const invocationId = `uncertain-${storeLabel}`;
@@ -150,7 +156,7 @@ describe('admission rejections with durable receipts (#2670)', () => {
           { receiptStore: store }));
         expect(jev.calls).toEqual(['category']);
         expect(result.spec.reason).toBe('execution-uncertain');
-        expect((await store.read(invocationId, 'default'))?.state).toBe('execution-uncertain');
+        expect((await reopen().read(invocationId, 'default'))?.state).toBe('execution-uncertain');
       } finally {
         await cleanup();
       }

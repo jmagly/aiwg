@@ -490,7 +490,7 @@ describe('D28 routing pilot review regressions (#2620)', () => {
   it('ROUTE-F11 projects and redacts every model-visible field; description never crosses', async () => {
     const secretDescription = 'deploy with sk-proj-abcdefghijklmnop1234';
     let request: unknown;
-    const t = task({}, { description: secretDescription, state: { text: 'token: "ghp_abcdefghijklmnopqrstuvwxyz0123456789"', hidden: 'must-not-cross' } });
+    const t = task({}, { description: secretDescription, state: { text: 'safe task context; token: "ghp_abcdefghijklmnopqrstuvwxyz0123456789"', hidden: 'must-not-cross' } });
     const { receipt } = await shadowRun(policy(), t, { evidence: async value => { request = value; return evidence(); } });
     const serialized = JSON.stringify(request);
     expect(serialized).not.toContain('sk-proj-abcdefghijklmnop1234');
@@ -499,6 +499,9 @@ describe('D28 routing pilot review regressions (#2620)', () => {
     expect(serialized).not.toContain('deploy with');
     expect(Object.keys(request as object).sort()).toEqual(['candidates', 'projectedState', 'projection', 'signal', 'task']);
     expect((request as { task: unknown }).task).toEqual({ id: 'task-1' });
+    expect((request as { projectedState: unknown }).projectedState).toEqual({
+      text: expect.stringMatching(/^safe task context; token: "\[REDACTED:[^\]]+\]"$/),
+    });
     expect(JSON.stringify(receipt)).not.toContain('sk-proj');
   });
 

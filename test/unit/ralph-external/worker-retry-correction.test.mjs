@@ -180,8 +180,11 @@ describe('T-OG-04 open predecessor and explicit correction (#3831)', () => {
       .rejects.toMatchObject({ code: 'UNCERTAIN_TERMINATION' });
     await f.attempt(2, { retryOf, missionCycleId: 'failed-node', checkDescendants: true });
     const retried = await record(f.root, 2);
+    const taskBindingDigest = qualificationDigest({ role: 'coding', task: 'implementation',
+      group: 'workers', briefDigest: original.prompt.digest });
+    expect(retried.taskBindingDigest).toBe(taskBindingDigest);
     expect(retried.missionRetry).toEqual({ cycleId: 'failed-node', previousAttemptId: first.invocationId,
-      taskBindingDigest: retried.taskBindingDigest, termination: 'confirmed', health: retried.health });
+      taskBindingDigest, termination: 'confirmed', health: retried.health });
     expect(retried.health.hardTimeoutSeconds).toBe(10);
     expect(await record(f.root, 1)).toEqual(original);
   });

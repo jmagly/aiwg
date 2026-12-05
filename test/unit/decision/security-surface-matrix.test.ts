@@ -34,6 +34,7 @@ describe('SEC/PRV cross-surface synthetic canary matrix', () => {
     const audit = { outcome: 'allowed', classification: 'internal', debugCapture: 'disabled' };
     const output = { request, evidence: projected.evidence, trace, snapshots, audit };
     expect(adapter).toHaveBeenCalledOnce();
+    expect(request.state).toEqual({ excerpt: 'public fixture' });
     expect(scanTelemetryCanaries(output, canaries)).toEqual([]);
     expect(JSON.stringify(output)).not.toMatch(/synthetic-(?:portable|personal|header|response|debug)/);
   });
