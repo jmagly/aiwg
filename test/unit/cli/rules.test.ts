@@ -41,6 +41,7 @@ describe('rules command', () => {
     const result = await run(['inventory', '--capability', 'fixture', '--activation', 'kernel', '--tier', 'critical', '--bodies', '--json']);
     expect(result.exitCode, result.message).toBe(0);
     const report = JSON.parse(result.message!);
+    expect(report.rules.map((rule: any) => rule.name)).toEqual(['fixture-bound']);
     const bound = report.rules.find((rule: any) => rule.name === 'fixture-bound');
     expect(bound.canonical_activation).toBe('bound');
     expect(bound.effective_activation).toBe('kernel');
@@ -51,6 +52,10 @@ describe('rules command', () => {
     expect(bound.delivery).toBe('unknown');
     expect(bound.session_loaded).toBe('unknown');
     expect(readFileSync(configFile(), 'utf8')).toBe(before);
+    const tier = JSON.parse((await run(['inventory', '--tier', 'critical', '--json'])).message!);
+    expect(tier.rules.map((rule: any) => rule.name).sort()).toEqual(['fixture-bound', 'fixture-on-demand', 'fixture-summary']);
+    const activation = JSON.parse((await run(['inventory', '--activation', 'kernel', '--json'])).message!);
+    expect(activation.rules.map((rule: any) => rule.name).sort()).toEqual(['fixture-bound', 'fixture-kernel']);
     const compact = await run(['list', '--capability', 'addon:fixture', '--activation', 'kernel']);
     expect(compact.message).toContain('Follow the fixture bound policy.');
     expect(compact.message).not.toContain('pin_reasons');

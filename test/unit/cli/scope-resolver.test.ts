@@ -260,6 +260,7 @@ describe('mirrorToUserScope (#1156)', () => {
     expect(r.skills.count).toBe(2);
     expect(r.commands.entries).toEqual(['cmd-baz.md']);
     expect(r.commands.count).toBe(1);
+    expect(await fs.readFile(path.join(r.commands.targetDir, 'cmd-baz.md'), 'utf8')).toBe('# baz');
     expect(r.agents.entries).toEqual([]);
     expect(r.rules.entries).toEqual([]);
   });

@@ -48,6 +48,9 @@ describe('mandatory evidence redaction boundary (#178)', () => {
     ]));
     expect(result.text).toContain('Authorization: [REDACTED:authorization-header');
     expect(result.findings.every((finding) => finding.fingerprint?.startsWith('hmac-sha256:'))).toBe(true);
+    // HMAC-SHA256(key='synthetic-test-fingerprint-key', message='ACME-SECRET-8675309'), first 16 hex digits.
+    expect(result.findings.find((finding) => finding.class === 'organization-asset-secret')?.fingerprint)
+      .toBe('hmac-sha256:cd51bf844b45586c');
     expectNoCanaries(result.text);
     expectNoCanaries(result.findings);
     expect(result.text).not.toContain('with spaces');
