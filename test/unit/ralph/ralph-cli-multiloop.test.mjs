@@ -11,6 +11,7 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
+import { registerResumeCases } from '../../helpers/ralph-cli-resume-cases.mjs';
 import { MultiLoopStateManager } from '../../../tools/ralph/state-manager-sync.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -381,11 +382,17 @@ describe('Ralph CLI Multi-Loop Support', () => {
         maxIterations: 10,
       });
 
+      const git = args => execFileSync('git', args, { cwd: TEST_DIR, encoding: 'utf8', timeout: 30_000 });
+      git(['init', '-q']);
+      git(['-c', 'user.name=Audit Fixture', '-c', 'user.email=audit@example.test',
+        '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', `ralph: fix ${loopId}`]);
       const result = runAbort(['--revert']);
 
       assert.strictEqual(result.success, true);
       assert.match(result.output, new RegExp(`Ralph Loop Aborted: ${loopId}`));
       assert.match(result.output, /Reverting changes\.\.\./);
+      assert.match(result.output, /Found 1 ralph commits for this loop/);
+      assert.doesNotMatch(result.output, /No ralph commits found to revert/);
     });
 
     it('should require --loop-id when multiple loops exist', () => {
@@ -455,138 +462,7 @@ describe('Ralph CLI Multi-Loop Support', () => {
     });
   });
 
-  describe('ralph-resume', () => {
-    it('should show message when no loops exist', () => {
-      const result = runResume();
-
-      assert.strictEqual(result.success, true);
-      assert.match(result.output, /No Ralph loop to resume/);
-    });
-
-    it('should auto-detect single loop', () => {
-      const stateManager = new MultiLoopStateManager(TEST_DIR);
-      const { loopId } = stateManager.createLoop({
-        task: 'Fix tests',
-        completion: 'npm test',
-        maxIterations: 10,
-      });
-
-      // Pause the loop
-      stateManager.updateLoopState(loopId, { active: false, status: 'paused' });
-
-      const result = runResume();
-
-      assert.strictEqual(result.success, true);
-      assert.match(result.output, new RegExp(`Resuming Ralph Loop: ${loopId}`));
-
-      const state = stateManager.getLoopState(loopId);
-      assert.strictEqual(state.status, 'running');
-      assert.strictEqual(state.active, true);
-    });
-
-    it('should require --loop-id when multiple loops exist', () => {
-      const stateManager = new MultiLoopStateManager(TEST_DIR);
-
-      stateManager.createLoop({
-        task: 'Task 1',
-        completion: 'done',
-        maxIterations: 10,
-      });
-
-      stateManager.createLoop({
-        task: 'Task 2',
-        completion: 'done',
-        maxIterations: 10,
-      });
-
-      const result = runResume();
-
-      assert.strictEqual(result.success, false);
-      assert.match(result.error, /Multiple Ralph loops available \(2\)/);
-      assert.match(result.error, /Specify --loop-id/);
-    });
-
-    it('should resume specific loop with --loop-id', () => {
-      const stateManager = new MultiLoopStateManager(TEST_DIR);
-
-      const { loopId: loop1 } = stateManager.createLoop({
-        task: 'Task 1',
-        completion: 'done',
-        maxIterations: 10,
-      });
-
-      stateManager.createLoop({
-        task: 'Task 2',
-        completion: 'done',
-        maxIterations: 10,
-      });
-
-      // Pause loop1
-      stateManager.updateLoopState(loop1, { active: false, status: 'paused' });
-
-      const result = runResume(['--loop-id', loop1]);
-
-      assert.strictEqual(result.success, true);
-      assert.match(result.output, new RegExp(`Resuming Ralph Loop: ${loop1}`));
-
-      const state = stateManager.getLoopState(loop1);
-      assert.strictEqual(state.status, 'running');
-      assert.strictEqual(state.active, true);
-    });
-
-    it('should support --max-iterations override', () => {
-      const stateManager = new MultiLoopStateManager(TEST_DIR);
-
-      const { loopId } = stateManager.createLoop({
-        task: 'Task 1',
-        completion: 'done',
-        maxIterations: 10,
-      });
-
-      stateManager.updateLoopState(loopId, { active: false, status: 'paused' });
-
-      const result = runResume(['--loop-id', loopId, '--max-iterations', '20']);
-
-      assert.strictEqual(result.success, true);
-
-      const state = stateManager.getLoopState(loopId);
-      assert.strictEqual(state.maxIterations, 20);
-    });
-
-    it('should not resume completed loops', () => {
-      const stateManager = new MultiLoopStateManager(TEST_DIR);
-
-      const { loopId } = stateManager.createLoop({
-        task: 'Task 1',
-        completion: 'done',
-        maxIterations: 10,
-      });
-
-      stateManager.updateLoopState(loopId, { status: 'success', active: false });
-
-      const result = runResume(['--loop-id', loopId]);
-
-      assert.strictEqual(result.success, true);
-      assert.match(result.output, /completed successfully/);
-    });
-
-    it('should not resume aborted loops', () => {
-      const stateManager = new MultiLoopStateManager(TEST_DIR);
-
-      const { loopId } = stateManager.createLoop({
-        task: 'Task 1',
-        completion: 'done',
-        maxIterations: 10,
-      });
-
-      stateManager.updateLoopState(loopId, { status: 'aborted', active: false });
-
-      const result = runResume(['--loop-id', loopId]);
-
-      assert.strictEqual(result.success, true);
-      assert.match(result.output, /was aborted/);
-    });
-  });
+  registerResumeCases(runResume, TEST_DIR);
 
   describe('backward compatibility', () => {
     it('should maintain single-loop behavior when only one loop exists', () => {

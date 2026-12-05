@@ -208,12 +208,23 @@ describe('prepareWorkerWorktree: conductor-owned worktree creation bound to an e
     const worktreesRoot = tmpWorktreesRoot();
     const registry = new WorktreeClaimRegistry();
     const claimedFile = path.join(repoRoot, 'README.md');
+    const failedAdds: string[][] = [];
+    const spawn = ((bin: string, args: string[], options: any) => {
+      if (bin === 'git' && args[0] === 'worktree' && args[1] === 'add') {
+        expect(registry.claim('writer-2', { files: [claimedFile] }).granted).toBe(false);
+        failedAdds.push(args);
+        return { status: 1, stdout: '', stderr: 'injected worktree add failure' };
+      }
+      return spawnSync(bin, args, { ...options, timeout: 30_000 });
+    }) as any;
 
     await expect(prepareWorkerWorktree({
-      repoRoot, ownerId: 'writer-1', name: 'alpha', revision: 'no-such-revision',
-      claims: { files: [claimedFile] }, registry, worktreesRoot, deployContext: false,
-    })).rejects.toThrow();
+      repoRoot, ownerId: 'writer-1', name: 'alpha',
+      claims: { files: [claimedFile] }, registry, worktreesRoot, deployContext: false, spawn,
+    })).rejects.toThrow(/git worktree add.*injected worktree add failure/);
 
+    expect(failedAdds).toHaveLength(1);
+    expect(failedAdds[0].at(-1)).toBe(git(repoRoot, ['rev-parse', 'HEAD']));
     expect(registry.list()).toEqual([]);
     // The claim is free again for a different writer.
     expect(registry.claim('writer-2', { files: [claimedFile] }).granted).toBe(true);
@@ -225,7 +236,9 @@ describe('releaseWorkerWorktree: dirty work is retained by default, never force-
     const repoRoot = tmpRepo();
     const worktreesRoot = tmpWorktreesRoot();
     const registry = new WorktreeClaimRegistry();
-    const prepared = await prepareWorkerWorktree({ repoRoot, ownerId: 'writer-1', name: 'alpha', claims: {}, registry, worktreesRoot, deployContext: false });
+    const claimedFile = path.join(repoRoot, 'README.md');
+    const prepared = await prepareWorkerWorktree({ repoRoot, ownerId: 'writer-1', name: 'alpha', claims: { files: [claimedFile] }, registry, worktreesRoot, deployContext: false });
+    expect(registry.claim('writer-2', { files: [claimedFile] }).granted).toBe(false);
     writeFileSync(path.join(prepared.path!, 'dirty-work.txt'), 'uncommitted worker output\n');
 
     const released = releaseWorkerWorktree({ registry, ownerId: 'writer-1', repoRoot, worktreePath: prepared.path! });
@@ -234,18 +247,23 @@ describe('releaseWorkerWorktree: dirty work is retained by default, never force-
     expect(existsSync(prepared.path!)).toBe(true);
     expect(readFileSync(path.join(prepared.path!, 'dirty-work.txt'), 'utf8')).toBe('uncommitted worker output\n');
     expect(registry.list()).toEqual([]);
+    expect(registry.claim('writer-2', { files: [claimedFile] }).granted).toBe(true);
   });
 
   it('removes the worktree only on an explicit remove:true opt-in', async () => {
     const repoRoot = tmpRepo();
     const worktreesRoot = tmpWorktreesRoot();
     const registry = new WorktreeClaimRegistry();
-    const prepared = await prepareWorkerWorktree({ repoRoot, ownerId: 'writer-1', name: 'alpha', claims: {}, registry, worktreesRoot, deployContext: false });
+    const claimedFile = path.join(repoRoot, 'README.md');
+    const prepared = await prepareWorkerWorktree({ repoRoot, ownerId: 'writer-1', name: 'alpha', claims: { files: [claimedFile] }, registry, worktreesRoot, deployContext: false });
+    expect(registry.claim('writer-2', { files: [claimedFile] }).granted).toBe(false);
 
     const released = releaseWorkerWorktree({ registry, ownerId: 'writer-1', repoRoot, worktreePath: prepared.path!, remove: true });
 
     expect(released).toEqual({ removed: true, retained: false, path: prepared.path });
     expect(existsSync(prepared.path!)).toBe(false);
+    expect(registry.list()).toEqual([]);
+    expect(registry.claim('writer-2', { files: [claimedFile] }).granted).toBe(true);
   });
 });
 

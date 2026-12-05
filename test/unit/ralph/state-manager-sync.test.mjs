@@ -5,23 +5,17 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { MultiLoopStateManager } from '../../../tools/ralph/state-manager-sync.mjs';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const TEST_DIR = path.join(__dirname, '.tmp-state-sync');
+let TEST_DIR;
 
 describe('MultiLoopStateManager (Sync)', () => {
   let manager;
 
   beforeEach(() => {
-    if (fs.existsSync(TEST_DIR)) {
-      fs.rmSync(TEST_DIR, { recursive: true });
-    }
-    fs.mkdirSync(TEST_DIR, { recursive: true });
+    TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aiwg-state-sync-'));
     manager = new MultiLoopStateManager(TEST_DIR);
   });
 
@@ -74,8 +68,11 @@ describe('MultiLoopStateManager (Sync)', () => {
     manager.createLoop({ task: 'Task 4', completion: 'done' });
 
     assert.throws(() => {
-      manager.createLoop({ task: 'Task 5', completion: 'done' });
+      manager.createLoop({ task: 'Task 5', completion: 'done', loopId: 'rejected-loop' });
     }, /Cannot create loop.*max: 4/);
+    // A capacity rejection leaves no loop directory or state behind (#1777 parity).
+    assert.equal(fs.existsSync(manager.getLoopDir('rejected-loop')), false);
+    assert.equal(fs.readdirSync(manager.loopsDir).length, 4);
   });
 
   it('should maintain separate state files per loop', () => {

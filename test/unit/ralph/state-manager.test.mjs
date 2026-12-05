@@ -6,25 +6,17 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import { strict as assert } from 'assert';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { MultiLoopStateManager } from '../../../tools/ralph/state-manager.mjs';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const TEST_DIR = path.join(__dirname, '.tmp-state');
+let TEST_DIR;
 
 describe('MultiLoopStateManager', async () => {
   let manager;
 
   beforeEach(() => {
-    // Clean test directory
-    if (fs.existsSync(TEST_DIR)) {
-      fs.rmSync(TEST_DIR, { recursive: true });
-    }
-    fs.mkdirSync(TEST_DIR, { recursive: true });
-
+    TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aiwg-state-'));
     manager = new MultiLoopStateManager(TEST_DIR);
   });
 
@@ -132,9 +124,8 @@ describe('MultiLoopStateManager', async () => {
         'iteration-1.json'
       );
 
-      // Create iteration files
-      fs.writeFileSync(iter1Path, JSON.stringify({ loop: loop1.loopId }));
-      fs.writeFileSync(iter2Path, JSON.stringify({ loop: loop2.loopId }));
+      manager.saveIteration(loop1.loopId, 1, { loop: loop1.loopId });
+      manager.saveIteration(loop2.loopId, 1, { loop: loop2.loopId });
 
       // Verify isolation
       const data1 = JSON.parse(fs.readFileSync(iter1Path, 'utf8'));
@@ -142,6 +133,8 @@ describe('MultiLoopStateManager', async () => {
 
       assert.strictEqual(data1.loop, loop1.loopId);
       assert.strictEqual(data2.loop, loop2.loopId);
+      assert.deepStrictEqual(manager.loadIteration(loop1.loopId, 1), data1);
+      assert.deepStrictEqual(manager.loadIteration(loop2.loopId, 1), data2);
     });
   });
 

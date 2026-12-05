@@ -52,6 +52,24 @@ export class MultiLoopStateManager {
       throw new Error(`Loop directory already exists: ${loopId}`);
     }
 
+    // Register first, as the async manager does (#1777): register() enforces
+    // MAX_CONCURRENT_LOOPS, and a rejection must not leave a loop directory or
+    // state file behind.
+    this.registry.register(
+      loopId,
+      {
+        task_summary: config.task,
+        status: 'running',
+        owner: config.owner,
+        iteration: 0,
+        max_iterations: config.maxIterations || 10,
+        completion: config.completion,
+        priority: config.priority,
+        tags: config.tags,
+      },
+      options
+    );
+
     fs.mkdirSync(loopDir, { recursive: true });
 
     const subdirs = ['iterations', 'checkpoints', 'debug-memory'];
@@ -80,21 +98,6 @@ export class MultiLoopStateManager {
     };
 
     this.saveLoopState(loopId, state);
-
-    this.registry.register(
-      loopId,
-      {
-        task_summary: config.task,
-        status: 'running',
-        owner: config.owner,
-        iteration: 0,
-        max_iterations: config.maxIterations || 10,
-        completion: config.completion,
-        priority: config.priority,
-        tags: config.tags,
-      },
-      options
-    );
 
     return { loopId, state };
   }

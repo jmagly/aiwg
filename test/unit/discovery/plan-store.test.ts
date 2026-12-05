@@ -79,6 +79,11 @@ describe('versioned setup plan store', () => {
       { ...plan, receipts: [{ workspace: '/wrong', actions: { configure: {
         status: 'applied', startedAt: plan.createdAt, completedAt: plan.createdAt,
       } } }] },
+      { ...plan, receipts: Array.from({ length: 2 }, () => ({
+        workspace: plan.actions[0].workspace, actions: { configure: {
+          status: 'applied', startedAt: plan.createdAt, completedAt: plan.createdAt,
+        } },
+      })) },
       { ...plan, inventory: { ...plan.inventory, tools: [{}] } },
     ]) {
       await rawPlan(value);

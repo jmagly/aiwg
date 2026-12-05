@@ -111,6 +111,11 @@ describe('UseHandler workspace-aware filtering (#1380)', () => {
     for (const provider of ['claude', 'muse']) {
       const passes = calls.filter(args => args[args.indexOf('--provider') + 1] === provider);
       expect(passes).toHaveLength(3);
+      for (const args of passes) {
+        const scopeIndex = args.indexOf('--scope');
+        expect(scopeIndex).toBeGreaterThanOrEqual(0);
+        expect(args.slice(scopeIndex, scopeIndex + 2)).toEqual(['--scope', scope]);
+      }
       expect(passes.map(args => args.includes('--defer-rule-projection'))).toEqual([true, true, false]);
       expect(passes.every(args => args.includes('--kernel-only'))).toBe(true);
     }

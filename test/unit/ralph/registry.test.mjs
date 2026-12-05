@@ -6,27 +6,21 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import { strict as assert } from 'assert';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { LoopRegistry } from '../../../tools/ralph/registry.mjs';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const TEST_DIR = path.join(__dirname, '.tmp-registry');
+let TEST_DIR;
 // LoopRegistry writes under <baseDir>/.aiwg/ralph/ (path restructured; the
 // test was stale because it was excluded from CI — fixed under #1774).
-const TEST_REGISTRY_PATH = path.join(TEST_DIR, '.aiwg', 'ralph', 'registry.json');
+let TEST_REGISTRY_PATH;
 
 describe('LoopRegistry', () => {
   let registry;
 
   beforeEach(() => {
-    // Clean test directory
-    if (fs.existsSync(TEST_DIR)) {
-      fs.rmSync(TEST_DIR, { recursive: true });
-    }
-    fs.mkdirSync(TEST_DIR, { recursive: true });
+    TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aiwg-registry-'));
+    TEST_REGISTRY_PATH = path.join(TEST_DIR, '.aiwg', 'ralph', 'registry.json');
 
     registry = new LoopRegistry(TEST_DIR);
   });
@@ -69,6 +63,7 @@ describe('LoopRegistry', () => {
       assert.strictEqual(data.active_loops.length, 1);
       assert.strictEqual(data.active_loops[0].loop_id, loopId);
       assert.strictEqual(data.active_loops[0].task_summary, 'Test task');
+      assert.strictEqual(new LoopRegistry(TEST_DIR).get(loopId).owner, config.owner);
     });
 
     it('should track multiple loops', async () => {
@@ -229,18 +224,19 @@ describe('LoopRegistry', () => {
     });
 
     it('should release lock on error', async () => {
-      try {
-        await registry.withLock(() => {
-          throw new Error('Test error');
-        });
-      } catch (err) {
-        // Expected
-      }
+      const failure = new Error('Test error');
+      await assert.rejects(registry.withLock(() => {
+        assert.ok(fs.existsSync(registry.lockPath));
+        throw failure;
+      }), error => error === failure);
+      assert.ok(!fs.existsSync(registry.lockPath));
 
       // Should be able to acquire lock again
-      await registry.withLock(() => {
-        assert.ok(true, 'Lock was released');
-      });
+      assert.strictEqual(await registry.withLock(() => {
+        assert.ok(fs.existsSync(registry.lockPath));
+        return 'reacquired';
+      }), 'reacquired');
+      assert.ok(!fs.existsSync(registry.lockPath));
     });
   });
 });
