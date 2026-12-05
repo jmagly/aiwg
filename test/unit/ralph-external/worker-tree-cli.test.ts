@@ -13,7 +13,7 @@ describe('T-OG-04 preparation CLI contract', () => {
     ['--prepare-worker-tree', '/tree'], ['--prepare-worker-tree', '/tree', '--branch', 'writer'],
     ['--remove-worker-tree', '/tree', '--base', 'main'],
     ['--remove-worker-tree', '/tree', '--branch', 'writer'],
-  ])('blocks invalid request %j', async args => {
+  ].map(args => [args]))('blocks invalid request %j', async args => {
     const print = vi.fn();
     expect(await runWorkerTreeCli(args, print)).toBe(1);
     expect(print).toHaveBeenCalledTimes(1);

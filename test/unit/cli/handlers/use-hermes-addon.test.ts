@@ -21,6 +21,7 @@ import {
 import { join, dirname } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { parse as parseYaml } from 'yaml';
 import { emptyConfig, readAiwgConfig, writeAiwgConfig } from '../../../../src/config/aiwg-config.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
@@ -245,6 +246,13 @@ describe('aiwg use decision-engine --provider hermes (#2873)', () => {
     // byte-identical support assets.
     expect(existsSync(join(hermesHome, 'skills', '.aiwg', 'sess-probe', 'SKILL.md'))).toBe(true);
     expect(readFileSync(join(hermesHome, 'skills', '.aiwg', 'sess-probe', 'SKILL.md'), 'utf8')).toContain('Probe body');
+    const probeFrontmatter = readFileSync(join(hermesHome, 'skills', '.aiwg', 'sess-probe', 'SKILL.md'), 'utf8')
+      .match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    expect(probeFrontmatter).not.toBeNull();
+    expect(parseYaml(probeFrontmatter![1])).toMatchObject({ metadata: { entrypoint: 'session-entry.md' } });
+    expect(readFileSync(join(hermesHome, 'skills', '.aiwg', 'sess-probe', 'session-entry.md'))).toEqual(
+      readFileSync(join(frameworkRoot, 'agentic', 'code', 'addons', 'aiwg-utils', 'skills', 'sess-probe', 'session-entry.md')),
+    );
     expect(readFileSync(join(hermesHome, 'skills', '.aiwg', 'sess-probe', 'references', 'recipes.md'))).toEqual(
       readFileSync(join(frameworkRoot, 'agentic', 'code', 'addons', 'aiwg-utils', 'skills', 'sess-probe', 'references', 'recipes.md')),
     );

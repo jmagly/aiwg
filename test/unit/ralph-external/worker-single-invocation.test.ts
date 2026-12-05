@@ -1,6 +1,7 @@
 // Exercise one attached invocation and its strict final/capture contracts.
 import { workerInvocationFixture } from '../../fixtures/worker-single-invocation.js';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { readFile, lstat, readdir } from 'node:fs/promises';
@@ -383,7 +384,12 @@ describe('T-OG-15/20 one attached invocation without managed state', () => {
     expect(await readFile(f.plan.invocation!.stdoutPath!, 'utf8')).toBe(events);
     expect(await readFile(path.join(f.runDir, 'stdout.events.jsonl'), 'utf8')).toBe(events);
     expect(await readFile(path.join(f.runDir, 'stderr.log'), 'utf8')).toBe('synthetic diagnostic\n');
-    expect(JSON.parse(await readFile(f.final, 'utf8'))).toMatchObject({ invocationId: result.invocationId, result: claims });
+    const finalBytes = await readFile(f.final);
+    expect(JSON.parse(finalBytes.toString('utf8'))).toMatchObject({ invocationId: result.invocationId, result: claims });
+    expect(JSON.parse(await readFile(path.join(f.runDir, 'final-evidence.json'), 'utf8'))).toMatchObject({
+      invocationId: result.invocationId, path: f.final,
+      digest: `sha256:${createHash('sha256').update(finalBytes).digest('hex')}`,
+    });
   });
 
   it.each(['missing-final', 'truncated-final', 'double-final', 'exit-zero-error'])('retains wait exit but rejects %s final evidence', async scenario => {
