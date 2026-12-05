@@ -35,7 +35,7 @@ function lifecyclePolicy(review: Partial<DecisionLifecycleRule> = {}): DecisionL
     [surface, surface === 'review' ? { ...rule, ...review } : rule])) as DecisionLifecyclePolicy['surfaces'] };
 }
 
-async function fixture(options: { sensitiveViewRoles?: string[]; lifecycle?: DecisionLifecyclePolicy;
+async function fixture(options: { sensitiveViewRoles?: string[]; lifecycle?: DecisionLifecyclePolicy; unpinnedPolicy?: boolean;
   wrapStore?: (store: ReviewStore) => ReviewStore } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'review-sensitive-')); directories.push(directory);
   const policy = { ...basePolicy, ...(options.sensitiveViewRoles ? { sensitiveViewRoles: options.sensitiveViewRoles } : {}) };
@@ -51,14 +51,18 @@ async function fixture(options: { sensitiveViewRoles?: string[]; lifecycle?: Dec
   let now = 1000;
   const fileStore = new FileDecisionReviewStore(directory, new Uint8Array(32).fill(9));
   const store = options.wrapStore ? options.wrapStore(fileStore) : fileStore;
-  const service = new DecisionReviewService(store, authorization, () => now,
+  // An embedding host can authorize unpinned reviews; the service must still refuse an unbounded sensitive view.
+  const reviewAuthorization = options.unpinnedPolicy ? {
+    authorize: () => true, eligible: () => true, eligibleApproval: () => true, authorizeAction: () => true,
+  } : authorization;
+  const service = new DecisionReviewService(store, reviewAuthorization, () => now,
     options.lifecycle ? { lifecycle: { policy: options.lifecycle } } : {});
-  const create = (reviewId = 'review-a', retentionUntilEpochMs: number | undefined = 31_000) => service.create(scope('alice'), {
+  const create = (reviewId = 'review-a', retentionUntilEpochMs: number | null = 31_000) => service.create(scope('alice'), {
     reviewId, sourceReceipt: { id: 'receipt-a', digest }, evidencePins: [{ id: 'evidence-a', version: '1', digest }],
     policyPins: [{ id: policy.id, version: policy.version, digest: authorization.policyDigest }],
     reasonCodes: ['uncertain'], riskTier: 'low', presentation: { summary: 'synthetic projection' },
     action: { kind: 'fixture' }, rationale: 'review required', expiresAtEpochMs: 20_000,
-    ...(retentionUntilEpochMs === undefined ? {} : { retentionUntilEpochMs }),
+    ...(retentionUntilEpochMs === null ? {} : { retentionUntilEpochMs }),
     continuationId: `continuation-${reviewId}`, resumeToken: 'synthetic-resume-token',
   });
   const act = async <T>(id: string, fn: () => Promise<T>): Promise<T> => { principal = id; return fn(); };
@@ -126,7 +130,13 @@ describe('HITL sensitive view (AC10)', () => {
   it('HITL-SENSITIVE-03 refuses tombstoned reviews, unpinned retention, restricted purposes and unaudited reads', async () => {
     const h = await fixture({ sensitiveViewRoles: ['auditor'] });
     await h.act('alice', () => h.create('review-a'));
-    await h.act('alice', () => h.create('review-unpinned', undefined));
+    const unpinned = await fixture({ unpinnedPolicy: true });
+    const created = await unpinned.act('alice', () => unpinned.create('review-unpinned', null));
+    expect(created.retentionUntilEpochMs).toBeUndefined();
+    await expect(unpinned.act('audit', () => unpinned.service.openSensitiveView(scope('audit'), 'review-unpinned',
+      { purpose: 'unpinned retention', ttlMs: 10 }, unpinned.source))).rejects.toThrow('Sensitive view requires a pinned retention deadline');
+    expect(unpinned.reads).toEqual([]);
+    expect(await unpinned.fileStore.read('review-unpinned', 'tenant-a', 'project-a')).toEqual(created);
     await expect(h.act('audit', () => h.service.openSensitiveView(scope('audit'), 'review-a',
       { purpose: 'vault://synthetic/locator', ttlMs: 10 }, h.source))).rejects.toThrow('Restricted review payload');
     await expect(h.act('audit', () => h.service.openSensitiveView(scope('audit'), 'review-a',
@@ -155,7 +165,7 @@ describe('HITL D10 lifecycle binding (AC17)', () => {
     const h = await fixture({ lifecycle: lifecyclePolicy({ retentionMs: 30_000 }) });
     await expect(h.act('alice', () => h.create('review-long', 40_000))).rejects.toThrow('D10 review lifecycle rule');
     // Without a pin the D10 rule is the deadline (created at 1000, retention 30000).
-    const created = await h.act('alice', () => h.create('review-a', undefined));
+    const created = await h.act('alice', () => h.create('review-a', null));
     expect(created.retentionUntilEpochMs).toBe(31_000);
     expect(await h.act('audit', () => h.service.read(scope('audit'), 'review-a'))).not.toBeNull();
     expect(await h.act('audit', () => h.service.export(scope('audit'), 'review-a'))).not.toBeNull();

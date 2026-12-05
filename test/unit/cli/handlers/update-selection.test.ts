@@ -132,6 +132,9 @@ describe('update installed authority', () => {
     });
     ctx.args.push(...flags);
     await updateHandler.execute(ctx);
+    expect(deploy.mock.calls.map(([context]) => context.args)).toEqual(
+      flags.includes('--all') ? [['all']] : [['sdlc', '--provider', 'codex']],
+    );
     const after = JSON.parse(await fs.readFile(path.join(root, '.aiwg/aiwg.config'), 'utf8'));
     if (flags.includes('--all')) expect(output(log)).not.toContain('Skipped legacy');
     expect(after.installed).toEqual(flags.includes('--all')
