@@ -30,7 +30,7 @@ const REPO_ROOT = resolve(__dir, '../../../');
 const distBuilt = existsSync(resolve(REPO_ROOT, 'dist/src/cli/provider-resolution.js'));
 
 const PROVIDER_ENV_KEYS = Array.from(
-  new Set(['CLAUDE_CODE_VERSION', 'ANTHROPIC_API_KEY', ...listProviderDefinitions().flatMap((d) => d.detection.env)]),
+  new Set(['AIWG_PROVIDER', 'CLAUDECODE_PROVIDER', 'AIWG_TEST_PROCESS_PROVIDER', 'CLAUDE_CODE_VERSION', 'ANTHROPIC_API_KEY', ...listProviderDefinitions().flatMap((d) => d.detection.env)]),
 );
 const saved = new Map<string, string | undefined>();
 const originalResolveImplFrom = process.env.AIWG_RESOLVE_IMPL_FROM;
@@ -68,6 +68,12 @@ describe('tools/cli/runtime-info.mjs: isClaudeCodeSession (shared resolution pat
   it.runIf(distBuilt)('detects Claude Code when current markers are present', async () => {
     process.env.CLAUDECODE = '1';
     process.env.CLAUDE_CODE_ENTRYPOINT = 'cli';
+    const { isClaudeCodeSession } = await runtimeInfoScript;
+    await expect(isClaudeCodeSession()).resolves.toBe(true);
+  });
+
+  it.runIf(distBuilt)('uses the shared resolver for an explicit provider without Claude markers', async () => {
+    process.env.AIWG_PROVIDER = 'claude';
     const { isClaudeCodeSession } = await runtimeInfoScript;
     await expect(isClaudeCodeSession()).resolves.toBe(true);
   });

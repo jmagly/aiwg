@@ -112,8 +112,10 @@ describe('evidence minimization, retention, and disposal (#180)', () => {
     const redactFields = vi.fn();
     const archive = vi.fn();
     const deletion = vi.fn().mockRejectedValue(Object.assign(new Error('synthetic-disposal-canary'), { code: 'DELETE_DENIED' }));
-    expect(await executeLifecycle(record({ action: 'summarize' }), { summarize }, new Date('2026-08-03T00:00:00.000Z')))
+    const summaryRecord = record({ action: 'summarize' });
+    expect(await executeLifecycle(summaryRecord, { summarize }, new Date('2026-08-03T00:00:00.000Z')))
       .toMatchObject({ outcome: 'completed', action: 'summarize' });
+    expect(summarize).toHaveBeenCalledExactlyOnceWith(summaryRecord);
     expect(await executeLifecycle(record({ action: 'redact-fields', dispositionFields: ['/namedUsers'] }), { redactFields }, new Date('2026-08-03T00:00:00.000Z')))
       .toMatchObject({ outcome: 'completed', action: 'redact-fields' });
     expect(redactFields).toHaveBeenCalledWith(expect.anything(), ['/namedUsers']);

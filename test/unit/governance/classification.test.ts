@@ -147,6 +147,19 @@ describe('artifact classification and publication gates (#179)', () => {
     expect(allowed).toMatchObject({ allowed: true, decision: 'override', audit: { approvalId: 'approval-2' } });
     expect(JSON.stringify(allowed.audit)).not.toContain('approved partner handoff');
 
+    for (const expiresAt of ['2026-08-29T11:59:00.000Z', '2026-08-29T12:01:00.000Z']) {
+      expect(evaluatePublicationGate({
+        artifactId: 'asset-1', artifactKind: 'ITAsset', governance, sink,
+        sourceRepository: 'home/ops', approval: { ...approval, expiresAt },
+        now: new Date('2026-08-29T12:01:00.000Z'),
+      }), expiresAt).toMatchObject({ allowed: false, decision: 'deny', reasonCodes: ['cross-repo-approval-required'] });
+    }
+    expect(evaluatePublicationGate({
+      artifactId: 'asset-1', artifactKind: 'ITAsset', governance, sink,
+      sourceRepository: 'home/ops', approval: { ...approval, expiresAt: '2026-08-29T12:02:00.000Z' },
+      now: new Date('2026-08-29T12:01:00.000Z'),
+    })).toMatchObject({ allowed: true, decision: 'override' });
+
     const futureApproval = { ...approval, approvedAt: '2026-08-30T12:00:00.000Z' };
     expect(evaluatePublicationGate({
       artifactId: 'asset-1', artifactKind: 'ITAsset', governance, sink,

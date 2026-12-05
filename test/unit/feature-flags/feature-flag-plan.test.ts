@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import yaml from 'js-yaml';
@@ -17,6 +19,46 @@ const { assess, plan, providerRoute, readCard, debt, readiness, validateCard } =
 const card = readCard(fixture('feature-toggle-card-payments.md'));
 
 describe('feature flag fit and planning fixtures (#4432–#4435)', () => {
+  it('dispatches CLI modes and exits unsuccessfully for live flags missing metadata', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'aiwg-flag-plan-cli-'));
+    const input = path.join(directory, 'input.json');
+    const script = path.join(framework, 'skills/feature-flag-plan/scripts/flag-plan.mjs');
+    const run = (mode: string, value: unknown) => {
+      writeFileSync(input, JSON.stringify(value));
+      const result = spawnSync(process.execPath, [script, mode, input], {
+        cwd: directory, encoding: 'utf8', timeout: 10_000,
+      });
+      expect(result.error).toBeUndefined();
+      expect(result.signal).toBeNull();
+      return result;
+    };
+    try {
+      const planned = run('plan', high);
+      expect(planned.status, planned.stderr).toBe(0);
+      expect(JSON.parse(planned.stdout)).toEqual(plan(high));
+      const debtInput = { cards: [fixture('feature-toggle-card-payments.md')], as_of: '2026-11-26', temporary_flag_caps: { payments: 0 } };
+      const owed = run('debt', debtInput);
+      expect(owed.status, owed.stderr).toBe(0);
+      expect(JSON.parse(owed.stdout)).toEqual(debt([card], debtInput.as_of, debtInput.temporary_flag_caps));
+      const ready = run('readiness', { cards: debtInput.cards });
+      expect(ready.status, ready.stderr).toBe(0);
+      expect(JSON.parse(ready.stdout)).toEqual({ status: 'PASS', failures: [] });
+      const incomplete = path.join(directory, 'card.md');
+      writeFileSync(incomplete, read(fixture('feature-toggle-card-payments.md')).replace(/^owner:.*$/m, 'owner: ""'));
+      const blocked = run('readiness', { cards: [incomplete] });
+      expect(blocked.status, blocked.stderr).toBe(1);
+      expect(blocked.stderr).toBe('');
+      expect(JSON.parse(blocked.stdout)).toEqual({
+        status: 'FAIL', failures: [{ id: card.id, reason: 'Live flag requires owner and removal criteria' }],
+      });
+      const invalid = run('unknown-mode', {});
+      expect(invalid.status).toBe(1);
+      expect(invalid.stdout).toBe('');
+      expect(invalid.stderr).toContain('Invalid mode');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
   it('plans high-risk production work with a decision, linked card and no vendor route', () => {
     const result = plan(high);
     expect(result.record).toMatchObject({ fit: 'recommend', decision: 'accepted', scope: 'US-PAY-9' });

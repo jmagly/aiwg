@@ -84,11 +84,15 @@ describe('optional native feature policy', () => {
     process.env.AIWG_FEATURES_HOME = featureRoot;
     process.env.AIWG_ROOT = aiwgRoot;
     await writeFakePackage(featureRoot, 'node-pty', 'module.exports = { spawn() {} }');
+    await writeFakePackage(aiwgRoot, 'node-pty', 'throw new Error("base-install-must-not-win")');
 
     const status = await getFeatureStatus('pty');
 
     expect(status?.available).toBe(true);
-    expect(status?.packages[0]).toMatchObject({ installed: true, loadable: true, error: null });
+    expect(status?.packages[0]).toMatchObject({
+      installed: true, loadable: true, error: null,
+      path: path.join(featureRoot, 'node_modules/node-pty/package.json'),
+    });
   });
 
   it('loads a package from the user feature root for runtime consumers', async () => {
