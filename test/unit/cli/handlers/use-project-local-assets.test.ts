@@ -1,6 +1,7 @@
 // Regressions for summary-rule delivery and complete project-local skill assets.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -88,6 +89,11 @@ describe('project-local addon delivery (#3725, #3726, #3727)', () => {
       const installed = config.installed['repro-addon'];
       expect(installed.deployedTo[provider].rules, provider).toBe(1);
       expect(installed.deployedArtifactHashes[provider]['rules/repro-addon.md'], provider).toMatch(/^[a-f0-9]{64}$/);
+      // Summary-only rules are delivered through the index, so their receipt
+      // retains the hash of the source rule rather than a standalone file.
+      expect(installed.deployedArtifactHashes[provider]['rules/repro-addon.md'], provider).toBe(
+        createHash('sha256').update(readFileSync(join(bundle, 'rules/repro-addon.md'))).digest('hex'),
+      );
       const rules = provider === 'pi' ? '.pi/rules' : `.${provider}/rules`;
       expect(readFileSync(join(project, rules, 'RULES-INDEX.md'), 'utf8')).toContain('`aiwg show rule repro-addon --body`');
       expect(await countDeployedBundleRules(bundle, project, rules)).toBe(1);

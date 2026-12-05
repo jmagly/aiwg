@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import receipt from '../../fixtures/decision/worker-telemetry.json';
 import { GEN_AI_SCHEMA_URL, mapWorkerReceipt, scanTelemetryCanaries, WorkerReceiptTelemetry,
   type DecisionTelemetryTrace } from '../../../src/decision/telemetry/index.js';
@@ -31,6 +32,11 @@ describe('worker receipt projection', () => {
       expect(span.attributes[key]).toMatch(/^[0-9a-f]{64}$/);
       expect(second.attributes[key]).toBe(span.attributes[key]);
     }
+    for (const [key, value] of Object.entries({
+      'aiwg.conductor.id': options.conductorId, 'aiwg.run.id': options.runId,
+      'aiwg.task.id': receipt.taskId, 'aiwg.invocation.id': receipt.invocationId,
+    })) expect(span.attributes[key]).toBe(createHash('sha256').update(value).digest('hex'));
+    expect(second.attributes['aiwg.invocation.id']).toBe(createHash('sha256').update('inv-2929-retry').digest('hex'));
     expect(second.attributes['aiwg.invocation.id']).not.toBe(span.attributes['aiwg.invocation.id']);
     expect(second.context.spanId).not.toBe(span.context.spanId);
     expect(span.events).toEqual([{ name: 'attempt.terminated', timeUnixMs: 150,

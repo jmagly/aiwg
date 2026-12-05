@@ -126,12 +126,17 @@ describe('decision telemetry foundation', () => {
       prompt: 'do not export',
       'aiwg.provider.request_id': 'request-internal',
       'aiwg.safe.field': 'prefix PII-CANARY suffix',
+      'aiwg.adapter.id': 'prefix pii-canary suffix',
       'aiwg.PII-CANARY': 'body-derived-key',
       'aiwg.unknown_freeform': 'safe value',
     };
     const sanitized = sanitizedTelemetryExport(value, { canaries: ['PII-CANARY'] });
     expect(JSON.stringify(sanitized)).not.toContain('do not export');
     expect(JSON.stringify(sanitized)).not.toContain('request-internal');
+    expect(sanitized.spans[0]?.attributes).not.toHaveProperty('aiwg.adapter.id');
+    expect(sanitized.spans[0]?.attributes['aiwg.run.id']).toBe('run-1');
+    expect(JSON.stringify(sanitized).toLowerCase()).not.toContain('pii-canary');
+    expect(scanTelemetryCanaries(value, ['PII-CANARY'])).toEqual(['PII-CANARY']);
     expect(scanTelemetryCanaries(sanitized, ['PII-CANARY', 'SECRET-CANARY'])).toEqual([]);
     expect(JSON.stringify(sanitized)).not.toContain('body-derived-key');
     expect(JSON.stringify(sanitized)).not.toContain('aiwg.unknown_freeform');
@@ -154,6 +159,26 @@ describe('decision telemetry foundation', () => {
 
   it('requires a complete explicit debug capture policy', () => {
     expect(validateDebugCapturePolicy(undefined)).toBeNull();
+    const policy = {
+      explicitlyAuthorized: true,
+      encryption: { enabled: true, keyReference: 'opaque-key' },
+      accessAudit: { enabled: true, sinkReference: 'audit' },
+      classification: 'restricted' as const, ttlMs: 1_000, deletionEnabled: true,
+    };
+    const validated = validateDebugCapturePolicy(policy);
+    expect(validated).toEqual(policy);
+    expect(validated).not.toBe(policy);
+    for (const invalid of [
+      { ...policy, explicitlyAuthorized: false },
+      { ...policy, encryption: { ...policy.encryption, keyReference: '' } },
+      { ...policy, encryption: { ...policy.encryption, keyReference: '../private-key' } },
+      { ...policy, accessAudit: { ...policy.accessAudit, enabled: false } },
+      { ...policy, accessAudit: { ...policy.accessAudit, sinkReference: '' } },
+      { ...policy, accessAudit: { ...policy.accessAudit, sinkReference: '../private-audit' } },
+      { ...policy, deletionEnabled: false },
+      ...[0, -1, 1.5, NaN, Infinity].map(ttlMs => ({ ...policy, ttlMs })),
+    ]) expect(() => validateDebugCapturePolicy(invalid)).toThrow(/incomplete/);
+
     expect(() => validateDebugCapturePolicy({
       explicitlyAuthorized: true,
       encryption: { enabled: false, keyReference: 'opaque-key' },
