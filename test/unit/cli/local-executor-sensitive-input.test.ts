@@ -45,7 +45,9 @@ describe('local executor optional bearer sources', () => {
       if (kind === 'other') fs.chmodSync(file, 0o604);
     }
     if (kind === 'owner') vi.spyOn(process, 'getuid').mockReturnValue(fs.statSync(target).uid + 1);
-    await expect(resolveLocalExecutorToken(['--token-file', file])).rejects.toThrow(/group or other|symlink|not owned/);
+    const result = resolveLocalExecutorToken(['--token-file', file]);
+    await expect(result).rejects.toThrow(/group or other|symlink|not owned/);
+    await expect(result).rejects.not.toThrow(token);
   });
 
   it('returns source errors before startup imports or identity generation', async () => {

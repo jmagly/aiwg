@@ -85,8 +85,16 @@ describe('portable evidence bundles', () => {
       output, inputs: [{ file: files.report, role: 'report' }], modelVersions: {}, toolVersions: {},
     });
     const member = path.join(output, manifest.members[0].path);
-    await fs.writeFile(member, 'modified\n');
+    const original = await fs.readFile(member);
+    const tampered = Buffer.from(original);
+    tampered[0] ^= 1;
+    await fs.writeFile(member, tampered);
     let result = await verifyEvidenceBundle(output);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toContain(`member hash changed: ${manifest.members[0].path}`);
+    expect(result.errors).not.toContain(`member size changed: ${manifest.members[0].path}`);
+    await fs.writeFile(member, 'modified\n');
+    result = await verifyEvidenceBundle(output);
     expect(result.valid).toBe(false);
     expect(result.errors.join('\n')).toMatch(/size changed|hash changed/);
     await fs.rm(member);

@@ -129,6 +129,7 @@ describe('HookExecutor', () => {
     });
 
     it('should accumulate modifications from hooks', async () => {
+      const observedData: Array<Record<string, unknown> | undefined> = [];
       const handler1: HookHandler = {
         id: 'hook-1',
         event: 'pre-command',
@@ -146,6 +147,7 @@ describe('HookExecutor', () => {
         event: 'pre-command',
         priority: 100,
         async execute(ctx: HookContext): Promise<HookResult> {
+          observedData.push(ctx.data);
           return {
             action: 'modify',
             data: { hook2: 'value2' },
@@ -172,14 +174,18 @@ describe('HookExecutor', () => {
         hook1: 'value1',
         hook2: 'value2',
       });
+      expect(observedData).toEqual([{ modified: true, hook1: 'value1' }]);
+      expect(ctx.data).toEqual(result.modifications);
     });
 
     it('should handle hook errors gracefully', async () => {
+      const executionOrder: string[] = [];
       const handler1: HookHandler = {
         id: 'hook-1',
         event: 'pre-command',
         priority: 50,
         async execute(ctx: HookContext): Promise<HookResult> {
+          executionOrder.push('hook-1');
           throw new Error('Hook error');
         },
       };
@@ -189,6 +195,7 @@ describe('HookExecutor', () => {
         event: 'pre-command',
         priority: 100,
         async execute(ctx: HookContext): Promise<HookResult> {
+          executionOrder.push('hook-2');
           return { action: 'continue' };
         },
       };
@@ -210,6 +217,9 @@ describe('HookExecutor', () => {
       expect(result.errors[0].hook).toBe('hook-1');
       expect(result.errors[0].error.message).toBe('Hook error');
       // Should continue to next hook despite error
+      expect(result.blocked).toBe(false);
+      expect(result.executed).toEqual(['hook-1', 'hook-2']);
+      expect(executionOrder).toEqual(['hook-1', 'hook-2']);
     });
 
     it('should return empty result when no hooks for event', async () => {
@@ -330,9 +340,10 @@ describe('HookExecutor', () => {
         frameworkRoot: '/framework',
       };
 
-      await executor.execute('pre-command', ctx);
+      const result = await executor.executeForCommand('pre-command', ctx);
 
       expect(executionOrder).toEqual(['use']);
+      expect(result.executed).toEqual(['test-hook']);
     });
   });
 });
