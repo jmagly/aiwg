@@ -75,6 +75,15 @@ describe('skill-usage', () => {
     expect(event.duration_ms).toBe(12);
     expect(event.project?.relative_path).toBe('.');
     expect(event.project?.root_hash).toMatch(/^[a-f0-9]{16}$/);
+    expect(event.cwd_hash).toBe(event.project?.root_hash);
+
+    const otherProject = await tmpProject();
+    await writeAiwgConfig(otherProject, cfg);
+    await append(otherProject);
+    const [otherEvent] = await readProjectEvents(otherProject);
+    expect(otherEvent.project?.root_hash).toMatch(/^[a-f0-9]{16}$/);
+    expect(otherEvent.project?.root_hash).not.toBe(event.project?.root_hash);
+    expect(otherEvent.cwd_hash).toBe(otherEvent.project?.root_hash);
   });
 
   it('uses command_log as a compatibility opt-in alias', async () => {

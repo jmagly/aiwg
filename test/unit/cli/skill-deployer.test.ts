@@ -6,11 +6,14 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { writeFile, mkdir, mkdtemp, rm, readFile, readdir } from 'fs/promises';
+import { writeFile, mkdir, mkdtemp, rm, readFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import { resolve, join, basename } from 'path';
 import { tmpdir } from 'os';
 import { execFileSync } from 'child_process';
+import { listSkillDirs } from '../../../tools/agents/providers/base-files.mjs';
+import { deploySkillDir } from '../../../tools/agents/providers/base-skill-copy.mjs';
+import { createSampleSkill, createSourceStructure } from '../../helpers/cli/skill-deployer-fixtures.js';
 
 vi.mock('child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('child_process')>();
@@ -44,88 +47,6 @@ describe('SkillDeployer', () => {
     }
   });
 
-  /**
-   * Helper to create a sample skill directory structure
-   */
-  async function createSampleSkill(basePath: string, skillName: string, content?: string) {
-    const skillDir = join(basePath, skillName);
-    await mkdir(skillDir, { recursive: true });
-
-    const skillContent = content || `# ${skillName}
-
-A sample skill for testing.
-
-## Usage
-
-This skill can be triggered by...
-
-## Behavior
-
-When triggered, this skill will...
-`;
-
-    await writeFile(join(skillDir, 'SKILL.md'), skillContent, 'utf-8');
-    return skillDir;
-  }
-
-  /**
-   * Helper to create a directory structure mimicking AIWG source
-   */
-  async function createSourceStructure() {
-    // Create addon structure
-    const addonsPath = join(sourceRoot, 'agentic', 'code', 'addons');
-
-    // writing-quality skills
-    const writingSkillsPath = join(addonsPath, 'writing-quality', 'skills');
-    await mkdir(writingSkillsPath, { recursive: true });
-    await createSampleSkill(writingSkillsPath, 'ai-pattern-detection', `# AI Pattern Detection
-
-Detects AI-generated patterns in content.
-
-## Triggers
-
-- "Check this content for AI patterns"
-- "Validate writing authenticity"
-`);
-
-    // aiwg-utils skills
-    const utilsSkillsPath = join(addonsPath, 'aiwg-utils', 'skills');
-    await mkdir(utilsSkillsPath, { recursive: true });
-    await createSampleSkill(utilsSkillsPath, 'config-validator');
-    await createSampleSkill(utilsSkillsPath, 'project-awareness');
-
-    // voice-framework skills
-    const voiceSkillsPath = join(addonsPath, 'voice-framework', 'skills');
-    await mkdir(voiceSkillsPath, { recursive: true });
-    await createSampleSkill(voiceSkillsPath, 'voice-apply');
-    await createSampleSkill(voiceSkillsPath, 'voice-create');
-    await createSampleSkill(voiceSkillsPath, 'voice-blend');
-    await createSampleSkill(voiceSkillsPath, 'voice-analyze');
-
-    // Create framework structure
-    const frameworksPath = join(sourceRoot, 'agentic', 'code', 'frameworks');
-
-    // SDLC skills
-    const sdlcSkillsPath = join(frameworksPath, 'sdlc-complete', 'skills');
-    await mkdir(sdlcSkillsPath, { recursive: true });
-    await createSampleSkill(sdlcSkillsPath, 'project-health');
-    await createSampleSkill(sdlcSkillsPath, 'artifact-indexer');
-
-    // MMK skills
-    const mmkSkillsPath = join(frameworksPath, 'media-marketing-kit', 'skills');
-    await mkdir(mmkSkillsPath, { recursive: true });
-    await createSampleSkill(mmkSkillsPath, 'campaign-tracker');
-    await createSampleSkill(mmkSkillsPath, 'content-scheduler');
-
-    return {
-      writingSkillsPath,
-      utilsSkillsPath,
-      voiceSkillsPath,
-      sdlcSkillsPath,
-      mmkSkillsPath,
-    };
-  }
-
   describe('listSkillDirs', () => {
     it('should find skill directories containing SKILL.md', async () => {
       const skillsPath = join(sourceRoot, 'skills');
@@ -140,10 +61,7 @@ Detects AI-generated patterns in content.
       await mkdir(invalidDir, { recursive: true });
       await writeFile(join(invalidDir, 'README.md'), 'Not a skill', 'utf-8');
 
-      const entries = await readdir(skillsPath, { withFileTypes: true });
-      const skillDirs = entries
-        .filter(e => e.isDirectory() && existsSync(join(skillsPath, e.name, 'SKILL.md')))
-        .map(e => join(skillsPath, e.name));
+      const skillDirs = listSkillDirs(skillsPath);
 
       expect(skillDirs).toHaveLength(2);
       expect(skillDirs.some(d => basename(d) === 'skill-one')).toBe(true);
@@ -155,8 +73,7 @@ Detects AI-generated patterns in content.
       const nonExistent = join(testDir, 'does-not-exist');
       expect(existsSync(nonExistent)).toBe(false);
 
-      // Simulating the function behavior
-      const result = existsSync(nonExistent) ? await readdir(nonExistent) : [];
+      const result = listSkillDirs(nonExistent);
       expect(result).toEqual([]);
     });
 
@@ -164,13 +81,7 @@ Detects AI-generated patterns in content.
       const skillsPath = join(sourceRoot, 'empty-skills');
       await mkdir(skillsPath, { recursive: true });
 
-      const entries = existsSync(skillsPath)
-        ? await readdir(skillsPath, { withFileTypes: true })
-        : [];
-
-      const skillDirs = entries
-        .filter(e => e.isDirectory() && existsSync(join(skillsPath, e.name, 'SKILL.md')))
-        .map(e => join(skillsPath, e.name));
+      const skillDirs = listSkillDirs(skillsPath);
 
       expect(skillDirs).toHaveLength(0);
     });
@@ -187,10 +98,7 @@ Detects AI-generated patterns in content.
       const srcSkillDir = join(skillsPath, 'test-skill');
       const destSkillDir = join(destSkillsPath, 'test-skill');
 
-      // Copy skill directory
-      await mkdir(destSkillDir, { recursive: true });
-      const srcContent = await readFile(join(srcSkillDir, 'SKILL.md'), 'utf-8');
-      await writeFile(join(destSkillDir, 'SKILL.md'), srcContent, 'utf-8');
+      deploySkillDir(srcSkillDir, destSkillsPath, { provider: 'claude', srcRoot: sourceRoot });
 
       expect(existsSync(destSkillDir)).toBe(true);
       expect(existsSync(join(destSkillDir, 'SKILL.md'))).toBe(true);
@@ -211,25 +119,7 @@ Detects AI-generated patterns in content.
       await writeFile(join(scriptsDir, 'helper.py'), 'print("helper")', 'utf-8');
 
       const destSkillDir = join(targetDir, '.claude', 'skills', 'complex-skill');
-      await mkdir(destSkillDir, { recursive: true });
-
-      // Copy recursively (simulating deploySkillDir behavior)
-      async function copyRecursive(src: string, dest: string) {
-        await mkdir(dest, { recursive: true });
-        const entries = await readdir(src, { withFileTypes: true });
-        for (const entry of entries) {
-          const srcPath = join(src, entry.name);
-          const destPath = join(dest, entry.name);
-          if (entry.isDirectory()) {
-            await copyRecursive(srcPath, destPath);
-          } else {
-            const content = await readFile(srcPath, 'utf-8');
-            await writeFile(destPath, content, 'utf-8');
-          }
-        }
-      }
-
-      await copyRecursive(skillDir, destSkillDir);
+      deploySkillDir(skillDir, join(targetDir, '.claude', 'skills'), { provider: 'claude', srcRoot: sourceRoot });
 
       expect(existsSync(join(destSkillDir, 'SKILL.md'))).toBe(true);
       expect(existsSync(join(destSkillDir, 'scripts', 'helper.py'))).toBe(true);
@@ -241,7 +131,7 @@ Detects AI-generated patterns in content.
 
   describe('mode filtering', () => {
     beforeEach(async () => {
-      await createSourceStructure();
+      await createSourceStructure(sourceRoot);
     });
 
     it('should deploy writing skills for mode=writing', async () => {

@@ -148,6 +148,10 @@ describe('issues/cli', () => {
     expect(body).toContain('Body from file');
     const shown = await readFile(join(root, '.aiwg', 'issues', 'events', 'FILE-0001.jsonl'), 'utf-8');
     expect(shown).toContain('body_path');
+    const events = shown.trim().split('\n').map(line => JSON.parse(line));
+    const comment = events.find(event => event.type === 'comment');
+    expect(comment).toMatchObject({ type: 'comment', issue_id: 'FILE-0001' });
+    expect(await readFile(join(root, '.aiwg', 'issues', comment.body_path), 'utf-8')).toBe('Comment from file');
   });
 
   it('passes --force through to local issue index rebuilding', async () => {

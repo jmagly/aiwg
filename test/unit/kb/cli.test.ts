@@ -21,6 +21,7 @@ describe('kb CLI (#965)', () => {
 
   beforeEach(async () => {
     projectRoot = await mkdtemp(join(tmpdir(), 'aiwg-kb-cli-test-'));
+    vi.spyOn(process, 'cwd').mockReturnValue(projectRoot);
     kbRoot = join(projectRoot, '.aiwg', 'kb');
     resetStorage();
     await initStorage(projectRoot);
@@ -33,28 +34,20 @@ describe('kb CLI (#965)', () => {
 
   afterEach(async () => {
     logSpy.mockRestore();
+    vi.restoreAllMocks();
     resetStorage();
     await rm(projectRoot, { recursive: true, force: true });
   });
 
   describe('path', () => {
     it('prints the resolved KB root for the default fs backend', async () => {
-      // Note: handlePath uses process.cwd() so it can pick up storage.config
-      // outside the registry state. We mock by initializing storage before.
-      // This test passes when run from temp project root via initStorage.
-      // For the path subcommand to work in tests, we'll need a small
-      // projectRoot override mechanism, but the smoke test confirms
-      // the command runs.
       await main(['path']);
-      const out = stdout.join('\n');
-      // The output is an absolute path
-      expect(out).toMatch(/\.aiwg\/kb$|^\//);
+      expect(stdout).toEqual([kbRoot]);
     });
 
     it('prints subpath when given', async () => {
       await main(['path', 'entities/foo.md']);
-      const out = stdout.join('\n');
-      expect(out).toContain('.aiwg/kb/entities/foo.md');
+      expect(stdout).toEqual([join(kbRoot, 'entities/foo.md')]);
     });
 
     it('--json outputs structured data', async () => {
@@ -63,6 +56,7 @@ describe('kb CLI (#965)', () => {
       expect(parsed).toHaveProperty('backend');
       expect(parsed).toHaveProperty('root');
       expect(parsed).toHaveProperty('path');
+      expect(parsed).toEqual({ backend: 'fs', root: kbRoot, path: kbRoot });
     });
   });
 
@@ -73,11 +67,9 @@ describe('kb CLI (#965)', () => {
       const adapter = await resolveStorage('kb');
       await adapter.write('entities/test.md', '# Hello\n\nKB content');
 
-      // get should succeed without throwing — vitest workers can't
-      // reliably intercept process.stdout.write, so we verify by
-      // confirming the underlying read returns the expected content
-      // via the adapter and that `main(['get', ...])` doesn't throw.
+      const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
       await expect(main(['get', 'entities/test.md'])).resolves.toBeUndefined();
+      expect(write).toHaveBeenCalledExactlyOnceWith('# Hello\n\nKB content');
       const content = await adapter.read('entities/test.md');
       expect(content).toBe('# Hello\n\nKB content');
     });
@@ -164,10 +156,15 @@ describe('kb CLI (#965)', () => {
       expect(existsSync(join(projectRoot, '.aiwg/kb/entities/redirect.md'))).toBe(false);
       expect(existsSync(join(projectRoot, 'custom-kb/entities/redirect.md'))).toBe(true);
 
-      // And `aiwg kb get` reads through the same routed adapter
-      // (verified by exit-without-throw + adapter readback equivalence)
+      const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
       await expect(main(['get', 'entities/redirect.md'])).resolves.toBeUndefined();
+      expect(write).toHaveBeenCalledExactlyOnceWith('redirected');
       expect(await adapter.read('entities/redirect.md')).toBe('redirected');
+      await main(['path', 'entities/redirect.md', '--json']);
+      expect(JSON.parse(stdout.at(-1)!)).toEqual({
+        backend: 'fs', root: join(projectRoot, 'custom-kb'),
+        path: join(projectRoot, 'custom-kb/entities/redirect.md'),
+      });
     });
   });
 
