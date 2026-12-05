@@ -128,9 +128,10 @@ describe('aiwg setup project — explicit flags skip their prompts (#3062)', () 
     const plan = await buildSetupProjectPlan({ ...supplied, yes: true });
     const { rl, asked } = trackingFakeRl();
 
-    await applyInteractivePrompts(plan, rl, undefined, supplied);
+    const prompted = await applyInteractivePrompts(plan, rl, undefined, supplied);
 
     expect(asked).toEqual([]);
+    expect(prompted).toMatchObject(supplied);
   });
 
   it('flag present without a value is a usage error before any git/file work, via the real CLI parser', async () => {

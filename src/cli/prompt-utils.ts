@@ -191,8 +191,9 @@ export function askMultilineSecret(rl: readline.Interface, signal?: AbortSignal)
 
 /**
  * Prompt for a yes/no answer with timeout and default. Answers starting with
- * 'y' (case-insensitive) are considered yes; everything else is no. On
- * timeout, returns `defaultValue`.
+ * 'y' (case-insensitive) are considered yes; any other non-empty answer is
+ * no. An empty answer (Enter) or a timeout returns `defaultValue`, matching
+ * the `[Y/n]` / `[y/N]` hint callers display (#4764).
  */
 export async function askYesNo(
   rl: readline.Interface,
@@ -203,7 +204,10 @@ export async function askYesNo(
   return askWithTimeout(
     rl,
     question,
-    (a) => a.trim().toLowerCase().startsWith('y'),
+    (a) => {
+      const answer = a.trim().toLowerCase();
+      return answer === '' ? defaultValue : answer.startsWith('y');
+    },
     defaultValue,
     defaultValue ? 'yes' : 'no',
     promptTimeoutMs(),

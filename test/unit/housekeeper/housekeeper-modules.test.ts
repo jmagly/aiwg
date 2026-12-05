@@ -203,6 +203,7 @@ describe('daemon-config access', () => {
     expect(second.existed).toBe(true);
     expect(getDaemonProfile(second.config)).toBe('housekeeper');
     expect(getScheduleJobs(second.config)).toHaveLength(1);
+    expect(getScheduleJobs(second.config)).toEqual([{ id: 'a', kind: 'cache.prune', cron: '0 2 * * *' }]);
     expect(getWatchPaths(second.config)).toHaveLength(1);
     setDaemonProfile(second.config, 'default');
     expect(getDaemonProfile(second.config)).toBe('default');

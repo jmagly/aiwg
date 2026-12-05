@@ -118,6 +118,13 @@ it.each([
   'node "$env:USERPROFILE\\hook.cjs"',
   'node "`whoami`"',
   'node "unterminated',
+  'node hook.cjs & whoami',
+  'node hook.cjs | whoami',
+  'node hook.cjs < input',
+  'node hook.cjs > output',
+  'node hook^.cjs',
+  'node hook.cjs\rwhoami',
+  'node hook.cjs\nwhoami',
 ])('rejects a nonportable Windows command: %s', command => {
   expect(() => assertWindowsCommandSafe(command)).toThrow();
 });

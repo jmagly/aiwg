@@ -207,12 +207,19 @@ describe('askYesNo', () => {
     await expect(promise).resolves.toBe(false);
   });
 
-  it('returns the default on empty response', async () => {
-    // Empty string doesn't start with 'y', so the parse returns false
-    // regardless of default. The default applies only on timeout.
+  it.each([true, false])('returns the default (%s) on an empty or blank response (#4764)', async defaultValue => {
+    for (const answer of ['', '   ']) {
+      const mock = makeMockInterface();
+      const promise = askYesNo(mock.iface, 'OK? ', defaultValue);
+      mock.respond(answer);
+      await expect(promise).resolves.toBe(defaultValue);
+    }
+  });
+
+  it('treats a non-empty non-y answer as no even when the default is yes', async () => {
     const mock = makeMockInterface();
     const promise = askYesNo(mock.iface, 'OK? ', true);
-    mock.respond('');
+    mock.respond('n');
     await expect(promise).resolves.toBe(false);
   });
 

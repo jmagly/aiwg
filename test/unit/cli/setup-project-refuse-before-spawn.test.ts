@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -24,6 +24,7 @@ vi.mock('../../../src/process/bounded-child-process.mjs', async (importOriginal)
 });
 
 import { setupHandler } from '../../../src/cli/handlers/setup.js';
+import { getConfigPath } from '../../../src/config/aiwg-config.js';
 import type { HandlerContext } from '../../../src/cli/handlers/types.js';
 
 describe('aiwg setup project refuses before any spawn (#3062 second review, finding 6)', () => {
@@ -70,6 +71,10 @@ describe('aiwg setup project refuses before any spawn (#3062 second review, find
       const result = await setupHandler.execute(ctx);
       expect(result.exitCode).toBe(0);
       expect(boundedSpawnSyncCalls.length).toBeGreaterThan(0);
+      const output = logSpy.mock.calls.flat().join('\n');
+      expect(output).toContain(getConfigPath(ctx.cwd));
+      expect(output).toContain('+++ proposed project policy');
+      expect(existsSync(getConfigPath(ctx.cwd))).toBe(false);
     } finally {
       logSpy.mockRestore();
     }
