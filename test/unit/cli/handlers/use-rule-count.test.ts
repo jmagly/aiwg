@@ -38,6 +38,13 @@ describe('deployed bundle rule counts', () => {
     expect(await countDeployedBundleRules(bundle, root, rules)).toBe(1);
     await writeFile(path.join(rules, 'RULES-INDEX.md'), `${index}Operator edit\n`);
     expect(await countDeployedBundleRules(bundle, root, rules)).toBe(1);
+    const unrelatedIndex = '- another-rule — Fetch: `aiwg show rule another-rule --body`.\n';
+    await writeFile(path.join(rules, 'RULES-INDEX.md'), unrelatedIndex);
+    await writeFile(path.join(rules, '.aiwg-manifest.json'), JSON.stringify({
+      managed: { 'RULES-INDEX.md': { hash: `sha256:${createHash('sha256').update(unrelatedIndex).digest('hex')}` } },
+      ruleSources: [path.join(bundle, 'rules/summary.md'), path.join(bundle, 'rules/native.md')],
+    }));
+    expect(await countDeployedBundleRules(bundle, root, rules)).toBe(1);
   });
 
   it('counts a summary rule whose display name contains spaces', async () => {

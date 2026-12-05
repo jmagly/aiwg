@@ -149,6 +149,32 @@ it('pushes an explicitly requested configured mirror after verifying origin', as
   expect(git('ls-remote', 'mirror', 'refs/heads/main').split(/\s/)[0]).toBe(result.merged);
 });
 
+it.each([{ classification: 'private' }, { handling: { mirror: false } }])('refuses a mirror forbidden by project handling: %j', async project => {
+  tracker.state.head = commit(); git('push', 'origin', 'feature');
+  git('init', '--bare', path.join(root, 'mirror.git')); git('remote', 'add', 'mirror', path.join(root, 'mirror.git'));
+  config.remotes.secondary = [{ name: 'mirror', purpose: 'mirror' }];
+  config.project = project;
+  const main = git('rev-parse', 'origin/main');
+  await expect(mergePr(cwd, config, client, '1', { mirror: 'mirror' })).rejects.toThrow('permitted by project handling');
+  expect(tracker.calls).toHaveLength(0);
+  expect(tracker.state.prState).toBe('open');
+  expect(git('rev-parse', 'origin/main')).toBe(main);
+  expect(git('ls-remote', 'mirror', 'refs/heads/main')).toBe('');
+});
+
+it.each([
+  ['--unknown', 'value'],
+  ['--title', 'Duplicate'],
+  ['--body-file'],
+  ['--head', '--mirror', 'mirror'],
+].map(flags => ({ flags })))('rejects invalid PR options before writes: %j', async ({ flags }) => {
+  tracker.state.head = commit(); save();
+  await expect(delivery(['open', '--title', 'Change', '--repo', 'acme/project', '--api-url', tracker.url, ...flags], cwd))
+    .rejects.toThrow('Invalid PR option');
+  expect(tracker.calls).toHaveLength(0);
+  expect(git('ls-remote', 'origin', 'refs/heads/feature')).toBe('');
+});
+
 it.each(['mismatch', 'forbidden'])('refuses %s tracker actors before PR and issue writes', async mode => {
   tracker.state.login = mode === 'mismatch' ? 'someone' : 'forbidden';
   tracker.state.head = commit();

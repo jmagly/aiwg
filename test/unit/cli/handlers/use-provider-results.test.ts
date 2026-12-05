@@ -20,7 +20,7 @@ afterEach(() => {
   roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true }));
 });
 
-it('verifies each provider with its own deploy exit code and error message (#3802)', async () => {
+it.each(['returned', 'Error', 'string'] as const)('verifies each provider with its own deploy exit code and error message (%s, #3802)', async failureKind => {
   const root = mkdtempSync(join(tmpdir(), 'aiwg-use-provider-result-')); roots.push(root);
   const project = join(root, 'project'), frameworkRoot = join(root, 'source');
   mkdirSync(project); mkdirSync(frameworkRoot);
@@ -28,7 +28,15 @@ it('verifies each provider with its own deploy exit code and error message (#380
   const providers = ['muse', 'hermes', 'codex', 'claude'];
   await writeAiwgConfig(project, emptyConfig(providers));
   const failure = { exitCode: 1, message: `Provider deployment preimage changed: ${join(root, 'home/.hermes/skills')}` };
-  const outcome = await deployEachProvider(providers, async provider => provider === 'hermes' ? failure : { exitCode: 0 });
+  const deploy = vi.fn(async (provider: string) => {
+    if (provider !== 'hermes') return { exitCode: 0 };
+    if (failureKind === 'Error') throw new Error(failure.message);
+    if (failureKind === 'string') throw failure.message;
+    return failure;
+  });
+  const outcome = await deployEachProvider(providers, deploy);
+  expect(deploy.mock.calls).toEqual(providers.map((provider, order) => [provider, order]));
+  expect(outcome).toMatchObject(failure);
   const handler = new UseHandler();
   vi.spyOn(handler as unknown as { executeCore(): Promise<HandlerResult> }, 'executeCore').mockResolvedValue(outcome);
   const args = ['all', '--json', '--target', project];
