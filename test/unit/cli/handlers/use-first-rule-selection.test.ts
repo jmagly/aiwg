@@ -1,11 +1,11 @@
 // Exercise first-use selection across the real rule projector's additive passes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { emptyConfig, readAiwgConfig, writeAiwgConfig } from '../../../../src/config/aiwg-config.js';
 
-const state = vi.hoisted(() => ({ source: '', failSource: '', calls: [] as string[][] }));
+const state = vi.hoisted(() => ({ source: '', failSource: '', calls: [] as string[][], beforeRun: vi.fn() }));
 vi.mock('../../../../src/channel/manager.mjs', () => ({
   getVersionInfo: async () => ({ version: '1.0.0', devMode: true }),
 }));
@@ -18,9 +18,10 @@ vi.mock('../../../../src/models/model-discovery.js', () => ({
 }));
 vi.mock('../../../../src/cli/handlers/script-runner.js', () => ({
   createScriptRunner: () => ({
-    run: async (script: string, args: string[]) => {
+    run: async (script: string, args: string[], options: { omitEnv?: string[] }) => {
       expect(script).toBe('tools/agents/deploy-agents.mjs');
       state.calls.push([...args]);
+      await state.beforeRun(args, options);
       if (state.failSource && args.includes(path.join(state.source, state.failSource))) {
         return { exitCode: 1, message: 'Synthetic additive deployment failure' };
       }
@@ -76,6 +77,33 @@ function snapshot() {
 }
 
 describe('first framework rule selection (#3786)', () => {
+  it('inherits deployment policy and credentials through nested copy selection (#4738)', async () => {
+    const { UseHandler } = await import('../../../../src/cli/handlers/use.js');
+    const version = JSON.parse(readFileSync(path.join(state.source, 'package.json'), 'utf8')).version;
+    vi.stubEnv('SYNTHETIC_RESOURCE_CREDENTIAL', 'synthetic-test-token');
+    let childArgs: string[] = [], childOmitEnv: string[] | undefined;
+    state.beforeRun.mockImplementationOnce(async () => {
+      // The child must retain the outer version even when its source changes.
+      writeFileSync(path.join(state.source, 'package.json'), '{"version":"9.9.9"}');
+      state.beforeRun.mockImplementationOnce((args, options) => {
+        childArgs = args;
+        childOmitEnv = options.omitEnv;
+      });
+      const args = ['marketing', '--copy', '--provider', 'claude', '--target', project,
+        '--dry-run', '--no-utils', '--no-project-local'];
+      const result = await new UseHandler().execute({ args, rawArgs: ['use', ...args], cwd: project, frameworkRoot: state.source });
+      expect(result.exitCode, result.message).toBe(0);
+    });
+    const result = await deploy('sdlc', ['--resource-token-env', 'SYNTHETIC_RESOURCE_CREDENTIAL']);
+    expect(result.exitCode, result.message).toBe(0);
+    expect(childArgs).toEqual(expect.arrayContaining(['--copy-all', '--no-context-files', '--no-attribution']));
+    expect(childArgs).not.toContain('--discovery-only');
+    expect(childArgs[childArgs.indexOf('--deploy-version') + 1]).toBe(version);
+    expect(childArgs[childArgs.indexOf('--rule-selection-mode') + 1]).toBe('sdlc');
+    expect(childOmitEnv).toEqual(['AIWG_RESOURCE_TOKEN', 'SYNTHETIC_RESOURCE_CREDENTIAL']);
+    expect(state.calls.at(-1)).toContain('--discovery-only');
+  }, 90_000);
+
   it.each([
     ['sdlc', []], ['sdlc-complete', []], ['all', []], ['all', ['--copy-all']],
   ] as const)('keeps %s %j rules and RULES-INDEX identical on first use and redeploy', async (bundle, options) => {

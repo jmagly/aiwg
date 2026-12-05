@@ -23,6 +23,7 @@ import path from 'path';
 import os from 'os';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { sameSkillOwner } from '../../providers/skill-ownership.mjs';
 import { resolveOmpPaths } from '../../providers/omp-paths.mjs';
 import YAML from 'yaml';
@@ -655,7 +656,7 @@ async function validateDeployedModelWrappers(options: {
   filtered: boolean;
   verbose: boolean;
 }): Promise<HandlerResult | null> {
-  if (useDeployment?.indexOnly) return null;
+  if (useDeployment.getStore()?.indexOnly) return null;
   const paths = getProviderPaths(options.provider);
   const agentsPath = paths.agents ? resolveProviderPath(options.target, paths.agents) : null;
   const { collectProviderInventory } = await import('../../providers/provider-inventory.js');
@@ -1707,29 +1708,31 @@ let usePreviewActions: Set<string> | undefined;
 // Recursive framework/addon/provider passes share the boundary's resolved policy.
 async function generateDeploymentContextFiles(options: ContextPipelineOptions): Promise<ContextPipelineResult> {
   const result = await generateContextFiles(options);
-  useDeployment?.contextFiles.push(result);
+  useDeployment.getStore()?.contextFiles.push(result);
   return result;
 }
 
-let useDeployment: { indexOnly?: boolean; ruleSelectionMode?: string; resourceCredentials?: Awaited<ReturnType<typeof prepareResourceCredentials>>; version: string; skipAttribution?: boolean; skipContextFiles: boolean; contextFiles: ContextPipelineResult[] } | undefined;
+// Keep overlapping executions isolated while recursive passes inherit policy.
+const useDeployment = new AsyncLocalStorage<{ indexOnly?: boolean; ruleSelectionMode?: string; resourceCredentials?: Awaited<ReturnType<typeof prepareResourceCredentials>>; version: string; skipAttribution?: boolean; skipContextFiles: boolean; contextFiles: ContextPipelineResult[] }>();
 function useDeploymentArgs(args: string[]): string[] {
-  const forwarded = discoveryDeploymentArgs(args, useDeployment?.indexOnly === true);
+  const deployment = useDeployment.getStore();
+  const forwarded = discoveryDeploymentArgs(args, deployment?.indexOnly === true);
   const modeIndex = args.indexOf('--mode');
-  if (useDeployment && modeIndex >= 0) useDeployment.ruleSelectionMode ??= args[modeIndex + 1];
-  if (useDeployment?.ruleSelectionMode && !forwarded.includes('--rule-selection-mode')) forwarded.push('--rule-selection-mode', useDeployment.ruleSelectionMode);
-  if (useDeployment && !forwarded.includes('--deploy-version')) forwarded.push('--deploy-version', useDeployment.version);
-  if (useDeployment?.skipContextFiles && !forwarded.includes('--no-context-files')) forwarded.push('--no-context-files');
-  if (useDeployment?.skipAttribution && !forwarded.includes('--no-attribution')) forwarded.push('--no-attribution');
+  if (deployment && modeIndex >= 0) deployment.ruleSelectionMode ??= args[modeIndex + 1];
+  if (deployment?.ruleSelectionMode && !forwarded.includes('--rule-selection-mode')) forwarded.push('--rule-selection-mode', deployment.ruleSelectionMode);
+  if (deployment && !forwarded.includes('--deploy-version')) forwarded.push('--deploy-version', deployment.version);
+  if (deployment?.skipContextFiles && !forwarded.includes('--no-context-files')) forwarded.push('--no-context-files');
+  if (deployment?.skipAttribution && !forwarded.includes('--no-attribution')) forwarded.push('--no-attribution');
   return forwarded;
 }
 function deploymentVersion(root: string): string {
-  return useDeployment?.version ?? resolveDeployVersion(root);
+  return useDeployment.getStore()?.version ?? resolveDeployVersion(root);
 }
 function createUseScriptRunner(frameworkRoot: string) {
   const runner = createScriptRunner(frameworkRoot);
   return {
     async run(script: string, args: string[], options: Parameters<typeof runner.run>[2] = {}): Promise<HandlerResult> {
-      options = { ...options, omitEnv: useDeployment?.resourceCredentials?.omitEnv ?? ['AIWG_RESOURCE_TOKEN'] };
+      options = { ...options, omitEnv: useDeployment.getStore()?.resourceCredentials?.omitEnv ?? ['AIWG_RESOURCE_TOKEN'] };
       if (script === 'tools/agents/deploy-agents.mjs') args = useDeploymentArgs(args);
       if (!usePreviewActions) return runner.run(script, args, options);
       const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'aiwg-use-preview-'));
@@ -2424,7 +2427,7 @@ async function deployOmpUserSource(opts: {
   await adapter.deploy({ srcRoot: opts.source, target: opts.target, provider: 'omp', scope: 'user',
     mode: opts.mode ?? 'general', deployCommands: true, deploySkills: true, deployRules: true,
     skillsOnly: !opts.copyAll, kernelOnly: !opts.copyAll, discoveryOnly: !opts.copyAll, copyMode: true,
-    copyStandardSkills: opts.copyAll, quiet: true, contextFiles: !useDeployment?.skipContextFiles, deployVersion: deploymentVersion(opts.frameworkRoot) });
+    copyStandardSkills: opts.copyAll, quiet: true, contextFiles: !useDeployment.getStore()?.skipContextFiles, deployVersion: deploymentVersion(opts.frameworkRoot) });
   const sourceBundles = new Set([opts.source]);
   const { resourceDirs } = resolveOmpPaths({ cwd: opts.target });
   const entries: Record<'agents' | 'commands' | 'skills' | 'rules' | 'behaviors', string[]> = {
@@ -2662,7 +2665,7 @@ export class UseHandler implements CommandHandler {
     const selectedCopy = await executeCopySelection(ctx, next => this.execute(next));
     if (selectedCopy) return selectedCopy;
     if (ctx.args.includes('--declare')) return (await import('./bundle-declaration.js')).declareBundle(ctx);
-    let resourceCredentials = useDeployment?.resourceCredentials;
+    let resourceCredentials = useDeployment.getStore()?.resourceCredentials;
     try {
       if (!resourceCredentials) {
         resourceCredentials = await prepareResourceCredentials(ctx.args);
@@ -2673,8 +2676,8 @@ export class UseHandler implements CommandHandler {
     }
     const invalidOption = validateUseOptions(ctx.args, this.preparedProviderContinuations);
     if (invalidOption) return { exitCode: 2, message: invalidOption };
-    const previousDeployment = useDeployment;
-    useDeployment = {
+    const previousDeployment = useDeployment.getStore();
+    return useDeployment.run({
       indexOnly: !ctx.args.includes('--copy-all') && !ctx.args.includes('--copy-standard-skills'),
       resourceCredentials,
       ruleSelectionMode: previousDeployment?.ruleSelectionMode,
@@ -2682,32 +2685,32 @@ export class UseHandler implements CommandHandler {
       skipAttribution: previousDeployment?.skipAttribution || ctx.args.includes('--no-attribution'),
       skipContextFiles: previousDeployment?.skipContextFiles || ctx.args.includes('--no-context-files'),
       contextFiles: previousDeployment?.contextFiles ?? [],
-    };
-    const journal = previousDeployment ? undefined : new ContextWriteJournal();
-    try {
-      let result: HandlerResult;
-      try { result = await this.executeDeployment(ctx); }
-      catch (error) {
-        result = { exitCode: 1, message: error instanceof Error ? error.message : String(error) };
-      }
-      if (journal) {
-        const rollback = result.exitCode !== 0 ? journal.rollback() : undefined;
-        if (ctx.args.includes('--json')) {
-          let structured;
-          try { structured = JSON.parse(result.message || '{}'); }
-          catch { structured = { exitCode: result.exitCode, message: result.message }; }
-          structured.contextFiles = useDeployment.contextFiles;
-          if (rollback) structured.contextRollback = rollback;
-          result = { ...result, message: JSON.stringify(structured, null, 2), rawOutput: true };
-        } else if (rollback?.conflicts.length) {
-          result.message = [result.message, ...rollback.conflicts.map(conflict => `Context rollback conflict: ${conflict.path}: ${conflict.reason}`)].filter(Boolean).join('\n');
+    }, async () => {
+      const journal = previousDeployment ? undefined : new ContextWriteJournal();
+      try {
+        let result: HandlerResult;
+        try { result = await this.executeDeployment(ctx); }
+        catch (error) {
+          result = { exitCode: 1, message: error instanceof Error ? error.message : String(error) };
         }
+        if (journal) {
+          const rollback = result.exitCode !== 0 ? journal.rollback() : undefined;
+          if (ctx.args.includes('--json')) {
+            let structured;
+            try { structured = JSON.parse(result.message || '{}'); }
+            catch { structured = { exitCode: result.exitCode, message: result.message }; }
+            structured.contextFiles = useDeployment.getStore()!.contextFiles;
+            if (rollback) structured.contextRollback = rollback;
+            result = { ...result, message: JSON.stringify(structured, null, 2), rawOutput: true };
+          } else if (rollback?.conflicts.length) {
+            result.message = [result.message, ...rollback.conflicts.map(conflict => `Context rollback conflict: ${conflict.path}: ${conflict.reason}`)].filter(Boolean).join('\n');
+          }
+        }
+        return reportDiscovery(ctx, result, useDeployment.getStore()!.indexOnly === true);
+      } finally {
+        journal?.dispose();
       }
-      return reportDiscovery(ctx, result, useDeployment.indexOnly === true);
-    } finally {
-      journal?.dispose();
-      useDeployment = previousDeployment;
-    }
+    });
   }
 
   private async executeDeployment(ctx: HandlerContext): Promise<HandlerResult> {
@@ -2841,7 +2844,7 @@ export class UseHandler implements CommandHandler {
         }
       }
       // Captured deploy passes suppress stderr on success; report operator choices here.
-      if (coreResult.exitCode === 0 && !dryRun && providers.includes('claude') && !useDeployment?.skipAttribution) {
+      if (coreResult.exitCode === 0 && !dryRun && providers.includes('claude') && !useDeployment.getStore()?.skipAttribution) {
         for (const root of new Set([projectDir, ...(requestedScope === 'user' ? [os.homedir()] : [])])) {
           const settings = await installAiwgHooks({ projectPath: root, frameworkRoot, hooks: false, dryRun: true });
           for (const warning of settings?.warnings || []) originalConsole.warn(`Claude settings: ${warning}`);
@@ -2862,7 +2865,7 @@ export class UseHandler implements CommandHandler {
               scope: effectiveScope,
               requestedBundles: [requestedBundle],
             };
-            const sourceResolution = await resolveProviderReceiptSource({ ...receiptOptions, credentialProvider: useDeployment?.resourceCredentials?.credentialProvider });
+            const sourceResolution = await resolveProviderReceiptSource({ ...receiptOptions, credentialProvider: useDeployment.getStore()?.resourceCredentials?.credentialProvider });
             await finalizeProviderTransformationReceipt({ ...receiptOptions, ...sourceResolution });
           } catch (error) {
             await finalizeProviderTransformationReceipt({
@@ -3596,7 +3599,7 @@ export class UseHandler implements CommandHandler {
         }
 
         if (!dryRunAddon && provider === 'omp' && (detectScope(remainingArgs) === 'user' || remainingArgs.includes('--user'))) {
-          try { await deployOmpUserSource({ frameworkRoot, source: addonSource, target, bundle: framework, copyAll: useDeployment?.indexOnly !== true }); }
+          try { await deployOmpUserSource({ frameworkRoot, source: addonSource, target, bundle: framework, copyAll: useDeployment.getStore()?.indexOnly !== true }); }
           catch (error) { return { exitCode: 1, message: `OMP user deployment failed: ${error instanceof Error ? error.message : String(error)}` }; }
         }
 
@@ -3793,7 +3796,7 @@ export class UseHandler implements CommandHandler {
         if (unsupported) return { exitCode: 1, message: unsupported };
         const resolved = resolveBuiltInProviderForUse(local.provider);
         // Pi's discovery projection reads the preceding provider's recorded selection.
-        if (useDeployment?.indexOnly && resolved.provider === 'pi') { canPrepareConcurrently = false; break; }
+        if (useDeployment.getStore()?.indexOnly && resolved.provider === 'pi') { canPrepareConcurrently = false; break; }
         if (!PREPARABLE_BUILTIN_PROVIDERS.has(resolved.provider)) { canPrepareConcurrently = false; break; }
         const args = useDeploymentArgs(withProviderOverride([...deployFilteredArgs], resolved.provider));
         if (framework === 'all') {
@@ -4397,7 +4400,7 @@ export class UseHandler implements CommandHandler {
         const r = await installAiwgHooks({
           projectPath: target,
           frameworkRoot,
-          attribution: !useDeployment?.skipAttribution && !remainingArgs.includes('--no-attribution'),
+          attribution: !useDeployment.getStore()?.skipAttribution && !remainingArgs.includes('--no-attribution'),
           dryRun,
           verbose,
         });
