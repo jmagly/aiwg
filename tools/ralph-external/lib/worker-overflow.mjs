@@ -83,7 +83,8 @@ export async function stopOverflowWorker(launch, {
     if (recorded) return recorded;
     try {
       const native = unitStatus(launch.unit, { timeoutMs: remaining() });
-      if (!native.active) return recordUnitResult(launch, native, { termination: 'confirmed', delivered, ...(diagnostic ? { diagnostic } : {}) });
+      // Only a definite inactive state confirms; unknown (`active: null`) keeps polling.
+      if (native?.active === false) return recordUnitResult(launch, native, { termination: 'confirmed', delivered, ...(diagnostic ? { diagnostic } : {}) });
     }
     catch { /* Retry unavailable/transient unit state until the deadline. */ }
     if (clock() >= deadline) break;

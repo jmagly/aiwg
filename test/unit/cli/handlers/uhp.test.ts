@@ -40,9 +40,13 @@ async function workspace(): Promise<string> {
 }
 
 describe('uhp CLI handler', () => {
-  it('is registered for packaged command routing and never advertises a bearer argument', () => {
+  it('is registered for packaged command routing and never advertises a bearer argument', async () => {
     expect(allHandlers).toContain(uhpHandler);
     expect(uhpHandler.id).toBe('uhp');
+    const help = await uhpHandler.help!(context(process.cwd(), []));
+    expect(help.exitCode).toBe(0);
+    expect(help.message).toContain('Credentials are resolved from the profile');
+    expect(help.message).not.toMatch(/--(?:bearer|token|api-key|authorization)\b/i);
   });
 
   it('requires explicit profile routing', async () => {
@@ -55,7 +59,10 @@ describe('uhp CLI handler', () => {
     const cwd = await workspace();
     process.env.AIWG_UHP_TEST_TOKEN = 'cli-secret';
     const calls: Headers[] = [];
-    vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => {
+    const requests: Array<{ url: string; method: string; body: unknown }> = [];
+    vi.stubGlobal('fetch', async (input: unknown, init?: RequestInit) => {
+      requests.push({ url: String(input), method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : null });
       const headers = new Headers(init?.headers); calls.push(headers);
       const body = init?.method === 'POST'
         ? { id: 'resp_cli', object: 'response', created_at: 1787600000, status: 'completed', model: 'fixture', output: [], metadata: { harness_id: 'chrn_cli', session_id: 'hsesscli' }, usage: null }
@@ -66,6 +73,11 @@ describe('uhp CLI handler', () => {
     const run = await uhpHandler.execute(context(cwd, ['run', '--profile', 'local', '--input', 'smoke']));
     expect(discovery.exitCode).toBe(0);
     expect(run.exitCode).toBe(0);
+    expect(requests).toEqual([
+      { url: 'http://127.0.0.1:8787/v1/uhp', method: 'GET', body: null },
+      { url: 'http://127.0.0.1:8787/v1/responses', method: 'POST',
+        body: { input: 'smoke', metadata: {}, stream: false } },
+    ]);
     expect(calls[0]!.get('Authorization')).toBeNull();
     expect(calls[1]!.get('Authorization')).toBe('Bearer cli-secret');
     expect(run.message).not.toContain('cli-secret');

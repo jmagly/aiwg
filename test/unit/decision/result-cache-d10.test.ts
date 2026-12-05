@@ -75,7 +75,11 @@ describe('result cache bound to the shared D10 lifecycle policy', () => {
     await cache.evaluate(request(100, 'source'), async () => evidence('receipt-1'));
     const other = { ...actor, workspaceId: 'other' };
     await cache.evaluate({ ...request(100, 'other'), actor: other }, async () => evidence('receipt-1'));
-    const file = join(dir, (await readdir(dir)).find(name => name.endsWith('.json'))!);
+    const entryId = (await store.read(actor, key))!.entryId;
+    const entries = await Promise.all((await readdir(dir)).filter(name => name.endsWith('.json')).map(async name => ({
+      name, entry: JSON.parse(await readFile(join(dir, name), 'utf8')),
+    })));
+    const file = join(dir, entries.find(value => value.entry.entryId === entryId)!.name);
     const tombstones: DecisionLifecycleTombstone[] = [];
     let holds: DecisionLifecycleHold[] = [{ subject: 'receipt-1', reason: 'litigation', scope: ['cache'], expiresAt: 1_000, authorizedBy: 'counsel' }];
     // The host resolves links from its own index; the cache supplies opaque entry IDs only.
