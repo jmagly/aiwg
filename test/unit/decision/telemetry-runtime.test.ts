@@ -99,6 +99,21 @@ describe('decision telemetry runtime golden traces', () => {
       .toEqual(golden.scenarios['malformed-id-source']);
   });
 
+  it.each(['throw', 'reject'] as const)('isolates exporter %s with valid telemetry IDs', async mode => {
+    const spans: DecisionTelemetrySpan[] = [];
+    const configured = request(adapter(async input => success(input.alias)), spans);
+    const expected = await evaluateDecisionRuleset({ ...configured, telemetry: undefined });
+    configured.telemetry.hook.emit = span => {
+      spans.push(span);
+      if (mode === 'throw') throw new Error('sink rejected');
+      return Promise.reject(new Error('sink rejected'));
+    };
+    expect(await evaluateDecisionRuleset(configured)).toEqual(expected);
+    expect(spans).toHaveLength(13);
+    expect(spans[0]?.name).toBe('decision.workflow');
+    expect(spans.at(-1)?.name).toBe('decision.persist');
+  });
+
   it('links durable review completion to the approved action span', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'aiwg-telemetry-review-')); directories.push(directory);
     const spans: DecisionTelemetrySpan[] = []; const now = { value: 1_000 };
