@@ -24,6 +24,7 @@ import { createScriptRunner } from './script-runner.js';
 import { createUseHandler } from './use.js';
 import { canonicalDesktopProviderId } from '../../providers/devin-compat.mjs';
 import { automaticRemovalAllowed } from '../../providers/deployment-preservation.mjs';
+import { applyRemovalTransaction } from '../../providers/removal-transaction.js';
 import { refreshDeclaredBundles } from './refresh-bundles.js';
 import { bundledRuleOutputNames } from './refresh-rule-inventory.js';
 import { checkManagedDeployment, sourcePrebuiltIndexRepairHint, type StaleManagedDeployment } from './refresh-managed-deployment.js';
@@ -37,6 +38,7 @@ import {
   writeAiwgConfig,
   hashManifest,
   getProviderParallelismDefaults,
+  type AiwgConfig,
 } from '../../config/aiwg-config.js';
 import { discoverProjectLocalBundles } from '../../extensions/project-local-discovery.js';
 import { detectInstalledWorkerClis, evaluateWorkerDispatchOffer, workerDispatchOfferHint } from '../../models/worker-dispatch-offer.js';
@@ -58,6 +60,32 @@ const PROVIDER_AGENT_DIRS: Record<string, string> = {
   warp: '.warp/agents',
   devin: '.devin/agents',
 };
+
+async function retireClaudeStewardWrapper(projectRoot: string, config: AiwgConfig | null, dryRun: boolean): Promise<boolean> {
+  const commands = path.join(projectRoot, '.claude', 'commands');
+  const name = 'steward.md';
+  const wrapper = path.join(commands, name);
+  const sidecar = path.join(commands, '.aiwg-manifest.json');
+  try {
+    if (!(await fs.lstat(wrapper)).isFile() || !(await fs.lstat(sidecar)).isFile()) return false;
+    const before = await fs.readFile(sidecar);
+    const receipt = JSON.parse(before.toString('utf8'));
+    if (receipt?.managed?.[name]?.kind !== 'skill-command') return false;
+    const content = await fs.readFile(wrapper);
+    if (!automaticRemovalAllowed(projectRoot, 'claude', wrapper, config ?? undefined)) return false;
+    if (!dryRun) {
+      delete receipt.managed[name];
+      await applyRemovalTransaction([
+        { path: wrapper, before: content, after: null },
+        { path: sidecar, before, after: Buffer.from(JSON.stringify(receipt, null, 2) + '\n') },
+      ]);
+    }
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || error instanceof SyntaxError) return false;
+    throw error;
+  }
+}
 
 export async function currentBundledAgentBasenames(frameworkRoot: string): Promise<Set<string>> {
   return new Set((await collectPackagedAgentInventory(frameworkRoot)).keys());
@@ -742,6 +770,9 @@ export const refreshHandler: CommandHandler = {
     // pushed the project over its context budget (#2540).
     if (deploymentFailures.length === 0) {
       try {
+        if (detectedProvider === 'claude' && await retireClaudeStewardWrapper(ctx.cwd, refreshConfig, dryRun) && !quiet) {
+          ui.dim(`  ${dryRun ? 'Would remove' : 'Removed'} obsolete Claude command wrapper .claude/commands/steward.md`);
+        }
         const pruneResult = await pruneStaleManagedAgentFiles({
           projectRoot: ctx.cwd,
           frameworkRoot,
