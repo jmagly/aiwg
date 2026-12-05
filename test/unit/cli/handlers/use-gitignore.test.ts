@@ -14,11 +14,22 @@ import {
   gitignorePatternsForDeploy,
 } from '../../../../src/cli/handlers/use.js';
 
+// Keep the required policy independent of the list supplied by the implementation.
+const REQUIRED_RUNTIME_PATTERNS = [
+  '.aiwg/working/',
+  '.aiwg/backups/',
+  '.aiwg/.index/',
+  '.aiwg/ralph/',
+  '.aiwg/ralph-external/',
+  '.aiwg/security-engineering/reviews/disclosures/',
+];
+
 describe('first non-dry-run deploy ignores AIWG runtime dirs (#3635)', () => {
   it('appends runtime patterns and preserves existing .gitignore lines', async () => {
     const projectRoot = await mkdtemp(join(tmpdir(), 'aiwg-use-gitignore-'));
     try {
-      await writeFile(join(projectRoot, '.gitignore'), 'node_modules/\n');
+      const original = '# Operator patterns\nnode_modules/\n\n!important.txt\n';
+      await writeFile(join(projectRoot, '.gitignore'), original);
       expect(gitignorePatternsForDeploy('codex')).toEqual(
         expect.arrayContaining(AIWG_RUNTIME_PATTERNS),
       );
@@ -30,8 +41,9 @@ describe('first non-dry-run deploy ignores AIWG runtime dirs (#3635)', () => {
 
       const content = await readFile(join(projectRoot, '.gitignore'), 'utf8');
       expect(content).toContain('node_modules/\n');
-      for (const pattern of AIWG_RUNTIME_PATTERNS) {
-        expect(content).toContain(pattern);
+      expect(content.slice(0, original.length)).toBe(original);
+      for (const pattern of new Set([...REQUIRED_RUNTIME_PATTERNS, ...AIWG_RUNTIME_PATTERNS])) {
+        expect(content.split('\n')).toContain(pattern);
       }
 
       // Append-only: a second deploy adds nothing further.
@@ -60,8 +72,8 @@ describe('first non-dry-run deploy ignores AIWG runtime dirs (#3635)', () => {
         verbose: false,
       });
       const content = await readFile(join(projectRoot, '.gitignore'), 'utf8');
-      for (const pattern of AIWG_RUNTIME_PATTERNS) {
-        expect(content).toContain(pattern);
+      for (const pattern of new Set([...REQUIRED_RUNTIME_PATTERNS, ...AIWG_RUNTIME_PATTERNS])) {
+        expect(content.split('\n')).toContain(pattern);
       }
     } finally {
       await rm(projectRoot, { recursive: true, force: true });
