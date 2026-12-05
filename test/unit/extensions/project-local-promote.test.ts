@@ -243,7 +243,7 @@ describe('promoteProjectLocalBundle (#1037)', () => {
     expect(log).toContain('] promote | promote: foo:extension |');
   });
 
-  it('emits promote-failed when destination already exists (no copy attempted)', async () => {
+  it('does not emit activity when destination already exists (no copy attempted)', async () => {
     writeBundle(projectDir, 'foo');
     const config = makeConfig('foo');
     mkdirSync(join(frameworkRoot, 'agentic/code/addons/foo'), { recursive: true });
@@ -252,5 +252,6 @@ describe('promoteProjectLocalBundle (#1037)', () => {
     expect(r.ok).toBe(false);
     // pre-flight failure → no activity entry expected (no operation actually attempted)
     // (matches design: only `promote` and `promote-failed` for actual copy attempts)
+    expect(existsSync(join(projectDir, '.aiwg', 'activity.log'))).toBe(false);
   });
 });

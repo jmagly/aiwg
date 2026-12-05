@@ -15,6 +15,8 @@ import {
 } from '../../../src/extensions/project-local-discovery.js';
 import { PROJECT_LOCAL_SEARCH_PATHS_ENV } from '../../../src/extensions/project-local-paths.js';
 
+import { writeBundle, writeBundleAtRoot, validManifest } from '../../helpers/project-local-discovery-fixtures.js';
+
 const ARTIFACT_ENV_KEYS = [
   'AIWG_ARTIFACTS_PATH',
   'AIWG_PROJECT_ARTIFACTS_PATH',
@@ -28,42 +30,6 @@ function makeTmpDir(): string {
   const dir = join(tmpdir(), `aiwg-pl-discovery-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
   mkdirSync(dir, { recursive: true });
   return dir;
-}
-
-function writeBundle(
-  projectDir: string,
-  type: 'extensions' | 'addons' | 'frameworks' | 'plugins' | 'providers',
-  name: string,
-  manifest: Record<string, unknown>
-): void {
-  writeBundleAtRoot(join(projectDir, '.aiwg'), type, name, manifest);
-}
-
-function writeBundleAtRoot(
-  rootDir: string,
-  type: 'extensions' | 'addons' | 'frameworks' | 'plugins' | 'providers',
-  name: string,
-  manifest: Record<string, unknown>
-): void {
-  const bundleDir = join(rootDir, type, name);
-  mkdirSync(bundleDir, { recursive: true });
-  writeFileSync(join(bundleDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
-}
-
-function validManifest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    id: 'foo',
-    type: 'addon',
-    name: 'Foo',
-    version: '1.0.0',
-    description: 'Test addon',
-    manifestVersion: '1',
-    platforms: { claude: 'full' },
-    keywords: ['test'],
-    deployment: { pathTemplate: '.{platform}/skills/{id}.md' },
-    addonConfig: { entry: { skills: 'skills/' } },
-    ...overrides,
-  };
 }
 
 describe('project-local-discovery', () => {
@@ -386,63 +352,6 @@ describe('project-local-discovery', () => {
       const result = await discoverProjectLocalBundles(tmpDir);
       expect(result.bundles).toHaveLength(0);
       expect(result.errors.some((e) => e.field === '(file size)')).toBe(true);
-    });
-  });
-
-  describe('NFR-PL-10: symlink refusal', () => {
-    it('refuses symlinked bundle directory by default', async () => {
-      // Create a real bundle outside .aiwg
-      const realBundle = join(tmpDir, 'real-bundle');
-      mkdirSync(realBundle);
-      writeFileSync(join(realBundle, 'manifest.json'), JSON.stringify(validManifest({ id: 'real' })));
-
-      // Create a symlink at .aiwg/addons/foo pointing to real-bundle
-      mkdirSync(join(tmpDir, '.aiwg', 'addons'), { recursive: true });
-      try {
-        symlinkSync(realBundle, join(tmpDir, '.aiwg', 'addons', 'foo'));
-      } catch {
-        // skip on platforms that disallow symlinks for the test user
-        return;
-      }
-
-      const result = await discoverProjectLocalBundles(tmpDir);
-      expect(result.bundles).toHaveLength(0);
-      expect(result.errors.some((e) => e.actual === 'symlink')).toBe(true);
-    });
-
-    it('accepts symlinked bundle directory when allowSymlinks is true', async () => {
-      const realBundle = join(tmpDir, 'real-bundle');
-      mkdirSync(realBundle);
-      writeFileSync(join(realBundle, 'manifest.json'), JSON.stringify(validManifest({ id: 'real' })));
-
-      mkdirSync(join(tmpDir, '.aiwg', 'addons'), { recursive: true });
-      try {
-        symlinkSync(realBundle, join(tmpDir, '.aiwg', 'addons', 'foo'));
-      } catch {
-        return;
-      }
-
-      const result = await discoverProjectLocalBundles(tmpDir, { allowSymlinks: true });
-      expect(result.bundles).toHaveLength(1);
-      expect(result.bundles[0].id).toBe('real');
-    });
-  });
-
-  describe('NFR-PL-6: case-conflict refusal', () => {
-    it('refuses two bundles within the same type that differ only in case', async () => {
-      writeBundle(tmpDir, 'addons', 'foo', validManifest({ id: 'foo' }));
-      writeBundle(tmpDir, 'addons', 'Foo', validManifest({ id: 'Foo' }));
-      // On case-insensitive filesystems, the second writeBundle may overwrite
-      // the first. Skip the test if only one bundle resulted.
-      const result = await discoverProjectLocalBundles(tmpDir);
-      // Either: refused (case-sensitive FS) or same id seen twice
-      if (result.bundles.length === 0) {
-        // Both refused due to case collision
-        expect(result.errors.some((e) => e.field === 'id')).toBe(true);
-      } else {
-        // Single FS entry won — this is a CI-platform-dependent outcome, accept it
-        expect(result.bundles.length).toBeLessThanOrEqual(1);
-      }
     });
   });
 

@@ -31,8 +31,10 @@ describe('detectProjectSignal performance (NFR-PERF-01)', () => {
     const samples: number[] = [];
     for (let i = 0; i < 50; i++) {
       const t0 = performance.now();
-      detectProjectSignal(root);
+      const result = detectProjectSignal(root);
       samples.push(performance.now() - t0);
+      // A fast no-op must not satisfy the detection performance claim.
+      expect(result).toEqual({ found: true, signal: '.git', foundAt: root });
     }
     samples.sort((a, b) => a - b);
     const median = samples[Math.floor(samples.length / 2)] ?? 0;

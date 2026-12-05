@@ -101,11 +101,13 @@ describe('project-local-activity (#1037)', () => {
       { id: 'foo', type: 'extension' },
       { id: 'bar', type: 'addon' },
       { id: 'baz', type: 'plugin' },
+      { id: 'foo', type: 'addon' },
     ]);
     raw = readFileSync(logPath, 'utf-8');
     expect((raw.match(/discover: foo:extension/g) ?? []).length).toBe(1);
     expect((raw.match(/discover: bar:addon/g) ?? []).length).toBe(1);
     expect((raw.match(/discover: baz:plugin/g) ?? []).length).toBe(1);
+    expect((raw.match(/discover: foo:addon/g) ?? []).length).toBe(1);
   });
 
   it('non-blocking: append returns even when storage write throws', async () => {

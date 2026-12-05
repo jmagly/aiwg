@@ -184,6 +184,8 @@ describe('removeProjectLocalBundle (#1037 / #1048)', () => {
     deployArtifacts(projectDir);
     const hashes = await hashBundleArtifacts(dir);
     const config = makeConfig('foo', hashes);
+    const operatorFile = join(projectDir, '.claude', '.aiwg', 'skills', 'demo-skill', 'operator-notes.md');
+    writeFileSync(operatorFile, 'operator-owned notes');
 
     const result = await removeProjectLocalBundle(config, projectDir, 'foo');
 
@@ -194,6 +196,7 @@ describe('removeProjectLocalBundle (#1037 / #1048)', () => {
     expect(existsSync(join(projectDir, '.claude', '.aiwg', 'skills', 'demo-skill', 'SKILL.md'))).toBe(false);
     expect(existsSync(join(projectDir, '.claude', '.aiwg', 'skills', 'demo-skill', '.aiwg-managed'))).toBe(false);
     expect(config.installed['foo']).toBeUndefined();
+    expect(readFileSync(operatorFile, 'utf8')).toBe('operator-owned notes');
 
     // Source preserved
     expect(existsSync(join(dir, 'rules', 'r1.md'))).toBe(true);

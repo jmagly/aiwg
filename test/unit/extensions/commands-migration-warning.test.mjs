@@ -43,7 +43,7 @@ const OPERATOR = '# My own command\n';
 describe('migrateCommandsDirectory skip warning (#2541)', () => {
   it('names the resolved files instead of a placeholder', async () => {
     const dir = await commandsDir({ 'flow-a.md': MANAGED, 'flow-b.md': MANAGED });
-    migrateCommandsDirectory(dir, { skipCommandsMigration: true });
+    expect(migrateCommandsDirectory(dir, { skipCommandsMigration: true })).toBe(false);
 
     const output = warnings.join('\n');
     expect(output).toContain('flow-a.md');
@@ -51,6 +51,8 @@ describe('migrateCommandsDirectory skip warning (#2541)', () => {
     expect(output).not.toContain('<command>.md');
     // The automated path is named, since AIWG wrote these files.
     expect(output).toContain('--skip-commands-migration');
+    expect(await fs.readFile(path.join(dir, 'flow-a.md'), 'utf8')).toBe(MANAGED);
+    expect(await fs.readFile(path.join(dir, 'flow-b.md'), 'utf8')).toBe(MANAGED);
   });
 
   it('warns once per directory, not once per deployed unit', async () => {

@@ -46,6 +46,7 @@ describe('new project safety (#4278)', () => {
       expect(result.status).not.toBe(0);
       expect(result.stderr).toMatch(/Unknown option|requires a value/);
       expect(readdirSync(project)).toEqual([]);
+      expect(readdirSync(home)).toEqual([]);
     },
   );
 
@@ -57,6 +58,7 @@ describe('new project safety (#4278)', () => {
       expect(result.stderr).toContain('aiwg new .');
       expect(readdirSync(project)).toEqual(['keep.txt']);
       expect(readFileSync(join(project, 'keep.txt'), 'utf8')).toBe('preserve me');
+      expect(readdirSync(home)).toEqual([]);
     },
   );
 

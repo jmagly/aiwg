@@ -4,10 +4,11 @@
 // `cwd` at a real tmp tree so the detect.ts integration is exercised
 // alongside the warning path.
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import * as detection from '../../../../src/cli/project-isolation/detect.js';
 import {
   maybeWarnProjectIsolation,
   WARNING_TEXT,
@@ -34,6 +35,7 @@ describe('maybeWarnProjectIsolation', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     rmSync(base, { recursive: true, force: true });
   });
 
@@ -135,12 +137,21 @@ describe('maybeWarnProjectIsolation', () => {
   });
 
   it('emits warning when cwd === / with no signals', async () => {
-    // Use the tmp dir as both cwd and home, but force isUnsuitableCwd
-    // by checking "/" directly. We can't easily put a tmpdir at "/", so
-    // we drive the path via the home param matching the cwd as a stand-in
-    // for an unsuitable location and rely on the per-signal walk being
-    // negative. The "/" branch itself is covered in detect.test.ts.
-    expect(WARNING_TEXT.length).toBeGreaterThan(0);
+    // Isolate host filesystem contents while keeping the warning decision real.
+    const detect = vi.spyOn(detection, 'detectProjectSignal')
+      .mockReturnValue({ found: false, signal: null, foundAt: null });
+    const delay = vi.fn(noopDelay);
+    const result = await maybeWarnProjectIsolation({
+      cwd: '/', home: '/home/alice', env: {},
+      writer: m => writes.push(m),
+      logActivity: async (op, summary) => { activity.push({ op, summary }); },
+      delayWithCancel: delay,
+    });
+    expect(detect).toHaveBeenCalledWith('/');
+    expect(result).toEqual({ outcome: 'warned', cancelled: false });
+    expect(writes).toEqual([WARNING_TEXT]);
+    expect(delay).toHaveBeenCalledWith(3000);
+    expect(activity).toEqual([{ op: 'warn', summary: 'no-project-signal: /' }]);
   });
 
   it('activity-log failure does not block the warning return', async () => {
