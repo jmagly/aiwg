@@ -249,7 +249,15 @@ describe('project-local matrix (#1046)', () => {
 
         const discovery = await discoverProjectLocalBundles(tmpDir);
         const upstream = await buildUpstreamRegistry({ frameworkRoot, cacheRoot });
+        expect(upstream.byId.get('three-way')?.map(art => art.source).sort()).toEqual(['bundled', 'cache']);
+        expect(upstream.byKey.get('rule:three-way')).toMatchObject({
+          source: 'cache', sourcePath: join(cacheDir, 'three-way.md'),
+        });
         const verdict = await resolveShadows(discovery.bundles, upstream);
+        expect(verdict.shadows[0]).toMatchObject({
+          bundleId: 'mine', artifactSourcePath: join(bundle, 'rules', 'three-way.md'),
+          upstream: { source: 'cache', sourcePath: join(cacheDir, 'three-way.md') },
+        });
 
         // Exactly one shadow surfaced; verdict is deploy-with-warning (not safety-critical)
         expect(verdict.shadows).toHaveLength(1);

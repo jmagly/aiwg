@@ -202,10 +202,19 @@ describe('scaffoldProjectLocalBundle (#1050)', () => {
   });
 
   it('refuses to overwrite an existing bundle', async () => {
-    await scaffoldProjectLocalBundle({ type: 'extension', name: 'twice', projectDir });
+    const first = await scaffoldProjectLocalBundle({ type: 'extension', name: 'twice', projectDir });
+    const preserved = new Map(first.filesCreated.map(file => {
+      const path = join(first.bundlePath, file);
+      // Use operator-authored bytes so a repeated default scaffold is detectable.
+      writeFileSync(path, `custom content for ${file}\n`);
+      return [file, readFileSync(path)];
+    }));
     const second = await scaffoldProjectLocalBundle({ type: 'extension', name: 'twice', projectDir });
     expect(second.alreadyExists).toBe(true);
     expect(second.filesCreated).toEqual([]);
+    for (const [file, bytes] of preserved) {
+      expect(readFileSync(join(first.bundlePath, file))).toEqual(bytes);
+    }
   });
 
   it('README contains the identical-form portability reminder', async () => {

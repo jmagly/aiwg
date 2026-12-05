@@ -30,6 +30,17 @@ let consoleLogCalls: any[] = [];
 // Mock process.exit to prevent tests from actually exiting
 let exitCode: number | undefined;
 
+async function captureVersionContext(
+  args: string[], options: { cwd?: string; signal?: AbortSignal } = {},
+): Promise<HandlerContext[]> {
+  const { handlerMap } = await initRouter();
+  const execute = vi.spyOn(handlerMap.get('version')!, 'execute').mockResolvedValue({ exitCode: 0 });
+  try {
+    await run(args, options);
+    return execute.mock.calls.map(([ctx]) => ctx);
+  } finally { execute.mockRestore(); }
+}
+
 describe('router', () => {
   beforeEach(() => {
     // Reset tracking
@@ -333,8 +344,10 @@ describe('router', () => {
 
     describe('context building', () => {
       it('should pass command arguments to handler', async () => {
-        // Use version command which is simple and stable
-        await run(['version', '--dry-run']);
+        const contexts = await captureVersionContext(['version', '--dry-run']);
+        expect(contexts).toEqual([expect.objectContaining({
+          args: ['--dry-run'], rawArgs: ['version', '--dry-run'],
+        })]);
 
         // Should not error on valid command
         const errorMessages = consoleErrorCalls.flat().join(' ');
@@ -343,9 +356,11 @@ describe('router', () => {
       });
 
       it('should detect dry-run flag in context', async () => {
-        // Would need to mock handler to verify context
-        // For now, verify command runs without error
-        await run(['version', '--dry-run']);
+        const contexts = await captureVersionContext(['version', '--dry-run']);
+        expect(contexts).toEqual([expect.objectContaining({ dryRun: true })]);
+        expect(await captureVersionContext(['version'])).toEqual([
+          expect.objectContaining({ dryRun: false }),
+        ]);
 
         expect(exitCode).toBeUndefined();
       });
@@ -353,8 +368,9 @@ describe('router', () => {
       it('should use provided cwd option', async () => {
         const customCwd = '/custom/path';
 
-        // No error should occur
-        await run(['version'], { cwd: customCwd });
+        expect(await captureVersionContext(['version'], { cwd: customCwd })).toEqual([
+          expect.objectContaining({ cwd: customCwd }),
+        ]);
 
         expect(exitCode).toBeUndefined();
       });
@@ -362,23 +378,43 @@ describe('router', () => {
 
     describe('handler execution', () => {
       it('should execute handler with correct context', async () => {
-        // Test that execution completes
-        await run(['version']);
+        const controller = new AbortController();
+        const root = vi.spyOn(channelManager, 'getFrameworkRoot').mockResolvedValue('/fixture/framework');
+        try {
+          expect(await captureVersionContext(['version'], { signal: controller.signal })).toEqual([
+            { args: [], rawArgs: ['version'], cwd: process.cwd(), frameworkRoot: '/fixture/framework',
+              dryRun: false, signal: controller.signal },
+          ]);
+        } finally { root.mockRestore(); }
 
         expect(exitCode).toBeUndefined();
       });
 
       it('should handle missing handler gracefully', async () => {
-        // This is an edge case - registry has command but no handler
-        // Skip for now as it requires complex mocking
+        const { handlerMap } = await initRouter();
+        const handler = handlerMap.get('version')!;
+        expect(handler).toBeDefined();
+        handlerMap.delete('version');
+        try {
+          await expect(run(['version'])).rejects.toThrow('process.exit called with 1');
+          expect(exitCode).toBe(1);
+          expect(consoleErrorCalls.flat().join(' ')).toContain('No handler found for command: version');
+        } finally { handlerMap.set('version', handler); }
       });
     });
   });
 
   describe('error handling', () => {
     it('should handle registry loading errors', async () => {
-      // Would need to mock loadRegistry to throw
-      // Skip for now as this is a rare edge case
+      vi.resetModules();
+      const loader = await import('../../../src/extensions/loader.js');
+      const failure = new Error('fixture registry unavailable');
+      const load = vi.spyOn(loader, 'loadRegistry').mockRejectedValueOnce(failure);
+      try {
+        const freshRouter = await import('../../../src/cli/router.js');
+        await expect(freshRouter.initRouter()).rejects.toBe(failure);
+        expect(load).toHaveBeenCalledExactlyOnceWith({ indexCapabilities: true });
+      } finally { load.mockRestore(); }
     });
 
     it('should provide helpful error messages', async () => {

@@ -272,6 +272,18 @@ describe('project quickref generation and deployment (#1788)', () => {
     expect(existsSync(first.outputPath)).toBe(false);
   });
 
+  it('refuses to replace an operator-owned quickref target', async () => {
+    const { projectDir } = await fixture();
+    const targetDir = join(projectDir, '.claude', 'skills', 'aiwg-project-acme-console-quickref');
+    await mkdir(targetDir, { recursive: true });
+    const targetPath = join(targetDir, 'SKILL.md');
+    await writeFile(targetPath, '# Operator workflow\n');
+
+    await expect(deployProjectQuickref(projectDir, 'claude')).rejects.toThrow('Refusing to replace operator-owned skill directory');
+    expect(await readFile(targetPath, 'utf8')).toBe('# Operator workflow\n');
+    expect(existsSync(join(targetDir, '.aiwg-project-quickref.json'))).toBe(false);
+  });
+
   it('deploys to a file-based project provider and is idempotent', async () => {
     const { projectDir } = await fixture();
     const first = await deployProjectQuickref(projectDir, 'claude');
