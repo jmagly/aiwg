@@ -5,23 +5,17 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { LoopRegistry } from '../../../tools/ralph/registry-sync.mjs';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const TEST_DIR = path.join(__dirname, '.tmp-registry-sync');
+let TEST_DIR;
 
 describe('LoopRegistry (Sync)', () => {
   let registry;
 
   beforeEach(() => {
-    if (fs.existsSync(TEST_DIR)) {
-      fs.rmSync(TEST_DIR, { recursive: true });
-    }
-    fs.mkdirSync(TEST_DIR, { recursive: true });
+    TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aiwg-registry-sync-'));
     registry = new LoopRegistry(TEST_DIR);
   });
 
@@ -57,6 +51,7 @@ describe('LoopRegistry (Sync)', () => {
     const data = registry.load();
     assert.strictEqual(data.active_loops.length, 1);
     assert.strictEqual(data.active_loops[0].loop_id, loopId);
+    assert.strictEqual(new LoopRegistry(TEST_DIR).get(loopId).owner, config.owner);
   });
 
   it('should track multiple loops', () => {

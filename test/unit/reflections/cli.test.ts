@@ -23,10 +23,12 @@ describe('reflections CLI (#967)', () => {
   let reflectionsRoot: string;
   let stdout: string[];
   let logSpy: ReturnType<typeof vi.spyOn>;
+  let cwdSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
     projectRoot = await mkdtemp(join(tmpdir(), 'aiwg-reflections-cli-test-'));
     reflectionsRoot = join(projectRoot, '.aiwg', 'reflections');
+    cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(projectRoot);
     resetStorage();
     await initStorage(projectRoot);
 
@@ -38,6 +40,7 @@ describe('reflections CLI (#967)', () => {
 
   afterEach(async () => {
     logSpy.mockRestore();
+    cwdSpy.mockRestore();
     resetStorage();
     await rm(projectRoot, { recursive: true, force: true });
   });
@@ -45,14 +48,15 @@ describe('reflections CLI (#967)', () => {
   describe('path', () => {
     it('prints the resolved reflections root', async () => {
       await main(['path']);
-      expect(stdout.join('\n')).toMatch(/\.aiwg\/reflections$/);
+      expect(stdout.join('\n')).toBe(reflectionsRoot);
     });
 
     it('--json includes backend and root', async () => {
       await main(['path', '--json']);
       const parsed = JSON.parse(stdout.join('\n'));
       expect(parsed.backend).toBe('fs');
-      expect(parsed.root).toContain('.aiwg/reflections');
+      expect(parsed.root).toBe(reflectionsRoot);
+      expect(parsed.path).toBe(reflectionsRoot);
     });
   });
 
@@ -64,8 +68,13 @@ describe('reflections CLI (#967)', () => {
 
       expect(existsSync(join(reflectionsRoot, 'session/note.md'))).toBe(true);
 
-      // get does not throw
-      await expect(main(['get', 'session/note.md'])).resolves.toBeUndefined();
+      const writeSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      try {
+        await expect(main(['get', 'session/note.md'])).resolves.toBeUndefined();
+        expect(writeSpy.mock.calls.map(([chunk]) => String(chunk)).join('')).toBe('hello reflections');
+      } finally {
+        writeSpy.mockRestore();
+      }
     });
 
     it('list filters by prefix', async () => {

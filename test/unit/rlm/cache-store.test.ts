@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clear, evict, get, has, list, put, stats } from '../../../src/rlm/cache/store.js';
@@ -81,6 +81,10 @@ describe('cache store', () => {
     const s = stats(root, new Date('2026-05-09T00:00:00Z'));
     expect(s.totalEntries).toBe(2);
     expect(s.totalSizeKb).toBeGreaterThan(0);
+    const bytes = [HASH_A, HASH_B].reduce((total, hash) => total +
+      ['result.json', 'manifest.json', 'metadata.json'].reduce((size, file) =>
+        size + statSync(join(root, hash, file)).size, 0), 0);
+    expect(s.totalSizeKb).toBe(Math.round(bytes / 1024));
     expect(s.oldestAgeDays).toBe(8);
     expect(s.newestAgeDays).toBe(1);
     expect(s.totalCostUsd).toBeCloseTo(0.15, 5);

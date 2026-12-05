@@ -402,9 +402,16 @@ describe('guided plan apply', () => {
     vi.stubEnv(SENTINEL_ENV, SENTINEL_VALUE);
     const inventory = inventoryFor(project);
     const saves: SetupPlan[] = [];
+    const configure = vi.fn(async () => 'configured');
     const { plan: applied, result } = await applyGuidedPlan(planForApply(inventory),
-      inventory, applyIO({}, saves));
+      inventory, applyIO({ configureProvider: configure }, saves));
     expect(result.classification).toBe('success');
+    expect(configure).toHaveBeenCalledExactlyOnceWith({
+      action: applied.actions.find(action => action.kind === 'configure-provider'),
+      configPath: join(project, 'AGENTS.md'),
+      credential: { kind: 'credential-ref', source: 'env', name: SENTINEL_ENV },
+      credentialPresent: true,
+    });
     const serialized = JSON.stringify(saves.at(-1));
     expect(serialized).toContain(SENTINEL_ENV);
     expect(serialized).not.toContain(SENTINEL_VALUE);
