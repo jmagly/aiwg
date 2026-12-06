@@ -2,17 +2,21 @@
  * Tests for CacheManager
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
 import { join } from 'path';
+import { tmpdir } from 'node:os';
 import { CacheManager } from '../../../src/research/cache/manager.js';
 import { ResearchErrorCode } from '../../../src/research/types.js';
 
 describe('CacheManager', () => {
-  const testCacheDir = join(process.cwd(), '.test-cache');
+  let testCacheDir: string;
   let cacheManager: CacheManager;
 
   beforeEach(async () => {
+    testCacheDir = await fs.mkdtemp(join(tmpdir(), 'research-cache-'));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     cacheManager = new CacheManager({
       cacheDir: testCacheDir,
       defaultTtl: 3600, // 1 hour
@@ -21,21 +25,11 @@ describe('CacheManager', () => {
       },
     });
 
-    // Clean up test cache directory
-    try {
-      await fs.rm(testCacheDir, { recursive: true, force: true });
-    } catch {
-      // Ignore if doesn't exist
-    }
   });
 
   afterEach(async () => {
-    // Clean up after tests
-    try {
-      await fs.rm(testCacheDir, { recursive: true, force: true });
-    } catch {
-      // Ignore if doesn't exist
-    }
+    vi.useRealTimers();
+    await fs.rm(testCacheDir, { recursive: true, force: true });
   });
 
   describe('generateKey', () => {
@@ -83,14 +77,12 @@ describe('CacheManager', () => {
 
       await cacheManager.set(key, data, 'test-endpoint');
 
-      // Read the cache entry directly to verify TTL
-      const cacheKey = cacheManager.generateKey('', { key });
-      const entry = await cacheManager.get(cacheKey);
-
-      // The entry should be stored with the endpoint-specific TTL
-      // This is verified by checking the cache file exists
-      const retrieved = await cacheManager.get<typeof data>(key);
-      expect(retrieved).toEqual(data);
+      const entry = JSON.parse(await fs.readFile(join(testCacheDir, 'te', `${key}.json`), 'utf8'));
+      expect(entry).toEqual({ data, key, ttl: 7200, cachedAt: '2026-01-01T00:00:00.000Z' });
+      vi.setSystemTime(new Date('2026-01-01T01:00:01Z'));
+      expect(await cacheManager.get(key)).toEqual(data);
+      vi.setSystemTime(new Date('2026-01-01T02:00:01Z'));
+      expect(await cacheManager.get(key)).toBeNull();
     });
 
     it('should return null for expired entries', async () => {
@@ -105,11 +97,11 @@ describe('CacheManager', () => {
 
       await shortTtlManager.set(key, data);
 
-      // Wait for expiration
-      await new Promise((resolve) => setTimeout(resolve, 1100));
+      vi.setSystemTime(new Date('2026-01-01T00:00:01.100Z'));
 
       const retrieved = await shortTtlManager.get<typeof data>(key);
       expect(retrieved).toBeNull();
+      await expect(fs.stat(join(testCacheDir, 'te', `${key}.json`))).rejects.toMatchObject({ code: 'ENOENT' });
     });
   });
 
@@ -164,12 +156,12 @@ describe('CacheManager', () => {
       await shortTtlManager.set('expired', { value: 'old' });
       await longTtlManager.set('fresh', { value: 'new' });
 
-      // Wait for short TTL to expire
-      await new Promise((resolve) => setTimeout(resolve, 1100));
+      vi.setSystemTime(new Date('2026-01-01T00:00:01.100Z'));
 
       const cleared = await cacheManager.clearExpired();
 
       expect(cleared).toBe(1);
+      await expect(fs.stat(join(testCacheDir, 'ex', 'expired.json'))).rejects.toMatchObject({ code: 'ENOENT' });
 
       // Fresh entry should still exist
       const fresh = await cacheManager.get('fresh');
@@ -202,8 +194,7 @@ describe('CacheManager', () => {
       await shortTtlManager.set('key1', { value: 'test1' });
       await shortTtlManager.set('key2', { value: 'test2' });
 
-      // Wait for expiration
-      await new Promise((resolve) => setTimeout(resolve, 1100));
+      vi.setSystemTime(new Date('2026-01-01T00:00:01.100Z'));
 
       const stats = await cacheManager.getStats();
 
@@ -213,27 +204,19 @@ describe('CacheManager', () => {
   });
 
   describe('error handling', () => {
-    // Root can write to read-only directories, so skip in CI Docker containers
-    const isRoot = process.getuid?.() === 0;
-
-    it.skipIf(isRoot)('should throw ResearchError on write failure', async () => {
-      // Create a read-only cache directory
-      const readOnlyDir = join(testCacheDir, 'readonly');
-      await fs.mkdir(readOnlyDir, { recursive: true });
-      await fs.chmod(readOnlyDir, 0o444);
-
-      const readOnlyManager = new CacheManager({
-        cacheDir: readOnlyDir,
+    it('should throw ResearchError on write failure', async () => {
+      // A file in place of the cache directory fails on every UID.
+      const blockedDir = join(testCacheDir, 'blocked');
+      await fs.writeFile(blockedDir, 'not a directory');
+      const blockedManager = new CacheManager({
+        cacheDir: blockedDir,
       });
 
       await expect(
-        readOnlyManager.set('test', { value: 'test' })
+        blockedManager.set('test', { value: 'test' })
       ).rejects.toMatchObject({
         code: ResearchErrorCode.RF_401,
       });
-
-      // Restore permissions for cleanup
-      await fs.chmod(readOnlyDir, 0o755);
     });
   });
 
