@@ -54,16 +54,19 @@ describe('executeManagerCommand', () => {
     expect(execOptions).not.toHaveProperty('windowsVerbatimArguments');
   });
 
-  it('does not enable Windows verbatim arguments for native executables', () => {
+  it.each([
+    ['linux', '/usr/local/bin/npm'],
+    ['win32', 'C:\\Program Files\\nodejs\\npm.exe'],
+  ])('does not enable Windows verbatim arguments for native executables on %s', (platform, file) => {
     const execute = vi.fn();
 
-    executeManagerCommand('/usr/local/bin/npm', ['--version'], {
-      platform: 'linux',
+    executeManagerCommand(file, ['--version'], {
+      platform,
       execute,
     });
 
     expect(execute).toHaveBeenCalledWith(
-      '/usr/local/bin/npm',
+      file,
       ['--version'],
       { stdio: 'inherit' },
     );

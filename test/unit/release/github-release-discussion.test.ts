@@ -44,6 +44,9 @@ describe('verify-github-release-discussion', () => {
     }
     expect(pattern.test('AIWG 2026.9.90 — other')).toBe(false);
     expect(pattern.test('AIWG 2026.9.8 — other')).toBe(false);
+    for (const title of ['AIWG 2026.9.9/Say it', 'AIWG 2026.9.9_Say it', 'AIWG 2026.9.9.Say it']) {
+      expect(pattern.test(title), title).toBe(false);
+    }
   });
 
   it('requires exactly one matching discussion with every link', () => {

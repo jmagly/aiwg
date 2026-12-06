@@ -6,7 +6,10 @@
  * @issue #148
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { FeedbackTracker } from '../../../src/quality/feedback-tracker.js';
 import {
   runABTest,
@@ -18,11 +21,17 @@ import {
 } from '../../../src/quality/feedback-ab.js';
 
 describe('FeedbackTracker', () => {
-  const PROJECT_PATH = '/tmp/test-project';
+  let projectPath: string;
+  beforeEach(async () => {
+    projectPath = await fs.mkdtemp(path.join(os.tmpdir(), 'aiwg-feedback-'));
+  });
+  afterEach(async () => {
+    await fs.rm(projectPath, { recursive: true, force: true });
+  });
 
   describe('recordFeedback', () => {
     it('should record a feedback event', async () => {
-      const tracker = new FeedbackTracker(PROJECT_PATH);
+      const tracker = new FeedbackTracker(projectPath);
       const record = await tracker.recordFeedback(
         'test.md', 'test-agent', 60, 75
       );
@@ -32,10 +41,20 @@ describe('FeedbackTracker', () => {
       expect(record.scoreAfter).toBe(75);
       expect(record.delta).toBe(15);
       expect(record.improved).toBe(true);
+
+      await expect(fs.readFile(
+        path.join(projectPath, '.aiwg/metrics/feedback/records.json'), 'utf8'
+      ).then(JSON.parse)).resolves.toEqual({ records: [record], nextId: 2 });
+
+      const reloaded = new FeedbackTracker(projectPath);
+      await reloaded.load();
+      expect(reloaded.getAllRecords()).toEqual([record]);
+      const next = await reloaded.recordFeedback('next.md', 'test-agent', 75, 80);
+      expect(next.id).toBe('fb-0002');
     });
 
     it('should detect negative deltas', async () => {
-      const tracker = new FeedbackTracker(PROJECT_PATH);
+      const tracker = new FeedbackTracker(projectPath);
       const record = await tracker.recordFeedback(
         'test.md', 'test-agent', 80, 70
       );
@@ -45,7 +64,7 @@ describe('FeedbackTracker', () => {
     });
 
     it('should assign sequential IDs', async () => {
-      const tracker = new FeedbackTracker(PROJECT_PATH);
+      const tracker = new FeedbackTracker(projectPath);
       const r1 = await tracker.recordFeedback('a.md', 'agent', 50, 60);
       const r2 = await tracker.recordFeedback('b.md', 'agent', 50, 60);
 
@@ -54,7 +73,7 @@ describe('FeedbackTracker', () => {
     });
 
     it('should store category', async () => {
-      const tracker = new FeedbackTracker(PROJECT_PATH);
+      const tracker = new FeedbackTracker(projectPath);
       const record = await tracker.recordFeedback(
         'test.md', 'agent', 50, 70, 'structure'
       );
@@ -64,7 +83,7 @@ describe('FeedbackTracker', () => {
 
   describe('calculateAccuracy', () => {
     it('should return zeros for empty records', () => {
-      const tracker = new FeedbackTracker(PROJECT_PATH);
+      const tracker = new FeedbackTracker(projectPath);
       const metrics = tracker.calculateAccuracy();
       expect(metrics.totalRecords).toBe(0);
       expect(metrics.accuracy).toBe(0);
@@ -72,7 +91,7 @@ describe('FeedbackTracker', () => {
     });
 
     it('should calculate accuracy correctly', async () => {
-      const tracker = new FeedbackTracker(PROJECT_PATH);
+      const tracker = new FeedbackTracker(projectPath);
       await tracker.recordFeedback('a.md', 'agent', 50, 70);
       await tracker.recordFeedback('b.md', 'agent', 50, 80);
       await tracker.recordFeedback('c.md', 'agent', 80, 70);
@@ -86,7 +105,7 @@ describe('FeedbackTracker', () => {
     });
 
     it('should calculate average and median delta', async () => {
-      const tracker = new FeedbackTracker(PROJECT_PATH);
+      const tracker = new FeedbackTracker(projectPath);
       await tracker.recordFeedback('a.md', 'agent', 50, 60);
       await tracker.recordFeedback('b.md', 'agent', 50, 70);
       await tracker.recordFeedback('c.md', 'agent', 50, 80);
@@ -97,7 +116,7 @@ describe('FeedbackTracker', () => {
     });
 
     it('should filter by agent', async () => {
-      const tracker = new FeedbackTracker(PROJECT_PATH);
+      const tracker = new FeedbackTracker(projectPath);
       await tracker.recordFeedback('a.md', 'agent-a', 50, 70);
       await tracker.recordFeedback('b.md', 'agent-b', 50, 40);
 
@@ -111,7 +130,7 @@ describe('FeedbackTracker', () => {
     });
 
     it('should filter by category', async () => {
-      const tracker = new FeedbackTracker(PROJECT_PATH);
+      const tracker = new FeedbackTracker(projectPath);
       await tracker.recordFeedback('a.md', 'agent', 50, 70, 'structure');
       await tracker.recordFeedback('b.md', 'agent', 50, 40, 'style');
 
@@ -123,7 +142,7 @@ describe('FeedbackTracker', () => {
 
   describe('getAgentAccuracy', () => {
     it('should return per-agent breakdowns', async () => {
-      const tracker = new FeedbackTracker(PROJECT_PATH);
+      const tracker = new FeedbackTracker(projectPath);
       await tracker.recordFeedback('a.md', 'agent-a', 50, 70);
       await tracker.recordFeedback('b.md', 'agent-b', 50, 40);
       await tracker.recordFeedback('c.md', 'agent-a', 60, 80);

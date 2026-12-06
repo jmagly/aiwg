@@ -161,6 +161,23 @@ describe('authenticated GitHub release evidence transport', () => {
     const result = await transport.downloadArtifact({ repository: 'owner/repo', artifactId: 9, destination: root });
     expect(fs.readFileSync(result.archivePath, 'utf8')).toBe('archive');
   });
+  it.each([
+    'http://objects.githubusercontent.com/archive',
+    'https://user@objects.githubusercontent.com/archive',
+    'https://:password@objects.githubusercontent.com/archive',
+    'https://objects.githubusercontent.com.evil.example/archive',
+  ])('rejects an untrusted redirect before a second request: %s', async location => {
+    const requests = [];
+    const transport = createGithubEvidenceTransport({ token: 'secret', fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      return requests.length === 1
+        ? new Response(null, { status: 302, headers: { location } })
+        : new Response('archive');
+    } });
+    await expect(transport.downloadArtifact({ repository: 'owner/repo', artifactId: 4, destination: temp() }))
+      .rejects.toThrow('Untrusted artifact redirect');
+    expect(requests).toHaveLength(1);
+  });
   it('extracts ordinary files and rejects traversal, duplicates, symlinks and expansion bombs', () => {
     const root = temp(), good = path.join(root, 'good'); fs.mkdirSync(good);
     expect(extract(zip('ok'), good).status).toBe(0);

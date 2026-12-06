@@ -66,9 +66,16 @@ describe('release signing identity recovery', () => {
     })).rejects.toThrow(/^cosign sign-blob failed$/);
   });
 
-  it.each([{}, { ...env, ACTIONS_ID_TOKEN_REQUEST_URL: 'http://actions.example.invalid/token' }, { ...env, ACTIONS_ID_TOKEN_REQUEST_TOKEN: '' }])('refuses missing or insecure request configuration before any request', async invalid => {
-    const fetchImpl = vi.fn();
-    await expect(acquireSigningIdentity({ env: invalid, fetchImpl })).rejects.toThrow(/Actions OIDC request/);
+  it.each([
+    {},
+    { ...env, ACTIONS_ID_TOKEN_REQUEST_URL: 'http://actions.example.invalid/token' },
+    { ...env, ACTIONS_ID_TOKEN_REQUEST_URL: 'https://user@actions.example.invalid/token' },
+    { ...env, ACTIONS_ID_TOKEN_REQUEST_URL: 'https://:password@actions.example.invalid/token' },
+    { ...env, ACTIONS_ID_TOKEN_REQUEST_TOKEN: '' },
+  ])('refuses missing or insecure request configuration before any request', async invalid => {
+    const fetchImpl = vi.fn(), sleep = vi.fn();
+    await expect(acquireSigningIdentity({ env: invalid, fetchImpl, sleep })).rejects.toThrow(/Actions OIDC request/);
     expect(fetchImpl).not.toHaveBeenCalled();
+    expect(sleep).not.toHaveBeenCalled();
   });
 });
