@@ -141,6 +141,14 @@ describe('tools/cli/clean-providers.mjs', () => {
     expect(existsSync(join(projectDir, '.claude', 'settings.json.bak.2026-01-01T00-00-00-000Z'))).toBe(true);
     expect(existsSync(join(projectDir, '.claude', 'settings.local.json'))).toBe(true);
     expect(existsSync(join(projectDir, '.claude', 'launch.json'))).toBe(true);
+    for (const [file, contents] of [
+      ['settings.json', '{"hooks":{}}'],
+      ['settings.json.bak.2026-01-01T00-00-00-000Z', '{}'],
+      ['launch.json', '{}'],
+      ['worktrees/feature-x/session.json', '{"id":"abc"}'],
+    ]) {
+      expect(await readFile(join(projectDir, '.claude', file), 'utf8')).toBe(contents);
+    }
     expect(await readFile(join(projectDir, '.worktreeinclude'), 'utf8')).toBe('operator-pattern\n');
     expect(await readFile(join(projectDir, '.claude/scheduled-tasks/operator/SKILL.md'), 'utf8')).toBe('operator prompt');
     expect(
