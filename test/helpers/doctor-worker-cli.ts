@@ -19,6 +19,14 @@ export async function doctorWorkerCliFixture() {
   await mkdir(path.join(project, '.aiwg'), { recursive: true });
   await mkdir(config, { mode: 0o700 });
   await mkdir(bin);
+  // Installation identity must not depend on npm_execpath or npm beside the host Node.
+  // Keep this offline manager outside PATH so provider discovery stays isolated.
+  const manager = path.join(root, 'package-manager/npm');
+  await mkdir(path.dirname(manager));
+  await writeExecutable(manager, `#!${process.execPath}
+if (process.argv.length === 3 && process.argv[2] === '--version') console.log('11.0.0');
+else process.exit(90);
+`);
   await symlink(process.execPath, path.join(bin, 'node'));
   await writeExecutable(path.join(bin, 'codex'), `#!${process.execPath}
 if (process.argv.includes('--version')) console.log('codex-cli 0.161.0');
@@ -54,6 +62,7 @@ else process.exit(90);
     XDG_CONFIG_HOME: path.join(root, 'xdg-config'), XDG_DATA_HOME: path.join(root, 'data'),
     XDG_CACHE_HOME: path.join(root, 'cache'), XDG_STATE_HOME: path.join(root, 'state'),
     AIWG_CONFIG: config, AIWG_HOME: installed, AIWG_ROOT: installed, AIWG_RESOLVE_IMPL_FROM: 'dist',
+    AIWG_PACKAGE_MANAGER_EXECUTABLE: manager,
     AIWG_NO_UPDATE_CHECK: '1', NO_UPDATE_NOTIFIER: '1', AIWG_COMMAND_LOG: 'off', AIWG_SKILL_USAGE: 'off',
     AIWG_MODEL_CATALOG_URL: '', AIWG_DISABLE_PROCESS_PROVIDER_DETECTION: '1',
     NODE_OPTIONS: '', NO_COLOR: '1' };
