@@ -76,7 +76,8 @@ export const DEFAULT_INTEGRITY_PATTERNS: IntegrityPattern[] = [
   { category: 'citation-risk', severity: 'high', weight: 25, regex: '(\\[(citation|reference|source) needed\\]|\\b(citation needed|reference needed|source needed|add citation here)\\b)', description: 'Unresolved citation verification marker' },
   { category: 'experiment-risk', severity: 'high', weight: 25, regex: '\\b(results? (?:are|is) (?:simulated|fabricated|mock|not final)|numbers? (?:are|is) (?:made up|illustrative))\\b', description: 'Experiment or table result is not final/real' },
   { category: 'submission-risk', severity: 'low', weight: 5, regex: '\\b(position paper|survey paper|review article|literature review)\\b', description: 'Content type may need venue/peer-review check before submission' },
-  { category: 'ai-disclosure', severity: 'low', weight: 2, regex: '\\b(chatgpt|claude|gemini|copilot|large language model|llm-generated|ai-generated)\\b', description: 'AI/tooling disclosure or generated-content mention' },
+  // Model/tool names alone describe provenance or research subjects, not generated content.
+  { category: 'ai-disclosure', severity: 'low', weight: 2, regex: '\\b(llm-generated|ai-generated)\\b', description: 'Generated-content mention' },
 ];
 
 interface CompiledPattern extends IntegrityPattern {
@@ -195,7 +196,7 @@ export function scanCorpus(root: string, opts: ScanOptions = {}): ScanResult {
   return { findings, summary: scoreFindings(findings) };
 }
 
-export function renderScan(result: ScanResult): string {
+export function renderScan(result: ScanResult, opts: { details?: boolean } = {}): string {
   const out: string[] = [];
   out.push('LLM Artifact / Integrity Scan');
   out.push(`Findings: ${result.findings.length}`);
@@ -210,6 +211,12 @@ export function renderScan(result: ScanResult): string {
   for (const rec of recs.sort((a, b) => b.score - a.score || a.ref.localeCompare(b.ref))) {
     const cats = Object.entries(rec.categories).sort().map(([k, v]) => `${k}=${v}`).join(', ');
     out.push(`${rec.ref.padEnd(12)} ${String(rec.score).padEnd(6)} ${rec.highestSeverity.padEnd(10)} ${rec.recommendation.padEnd(11)} ${String(rec.findingCount).padEnd(8)} ${cats}`);
+  }
+  if (opts.details) {
+    out.push('', 'Findings:');
+    for (const f of result.findings) {
+      out.push(`${f.ref} ${f.path}:${f.line} ${f.category} [${f.severity}]`, `  ${f.excerpt}`);
+    }
   }
   return out.join('\n') + '\n';
 }
