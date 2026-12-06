@@ -8,11 +8,16 @@
  * @strategy @.aiwg/testing/agent-persistence-test-strategy.md
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { CitationService } from '@/research/services/citation.js';
 import type { ResearchPaper } from '@/research/types.js';
 import type { CitationStyle, CitationNetwork } from '@/research/services/types.js';
 
-// Mock Citation Service (implementation pending)
+// Legacy specifications remain unresolved against the real API.
+// The persistence cases below exercise CitationService and inspect actual files.
 class MockCitationService {
   formatCitation(paper: ResearchPaper, style: CitationStyle): string {
     const firstAuthor = paper.authors[0]?.name || 'Unknown';
@@ -366,6 +371,40 @@ describe('Citation Service', () => {
       const index = service.indexClaims([]);
 
       expect(index.size).toBe(0);
+    });
+  });
+
+  describe('Claims Index Persistence', () => {
+    let directory: string;
+    let indexPath: string;
+    beforeEach(async () => {
+      directory = await mkdtemp(join(tmpdir(), 'citation-claims-'));
+      indexPath = join(directory, 'claims-index.json');
+    });
+    afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
+
+    it('should persist complete claims and preserve earlier updates across instances', async () => {
+      await writeFile(indexPath, '{}');
+      for (const [claim, ref] of [
+        ['Chain-of-thought improves reasoning by 35%', 'REF-001'],
+        ['Self-refine reduces errors by 20%', 'REF-002'],
+        ['Chain-of-thought improves reasoning by 35%', 'REF-003'],
+      ]) {
+        await new CitationService({ claimsIndexPath: indexPath }).updateClaimsIndex(claim, [ref]);
+      }
+      expect(JSON.parse(await readFile(indexPath, 'utf8'))).toEqual({
+        'Chain-of-thought improves reasoning by 35%': ['REF-001', 'REF-003'],
+        'Self-refine reduces errors by 20%': ['REF-002'],
+      });
+    });
+
+    it('should create an index and deduplicate sources across updates', async () => {
+      const realService = new CitationService({ claimsIndexPath: indexPath });
+      await realService.updateClaimsIndex('A claim', ['REF-001']);
+      await realService.updateClaimsIndex('A claim', ['REF-001', 'REF-002']);
+      expect(JSON.parse(await readFile(indexPath, 'utf8'))).toEqual({
+        'A claim': ['REF-001', 'REF-002'],
+      });
     });
   });
 
