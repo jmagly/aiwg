@@ -1,5 +1,6 @@
 // Without writable temp storage, synchronous input fails fast instead of using Node's pipe (#4032).
 import { describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { boundedExecFileSync, boundedSpawnSync } from '../../../src/process/bounded-child-process.mjs';
@@ -15,12 +16,21 @@ function withUnwritableTemp(run) {
 
 describe('sync stdin without writable temp storage', () => {
   it('returns an error from boundedSpawnSync without starting the child or throwing', () => {
-    const started = Date.now();
-    const result = withUnwritableTemp(() => boundedSpawnSync(process.execPath,
-      ['-e', 'setTimeout(() => {}, 60000)'], 'quick', { input: 'piped', encoding: 'utf8' }));
-    expect(result.error).toBeInstanceOf(Error);
-    expect(result.status).toBeNull();
-    expect(Date.now() - started).toBeLessThan(5_000);
+    const directory = mkdtempSync(join(tmpdir(), 'aiwg-stdin-start-'));
+    const marker = join(directory, 'started');
+    try {
+      const started = Date.now();
+      const child = `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'started');`;
+      const result = withUnwritableTemp(() => boundedSpawnSync(process.execPath,
+        ['-e', child], 'quick', { input: 'piped', encoding: 'utf8' }));
+      expect(result.error).toBeInstanceOf(Error);
+      expect(result.error.code).toBe('ENOENT');
+      expect(result.status).toBeNull();
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('throws from boundedExecFileSync, as a failed native exec does', () => {
