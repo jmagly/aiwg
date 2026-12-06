@@ -57,7 +57,7 @@ import { createAttemptRunDirectory } from './lib/worker-run-directory.mjs';
 import { workerPromptBrief } from './lib/worker-prompt.mjs';
 import { prepareWorkerRetry, workerRetryRecordFields } from './lib/worker-retry-evidence.mjs';
 import { settleWorkerTermination, terminationRemedy } from './lib/worker-termination.mjs';
-import { WorkerCaptureOwner, assertWorkerCaptureDirectoryAvailable, assertWorkerCapturePathsAvailable } from './lib/worker-capture.mjs';
+import { WorkerCaptureOwner, assertWorkerCaptureDirectoryAvailable, assertWorkerCapturePathsAvailable, observeWorkerSpawnError } from './lib/worker-capture.mjs';
 import { buildWorkerInvocationEnvironment } from './lib/worker-invocation-processes.mjs';
 import { launcherRecoveryEvidence, observeLauncherRecoveryOutcome, recordLauncherRecoveryHint } from './lib/launcher-recovery-evidence.mjs';
 export { observeLauncherRecoveryOutcome } from './lib/launcher-recovery-evidence.mjs';
@@ -1321,7 +1321,7 @@ async function captureOneWorker(owner, ctx) {
     owner.emit('complete', result);
     resolveDone(result);
   };
-  child.once('error', error => {
+  observeWorkerSpawnError(child, error => {
     errorCode = error.code ?? 'SPAWN_ERROR';
     observer.observe(classifyWorkerHealthFailure({ code: errorCode }, { source: { kind: 'stderr' } }));
     later(() => finish(), 0);
@@ -1892,7 +1892,7 @@ async function captureOneWorkerBaseline(owner, ctx) {
     owner.emit('complete', result);
     resolveDone(result);
   };
-  child.once('error', error => {
+  observeWorkerSpawnError(child, error => {
     errorCode = error.code ?? 'SPAWN_ERROR';
     observer.observe(classifyWorkerHealthFailure({ code: errorCode }, { source: { kind: 'stderr' } }));
     later(() => finish(), 0);

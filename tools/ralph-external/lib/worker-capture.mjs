@@ -2,6 +2,7 @@
 import { constants } from 'node:fs';
 import { mkdir, open, readdir, lstat, rmdir, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { getSystemErrorName } from 'node:util';
 import { join, dirname, basename } from 'node:path';
 import { withWorkerPath } from './worker-inputs.mjs';
 import { observeWorkerQuotaCapture } from './worker-quota-capture.mjs';
@@ -13,6 +14,26 @@ const directoryPath = runDir => join(dirname(runDir), `.captures-${basename(runD
 const fileFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 const sameFile = (a, b) => a.dev === b.dev && a.ino === b.ino;
+
+// Preserve failed-spawn settlement across an asynchronous isolation/capture handoff.
+export function observeWorkerSpawnError(child, observe) {
+  // Deliver at most once: the retained status and a still-queued error event
+  // can both describe the same failed spawn.
+  let delivered = false;
+  const deliver = (error) => {
+    if (delivered) return;
+    delivered = true;
+    observe(error);
+  };
+  child.once('error', deliver);
+  // Node retains the negative libuv errno after a failed spawn, but emits
+  // neither error nor close again for listeners attached after the handoff.
+  // No PID proves this is a spawn failure, never an ordinary worker exit.
+  // Reuse the caller's error path; do not invent exit/close or stop evidence.
+  if (child.pid === undefined && Number.isSafeInteger(child.exitCode) && child.exitCode < 0) {
+    deliver({ code: getSystemErrorName(child.exitCode) });
+  }
+}
 
 async function captureDirectoryRefusal(runDir) {
   const { WorkerPolicyError } = await importImpl(import.meta.url, 'models/provider-policy.js');
