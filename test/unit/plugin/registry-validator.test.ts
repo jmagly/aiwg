@@ -10,14 +10,15 @@ import * as path from 'path';
 import * as os from 'os';
 import {
   RegistryValidator,
-  Registry,
-  RegistryEntry,
-  RegistryValidationResult
+  RegistryEntry
 } from '../../../src/plugin/registry-validator.js';
+import { registryFixture } from './helpers/registry-fixture.js';
 
 describe('RegistryValidator', () => {
   let testDir: string;
   let validator: RegistryValidator;
+  let createRegistry: ReturnType<typeof registryFixture>["createRegistry"];
+  let createPluginDir: ReturnType<typeof registryFixture>["createPluginDir"];
 
   beforeEach(async () => {
     // Create temp directory for tests
@@ -30,42 +31,13 @@ describe('RegistryValidator', () => {
     await fs.mkdir(path.join(testDir, 'extensions'), { recursive: true });
 
     validator = new RegistryValidator(testDir);
+    ({ createRegistry, createPluginDir } = registryFixture(testDir));
   });
 
   afterEach(async () => {
     // Clean up temp directory
     await fs.rm(testDir, { recursive: true, force: true });
   });
-
-  /**
-   * Helper to create a registry file
-   */
-  async function createRegistry(plugins: RegistryEntry[] = []): Promise<void> {
-    const registry: Registry = {
-      version: '1.0.0',
-      lastModified: new Date().toISOString(),
-      plugins
-    };
-    await fs.writeFile(
-      path.join(testDir, 'registry.json'),
-      JSON.stringify(registry, null, 2)
-    );
-  }
-
-  /**
-   * Helper to create a plugin directory
-   */
-  async function createPluginDir(pluginPath: string, withManifest: boolean = true): Promise<void> {
-    const fullPath = path.join(testDir, pluginPath);
-    await fs.mkdir(fullPath, { recursive: true });
-
-    if (withManifest) {
-      await fs.writeFile(
-        path.join(fullPath, 'manifest.json'),
-        JSON.stringify({ name: path.basename(pluginPath), version: '1.0.0' })
-      );
-    }
-  }
 
   describe('Initialization', () => {
     it('should initialize with default options', () => {
@@ -168,10 +140,14 @@ describe('RegistryValidator', () => {
 
       const result = await validator.validate();
 
-      expect(result.issues.some(i =>
-        i.category === 'missing' &&
-        i.message.includes('manifest not found')
-      )).toBe(true);
+      expect(result.valid).toBe(true);
+      expect(result.issues).toEqual([expect.objectContaining({
+        type: 'warning',
+        category: 'missing',
+        pluginId: 'no-manifest',
+        path: path.join(testDir, 'frameworks/no-manifest/manifest.json'),
+        message: expect.stringContaining('manifest not found')
+      })]);
     });
   });
 

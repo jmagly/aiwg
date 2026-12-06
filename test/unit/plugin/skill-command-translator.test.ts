@@ -261,7 +261,7 @@ describe('generateCommandContent', () => {
   it('should preserve body content unchanged', () => {
     const body = '# Complex Skill\n\n## Section 1\n\nContent with `code` and **bold**.\n\n```yaml\nkey: value\n```\n';
     const content = generateCommandContent('test', { description: 'Test' }, body);
-    expect(content).toContain(body.trimStart());
+    expect(content).toBe('---\ndescription: Test\n---\n\n' + body.trimStart());
   });
 });
 

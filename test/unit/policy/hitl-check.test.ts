@@ -37,6 +37,10 @@ describe('HITL consumer check', () => {
   });
   it.each(['.aiwg/aiwg.config', 'AGENTS.md', 'src/rules/authorization.md', '.env'])
   ('does not relabel protected %s as an ordinary edit, even through an alias', async path => {
+    const config = JSON.parse(await readFile(join(dir, '.aiwg', 'aiwg.config'), 'utf8'));
+    // A matching resource grant isolates protected-path classification from scope rejection.
+    config.authorization.hitl.profiles.testnet.resources = ['**'];
+    await writeFile(join(dir, '.aiwg', 'aiwg.config'), JSON.stringify(config));
     await mkdir(join(dir, 'src'));
     await symlink(join(dir, path), join(dir, 'src', 'alias'));
     expect(await checkHitlAuthorization(dir, { ...action(), resources: [path] })).toMatchObject({ decision: 'escalate' });

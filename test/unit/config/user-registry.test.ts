@@ -105,6 +105,9 @@ describe('user-registry (#1156)', () => {
     expect(r.installed.sdlc).toBeDefined();
     expect(r.installed.sdlc.deployedTo.claude).toBeUndefined();
     expect(r.installed.sdlc.deployedTo.codex).toBeDefined();
+    expect(r.installed.sdlc.deployedTo.codex).toEqual({
+      agents: 0, commands: 5, skills: 12, rules: 0,
+    });
   });
 
   it('removes the framework entry when the last provider is removed', async () => {

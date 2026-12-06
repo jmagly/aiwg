@@ -47,6 +47,12 @@ describe('normalized authorization evaluator', () => {
     expect(evaluateAuthorization(model(), {
       subjects: [{ kind: 'workload', id: 'unknown' }], action: 'read', resource: 'repo:aiwg',
     }).allowed).toBe(false);
+    expect(evaluateAuthorization(model(), {
+      subjects: [{ kind: 'workload', id: 'aiwg:agent' }], action: 'read', resource: 'repo:unknown',
+    })).toEqual({ allowed: false, reason: 'unknown-resource', matched_permissions: [] });
+    expect(evaluateAuthorization(model(), {
+      subjects: [{ kind: 'workload', id: 'aiwg:agent' }], action: 'unknown', resource: 'repo:aiwg',
+    }).allowed).toBe(false);
   });
 
   it('supports inherited permissions and boundary intersection', () => {
