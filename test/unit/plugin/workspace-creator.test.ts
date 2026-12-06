@@ -213,6 +213,11 @@ describe('WorkspaceCreator', () => {
         frameworks: ['claude']
       }));
 
+      await sandbox.writeFile('.aiwg/registry.json', JSON.stringify({
+        frameworks: ['claude'],
+        custom: 'preserve-registry-metadata'
+      }));
+
       // addFrameworkToProject updates both workspace.json and registry.json
       await creator.addFrameworkToProject('codex');
 
@@ -226,7 +231,11 @@ describe('WorkspaceCreator', () => {
       // Check registry.json
       expect(await sandbox.fileExists('.aiwg/registry.json')).toBe(true);
       const registry = JSON.parse(await sandbox.readFile('.aiwg/registry.json'));
-      expect(registry.frameworks).toContain('codex');
+      expect(registry.frameworks).toEqual(['claude', 'codex']);
+      expect(registry.custom).toBe('preserve-registry-metadata');
+      await creator.addFrameworkToProject('codex');
+      expect(JSON.parse(await sandbox.readFile('.aiwg/registry.json')))
+        .toEqual(registry);
     });
 
     it('should handle adding already-existing framework gracefully', async () => {

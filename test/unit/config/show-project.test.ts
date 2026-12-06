@@ -148,7 +148,12 @@ describe('aiwg config show --project (#999)', () => {
     const out = logs.join('\n');
     const parsed = JSON.parse(out);
     expect(parsed).toMatchObject({
+      project_dir: tmp,
       version: '1',
+      providers: ['claude'],
+      installed: {},
+      scripts: {},
+      externalLinks: {},
       remotes: {
         has_remotes_block: true,
         primary: { name: 'origin', url: 'https://example.com/owner/repo.git' },

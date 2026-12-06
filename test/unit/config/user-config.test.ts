@@ -346,6 +346,8 @@ describe('UserConfig', () => {
       const freshConfig = new UserConfig(tempDir);
       const provider = await freshConfig.get('defaults.provider');
       expect(provider).toBe('claude');
+      expect(await freshConfig.get('telemetry.enabled')).toBe(false);
+      expect((await freshConfig.list())['config.yaml']).toEqual(DEFAULT_USER_CONFIG);
     });
   });
 
