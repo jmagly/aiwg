@@ -5,13 +5,24 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs/promises';
+import { existsSync } from 'node:fs';
 import http from 'node:http';
 import * as path from 'path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { initializeFrameworkWorkspace } from '../../../tools/agents/providers/base-skill-copy.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+async function expectFrameworkDirectories(root: string, id: string, subdirs: string[]) {
+  for (const subdir of subdirs) {
+    const directory = path.join(root, '.aiwg', 'frameworks', id, subdir);
+    expect(existsSync(directory), directory).toBe(true);
+    expect((await fs.stat(directory)).isDirectory()).toBe(true);
+  }
+  expect((await fs.stat(path.join(root, '.aiwg', 'shared'))).isDirectory()).toBe(true);
+}
 
 describe('Workspace CLI Commands', () => {
   // Keep fixtures out of the source tree: tree-walking tests (secret scans)
@@ -21,6 +32,7 @@ describe('Workspace CLI Commands', () => {
   let aiwgDir: string;
 
   beforeEach(async () => {
+    for (const key of ['AIWG_ARTIFACTS_PATH', 'AIWG_PROJECT_ARTIFACTS_PATH', 'AIWG_PROJECT_AIWG_DIR']) vi.stubEnv(key, '');
     parentDir = await fs.mkdtemp(path.join(tmpdir(), 'aiwg-workspace-commands-'));
     testDir = path.join(parentDir, 'workspace-test');
     aiwgDir = path.join(testDir, '.aiwg');
@@ -28,6 +40,7 @@ describe('Workspace CLI Commands', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await fs.rm(parentDir, { recursive: true, force: true });
   });
 
@@ -341,7 +354,7 @@ describe('Workspace CLI Commands', () => {
         await rollbackWorkspace(['--list', testDir]);
         const output = logs.join('\n');
         expect(output).toContain('.aiwg.backup.2025-12-09T10-00-00-000Z');
-        expect(output).toContain('10');
+        expect(output).toMatch(/^    Files: 10$/m);
       } finally {
         console.log = originalLog;
       }
@@ -409,44 +422,39 @@ describe('Workspace CLI Commands', () => {
     });
 
     it('should create marketing directories for marketing mode', async () => {
-      // Placeholder for marketing mode test
-      expect(true).toBe(true);
+      initializeFrameworkWorkspace(testDir, 'marketing', false);
+      await expectFrameworkDirectories(testDir, 'media-marketing-kit', ['repo', 'campaigns', 'working', 'archive']);
+      const registry = JSON.parse(await fs.readFile(path.join(aiwgDir, 'frameworks', 'registry.json'), 'utf8'));
+      expect(registry.frameworks.map((entry: { id: string }) => entry.id)).toEqual(['media-marketing-kit']);
+      await expect(fs.access(path.join(aiwgDir, 'frameworks', 'sdlc-complete'))).rejects.toThrow();
     });
 
     it('should create both framework directories for all mode', async () => {
-      // Placeholder for all mode test
-      expect(true).toBe(true);
+      initializeFrameworkWorkspace(testDir, 'all', false);
+      await expectFrameworkDirectories(testDir, 'sdlc-complete', ['repo', 'projects', 'working', 'archive']);
+      await expectFrameworkDirectories(testDir, 'media-marketing-kit', ['repo', 'campaigns', 'working', 'archive']);
+      await expectFrameworkDirectories(testDir, 'media-curator', ['repo', 'library', 'working', 'archive']);
+      await expectFrameworkDirectories(testDir, 'research-complete', ['repo', 'corpus', 'working', 'archive']);
+      const registry = JSON.parse(await fs.readFile(path.join(aiwgDir, 'frameworks', 'registry.json'), 'utf8'));
+      expect(registry.frameworks.map((entry: { id: string }) => entry.id).sort()).toEqual([
+        'media-curator', 'media-marketing-kit', 'research-complete', 'sdlc-complete',
+      ]);
     });
   });
 });
 
 describe('Framework Workspace Structure', () => {
-  it('should match issue #53 target structure', () => {
-    // Verify the expected structure matches the issue
-    const expectedStructure = {
-      '.aiwg': {
-        'frameworks': {
-          'sdlc-complete': {
-            'projects': {},      // Active project artifacts
-            'working': {},       // Temporary multi-agent work
-            'archive': {},       // Completed projects
-            'repo': {}           // Framework templates, agents, commands
-          },
-          'media-marketing-kit': {
-            'campaigns': {},     // Marketing uses "campaigns"
-            'working': {},
-            'archive': {},
-            'repo': {}
-          },
-          'registry.json': {}
-        },
-        'shared': {}             // Cross-framework resources
-      }
-    };
-
-    expect(expectedStructure['.aiwg']['frameworks']['sdlc-complete']).toHaveProperty('projects');
-    expect(expectedStructure['.aiwg']['frameworks']['sdlc-complete']).toHaveProperty('working');
-    expect(expectedStructure['.aiwg']['frameworks']['sdlc-complete']).toHaveProperty('archive');
-    expect(expectedStructure['.aiwg']['frameworks']['media-marketing-kit']).toHaveProperty('campaigns');
+  it('should match issue #53 target structure', async () => {
+    const root = await fs.mkdtemp(path.join(tmpdir(), 'aiwg-workspace-structure-'));
+    for (const key of ['AIWG_ARTIFACTS_PATH', 'AIWG_PROJECT_ARTIFACTS_PATH', 'AIWG_PROJECT_AIWG_DIR']) vi.stubEnv(key, '');
+    try {
+      initializeFrameworkWorkspace(root, 'all', false);
+      await expectFrameworkDirectories(root, 'sdlc-complete', ['projects', 'working', 'archive', 'repo']);
+      await expectFrameworkDirectories(root, 'media-marketing-kit', ['campaigns', 'working', 'archive', 'repo']);
+      expect((await fs.stat(path.join(root, '.aiwg', 'frameworks', 'registry.json'))).isFile()).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdir, rm, writeFile } from 'fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -87,6 +87,8 @@ describe('workspace signal skill loading plan', () => {
     expect(report).toContain('Workspace skill loading plan (dry run)');
     expect(report).toContain('forensics: matched container workspace signal');
     expect(report).toContain('No files were changed.');
+    expect(await readdir(tmpDir, { recursive: true })).toEqual(['Dockerfile']);
+    expect(await readFile(path.join(tmpDir, 'Dockerfile'), 'utf8')).toBe('FROM scratch\n');
   });
 
   it('persists and formats deployed include and exclude reasons', async () => {

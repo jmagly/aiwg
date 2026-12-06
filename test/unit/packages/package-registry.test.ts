@@ -185,6 +185,14 @@ describe('package-registry', () => {
 
       const entry = await getPackageEntry('owner/pkg', configDir);
       expect(entry!.deployedTo).toHaveLength(2);
+
+      await recordDeployment('owner/pkg', { projectPath: '/other-project', provider: 'claude', deployedAt: 'Z' }, configDir);
+      const updated = await getPackageEntry('owner/pkg', configDir);
+      expect(updated!.deployedTo).toEqual([
+        { projectPath: '/p', provider: 'claude', deployedAt: 'X' },
+        { projectPath: '/p', provider: 'copilot', deployedAt: 'Y' },
+        { projectPath: '/other-project', provider: 'claude', deployedAt: 'Z' },
+      ]);
     });
 
     it('does nothing for an unknown key', async () => {

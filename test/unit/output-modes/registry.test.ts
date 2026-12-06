@@ -84,6 +84,12 @@ describe('output mode registry', () => {
     expect(await readOutputModeState(cwd, 'project')).toMatchObject({ modes: ['asd-ste'] });
     expect(await readOutputModeState(cwd, 'session')).toMatchObject({ modes: ['wittgenstein-inspired'] });
     expect(await readFile(projectPath, 'utf8')).toContain('asd-ste');
+    process.env.AIWG_SESSION_ID = 'other-session';
+    expect(await readOutputModeState(cwd, 'session')).toEqual({ version: 1, modes: [] });
+    const otherSessionPath = await writeOutputModeState(cwd, 'session', ['asd-ste']);
+    expect(otherSessionPath).not.toBe(sessionPath);
+    process.env.AIWG_SESSION_ID = 'test-session';
+    expect(await readOutputModeState(cwd, 'session')).toEqual({ version: 1, modes: ['wittgenstein-inspired'] });
   });
 
   it('composes cross-kind modes in deterministic stage order', async () => {

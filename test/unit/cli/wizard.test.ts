@@ -250,6 +250,26 @@ describe('wizard MVP plan', () => {
     }
   });
 
+  it('preserves deployment failure and does not verify an unsuccessful deployment', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aiwg-wizard-deploy-fail-'));
+    try {
+      const plan = buildWizardPlan({
+        dryRun: false,
+        provider: 'codex',
+        framework: 'sdlc',
+        projectRoot: tmp,
+      });
+      const deploy = { exitCode: 23, stdout: '', stderr: 'deployment rejected' };
+      const result = await executeWizardPlan(plan, { runCommand: async () => deploy });
+
+      expect(result.exitCode).toBe(23);
+      expect(result.deploy).toBe(deploy);
+      expect(result.probe).toBeNull();
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it('reports obvious wrong-folder cases without writing files', () => {
     // Use '/' rather than '/tmp': both are "unsuitable" deploy roots, but the
     // world-writable /tmp can hold a stray .git on dev boxes that the bounded

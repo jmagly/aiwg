@@ -22,6 +22,20 @@ it('shows an empty Muse deployment when configured, including installed-only rec
     expect(await appendMuseDeployment(root, [], config)).toEqual([{ name: 'muse', path: '.muse', counts: {}, lastRefresh: null }]);
   }
 });
+it('counts visible Muse skills, rules, and hooks and preserves existing deployments', async () => {
+  for (const directory of ['.agents/skills', '.muse/rules', '.muse/hooks']) {
+    await fs.mkdir(path.join(root, directory), { recursive: true });
+    await fs.writeFile(path.join(root, directory, 'visible.md'), 'artifact');
+    await fs.writeFile(path.join(root, directory, '.hidden'), 'metadata');
+  }
+  await fs.mkdir(path.join(root, '.agents/skills', 'second-skill'));
+  const rows = [{ name: 'codex' }];
+  expect(await appendMuseDeployment(root, rows, { providers: ['muse'] })).toEqual([
+    { name: 'codex' },
+    { name: 'muse', path: '.muse', counts: { skills: 2, rules: 1, hooks: 1 }, lastRefresh: null },
+  ]);
+  expect(rows).toEqual([{ name: 'codex' }]);
+});
 it('reports unreadable Muse inventory rather than claiming an empty directory', async () => {
   vi.spyOn(fs, 'readdir').mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'EACCES' }));
   await expect(appendMuseDeployment(root, [], { providers: ['muse'] })).rejects.toThrow('denied');
