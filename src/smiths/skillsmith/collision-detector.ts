@@ -112,9 +112,11 @@ export async function isOwnedByNamespace(skillPath: string, namespace: string = 
   const skillFile = path.join(skillPath, 'SKILL.md');
   try {
     const content = await fs.readFile(skillFile, 'utf-8');
-    // Match `namespace: <value>` line where value equals the queried namespace
-    const nsMatch = content.match(/^namespace:\s*(.+?)\s*$/m);
-    if (nsMatch && nsMatch[1] === namespace) {
+    // Only the leading frontmatter block establishes ownership; a
+    // `namespace:` line in the body is user content, not a declaration.
+    const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/)?.[1];
+    const nsMatch = frontmatter?.match(/^namespace:\s*(.+?)\s*$/m);
+    if (nsMatch && nsMatch[1].replace(/^(["'])(.*)\1$/, '$2') === namespace) {
       return true;
     }
   } catch {
