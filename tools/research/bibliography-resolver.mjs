@@ -25,6 +25,7 @@
  *   --json           machine-readable output
  *   --index <file>   newline-delimited `REF-NNN<TAB>title<TAB>arxivId` for corpus
  *                    resolution; titles are matched after brace/case normalisation
+ * Suspicious titles carry an entry `warning` in JSON and print a warning in text.
  */
 
 import fs from 'fs';
@@ -286,6 +287,8 @@ export function resolveBibliography(dir, { index } = {}) {
     // a judgement call. Surface the twins instead of hiding the choice.
     const twins = confirmedBy === 'exact-title' ? (titleRefs.get(norm) ?? []) : [];
     const entry = { key: e.key, title: title || null, year, arxiv, ref, confirmedBy };
+    const warning = titleWarning(title);
+    if (warning) entry.warning = warning;
     if (twins.length > 1) entry.ambiguous = twins;
     if (!seen.has(e.key)) { seen.add(e.key); resolved.push(entry); }
   }
@@ -330,6 +333,8 @@ export function resolveBibliography(dir, { index } = {}) {
 function titleFromRaw(raw) {
   const text = String(raw ?? '');
   const BRACED = '([^{}]*(?:\\{[^{}]*\\}[^{}]*)*)';
+  // A title is a whole block: punctuation, math and line wraps are its contents.
+  const plain = /\\newblock\s+([\s\S]*?)(?=\\newblock|\\end\{thebibliography\}|$)/;
   const attempts = [
     /\\showarticletitle\{([\s\S]*?)\}\s*\./,                       // ACM
     new RegExp('\\\\showarticletitle\\{' + BRACED + '\\}'),
@@ -338,7 +343,7 @@ function titleFromRaw(raw) {
     new RegExp('\\\\newblock\\s*\\\\href\\s*\\{[^}]*\\}\\s*\\{' + BRACED + '\\}'),
     // biblatex: `\field{title}{...}`, often double-braced to protect case (#2538)
     new RegExp('\\\\field\\{title\\}\\{' + BRACED + '\\}'),
-    /\\newblock\s+([^.\\\n]{8,})/,                                   // plain natbib
+    plain,
     // \emph after \newblock is a title in some styles and the VENUE in ACL
     // ("\emph{ArXiv preprint}"). Tried last, and still venue-filtered below.
     new RegExp('\\\\newblock\\s*\\\\emph\\{' + BRACED + '\\}'),
@@ -346,9 +351,35 @@ function titleFromRaw(raw) {
   for (const re of attempts) {
     const m = text.match(re);
     if (m?.[1]) {
-      const t = stripOuterBraces(m[1]).replace(/\s+/g, ' ').trim();
+      const t = re === plain ? plainTitle(m[1]) : stripOuterBraces(m[1]).replace(/\s+/g, ' ').trim();
       if (t && !/^\\/.test(t) && !isVenueString(t)) return t;
     }
+  }
+  return null;
+}
+
+function unbalancedBraces(text) {
+  let depth = 0;
+  for (const [brace] of text.matchAll(/(?<!\\)[{}]/g)) {
+    depth += brace === '{' ? 1 : -1;
+    if (depth < 0) return true;
+  }
+  return depth !== 0;
+}
+
+function plainTitle(block) {
+  const title = stripOuterBraces(block.replace(/\s+/g, ' ').trim().replace(/\.$/, ''));
+  if (unbalancedBraces(title)) return title; // Keep the evidence for a warning.
+  // Drop case-protection groups, preserving math and TeX command arguments.
+  return title.replace(/(\$(?:\\.|[^$])*\$|\\[a-zA-Z]+\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})|[{}]/g,
+    (token, protectedTex) => protectedTex || '');
+}
+
+function titleWarning(title) {
+  if (!title) return null;
+  if (unbalancedBraces(title)) return 'Possibly truncated title: unbalanced braces';
+  if (/(?:\b(?:with|in|on|of|for|to|from|by)|,)$/.test(title)) {
+    return 'Possibly truncated title: ends in a preposition or comma';
   }
   return null;
 }
@@ -369,7 +400,7 @@ function isVenueString(t) {
  * in `\bibinfo{year}{2023}`, biblatex in `\field{year}{2023}` (#2538).
  */
 function yearFromRaw(raw) {
-  const text = String(raw ?? '');
+  const text = String(raw ?? '').replace(/\{\\natexlab\{[a-z]+\}\}/g, '');
   const attempts = [
     /\\bibinfo\{year\}\{((?:19|20)\d{2})\}/,
     /\\field\{year\}\{((?:19|20)\d{2})\}/,
@@ -410,6 +441,7 @@ function main() {
   const withRef = r.entries.filter((e) => e.ref);
   console.log(`in corpus:     ${withRef.length} of ${r.uniqueCount}`);
   for (const n of r.notes) console.log(`note:          ${n}`);
+  for (const e of r.entries) if (e.warning) console.log(`warning:       ${e.key}: ${e.warning}`);
   if (withRef.length) {
     console.log('\nresolved edges:');
     for (const e of withRef) {

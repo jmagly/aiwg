@@ -12,6 +12,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { titles, natbibEntry, syntheticBibliography } from '../../fixtures/research/natbib-4796.mjs';
 
 import {
   resolveBibliography,
@@ -271,6 +273,76 @@ describe('titleFromRaw dialects (#2538)', () => {
     expect(e.title).toBe('Phi-3 technical report: A highly capable language model locally on your phone');
     expect(e.arxiv).toBe('2404.14219');
     expect(e.year).toBe('2024');
+  });
+});
+
+describe('wrapped plain natbib (#4796)', () => {
+  it.each(titles)('reads the complete title and resolves an exact edge for %s', (key, year, raw, title) => {
+    write('main.bbl', natbibEntry(key, year, raw));
+    write('idx.tsv', `REF-1\t${title}\t\n`);
+    const [entry] = resolveBibliography(dir, { index: join(dir, 'idx.tsv') }).entries;
+    expect(entry.title).toBe(title);
+    expect(entry.year).toBe(year);
+    expect(entry.ref).toBe('REF-1');
+    expect(entry.confirmedBy).toBe('exact-title');
+    expect(entry.warning).toBeUndefined();
+  });
+
+  it.each(['{\\natexlab{a}}', '{\\natexlab{b}}', 'a'])('reads a label year with suffix %s', (suffix) => {
+    write('main.bbl', natbibEntry('label', '2024', 'A complete synthetic title', suffix));
+    expect(resolveBibliography(dir).entries[0].year).toBe('2024');
+  });
+
+  it('reads a final title block up to the bibliography end, without swallowing TeX delimiters', () => {
+    write('main.bbl', '\\bibitem[Author(2025)]{last}\n\\newblock {{A complete title\n  on two lines}}.\n\\end{thebibliography}\n');
+    expect(resolveBibliography(dir).entries[0].title).toBe('A complete title on two lines');
+  });
+
+  it('keeps an emph title but still rejects an emph venue', () => {
+    write('main.bbl', natbibEntry('title', '2024', '\\emph{A complete\n  synthetic title}'));
+    expect(resolveBibliography(dir).entries[0].title).toBe('A complete synthetic title');
+    write('main.bbl', natbibEntry('venue', '2024', '\\emph{ArXiv preprint}'));
+    const [entry] = resolveBibliography(dir).entries;
+    expect(entry.title).toBeNull();
+    expect(entry.ref).toBeNull();
+    expect(entry.confirmedBy).toBe('unresolved');
+  });
+
+  it.each([
+    ['{An unbalanced title', /unbalanced braces/i],
+    ['A title ending with', /possibly truncated/i],
+    ['A title ending in a comma,', /possibly truncated/i],
+  ])('warns about suspicious title %s in JSON and text output', (title, warning) => {
+    write('main.bbl', natbibEntry('suspicious', '2024', title));
+    const run = (args) => execFileSync(process.execPath,
+      ['tools/research/bibliography-resolver.mjs', dir, ...args],
+      { encoding: 'utf8', timeout: 30_000 });
+    const json = JSON.parse(run(['--json']));
+    expect(json.entries[0].warning).toMatch(warning);
+    expect(run([])).toMatch(/warning:.*suspicious/);
+  });
+
+  it.each([43, 59])('preserves %i compiled members and excludes bib-only entries through the CLI', (count) => {
+    write('main.bbl', syntheticBibliography(count));
+    const before = resolveBibliography(dir);
+    expect(before.count).toBe(count);
+    expect(before.uniqueCount).toBe(count);
+    write('library.bib', '@article{uncited, title={Not compiled}, year={2024}}');
+    write('idx.tsv', titles.map(([, , , title], i) => `REF-${i + 1}\t${title}\t`).join('\n'));
+    const result = JSON.parse(execFileSync(process.execPath,
+      ['tools/research/bibliography-resolver.mjs', dir, '--json', '--index', join(dir, 'idx.tsv')],
+      { encoding: 'utf8', timeout: 30_000 }));
+    expect(result.count).toBe(count);
+    expect(result.uniqueCount).toBe(count);
+    expect(result.entries.map((e) => e.key)).toEqual(before.entries.map((e) => e.key));
+    expect(result.rejected.map((e) => e.key)).toEqual(['uncited']);
+    expect(result.entries.filter((e) => e.year === null)).toEqual([]);
+    for (const [i, [key, year, , title]] of titles.entries()) {
+      expect(result.entries.find((e) => e.key === key)).toMatchObject({
+        title, year, ref: `REF-${i + 1}`, confirmedBy: 'exact-title',
+      });
+    }
+    expect(result.entries.filter((e) => e.warning)).toEqual([]);
   });
 });
 
