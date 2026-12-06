@@ -142,6 +142,31 @@ describe('isOwnedByNamespace()', () => {
     expect(await isOwnedByNamespace(skillDir, 'aiwg')).toBe(false);
   });
 
+  it('ignores namespace-like lines outside the SKILL.md frontmatter', async () => {
+    const skillDir = join(tmpDir, 'user-skill');
+    mkdirSync(skillDir, { recursive: true });
+    writeFileSync(join(skillDir, 'SKILL.md'), '# User skill\n\nExample configuration:\nnamespace: aiwg\n');
+    const bodyOnly = join(tmpDir, 'body-after-frontmatter');
+    mkdirSync(bodyOnly, { recursive: true });
+    writeFileSync(join(bodyOnly, 'SKILL.md'), '---\nname: body-after-frontmatter\n---\n\nnamespace: aiwg\n');
+    const quoted = join(tmpDir, 'quoted-namespace');
+    mkdirSync(quoted, { recursive: true });
+    writeFileSync(join(quoted, 'SKILL.md'), '---\r\nname: quoted-namespace\r\nnamespace: "aiwg"\r\n---\r\nBody\r\n');
+
+    const { isOwnedByNamespace, checkCollisions } = await import(
+      '../../../src/smiths/skillsmith/collision-detector.js'
+    );
+    expect(await isOwnedByNamespace(skillDir, 'aiwg')).toBe(false);
+    expect(await isOwnedByNamespace(bodyOnly, 'aiwg')).toBe(false);
+    expect(await isOwnedByNamespace(quoted, 'aiwg')).toBe(true);
+    const collisions = await checkCollisions({
+      platform: 'claude', projectPath: tmpDir, skillNames: ['user-skill'],
+      namespace: 'aiwg', skillsBaseDir: tmpDir,
+    });
+    expect(collisions).toHaveLength(1);
+    expect(collisions[0].severity).toBe('warn');
+  });
+
   it('returns false for an unowned skill directory', async () => {
     const skillDir = join(tmpDir, 'orphan-skill');
     mkdirSync(skillDir, { recursive: true });
