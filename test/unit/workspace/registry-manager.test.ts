@@ -131,6 +131,20 @@ describe('PluginRegistry', () => {
       ).rejects.toThrow(DuplicatePluginError);
     });
 
+    it('should reject a non-date install-date', async () => {
+      await expect(registry.addPlugin({
+        id: 'bad-date', type: 'framework', name: 'Bad Date', version: '1.0.0',
+        'install-date': 'not-a-date', 'repo-path': 'bad/'
+      })).rejects.toThrow(InvalidSchemaError);
+      await expect(registry.addPlugin({
+        id: 'bad-date', type: 'framework', name: 'Bad Date', version: '1.0.0',
+        'install-date': 'not-a-date', 'repo-path': 'bad/'
+      })).rejects.toMatchObject({
+        errors: ["Invalid install-date 'not-a-date': must be ISO 8601 format"]
+      });
+      await expect(registry.getPlugin('bad-date')).rejects.toThrow(PluginNotFoundError);
+    });
+
     it('should update plugin', async () => {
       await registry.addPlugin({
         id: 'test-plugin',
