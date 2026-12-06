@@ -225,20 +225,21 @@ export class ArchivalService {
   }
 
   /**
-   * Export reproducibility package for workflow
+   * Export the workflow's reproducibility summary as a UTF-8 text file.
+   * This metadata-only export does not bundle sources or an execution environment.
+   * @returns Path to the written .txt summary (not a ZIP archive).
    */
   async exportReproducibilityPackage(workflowId: string): Promise<string> {
     const exportPath = join(
       this.archiveDir,
       'reproducibility',
-      `${workflowId}-${Date.now()}.zip`
+      `${workflowId}-${Date.now()}.txt`
     );
 
     await this.ensureDir(dirname(exportPath));
 
-    // Create a simple marker file (full implementation would create ZIP)
     await fs.writeFile(
-      exportPath.replace('.zip', '.txt'),
+      exportPath,
       `Reproducibility package for workflow ${workflowId}\nCreated: ${new Date().toISOString()}`,
       'utf-8'
     );
