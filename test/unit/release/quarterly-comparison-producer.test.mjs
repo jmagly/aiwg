@@ -111,14 +111,18 @@ describe('quarterly comparison producer', () => {
     const root = temp(), output = path.join(root, 'codex-00.json'), candidate = path.join(root, 'candidate.tgz');
     fs.writeFileSync(candidate, 'candidate');
     const fixtures = { A: { identity: 'A' }, B: { identity: 'B' } };
+    let expectedResults;
     const shard = runQuarterlyShard({ root: repoRoot, output, provider: 'codex', model: models.codex.subject,
       judgeModel: models.codex.judge, seed, baselineVersion, candidateTarball: candidate, shardIndex: 0,
       shardCount: 1, scenarios, prepare: spec => fixtures[spec.startsWith('aiwg@') ? 'A' : 'B'],
       execute: (plan, identities, { checkpoint }) => {
         const report = comparisonReport(plan, plan.pairs.map(pair => pairResult(pair, models.codex.subject, models.codex.judge)), identities);
+        expectedResults = report.scenarios.flatMap(scenario => scenario.evidence);
         checkpoint(report); return report;
       } });
     expect(shard.sources).toEqual(quarterlySourceInventory(repoRoot));
+    expect(shard.results).toEqual(expectedResults);
+    expect(JSON.parse(fs.readFileSync(output, 'utf8'))).toEqual(shard);
     expect(JSON.parse(fs.readFileSync(output, 'utf8')).results).toHaveLength(10);
   });
 

@@ -140,11 +140,12 @@ describe('release plan sidecars', () => {
     const selected = await selectReleasePlan(root);
     const commands = buildReleasePlanExecutionFlow(selected.activePlan);
 
-    expect(commands.map((command) => command.id)).toEqual([
-      'typecheck',
-      'unit-tests',
-      'metadata',
-      'publication-proof',
+    expect(commands).toEqual([
+      { id: 'typecheck', run: 'npm run typecheck', expect_exit: 0 },
+      { id: 'unit-tests', run: 'npm test' },
+      { id: 'metadata', run: 'npm run validate-metadata' },
+      { id: 'publication-proof', run: 'aiwg show skill release-publication-verify',
+        required_for_channels: ['stable'], skip_when_flag: '--no-mirror' },
     ]);
   });
 
@@ -267,6 +268,7 @@ build:
   commands:
     - id: typecheck
       run: npm run typecheck
+      expect_exit: 0
     - id: unit-tests
       run: npm test
 validation_gates:
@@ -278,5 +280,7 @@ publish_targets:
 post_release_verification:
   - id: publication-proof
     run: aiwg show skill release-publication-verify
+    required_for_channels: [stable]
+    skip_when_flag: --no-mirror
 `;
 }

@@ -320,6 +320,22 @@ describe('signed RC identity and exact-artifact promotion foundation (#3201)', (
     expect(calls.filter(call => call.command === 'npm')).toHaveLength(4);
     for (const item of evidence.packages) expect(item.sha256).toBe(sha256(path.join(output, item.filename)));
   });
+  it.each(['name', 'version'])('rejects an installed package with the wrong %s during recovery smoke', field => {
+    const root = temp(), output = path.join(root, 'bundle');
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version })); fs.mkdirSync(output);
+    for (const surface of SURFACES) fs.writeFileSync(path.join(output, `${surface.stem}-${version}.tgz`), surface.name);
+    expect(() => smokeTarballs({ root, output, spawn(command, args) {
+      if (command === 'npm') {
+        const surface = SURFACES.find(surface => args.at(-1).endsWith(`${surface.stem}-${version}.tgz`));
+        const installed = path.join(args[2], 'node_modules', ...surface.name.split('/'));
+        fs.mkdirSync(installed, { recursive: true });
+        fs.writeFileSync(path.join(installed, 'package.json'), JSON.stringify({ name: surface.name, version,
+          [field]: field === 'name' ? 'unexpected-package' : '2026.10.5' }));
+      }
+      return { status: 0, stdout: version };
+    } })).toThrow('Installed package identity mismatch: aiwg');
+    expect(fs.existsSync(path.join(output, 'installed-smoke.json'))).toBe(false);
+  });
   it('withholds publication and signing credentials from every recovery smoke child', () => {
     const root = temp(), output = path.join(root, 'bundle'), childEnvs = [];
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version })); fs.mkdirSync(output);
