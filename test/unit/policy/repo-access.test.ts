@@ -92,6 +92,13 @@ describe('repo access manifest policy', () => {
     const entry = findRepoEntry(manifest, path.join(tmpDir, 'research-papers', 'docs', 'REF.md'), projectDir);
 
     expect(entry?.name).toBe('research-papers');
+    const nested = path.join(tmpDir, 'research-papers', 'docs');
+    manifest.repos.push({ name: 'restricted-docs', path: nested, actions: ['read'] });
+    const file = path.join(nested, 'REF.md');
+    expect(findRepoEntry(manifest, file, projectDir)?.name).toBe('restricted-docs');
+    expect(checkRepoAccess(manifest, file, 'issue-comment', projectDir)).toMatchObject({
+      allowed: false, matchedRepo: { name: 'restricted-docs' },
+    });
   });
 
   it('rejects invalid actions during validation', async () => {

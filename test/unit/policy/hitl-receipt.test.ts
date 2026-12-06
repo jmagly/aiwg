@@ -12,6 +12,7 @@ import { fileDigestVerifier } from '../../../src/effects/verifiers/file.js';
 import { createVerifierRegistry } from '../../../src/effects/verifiers/registry.js';
 import { resolveProjectAiwgDir } from '../../../src/config/project-artifacts.js';
 import { action, context } from '../../fixtures/policy/hitl.js';
+import { hitlDigest } from '../../../src/policy/hitl.js';
 import { harness, testKeySeedHex } from '../effects/helpers.js';
 import type { HandlerContext } from '../../../src/cli/handlers/types.js';
 
@@ -24,8 +25,10 @@ describe('HITL effect receipts', () => {
       expect(result.reconciled.result.verification.result).toBe('present');
       const data = JSON.parse(await readFile(result.file, 'utf8'));
       expect(data).toMatchObject({ policyVersion: result.resolution.policyVersion, decision: 'auto-authorized',
-        provenance: 'project-policy', action: { category: 'repo.edit', descriptorDigest: expect.stringMatching(/^sha256:/) },
-        scope: { environmentClass: 'testnet', repoDigest: expect.stringMatching(/^sha256:/), resourceDigests: [expect.stringMatching(/^sha256:/)] } });
+        provenance: 'project-policy', action: { category: 'repo.edit', descriptorDigest: hitlDigest(action()),
+          categoryDigest: hitlDigest(action().category), actorDigest: hitlDigest(action().actor), inputDigest: action().inputDigest },
+        scope: { environmentClass: 'testnet', repoDigest: hitlDigest(action().repo),
+          environmentDigest: hitlDigest(action().environment), resourceDigests: action().resources.map(hitlDigest) } });
       const lookup = await lookupEffect(ledger, result.intent.effectId);
       expect(lookup.status).toBe('completed');
       const segments = await readAllSegments(ledger.paths());

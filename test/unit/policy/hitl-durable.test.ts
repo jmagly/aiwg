@@ -207,6 +207,16 @@ describe('lookup before ask', () => {
     expect(await checkHitlAuthorization(dir, { ...action(), category: 'threat.override' }))
       .toMatchObject({ decision: 'escalate', reason: 'safety-category-requires-explicit-review' });
   });
+  it.each(['target', 'verb'] as const)('escalates unsafe %s even when the signed scope matches', async field => {
+    const g = grant();
+    const changes = field === 'target' ? { target: 'tracker:example/override' } : { verb: 'override' };
+    if (field === 'target') g.scope.targets.push(changes.target!);
+    else g.scope.verbs = [changes.verb!];
+    await recordAuthorizationGrant(await ledger(), g);
+    const checked = await checkHitlAuthorization(dir, { ...action(), ...changes });
+    expect(checked).toMatchObject({ decision: 'escalate', reason: 'safety-category-requires-explicit-review' });
+    expect(checked.receipt).toBeUndefined();
+  });
   it('requires every affected resource to match the durable grant', async () => {
     await recordAuthorizationGrant(await ledger(), grant());
     expect(await checkHitlAuthorization(dir, { ...action(), resources: ['src/one.ts', 'outside/two.ts'] }))
