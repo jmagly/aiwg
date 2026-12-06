@@ -7,6 +7,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { join } from 'node:path';
 import { parseRef } from '../../../src/packages/registry.js';
 
 // ── Mock fs/promises so fetch() doesn't touch disk ─────────────────────────
@@ -148,6 +149,7 @@ describe('ClawHubPackageAdapter', () => {
         json: async () => ({
           content: '# SKILL\nThis is an sdlc skill.',
           version: 'v2026.4.0',
+          manifest: { name: 'sdlc', type: 'addon' },
         }),
       });
 
@@ -159,6 +161,12 @@ describe('ClawHubPackageAdapter', () => {
       expect(cachePath).toContain('aiwg');
       expect(mkdir).toHaveBeenCalled();
       expect(writeFile).toHaveBeenCalled();
+      expect(mockFetch).toHaveBeenCalledWith('https://clawhub.ai/api/v1/skills/aiwg/sdlc/download', {
+        headers: { Accept: 'application/json' }, signal: expect.any(AbortSignal),
+      });
+      expect(mkdir).toHaveBeenCalledWith(cachePath, { recursive: true });
+      expect(writeFile).toHaveBeenCalledWith(join(cachePath, 'SKILL.md'), '# SKILL\nThis is an sdlc skill.', 'utf-8');
+      expect(writeFile).toHaveBeenCalledWith(join(cachePath, 'manifest.json'), JSON.stringify({ name: 'sdlc', type: 'addon' }, null, 2) + '\n', 'utf-8');
     });
 
     it('returns cached path without re-fetching when already cached', async () => {

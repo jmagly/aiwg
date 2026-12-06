@@ -68,8 +68,10 @@ try {
   const result = spawnSync(process.execPath, [runner], { cwd: root, input: source === 'stdin' ? secret : '', encoding: 'utf8', env, timeout: 20_000 });
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(0);
-  expect(result.stdout + result.stderr).not.toContain(secret);
-  if (fs.existsSync(capture)) expect(fs.readFileSync(capture, 'utf8')).not.toContain(secret);
+  for (const credential of [secret, Buffer.from(`x-access-token:${secret}`).toString('base64')]) {
+    expect(result.stdout + result.stderr).not.toContain(credential);
+    if (fs.existsSync(capture)) expect(fs.readFileSync(capture, 'utf8')).not.toContain(credential);
+  }
   return result;
 }
 
