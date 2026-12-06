@@ -414,7 +414,6 @@ describe('T-OG-15/17/19 S1 trusted installation mapping; fixture qualification o
     delete input.groups!.fixture.execution;
     expect(JSON.stringify(input)).toBe(before);
   });
-
   it('S1-I02 explicit canonical installation overrides the default without changing trusted profiles', () => {
     const registry = structuredClone(loadProviderModelCapabilities());
     const adapter = structuredClone(fixtureJson('shared-vectors.json').find((v: any) => v.id === 'adapter-process-shape').value);
@@ -425,12 +424,12 @@ describe('T-OG-15/17/19 S1 trusted installation mapping; fixture qualification o
     const resolved = resolveWorkerGroupInstallation(input, 'codex', registry);
     expect(resolved.executable).toBe('/approved/path with spaces/worker');
     expect(resolved.installation).toMatchObject(input.clis.codex);
+    expect(resolved.adapter.invocationProfiles).toEqual(adapter.invocationProfiles);
     expect(JSON.stringify(input)).toBe(before);
     input.clis.codex.enabled = false;
     expect(() => resolveWorkerGroupInstallation(input, 'codex', registry)).toThrow('Installation is disabled');
     expect(() => resolveWorkerGroupInstallation({ ...input, worker_dispatch: false }, 'codex', registry)).toThrow('Worker dispatch is disabled');
   });
-
   it.each(['generic', 'openai', 'claude-code', 'missing'])('S1-I03 %s is not an implicit canonical worker installation', id => {
     expect(() => resolveWorkerGroupInstallation(policy(), id)).toThrow('Unknown canonical installation');
   });

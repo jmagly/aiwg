@@ -25,6 +25,32 @@ const ignoreSigtermScript = join(fixtures, 'ignore-sigterm.mjs');
 const readStdinScript = join(fixtures, 'read-stdin.mjs');
 const pipeHolderScript = join(fixtures, 'spawn-detached-pipe-holder.mjs');
 
+// Seed the parent's stdin so inheriting it cannot accidentally look like EOF.
+// Capture inherited stdout one process out, without replacing the wrapper.
+function runWithInheritedStdio(input) {
+  const directory = mkdtempSync(join(tmpdir(), 'aiwg-inherited-stdin-'));
+  const parentInput = join(directory, 'parent-input');
+  writeFileSync(parentInput, 'unexpected-parent-input');
+  const fd = openSync(parentInput, 'r');
+  const helperUrl = new URL('../../../src/process/bounded-child-process.mjs', import.meta.url).href;
+  const driver = `
+    import { boundedSpawnSync } from ${JSON.stringify(helperUrl)};
+    const result = boundedSpawnSync(process.execPath, [${JSON.stringify(readStdinScript)}], 'quick', {
+      stdio: 'inherit', input: ${JSON.stringify(input)}, encoding: 'utf8',
+    });
+    if (result.error) throw result.error;
+    process.exitCode = result.status ?? 1;
+  `;
+  try {
+    return spawnSync(process.execPath, ['--input-type=module', '-e', driver], {
+      stdio: [fd, 'pipe', 'pipe'], encoding: 'utf8', timeout: 5_000, killSignal: 'SIGKILL',
+    });
+  } finally {
+    closeSync(fd);
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 /** Best-effort SIGKILL of a pid recorded in `pidFile`; never throws. */
 function killRecordedPid(pidFile) {
   if (!pidFile || !existsSync(pidFile)) return;
@@ -120,6 +146,22 @@ describe('boundedSpawnSync — explicit timeout wins when smaller than the tier 
     const result = boundedSpawnSync('node', ['-e', 'process.exit(0)'], 'quick', { timeout: 0 });
     expect(result.status).toBe(0);
   });
+
+  it.each([0, -1])('enforces the tier bound with a non-positive explicit timeout: %s', timeout => {
+    const previous = process.env[AIWG_SYNC_LONG_TIMEOUT_MS_ENV];
+    process.env[AIWG_SYNC_LONG_TIMEOUT_MS_ENV] = '150';
+    try {
+      // A finite child makes a disabled bound return success, not hang the runner.
+      const result = boundedSpawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 1000)'], 'long', { timeout });
+      expect(result.error?.code).toBe('ETIMEDOUT');
+      expect(result.signal).toBe('SIGKILL');
+      expect(result.status).toBeNull();
+      expect(result.error?.message).toContain("'long' tier bound of 150ms");
+    } finally {
+      if (previous === undefined) delete process.env[AIWG_SYNC_LONG_TIMEOUT_MS_ENV];
+      else process.env[AIWG_SYNC_LONG_TIMEOUT_MS_ENV] = previous;
+    }
+  });
 });
 
 describe('boundedSpawnSync — stdin is never inherited', () => {
@@ -132,10 +174,9 @@ describe('boundedSpawnSync — stdin is never inherited', () => {
   });
 
   it('gives a reading child immediate EOF for the "inherit" shorthand (stdout/stderr still captured via pipe override)', () => {
-    const result = boundedSpawnSync('node', [readStdinScript], 'quick', {
-      stdio: ['pipe', 'pipe', 'pipe'],
-      encoding: 'utf8',
-    });
+    const result = runWithInheritedStdio();
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stderr).toBe(0);
     expect(result.stdout?.trim()).toBe('EOF');
   });
 
@@ -192,16 +233,10 @@ describe('boundedSpawnSync — stdin is never inherited', () => {
   });
 
   it('delivers `input` even when stdio: "inherit" is also supplied (#3062 B/C finding 9)', () => {
-    const result = boundedSpawnSync('node', [readStdinScript], 'quick', {
-      stdio: 'inherit',
-      input: 'hello-from-input',
-      encoding: 'utf8',
-    });
-    // 'inherit' applies to all three streams, so stdout isn't captured —
-    // the only observable proof the payload reached the child is its exit
-    // status (read-stdin.mjs never throws on bad input, so this alone
-    // isn't conclusive); the array forms below are the decisive proof.
-    expect(result.status).toBe(0);
+    const result = runWithInheritedStdio('hello-from-input');
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout?.trim()).toBe('DATA:hello-from-input');
   });
 
   it('delivers `input` even when stdio[0] is the literal fd 0 (#3062 B/C finding 9)', () => {
