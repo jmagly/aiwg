@@ -11,14 +11,16 @@ vi.mock('../../../src/channel/manager.mjs', () => ({
 vi.mock('../../../src/update/service.mjs', () => ({ updateInstallation: probes.install }));
 import { checkUpdateStatus } from '../../../src/update/checker.mjs';
 
+let stableVersion;
 beforeEach(() => {
+  stableVersion = '2026.10.2';
   probes.get.mockImplementation((_url, _options, callback) => {
     const request = new EventEmitter();
     queueMicrotask(() => {
       const response = new EventEmitter();
       response.statusCode = 200;
       callback(response);
-      response.emit('data', JSON.stringify({ 'dist-tags': { latest: '2026.10.2', next: '2026.11.0-rc.1', nightly: '2026.11.1-nightly' } }));
+      response.emit('data', JSON.stringify({ 'dist-tags': { latest: stableVersion, next: '2026.11.0-rc.1', nightly: '2026.11.1-nightly' } }));
       response.emit('end');
     });
     return request;
@@ -28,6 +30,14 @@ beforeEach(() => {
 describe('check-only update owner', () => {
   it.each([['stable', '2026.10.2'], ['next', '2026.11.0-rc.1'], ['nightly', '2026.11.1-nightly']])('checks %s without install, prompting, or config writes', async (channel, latest) => {
     expect(await checkUpdateStatus({ channel })).toMatchObject({ status: 'ok', channel, current: '2026.10.1', latest, available: true, checkOnly: true });
+    expect(probes.install).not.toHaveBeenCalled();
+    expect(probes.config).not.toHaveBeenCalled();
+  });
+  it.each(['2026.10.1', '2026.9.30'])('does not advertise an update for equal or older registry version %s', async latest => {
+    stableVersion = latest;
+    expect(await checkUpdateStatus({ channel: 'stable' })).toMatchObject({
+      status: 'ok', channel: 'stable', current: '2026.10.1', latest, available: false, checkOnly: true,
+    });
     expect(probes.install).not.toHaveBeenCalled();
     expect(probes.config).not.toHaveBeenCalled();
   });

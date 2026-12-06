@@ -110,6 +110,9 @@ describe('canonical installation identity', () => {
       checkOnStartup: false,
     });
     expect(fs.existsSync(installationFile({ configDir }))).toBe(true);
+    const persisted = JSON.parse(fs.readFileSync(installationFile({ configDir }), 'utf8'));
+    expect(persisted).toEqual(identity);
+    expect(loadInstallationIdentity({ configDir, actualRoot: root })).toEqual(identity);
   });
 
   it.each([

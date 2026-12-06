@@ -111,11 +111,13 @@ describe('install-aware update service', () => {
     fs.writeFileSync(managerExecutable, '');
     fs.chmodSync(managerExecutable, 0o755);
     const identity = createInstallationIdentity({ actualRoot: canonicalRoot, managerExecutable });
+    const execute = vi.fn();
     await expect(updateInstallation({
       packageRoot: actualRoot,
       config: { channel: 'stable', installation: identity },
-      execute: vi.fn(),
+      execute,
     })).rejects.toMatchObject({ code: 'AIWG_INSTALLATION_DRIFT' });
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it('refreshes signed resources without npm self-install for web-backed mode', async () => {
