@@ -10,7 +10,9 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { utimes } from 'node:fs/promises';
-import { FrameworkMigration } from '../../../src/plugin/framework-migration.ts';
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
+import { FrameworkMigration, type MigrationOptions } from '../../../src/plugin/framework-migration.ts';
 import { FilesystemSandbox } from '../../../agentic/code/frameworks/sdlc-complete/src/testing/mocks/filesystem-sandbox.ts';
 
 describe('FrameworkMigration', () => {
@@ -155,23 +157,24 @@ describe('FrameworkMigration', () => {
       expect(await sandbox.directoryExists('.aiwg/claude')).toBe(true);
     });
 
-    it('should preserve file metadata during migration', async () => {
-      await sandbox.createDirectory('.aiwg/requirements');
-      await sandbox.writeFile('.aiwg/requirements/uc-001.md', '# UC-001');
+    it.each(['requirements', 'agents'])('should preserve old mtime and atime for %s', async (directory) => {
+      const source = `.aiwg/${directory}/item.md`;
+      const target = `.aiwg/${directory === 'agents' ? 'claude' : 'shared'}/${directory}/item.md`;
+      await sandbox.writeFile(source, 'legacy');
       await sandbox.createDirectory('.claude');
+      await fs.utimes(path.join(projectRoot, source), 915148800, 946684800);
+      const original = await fs.stat(path.join(projectRoot, source));
 
-      const originalStats = await sandbox.getFileStats('.aiwg/requirements/uc-001.md');
+      const result = await new FrameworkMigration(projectRoot).migrateLegacyToScoped();
 
-      const migration = new FrameworkMigration(projectRoot);
-      await migration.migrateLegacyToScoped();
-
-      const migratedStats = await sandbox.getFileStats('.aiwg/shared/requirements/uc-001.md');
-
-      // Modified time should be close (within 5 seconds due to copy operation)
-      const timeDiff = Math.abs(
-        migratedStats.modifiedAt.getTime() - originalStats.modifiedAt.getTime()
-      );
-      expect(timeDiff).toBeLessThan(5000);
+      const migrated = await fs.stat(path.join(projectRoot, target));
+      expect(result.errors).toEqual([]);
+      expect(result.report.filesMoved).toBe(1);
+      expect(await sandbox.fileExists(source)).toBe(false);
+      // Stat before reading content, which can update atime.
+      expect(migrated.mtimeMs).toBeCloseTo(original.mtimeMs, 0);
+      expect(migrated.atimeMs).toBeCloseTo(original.atimeMs, 0);
+      expect(await sandbox.readFile(target)).toBe('legacy');
     });
   });
 
@@ -429,37 +432,30 @@ describe('FrameworkMigration', () => {
   // ===========================
 
   describe('Conflict Resolution', () => {
-    it('should detect conflicts and apply resolution strategy', async () => {
-      // Test 1: Conflict detection
-      await sandbox.createDirectory('.aiwg/requirements');
-      await sandbox.writeFile('.aiwg/requirements/uc-001.md', '# Legacy Version');
-      await sandbox.createDirectory('.aiwg/shared/requirements');
-      await sandbox.writeFile('.aiwg/shared/requirements/uc-001.md', '# Existing Version');
-      await sandbox.createDirectory('.claude');
+    const strategies: [MigrationOptions['conflictStrategy'], number, boolean][] = [
+      [undefined, 946684800, false], ['skip', 946684800, false],
+      ['overwrite', 978307200, true], ['keep-newest', 946684800, true],
+      ['keep-newest', 978307200, false], ['keep-newest', 962409600, false]
+    ];
+    describe.each(['requirements', 'agents'])('%s', (directory) => {
+      it.each(strategies)('strategy %s with destination mtime %s migrates=%s', async (strategy, targetTime, moved) => {
+        const source = `.aiwg/${directory}/item.md`;
+        const target = `.aiwg/${directory === 'agents' ? 'claude' : 'shared'}/${directory}/item.md`;
+        await sandbox.writeFile(source, 'legacy');
+        await sandbox.writeFile(target, 'existing');
+        await sandbox.createDirectory('.claude');
+        await fs.utimes(path.join(projectRoot, source), 915148800, 962409600);
+        await fs.utimes(path.join(projectRoot, target), 915148800, targetTime);
 
-      const migration = new FrameworkMigration(projectRoot);
-      const result = await migration.migrateLegacyToScoped();
+        const result = await new FrameworkMigration(projectRoot).migrateLegacyToScoped({ conflictStrategy: strategy });
 
-      expect(result.conflicts).toBeDefined();
-      expect(result.conflicts.length).toBeGreaterThan(0);
-
-      // Test 2: Resolution strategy
-      await sandbox.cleanup();
-      await sandbox.initialize();
-      projectRoot = sandbox.getPath();
-      await sandbox.createDirectory('.aiwg/requirements');
-      await sandbox.writeFile('.aiwg/requirements/uc-001.md', '# New Version');
-      await sandbox.createDirectory('.aiwg/shared/requirements');
-      await sandbox.writeFile('.aiwg/shared/requirements/uc-001.md', '# Old Version');
-      await sandbox.createDirectory('.claude');
-
-      const migration2 = new FrameworkMigration(projectRoot);
-      const result2 = await migration2.migrateLegacyToScoped({
-        conflictStrategy: 'overwrite'
+        expect(result.errors).toEqual([]);
+        expect(result.conflicts).toEqual([{ type: 'file', path: `${directory}/item.md`, resolution: strategy ?? 'skip' }]);
+        expect(await sandbox.readFile(target)).toBe(moved ? 'legacy' : 'existing');
+        expect(await sandbox.fileExists(source)).toBe(!moved);
+        if (!moved) expect(await sandbox.readFile(source)).toBe('legacy');
+        expect(result.report.filesMoved).toBe(moved ? 1 : 0);
       });
-
-      const content = await sandbox.readFile('.aiwg/shared/requirements/uc-001.md');
-      expect(content).toBe('# New Version');
     });
   });
 });

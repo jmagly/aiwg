@@ -127,7 +127,7 @@ export class PluginStatus {
    */
   async getSummary(): Promise<StatusSummary> {
     const plugins = await this.loadPlugins();
-    const statuses = await Promise.all(plugins.map(p => this.getPluginStatus(p, false)));
+    const statuses = await Promise.all(plugins.map(p => this.getPluginStatus(p, true)));
 
     return {
       totalPlugins: plugins.length,

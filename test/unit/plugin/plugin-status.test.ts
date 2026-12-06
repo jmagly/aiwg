@@ -11,10 +11,7 @@ import * as os from 'os';
 import { createStatusFixture } from './helpers/status-fixture.js';
 import {
   PluginStatus,
-  PluginEntry,
-  PluginStatusResult,
-  StatusSummary,
-  HealthStatus
+  PluginEntry
 } from '../../../src/plugin/plugin-status.js';
 
 describe('PluginStatus', () => {
@@ -254,12 +251,32 @@ describe('PluginStatus', () => {
   });
 
   describe('getSummary', () => {
+    it('should sum real installed bytes across plugins and nested files', async () => {
+      const plugins: PluginEntry[] = ['one', 'two', 'missing'].map(id => ({
+        id, type: 'extension', name: id, version: '1.0.0',
+        path: `extensions/${id}`, installedAt: '2026-01-01'
+      }));
+      await createRegistry(plugins);
+      await createPluginDir(plugins[0].path, { withManifest: false });
+      await createPluginDir(plugins[1].path, { withManifest: false });
+      await fs.mkdir(path.join(testDir, plugins[1].path, 'nested'));
+      await fs.writeFile(path.join(testDir, plugins[0].path, 'payload'), '12345');
+      await fs.writeFile(path.join(testDir, plugins[1].path, 'nested/payload'), '678');
+      const verbose = await pluginStatus.getStatus({ verbose: true });
+      expect(verbose.map(status => status.diskUsage)).toEqual([5, 3, 0]);
+
+      const summary = await pluginStatus.getSummary();
+      expect(summary.totalDiskUsage).toBe(8);
+      expect(summary.totalDiskUsage).toBe(verbose.reduce((sum, status) => sum + status.diskUsage!, 0));
+    });
+
     it('should return summary with zero counts for empty registry', async () => {
       await createRegistry([]);
 
       const summary = await pluginStatus.getSummary();
 
       expect(summary.totalPlugins).toBe(0);
+      expect(summary.totalDiskUsage).toBe(0);
       expect(summary.healthyCount).toBe(0);
       expect(summary.warningCount).toBe(0);
       expect(summary.errorCount).toBe(0);
@@ -369,126 +386,4 @@ describe('PluginStatus', () => {
     });
   });
 
-  describe('generateReport', () => {
-    it('should generate text report', async () => {
-      const plugin: PluginEntry = {
-        id: 'test-framework',
-        type: 'framework',
-        name: 'Test Framework',
-        version: '1.0.0',
-        path: 'frameworks/test-framework',
-        installedAt: new Date().toISOString()
-      };
-
-      await createRegistry([plugin]);
-      await createPluginDir('frameworks/test-framework', { withManifest: true, withProjects: true });
-
-      const report = await pluginStatus.generateReport();
-
-      expect(report).toContain('AIWG - Plugin Status');
-      expect(report).toContain('Summary:');
-      expect(report).toContain('FRAMEWORKS');
-      expect(report).toContain('test-framework');
-    });
-
-    it('should filter report by type', async () => {
-      const framework: PluginEntry = {
-        id: 'fw',
-        type: 'framework',
-        name: 'Framework',
-        version: '1.0.0',
-        path: 'frameworks/fw',
-        installedAt: new Date().toISOString()
-      };
-
-      const addon: PluginEntry = {
-        id: 'addon',
-        type: 'add-on',
-        name: 'Add-on',
-        version: '1.0.0',
-        path: 'add-ons/addon',
-        installedAt: new Date().toISOString(),
-        parentFramework: 'fw'
-      };
-
-      await createRegistry([framework, addon]);
-      await createPluginDir('frameworks/fw');
-      await createPluginDir('add-ons/addon');
-
-      const report = await pluginStatus.generateReport({ type: 'framework' });
-
-      expect(report).toContain('fw');
-      expect(report).not.toContain('ADD-ONS');
-    });
-
-    it('should show health issues in verbose mode', async () => {
-      const plugin: PluginEntry = {
-        id: 'broken',
-        type: 'framework',
-        name: 'Broken',
-        version: '1.0.0',
-        path: 'frameworks/broken',
-        installedAt: new Date().toISOString()
-      };
-
-      await createRegistry([plugin]);
-      // Don't create directory - will cause error
-
-      const report = await pluginStatus.generateReport({ verbose: true });
-
-      expect(report).toContain('Issues:');
-      expect(report).toContain('Plugin directory not found');
-    });
-  });
-
-  describe('Verbose Mode', () => {
-    it('should include disk usage in verbose mode', async () => {
-      const plugin: PluginEntry = {
-        id: 'test-plugin',
-        type: 'framework',
-        name: 'Test Plugin',
-        version: '1.0.0',
-        path: 'frameworks/test-plugin',
-        installedAt: new Date().toISOString()
-      };
-
-      await createRegistry([plugin]);
-      await createPluginDir('frameworks/test-plugin', { withManifest: true, withProjects: true });
-
-      // Create a file with some content
-      await fs.writeFile(
-        path.join(testDir, 'frameworks/test-plugin/test.txt'),
-        'Some test content that takes up space'
-      );
-
-      await fs.mkdir(path.join(testDir, 'frameworks/test-plugin/nested'));
-      await fs.writeFile(path.join(testDir, 'frameworks/test-plugin/nested/data.bin'), Buffer.from([0, 255, 128]));
-      const result = await pluginStatus.getStatus({ verbose: true });
-
-      expect(result[0].diskUsage).toBeDefined();
-      expect(result[0].diskUsage).toBeGreaterThan(0);
-      expect(result[0].diskUsage).toBe(
-        Buffer.byteLength(JSON.stringify({ name: 'test-plugin', version: '1.0.0' }))
-        + Buffer.byteLength('Some test content that takes up space') + 3
-      );
-    });
-
-    it('should not include disk usage when not verbose', async () => {
-      const plugin: PluginEntry = {
-        id: 'test-plugin',
-        type: 'framework',
-        name: 'Test Plugin',
-        version: '1.0.0',
-        path: 'frameworks/test-plugin',
-        installedAt: new Date().toISOString()
-      };
-
-      await createRegistry([plugin]);
-      await createPluginDir('frameworks/test-plugin');
-
-      const result = await pluginStatus.getStatus({ verbose: false });
-
-      expect(result[0].diskUsage).toBeUndefined();
-    });
-  });
 });

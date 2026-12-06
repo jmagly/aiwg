@@ -15,90 +15,11 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as crypto from 'crypto';
 
-// ===========================
-// Interfaces
-// ===========================
-
-export interface MigrationOptions {
-  backup?: boolean;
-  dryRun?: boolean;
-  defaultFramework?: string;
-  conflictStrategy?: 'skip' | 'overwrite' | 'keep-newest';
-  preserveGitHistory?: boolean;
-  rollbackOnError?: boolean;
-  sourcePath?: string;
-}
-
-export interface MigrationResult {
-  id: string;
-  success: boolean;
-  skipped?: boolean;
-  reason?: string;
-  backupPath?: string;
-  validation: MigrationValidation;
-  report: MigrationReport;
-  errors: MigrationError[];
-  conflicts: Conflict[];
-  plan?: MigrationPlan;
-  gitMoveUsed?: boolean;
-  suggestions?: string[];
-}
-
-export interface MigrationValidation {
-  safe?: boolean;
-  warnings?: string[];
-  frameworkSpecificMoved?: boolean;
-  sharedResourcesMoved?: boolean;
-  legacyCleanedUp?: boolean;
-}
-
-export interface MigrationReport {
-  filesMoved: number;
-  frameworkSpecificCount: number;
-  sharedResourceCount: number;
-  duplicatesFound?: number;
-  mergedCount?: number;
-  removedCount?: number;
-}
-
-export interface MigrationError {
-  path: string;
-  error: string;
-  severity: 'warning' | 'error' | 'critical';
-  context?: any;
-}
-
-export interface Conflict {
-  type: 'file' | 'directory';
-  path: string;
-  resolution: string;
-}
-
-export interface MigrationPlan {
-  frameworkSpecificMoves: number;
-  sharedMoves: number;
-}
-
-export interface DuplicateInfo {
-  path: string;
-  frameworks: string[];
-}
-
-export interface MergeResult {
-  conflicts: MergeConflict[];
-  report: MergeReport;
-}
-
-export interface MergeConflict {
-  path: string;
-  resolution: string;
-}
-
-export interface MergeReport {
-  duplicatesFound: number;
-  mergedCount: number;
-  removedCount: number;
-}
+import type {
+  MigrationOptions, MigrationResult, MigrationError, Conflict, DuplicateInfo,
+  MergeResult, MergeConflict
+} from './framework-migration-types.js';
+export type * from './framework-migration-types.js';
 
 // ===========================
 // FrameworkMigration Class
@@ -192,8 +113,9 @@ export class FrameworkMigration {
         const targetPath = path.join(this.projectRoot, '.aiwg', targetFramework, resource);
 
         try {
-          await this.moveResource(sourcePath, targetPath, options);
-          filesMoved++;
+          if (await this.moveResource(sourcePath, targetPath, options, conflicts, resource)) {
+            filesMoved++;
+          }
         } catch (error: any) {
           errors.push({
             path: resource,
@@ -209,25 +131,10 @@ export class FrameworkMigration {
         const sourcePath = path.join(this.projectRoot, '.aiwg', resource);
         const targetPath = path.join(this.projectRoot, '.aiwg', 'shared', resource);
 
-        // Check for conflicts
         try {
-          await fs.access(targetPath);
-          conflicts.push({
-            type: 'file',
-            path: resource,
-            resolution: options.conflictStrategy || 'skip'
-          });
-
-          if (options.conflictStrategy === 'skip') {
-            continue;
+          if (await this.moveResource(sourcePath, targetPath, options, conflicts, resource)) {
+            filesMoved++;
           }
-        } catch {
-          // No conflict
-        }
-
-        try {
-          await this.moveResource(sourcePath, targetPath, options);
-          filesMoved++;
         } catch (error: any) {
           errors.push({
             path: resource,
@@ -464,11 +371,40 @@ export class FrameworkMigration {
     return backupPath;
   }
 
-  private async moveResource(sourcePath: string, targetPath: string, _options: MigrationOptions): Promise<void> {
-    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+  private async moveResource(
+    sourcePath: string, targetPath: string, options: MigrationOptions,
+    conflicts: Conflict[], resource: string
+  ): Promise<boolean> {
+    const strategy = options.conflictStrategy ?? 'skip';
+    // Capture before copying, since reading the source may update its atime.
+    const sourceStats = await fs.stat(sourcePath);
+    let targetStats;
+    try {
+      targetStats = await fs.stat(targetPath);
+    } catch (error: any) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    if (targetStats) {
+      conflicts.push({ type: 'file', path: resource, resolution: strategy });
+      if (strategy === 'skip' ||
+          (strategy === 'keep-newest' && targetStats.mtimeMs >= sourceStats.mtimeMs)) {
+        return false;
+      }
+    }
 
-    await fs.copyFile(sourcePath, targetPath);
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    try {
+      // Exclusive copy also protects skip if a destination appears after stat.
+      await fs.copyFile(sourcePath, targetPath, strategy === 'skip' ? fs.constants.COPYFILE_EXCL : 0);
+    } catch (error: any) {
+      if (strategy !== 'skip' || error.code !== 'EEXIST') throw error;
+      conflicts.push({ type: 'file', path: resource, resolution: strategy });
+      return false;
+    }
+    // Copy/delete works across devices; restore timestamps before deleting source.
+    await fs.utimes(targetPath, sourceStats.atime, sourceStats.mtime);
     await fs.unlink(sourcePath);
+    return true;
   }
 
   private async listFilesRecursive(dirPath: string): Promise<string[]> {
