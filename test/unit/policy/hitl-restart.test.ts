@@ -8,9 +8,10 @@ import { loadHitlLayers } from '../../../src/policy/hitl-config.js';
 import { lookupEffect, reconcileEffect } from '../../../src/effects/ledger.js';
 import { createVerifierRegistry, fileDigestVerifier, verifyLedger } from '../../../src/effects/index.js';
 import { action, policy } from '../../fixtures/policy/hitl.js';
-import { harness, testKeySeedHex, type Harness } from '../effects/helpers.js';
+import { harness, scope, testKeySeedHex, type Harness } from '../effects/helpers.js';
 
 let h: Harness;
+const ledger = (writer = 'writer-a') => h.ledger({ scope: { ...scope, subsystem: 'custom' }, writer });
 beforeEach(async () => {
   h = harness();
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -24,13 +25,14 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); h.cleanup(); });
 
 async function persist(p: ReturnType<typeof policy>) {
   const config = emptyConfig();
+  config.effects = { project: scope.project };
   config.authorization = { version: '1', default_effect: 'deny', resources: {}, permissions: {}, roles: {}, assignments: [], hitl: p };
   await writeFile(join(h.dir, '.aiwg', 'aiwg.config'), JSON.stringify(config));
 }
 async function recordCurrent() {
   const { layers } = await loadHitlLayers(h.dir);
   h.clock.now = Date.now();
-  return recordHitlAuthorization(h.ledger(), action(), { layers, now: new Date().toISOString() });
+  return recordHitlAuthorization(ledger(), action(), { layers, now: new Date().toISOString() });
 }
 
 describe('HITL authorization restart persistence', () => {
@@ -61,7 +63,7 @@ describe('HITL authorization restart persistence', () => {
     expect(rejected.intent.effectId).not.toBe(approved.intent.effectId);
 
     // The old artifact still exists and verifies: existence is historical proof, not a fresh grant.
-    const replay = await reconcileEffect(h.ledger({ writer: 'restarted' }), approved.intent.effectId, {
+    const replay = await reconcileEffect(ledger('restarted'), approved.intent.effectId, {
       verifiers: createVerifierRegistry([fileDigestVerifier({ root: join(h.dir, '.aiwg') })]),
     });
     expect(replay.result.verification.result).toBe('present');
@@ -73,13 +75,19 @@ describe('HITL authorization restart persistence', () => {
       const checked = await checkHitlAuthorization(h.dir, action());
       expect(checked).toMatchObject({ decision, reason });
       expect(checked.receipt).toBeUndefined();
+      const replayed = await checkHitlAuthorization(h.dir, action(), {
+        receipt: { file: approved.file, effectId: approved.intent.effectId },
+      });
+      expect(replayed).toMatchObject({ decision: kind.endsWith('expiry') ? 'escalate' : decision,
+        reason: kind.endsWith('expiry') ? 'approval-expired' : reason });
+      expect(replayed.receipt).toBeUndefined();
       const persisted = await recordCurrent();
       expect(persisted.intent).toMatchObject({ effectId: rejected.intent.effectId, idempotent: true });
       expect(persisted.resolution).toMatchObject({ decision, reason });
     }
-    const historical = await lookupEffect(h.ledger(), rejected.intent.effectId);
+    const historical = await lookupEffect(ledger(), rejected.intent.effectId);
     expect(historical.records.filter(record => record.phase === 'intent')).toHaveLength(1);
     expect(historical.records.filter(record => record.phase === 'completed')).toHaveLength(1);
-    expect((await verifyLedger(h.ledger())).ok).toBe(true);
+    expect((await verifyLedger(ledger())).ok).toBe(true);
   });
 });

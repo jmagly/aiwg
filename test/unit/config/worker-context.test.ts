@@ -394,7 +394,8 @@ describe('ensureWorkerContextBootstrap: no-op when present, one pass when missin
     await writeAiwgConfig(dir, emptyConfig(['muse']));
     await ensureWorkerContextBootstrap({
       workdir: dir, provider: 'muse', providers: ['muse', 'codex'],
-      deployFn: ({ worktreePath, providers }) => {
+      deployFn: async ({ worktreePath, providers }) => {
+        await expect(readAiwgConfig(worktreePath)).resolves.toMatchObject({ providers: ['muse', 'codex'] });
         mkdirSync(path.join(worktreePath, '.agents', 'skills'), { recursive: true });
         writeFileSync(path.join(worktreePath, '.agents', 'skills', 'kernel.md'), 'kernel\n');
         ruleBootstrap(worktreePath);
