@@ -55,6 +55,7 @@ describe('authorization config integration', () => {
     expect((await readAiwgConfigCandidate(dir))!.authorization!.hitl!.enabled).toBe(false);
     const policyFile = join(dir, 'policy.json'); await writeFile(policyFile, JSON.stringify(policy()));
     await authorizationCli(['enable', '--policy-file', policyFile], dir);
+    expect((await readAiwgConfigCandidate(dir))!.authorization!.hitl).toEqual(policy());
     await authorizationCli(['revoke', '--profile', 'testnet'], dir);
     expect((await readAiwgConfigCandidate(dir))!.authorization!.hitl!.profiles).toEqual({});
   });

@@ -357,18 +357,35 @@ describe('CrossFrameworkOps', () => {
     });
 
     it('should archive a work item', async () => {
+      const projectPath = path.join(testDir, 'frameworks', 'sdlc-complete', 'projects', 'completed-project');
+      const originalMetadata = JSON.parse(await fs.readFile(path.join(projectPath, 'metadata.json'), 'utf-8'));
+      await fs.mkdir(path.join(projectPath, 'deliverables'), { recursive: true });
+      await fs.writeFile(path.join(projectPath, 'deliverables', 'result.md'), '# Completed work');
+
       const result = await ops.archiveWork('sdlc-complete', 'completed-project', 'Project complete');
 
       expect(result).toBe(true);
 
       // Verify project moved to archive
-      const projectPath = path.join(testDir, 'frameworks', 'sdlc-complete', 'projects', 'completed-project');
-      await expect(fs.stat(projectPath)).rejects.toThrow();
+      await expect(fs.stat(projectPath)).rejects.toMatchObject({ code: 'ENOENT' });
 
       // Verify archive exists
       const archiveDir = path.join(testDir, 'frameworks', 'sdlc-complete', 'archive');
       const archiveExists = await fs.stat(archiveDir).then(() => true).catch(() => false);
       expect(archiveExists).toBe(true);
+      const months = await fs.readdir(archiveDir);
+      expect(months).toHaveLength(1);
+      expect(months[0]).toMatch(/^\d{4}-\d{2}$/);
+      const archivedProject = path.join(archiveDir, months[0], 'completed-project');
+      expect(await fs.readFile(path.join(archivedProject, 'deliverables', 'result.md'), 'utf-8'))
+        .toBe('# Completed work');
+      const archivedMetadata = JSON.parse(await fs.readFile(path.join(archivedProject, 'metadata.json'), 'utf-8'));
+      expect(archivedMetadata).toEqual({
+        ...originalMetadata,
+        status: 'archived',
+        updatedAt: expect.any(String)
+      });
+      expect(Number.isNaN(Date.parse(archivedMetadata.updatedAt))).toBe(false);
     });
 
     it('should return false for non-existent work item', async () => {

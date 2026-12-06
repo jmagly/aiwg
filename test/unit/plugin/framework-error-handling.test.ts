@@ -113,13 +113,10 @@ invalid yaml:
     it('should clean up partial creation on error', async () => {
       const creator = new WorkspaceCreator(projectRoot);
 
-      try {
-        // Attempt to create with invalid framework
-        await creator.createFrameworkWorkspace('invalid-framework');
-      } catch (error) {
-        // Should not leave partial directories
-        expect(await sandbox.directoryExists('.aiwg/invalid-framework')).toBe(false);
-      }
+      await expect(creator.createFrameworkWorkspace('invalid-framework'))
+        .rejects.toThrow('Unsupported framework: invalid-framework');
+      expect(await sandbox.directoryExists('.aiwg/invalid-framework')).toBe(false);
+      expect(await sandbox.directoryExists('.aiwg/shared')).toBe(false);
     });
 
     it('should handle concurrent workspace creation', async () => {
@@ -221,14 +218,15 @@ invalid yaml:
 
       const result = await migration.migrateLegacyToScoped({ backup: true });
 
-      if (result.backupPath) {
-        // Simulate corrupted backup
-        await sandbox.deleteDirectory(result.backupPath.replace(projectRoot + '/', ''), true);
+      expect(result.success).toBe(true);
+      expect(result.skipped).not.toBe(true);
+      expect(result.backupPath).toBe(sandbox.getPath(`.aiwg/backups/${result.id}`));
+      expect(await sandbox.readFile(`.aiwg/backups/${result.id}/requirements/uc-001.md`))
+        .toBe('# UC-001');
+      await sandbox.deleteDirectory(`.aiwg/backups/${result.id}`, true);
 
-        // Rollback should handle gracefully
-        await expect(migration.rollback(result.id))
-          .rejects.toThrow();
-      }
+      await expect(migration.rollback(result.id))
+        .rejects.toThrow(`Backup not found for migration: ${result.id}`);
     });
 
     it('should detect and report file conflicts', async () => {
@@ -257,12 +255,8 @@ invalid yaml:
     it('should provide detailed error messages', async () => {
       const creator = new WorkspaceCreator(projectRoot);
 
-      try {
-        await creator.createFrameworkWorkspace('unsupported-framework');
-      } catch (error: any) {
-        expect(error.message).toBeDefined();
-        expect(error.message.length).toBeGreaterThan(0);
-      }
+      await expect(creator.createFrameworkWorkspace('unsupported-framework'))
+        .rejects.toThrow('Unsupported framework: unsupported-framework');
     });
 
     it('should include error context in failure results', async () => {
