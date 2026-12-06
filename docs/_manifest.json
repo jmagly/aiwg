@@ -204,6 +204,7 @@
     "references/REF-003-agentic-development-antipatterns",
     "references/REF-066-mcp-specification-2025",
     "releases",
+    "releases/v2026.12.1-announcement",
     "releases/v2026.12.0-announcement",
     "releases/v2026.11.11-announcement",
     "releases/v2026.11.10-announcement",
@@ -1795,6 +1796,13 @@
       "title": "Releases",
       "summary": "Release notes and changelog",
       "collapsed": true
+    },
+    {
+      "id": "releases/v2026.12.1-announcement",
+      "title": "v2026.12.1 — Fixes You Would Have Tripped Over",
+      "summary": "A fix release: Cursor worker routing, setup prompt defaults, aiwg run arguments, isolated aiwg use runs, safer agent-loop memory and dependency advisory fixes.",
+      "file": "releases/v2026.12.1-announcement.md",
+      "parent": "releases"
     },
     {
       "id": "releases/v2026.12.0-announcement",
