@@ -152,7 +152,9 @@ describe('T-OG-13 constrained group templates', () => {
     f.parallelism.admission = { starvationSeconds: 7 };
     const policy = managedProjectAdmissionPolicy(f.root, f.parallelism, workerConfigDigest(f.parallelism), 4);
     expect(policy.starvationThresholdMs).toBe(7000);
-    expect(Object.values(policy.managed!.dimensionCaps!)).toContain(1);
+    expect(policy.managed!.dimensionCaps).toEqual({
+      [`project/${policy.managed!.projectId}/group/workers`]: 1,
+    });
     expect(policy.managed!.members).toEqual({ 'workers/primary': { cli: 'codex' }, 'workers/alternate': { cli: 'codex' } });
     delete f.parallelism.admission.starvationSeconds;
     expect(managedProjectAdmissionPolicy(f.root, f.parallelism, workerConfigDigest(f.parallelism), 4).starvationThresholdMs).toBe(120000);

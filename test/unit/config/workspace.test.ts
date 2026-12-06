@@ -262,6 +262,7 @@ describe('workspace repository resolution', () => {
     expect(checkTrackerActor(sysops!, 'shared-bot')).toMatchObject({
       allowed: false,
       actor: 'shared-bot',
+      reason: "internal tracker actor 'shared-bot' is forbidden by repo 'sysops'",
     });
     expect(checkTrackerActor(sysops!, 'someone-else').allowed).toBe(false);
   });
