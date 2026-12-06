@@ -16,6 +16,9 @@ import { readAllSegments } from '../../../src/effects/reader.js';
 import { DECISION_LIFECYCLE_SURFACES, DECISION_LIFECYCLE_VERSION, type DecisionLifecyclePolicy } from '../../../src/decision/lifecycle.js';
 import { present } from '../effects/helpers.js';
 import * as durableStore from '../../../src/policy/hitl-durable-store.js';
+import * as grantValidation from '../../../src/effects/authorization-grant.js';
+import { matchDurableAuthorization } from '../../../src/policy/hitl-durable.js';
+import { glob } from '../../../src/policy/hitl.js';
 
 const retention = (): DecisionLifecyclePolicy => ({ version: DECISION_LIFECYCLE_VERSION,
   surfaces: Object.fromEntries(DECISION_LIFECYCLE_SURFACES.map(s => [s, { classification: 'restricted',
@@ -43,6 +46,18 @@ describe('lookup before ask', () => {
     g.expiresAt = '2026-10-28T00:00:00Z';
     return g;
   };
+  it('rejects malformed grant expiry before writing the signed ledger', async () => {
+    const g = grant(); g.expiresAt = 'invalid-date';
+    await expect(recordAuthorizationGrant(await ledger(), g)).rejects.toThrow();
+  });
+  it('flags malformed expiry even if grant validation is bypassed', () => {
+    const g = grant(); g.expiresAt = 'invalid-date';
+    const snapshot = { grants: [{ grant: g, effectId: 'effect-test', recordHash: `sha256:${'a'.repeat(64)}` }],
+      failures: [], workspaces: [dir], uses: {} };
+    expect(matchDurableAuthorization(action(), snapshot, Date.now(), glob)).toMatchObject({ nearest: { fields: ['invalid-grant'] } });
+    vi.spyOn(grantValidation, 'assertAuthorizationGrant').mockImplementation(() => {});
+    expect(matchDurableAuthorization(action(), snapshot, Date.now(), glob)).toEqual({ nearest: { grantId: g.grantId, fields: ['expiresAt'] } });
+  });
   it('authorizes through the CLI without a config profile and links the signed grant in its receipt', async () => {
     const g = grant(); const stored = await recordAuthorizationGrant(await ledger(), g);
     const file = join(dir, 'action.json'); await writeFile(file, JSON.stringify(action()));

@@ -1,14 +1,60 @@
 // Synthetic authorization cases exercise precedence and the trust boundary around issue text.
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolveHitlAuthorization, hitlPolicyVersion } from '../../../src/policy/hitl.js';
 import { validateHitlPolicy } from '../../../src/policy/hitl-validation.js';
+import * as validation from '../../../src/policy/hitl-validation.js';
+import * as durable from '../../../src/policy/hitl-durable.js';
+import { grantFixture } from '../../fixtures/effects/build-grant-fixtures.js';
 import type { HitlAction, HitlContext } from '../../../src/policy/hitl-types.js';
 
 import { action, context, policy } from '../../fixtures/policy/hitl.js';
 const decide = (a = action(), c = context()) => resolveHitlAuthorization(a, c);
 
 describe('bounded HITL resolver', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const withDurable = (c: HitlContext) => {
+    const g = grantFixture(); g.expiresAt = 'until-revoked';
+    const stored = { grant: g, effectId: 'effect-test', recordHash: `sha256:${'a'.repeat(64)}` };
+    c.durableAuthorization = { grants: [stored], failures: [], workspaces: [], uses: {} };
+    // Isolate policy/receipt bounds from independently validated grant matching.
+    vi.spyOn(durable, 'matchDurableAuthorization').mockReturnValue({ match: stored });
+    return stored;
+  };
+  it.each(['expiresAt', 'reviewedAt', 'profile'])('rejects malformed %s through schema validation', field => {
+    const p = policy();
+    if (field === 'profile') p.profiles.testnet.expiresAt = 'invalid-date';
+    else p[field as 'expiresAt' | 'reviewedAt'] = 'invalid-date';
+    expect(validateHitlPolicy(p).length).toBeGreaterThan(0);
+    expect(decide(action(), context(p))).toMatchObject({ decision: 'escalate', reason: 'invalid-policy' });
+  });
+  it.each([false, true])('fails closed on malformed policy expiry if validation is bypassed (durable=%s)', isDurable => {
+    const c = context(); c.layers[0].policy!.expiresAt = 'invalid-date';
+    vi.spyOn(validation, 'validateHitlPolicy').mockReturnValue([]);
+    if (isDurable) withDurable(c);
+    expect(decide(action(), c)).toMatchObject({ decision: 'escalate', reason: 'policy-expired' });
+  });
+  it.each([false, true])('refuses malformed review times without issuing an Invalid Date receipt (durable=%s)', isDurable => {
+    const c = context(); c.layers[0].policy!.reviewedAt = 'invalid-date';
+    vi.spyOn(validation, 'validateHitlPolicy').mockReturnValue([]);
+    if (isDurable) withDurable(c);
+    expect(decide(action(), c)).toMatchObject({ decision: 'escalate', reason: 'stale-policy-review' });
+  });
+  it('refuses a nonfinite durable receipt bound even if matching is bypassed', () => {
+    const c = context(); withDurable(c).grant.expiresAt = 'invalid-date';
+    expect(decide(action(), c)).toMatchObject({ decision: 'escalate', reason: 'policy-expired' });
+  });
+  it.each([false, true])('refuses a nonfinite computed review deadline if validation is bypassed (durable=%s)', isDurable => {
+    const c = context(); c.layers[0].policy!.maxAgeSeconds = NaN;
+    vi.spyOn(validation, 'validateHitlPolicy').mockReturnValue([]);
+    if (isDurable) withDurable(c);
+    expect(decide(action(), c)).toMatchObject({ decision: 'escalate', reason: 'policy-expired' });
+  });
+  it.each([false, true])('keeps receipt expiry finite and intersected with governing policy (durable=%s)', isDurable => {
+    const c = context(); c.layers[0].policy!.expiresAt = '2026-10-27T02:00:00Z';
+    if (isDurable) withDurable(c);
+    expect(decide(action(), c)).toMatchObject({ decision: 'auto-authorized', expiresAt: '2026-10-27T02:00:00.000Z' });
+  });
   it('matches a bounded reversible action and exposes the policy digest and profile', () => {
     const c = context();
     expect(decide(action(), c)).toMatchObject({ decision: 'auto-authorized', matchedProfile: 'testnet',

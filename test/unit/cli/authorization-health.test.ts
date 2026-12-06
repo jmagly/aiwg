@@ -9,6 +9,7 @@ import { recordAuthorizationGrant } from '../../../src/effects/authorization-sto
 import { authorizationHealth, AUTHORIZATION_EXPIRING_SOON_MS } from '../../../src/policy/authorization-operations.js';
 import { readAuthorizationHealth, checkAuthorizationHealth } from '../../../tools/cli/authorization-health.mjs';
 import { grantFixture } from '../../fixtures/effects/build-grant-fixtures.js';
+import * as grantStore from '../../../src/effects/authorization-store.js';
 let dir: string;
 const now = Date.parse('2026-11-09T12:00:00Z');
 beforeEach(async () => {
@@ -18,6 +19,12 @@ beforeEach(async () => {
 });
 afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); await rm(dir, { recursive: true, force: true }); });
 const ledger = async () => openLedger(await effectSession(dir, 'custom'));
+it('excludes malformed expiry from active and expiring-soon counts if ledger validation is bypassed', async () => {
+  vi.spyOn(grantStore, 'readAuthorizationGrants').mockResolvedValue({ failures: [], grants: [{
+    grant: { ...grantFixture(), expiresAt: 'invalid-date' }, effectId: 'effect-test', recordHash: `sha256:${'a'.repeat(64)}`,
+  }] });
+  expect(await authorizationHealth(dir, now)).toMatchObject({ active: 0, expiringSoon: 0 });
+});
 it('counts active and expiring grants at the inclusive seven-day boundary, excluding expired/revoked/future grants', async () => {
   expect(AUTHORIZATION_EXPIRING_SOON_MS).toBe(7 * 24 * 60 * 60 * 1000);
   const l = await ledger();

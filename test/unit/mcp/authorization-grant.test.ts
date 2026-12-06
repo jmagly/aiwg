@@ -13,6 +13,10 @@ import { authorizationCli } from '../../../src/config/authorization-cli.js';
 import { effectSession, openLedger } from '../../../src/effects/host.js';
 import { readAuthorizationGrants } from '../../../src/effects/authorization-store.js';
 import { verifyLedger } from '../../../src/effects/verify.js';
+import { recordConfirmedAuthorizationGrant } from '../../../src/policy/authorization-capture.js';
+import * as grantValidation from '../../../src/effects/authorization-grant.js';
+import * as grantStore from '../../../src/effects/authorization-store.js';
+import { grantFixture } from '../../fixtures/effects/build-grant-fixtures.js';
 
 const tool = 'aiwg_authorization_grant_request';
 const proposal = () => ({ categories: ['tracker.write'], targets: ['repo:roctinam/aiwg', 'tracker:local'],
@@ -60,6 +64,14 @@ afterEach(async () => {
 });
 
 describe('native confirmed authorization grants (#4002)', () => {
+  it('refuses malformed expiry at confirmation even if grant validation is bypassed', async () => {
+    const grant = grantFixture(); grant.expiresAt = 'invalid-date';
+    await expect(recordConfirmedAuthorizationGrant(dir, structuredClone(grant), 'request-test', response)).rejects.toThrow();
+    vi.spyOn(grantValidation, 'assertAuthorizationGrant').mockImplementation(() => {});
+    const write = vi.spyOn(grantStore, 'recordAuthorizationGrant').mockResolvedValue({} as never);
+    await expect(recordConfirmedAuthorizationGrant(dir, grant, 'request-test', response)).rejects.toThrow('Grant expired during confirmation');
+    expect(write).not.toHaveBeenCalled();
+  });
   it('offers read-only list/search/explain lookup without native elicitation or ledger mutation', async () => {
     await connect(); await call();
     const path = join((await ledger()).paths().segments, 'cli.jsonl');
@@ -160,7 +172,7 @@ describe('native confirmed authorization grants (#4002)', () => {
     { categories: ['secret.access'] }, { verbs: ['delete'] }, { environments: ['production'] },
     { targets: ['tracker:production'] }, { resources: ['secrets/**'] }, { categories: ['*'] },
     { maxImpact: 'high' }, { maxImpact: 'medium' }, { maxUses: 0 }, { maxUses: 1.5 },
-    { expiresAt: '2000-01-01T00:00:00Z' }, { resources: ['duplicate', 'duplicate'] },
+    { expiresAt: '2000-01-01T00:00:00Z' }, { expiresAt: 'invalid-date' }, { resources: ['duplicate', 'duplicate'] },
   ])('rejects unsafe or invalid scope before eliciting: %j', async change => {
     await connect();
     expect((await call({ ...proposal(), ...change })).isError).toBe(true);

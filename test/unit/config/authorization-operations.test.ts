@@ -7,10 +7,16 @@ import { authorizationCli } from '../../../src/config/authorization-cli.js';
 import { effectSession, openLedger } from '../../../src/effects/host.js';
 import { recordAuthorizationGrant } from '../../../src/effects/authorization-store.js';
 import { grantFixture } from '../../fixtures/effects/build-grant-fixtures.js';
+import { authorizationEntries } from '../../../src/policy/authorization-operations.js';
 let dir: string;
 let output: ReturnType<typeof vi.spyOn>;
 const printed = () => JSON.parse(String(output.mock.calls.at(-1)![0]));
 const run = (...args: string[]) => authorizationCli([...args, '--json'], dir);
+it.each(['invalid-date', '', 'Infinity'])('marks direct malformed expiry %j expired', expiresAt => {
+  const grant = { ...grantFixture(), expiresAt };
+  expect(authorizationEntries([{ grant, effectId: 'effect-test', recordHash: `sha256:${'a'.repeat(64)}` }],
+    Date.parse('2026-12-06T00:00:00Z'))[0].status).toBe('expired');
+});
 beforeEach(async () => {
   vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
   dir = await mkdtemp(join(tmpdir(), 'aiwg-grant-operations-'));

@@ -101,9 +101,10 @@ export function resolveHitlAuthorization(action: unknown, context: HitlContext):
     for (const { policy: p } of durable.match ? context.layers : []) {
       if (!p) continue;
       if (!p.enabled) return result('escalate', 'policy-revoked', 'project-policy');
-      if (now >= Date.parse(p.expiresAt)) return result('escalate', 'policy-expired', 'project-policy');
+      const expiry = Date.parse(p.expiresAt);
+      if (!Number.isFinite(expiry) || now >= expiry) return result('escalate', 'policy-expired', 'project-policy');
       const reviewed = Date.parse(p.reviewedAt);
-      if (reviewed > now || now - reviewed >= p.maxAgeSeconds * 1000) return result('escalate', 'stale-policy-review', 'project-policy');
+      if (!Number.isFinite(reviewed) || reviewed > now || now - reviewed >= p.maxAgeSeconds * 1000) return result('escalate', 'stale-policy-review', 'project-policy');
       if (p.requireReview.some(s => selected(s, action))) return result('escalate', 'policy-requires-review', 'project-policy');
     }
     if (durable.match) {
@@ -111,7 +112,9 @@ export function resolveHitlAuthorization(action: unknown, context: HitlContext):
       const policyExpiry = context.layers.flatMap(({ policy: p }) => p ? [Date.parse(p.expiresAt),
         Date.parse(p.reviewedAt) + p.maxAgeSeconds * 1000] : []);
       // Even until-revoked grants issue finite receipts; every consumption still reloads revocations.
-      const expiresAt = new Date(Math.min(g.expiresAt === 'until-revoked' ? now + 86400_000 : Date.parse(g.expiresAt), ...policyExpiry)).toISOString();
+      const expiry = Math.min(g.expiresAt === 'until-revoked' ? now + 86400_000 : Date.parse(g.expiresAt), ...policyExpiry);
+      if (!Number.isFinite(expiry)) return result('escalate', 'policy-expired', 'project-policy');
+      const expiresAt = new Date(expiry).toISOString();
       return { ...result('auto-authorized', 'durable-user-authorization', 'durable-user'), expiresAt,
         authorizationGrant: { grantId: g.grantId, effectId, recordHash } };
     }
@@ -126,13 +129,15 @@ export function resolveHitlAuthorization(action: unknown, context: HitlContext):
     const p = layer.policy;
     if (!p?.enabled) return result('escalate', p ? 'policy-revoked' : 'missing-member-policy', 'project-policy');
     const reviewed = Date.parse(p.reviewedAt);
-    if (now >= Date.parse(p.expiresAt)) return result('escalate', 'policy-expired', 'project-policy');
-    if (reviewed > now || now - reviewed >= p.maxAgeSeconds * 1000) return result('escalate', 'stale-policy-review', 'project-policy');
+    const expiry = Date.parse(p.expiresAt);
+    if (!Number.isFinite(expiry) || now >= expiry) return result('escalate', 'policy-expired', 'project-policy');
+    if (!Number.isFinite(reviewed) || reviewed > now || now - reviewed >= p.maxAgeSeconds * 1000) return result('escalate', 'stale-policy-review', 'project-policy');
     if (p.requireReview.some(s => selected(s, action))) return result('escalate', 'policy-requires-review', 'project-policy');
     const entry = Object.entries(p.profiles).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).find(([, profile]) => grant(profile, action, now));
     if (!entry) return result('escalate', 'outside-profile-or-expired', 'project-policy');
     matched = entry[0];
-    expires = Math.min(expires, Date.parse(p.expiresAt), reviewed + p.maxAgeSeconds * 1000, Date.parse(entry[1].expiresAt));
+    expires = Math.min(expires, expiry, reviewed + p.maxAgeSeconds * 1000, Date.parse(entry[1].expiresAt));
   }
+  if (!Number.isFinite(expires)) return result('escalate', 'policy-expired', 'project-policy');
   return { ...result('auto-authorized', 'bounded-project-policy', 'project-policy', matched), expiresAt: new Date(expires).toISOString() };
 }
