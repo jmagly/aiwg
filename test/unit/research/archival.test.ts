@@ -8,10 +8,14 @@
  * @strategy @.aiwg/testing/agent-persistence-test-strategy.md
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
-import type { ArchivePackage, IntegrityResult } from '@/research/services/types.js';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ArchivalService } from '@/research/services/archival.js';
+import type { AcquiredSource, ArchivePackage, IntegrityResult } from '@/research/services/types.js';
 
-// Mock Archival Service (implementation pending)
+// Legacy contract fixture; the real storage boundary is exercised below.
 class MockArchivalService {
   async createSIP(sourceRefIds: string[]): Promise<ArchivePackage> {
     return {
@@ -333,6 +337,73 @@ describe('Archival Service', () => {
       };
 
       await expect(service.createAIP(wrongType)).rejects.toThrow();
+    });
+  });
+});
+
+describe('Archival Service storage', () => {
+  let directory: string;
+  let service: ArchivalService;
+  let source: AcquiredSource;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'archival-storage-'));
+    service = new ArchivalService({ archiveDir: join(directory, 'archives') });
+    const filePath = join(directory, 'source.pdf');
+    await writeFile(filePath, 'abc');
+    source = {
+      filePath, refId: 'REF-001', sizeBytes: 3,
+      checksum: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      acquiredAt: '2026-01-01T00:00:00Z',
+      paper: { id: 'fixture', title: 'Archive Fixture', authors: [], year: 2026,
+        source: 'arxiv', retrievedAt: '2026-01-01T00:00:00Z' },
+    };
+  });
+  afterEach(async () => { await rm(directory, { recursive: true, force: true }); });
+
+  it.each(['SIP', 'AIP', 'DIP'] as const)('persists %s data, metadata and manifest', async type => {
+    const pkg = await service.createPackage([source], type);
+    const dataPath = join(pkg.path, 'data', 'REF-001.pdf');
+    expect(pkg).toMatchObject({ type, sources: ['REF-001'], sizeBytes: 3 });
+    expect(await readFile(dataPath, 'utf8')).toBe('abc');
+    expect(JSON.parse(await readFile(join(pkg.path, 'metadata', 'REF-001.json'), 'utf8')))
+      .toEqual({ paper: source.paper, refId: source.refId,
+        acquiredAt: source.acquiredAt, originalChecksum: source.checksum });
+    expect(JSON.parse(await readFile(pkg.manifestPath, 'utf8'))).toMatchObject({
+      packageId: pkg.id, packageType: type, sourceCount: 1,
+      entries: [{ refId: source.refId, originalPath: source.filePath,
+        packagePath: dataPath, checksum: source.checksum, sizeBytes: 3 }],
+    });
+    expect(await service.verifyIntegrity(pkg.path)).toMatchObject({
+      valid: true, missingFiles: [], extraFiles: [],
+      files: [{ path: dataPath, expectedChecksum: source.checksum,
+        actualChecksum: source.checksum, valid: true }],
+    });
+  });
+
+  it('rejects changed bytes even while every declared file is present', async () => {
+    const pkg = await service.createPackage([source], 'SIP');
+    const dataPath = join(pkg.path, 'data', 'REF-001.pdf');
+    await writeFile(dataPath, 'changed');
+    const result = await service.verifyIntegrity(pkg.path);
+    expect(result).toMatchObject({ valid: false, missingFiles: [], extraFiles: [],
+      files: [{ path: dataPath, expectedChecksum: source.checksum, valid: false }] });
+    expect(result.files[0].actualChecksum).not.toBe(source.checksum);
+  });
+
+  it('reports exact missing and extra data files and fails on a missing manifest', async () => {
+    const pkg = await service.createPackage([source], 'SIP');
+    const missing = join(pkg.path, 'data', 'REF-001.pdf');
+    const extra = join(pkg.path, 'data', 'extra.pdf');
+    await rm(missing);
+    await writeFile(extra, 'extra');
+    expect(await service.verifyIntegrity(pkg.path)).toMatchObject({
+      valid: false, missingFiles: [missing], extraFiles: [extra],
+      files: [{ path: missing, actualChecksum: '', valid: false }],
+    });
+    await rm(pkg.manifestPath);
+    expect(await service.verifyIntegrity(pkg.path)).toMatchObject({
+      valid: false, summary: 'Failed to load manifest',
     });
   });
 });
