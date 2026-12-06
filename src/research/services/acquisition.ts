@@ -62,8 +62,9 @@ export class AcquisitionService {
       throw new Error(`No PDF URL available for paper: ${paper.id}`);
     }
 
-    // Download PDF
-    const filename = this.generateFilename(paper);
+    // Reserve before downloading so concurrent acquisitions cannot share an ID.
+    const refId = await this.assignRefId();
+    const filename = `${refId}-${this.generateFilename(paper)}`;
     const filePath = join(this.downloadDir, filename);
     await this.ensureDir(dirname(filePath));
     await this.downloadFile(pdfUrl, filePath);
@@ -74,9 +75,6 @@ export class AcquisitionService {
     // Get file size
     const stats = await fs.stat(filePath);
     const sizeBytes = stats.size;
-
-    // Get next REF-XXX ID
-    const refId = await this.assignRefId();
 
     // Validate FAIR compliance
     const fairScore = await this.validateFAIR({
@@ -112,15 +110,13 @@ export class AcquisitionService {
   }
 
   /**
-   * Assign next REF-XXX identifier
+   * Reserve the next REF identifier using the corpus's per-source directory.
+   * Keep reservations after failed downloads so issued identifiers are never reused.
+   * Explicit refs supplement persisted refs; they do not replace directory discovery.
    */
   async assignRefId(existingRefs?: string[]): Promise<string> {
-    let refs = existingRefs;
-
-    // If not provided, scan sources directory
-    if (!refs) {
-      refs = await this.scanExistingRefs();
-    }
+    await this.ensureDir(this.downloadDir);
+    const refs = [...(existingRefs ?? []), ...await this.scanExistingRefs()];
 
     // Extract numbers from REF-XXX format
     const refNumbers = refs
@@ -130,10 +126,19 @@ export class AcquisitionService {
 
     // Find next available number
     const maxNumber = refNumbers.length > 0 ? Math.max(...refNumbers) : 0;
-    const nextNumber = maxNumber + 1;
+    let nextNumber = maxNumber + 1;
 
-    // Format as REF-XXX with zero padding
-    return `REF-${String(nextNumber).padStart(3, '0')}`;
+    for (;;) {
+      const refId = `REF-${String(nextNumber).padStart(3, '0')}`;
+      try {
+        // Non-recursive mkdir atomically claims the ID across instances/processes.
+        await fs.mkdir(join(this.downloadDir, refId));
+        return refId;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+        nextNumber++;
+      }
+    }
   }
 
   /**
@@ -360,12 +365,13 @@ export class AcquisitionService {
       const files = await fs.readdir(this.downloadDir, { withFileTypes: true });
 
       for (const file of files) {
+        if (file.isDirectory() && isRefId(file.name)) refs.push(file.name);
         if (!file.isFile()) continue;
         const refId = refIdFromFilename(file.name, '.pdf');
         if (refId) refs.push(refId);
       }
     } catch (error) {
-      // Directory doesn't exist yet
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
 
     return refs;

@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { AcquisitionService } from '@/research/services/acquisition.js';
 import type { ResearchPaper } from '@/research/types.js';
 import type { AcquiredSource, FAIRScore } from '@/research/services/types.js';
@@ -377,8 +377,75 @@ describe('Acquisition Service storage', () => {
     };
     const source = await service.acquire(paper);
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(paper.pdfUrl, { signal: expect.any(AbortSignal) });
-    expect(source.filePath).toBe(join(directory, 'author-2026-storage-fixture.pdf'));
+    expect(source.filePath).toBe(join(directory, 'REF-001-author-2026-storage-fixture.pdf'));
     expect(await readFile(source.filePath, 'utf8')).toBe('abc');
     expect(source).toMatchObject({ paper, sizeBytes: 3, checksum: abcSha256, refId: 'REF-001' });
+  });
+});
+
+describe('Acquisition Service production allocation regressions', () => {
+  let directory: string;
+  let service: AcquisitionService;
+  const paper: ResearchPaper = {
+    id: 'one', title: 'First Paper', authors: [{ name: 'Test Author' }],
+    year: 2026, pdfUrl: 'https://fixture.test/paper.pdf', source: 'arxiv',
+    retrievedAt: '2026-01-01T00:00:00Z',
+  };
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'acquisition-production-'));
+    service = new AcquisitionService({ downloadDir: directory });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('fixture PDF')));
+  });
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it('never reuses a REF across sequential acquisitions or service restarts', async () => {
+    const first = await service.acquire(paper);
+    const second = await service.acquire({ ...paper, id: 'two', title: 'Second Paper' });
+    expect(first.refId).toBe('REF-001');
+    expect(second.refId).toBe('REF-002');
+    expect(second.filePath).not.toBe(first.filePath);
+    service = new AcquisitionService({ downloadDir: directory });
+    const third = await service.acquire({ ...paper, id: 'three' });
+    expect(third.refId).toBe('REF-003');
+    for (const source of [first, second, third]) {
+      expect(basename(source.filePath)).toMatch(new RegExp(`^${source.refId}-.+\\.pdf$`));
+      expect(await readFile(source.filePath, 'utf8')).toBe('fixture PDF');
+      expect(source.checksum).toBe(await service.computeChecksum(source.filePath));
+    }
+  });
+
+  it('reserves unique REFs for concurrent services with identical filename slugs', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url)));
+    const services = [service, new AcquisitionService({ downloadDir: directory })];
+    const sources = await Promise.all(Array.from({ length: 8 }, (_, index) =>
+      services[index % 2].acquire({ ...paper, id: String(index),
+        pdfUrl: `https://fixture.test/${index}.pdf` })));
+    expect(new Set(sources.map(source => source.refId)).size).toBe(8);
+    expect(new Set(sources.map(source => source.filePath)).size).toBe(8);
+    for (const source of sources) {
+      expect(await readFile(source.filePath, 'utf8')).toBe(source.paper.pdfUrl);
+    }
+  });
+
+  it('includes persisted PDFs and reservations even with explicit REF inputs', async () => {
+    await writeFile(join(directory, 'REF-1020a-legacy.pdf'), 'existing PDF');
+    const refs = await Promise.all([
+      service.assignRefId(['REF-002']),
+      new AcquisitionService({ downloadDir: directory }).assignRefId(),
+    ]);
+    expect(refs.sort()).toEqual(['REF-1021', 'REF-1022']);
+    expect(await service.assignRefId([])).toBe('REF-1023');
+  });
+
+  it('does not reuse a reservation after a failed download', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 503 })));
+    await expect(service.acquire(paper)).rejects.toThrow('Download failed: 503');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('retry PDF')));
+    const restarted = new AcquisitionService({ downloadDir: directory });
+    expect((await restarted.acquire(paper)).refId).toBe('REF-002');
   });
 });

@@ -9,9 +9,9 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { ArchivalService } from '@/research/services/archival.js';
 import type { AcquiredSource, ArchivePackage, IntegrityResult } from '@/research/services/types.js';
 
@@ -405,5 +405,23 @@ describe('Archival Service storage', () => {
     expect(await service.verifyIntegrity(pkg.path)).toMatchObject({
       valid: false, summary: 'Failed to load manifest',
     });
+  });
+});
+
+describe('Archival Service production export regression', () => {
+  it('returns an existing file containing the workflow summary in the declared format', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'archival-production-'));
+    try {
+      const service = new ArchivalService({ archiveDir: directory });
+      const exported = await service.exportReproducibilityPackage('fixture-workflow');
+      await access(exported);
+      expect((await stat(exported)).isFile()).toBe(true);
+      expect(extname(exported)).toBe('.txt');
+      const content = await readFile(exported, 'utf8');
+      expect(content).toContain('Reproducibility package for workflow fixture-workflow');
+      expect(content).toMatch(/Created: \d{4}-\d{2}-\d{2}T/);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });
