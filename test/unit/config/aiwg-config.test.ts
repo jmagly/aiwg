@@ -569,7 +569,7 @@ describe('aiwg-config', () => {
       writeFileSync(manifestPath, '{"name":"test","version":"1.0"}');
 
       const hash = await hashManifest(manifestPath);
-      expect(hash).toMatch(/^sha256:[a-f0-9]{64}$/);
+      expect(hash).toBe('sha256:f7a7b105f887e851504399e6d2f79e890a9268f14ced1041d2eeeb08b1eddaab');
     });
 
     it('returns undefined for a missing file', async () => {

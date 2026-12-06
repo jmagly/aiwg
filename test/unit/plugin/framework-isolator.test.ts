@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as path from 'node:path';
 import { FrameworkIsolator } from '../../../src/plugin/framework-isolator.ts';
 import { FilesystemSandbox } from '../../../agentic/code/frameworks/sdlc-complete/src/testing/mocks/filesystem-sandbox.ts';
 
@@ -45,8 +46,8 @@ describe('FrameworkIsolator', () => {
       ];
 
       for (const { name, expected } of frameworks) {
-        const path = isolator.getFrameworkPath(name);
-        expect(path).toContain(expected);
+        const resolvedPath = isolator.getFrameworkPath(name);
+        expect(resolvedPath).toBe(path.join(projectRoot, expected));
       }
     });
 
@@ -69,8 +70,8 @@ describe('FrameworkIsolator', () => {
       ];
 
       for (const { framework, resource, expected } of testCases) {
-        const path = isolator.getFrameworkPath(framework, resource);
-        expect(path).toContain(expected);
+        const resolvedPath = isolator.getFrameworkPath(framework, resource);
+        expect(resolvedPath).toBe(path.join(projectRoot, expected));
       }
     });
 
@@ -169,8 +170,8 @@ describe('FrameworkIsolator', () => {
     it('should isolate framework config files', async () => {
       await sandbox.createDirectory('.aiwg/claude');
       await sandbox.createDirectory('.aiwg/codex');
-      await sandbox.writeFile('.aiwg/claude/settings.json', '{"framework": "claude"}');
-      await sandbox.writeFile('.aiwg/codex/config.yaml', 'framework: codex');
+      await sandbox.writeFile('.aiwg/claude/settings.json', '{"framework": "claude", "model": "claude-test-model"}');
+      await sandbox.writeFile('.aiwg/codex/config.yaml', 'framework: codex\nmodel: codex-test-model');
 
       const isolator = new FrameworkIsolator(projectRoot);
 
@@ -179,6 +180,8 @@ describe('FrameworkIsolator', () => {
 
       expect(claudeConfig.framework).toBe('claude');
       expect(codexConfig.framework).toBe('codex');
+      expect(claudeConfig).toEqual({ framework: 'claude', model: 'claude-test-model' });
+      expect(codexConfig).toEqual({ framework: 'codex', model: 'codex-test-model' });
     });
 
     it('should enforce access boundaries between frameworks and allow shared access', async () => {
@@ -296,7 +299,7 @@ describe('FrameworkIsolator', () => {
       // Should not report symlink-related errors for valid parts of structure
       const symErrors = validation.errors.filter(e => e.type === 'symlink');
       // Symlink errors shouldn't be present for the valid directories we created
-      expect(symErrors.length).toBeLessThanOrEqual(validation.errors.length);
+      expect(symErrors).toHaveLength(0);
     });
   });
 
@@ -350,6 +353,9 @@ describe('FrameworkIsolator', () => {
       // Test read permissions specifically
       const canRead = await isolator.canRead('claude', 'shared/architecture/sad.md');
       expect(canRead).toBe(true);
+      await expect(isolator.canRead('claude', 'claude/agents/own.md')).resolves.toBe(true);
+      await expect(isolator.canRead('claude', 'codex/agents/private.md')).resolves.toBe(false);
+      await expect(isolator.canRead('codex', 'claude/memory/private.json')).resolves.toBe(false);
     });
 
     it('should prevent framework from writing to other framework dirs', async () => {
@@ -360,6 +366,11 @@ describe('FrameworkIsolator', () => {
 
       const canWrite = await isolator.canWrite('claude', 'codex/agents/new-agent.md');
       expect(canWrite).toBe(false);
+      await expect(isolator.canWrite('codex', 'claude/agents/new-agent.md')).resolves.toBe(false);
+      await expect(isolator.canWrite('claude', 'claude/agents/new-agent.md')).resolves.toBe(true);
+      await expect(isolator.canWrite('codex', 'codex/agents/new-agent.md')).resolves.toBe(true);
+      await expect(isolator.canWrite('claude', 'shared/requirements/uc-001.md')).resolves.toBe(true);
+      await expect(isolator.canWrite('codex', 'shared/requirements/uc-001.md')).resolves.toBe(true);
     });
   });
 

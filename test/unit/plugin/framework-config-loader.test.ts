@@ -25,10 +25,6 @@ describe('FrameworkConfigLoader', () => {
     await sandbox.cleanup();
   });
 
-  // ===========================
-  // Configuration Loading (8 tests)
-  // ===========================
-
   describe('loadConfig', () => {
     it('should load Claude config from .aiwg/claude/settings.json', async () => {
       await sandbox.createDirectory('.aiwg/claude');
@@ -138,21 +134,28 @@ features:
     });
 
     it('should parse YAML config correctly', async () => {
-      // Use JSON for complex nested configs (YAML parser only handles flat structures)
       await sandbox.createDirectory('.aiwg/codex');
-      await sandbox.writeFile('.aiwg/codex/settings.json', JSON.stringify({
-        framework: 'codex',
-        settings: {
-          enabled: true,
-          features: ['feature1', 'feature2']
-        }
-      }, null, 2));
+      await sandbox.writeFile('.aiwg/codex/config.yaml', `
+# Flat YAML values supported by the loader
+framework: codex
+enabled: true
+debug: false
+maxTokens: 100000
+features:
+  - feature1
+  - feature2
+`);
 
       const loader = new FrameworkConfigLoader(projectRoot);
       const config = await loader.loadConfig('codex');
 
-      expect(config.settings.enabled).toBe(true);
-      expect(config.settings.features).toEqual(['feature1', 'feature2']);
+      expect(config).toEqual({
+        framework: 'codex',
+        enabled: true,
+        debug: false,
+        maxTokens: 100000,
+        features: ['feature1', 'feature2']
+      });
     });
 
     it('should handle malformed config files gracefully', async () => {
@@ -166,10 +169,6 @@ features:
       expect(config.framework).toBe('claude');
     });
   });
-
-  // ===========================
-  // Config Value Retrieval (4 tests)
-  // ===========================
 
   describe('getConfigValue', () => {
     it('should retrieve framework-specific value', async () => {
@@ -235,10 +234,6 @@ features:
     });
   });
 
-  // ===========================
-  // Config Saving (3 tests)
-  // ===========================
-
   describe('saveConfig', () => {
     it('should save to framework-specific config file', async () => {
       await sandbox.createDirectory('.aiwg/claude');
@@ -290,10 +285,6 @@ features:
       expect(exists).toBe(true);
     });
   });
-
-  // ===========================
-  // Config Merging (5 tests)
-  // ===========================
 
   describe('Config Merging', () => {
     it('should merge multiple config sources', async () => {
@@ -409,10 +400,6 @@ features:
       expect(config.value3).toBe('new');
     });
   });
-
-  // ===========================
-  // Environment-Specific Config (5 tests)
-  // ===========================
 
   describe('Environment-Specific Config', () => {
     it('should load development config when in dev environment', async () => {
