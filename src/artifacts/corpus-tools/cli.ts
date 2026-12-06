@@ -77,7 +77,7 @@ Usage:
   aiwg corpus sidecar-repair [--authors-only | --affiliations-only] [--write] [--out PATH]
   aiwg corpus extract-crossrefs [--refs REF-a,REF-b] [--write] [--out PATH]
   aiwg corpus citation-backfill [--write] [--out PATH]
-  aiwg corpus integrity-scan [--ref REF-XXX] [--quarantine] [--fail-on review|quarantine] [--out PATH]
+  aiwg corpus integrity-scan [--ref REF-XXX] [--details] [--json] [--quarantine] [--fail-on review|quarantine] [--out PATH]
   aiwg corpus source-types [--json] [--out PATH]
   aiwg corpus induction-audit [--start N --end N | --ref REF-XXX] [--out PATH]
   aiwg corpus snapshot [--compute-only] [--delta-only] [--template PATH] [--format full|summary|json] [--out PATH] [--date YYYY-MM-DD] [--write] [--notes TEXT]
@@ -107,7 +107,7 @@ sidecar-lint reports citation-sidecar structural issues (missing sections/frontm
 sidecar-repair backfills (see REF doc) authors from the analysis citation block + normalizes affiliation-primary to PROF-O slugs (dry-run unless --write).
 extract-crossrefs injects analysis-doc Cross-References REFs (that have a sidecar) as missing outgoing edges (dry-run unless --write).
 citation-backfill computes the inverse citation map + injects missing incoming edges; reports dangling cited-but-no-sidecar targets (dry-run unless --write).
-integrity-scan flags LLM residue / placeholders / submission risks per REF (pass/review/quarantine); --quarantine writes per-REF reports; --fail-on exits non-zero at threshold.
+integrity-scan flags LLM residue / placeholders / submission risks per REF (pass/review/quarantine); --details lists every finding; --json emits full findings + summary (takes precedence over --details); --out saves the selected output; --quarantine writes per-REF reports; --fail-on exits non-zero at threshold.
 source-types lists the canonical source-type registry (paper/preprint/blog/repo/…) that normalizes the type/source_type/Source-Type vocabularies; override per-corpus at documentation/source-types.yaml.
 induction-audit checks induction depth-bands + structural integrity + per-source-type required sections (a blog isn't flagged for missing Benchmark Results).
 snapshot computes one-shot corpus snapshot metrics and renders full markdown, terminal summary, or JSON; --write emits .aiwg/reports/corpus-snapshot-YYYY-MM-DD.md.
@@ -346,10 +346,11 @@ export async function corpusMain(args: string[], cwd: string = process.cwd()): P
     }
     case 'integrity-scan': {
       const result = scanCorpus(root, { ref: flagValue(rest, '--ref') });
-      emit(renderScan(result), flagValue(rest, '--out'), root);
+      const json = hasFlag(rest, '--json');
+      emit(json ? JSON.stringify(result, null, 2) + '\n' : renderScan(result, { details: hasFlag(rest, '--details') }), flagValue(rest, '--out'), root);
       if (hasFlag(rest, '--quarantine')) {
         const written = writeQuarantineReports(root, result);
-        if (written.length) {
+        if (written.length && !json) {
           console.log('\nQuarantine reports written:');
           for (const w of written) console.log(`  ${w}`);
         }

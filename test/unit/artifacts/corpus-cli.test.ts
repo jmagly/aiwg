@@ -4,12 +4,13 @@
  * @source @src/artifacts/corpus-tools/cli.ts
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { corpusMain } from '../../../src/artifacts/corpus-tools/cli.js';
 import { findPreviousSnapshot } from '../../../src/artifacts/corpus-tools/snapshot.js';
+import { scanCorpus } from '../../../src/artifacts/corpus-tools/integrity-scan.js';
 
 let root: string;
 const saved = process.env.AIWG_CORPUS_ROOT;
@@ -35,6 +36,54 @@ afterEach(() => {
 });
 
 describe('corpusMain', () => {
+  it.each([false, true])('#4797 --details lists every review finding (out=%s)', async (out) => {
+    write('documentation/references/REF-3396-paper.md', '# REF-3396\nAI-generated analysis.\n'.repeat(10));
+    const result = scanCorpus(root, { ref: 'REF-3396' });
+    expect(result.summary['REF-3396']).toMatchObject({ score: 20, recommendation: 'review', findingCount: 10 });
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    await corpusMain(['integrity-scan', '--ref', 'REF-3396', '--details', ...(out ? ['--out', 'scan.md'] : [])], root);
+    const text = out ? readFileSync(join(root, 'scan.md'), 'utf-8') : stdout.mock.calls.map(([chunk]) => String(chunk)).join('');
+    for (const f of result.findings) {
+      expect(text).toContain(`${f.path}:${f.line}`);
+      expect(text).toContain(`${f.category} [${f.severity}]`);
+      expect(text).toContain(f.excerpt);
+    }
+    expect(text.match(/ai-disclosure \[low\]/g)).toHaveLength(10);
+  });
+
+  it.each([false, true])('#4797 --json emits the entire ScanResult (out=%s)', async (out) => {
+    write('documentation/references/REF-3396-paper.md', 'AI-generated analysis.\n'.repeat(10));
+    write('documentation/references/REF-3397-paper.md', 'TODO: add methods.\n');
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    await corpusMain(['integrity-scan', '--ref', 'REF-3396', '--json', ...(out ? ['--out', 'scan.json'] : [])], root);
+    const text = out ? readFileSync(join(root, 'scan.json'), 'utf-8') : stdout.mock.calls.map(([chunk]) => String(chunk)).join('');
+    expect(JSON.parse(text)).toEqual(scanCorpus(root, { ref: 'REF-3396' }));
+  });
+
+  it('#4797 keeps JSON parseable with quarantine and emits before fail-on rejects', async () => {
+    write('documentation/references/REF-3396-paper.md', 'As an AI language model, I cannot browse.\n');
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    await expect(corpusMain(['integrity-scan', '--json', '--details', '--quarantine', '--fail-on', 'review'], root)).rejects.toThrow(/threshold/);
+    expect(JSON.parse(stdout.mock.calls.map(([chunk]) => String(chunk)).join(''))).toEqual(scanCorpus(root));
+    expect(console.log).not.toHaveBeenCalled();
+    expect(existsSync(join(root, '.aiwg/research/quarantine/REF-3396-llm-artifact-scan.md'))).toBe(true);
+  });
+
+  it('#4797 preserves the default summary table and documents both flags', async () => {
+    write('documentation/references/REF-3396-paper.md', 'AI-generated analysis.\n'.repeat(10));
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    await corpusMain(['integrity-scan'], root);
+    expect(stdout.mock.calls.map(([chunk]) => String(chunk)).join('')).toBe([
+      'LLM Artifact / Integrity Scan', 'Findings: 10', 'REFs flagged: 1', '',
+      `${'REF'.padEnd(12)} ${'score'.padEnd(6)} ${'severity'.padEnd(10)} ${'rec'.padEnd(11)} findings  categories`,
+      `${'REF-3396'.padEnd(12)} ${'20'.padEnd(6)} ${'low'.padEnd(10)} ${'review'.padEnd(11)} ${'10'.padEnd(8)} ai-disclosure=10`, '',
+    ].join('\n'));
+    stdout.mockClear();
+    await corpusMain(['--help'], root);
+    expect(stdout.mock.calls.map(([chunk]) => String(chunk)).join('')).toMatch(/integrity-scan .*\[--details\].*\[--json\]/);
+  });
+
   it('radar-init --ref --write scaffolds a sidecar in the resolved corpus root', async () => {
     await corpusMain(['radar-init', '--ref', 'REF-600', '--write'], root);
     const p = join(root, 'documentation/radar/REF-600-radar.md');

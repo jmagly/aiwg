@@ -30,6 +30,43 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('scanCorpus (#1506)', () => {
+  it.each(['references', 'citations', 'radar'])('#4798 excludes provenance-only model names in %s', (dir) => {
+    doc(`documentation/${dir}/REF-3396-note.md`, [
+      '---', 'last-refreshed-by: claude-opus-5-5', 'assessed_by: claude-opus-5-5',
+      'judge: Gemini 3.1 Pro', 'inducer: Claude Code', '---',
+      '## Revision history', '| Date | Actor | Change |', '|---|---|---|',
+      '| 2026-11-30 | claude-opus-5-5 | Assessment |',
+      '## Refresh history', '| Date | Refreshed by |', '|---|---|',
+      '| 2026-11-30 | claude-opus-5-5 |',
+    ].join('\n'));
+    expect(scanCorpus(root)).toEqual({ findings: [], summary: {} });
+  });
+
+  it('#4798 excludes studied model names even across enough results rows to reach review', () => {
+    doc('documentation/references/REF-3396-benchmark.md', [
+      '# Evaluated harnesses: Claude Code 2.1.289-2.1.309',
+      'This paper studies Claude Opus 5.5 and large language model behavior.',
+      '| Model | Score |', '|---|---|',
+      ...Array.from({ length: 18 }, () => '| Gemini 3.1 Pro / Claude / ChatGPT / Copilot | 90 |'),
+    ].join('\n'));
+    expect(scanCorpus(root)).toEqual({ findings: [], summary: {} });
+  });
+
+  it('#4798 retains generated-content and assistant-residue severity alongside provenance and model tables', () => {
+    doc('documentation/references/REF-5085-paper.md', [
+      '---', 'assessed_by: claude-opus-5-5', '---',
+      '| Model | Note |', '|---|---|', '| Gemini 3.1 Pro | AI-generated |',
+      'Claude produced LLM-generated text.', 'As an AI language model, I cannot browse.',
+    ].join('\n'));
+    const result = scanCorpus(root);
+    expect(result.findings.map(({ line, category, severity, weight }) => ({ line, category, severity, weight }))).toEqual([
+      { line: 6, category: 'ai-disclosure', severity: 'low', weight: 2 },
+      { line: 7, category: 'ai-disclosure', severity: 'low', weight: 2 },
+      { line: 8, category: 'llm-meta-comment', severity: 'critical', weight: 35 },
+    ]);
+    expect(result.summary['REF-5085']).toMatchObject({ score: 39, recommendation: 'quarantine' });
+  });
+
   it('flags a critical LLM meta-comment as quarantine', () => {
     doc('documentation/references/REF-001-paper.md', '# REF-001\n\nReal text.\nAs an AI language model, I cannot verify this.\n');
     const r = scanCorpus(root);
@@ -48,10 +85,10 @@ describe('scanCorpus (#1506)', () => {
   });
 
   it('a lone low-severity ai-disclosure stays pass', () => {
-    doc('documentation/references/REF-003-paper.md', '# REF-003\n\nThis paper studies Claude and Gemini behavior.\n');
+    doc('documentation/references/REF-003-paper.md', '# REF-003\n\nThis analysis is LLM-generated.\n');
     const rec = scanCorpus(root).summary['REF-003'];
     expect(rec.highestSeverity).toBe('low');
-    // weight 2 per hit, 2 hits = 4 < 20, no high → pass
+    expect(rec.score).toBe(2); // one low finding < 20, no high → pass
     expect(rec.recommendation).toBe('pass');
   });
 
@@ -79,7 +116,7 @@ describe('scanCorpus (#1506)', () => {
 describe('quarantine reports + fail-on (#1506)', () => {
   beforeEach(() => {
     doc('documentation/references/REF-010-paper.md', '# REF-010\n\nAs an AI language model, here is a 500 word summary.\n');
-    doc('documentation/references/REF-011-paper.md', '# REF-011\n\nThis surveys Claude usage.\n'); // low → pass
+    doc('documentation/references/REF-011-paper.md', '# REF-011\n\nThis analysis is AI-generated.\n'); // low → pass
   });
 
   it('writes a per-REF quarantine report only for quarantine REFs (source untouched)', () => {
