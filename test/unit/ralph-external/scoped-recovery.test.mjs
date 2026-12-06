@@ -46,6 +46,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadRecoveryModuleGraph } from '../../helpers/recovery-module-graph.mjs';
 import { reapedWorkerSpawn as directSpawn } from '../../helpers/reaped-worker-spawn.mjs';
+import { launchMissingWorker } from '../../helpers/missing-worker-launch.mjs';
 import { publishRecoveryFixtureRecord } from '../../helpers/recovery-fixture-record.mjs';
 import { slowIdentityPublication, finalCaptureEvidence } from '../../helpers/scoped-recovery-evidence.mjs';
 import { workerResolutionFixture } from '../../fixtures/worker-resolution.js';
@@ -2891,7 +2892,7 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
   // reservation/canary slot outstanding forever, which — proven here via
   // the real, production admit()/settle() wiring — permanently starved out
   // every later attempt for the same scope.
-  it('a post-spawn capture-setup exception settles the admission instead of leaking it, never starving out later attempts', async () => {
+  it.each(['capture-before-close', 'close-before-capture'])('a post-spawn capture-setup exception settles the admission instead of leaking it, never starving out later attempts (%s)', async order => {
     const fx = await enoentFixtureRoot();
     let now = 4_000_000;
     const breaker = new ScopedFailureBreaker({ nowMs: () => now, jitterMs: () => 0 });
@@ -2908,7 +2909,7 @@ describe('S1 direct-dispatch integration (offline, fake CLI binary)', () => {
         inputs: { snapshot: fx.f.snapshot, drivers }, now: fx.f.request.now,
         checkDispatch: () => ({ enabled: true, ok: true, failures: [] }),
         isolation: { mode: 'degraded', reason: 'synthetic unavailable manager' }, allowDegraded: true,
-        launchIsolated: async (options) => { await options.onDispatchCommit?.(); return { mode: 'degraded', child: spawn('/nonexistent-aiwg-fixture-2915', [], { stdio: ['ignore', 'pipe', 'pipe'] }) }; },
+        launchIsolated: options => launchMissingWorker(options, { waitForClose: order === 'close-before-capture' }),
       });
     };
     try {
