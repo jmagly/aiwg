@@ -8,6 +8,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
+import { createStatusFixture } from './helpers/status-fixture.js';
 import {
   PluginStatus,
   PluginEntry,
@@ -19,6 +20,8 @@ import {
 describe('PluginStatus', () => {
   let testDir: string;
   let pluginStatus: PluginStatus;
+  let createRegistry: ReturnType<typeof createStatusFixture>['createRegistry'];
+  let createPluginDir: ReturnType<typeof createStatusFixture>['createPluginDir'];
 
   beforeEach(async () => {
     // Create temp directory for tests
@@ -26,46 +29,13 @@ describe('PluginStatus', () => {
     await fs.mkdir(testDir, { recursive: true });
 
     pluginStatus = new PluginStatus(testDir);
+    ({ createRegistry, createPluginDir } = createStatusFixture(testDir));
   });
 
   afterEach(async () => {
     // Clean up temp directory
     await fs.rm(testDir, { recursive: true, force: true });
   });
-
-  /**
-   * Helper to create a registry file
-   */
-  async function createRegistry(plugins: PluginEntry[] = []): Promise<void> {
-    const registry = {
-      version: '1.0.0',
-      lastModified: new Date().toISOString(),
-      plugins
-    };
-    await fs.writeFile(
-      path.join(testDir, 'registry.json'),
-      JSON.stringify(registry, null, 2)
-    );
-  }
-
-  /**
-   * Helper to create a plugin directory
-   */
-  async function createPluginDir(pluginPath: string, options: { withManifest?: boolean; withProjects?: boolean } = {}): Promise<void> {
-    const fullPath = path.join(testDir, pluginPath);
-    await fs.mkdir(fullPath, { recursive: true });
-
-    if (options.withManifest !== false) {
-      await fs.writeFile(
-        path.join(fullPath, 'manifest.json'),
-        JSON.stringify({ name: path.basename(pluginPath), version: '1.0.0' })
-      );
-    }
-
-    if (options.withProjects) {
-      await fs.mkdir(path.join(fullPath, 'projects'), { recursive: true });
-    }
-  }
 
   describe('getStatus', () => {
     it('should return empty array when no registry exists', async () => {
@@ -491,10 +461,16 @@ describe('PluginStatus', () => {
         'Some test content that takes up space'
       );
 
+      await fs.mkdir(path.join(testDir, 'frameworks/test-plugin/nested'));
+      await fs.writeFile(path.join(testDir, 'frameworks/test-plugin/nested/data.bin'), Buffer.from([0, 255, 128]));
       const result = await pluginStatus.getStatus({ verbose: true });
 
       expect(result[0].diskUsage).toBeDefined();
       expect(result[0].diskUsage).toBeGreaterThan(0);
+      expect(result[0].diskUsage).toBe(
+        Buffer.byteLength(JSON.stringify({ name: 'test-plugin', version: '1.0.0' }))
+        + Buffer.byteLength('Some test content that takes up space') + 3
+      );
     });
 
     it('should not include disk usage when not verbose', async () => {

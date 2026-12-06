@@ -55,6 +55,9 @@ describe('Codex cache permissions', () => {
     expect(codexSandboxSettingsMatch(recorded, recorded)).toBe(true);
     expect(codexSandboxSettingsMatch(recorded, {})).toBe(false);
     expect(codexSandboxSettingsMatch(recorded, { ...recorded, nixDaemonSocket: false })).toBe(false);
+    expect(codexSandboxSettingsMatch(recorded, { ...recorded, extraWritableRoots: [] })).toBe(false);
+    expect(codexSandboxSettingsMatch(recorded, { ...recorded, extraWritableRoots: [path.join(home, '.cache/other')] })).toBe(false);
+    expect(codexSandboxSettingsMatch(recorded, { ...recorded, extraWritableRoots: [cache, path.join(home, '.cache/other')] })).toBe(false);
     expect(codexSandboxSettingsMatch(undefined, recorded)).toBe(false);
     expect(codexSandboxSettingsMatch(undefined, {})).toBe(true);
   });

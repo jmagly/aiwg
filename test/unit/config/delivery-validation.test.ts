@@ -30,6 +30,8 @@ describe('validateDeliverySettings', () => {
     expect(validateDeliverySettings({ delivery: { merge: 'local-signed', signing: { key: 'ABC123' } } })).toEqual([message]);
     expect(validateDeliverySettings({ delivery: { merge: 'local-signed', signing: { key: 'ABC123' }, committer: { name: 'Only Name' } } }))
       .toEqual([message]);
+    expect(validateDeliverySettings({ delivery: { merge: 'local-signed', signing: { key: 'ABC123' }, committer: { email: identity.email } } }))
+      .toEqual([message]);
   });
 
   it('allows unsigned local and tracker merges without signing config', () => {

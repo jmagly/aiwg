@@ -8,6 +8,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
+import { createInstallerFixture } from './helpers/installer-fixture.js';
 import { PluginInstaller, PluginManifest } from '../../../src/plugin/plugin-installer.js';
 
 describe('PluginInstaller', () => {
@@ -15,49 +16,17 @@ describe('PluginInstaller', () => {
   let pluginDir: string;
   let installer: PluginInstaller;
 
+  let fixture: Awaited<ReturnType<typeof createInstallerFixture>>;
+  let createTestPlugin: (manifest: Partial<PluginManifest>) => Promise<string>;
+
   beforeEach(async () => {
-    // Create temp directory for AIWG root
-    testDir = path.join(os.tmpdir(), `plugin-installer-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    await fs.mkdir(testDir, { recursive: true });
-
-    // Create temp directory for test plugin
-    pluginDir = path.join(os.tmpdir(), `test-plugin-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    await fs.mkdir(pluginDir, { recursive: true });
-
-    installer = new PluginInstaller(testDir);
+    fixture = await createInstallerFixture();
+    ({ testDir, pluginDir, installer, createTestPlugin } = fixture);
   });
 
   afterEach(async () => {
-    // Clean up temp directories
-    await fs.rm(testDir, { recursive: true, force: true });
-    await fs.rm(pluginDir, { recursive: true, force: true });
+    await fixture.cleanup();
   });
-
-  /**
-   * Helper to create a test plugin with manifest
-   */
-  async function createTestPlugin(manifest: Partial<PluginManifest>): Promise<string> {
-    const fullManifest: PluginManifest = {
-      id: 'test-plugin',
-      type: 'framework',
-      name: 'Test Plugin',
-      version: '1.0.0',
-      description: 'A test plugin',
-      ...manifest
-    };
-
-    await fs.writeFile(
-      path.join(pluginDir, 'manifest.json'),
-      JSON.stringify(fullManifest, null, 2)
-    );
-
-    // Create some test files
-    await fs.writeFile(path.join(pluginDir, 'README.md'), '# Test Plugin');
-    await fs.mkdir(path.join(pluginDir, 'agents'), { recursive: true });
-    await fs.writeFile(path.join(pluginDir, 'agents', 'test-agent.md'), '# Test Agent');
-
-    return pluginDir;
-  }
 
   describe('Manifest Validation', () => {
     it('should validate a valid plugin manifest', async () => {
@@ -417,6 +386,22 @@ describe('PluginInstaller', () => {
       expect(result.success).toBe(false);
 
       await fs.rm(badPluginDir, { recursive: true, force: true });
+
+      const registryBefore = await fs.readFile(path.join(testDir, 'registry.json'), 'utf8');
+      await createTestPlugin({ id: 'copy-failure' });
+      await fs.symlink(path.join(pluginDir, 'missing-source'), path.join(pluginDir, 'broken-link'));
+      const copyFailure = await installer.install(pluginDir);
+
+      expect(copyFailure.success).toBe(false);
+      expect(copyFailure.errors.join(' ')).toContain('ENOENT');
+      expect(copyFailure.actions.some(a => a.type === 'copy-file')).toBe(false);
+      expect(copyFailure.actions.some(a => a.type === 'create-dir' && a.executed)).toBe(true);
+      expect(copyFailure.actions.some(a => a.type === 'rollback' && a.executed)).toBe(true);
+      await expect(fs.stat(path.join(testDir, 'frameworks', 'copy-failure')))
+        .rejects.toMatchObject({ code: 'ENOENT' });
+      expect(await fs.readFile(path.join(testDir, 'registry.json'), 'utf8')).toBe(registryBefore);
+      expect(await fs.readFile(path.join(testDir, 'frameworks', 'rollback-test', 'repo', 'README.md'), 'utf8'))
+        .toBe('# Test Plugin');
     });
   });
 

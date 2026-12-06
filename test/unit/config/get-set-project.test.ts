@@ -309,10 +309,10 @@ describe('aiwg config get|set --project (#1006)', () => {
       expect(existsSync(join(tmp, '.aiwg', 'aiwg.config'))).toBe(false);
     });
 
-    it('coerces boolean fields from "true"/"false" strings', async () => {
-      await main(['set', '--project', 'delivery.require_signed_commits', 'true', '--target', tmp]);
+    it.each(['true', 'false'])('coerces boolean fields from "%s" strings', async value => {
+      await main(['set', '--project', 'delivery.require_signed_commits', value, '--target', tmp]);
       const cfg = readConfig(tmp);
-      expect((cfg as { delivery?: { require_signed_commits?: unknown } }).delivery?.require_signed_commits).toBe(true);
+      expect((cfg as { delivery?: { require_signed_commits?: unknown } }).delivery?.require_signed_commits).toBe(value === 'true');
     });
 
     it('rejects non-boolean values for boolean fields', async () => {

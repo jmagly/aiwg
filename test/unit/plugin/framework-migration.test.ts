@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { utimes } from 'node:fs/promises';
 import { FrameworkMigration } from '../../../src/plugin/framework-migration.ts';
 import { FilesystemSandbox } from '../../../agentic/code/frameworks/sdlc-complete/src/testing/mocks/filesystem-sandbox.ts';
 
@@ -268,6 +269,7 @@ describe('FrameworkMigration', () => {
       // Test 2: Merge to shared
       await migration.mergeDuplicateShared();
       expect(await sandbox.fileExists('.aiwg/shared/requirements/uc-001.md')).toBe(true);
+      expect(await sandbox.readFile('.aiwg/shared/requirements/uc-001.md')).toBe('# UC-001');
 
       // Test 3: Remove from framework dirs
       expect(await sandbox.fileExists('.aiwg/claude/requirements/uc-001.md')).toBe(false);
@@ -280,6 +282,9 @@ describe('FrameworkMigration', () => {
       await sandbox.createDirectory('.aiwg/codex/requirements');
       await sandbox.writeFile('.aiwg/claude/requirements/uc-001.md', '# Claude Version');
       await sandbox.writeFile('.aiwg/codex/requirements/uc-001.md', '# Codex Version');
+      // Make the second candidate newer without relying on filesystem timing.
+      await utimes(sandbox.getPath('.aiwg/claude/requirements/uc-001.md'), 100, 100);
+      await utimes(sandbox.getPath('.aiwg/codex/requirements/uc-001.md'), 200, 200);
 
       const migration = new FrameworkMigration(projectRoot);
       const result = await migration.mergeDuplicateShared({ conflictStrategy: 'keep-newest' });
@@ -287,6 +292,7 @@ describe('FrameworkMigration', () => {
       expect(result.conflicts).toHaveLength(1);
       expect(result.conflicts[0].resolution).toBe('keep-newest');
       expect(await sandbox.fileExists('.aiwg/shared/requirements/uc-001.md')).toBe(true);
+      expect(await sandbox.readFile('.aiwg/shared/requirements/uc-001.md')).toBe('# Codex Version');
 
       // Test 2: Merge report
       await sandbox.cleanup();

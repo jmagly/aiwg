@@ -39,7 +39,7 @@ describe('PR Steward project config (#4383)', () => {
   });
   it('leaves projection selection to the installed policy', () => {
     expect(schema.properties.delivery.properties.pr_steward_guidance.default).toBeUndefined();
-    expect(emptyConfig().delivery?.pr_steward_guidance).not.toBe(true);
+    expect(emptyConfig().delivery?.pr_steward_guidance).toBeUndefined();
   });
   it('sets boolean values through the existing project config CLI', async () => {
     for (const value of ['true', 'false']) {
