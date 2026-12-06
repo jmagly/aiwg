@@ -86,6 +86,23 @@ describe('normalized authorization evaluator', () => {
     }).allowed).toBe(false);
   });
 
+  it.each(['invalid-date', '', '2026-99-99T00:00:00Z', 'Infinity'])('fails closed for malformed assignment expiry %j', expires_at => {
+    const value = model(); value.assignments[0]!.expires_at = expires_at;
+    expect(validateAuthorization(value).map(d => d.code)).toContain('invalid-expiry');
+    expect(evaluateAuthorization(value, {
+      subjects: [{ kind: 'workload', id: 'aiwg:agent' }], action: 'read', resource: 'repo:aiwg',
+      now: new Date('2026-12-06T00:00:00Z'),
+    })).toEqual({ allowed: false, reason: 'default-deny', matched_permissions: [] });
+  });
+
+  it.each([undefined, '2026-12-06T00:00:00.001Z', '2026-12-06T00:00:00Z'])('preserves the assignment expiry boundary %j', expires_at => {
+    const value = model(); value.assignments[0]!.expires_at = expires_at;
+    expect(evaluateAuthorization(value, {
+      subjects: [{ kind: 'workload', id: 'aiwg:agent' }], action: 'read', resource: 'repo:aiwg',
+      now: new Date('2026-12-06T00:00:00Z'),
+    }).allowed).toBe(expires_at !== '2026-12-06T00:00:00Z');
+  });
+
   it('requires bounded OpenBao mappings using environment locators', () => {
     const invalid = model();
     invalid.provider_mappings = { openbao: [{ stable_id: 'commit-signer' }] };

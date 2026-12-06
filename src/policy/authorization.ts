@@ -177,7 +177,8 @@ export function evaluateAuthorization(
   for (const assignment of model.assignments) {
     if (!assignment.subjects.some(s => request.subjects.some(r => r.kind === s.kind && r.id === s.id))) continue;
     if (!assignment.scope.resources.some(resource => matches(resource, request.resource))) continue;
-    if (assignment.expires_at && (request.now ?? new Date()) >= new Date(assignment.expires_at)) continue;
+    if (assignment.expires_at !== undefined && (!Number.isFinite(Date.parse(assignment.expires_at))
+      || (request.now ?? new Date()).getTime() >= Date.parse(assignment.expires_at))) continue;
     if (assignment.conditions && !Object.entries(assignment.conditions).every(([key, value]) =>
       Object.prototype.hasOwnProperty.call(request.context ?? {}, key)
       && JSON.stringify(request.context?.[key]) === JSON.stringify(value))) continue;
@@ -243,7 +244,7 @@ export function validateAuthorization(model: AuthorizationConfig | undefined): A
   for (const assignment of model.assignments) {
     for (const role of assignment.roles) if (!model.roles[role]) out.push({ severity: 'error', code: 'unknown-role', message: `Assignment ${assignment.id} references unknown role ${role}.` });
     for (const resource of assignment.scope.resources) if (!model.resources[resource] && resource !== '*') out.push({ severity: 'error', code: 'unknown-resource', message: `Assignment ${assignment.id} references unknown resource ${resource}.` });
-    if (assignment.expires_at && Number.isNaN(Date.parse(assignment.expires_at))) out.push({ severity: 'error', code: 'invalid-expiry', message: `Assignment ${assignment.id} has an invalid expires_at timestamp.` });
+    if (assignment.expires_at !== undefined && !Number.isFinite(Date.parse(assignment.expires_at))) out.push({ severity: 'error', code: 'invalid-expiry', message: `Assignment ${assignment.id} has an invalid expires_at timestamp.` });
   }
   for (const mapping of model.provider_mappings?.openbao ?? []) {
     if (!mapping.locator_env) out.push({ severity: 'error', code: 'openbao-locator', message: `OpenBao mapping ${mapping.stable_id} must use locator_env.` });

@@ -61,7 +61,8 @@ export async function recordConfirmedAuthorizationGrant(projectDir: string, gran
   grant.provenance.nativeEventRef = requestId;
   grant.provenance.userTurnDigest = payloadDigest(JSON.stringify(result));
   assertAuthorizationGrant(grant);
-  if (grant.expiresAt !== 'until-revoked' && Date.now() >= Date.parse(grant.expiresAt)) throw new Error('Grant expired during confirmation');
+  const expiry = Date.parse(grant.expiresAt);
+  if (grant.expiresAt !== 'until-revoked' && (!Number.isFinite(expiry) || Date.now() >= expiry)) throw new Error('Grant expired during confirmation');
   await recordAuthorizationGrant(openLedger(await effectSession(projectDir, 'custom')), grant);
   return { status: 'recorded', grantId: grant.grantId };
 }

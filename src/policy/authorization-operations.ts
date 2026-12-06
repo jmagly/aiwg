@@ -26,8 +26,9 @@ export function authorizationEntries(entries: StoredAuthorizationGrant[], now = 
   const removed = new Set(entries.flatMap(({ grant: g }) => [g.revokes, g.supersedes].filter(Boolean)));
   return entries.map(entry => {
     const g = entry.grant;
+    const expiry = Date.parse(g.expiresAt);
     const status: GrantStatus = g.revokes || g.revocation.state !== 'active' || removed.has(g.grantId) ? 'revoked'
-      : g.expiresAt !== 'until-revoked' && Date.parse(g.expiresAt) <= now ? 'expired'
+      : g.expiresAt !== 'until-revoked' && (!Number.isFinite(expiry) || expiry <= now) ? 'expired'
       : Date.parse(g.createdAt) > now ? 'pending' : 'active';
     return { ...entry, status };
   }).sort((a, b) => compare(a.grant.grantId, b.grant.grantId) || compare(a.effectId, b.effectId));
@@ -103,7 +104,7 @@ export async function authorizationHealth(projectDir: string, now = Date.now()) 
   }
   return { active: entries.filter(e => e.status === 'active').length,
     expiringSoon: entries.filter(e => e.status === 'active' && e.grant.expiresAt !== 'until-revoked'
-      && Date.parse(e.grant.expiresAt) <= now + AUTHORIZATION_EXPIRING_SOON_MS).length,
+      && Number.isFinite(Date.parse(e.grant.expiresAt)) && Date.parse(e.grant.expiresAt) <= now + AUTHORIZATION_EXPIRING_SOON_MS).length,
     expiringSoonWindowMs: AUTHORIZATION_EXPIRING_SOON_MS, unverifiable, failures: read.failures,
     index: await inspectAuthorizationIndex(ledger, read) };
 }

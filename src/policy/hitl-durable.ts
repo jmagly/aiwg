@@ -40,7 +40,8 @@ export function matchDurableAuthorization(action: HitlAction, snapshot: DurableA
     if (!action.reversible) fields.push('reversible');
     if (action.impact === 'high' || (action.impact === 'medium' && g.constraints.maxImpact !== 'medium')) fields.push('impact');
     if (now < Date.parse(g.createdAt)) fields.push('createdAt');
-    if (g.expiresAt !== 'until-revoked' && now >= Date.parse(g.expiresAt)) fields.push('expiresAt');
+    const expiry = Date.parse(g.expiresAt);
+    if (g.expiresAt !== 'until-revoked' && (!Number.isFinite(expiry) || now >= expiry)) fields.push('expiresAt');
     if (snapshot.historyUnavailable || g.revocation.state !== 'active' || revoked.has(g.grantId) || g.revokes) fields.push('revocation');
     // Free-text conditions are not executable predicates; never assume they have been satisfied.
     if (g.constraints.conditions.length) fields.push('conditions');
