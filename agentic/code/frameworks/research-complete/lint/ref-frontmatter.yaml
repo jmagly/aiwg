@@ -9,7 +9,8 @@ checks:
     fields: [title, authors, year, publication_type, tags, status]
   - type: frontmatter-format
     field: status
-    pattern: "^(pending|acquired|documented|quality-assessed|integrated)$"
+    # Canonical vocabulary; reference-templates-guide.md is checked against it.
+    enum: [pending, acquired, documented, quality-assessed, integrated, induction-complete, placeholder, pending-acquisition, acquisition-deficit]
   - type: frontmatter-format
     field: publication_type
-    pattern: "^(academic-paper|blog-post|documentation|book-chapter|preprint|technical-report)$"
+    enum: [academic-paper, blog-post, documentation, book-chapter, preprint, technical-report, dataset, software-repository, book]

@@ -16,7 +16,7 @@ discovery:                           # optional source-tracking block (see disco
   surface: x-search                  # x-account|x-search|rss|newsletter|web|referral|direct|...
   via: "source handle or URL"
   curator-id: PROF-S-slug            # PROF-S backlink; omit/null if no curator
-status: induction-complete           # optional: placeholder | pending-acquisition | acquisition-deficit
+status: induction-complete           # optional; canonical enum: reference-templates-guide.md
 acquisition-obstacle:                # required when status is pending-acquisition/acquisition-deficit
   state: not-attempted               # not-attempted | credential-required | structurally-unobtainable | artifact-absent
   detail: ""                         # the specific obstacle, e.g. "needs HF_TOKEN"; never a bare boolean

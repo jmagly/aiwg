@@ -89,6 +89,49 @@ checks:
     const rule = await loadRule(rulePath);
     expect(rule.severity).toBe('warn');
   });
+
+  it('derives an exact, escaped format pattern from a string enum', async () => {
+    const rulePath = join(TEST_DIR, 'enum.yaml');
+    writeFileSync(rulePath, `id: test/enum
+checks:
+  - type: frontmatter-format
+    field: status
+    enum: ["pending", 'a.b', x+y, a|b, (done), '[ready]', $end, back\\slash]
+`);
+    const check = (await loadRule(rulePath)).checks[0];
+    expect(check.enum).toEqual(['pending', 'a.b', 'x+y', 'a|b', '(done)', '[ready]', '$end', 'back\\slash']);
+    const pattern = new RegExp(check.pattern!);
+    for (const value of check.enum!) expect(pattern.test(value)).toBe(true);
+    for (const value of ['unknown', 'pending-more', 'prefix-pending', 'axb', 'xy', 'a', 'done', 'ready']) {
+      expect(pattern.test(value), value).toBe(false);
+    }
+  });
+
+  it.each([
+    'enum: []',
+    'enum: [valid, ]',
+    'enum: pending',
+    'enum: [pending]\n    pattern: ^pending$',
+  ])('rejects an ambiguous or malformed vocabulary (%s)', async (definition) => {
+    const rulePath = join(TEST_DIR, 'invalid-enum.yaml');
+    writeFileSync(rulePath, `id: test/enum
+checks:
+  - type: frontmatter-format
+    field: status
+    ${definition}
+`);
+    await expect(loadRule(rulePath)).rejects.toThrow('Invalid enum');
+  });
+
+  it('rejects enum on a check that cannot use a vocabulary', async () => {
+    const rulePath = join(TEST_DIR, 'wrong-check.yaml');
+    writeFileSync(rulePath, `id: test/enum
+checks:
+  - type: frontmatter-required
+    enum: [pending]
+`);
+    await expect(loadRule(rulePath)).rejects.toThrow('Invalid enum');
+  });
 });
 
 describe('loadRuleset', () => {

@@ -46,6 +46,9 @@ export interface LintCheck {
    */
   pattern?: string;
 
+  /** Canonical string vocabulary for frontmatter-format; loader derives pattern. */
+  enum?: string[];
+
   /** Reference pattern to extract and resolve (for reference checks) */
   referencePattern?: string;
 

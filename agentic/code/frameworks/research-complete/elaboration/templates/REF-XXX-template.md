@@ -2,6 +2,8 @@
 
 ## Metadata
 
+Use the [canonical REF vocabularies](../../templates/reference-templates-guide.md#frontmatter-field-reference), backed by the lint rule's enums.
+
 ```yaml
 ---
 ref_id: REF-XXX
@@ -10,7 +12,7 @@ authors:
   - Last, First
   - Last, First
 year: YYYY
-publication_type: academic-paper  # or blog-post, documentation, book-chapter, preprint
+publication_type: academic-paper  # see canonical REF vocabularies above
 venue: "[Conference/Journal Name]"
 venue_tier: "A*"  # or A, B, C, preprint, blog
 doi: "10.xxxx/xxxxx"  # if available
@@ -29,7 +31,7 @@ tags:
   - topic1
   - topic2
   - domain
-status: documented  # pending, acquired, documented, quality-assessed, integrated
+status: documented  # see canonical REF vocabularies above
 ---
 ```
 
