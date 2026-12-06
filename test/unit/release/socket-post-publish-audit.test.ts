@@ -182,6 +182,7 @@ describe('Socket post-publish audit', () => {
     expect(result.findings.direct).toHaveLength(1)
     expect(result.findings.direct[0].severity).toBe('informational')
     expect(result.findings.direct[0].originalSeverity).toBe('high')
+    expect(result.findings.direct[0].affectedPaths).toEqual([component.dependencyPath])
   })
 
   it('rejects duplicate finding IDs and CVE rows without advisory identifiers', () => {
@@ -373,11 +374,17 @@ describe('Socket quota pacing', () => {
     const start = Date.parse('2026-10-16T18:00:00Z')
     const { now, sleep } = clock(start)
     const calls: string[] = []
+    const bodies: unknown[] = []
     const responses = [limited, quota('2026-10-16T18:27:00Z'), ndjson('{"purl":"pkg:npm/aiwg@1.0.0"}\n')]
-    const fetchImpl = async (url: URL | string) => { calls.push(String(url)); return responses.shift() as never }
+    const fetchImpl = async (url: URL | string, init?: { body?: string }) => {
+      calls.push(String(url))
+      if (init?.body) bodies.push(JSON.parse(init.body))
+      return responses.shift() as never
+    }
     const artifacts = await fetchArtifacts({ components, token: 't', orgSlug: 'org', fetchImpl, paceQuotaMs: 60 * 60_000, now, sleep, log: () => {} })
     expect(artifacts).toEqual([{ purl: 'pkg:npm/aiwg@1.0.0' }])
     expect(calls.filter(url => url.endsWith('/v0/quota'))).toHaveLength(1)
+    expect(bodies).toEqual([{ components }, { components }])
     expect(now()).toBe(Date.parse('2026-10-16T18:27:05Z'))
   })
 

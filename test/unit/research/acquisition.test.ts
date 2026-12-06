@@ -8,11 +8,15 @@
  * @strategy @.aiwg/testing/agent-persistence-test-strategy.md
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AcquisitionService } from '@/research/services/acquisition.js';
 import type { ResearchPaper } from '@/research/types.js';
 import type { AcquiredSource, FAIRScore } from '@/research/services/types.js';
 
-// Mock Acquisition Service (implementation pending)
+// Legacy contract fixture; the real storage boundary is exercised below.
 class MockAcquisitionService {
   private nextRefId = 1;
   private existingPapers = new Set<string>();
@@ -335,5 +339,46 @@ describe('Acquisition Service', () => {
         await expect(operation()).resolves.toBeDefined();
       }
     });
+  });
+});
+
+describe('Acquisition Service storage', () => {
+  let directory: string;
+  let service: AcquisitionService;
+  const abcSha256 = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'acquisition-storage-'));
+    service = new AcquisitionService({ downloadDir: directory });
+  });
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it('hashes actual file bytes and rejects a missing file', async () => {
+    const file = join(directory, 'paper.pdf');
+    await writeFile(file, 'abc');
+    expect(await service.computeChecksum(file)).toBe(abcSha256);
+    expect(await service.computeChecksum(file)).toBe(abcSha256);
+    await writeFile(file, 'changed');
+    expect(await service.computeChecksum(file)).not.toBe(abcSha256);
+    await expect(service.computeChecksum(join(directory, 'missing.pdf')))
+      .rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('persists downloaded bytes and binds their size and checksum to the returned source', async () => {
+    const fetchMock = vi.fn(async () => new Response('abc'));
+    vi.stubGlobal('fetch', fetchMock);
+    const paper: ResearchPaper = {
+      id: 'fixture', title: 'Storage Fixture', authors: [{ name: 'Test Author' }],
+      year: 2026, pdfUrl: 'https://fixture.test/paper.pdf', source: 'arxiv',
+      retrievedAt: '2026-01-01T00:00:00Z',
+    };
+    const source = await service.acquire(paper);
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(paper.pdfUrl, { signal: expect.any(AbortSignal) });
+    expect(source.filePath).toBe(join(directory, 'author-2026-storage-fixture.pdf'));
+    expect(await readFile(source.filePath, 'utf8')).toBe('abc');
+    expect(source).toMatchObject({ paper, sizeBytes: 3, checksum: abcSha256, refId: 'REF-001' });
   });
 });
