@@ -988,10 +988,10 @@ export class MigrationTool {
     }
 
     const entries = await fs.readdir(frameworksDir);
-    return entries.filter(async name => {
-      const stat = await fs.stat(path.join(frameworksDir, name));
-      return stat.isDirectory();
-    });
+    // An async filter predicate returns a Promise, which is always truthy.
+    const isDirectory = await Promise.all(entries.map(async name =>
+      (await fs.stat(path.join(frameworksDir, name))).isDirectory()));
+    return entries.filter((_, i) => isDirectory[i]);
   }
 
   /**
