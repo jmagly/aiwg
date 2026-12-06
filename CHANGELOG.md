@@ -7,6 +7,45 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-05
+
+A fix release. Most fixes come from the full-repo test audit, which replaces tests that accepted wrong behaviour and fixes the production bugs those tests had hidden.
+
+### Fixed
+
+- **Cursor workers can be routed again.** Every `aiwg models resolve` route to a Cursor worker was blocked. The worker-context check required an `AGENTS.md` Cursor rule hook and a `.cursor/rules/RULES-INDEX.md` file, but a Cursor deploy writes neither (Cursor uses its native `.mdc` rules). The check now uses each provider's rule format and accepts Cursor's native `RULES-INDEX.mdc` bootstrap. A missing worker context is now reported as `OG_WORKER_CONTEXT_UNAVAILABLE`, with the workdir, the missing items and the fix command, instead of the generic "Invalid request or configuration reference" (#4767).
+- **Setup and init prompts:**
+  - Pressing Enter at the `aiwg setup` project prompts (primary, issue-tracker and CI remotes, default branch) now takes the default shown, instead of saving a blank value. Yes/no prompts take their default on an empty answer (#4764).
+  - Guided setup kept explicit `false` delivery answers instead of dropping them (#4715).
+  - `aiwg setup run` now stops when a prerequisite the manifest marks required is missing, as the manifest schema says (#4742).
+- **`aiwg run <script>` passes its arguments through.** Arguments after the script name were dropped, although the usage text advertises them (#4732).
+- **`aiwg use` runs no longer share state.** Deployment state was kept in a module-level variable, so two overlapping runs in one process could corrupt each other. Each run now has its own state (#4738).
+- **External Ralph and worker runs:**
+  - Memory promotion no longer deletes a learning whose store failed (#4716).
+  - The JSONL worker final report rejects lone UTF-16 surrogates instead of silently replacing them (#4728).
+  - An overflow stop no longer reports a unit as stopped when its state is unknown (#4745).
+  - A synchronous `createLoop` rejected for capacity no longer leaves its loop directory behind (#4756).
+- **Extensions:** the `.gitignore` self-heal now un-ignores bundle sources even under a blanket `.aiwg/` rule (#4760).
+- **Decision engine:**
+  - Load qualification accepts an `--output` path directly in the checkout's parent directory (#4751).
+  - Every wait in egress live qualification is bounded. A stall fails with the name of the stalled step instead of hanging until the test limit (#4697, cause still under investigation).
+- **Lint:** the signature gate failed open when `npm audit signatures` itself failed. It now fails (#4717).
+- **Plugins:** the checked-in Codex SDLC bundle is regenerated, and `npm run lint:plugin-copies` now fails when it drifts from its sources (#4696).
+
+### Security
+
+- Lock files: cross-spawn moves to a fixed version in the root and both droid-bridge lock files, and minimatch, ws and glob move to fixed versions in the root lock file. All updates respect the 7-day release-age gate. A newer low-severity minimatch advisory (GHSA-3924-r96c-gp9w) stays open until its fixed version clears the gate. The accepted-risk review for Fortemi's nested zod 3 is renewed until 2027-02-04 (#4702).
+
+### Changed
+
+- `aiwg use --help` explains how `--copy` and `--copy-all` relate and where copied skills go (#4698).
+- The SQLite storage reference benchmark evidence is refreshed (valid until 2027-03-04).
+
+### Tests
+
+- Full-repo test audit, cohorts 05, 07 and 08 (#2322, #2324, #2325): 37 batches replace tests that passed on recorded mutations of the code they test. Cohort 07 has reviewed every in-scope file; its closing proofs are still open.
+- CI stability: load-sensitive timing tests (CCP-004 file locks, scoped recovery, startup correction, the breaker singleton) get isolation or loaded-host budgets, and the packaging install test keeps npm's request log when it times out (#4703, #4730, #4736).
+
 ## [2026.12.0] - 2026-12-03
 
 ### Added
