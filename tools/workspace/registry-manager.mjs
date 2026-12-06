@@ -745,12 +745,9 @@ export class PluginRegistry {
     }
 
     // Validate install-date format (ISO 8601)
-    if (plugin['install-date']) {
-      try {
-        new Date(plugin['install-date']);
-      } catch {
-        errors.push(`Invalid install-date '${plugin['install-date']}': must be ISO 8601 format`);
-      }
+    // new Date() never throws for bad input; it yields an invalid date.
+    if (plugin['install-date'] && Number.isNaN(Date.parse(plugin['install-date']))) {
+      errors.push(`Invalid install-date '${plugin['install-date']}': must be ISO 8601 format`);
     }
 
     // Validate health status
