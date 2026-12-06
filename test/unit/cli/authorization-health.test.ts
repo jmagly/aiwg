@@ -1,6 +1,6 @@
 // Checks grant health, status probes and doctor presentation with a temporary project and keyring.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -59,8 +59,10 @@ it('reports unverifiable signed grants and unknown counts for unreadable records
 });
 it('includes authorization health in the existing status probe and reports empty ledgers without creating storage', async () => {
   expect(await authorizationHealth(dir)).toMatchObject({ active: 0, expiringSoon: 0, unverifiable: 0, index: 'absent' });
+  expect(await readdir(dir)).toEqual([]);
   const result = execFileSync(process.execPath, ['tools/cli/workspace-status.mjs', '--probe', '--json', dir], {
     cwd: process.cwd(), env: { ...process.env, HOME: dir, AIWG_RESOLVE_IMPL_FROM: 'dist' }, encoding: 'utf8', timeout: 30_000,
   });
   expect(JSON.parse(result).authorization).toMatchObject({ active: 0, expiringSoon: 0, unverifiable: 0, index: 'absent' });
+  expect(await readdir(dir)).toEqual([]);
 });

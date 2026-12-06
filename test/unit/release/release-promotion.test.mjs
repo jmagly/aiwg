@@ -47,10 +47,24 @@ describe('exact retained RC production promotion gate (#3201)', () => {
     expect(assessPromotionPolicyConfiguration(configured).ready).toBe(false);
   });
 
-  it('rejects incomplete or disabled policy before credential access', () => {
+  it('rejects incomplete or disabled policy before credential access', async () => {
     const configured = JSON.parse(fs.readFileSync(path.join(repoRoot, PROMOTION_POLICY), 'utf8'));
     expect(assessPromotionPolicyConfiguration({ ...configured, enabled: false }).ready).toBe(false);
     expect(assessPromotionPolicyConfiguration({ ...configured, github_api_actor_ids: [] }).ready).toBe(false);
+    const readFile = fs.readFileSync.bind(fs);
+    for (const change of [{ enabled: false }, { github_api_actor_ids: [] }]) {
+      const read = vi.spyOn(fs, 'readFileSync').mockImplementation((file, ...options) =>
+        file === path.join(repoRoot, PROMOTION_POLICY)
+          ? Buffer.from(JSON.stringify({ ...configured, ...change })) : readFile(file, ...options));
+      try {
+        // Missing acquisition inputs make any fall-through fail locally.
+        const decision = await evaluateReleasePromotion({ token: '' });
+        expect(decision.ready_for_publication).toBe(false);
+        expect(decision.unmet_requirements).not.toHaveLength(0);
+        expect(decision.candidate).toBeNull();
+        expect(decision.packages).toEqual([]);
+      } finally { read.mockRestore(); }
+    }
     const source = fs.readFileSync(path.join(repoRoot, 'tools/release/release-promotion.mjs'), 'utf8');
     const start = source.indexOf('export async function evaluateReleasePromotion');
     expect(source.indexOf('if (activationProblems(policy).length)', start)).toBeLessThan(source.indexOf('process.env.AIWG_GITHUB_RELEASE_EVIDENCE_TOKEN', start));

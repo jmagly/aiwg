@@ -55,6 +55,8 @@ describe('setup project: Enter accepts displayed defaults (#4764)', () => {
       primary: shown.remotes?.primary,
       ci: shown.remotes?.ci,
       defaultBranch: shown.delivery?.default_branch,
+      deliveryMode: shown.delivery?.mode,
+      forcePushPolicy: shown.delivery?.force_push_policy,
       requireCiGreen: shown.delivery?.require_ci_green ?? true,
       autoCloseIssues: shown.delivery?.auto_close_issues ?? true,
       requireSignedCommits: shown.delivery?.require_signed_commits ?? false,
@@ -68,5 +70,7 @@ describe('setup project: Enter accepts displayed defaults (#4764)', () => {
     const rebuilt = await buildSetupProjectPlan({ ...prompted, yes: true });
     expect(rebuilt.next.delivery?.default_branch).toBe(shown.delivery?.default_branch);
     expect(rebuilt.next.remotes?.primary).toBe(shown.remotes?.primary);
+    expect(rebuilt.next.delivery?.mode).toBe(shown.delivery?.mode);
+    expect(rebuilt.next.delivery?.force_push_policy).toBe(shown.delivery?.force_push_policy);
   });
 });
