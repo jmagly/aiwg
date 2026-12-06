@@ -228,6 +228,7 @@ describe('appendGitignore', () => {
     const content = await readFile(join(tempDir, '.gitignore'), 'utf-8');
     // Should still have a separator before the block
     expect(content).toContain('\n');
+    expect(content.startsWith('node_modules\n')).toBe(true);
     expect(result.added).toEqual(AIWG_RUNTIME_PATTERNS);
   });
 

@@ -316,6 +316,8 @@ describe('PluginUninstaller', () => {
         path.join(projectsDir, 'my-project', 'project.json'),
         JSON.stringify({ name: 'My Project' })
       );
+      await fs.mkdir(path.join(projectsDir, 'my-project', 'nested'));
+      await fs.writeFile(path.join(projectsDir, 'my-project', 'nested', 'notes.md'), '# Preserve me');
 
       // Uninstall with keepProjects
       const result = await uninstaller.uninstall('project-framework', { keepProjects: true });
@@ -327,6 +329,14 @@ describe('PluginUninstaller', () => {
       const archiveDir = path.join(testDir, 'archive', 'uninstalled', 'project-framework');
       const archiveExists = await fs.stat(archiveDir).then(() => true).catch(() => false);
       expect(archiveExists).toBe(true);
+      const archiveMonths = await fs.readdir(archiveDir);
+      expect(archiveMonths).toHaveLength(1);
+      const archivedProject = path.join(archiveDir, archiveMonths[0], 'my-project');
+      expect(await fs.readFile(path.join(archivedProject, 'project.json'), 'utf8'))
+        .toBe(JSON.stringify({ name: 'My Project' }));
+      expect(await fs.readFile(path.join(archivedProject, 'nested', 'notes.md'), 'utf8')).toBe('# Preserve me');
+      await expect(fs.stat(projectsDir)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect((await uninstaller.listInstalled()).some(p => p.id === 'project-framework')).toBe(false);
     });
   });
 
