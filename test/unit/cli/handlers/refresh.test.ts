@@ -7,7 +7,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { existsSync, mkdtempSync, mkdirSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from 'fs';
+import { createHash } from 'node:crypto';
 import { writeManagedFixture as writeFileSync } from '../../../helpers/managed-copy-fixture.js';
 import { execFileSync } from 'child_process';
 import { tmpdir } from 'os';
@@ -138,6 +139,49 @@ afterEach(() => {
   } else {
     process.env.AIWG_TEST_PROCESS_PROVIDER = savedProcessProvider;
   }
+});
+
+describe('refresh of the legacy Claude steward wrapper', () => {
+  it.each([
+    { provider: 'claude', dryRun: false, edited: false, kind: 'skill-command', removes: true },
+    { provider: 'claude', dryRun: true, edited: false, kind: 'skill-command', removes: false },
+    { provider: 'claude', dryRun: false, edited: true, kind: 'skill-command', removes: false },
+    { provider: 'claude', dryRun: false, edited: false, kind: 'command', removes: false },
+    { provider: 'codex', dryRun: false, edited: false, kind: 'skill-command', removes: false },
+  ])('checks $provider with dryRun=$dryRun, edited=$edited and kind=$kind', async ({ provider, dryRun, edited, kind, removes }) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'aiwg-refresh-steward-'));
+    try {
+      const commands = join(cwd, '.claude', 'commands');
+      const wrapper = join(commands, 'steward.md');
+      const receipt = join(commands, '.aiwg-manifest.json');
+      const original = '# Generated steward wrapper\n';
+      const content = edited ? '# Local steward command\n' : original;
+      const record = { kind, hash: `sha256:${createHash('sha256').update(original).digest('hex')}` };
+      const other = { kind: 'skill-command', hash: 'sha256:other' };
+      mkdirSync(commands, { recursive: true });
+      writeFileSync(wrapper, content);
+      writeFileSync(join(commands, 'aiwg-help.md'), '# Existing help wrapper\n');
+      writeFileSync(receipt, JSON.stringify({ managed: { 'steward.md': record, 'aiwg-help.md': other } }));
+      mockRun.mockResolvedValue({ exitCode: 0 });
+      mockReadAiwgConfig.mockResolvedValue({ providers: [provider], installed: {}, parallelism: {} });
+      const ctx = { ...makeCtx(['--provider', provider, '--skip-update', ...(dryRun ? ['--dry-run'] : [])]), cwd };
+
+      expect((await refreshHandler.execute(ctx)).exitCode).toBe(0);
+
+      const managed = JSON.parse(readFileSync(receipt, 'utf8')).managed;
+      expect(managed['aiwg-help.md']).toEqual(other);
+      expect(readFileSync(join(commands, 'aiwg-help.md'), 'utf8')).toBe('# Existing help wrapper\n');
+      if (removes) {
+        expect(existsSync(wrapper)).toBe(false);
+        expect(managed['steward.md']).toBeUndefined();
+      } else {
+        expect(readFileSync(wrapper, 'utf8')).toBe(content);
+        expect(managed['steward.md']).toEqual(record);
+      }
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('refreshHandler metadata', () => {
