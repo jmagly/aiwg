@@ -86,15 +86,7 @@ function parseSimpleYaml(content: string): Record<string, unknown> {
       const propMatch = trimmed.match(/^\s{4}(\w[\w-]*)\s*:\s*(.+)$/);
       if (propMatch) {
         const val = propMatch[2].trim();
-        // Handle inline arrays: [field1, field2, field3]
-        if (val.startsWith('[') && val.endsWith(']')) {
-          currentObject[propMatch[1]] = val
-            .slice(1, -1)
-            .split(',')
-            .map((s: string) => s.trim());
-        } else {
-          currentObject[propMatch[1]] = parseValue(val);
-        }
+        currentObject[propMatch[1]] = parseValue(val);
         continue;
       }
     }
@@ -137,6 +129,19 @@ export async function loadRule(filePath: string): Promise<LintRule> {
   const parsed = parseSimpleYaml(content);
 
   const appliesTo = parsed['applies-to'] as Record<string, string> | undefined;
+  const checks = (parsed.checks as LintRule['checks']) || [];
+  for (const check of checks) {
+    if (check.enum === undefined) continue;
+    if (check.type !== 'frontmatter-format' || check.pattern !== undefined
+      || !Array.isArray(check.enum) || check.enum.length === 0
+      || check.enum.some(value => typeof value !== 'string' || value.length === 0)) {
+      throw new Error(`Invalid enum in lint rule ${filePath}: use a non-empty string array instead of pattern on frontmatter-format`);
+    }
+    // Reuse the format checker and its warning diagnostics; enum entries are
+    // literal strings, never regular expressions (#4773).
+    const alternatives = check.enum.map(value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    check.pattern = `^(${alternatives.join('|')})$`;
+  }
 
   return {
     id: String(parsed.id || ''),
@@ -146,7 +151,7 @@ export async function loadRule(filePath: string): Promise<LintRule> {
     appliesTo: {
       glob: appliesTo?.glob || '**/*',
     },
-    checks: (parsed.checks as LintRule['checks']) || [],
+    checks,
   };
 }
 

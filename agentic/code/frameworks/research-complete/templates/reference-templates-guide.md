@@ -73,6 +73,12 @@ media template, then cross-reference the two REFs.
 
 ## Frontmatter field reference
 
+The canonical REF `status` and `publication_type` vocabularies are the `enum`
+checks in [`lint/ref-frontmatter.yaml`](../lint/ref-frontmatter.yaml). The lint
+loader derives exact-match patterns from those lists; the table below is tested
+against them. Change the enum and this table together. `source_type` is a
+separate classification and does not supply aliases for `publication_type`.
+
 | Field | Required | Type | Notes |
 |-------|---------:|------|-------|
 | `ref_id` | yes | string | `REF-XXX` form, matches filename |
@@ -84,7 +90,8 @@ media template, then cross-reference the two REFs.
 | `url` | recommended | string | Canonical landing URL |
 | `pdf_hash` | yes when PDF exists | string | SHA-256 of the PDF — the load-bearing integrity check |
 | `affiliation-primary` | optional | string or PROF-O ID | Primary author's institution |
-| `status` | optional | enum | `placeholder`, `pending-acquisition`, `acquisition-deficit` for partial inductions |
+| `status` | yes for research lint | enum | `pending`, `acquired`, `documented`, `quality-assessed`, `integrated`, `induction-complete`, `placeholder`, `pending-acquisition`, `acquisition-deficit` |
+| `publication_type` | yes for research lint | enum | `academic-paper`, `blog-post`, `documentation`, `book-chapter`, `preprint`, `technical-report`, `dataset`, `software-repository`, `book` |
 | `acquisition-obstacle` | required when status is `pending-acquisition`/`acquisition-deficit` | object | `state` (`not-attempted`, `credential-required`, `structurally-unobtainable`, `artifact-absent`), `detail` (the specific obstacle), `paths-tried` (each path and what it returned). A bare boolean cannot be triaged |
 | `bibliography` | recommended on citation sidecars | object | `source` (`bbl`, `inline-thebibliography`, `pdf-reference-list`), `count`, `count-method`, optional `unique-count`. Counts come from the compiled bibliography, never `.bib` size or a sum of artifacts |
 | `transcript_path` | media | string | Path to timestamped transcript sidecar |
@@ -92,3 +99,19 @@ media template, then cross-reference the two REFs.
 | `media_storage.policy` | media | enum | `copied`, `lfs`, `object-storage`, or `hash-only` |
 
 > The GRADE quality letter is recorded in the Document Classification section as `**Quality**: A / A- / B / C / D` (the radar subsystem's GRADE extraction reads this form).
+
+Use `placeholder` for a stub, `pending-acquisition` for work awaiting acquisition,
+and `acquisition-deficit` for a partial induction with missing source material.
+`induction-complete` is also the citation sidecar's completion status. Literature
+notes (`note_id` / `note_type`), workflow reports, and acquisition API responses
+have their own statuses; they do not extend the REF analysis-record enum.
+
+Legacy values still warn. Normalize deliberately after inspecting the record:
+
+| Legacy REF value | Canonical action |
+|------------------|------------------|
+| status `archived`, `web-archived` | Record archival location/provenance separately and select the actual induction stage from the status enum. Archival alone does not establish that stage. |
+| publication_type `technical_report` | Use `technical-report`. The underscore form belongs to source_type. |
+| publication_type `software` | Use `software-repository` for a repository; use `documentation` for its docs. |
+| publication_type `conference-paper` | Use `academic-paper`; record the conference in venue. |
+| publication_type `web-article` | Use `blog-post` for an article, `documentation` for docs, or `technical-report` for a report, based on the content. |

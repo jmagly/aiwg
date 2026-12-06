@@ -165,6 +165,8 @@ For each source, ensure full content is available before analysis:
 
 #### Unavailability gate (before recording any acquisition deficit)
 
+Read `$AIWG_ROOT/agentic/code/frameworks/research-complete/templates/reference-templates-guide.md` for REF `status` and `publication_type` values backed by `lint/ref-frontmatter.yaml`; use `dataset` for datasets and `software-repository` for repositories.
+
 Applies to every source type above, not just PDFs. One failing request is not evidence of
 unavailability. Before recording
 `pending-acquisition` or `acquisition-deficit`, complete both steps and record what each
