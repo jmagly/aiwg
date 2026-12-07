@@ -71,6 +71,8 @@ describe('checkCollisions', () => {
     const err = results.find((r) => r.skillName === 'help');
     expect(err).toBeDefined();
     expect(err!.severity).toBe('error');
+    expect(err!.blocksDeployment).toBe(true);
+    expect(hasBlockingCollisions(results)).toBe(true);
   });
 
   it('returns info for existing AIWG-owned skill (namespace in frontmatter)', async () => {

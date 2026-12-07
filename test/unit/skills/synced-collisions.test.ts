@@ -144,10 +144,14 @@ describe('synced skill collision discovery and diagnostics', () => {
 describe('synced collision deployment preservation', () => {
   it('deploys packaged bytes when there is no collision and preserves them on a repeat', async () => {
     const local = adapter();
+    const packagedContent = fs.readFileSync(path.join(
+      packagedRoot, 'agentic', 'code', 'addons', 'fixture', 'skills', name, 'SKILL.md',
+    ), 'utf8');
     await local.install(name, { projectDir, target: 'claude' });
     const target = path.join(projectDir, '.claude', 'skills', name, 'SKILL.md');
     const content = fs.readFileSync(target, 'utf8');
     expect(content).toContain('Packaged source');
+    expect(content).toBe(packagedContent);
     await expect(local.install(name, { projectDir, target: 'claude' })).rejects.toThrow('project-owned');
     expect(fs.readFileSync(target, 'utf8')).toBe(content);
   });

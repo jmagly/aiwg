@@ -140,5 +140,14 @@ describe('emitCodexSidecar', () => {
     expect(content).not.toContain('old: content');
     expect(content).toContain('display_name');
     expect(content).toContain('foo');
+    expect(yaml.load(content)).toEqual({
+      display_name: 'foo',
+      default_prompt: 'fresh',
+      icon: AIWG_BRAND_DEFAULTS.icon,
+      brand_color: AIWG_BRAND_DEFAULTS.brandColor,
+    });
+    await emitCodexSidecar(skillFolder, { name: 'foo', description: 'fresh' });
+    expect(await fs.readFile(path.join(skillFolder, 'agents', 'openai.yaml'), 'utf8'))
+      .toBe(content);
   });
 });
