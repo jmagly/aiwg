@@ -111,11 +111,24 @@ describe('operator pin selectors', () => {
   it('config set validates user pins and retains unrelated user config', async () => {
     mkdirSync(join(root, '.aiwg'), { recursive: true });
     writeFileSync(join(root, '.aiwg/aiwg.config'), JSON.stringify({ installed: { 'aiwg-utils': {} } }));
+    const userFile = join(root, 'home/.aiwg/aiwg.config');
+    const existing = {
+      research: { corpusRoot: 'my-research' },
+      rules: { inline_budget_tokens: 12000, pin_groups: { compliance: ['aiwg-utils'] } },
+    };
+    mkdirSync(join(root, 'home/.aiwg'), { recursive: true });
+    writeFileSync(userFile, JSON.stringify(existing));
     vi.spyOn(process, 'cwd').mockReturnValue(root);
     vi.spyOn(console, 'log').mockImplementation(() => {});
     await configMain(['set', '--user', 'rules.always_load', '[{"capabilities":["aiwg-utils"]}]']);
     expect(loadRulePinConfigs(root).user.rules?.always_load).toEqual([{ capabilities: ['aiwg-utils'] }]);
+    expect(JSON.parse(readFileSync(userFile, 'utf8'))).toEqual({
+      ...existing,
+      rules: { ...existing.rules, always_load: [{ capabilities: ['aiwg-utils'] }] },
+    });
+    const saved = readFileSync(userFile, 'utf8');
     await expect(configMain(['set', '--user', 'rules.always_load', '[{"capabilities":["typo"]}]'])).rejects.toThrow('Installed ids: aiwg-utils');
     expect(loadRulePinConfigs(root).user.rules?.always_load).toEqual([{ capabilities: ['aiwg-utils'] }]);
+    expect(readFileSync(userFile, 'utf8')).toBe(saved);
   });
 });
