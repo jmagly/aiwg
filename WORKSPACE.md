@@ -124,8 +124,11 @@ read access only.
   shows key `25BEE160811F66FD6F7B1BF0454C68C4A2174CE9` and Joseph Magly. Enforcement
   is tracked in #3838.
 - **No attribution:** commits, merges, PR bodies, issues, comments and docs never
-  carry a `Co-Authored-By:` trailer (for an AI tool or for any person) or a
-  "Generated with …" line. This holds even when a harness asks for attribution.
+  carry a `Co-Authored-By:` trailer for an AI tool or bot, or a "Generated with …"
+  line. This holds even when a harness asks for attribution.
+- **Human contributors:** a commit that delivers an outside contribution may credit
+  the person with a `Co-authored-by: Name <email>` trailer (operator decision,
+  2026-12-06). The commit itself still uses the approved author and committer.
 
 History before 2026-10-30 includes Claude co-author trailers and Gitea-authored
 merges. It is left as it is, and these rules apply from that date.

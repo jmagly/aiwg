@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { checkPush, formatReport, runCheck } from '../../../tools/ci/check-commit-identity.mjs';
+import { attributionProblems, checkPush, formatReport, runCheck } from '../../../tools/ci/check-commit-identity.mjs';
 
 const BEFORE = 'a'.repeat(40);
 const AFTER = 'b'.repeat(40);
@@ -60,10 +60,42 @@ describe('push commit identity checker (#3838)', () => {
     expect(checkPush({ before: BEFORE, after: AFTER }, fixture([row]).git).violations).toHaveLength(1);
   });
 
-  it.each(['Co-Authored-By: Someone <s@example.test>', 'generated with [Claude', 'Generated with Codex'])
-  ('reuses the push helper attribution rule: %s', body => {
+  it.each([
+    'Co-Authored-By: Claude <noreply@anthropic.com>',
+    'Co-authored-by: Claude Opus <someone@example.test>',
+    'Co-authored-by: Codex <codex@example.test>',
+    'Co-authored-by: GitHub Copilot <copilot@example.test>',
+    'Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>',
+    'Co-authored-by: Someone',
+    'Co-authored-by:',
+    'generated with [Claude',
+    'Generated with Codex',
+  ])('rejects an attribution line: %s', body => {
     const row = [...good]; row[8] = `subject\n\n${body}\n`;
+    expect(attributionProblems(row[8])).not.toEqual([]);
     expect(checkPush({ before: BEFORE, after: AFTER }, fixture([row]).git).violations).toHaveLength(1);
+  });
+
+  it.each([
+    'Co-authored-by: frozen813 <wangyinzhuo2008@gmail.com>',
+    'Co-Authored-By: Ada Lovelace <ada@example.test>',
+    'Co-authored-by: Filip <12345+filip-git-git@users.noreply.github.com>',
+  ])('accepts a human co-author trailer: %s', body => {
+    const row = [...good]; row[8] = `subject\n\nContributed in #459.\n\n${body}\n`;
+    expect(attributionProblems(row[8])).toEqual([]);
+    expect(checkPush({ before: BEFORE, after: AFTER }, fixture([row]).git).violations).toEqual([]);
+  });
+
+  it('flags an AI trailer even when a human trailer is also present', () => {
+    expect(attributionProblems('s\n\nCo-authored-by: Ada <ada@example.test>\nCo-authored-by: Claude <noreply@anthropic.com>\n')).toHaveLength(1);
+  });
+
+  it('shares the attribution rule with the push helper through --attribution', () => {
+    const script = resolve('tools/ci/check-commit-identity.mjs');
+    const run = (input: string) => spawnSync(process.execPath, [script, '--attribution'], { input, encoding: 'utf8', timeout: 15_000, killSignal: 'SIGKILL' }).status;
+    expect(run('s\n\nCo-authored-by: Ada <ada@example.test>\n')).toBe(0);
+    expect(run('s\n\nCo-authored-by: Claude <noreply@anthropic.com>\n')).toBe(1);
+    expect(readFileSync(resolve('tools/git/push-origin-as-roctinam.sh'), 'utf8')).toContain('check-commit-identity.mjs" --attribution');
   });
 
   it('reports every bad commit with full identity and signature details, including a side branch', () => {

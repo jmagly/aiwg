@@ -96,6 +96,8 @@ The project [no-attribution rule](https://github.com/jmagly/aiwg/blob/main/agent
 
 The AI is a tool. Tools don't sign their output.
 
+A `Co-authored-by: Name <email>` trailer that credits a human contributor is allowed.
+
 ### 7. Push
 
 For this repository, follow [WORKSPACE.md, "Commit identity and attribution"](../../WORKSPACE.md#commit-identity-and-attribution):
