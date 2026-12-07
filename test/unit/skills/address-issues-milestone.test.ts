@@ -46,6 +46,7 @@ describe('address-issues milestone dry-run (#3916)', () => {
     expect(result.stdout).toContain('| 19 | needs-input |');
     expect(result.stdout).toContain('Planned dispatch (2)');
     expect(result.stdout).toContain('| 17 | coding | engineering | briefs/17.md | trees/17 | finals/17.md |');
+    expect(result.stdout).toContain('| 20 | coding | engineering | briefs/20.md | trees/20 | finals/20.md |');
     expect(result.stdout).toContain('No workers launched');
     expect(existsSync(path.join(result.tmp, 'trees'))).toBe(false);
     expect(existsSync(path.join(result.tmp, '.aiwg'))).toBe(false);
