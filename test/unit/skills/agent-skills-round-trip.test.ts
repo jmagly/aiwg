@@ -209,6 +209,14 @@ describe('Agent Skills malformed and advisory lifecycle corpus', () => {
     });
     const codes = result.diagnostics.map((diagnostic) => diagnostic.code);
     expect(codes).toEqual(expect.arrayContaining(fixture.expectedCodes));
+    const advisoryCodes = new Set([
+      'AS_ADVISORY_LINES', 'AS_ADVISORY_RESOURCE_DEPTH', 'AS_ADVISORY_TOKENS',
+      'AS_ALLOWED_TOOLS_EXPERIMENTAL', 'AS_RESOURCE_PATH',
+    ]);
+    const expectsError = fixture.expectedCodes.some((code) => !advisoryCodes.has(code));
+    expect(result.valid).toBe(!expectsError);
+    expect(result.state).toBe(expectsError
+      ? 'invalid' : fixture.expectedCodes.length > 0 ? 'warning' : 'valid');
     if (fixture.expectedCodes.length === 0) {
       expect(result.valid).toBe(true);
       expect(result.diagnostics).toEqual([]);
@@ -405,16 +413,24 @@ describe('Agent Skills import-to-provider round trip', () => {
         target: provider.id,
       };
       deployImportedAgentSkill(providerOracle.skill.name, options);
+      const rootDir = provider.location === 'home'
+        ? homeDir
+        : provider.location === 'configured'
+          ? process.env.AIWG_GROKBOT_SKILLS_DIR!
+          : projectDir;
+      const target = path.join(rootDir, provider.root, providerOracle.skill.name);
+      expect(fs.existsSync(target), provider.id).toBe(true);
+      const snapshot = () => relativeFiles(target).map((relative) => ({
+        relative,
+        bytes: fs.readFileSync(path.join(target, relative)),
+      }));
+      const before = snapshot();
       expect(deployImportedAgentSkill(providerOracle.skill.name, options).outcome)
         .toBe('unchanged');
+      expect(snapshot(), provider.id).toEqual(before);
       expect(uninstallImportedAgentSkill(providerOracle.skill.name, options).outcome)
         .toBe('removed');
-      const rootDir = provider.location === 'home' ? homeDir : projectDir;
-      expect(fs.existsSync(path.join(
-        rootDir,
-        provider.root,
-        providerOracle.skill.name,
-      ))).toBe(false);
+      expect(fs.existsSync(target), provider.id).toBe(false);
     }
   });
 });
