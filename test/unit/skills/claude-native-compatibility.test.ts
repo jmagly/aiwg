@@ -152,6 +152,7 @@ describe('Claude-native Agent Skills D1/D2', () => {
     expect(result.warnings).toEqual(planned.warnings);
     const deployed = validateAgentSkillContent(fs.readFileSync(path.join(result.path, 'SKILL.md'), 'utf8'), { profile: 'strict' });
     expect(deployed.valid).toBe(true);
+    expect(deployed.frontmatter?.['allowed-tools']).toBe('Read Bash');
     for (const field of CLAUDE_SKILL_FIELDS) expect(deployed.frontmatter).not.toHaveProperty(field);
     expect(deployed.body).toBe(document().body);
     const sidecar = JSON.parse(fs.readFileSync(path.join(result.path, AGENT_SKILL_DEPLOYMENT_SIDECAR), 'utf8'));
