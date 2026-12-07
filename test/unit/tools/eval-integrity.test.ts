@@ -40,6 +40,10 @@ describe('eval integrity evidence', () => {
     expect(interval!.estimate).toBe(0.8);
     expect(interval!.lower_bound).toBeGreaterThan(0);
     expect(interval!.upper_bound).toBeLessThanOrEqual(1);
+    // Fixed numerical reference for the 95% Wilson interval at 8 successes in 10 trials.
+    expect(interval!.confidence).toBe(0.95);
+    expect(interval!.lower_bound).toBeCloseTo(0.4901624715, 9);
+    expect(interval!.upper_bound).toBeCloseTo(0.9433178485, 9);
   });
 
   it('promotes only verified evidence that clears calibrated thresholds', () => {

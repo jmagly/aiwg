@@ -84,6 +84,14 @@ describe('integration flake gate', () => {
       ['vitest', 'run', '--config', 'config/vitest.integration.config.js', '--reporter=dot'],
       { encoding: 'utf-8' },
     );
+    for (let run = 1; run <= 3; run += 1) {
+      expect(spawn).toHaveBeenNthCalledWith(
+        run,
+        'npx',
+        ['vitest', 'run', '--config', 'config/vitest.integration.config.js', '--reporter=dot'],
+        { encoding: 'utf-8' },
+      );
+    }
     expect(stdout.read()).toContain('✓ 3/3 runs passed');
     expect(stdout.read()).not.toMatch(/Infinity|NaN|undefined/);
     expect(stderr.read()).toBe('');
