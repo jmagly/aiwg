@@ -37,7 +37,7 @@ if [[ "${1:-}" == --check ]]; then
 fi
 # Commit policy (WORKSPACE.md "Commit identity and attribution"): every commit
 # this push adds to origin must use the approved identity, carry its signature,
-# and have no attribution lines. Commits already on origin are not rechecked.
+# and have no attribution lines (a Co-authored-by trailer may credit a human). Commits already on origin are not rechecked.
 APPROVED_EMAIL='1159087+jmagly@users.noreply.github.com'
 APPROVED_KEY='25BEE160811F66FD6F7B1BF0454C68C4A2174CE9'
 violations=0
@@ -51,7 +51,7 @@ for arg in "$@"; do
     problem=''
     [[ "$author" == "$APPROVED_EMAIL" && "$committer" == "$APPROVED_EMAIL" ]] || problem="identity $author / $committer"
     [[ "$sig" == G || "$sig" == U ]] && [[ "$fpr" == "$APPROVED_KEY" || "$primary" == "$APPROVED_KEY" ]] || problem="${problem:+$problem; }signature $sig ${fpr:-none}"
-    git -C "$ROOT" log -1 --format=%B "$sha" | grep -qiE '^co-authored-by:|generated with \[?claude|generated with \[?codex' && problem="${problem:+$problem; }attribution line"
+    git -C "$ROOT" log -1 --format=%B "$sha" | node "$ROOT/tools/ci/check-commit-identity.mjs" --attribution 2>/dev/null || problem="${problem:+$problem; }attribution line"
     if [[ -n "$problem" ]]; then echo "FAIL: ${sha:0:9} $problem" >&2; violations=$((violations + 1)); fi
   done < <(git -C "$ROOT" rev-list "$src" --not --remotes=origin)
 done
