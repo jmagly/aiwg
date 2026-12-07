@@ -21,6 +21,8 @@ import { refIdFromFilename } from '../../research/identity.js';
 import * as path from 'path';
 import { load as loadYaml } from 'js-yaml';
 import { parseFrontmatter } from '../corpus-views/ref-parser.js';
+import { unquoted, tableCells, maskCells, submissionText, tableContexts, placeholderText,
+  affirmativeExperiment, templateMatch, findingSpan, excerpt } from './integrity-candidates.js';
 
 export type Severity = 'none' | 'low' | 'medium' | 'high' | 'critical';
 
@@ -41,6 +43,8 @@ export interface Finding {
   severity: Severity;
   weight: number;
   description: string;
+  /** Exact triggering text (empty for read errors). */
+  match: string;
   excerpt: string;
 }
 
@@ -81,7 +85,7 @@ export const DEFAULT_INTEGRITY_PATTERNS: IntegrityPattern[] = [
   { category: 'template-residue', severity: 'high', weight: 25, regex: String.raw`(\[to be filled\]|\[todo\]|\btodo:\s*(add|fill|insert|replace)|(?:^\s*(?:[-*+]\s+)?(?:[^:|\n]+:\s*)?|\|\s*)todo\s*(?:$|\|)|\btbd\b|\bxxx\b)`, description: 'Template residue or unfinished TODO marker' },
   { category: 'citation-risk', severity: 'high', weight: 25, regex: '(\\[(citation|reference|source) needed\\]|\\b(citation needed|reference needed|source needed|add citation here)\\b)', description: 'Unresolved citation verification marker' },
   { category: 'experiment-risk', severity: 'high', weight: 25, regex: '\\b(results? (?:are|is) (?:simulated|fabricated|mock|not final)|numbers? (?:are|is) (?:made up|illustrative))\\b', description: 'Experiment or table result is not final/real' },
-  { category: 'submission-risk', severity: 'low', weight: 5, regex: '\\b(position paper|survey paper|review article|literature review)\\b', description: 'Content type may need venue/peer-review check before submission' },
+  { category: 'submission-risk', severity: 'low', weight: 5, regex: '\\b(position(?:[ -]paper)?|survey(?:[ -]paper)?|review[ -]article|literature[ -]review)\\b', description: 'Content type may need venue/peer-review check before submission' },
   // A disclosure identifies this artifact; generated-content research vocabulary does not.
   { category: 'ai-disclosure', severity: 'low', weight: 2,
     regex: String.raw`(?:^\s*(?:[-*+]\s+)?(?:this|our)\s+(?:document|analysis|summary|report|note)\s+(?:was|is|has been)\s+(?:(?:partially|fully|entirely)\s+)?(?:ai|llm)[ -]generated\b|^\s*\#{1,6}\s+(?:ai|llm)[ -]disclosure\b)`,
@@ -113,11 +117,6 @@ function refFromPath(p: string): string {
   return refIdFromFilename(path.basename(p), path.extname(p)) ?? 'NO-REF';
 }
 
-function excerpt(line: string, limit = 220): string {
-  const compact = line.trim().split(/\s+/).join(' ');
-  return compact.length <= limit ? compact : compact.slice(0, limit - 3) + '...';
-}
-
 function* iterFiles(targets: string[]): Generator<string> {
   for (const target of targets) {
     if (!fs.existsSync(target)) continue;
@@ -140,59 +139,6 @@ function* iterFiles(targets: string[]): Generator<string> {
   }
 }
 
-/** Match document voice without treating quoted examples as assistant residue. */
-function unquoted(text: string): string {
-  return text.replace(/(`+)[\s\S]*?\1|"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)'(?:[^']|(?<=\w)'(?=\w))*'(?!\w)/g,
-    match => match.replace(/[^\n]/g, ' '));
-}
-
-// Same escaped-pipe convention as the citation-table reader.
-function tableCells(line: string): string[] {
-  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/)
-    .map(cell => cell.replace(/\\\|/g, '|').trim());
-}
-
-function fieldName(text: string): string {
-  return text.replace(/[`*]|__/g, '').replace(/[-_]/g, ' ').trim().toLowerCase();
-}
-
-const TYPE_FIELD = /^(?:(?:source|content|document|paper) )?type$|^genre$/;
-
-/** Only identity fields describe this REF; cited titles and narrative do not. */
-function submissionText(line: string, inFrontmatter: boolean, metadata: Record<string, unknown>,
-  inProfile: boolean, ownHeading: boolean): string {
-  let field = '';
-  let value = '';
-  if (inFrontmatter) {
-    const key = line.match(/^([\w-]+):/);
-    if (!key) return '';
-    field = fieldName(key[1]);
-    value = String(metadata[key[1]] ?? '');
-  } else if (ownHeading) {
-    return line;
-  } else if (inProfile) {
-    const cells = line.trim().startsWith('|') ? tableCells(line) : [];
-    const pair = line.match(/^\s*(?:[-*+]\s+)?\*{0,2}([^:]+?):\*{0,2}\s*(.*)$/);
-    field = fieldName(cells[0] ?? pair?.[1] ?? '');
-    value = cells[1] ?? pair?.[2] ?? '';
-  }
-  if (field === 'title') return value;
-  if (!TYPE_FIELD.test(field)) return '';
-  value = value.replace(/[-_]/g, ' ').trim();
-  // Preserve survey/position subtypes: the source-type registry folds these to paper/other.
-  return /^(survey|position)$/i.test(value) ? `${value} paper` : value;
-}
-
-/** Negation applies within the claim's clause, not an earlier sentence. */
-function affirmativeExperiment(line: string, pattern: RegExp): boolean {
-  const re = new RegExp(pattern.source, 'ig');
-  for (const match of line.matchAll(re)) {
-    const prefix = line.slice(0, match.index).split(/[.!?;]|\bbut\b|\bhowever\b/i).pop() ?? '';
-    if (!/\b(?:not|never|no|cannot|can['’]t|isn['’]t|aren['’]t|doesn['’]t)\b/i.test(prefix)) return true;
-  }
-  return false;
-}
-
 function scanFile(root: string, file: string, patterns: CompiledPattern[]): Finding[] {
   const findings: Finding[] = [];
   const ref = refFromPath(file);
@@ -201,41 +147,56 @@ function scanFile(root: string, file: string, patterns: CompiledPattern[]): Find
   try {
     lines = fs.readFileSync(file, 'utf-8').split('\n');
   } catch (e) {
-    return [{ ref, path: rel, line: 0, category: 'read-error', severity: 'high', weight: 20, description: `Could not read file: ${String(e)}`, excerpt: '' }];
+    return [{ ref, path: rel, line: 0, category: 'read-error', severity: 'high', weight: 20, description: `Could not read file: ${String(e)}`, match: '', excerpt: '' }];
   }
   const metadata = parseFrontmatter(`${lines.join('\n').replace(/\r\n/g, '\n')}\n`);
   const voiceLines = unquoted(lines.join('\n')).split('\n');
   const fmEnd = lines[0]?.trim() === '---' ? lines.findIndex((line, i) => i > 0 && line.trim() === '---') : -1;
   let profileLevel = 0;
-  let seenTitle = false;
-  let headers: string[] = [];
+  const tables = tableContexts(lines);
+  const primary = ref !== 'NO-REF' && !/-(?:citations|radar)\.[^.]+$/i.test(path.basename(file))
+    && !['citations', 'radar'].includes(path.basename(path.dirname(file)));
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const heading = line.match(/^\s*(#{1,6})\s+(.+)/);
-    const ownHeading = !!heading && heading[1].length === 1 && !seenTitle;
-    if (ownHeading) seenTitle = true;
     if (heading) {
       if (heading[1].length <= profileLevel) profileLevel = 0;
       if (/^document profile\s*#*\s*$/i.test(heading[2])) profileLevel = heading[1].length;
     }
     const cells = line.trim().startsWith('|') ? tableCells(line) : [];
-    if (!cells.length) headers = [];
-    else if (/^\s*\|?\s*:?-{3,}/.test(lines[i + 1] ?? '')) headers = cells.map(fieldName);
+    const table = tables[i];
     for (const p of patterns) {
       let candidate = line;
       if (p.category === 'submission-risk') {
-        candidate = submissionText(line, i > 0 && i < fmEnd, metadata, profileLevel > 0, ownHeading);
+        candidate = primary ? submissionText(line, i > 0 && i < fmEnd, metadata, profileLevel > 0) : '';
       } else if (p.category === 'llm-meta-comment') {
-        candidate = cells.length ? tableCells(voiceLines[i]).map((cell, index) =>
-          /^(?:(?:paper|work) )?title$/.test(headers[index] ?? '') ? '' : cell).join(' | ') : voiceLines[i];
+        candidate = cells.length ? maskCells(voiceLines[i], (_cell, index) =>
+          /^(?:(?:paper|work) )?title$/.test(table.headers[index] ?? '')) : voiceLines[i];
       } else if (p.category === 'placeholder-data' && cells.length > 1) {
-        candidate = `| ${cells.map((cell, index) =>
-          /^(?:placeholder|dummy data|sample data|illustrative only|synthetic example values?)$/i.test(cell)
-          && /^(?:(?:token|experimental) )?(?:condition|label|method|variant|treatment)$/.test(headers[index] ?? '')
-            ? '' : cell).join(' | ')} |`;
+        candidate = placeholderText(line, cells, table);
+      } else if (p.category === 'template-residue') {
+        candidate = voiceLines[i];
       }
-      if (p.re.test(candidate) && (p.category !== 'experiment-risk' || affirmativeExperiment(candidate, p.re))) {
-        findings.push({ ref, path: rel, line: i + 1, category: p.category, severity: p.severity, weight: p.weight, description: p.description, excerpt: excerpt(lines[i]) });
+      // Examine every match: a rejected source example must not hide later genuine debt.
+      for (const match of candidate.matchAll(new RegExp(p.re.source, 'ig'))) {
+        if (p.category === 'experiment-risk' && !affirmativeExperiment(candidate, match.index!)) continue;
+        if (p.category === 'template-residue' && !templateMatch(candidate, match, table)) continue;
+        let span = findingSpan(match);
+        let sourceLine = i;
+        if (p.category === 'submission-risk') {
+          // YAML folded values live on continuation lines; report an actual source span.
+          if (!line.includes(span.text) && i < fmEnd) {
+            for (let j = i + 1; j < fmEnd && /^\s+\S/.test(lines[j]); j++) {
+              const sourceMatch = new RegExp(p.re.source, 'i').exec(lines[j]);
+              if (sourceMatch) { span = findingSpan(sourceMatch); sourceLine = j; break; }
+            }
+          }
+          span.index = Math.max(0, lines[sourceLine].indexOf(span.text));
+        }
+        findings.push({ ref, path: rel, line: sourceLine + 1, category: p.category, severity: p.severity,
+          weight: p.weight, description: p.description, match: span.text,
+          excerpt: excerpt(lines[sourceLine], span.index, span.text.length) });
+        break;
       }
     }
   }
@@ -280,6 +241,7 @@ export function scanCorpus(root: string, opts: ScanOptions = {}): ScanResult {
 
   const findings: Finding[] = [];
   for (const file of iterFiles(targets)) {
+    if (path.basename(file).startsWith('TEMPLATE-')) continue;
     if (opts.ref && refFromPath(file) !== opts.ref) continue;
     findings.push(...scanFile(root, file, patterns));
   }
@@ -305,7 +267,7 @@ export function renderScan(result: ScanResult, opts: { details?: boolean } = {})
   if (opts.details) {
     out.push('', 'Findings:');
     for (const f of result.findings) {
-      out.push(`${f.ref} ${f.path}:${f.line} ${f.category} [${f.severity}]`, `  ${f.excerpt}`);
+      out.push(`${f.ref} ${f.path}:${f.line} ${f.category} [${f.severity}]`, `  Match: ${f.match}`, `  ${f.excerpt}`);
     }
   }
   return out.join('\n') + '\n';
@@ -329,10 +291,10 @@ export function writeQuarantineReports(root: string, result: ScanResult): string
       '## Summary', '',
       `- Score: ${rec.score}/100`, `- Highest severity: ${rec.highestSeverity}`,
       `- Findings: ${rec.findingCount}`, `- Recommendation: ${rec.recommendation}`, '',
-      '## Findings', '', '| Severity | Category | File | Line | Excerpt |', '|---|---|---|---:|---|',
+      '## Findings', '', '| Severity | Category | File | Line | Match | Excerpt |', '|---|---|---|---:|---|---|',
     ];
     for (const f of byRef[rec.ref] ?? []) {
-      lines.push(`| ${f.severity} | ${f.category} | ${f.path} | ${f.line} | ${f.excerpt.replace(/\|/g, '\\|')} |`);
+      lines.push(`| ${f.severity} | ${f.category} | ${f.path} | ${f.line} | ${f.match.replace(/\|/g, '\\|')} | ${f.excerpt.replace(/\|/g, '\\|')} |`);
     }
     lines.push('', '## Required Triage', '',
       '- Confirm each finding is source-authored text, OCR noise, or generated-note residue.',

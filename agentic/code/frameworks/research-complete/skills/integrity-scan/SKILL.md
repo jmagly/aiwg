@@ -33,7 +33,7 @@ aiwg corpus integrity-scan
 # Limit to one REF
 aiwg corpus integrity-scan --ref REF-888
 
-# List every finding, including review-level REFs: path:line, category, severity, excerpt
+# List every finding, including review-level REFs: path:line, category, severity, match, excerpt
 aiwg corpus integrity-scan --ref REF-888 --details
 
 # Full ScanResult (findings + summary) for headless tooling
@@ -58,6 +58,25 @@ so use `--details --out reports/integrity-scan.txt` to save all findings.
 messages so stdout remains parseable. `--fail-on` still exits non-zero after
 emitting the selected output when its threshold is reached.
 
+## Findings JSON
+
+`--json` emits `{ "findings": [...], "summary": { ... } }`. Each finding has
+`ref`, `path`, `line` (1-based), `category`, `severity`, `weight`, `description`,
+`match` (the triggering text), and `excerpt`. Read errors use line `0` and an
+empty `match`. Excerpts are at most 220 characters and center on the match on
+long lines. Summary keys and scoring are unchanged; `--details` shows the same
+path, line, category, severity, matched text, and centered excerpt. Quarantine reports
+include both the match and excerpt.
+
+Submission risk uses the primary REF's type fields or Document Profile type
+row, excluding titles, headings and citation/radar sidecars. Placeholder labels
+in data tables are inferred from numeric rows or repeated short categories;
+whole-cell field/value placeholders and missing measurements remain flagged.
+Experiment risk ignores grade/rating fields and negated claims. Template files
+(`TEMPLATE-*`), quoted/backticked source text and historical citation volumes
+are excluded from template residue. `TBD` is case-sensitive; `REF-XXX` needs a
+list or field context. Prose DOI placeholders remain flagged.
+
 ## Scoring
 
 | Category | Severity | Weight |
@@ -65,7 +84,7 @@ emitting the selected output when its threshold is reached.
 | `placeholder-data` ("replace with actual …") | critical | 40 |
 | `llm-meta-comment` ("as an AI language model", "would you like me to") | critical | 35 |
 | `placeholder-data` ("placeholder", "sample data", "illustrative only") | high | 25 |
-| `template-residue` (`[todo]`, `tbd`, `xxx`) | high | 25 |
+| `template-residue` (`[todo]`, `TBD`, `xxx`) | high | 25 |
 | `citation-risk` (`[citation needed]`) | high | 25 |
 | `experiment-risk` ("results are simulated/mock/not final") | high | 25 |
 | `submission-risk` ("position paper", "literature review") | low | 5 |
