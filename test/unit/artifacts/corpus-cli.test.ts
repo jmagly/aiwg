@@ -37,7 +37,7 @@ afterEach(() => {
 
 describe('corpusMain', () => {
   it.each([false, true])('#4797 --details lists every review finding (out=%s)', async (out) => {
-    write('documentation/references/REF-3396-paper.md', '# REF-3396\nAI-generated analysis.\n'.repeat(10));
+    write('documentation/references/REF-3396-paper.md', '# REF-3396\nThis analysis was AI-generated.\n'.repeat(10));
     const result = scanCorpus(root, { ref: 'REF-3396' });
     expect(result.summary['REF-3396']).toMatchObject({ score: 20, recommendation: 'review', findingCount: 10 });
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
@@ -52,7 +52,7 @@ describe('corpusMain', () => {
   });
 
   it.each([false, true])('#4797 --json emits the entire ScanResult (out=%s)', async (out) => {
-    write('documentation/references/REF-3396-paper.md', 'AI-generated analysis.\n'.repeat(10));
+    write('documentation/references/REF-3396-paper.md', 'This analysis was AI-generated.\n'.repeat(10));
     write('documentation/references/REF-3397-paper.md', 'TODO: add methods.\n');
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     await corpusMain(['integrity-scan', '--ref', 'REF-3396', '--json', ...(out ? ['--out', 'scan.json'] : [])], root);
@@ -71,7 +71,7 @@ describe('corpusMain', () => {
   });
 
   it('#4797 preserves the default summary table and documents both flags', async () => {
-    write('documentation/references/REF-3396-paper.md', 'AI-generated analysis.\n'.repeat(10));
+    write('documentation/references/REF-3396-paper.md', 'This analysis was AI-generated.\n'.repeat(10));
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     await corpusMain(['integrity-scan'], root);
     expect(stdout.mock.calls.map(([chunk]) => String(chunk)).join('')).toBe([
