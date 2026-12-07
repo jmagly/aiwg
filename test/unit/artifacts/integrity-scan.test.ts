@@ -101,6 +101,36 @@ describe('scanCorpus (#1506)', () => {
     expect(findings[0]).toMatchObject({ category, match, severity, weight });
   });
 
+  it.each([
+    ['```bibtex\n@article{x,\n  author = {TBD},\n}\n```', 3],
+    ['> TBD on next refresh — incoming-citation search pending', 1],
+  ])('keeps a TBD field or callout written by the corpus: %j', (body, line) => {
+    doc('documentation/references/REF-082-debt.md', body);
+    expect(scanCorpus(root).findings).toEqual([expect.objectContaining({ category: 'template-residue', match: 'TBD', line })]);
+  });
+
+  it.each([
+    'Annalen I.XXX, S. 287',
+    'Miijm. XXX, Mii.',
+    'Phil. Magaz.-XXX , 732',
+    'Silliman J. (2) XXX, 2G4',
+  ])('skips OCR Roman-numeral volumes in a citations sidecar: %s', body => {
+    doc('documentation/references/REF-3029-citations.md', `- ${body}`);
+    expect(scanCorpus(root).findings).toEqual([]);
+  });
+
+  it('still flags a REF-XXX stub in a citations sidecar', () => {
+    doc('documentation/references/REF-018-citations.md', '- **REF-XXX**: (To be filled in)');
+    expect(scanCorpus(root).findings).toEqual([expect.objectContaining({ category: 'template-residue', match: 'XXX' })]);
+  });
+
+  it('skips repeated-letter stimuli but keeps a lone placeholder XXX', () => {
+    doc('documentation/references/REF-5139-nonce.md', 'five repeated-character nonce strings (XXX, YYY, ZZZ, QQQ, WWW)');
+    expect(scanCorpus(root).findings).toEqual([]);
+    doc('documentation/references/REF-038-eprint.md', 'Preprint: https://eprint.iacr.org/2024/XXX');
+    expect(scanCorpus(root).findings).toEqual([expect.objectContaining({ ref: 'REF-038', category: 'template-residue', match: 'XXX' })]);
+  });
+
   it('#4813 locates a folded type value in the original source', () => {
     doc('documentation/references/REF-001-paper.md', '---\nsource_type: >-\n  survey paper\n---');
     expect(scanCorpus(root).findings).toEqual([expect.objectContaining({
