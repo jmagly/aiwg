@@ -525,11 +525,13 @@ describe('trace evidence and U5/U7 gates (no vendor executables)', () => {
       stderr: { text: 'bounded host diagnostic', truncated: false, original_bytes: 23 },
       trace: { completed: true, failed: false } };
     const failure = Object.assign(new Error('account postcheck failed'), { diagnostic });
-    const report = await executePlanImpl(plan, { packageRoot: root, output: path.join(tempDir(), 'out.json'), expectedIdentity,
+    const output = path.join(tempDir(), 'out.json');
+    const report = await executePlanImpl(plan, { packageRoot: root, output, expectedIdentity,
       bootstrap: async (_node, _args, { env }) => { fs.mkdirSync(env.AIWG_CONFIG, { recursive: true }); fs.writeFileSync(path.join(env.AIWG_CONFIG, 'installation.json'), '{}'); return { status: 0, stdout: '', stderr: '' }; },
       runEvaluation: async () => { throw failure; } });
     expect(report.runs[0]).toMatchObject({ exit_code: 0, stdout, stderr: 'bounded host diagnostic',
       error: 'account postcheck failed', compliant: false, transport_diagnostic: diagnostic });
+    expect(JSON.parse(fs.readFileSync(output, 'utf8')).runs[0]).toEqual(report.runs[0]);
   });
 
   it('rejects missing and incorrectly declared package and fixture identities', async () => {
