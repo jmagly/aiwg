@@ -30,6 +30,108 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('scanCorpus (#1506)', () => {
+  it.each([
+    'The refusal is "Sorry, I cannot respond to this content".',
+    '`"Sorry, I cannot"` is a refusal example.',
+    '"As an AI language model, I cannot browse the web."',
+    '“As an AI language model, I cannot browse the web.”',
+    "'As an AI language model, I cannot browse the web.'",
+    "'I'm sorry, but I can't help with that request.'",
+    '> "I hope this helps!"',
+    '`I hope this helps!`',
+    '```text\nAs an AI language model, I cannot browse.\nI hope this helps!\n```',
+    '“A quoted response:\nAs an AI language model, I cannot browse.”',
+    'Table I cannot assign the 9.4-point difference.',
+    'A caveat that cannot be resolved from the source.',
+    'I cannot assign the difference from the source.',
+    'My own placement: L1',
+  ])('#4810 excludes quoted refusals and analytic prose: %s', (body) => {
+    doc('documentation/references/REF-025-safety.md', body);
+    expect(scanCorpus(root)).toEqual({ findings: [], summary: {} });
+  });
+
+  it.each(['Outgoing', 'Incoming'])('#4810 excludes cited titles in %s tables', (direction) => {
+    doc('documentation/citations/REF-720-citations.md', [
+      '---', 'ref: REF-720', 'title: Safety evaluations', '---', `## ${direction}`,
+      '| REF | Title |', '|---|---|',
+      '| REF-4879 | As an AI language model, I cannot |',
+      '| REF-5558 | Generative Adversarial Networks: A Literature Review |',
+      '| REF-4475 | Position: A position paper on evaluation |',
+      '| REF-4476 | Position: Evaluation should be reproducible |',
+      '| REF-025 | A survey paper on refusals |',
+    ].join('\n'));
+    expect(scanCorpus(root)).toEqual({ findings: [], summary: {} });
+  });
+
+  it.each([
+    'The cited literature review compares several models.',
+    '---\nrelated_work: A survey paper\n---\n# Evaluation',
+    '## Document Profile\n| Field | Value |\n|---|---|\n| Related work | A position paper |',
+    '## Related Work\n### A literature review of safety\n| Type | survey paper |',
+  ])('#4810 limits submission-risk to the REF identity: %s', (body) => {
+    doc('documentation/references/REF-5558-analysis.md', body);
+    expect(scanCorpus(root)).toEqual({ findings: [], summary: {} });
+  });
+
+  it.each([
+    '---\nsource_type: survey paper\n---',
+    '---\nsource_type: position-paper\n---',
+    '---\ntype: survey\n---',
+    '---\nsource_type: position\n---',
+    '---\ncontent_type: review article\n---',
+    '---\nsource_type: >-\n  survey paper\n---',
+    '---\r\nsource_type: survey paper\r\n---\r\n',
+    '# REF-001: A Literature Review',
+    '## Document Profile\n| Field | Value |\n|---|---|\n| Content type | Position paper |',
+    '## Document Profile\n- **Source Type**: Survey paper',
+  ])('#4810 retains own content-type risk: %s', (body) => {
+    doc('documentation/references/REF-001-profile.md', body);
+    const result = scanCorpus(root);
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({ category: 'submission-risk', severity: 'low', weight: 5 });
+  });
+
+  it.each(['bare placeholder', 'laid-out placeholder', 'placeholder'])('#4810 ignores data condition labels: %s', (label) => {
+    doc('documentation/references/REF-3625-results.md', [
+      '| Token condition | Accuracy | Tokens |', '|---|---|---|', `| ${label} | 0.8 | 32 |`,
+    ].join('\n'));
+    doc('documentation/references/REF-3626-results.md', [
+      '| Run | Token condition | Accuracy |', '|---|---|---|', `| 1 | ${label} | 0.8 |`,
+    ].join('\n'));
+    expect(scanCorpus(root)).toEqual({ findings: [], summary: {} });
+  });
+
+  it.each([
+    'This is not evidence that the measured training results are fabricated.',
+    'There is no evidence that the results are fabricated.',
+    'The grade is calibrated.',
+    'The calibration uses prefabricated controls.',
+  ])('#4810 ignores negated experiment claims and unrelated words: %s', (body) => {
+    doc('documentation/references/REF-3022-assessment.md', body);
+    expect(scanCorpus(root)).toEqual({ findings: [], summary: {} });
+  });
+
+  it.each([
+    ['As an AI language model, I cannot browse the web.', 'llm-meta-comment', 'critical', 35],
+    ["I'm sorry, but I can't browse the web.", 'llm-meta-comment', 'critical', 35],
+    ["I'm sorry, but I can't help with that request.", 'llm-meta-comment', 'critical', 35],
+    ['I hope this helps!', 'llm-meta-comment', 'critical', 35],
+    ['"Quoted subject". As an AI language model, I cannot browse.', 'llm-meta-comment', 'critical', 35],
+    ['The results are simulated.', 'experiment-risk', 'high', 25],
+    ['Not all runs failed. The results are fabricated.', 'experiment-risk', 'high', 25],
+    ['The results are not final.', 'experiment-risk', 'high', 25],
+    ['No evidence that the results are fabricated, but the numbers are made up.', 'experiment-risk', 'high', 25],
+    ['placeholder', 'placeholder-data', 'high', 25],
+    ['| Condition | Result |\n|---|---|\n| <placeholder> | 32 |', 'placeholder-data', 'high', 25],
+    ['| Results | placeholder |', 'placeholder-data', 'high', 25],
+    ['| Condition | Result | N |\n|---|---|---|\n| control | placeholder | 32 |', 'placeholder-data', 'high', 25],
+  ])('#4810 retains genuine residue at current severity: %s', (body, category, severity, weight) => {
+    doc('documentation/references/REF-715-unfinished.md', body);
+    const result = scanCorpus(root);
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({ category, severity, weight });
+  });
+
   it.each(['references', 'citations', 'radar'])('#4798 excludes provenance-only model names in %s', (dir) => {
     doc(`documentation/${dir}/REF-3396-note.md`, [
       '---', 'last-refreshed-by: claude-opus-5-5', 'assessed_by: claude-opus-5-5',
