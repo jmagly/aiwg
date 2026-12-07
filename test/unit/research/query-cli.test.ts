@@ -365,6 +365,16 @@ describe("research-query executable source selection", () => {
       /^\.aiwg\/research\/synthesis\/query-static-retrieval-\d{4}-\d{2}-\d{2}\.md$/,
     );
     expect(fs.existsSync(path.join(tmp, output.savedPath))).toBe(true);
+    const saved = fs.readFileSync(path.join(tmp, output.savedPath), "utf8");
+    expect(saved).toContain('type: query-source-selection\nquestion: "static retrieval"');
+    expect(saved).toContain("backend: fortemi-core\ngraph: project\ndepth: thorough\nsources: [REF-001]");
+    expect(saved).toContain("## Research Sources\n\nQuestion: static retrieval\nBackend: fortemi-core");
+    expect(saved).toContain("| REF | Title | GRADE | Relevance | Score | Path |");
+    expect(saved).toContain(
+      "| REF-001 | REF-001 Static Retrieval Evaluation | HIGH | direct | 1.000 | .aiwg/research/findings/REF-001.md |",
+    );
+    expect(saved).not.toContain("REF-002");
+    expect(saved).not.toContain("PROF-001");
   });
 
   it("rejects missing value-bearing flags before they can alter the question", async () => {
