@@ -45,7 +45,9 @@ function parsePolicyText(text) {
   const form = text.match(/https?:\/\/\S*(?:security|disclosure|vulnerability)\S*/i)?.[0] || null;
   const fingerprint = text.match(/(?:fingerprint|pgp|gpg)[^A-F0-9]*([A-F0-9]{40,64})/i)?.[1] || null;
   const ackMatch = text.match(/(\d+)\s*(?:h|hour|hours|day|days)\s*(?:ack|acknowledg)/i);
-  const embargoMatch = text.match(/(\d+)\s*(?:calendar\s*)?days?[^\n]*(?:disclosure|embargo|window)/i);
+  // Accept both "90 days ... disclosure" and "disclosure window is 14 days" phrasing.
+  const embargoMatch = text.match(/(\d+)\s*(?:calendar\s*)?days?[^\n]*(?:disclosure|embargo|window)/i)
+    || text.match(/(?:disclosure|embargo)(?:\s+(?:window|period|deadline))?[^\n.]*?\b(\d+)\s*(?:calendar\s*)?days?\b/i);
   const primary = advisory || email || form;
   return {
     primaryChannel: primary,
