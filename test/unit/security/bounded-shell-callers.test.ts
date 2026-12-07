@@ -270,7 +270,7 @@ describe('bounded argv callers', () => {
       ['clawhub', ['--version']], ['clawhub', ['search', name, '--json']],
       ['clawhub', ['info', name, '--json']], ['clawhub', ['list', '--json']],
     ]);
-    expect(calls[4]).toEqual(['clawhub', ['install', name, '--output', expect.any(String)]]);
+    expect(calls[4]).toEqual(['clawhub', ['install', name, '--output', join(dir, '.claude', 'skills', name)]]);
     expect(calls[5]).toEqual(['clawhub', ['publish', dir]]);
     expect(mocks.shell).not.toHaveBeenCalled();
   });
