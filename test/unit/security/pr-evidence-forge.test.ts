@@ -62,6 +62,29 @@ function githubFetch(options: { edited?: boolean; moveHead?: boolean } = {}) {
 }
 
 describe('read-only forge PR adapters', () => {
+  it.each(['github', 'gitea'])('reads %s fork blobs from the head repository at the frozen revision', async provider => {
+    const seen: string[] = [];
+    const content = 'Fork-owned content: café 🐈';
+    const fetchImpl = async (url: string) => {
+      seen.push(url);
+      if (new URL(url).pathname.endsWith('/pulls/204')) {
+        return json({ head: { sha: fixture.head, repo: { full_name: 'contributor/fork' } },
+          base: { sha: fixture.base } });
+      }
+      return provider === 'github'
+        ? json({ type: 'file', encoding: 'base64', content: Buffer.from(content).toString('base64') })
+        : new Response(content);
+    };
+    const adapter = createForgePrAdapter({ provider, apiBaseUrl: 'https://forge.example.test/api/v1',
+      fetchImpl, canonicalBase: fixture.canonicalBase });
+    await adapter.getPullRequest(identity);
+    expect(await adapter.getFile(identity, 'docs/fork note.md', fixture.head)).toEqual({ content });
+    expect(seen).toEqual([
+      'https://forge.example.test/api/v1/repos/example/project/pulls/204',
+      `https://forge.example.test/api/v1/repos/contributor/fork/${provider === 'github' ? 'contents' : 'raw'}/docs/fork%20note.md?ref=${fixture.head}`,
+    ]);
+  });
+
   it('collects GitHub pages, exact-head blobs, checks, reviews and original body history', async () => {
     const http = githubFetch();
     const adapter = createForgePrAdapter({ provider: 'github', apiBaseUrl: 'https://api.github.com',
