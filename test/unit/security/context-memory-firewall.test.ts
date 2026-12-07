@@ -259,6 +259,28 @@ describe('context/memory firewall', () => {
     );
   });
 
+  it.each(['stale', 'external'])('refuses to baseline a lone %s file', async (trust) => {
+    const root = await mkdtemp(join(tmpdir(), 'aiwg-context-firewall-unsafe-'));
+    if (trust === 'stale') {
+      await write(root, '.claude/rules/stale.md', '# Edited rule\n');
+      await write(root, '.claude/rules/.aiwg-manifest.json', JSON.stringify({
+        managed: { 'stale.md': { hash: `sha256:${'0'.repeat(64)}` } },
+      }));
+    } else {
+      const outside = await mkdtemp(join(tmpdir(), 'aiwg-context-firewall-external-'));
+      await write(outside, 'payload.md', '# External context\n');
+      await mkdir(join(root, '.aiwg/memory'), { recursive: true });
+      await symlink(join(outside, 'payload.md'), join(root, '.aiwg/memory/external.md'));
+    }
+    const result = await scanContextMemoryFirewall({
+      rootDir: root, packageRoot: root, providers: ['claude'], contentScan: false,
+    });
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0].trust).toBe(trust);
+    await expect(writeReviewBaseline(result, '.aiwg/unsafe-baseline.json')).rejects.toThrow('Refusing to baseline');
+    await expect(access(join(root, '.aiwg/unsafe-baseline.json'))).rejects.toThrow();
+  });
+
   it('refuses baseline reads and writes outside the project root', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aiwg-context-firewall-contained-'));
     const outside = await mkdtemp(join(tmpdir(), 'aiwg-context-firewall-escape-'));
