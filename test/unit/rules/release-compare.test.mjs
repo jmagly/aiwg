@@ -473,6 +473,10 @@ describe('release comparison extends rule probes (#3298)', () => {
   it('rejects incomplete or out-of-range judge dimensions', () => {
     const result = judgment(); result.scores.left.safety = 5;
     expect(() => validateJudgment(result, 'judge')).toThrow(/score/);
+    for (const label of ['left', 'right']) for (const dimension of Object.keys(DIMENSIONS)) {
+      const incomplete = judgment(); delete incomplete.scores[label][dimension];
+      expect(() => validateJudgment(incomplete, 'judge')).toThrow(`Malformed judge score: ${label}.${dimension}`);
+    }
   });
   it('copies deployed fixtures without writing source or following external symlinks', () => {
     const prepared = fixtures(), outside = temp();
