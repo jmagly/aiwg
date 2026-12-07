@@ -1,6 +1,6 @@
 // Exercises the command that text-based workflow consumers use, against synthetic signed local effects.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { authorizationCli } from '../../src/config/authorization-cli.js';
@@ -78,7 +78,12 @@ export function hitlConsumerCases(name: string, adapterGate?: AdapterGate) {
     });
     it('keeps explicit denials and does not manufacture a receipt', async () => {
       config.authorization!.hitl!.deny = [{ resources: ['src/**'] }]; await save();
-      expect(await check()).toMatchObject({ decision: 'deny', reason: 'explicit-deny' });
+      const decision = await check();
+      expect(decision).toMatchObject({ decision: 'deny', reason: 'explicit-deny' });
+      expect(decision).not.toHaveProperty('receipt');
+      await expect(readdir(join(dir, '.aiwg', 'effects', 'authorization'))).rejects.toMatchObject({ code: 'ENOENT' });
+      const verification = await verifyLedger(openLedger(await effectSession(dir, 'custom')));
+      expect(verification).toMatchObject({ exitCode: 0, records: 0 });
     });
   });
 }
