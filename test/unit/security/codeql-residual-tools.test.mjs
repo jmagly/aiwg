@@ -88,6 +88,12 @@ describe('remaining CodeQL shell callers in tools', () => {
     const harness = new EvalHarness({ score: { command: 'instrument "literal argument" | cat' } }, { workingDir: root });
     expect(harness.run().status).toBe('pass');
     expect(calls()[0].args).toEqual(['literal argument']);
+    const transformed = new EvalHarness({ score: {
+      command: `instrument | "${process.execPath}" -e 'process.stdin.resume(); process.stdin.on("end", () => console.log(JSON.stringify({score: 0.75, pass_count: 3, total_count: 3})))'`,
+    } }, { workingDir: root });
+    expect(transformed.run().optimizer_feedback).toEqual({
+      score: 0.75, pass_count: 3, total_count: 3, status: 'pass',
+    });
     const failing = new EvalHarness({ lint: { command: 'instrument; exit 7' } }, { workingDir: root });
     expect(failing.run().status).toBe('void');
   });
@@ -108,6 +114,7 @@ describe('remaining CodeQL shell callers in tools', () => {
     writeFileSync(sessionPath, JSON.stringify(session));
     expect(runTool('tools/daemon/index.mjs', ['pty', 'stop', sessionId])).toContain('stopped');
     expect(calls()[2].args).toEqual(['kill-session', '-t', payload]);
+    expect(existsSync(sessionPath)).toBe(false);
     expect(existsSync(join(root, 'injected'))).toBe(false);
   });
 
