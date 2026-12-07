@@ -108,7 +108,7 @@ export function parseBib(text) {
     out.set(m[2].trim(), {
       key: m[2].trim(),
       type: m[1].toLowerCase(),
-      title: fieldOf(body, 'title'),
+      title: cleanTitle(fieldOf(body, 'title')),
       year: fieldOf(body, 'year'),
       arxiv: extractArxivId(body),
     });
@@ -332,30 +332,41 @@ export function resolveBibliography(dir, { index } = {}) {
  */
 function titleFromRaw(raw) {
   const text = String(raw ?? '');
-  const BRACED = '([^{}]*(?:\\{[^{}]*\\}[^{}]*)*)';
   // A title is a whole block: punctuation, math and line wraps are its contents.
   const plain = /\\newblock\s+([\s\S]*?)(?=\\newblock|\\end\{thebibliography\}|$)/;
   const attempts = [
-    /\\showarticletitle\{([\s\S]*?)\}\s*\./,                       // ACM
-    new RegExp('\\\\showarticletitle\\{' + BRACED + '\\}'),
-    new RegExp('\\\\bibinfo\\{(?:booktitle|title)\\}\\{' + BRACED + '\\}'),
+    /\\showarticletitle\{/,                                       // ACM
+    /\\bibinfo\{(?:booktitle|title)\}\{/,
     // acl_natbib.bst: `\newblock \href {url} {Title}.` — spaces between groups (#2538)
-    new RegExp('\\\\newblock\\s*\\\\href\\s*\\{[^}]*\\}\\s*\\{' + BRACED + '\\}'),
+    /\\newblock\s*\\href\s*\{[^}]*\}\s*\{/,
     // biblatex: `\field{title}{...}`, often double-braced to protect case (#2538)
-    new RegExp('\\\\field\\{title\\}\\{' + BRACED + '\\}'),
+    /\\field\{title\}\{/,
     plain,
     // \emph after \newblock is a title in some styles and the VENUE in ACL
     // ("\emph{ArXiv preprint}"). Tried last, and still venue-filtered below.
-    new RegExp('\\\\newblock\\s*\\\\emph\\{' + BRACED + '\\}'),
+    /\\newblock\s*\\emph\{/,
   ];
   for (const re of attempts) {
     const m = text.match(re);
-    if (m?.[1]) {
-      const t = re === plain ? plainTitle(m[1]) : stripOuterBraces(m[1]).replace(/\s+/g, ' ').trim();
+    if (m) {
+      const value = re === plain ? m[1].replace(/\s+/g, ' ').trim().replace(/\.$/, '')
+        : bracedTitle(text, m.index + m[0].length);
+      const t = cleanTitle(value);
       if (t && !/^\\/.test(t) && !isVenueString(t)) return t;
     }
   }
   return null;
+}
+
+/** Read the complete title group, including nested math/command arguments. */
+function bracedTitle(text, start) {
+  let depth = 1;
+  for (let i = start; i < text.length; i++) {
+    if (text[i] === '\\') { i++; continue; }
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}' && --depth === 0) return text.slice(start, i);
+  }
+  return text.slice(start); // Retain malformed input for titleWarning.
 }
 
 function unbalancedBraces(text) {
@@ -367,8 +378,9 @@ function unbalancedBraces(text) {
   return depth !== 0;
 }
 
-function plainTitle(block) {
-  const title = stripOuterBraces(block.replace(/\s+/g, ' ').trim().replace(/\.$/, ''));
+function cleanTitle(value) {
+  if (value == null) return null;
+  const title = stripOuterBraces(value.replace(/\s+/g, ' ').trim());
   if (unbalancedBraces(title)) return title; // Keep the evidence for a warning.
   // Drop case-protection groups, preserving math and TeX command arguments.
   return title.replace(/(\$(?:\\.|[^$])*\$|\\[a-zA-Z]+\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})|[{}]/g,

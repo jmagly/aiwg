@@ -71,13 +71,18 @@ export const DEFAULT_INTEGRITY_PATTERNS: IntegrityPattern[] = [
   { category: 'llm-meta-comment', severity: 'critical', weight: 35, regex: "\\b(as an ai language model|i cannot|i can(?:not|'t) browse|here is a \\d+\\s+word summary)\\b", description: 'Visible assistant/system meta-comment' },
   { category: 'llm-meta-comment', severity: 'critical', weight: 35, regex: '\\b(would you like me to|let me know if you want|i hope this helps|i have provided)\\b', description: 'Conversational assistant residue' },
   { category: 'placeholder-data', severity: 'critical', weight: 40, regex: '\\b(fill (?:in|this) with (?:the )?real (?:numbers|data|results)|replace with actual|insert actual)\\b', description: 'Explicit instruction to replace fabricated or illustrative data' },
-  { category: 'placeholder-data', severity: 'high', weight: 25, regex: '\\b(placeholder|dummy data|sample data|illustrative only|synthetic example values?)\\b', description: 'Placeholder or illustrative data language' },
-  { category: 'template-residue', severity: 'high', weight: 25, regex: '(\\[to be filled\\]|\\[todo\\]|\\btodo:\\s*(add|fill|insert|replace)|tbd\\b|xxx)', description: 'Template residue or unfinished TODO marker' },
+  // Match markers and unfinished field/cell values, rather than reports about them.
+  { category: 'placeholder-data', severity: 'high', weight: 25,
+    regex: String.raw`(?:<placeholder>|\[placeholder\]|\{\{?\s*placeholder\s*\}\}?|(?:^\s*(?:[-*+]\s+)?(?:[^:|\n]+:\s*)?|\|\s*)(?:placeholder|dummy data|sample data|illustrative only|synthetic example values?)\s*(?:[.;]?\s*$|\|))`,
+    description: 'Placeholder or illustrative data value' },
+  { category: 'template-residue', severity: 'high', weight: 25, regex: String.raw`(\[to be filled\]|\[todo\]|\btodo:\s*(add|fill|insert|replace)|(?:^\s*(?:[-*+]\s+)?(?:[^:|\n]+:\s*)?|\|\s*)todo\s*(?:$|\|)|\btbd\b|\bxxx\b)`, description: 'Template residue or unfinished TODO marker' },
   { category: 'citation-risk', severity: 'high', weight: 25, regex: '(\\[(citation|reference|source) needed\\]|\\b(citation needed|reference needed|source needed|add citation here)\\b)', description: 'Unresolved citation verification marker' },
   { category: 'experiment-risk', severity: 'high', weight: 25, regex: '\\b(results? (?:are|is) (?:simulated|fabricated|mock|not final)|numbers? (?:are|is) (?:made up|illustrative))\\b', description: 'Experiment or table result is not final/real' },
   { category: 'submission-risk', severity: 'low', weight: 5, regex: '\\b(position paper|survey paper|review article|literature review)\\b', description: 'Content type may need venue/peer-review check before submission' },
-  // Model/tool names alone describe provenance or research subjects, not generated content.
-  { category: 'ai-disclosure', severity: 'low', weight: 2, regex: '\\b(llm-generated|ai-generated)\\b', description: 'Generated-content mention' },
+  // A disclosure identifies this artifact; generated-content research vocabulary does not.
+  { category: 'ai-disclosure', severity: 'low', weight: 2,
+    regex: String.raw`(?:^\s*(?:[-*+]\s+)?(?:this|our)\s+(?:document|analysis|summary|report|note)\s+(?:was|is|has been)\s+(?:(?:partially|fully|entirely)\s+)?(?:ai|llm)[ -]generated\b|^\s*\#{1,6}\s+(?:ai|llm)[ -]disclosure\b)`,
+    description: 'Explicit disclosure of generated document content' },
 ];
 
 interface CompiledPattern extends IntegrityPattern {

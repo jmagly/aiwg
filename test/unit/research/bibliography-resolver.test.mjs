@@ -346,6 +346,32 @@ describe('wrapped plain natbib (#4796)', () => {
   });
 });
 
+describe('case-protected titles across metadata paths (#4802)', () => {
+  const raw = '{M}3-Embedding: {Multilingual} models with $\\frac{1}{2}$ and \\textbf{TeX {arguments}}';
+  const title = 'M3-Embedding: Multilingual models with $\\frac{1}{2}$ and \\textbf{TeX {arguments}}';
+  it.each([
+    ['plain natbib', `\\newblock ${raw}.`],
+    ['ACM', `\\newblock \\showarticletitle{${raw}}.`],
+    ['bibinfo', `\\newblock \\bibinfo{title}{${raw}}.`],
+    ['ACL href', `\\newblock \\href {https://invalid.test/paper} {${raw}}.`],
+    ['biblatex', `\\field{title}{${raw}}`],
+  ])('cleans %s while preserving math and command arguments', (style, block) => {
+    write('main.bbl', style === 'biblatex' ? `\\entry{m3}{article}{}\n${block}` : `\\bibitem{m3}\n${block}`);
+    write('idx.tsv', `REF-1\t${title}\t\n`);
+    const [entry] = resolveBibliography(dir, { index: join(dir, 'idx.tsv') }).entries;
+    expect(entry).toMatchObject({ title, ref: 'REF-1', confirmedBy: 'exact-title' });
+    expect(entry.warning).toBeUndefined();
+  });
+
+  it('cleans cited .bib metadata, including metadata preferred over .bbl', () => {
+    write('library.bib', `@article{m3, title={${raw}}, year={2024}}`);
+    write('paper.tex', '\\cite{m3}');
+    expect(resolveBibliography(dir).entries[0].title).toBe(title);
+    write('main.bbl', '\\bibitem{m3}\n\\newblock Fallback title.');
+    expect(resolveBibliography(dir).entries[0].title).toBe(title);
+  });
+});
+
 describe('parseBib fields (#2538)', () => {
   it('reads brace-delimited fields — nearly every real .bib — with nested braces and bare values', () => {
     // arXiv 2512.18901, references.bib, entry 1. The old parser only handled "..."
@@ -360,7 +386,7 @@ describe('parseBib fields (#2538)', () => {
       '}',
     ].join('\n'));
     const e = lib.get('arditi2024refusal');
-    expect(e.title).toBe('Refusal in {Language} Models Is Mediated by a Single Direction');
+    expect(e.title).toBe('Refusal in Language Models Is Mediated by a Single Direction');
     expect(e.year).toBe('2024');
     expect(e.arxiv).toBe('2406.11717');
   });

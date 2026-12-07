@@ -55,8 +55,8 @@ describe('scanCorpus (#1506)', () => {
   it('#4798 retains generated-content and assistant-residue severity alongside provenance and model tables', () => {
     doc('documentation/references/REF-5085-paper.md', [
       '---', 'assessed_by: claude-opus-5-5', '---',
-      '| Model | Note |', '|---|---|', '| Gemini 3.1 Pro | AI-generated |',
-      'Claude produced LLM-generated text.', 'As an AI language model, I cannot browse.',
+      '| Model | Note |', '|---|---|', 'This summary was AI-generated.',
+      'This document is LLM-generated.', 'As an AI language model, I cannot browse.',
     ].join('\n'));
     const result = scanCorpus(root);
     expect(result.findings.map(({ line, category, severity, weight }) => ({ line, category, severity, weight }))).toEqual([
@@ -90,6 +90,58 @@ describe('scanCorpus (#1506)', () => {
     expect(rec.highestSeverity).toBe('low');
     expect(rec.score).toBe(2); // one low finding < 20, no high → pass
     expect(rec.recommendation).toBe('pass');
+  });
+
+  it.each([
+    'AI-generated labels based on constitutional principles',
+    'SG-ICL (LLM-generated)',
+    'trust in AI-generated content',
+    '- REF-948: A cited paper title: How to double-check AI-generated content',
+    '> "AI-generated content" is the subject of the study.',
+    '| Method | Origin |\n| SG-ICL | LLM-generated |',
+    'The paper describes AI-generated and LLM-generated training data.',
+  ])('#4802 ignores subject vocabulary: %s', (body) => {
+    doc('documentation/references/REF-025-subject.md', body);
+    expect(scanCorpus(root)).toEqual({ findings: [], summary: {} });
+  });
+
+  it.each([
+    'This analysis was AI-generated.',
+    'This document is LLM-generated.',
+    'This summary was AI-generated.',
+    '## AI disclosure',
+  ])('#4802 retains explicit self-disclosure: %s', (body) => {
+    doc('documentation/references/REF-026-disclosure.md', body);
+    const result = scanCorpus(root);
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({ category: 'ai-disclosure', severity: 'low', weight: 2 });
+  });
+
+  it.each([
+    'Placeholder status is reported in the source.',
+    'The source contains two explicitly placeholder release URLs.',
+    'The paper reports dummy data and sample data as limitations.',
+    '| 2026-12-01 | CAND-1590 | Placeholder status is reported in the source. |',
+    '| 2026-12-01 | CAND-1590 | Revised source assessment. |',
+  ])('#4802 ignores placeholder reporting and history identifiers: %s', (body) => {
+    doc('documentation/references/REF-5085-source.md', body);
+    expect(scanCorpus(root)).toEqual({ findings: [], summary: {} });
+  });
+
+  it.each([
+    ['TODO', 'template-residue'],
+    ['Title: TODO', 'template-residue'],
+    ['<placeholder>', 'placeholder-data'],
+    ['URL: https://example.com/TBD', 'template-residue'],
+    ['[placeholder]', 'placeholder-data'],
+    ['Results: placeholder', 'placeholder-data'],
+    ['| Results | dummy data |', 'placeholder-data'],
+  ])('#4802 retains actual placeholder values: %s', (body, category) => {
+    doc('documentation/references/REF-5085-unfinished.md', body);
+    const result = scanCorpus(root);
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]).toMatchObject({ category, severity: 'high', weight: 25 });
+    expect(result.summary['REF-5085']).toMatchObject({ score: 25, recommendation: 'review' });
   });
 
   it('reports clean corpus with no findings', () => {
