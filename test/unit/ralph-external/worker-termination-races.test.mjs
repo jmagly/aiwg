@@ -68,6 +68,150 @@ describe('T-OG-04 termination scan races (#3835)', () => {
   });
 });
 
+// A wholly injected inventory identifies exceptions without host process timing.
+function scanFs(fault, code, { marked = false } = {}) {
+  const calls = [];
+  const fail = (stage, pid = '123') => {
+    calls.push(stage);
+    if (stage === fault && pid === '123') throw Object.assign(error(code), {
+      syscall: stage === 'directory.readSync' ? 'lstat' : stage,
+      path: '/fake-proc/123',
+    });
+  };
+  let entry = 0;
+  const fake = {
+    opendirSync: (_path, options) => {
+      fail('opendirSync');
+      return { readSync: () => {
+        if (entry++ === 0) { fail('directory.readSync'); return { name: '123' }; }
+        return entry === 2 ? { name: '124' } : null;
+      }, closeSync: () => fail('directory.closeSync') };
+    },
+    statSync: filename => { fail('statSync', filename.split('/').pop()); return { uid: 42 }; },
+    openSync: filename => {
+      const file = filename.split('/').pop();
+      const pid = filename.split('/').at(-2);
+      if (pid === '123' && file === 'environ' && fault?.startsWith('stat.')) throw error('EACCES');
+      fail(`${file}.openSync`, pid);
+      return { file, pid: filename.split('/').at(-2), read: false };
+    },
+    readSync: (fd, buffer) => {
+      fail(`${fd.file}.readSync`, fd.pid);
+      if (fd.read) return 0;
+      fd.read = true;
+      const text = fd.file === 'stat'
+        ? `123 (candidate) S 1 123 123 ${Array(15).fill('0').join(' ')} 101 0\n`
+        : marked && fd.pid === '124' ? `${WORKER_INVOCATION_MARKER}=race\0` : '';
+      return buffer.write(text);
+    },
+    closeSync: fd => fail(`${fd.file}.closeSync`, fd.pid),
+  };
+  return { fake, calls };
+}
+const synthetic = { invocationId: 'race', uid: 42, platform: 'linux', procRoot: '/fake-proc',
+  workerPid: 456, workerPgid: 456, workerSession: 456, startTicks: '100',
+  workerCgroup: null, selfCgroup: null, now: () => 0, deadline: 2000 };
+
+describe('T-OG-04 injected inventory failures (#4825)', () => {
+  it.each(['ENOENT', 'ESRCH'])('skips a vanished entry during directory conversion: %s', code => {
+    const { fake, calls } = scanFs('directory.readSync', code);
+    const open = vi.spyOn(fake, 'opendirSync');
+    expect(scanWorkerInvocationProcesses({ ...synthetic, fs: fake })).toEqual({ confirmed: true, missing: null });
+    expect(calls).toContain('environ.readSync');
+    // A failed Dirent conversion must not discard later entries in a batch.
+    expect(open).toHaveBeenCalledWith('/fake-proc', { bufferSize: 1 });
+  });
+
+  it.each(['statSync', 'environ.openSync', 'environ.readSync', 'environ.closeSync',
+    'stat.openSync', 'stat.readSync', 'stat.closeSync'])(
+    'skips vanishing processes at %s, including ancestry inside the catch', stage => {
+      for (const code of ['ENOENT', 'ESRCH']) {
+        const { fake, calls } = scanFs(stage, code);
+        expect(scanWorkerInvocationProcesses({ ...synthetic, fs: fake })).toEqual({ confirmed: true, missing: null });
+        expect(calls).toContain(stage);
+      }
+    });
+
+  it.each(['opendirSync', 'directory.readSync', 'statSync', 'environ.openSync',
+    'environ.readSync', 'environ.closeSync', 'stat.openSync', 'stat.readSync',
+    'stat.closeSync', 'directory.closeSync'])(
+    'retains unknown with the failing operation and EIO at %s', stage => {
+      const { fake } = scanFs(stage, 'EIO');
+      const result = scanWorkerInvocationProcesses({ ...synthetic, fs: fake });
+      expect(result).toMatchObject({ confirmed: false, missing: expect.stringContaining('EIO') });
+      expect(result.missing).toContain(stage.split('.').at(-1));
+    });
+
+  it('still sees a marked survivor after a vanished directory entry', () => {
+    const { fake } = scanFs('directory.readSync', 'ENOENT', { marked: true });
+    expect(scanWorkerInvocationProcesses({ ...synthetic, fs: fake }))
+      .toMatchObject({ confirmed: false, markerPresent: true });
+  });
+
+  it.each(['statSync', 'environ.openSync', 'environ.readSync', 'environ.closeSync',
+    'stat.openSync', 'stat.readSync', 'stat.closeSync'])(
+    'still finds a marked survivor after a vanished process at %s', stage => {
+      const { fake } = scanFs(stage, 'ESRCH', { marked: true });
+      expect(scanWorkerInvocationProcesses({ ...synthetic, fs: fake }))
+        .toMatchObject({ confirmed: false, markerPresent: true });
+    });
+
+  it.each(['ENOENT', 'ESRCH'])('preserves a positive marker despite cleanup failure: %s', code => {
+    const { fake } = scanFs(null, null, { marked: true });
+    fake.closeSync = fd => { if (fd.pid === '124') throw error(code); };
+    expect(scanWorkerInvocationProcesses({ ...synthetic, fs: fake }))
+      .toMatchObject({ confirmed: false, markerPresent: true });
+  });
+
+  it.each(['ENOENT', 'ESRCH', 'EIO'])(
+    'fails closed on an inventory read error without a per-entry lstat path: %s', code => {
+      const { fake } = scanFs(null, null);
+      fake.opendirSync = () => ({ readSync: () => { throw error(code); }, closeSync: () => {} });
+      const result = scanWorkerInvocationProcesses({ ...synthetic, fs: fake });
+      expect(result).toMatchObject({ confirmed: false });
+      expect(result.missing).toContain(`directory.readSync: ${code}`);
+    });
+
+  it.each(['ENOENT', 'ESRCH'])('handles cleanup from the legacy birth fallback: %s', code => {
+    const { fake } = scanFs('stat.closeSync', code);
+    expect(scanWorkerInvocationProcesses({ ...synthetic, workerPid: undefined, fs: fake }))
+      .toEqual({ confirmed: true, missing: null });
+  });
+
+  it('records cgroup cleanup failures before inventory opening', () => {
+    const { fake } = scanFs('cgroup.closeSync', 'EIO');
+    expect(scanWorkerInvocationProcesses({ ...synthetic, workerPid: 123, workerCgroup: undefined, fs: fake }))
+      .toMatchObject({ confirmed: false, missing: expect.stringContaining('closeSync: EIO') });
+  });
+
+  it('keeps a live unreadable candidate unknown when only its ancestor vanishes during cleanup', () => {
+    const { fake } = scanFs(null, null);
+    const open = fake.openSync, read = fake.readSync;
+    fake.openSync = (filename, ...args) => {
+      if (filename === '/fake-proc/123/environ') throw error('EACCES');
+      return open(filename, ...args);
+    };
+    fake.readSync = (fd, buffer, ...args) => {
+      if (fd.file !== 'stat') return read(fd, buffer, ...args);
+      if (fd.read) return 0;
+      fd.read = true;
+      return buffer.write(`${fd.pid} (candidate) S ${fd.pid === '123' ? 789 : 456} 123 123 ${Array(15).fill('0').join(' ')} 101 0\n`);
+    };
+    fake.closeSync = fd => { if (fd.pid === '789') throw error('ESRCH'); };
+    const result = scanWorkerInvocationProcesses({ ...synthetic, fs: fake });
+    expect(result).toMatchObject({ confirmed: false, missing: expect.stringContaining('closeSync: ESRCH') });
+    expect(result.missing).toContain('/fake-proc/789/stat');
+  });
+
+  it('bounds repeated directory-entry races even with a frozen clock', () => {
+    const { fake } = scanFs(null, null);
+    fake.opendirSync = () => ({ readSync: () => { throw Object.assign(error('ENOENT'), {
+      syscall: 'lstat', path: '/fake-proc/123' }); }, closeSync: () => {} });
+    expect(scanWorkerInvocationProcesses({ ...synthetic, fs: fake, maxEntries: 2 }))
+      .toMatchObject({ confirmed: false, missing: expect.stringContaining('count bound') });
+  });
+});
+
 // Use the real scan with synthetic reads and a logical clock: no timing sleeps.
 import * as termination from '../../../tools/ralph-external/lib/worker-termination.mjs';
 import { sampleWorkerIdentity } from '../../../tools/ralph-external/process-monitor.mjs';
