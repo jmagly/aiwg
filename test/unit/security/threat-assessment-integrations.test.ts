@@ -1,5 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { validateThreatAssessmentConfig } from '../../../src/security/threat-assessment-config.js';
 import { rewritePublishedMarkdown } from '../../../tools/plugin/plugin-links.mjs';
 import { describe, expect, it } from 'vitest';
 import { assessIssue as assessPluginIssue } from '../../../agentic/code/plugins/sdlc/skills/address-issues-threat-assess/scripts/assess.mjs';
@@ -71,11 +75,48 @@ describe('shared threat-assessment workflow integrations', () => {
     expect(maintainer).toContain('tools/security/threat-assessment.mjs');
   });
 
-  it('surfaces invalid or default policy through doctor', () => {
+  it('surfaces invalid or default policy through doctor', async () => {
     const doctor = read('tools/cli/doctor.mjs');
     expect(doctor).toContain("validateThreatAssessmentConfig(raw.security?.threatAssessment)");
     expect(doctor).toContain("check('Threat Assessment Policy', 'error'");
     expect(doctor).toContain("const profile = policy?.defaultProfile || 'balanced'");
+
+    // Execute the shipped policy block without running doctor's unrelated
+    // installation, resource, discovery or worker probes. Use real config I/O
+    // and the same validator that doctor imports.
+    const block = doctor.match(/  \/\/ 11e\. Validate configurable forge-content threat policy[\s\S]*?(?=  \/\/ Permission normalization health)/)?.[0];
+    expect(block).toBeDefined();
+    const root = mkdtempSync(path.join(os.tmpdir(), 'aiwg-doctor-threat-'));
+    const configPath = path.join(root, '.aiwg', 'aiwg.config');
+    mkdirSync(path.dirname(configPath));
+    const checks: Array<{ name: string; status: string; message: string }> = [];
+    const evaluate = async (config: unknown) => {
+      writeFileSync(configPath, JSON.stringify(config));
+      checks.length = 0;
+      await runInNewContext(`(async () => {${block}\n})()`, {
+        fs, path, process: { cwd: () => root }, fileExists: existsSync,
+        validateThreatAssessmentConfig,
+        check: (name: string, status: string, message: string) => checks.push({ name, status, message }),
+      });
+      return checks;
+    };
+    try {
+      expect(await evaluate({})).toEqual([{
+        name: 'Threat Assessment Policy', status: 'ok',
+        message: 'mode=enforce profile=balanced (backward-compatible default)',
+      }]);
+      expect(await evaluate({ security: { threatAssessment: { mode: 'audit', defaultProfile: 'strict' } } }))
+        .toEqual([{
+          name: 'Threat Assessment Policy', status: 'ok',
+          message: 'mode=audit profile=strict (.aiwg/aiwg.config)',
+        }]);
+      expect(await evaluate({ security: { threatAssessment: { mode: 'invalid' } } })).toEqual([{
+        name: 'Threat Assessment Policy', status: 'error',
+        message: 'security.threatAssessment.mode: must be off, audit, or enforce',
+      }]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('places release-note and handoff gates in declarative source-of-truth flows', () => {
