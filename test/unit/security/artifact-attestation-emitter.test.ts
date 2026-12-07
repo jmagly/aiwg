@@ -54,7 +54,12 @@ describe('artifact attestation producer', () => {
 
     expect(validate(statement), JSON.stringify(validate.errors, null, 2)).toBe(true);
     expect(statement.subject[0].digest.sha256).toBe(sha256(options().artifact.bytes));
-    expect(Buffer.from(canonicalJson(statement))).toEqual(Buffer.from(canonicalJson(statement)));
+    expect(statement.subject).toEqual([{
+      name: options().artifact.name,
+      uri: options().artifact.uri,
+      mediaType: options().artifact.mediaType,
+      digest: { sha256: sha256(options().artifact.bytes) },
+    }]);
   });
 
   it('signs DSSE PAE over the exact emitted payload and publishes portable public-key material', () => {
@@ -67,6 +72,8 @@ describe('artifact attestation producer', () => {
     const validate = ajv.compile(envelopeSchema);
 
     expect(validate(attestation), JSON.stringify(validate.errors, null, 2)).toBe(true);
+    expect(payload.toString('utf8')).toBe(canonicalJson(createArtifactProvenanceStatement(options())));
+    expect(attestation.verificationMaterial.publicKey).toBe(publicKey.export({ type: 'spki', format: 'pem' }).toString());
     expect(verify(null, dssePae(attestation.envelope.payloadType, payload), publicKey, signature)).toBe(true);
 
     const changed = Buffer.from(`${payload.toString('utf8')} `);

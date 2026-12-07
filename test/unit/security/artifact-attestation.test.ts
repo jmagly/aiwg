@@ -101,6 +101,10 @@ describe('AIWG artifact attestation v1 contract', () => {
     expect(validateEnvelope(vectors.base.attestation), JSON.stringify(validateEnvelope.errors, null, 2)).toBe(true);
     expect(validatePredicate(statement), JSON.stringify(validatePredicate.errors, null, 2)).toBe(true);
     expect(validateEnvelope({ ...vectors.base.attestation, unsignedHint: true })).toBe(false);
+    expect(validateEnvelope({
+      ...vectors.base.attestation,
+      envelope: { ...vectors.base.attestation.envelope, signatures: [] },
+    })).toBe(false);
     expect(validatePredicate({ ...statement, trustMe: true })).toBe(false);
   });
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isolatedEnvironment, measureDeployed, measureStartupContext, measurementGates, ROOT }
   from '../../../tools/rules/measure-startup-context.mjs';
 import { deployRules as deployClaudeRules } from '../../../tools/agents/providers/claude.mjs';
@@ -9,7 +9,7 @@ import { deployRules as deployCursorRules } from '../../../tools/agents/provider
 import { deployEmulatedBehaviors } from '../../../tools/agents/providers/base.mjs';
 
 const temps = [];
-afterEach(() => { for (const temp of temps.splice(0)) fs.rmSync(temp, { recursive: true, force: true }); });
+afterEach(() => { vi.unstubAllEnvs(); for (const temp of temps.splice(0)) fs.rmSync(temp, { recursive: true, force: true }); });
 function tempDir() { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aiwg-rule-unit-')); temps.push(dir); return dir; }
 function write(root, name, content) {
   const dest = path.join(root, name); fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, content);
@@ -51,7 +51,15 @@ describe('startup context measurement', () => {
   });
 
   it('does not import operator config, credentials, provider homes, or rule-budget overrides', () => {
+    const excluded = ['AIWG_RULES_INLINE_BUDGET_TOKENS', 'AIWG_CONFIG', 'ANTHROPIC_API_KEY',
+      'AIWG_ARTIFACTS_PATH', 'CLAUDE_CONFIG_DIR'];
+    for (const key of excluded) vi.stubEnv(key, `fixture-parent-${key}`);
+    vi.stubEnv('CODEX_HOME', '/fixture-parent/codex');
+    vi.stubEnv('HERMES_HOME', '/fixture-parent/hermes');
     const env = isolatedEnvironment('/tmp/fixture-home');
+    for (const key of excluded) expect(env[key], key).toBeUndefined();
+    expect(env.CODEX_HOME).toBe('/tmp/fixture-home/.codex');
+    expect(env.HERMES_HOME).toBe('/tmp/fixture-home/.hermes');
     expect(env.HOME).toBe('/tmp/fixture-home');
     expect(env.XDG_CONFIG_HOME).toBe('/tmp/fixture-home/.config');
     expect(env.AIWG_RULES_INLINE_BUDGET_TOKENS).toBeUndefined();
