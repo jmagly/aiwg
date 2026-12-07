@@ -81,7 +81,9 @@ describe('resolveRuntime — auto by extension', () => {
 
   it('resolves .sh and .bash to bash', async () => {
     const p = await writeScript('a.sh', 'echo hi\n');
+    const bash = await writeScript('a.bash', '[[ -n hi ]]\n');
     expect((await resolveRuntime('auto', p))?.command).toBe('bash');
+    expect(await resolveRuntime('auto', bash)).toEqual({ command: 'bash', prefixArgs: [] });
   });
 });
 
