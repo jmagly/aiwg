@@ -126,6 +126,7 @@ describe('workspace context scope boundaries (#3891)', () => {
     const result = aggregateUseDeploymentResult({ ...options, providers: [provider] });
     expect(result.exitCode).toBe(1);
     expect(provider.findings).toContainEqual(expect.objectContaining({ id: 'context-diagnostic:possible-secret', severity: 'blocking' }));
+    expect(provider.findings).toContainEqual(expect.objectContaining({ id: 'context-diagnostic:directive-conflict', severity: 'blocking' }));
     expect(provider.findings).toContainEqual(expect.objectContaining({ id: 'context-diagnostic:duplicate-directive', severity: 'advisory' }));
     const output = renderUseDeploymentResult(result);
     const blocking = output.split('Blocking findings')[1].split('Advisories')[0];

@@ -679,6 +679,8 @@ describe('WORKSPACE.md canonical context graph (#1811)', () => {
     const applied = await migrateWorkspaceContext(root, { apply: true });
     await writeFile(join(root, 'WORKSPACE.md'), 'operator changed this after migration\n');
     await expect(rollbackWorkspaceContext(root, applied.transactionId)).rejects.toThrow('changed after migration');
+    expect(await readFile(join(root, 'WORKSPACE.md'), 'utf8')).toBe('operator changed this after migration\n');
+    expect(await readFile(join(root, 'AGENTS.md'), 'utf8')).toContain('WORKSPACE.md');
   });
 
   it('discovers linked files and diagnoses drift without copying content', async () => {
