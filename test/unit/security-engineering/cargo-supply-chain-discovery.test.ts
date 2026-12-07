@@ -79,7 +79,7 @@ describe('cargo supply-chain audit discovery (#1479)', () => {
       console.log = origLog;
 
       const parsed = JSON.parse(captured.join('\n'));
-      const results: Array<{ path: string; score: number }> = parsed.results;
+      const results: Array<{ path: string; score: number; ranking: { final_score: number } }> = parsed.results;
       const cargoIdx = results.findIndex((r) => r.path.endsWith('cargo-supply-chain-audit/SKILL.md'));
       const npmIdx = results.findIndex((r) => r.path.endsWith('npm-supply-chain-audit/SKILL.md'));
 
@@ -89,6 +89,44 @@ describe('cargo supply-chain audit discovery (#1479)', () => {
       );
       // And it should be the top hit.
       expect(results[0].path.endsWith('cargo-supply-chain-audit/SKILL.md')).toBe(true);
+      // The win must come from the ranking score (public `score` is rounded/capped to 1), not from the alphabetical tie-break ("cargo" < "npm").
+      if (npmIdx !== -1) expect(results[cargoIdx].ranking.final_score).toBeGreaterThan(results[npmIdx].ranking.final_score);
+    } finally {
+      console.log = origLog;
+      if (prevXdg === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = prevXdg;
+      if (prevRoot === undefined) delete process.env.AIWG_ROOT; else process.env.AIWG_ROOT = prevRoot;
+    }
+  });
+  it('ranks the npm skill above the Cargo skill for the npm query (the alphabetically later skill wins on score)', async () => {
+    writeSkill(
+      'npm-supply-chain-audit',
+      'Audit npm projects for Shai-Hulud-class supply-chain exposure: lifecycle scripts, Git dependency prepare hooks, publish-token exposure.',
+      ['npm supply chain audit', 'Shai-Hulud', 'malicious npm package'],
+    );
+    writeSkill(
+      'cargo-supply-chain-audit',
+      'Audit Rust/Cargo crates for supply-chain exposure: crates.io metadata + checksum verification against Cargo.lock, .crate tarball provenance, build-script review, cargo audit / cargo deny / cargo vet.',
+      ['cargo crate supply chain audit', 'crates.io supply chain', 'rust dependency audit', 'malicious crate'],
+    );
+
+    const prevXdg = process.env.XDG_DATA_HOME;
+    const prevRoot = process.env.AIWG_ROOT;
+    process.env.XDG_DATA_HOME = path.join(tmpRoot, 'xdg');
+    process.env.AIWG_ROOT = cwd;
+    const origLog = console.log;
+    try {
+      console.log = () => {};
+      await buildIndex(cwd, { graph: 'framework', force: true, explicit: true });
+      const captured: string[] = [];
+      console.log = (...a: unknown[]) => captured.push(a.join(' '));
+      await discoverCapability(cwd, { phrase: 'npm supply chain audit Shai-Hulud', json: true, backend: 'local', limit: 5 });
+      console.log = origLog;
+
+      const results: Array<{ path: string; score: number; ranking: { final_score: number } }> = JSON.parse(captured.join('\n')).results;
+      const cargoIdx = results.findIndex((r) => r.path.endsWith('cargo-supply-chain-audit/SKILL.md'));
+      const npmIdx = results.findIndex((r) => r.path.endsWith('npm-supply-chain-audit/SKILL.md'));
+      expect(npmIdx, 'npm skill should be the top hit').toBe(0);
+      if (cargoIdx !== -1) expect(results[npmIdx].ranking.final_score).toBeGreaterThan(results[cargoIdx].ranking.final_score);
     } finally {
       console.log = origLog;
       if (prevXdg === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = prevXdg;

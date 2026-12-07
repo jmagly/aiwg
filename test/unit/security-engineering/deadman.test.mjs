@@ -228,4 +228,67 @@ mkdir -m 700 actual; ln -s "$PWD/actual" "$TXN_ROOT"
 reject txn_begin ssh 30
 `);
   });
+  it('rejects overlap in both directions: a parent after a child and a child after a parent', () => {
+    run(`
+mkdir tree; printf original > tree/config
+txn_begin ssh 30
+txn_backup "$PWD/tree"
+reject txn_backup "$PWD/tree/config"
+txn_backup "$PWD/tree"
+expire
+[[ $(cat tree/config) == original ]]
+`);
+  });
+  it('enforces the 64-character name and 8-digit duration limits at their boundaries', () => {
+    run(`
+ok64=$(printf 'a%.0s' {1..64}); bad65=$(printf 'a%.0s' {1..65})
+txn_begin "$ok64" 99999999
+[[ $(txn_status "$ok64") == pending ]]
+reject txn_begin "$bad65" 30
+reject txn_status "$bad65"
+reject txn_begin ssh 100000000
+`);
+  });
+  it('treats a rolling-back transaction as busy and lets the operator re-run an interrupted rollback', () => {
+    run(`
+printf original > config
+txn_begin ssh 30
+txn_backup "$PWD/config"
+printf changed > config
+printf rolling-back > "$TXN_DIR/state"
+reject txn_begin ssh 30
+reject txn_confirm ssh
+[[ $(txn_status ssh) == rolling-back ]]
+printf inactive > "$FAKE_ROOT/$TXN_UNIT.timer"
+bash "$TXN_DIR/rollback.sh"
+[[ $(txn_status ssh) == rolled-back && $(cat config) == original ]]
+`);
+  });
+  it('allows the operator to re-run rollback after a failed rollback once the cause is fixed', () => {
+    run(`
+txn_begin ssh 30
+txn_add_undo "[[ -e '$PWD/fixed' ]]"
+reject expire
+[[ $(txn_status ssh) == failed ]]
+touch fixed
+bash "$TXN_DIR/rollback.sh"
+[[ $(txn_status ssh) == rolled-back ]]
+txn_begin ssh 30
+[[ $(txn_status ssh) == pending ]]
+expire
+`);
+  });
+  it('refuses to load a transaction whose unit record or directory has been tampered with', () => {
+    run(`
+txn_begin unitswap 30
+printf 'aiwg-rb-someone-else\\n' > "$TXN_DIR/unit"
+reject txn_status unitswap
+reject txn_confirm unitswap
+txn_begin linked 30
+real=$TXN_DIR
+mv "$real" "$real.real"; ln -s "$real.real" "$real"
+reject txn_status linked
+reject txn_confirm linked
+`);
+  });
 });
