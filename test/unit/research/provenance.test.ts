@@ -9,150 +9,12 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import type { ProvenanceRecord, ProvenanceActivity, ProvenanceChain } from '@/research/services/types.js';
+import type { ProvenanceChain, ProvenanceRecord } from '@/research/services/types.js';
+import { ProvenanceService } from '@/research/services/provenance.js';
+import { MockProvenanceService } from './provenance-mock.helper.js';
 import { provenancePersistenceTests } from './provenance-persistence.helper.js';
 
 provenancePersistenceTests();
-
-// Mock Provenance Service (implementation pending)
-class MockProvenanceService {
-  private records = new Map<string, ProvenanceRecord>();
-  private derivations = new Map<string, Array<{ source: string; type: string }>>();
-
-  generatePROVRecord(
-    entityId: string,
-    activityType: 'acquisition' | 'transformation' | 'analysis' | 'validation',
-    agentId: string
-  ): ProvenanceRecord {
-    const timestamp = new Date().toISOString();
-
-    const record: ProvenanceRecord = {
-      id: `prov-${Date.now()}`,
-      timestamp,
-      entity: {
-        id: `urn:aiwg:entity:${entityId}`,
-        type: 'ResearchPaper',
-        attributes: {},
-      },
-      activity: {
-        id: `urn:aiwg:activity:${activityType}:${Date.now()}`,
-        type: activityType,
-        startedAt: timestamp,
-        endedAt: timestamp,
-        attributes: {},
-      },
-      agent: {
-        id: `urn:aiwg:agent:${agentId}`,
-        type: 'software',
-        attributes: { version: '1.0.0' },
-      },
-      relationships: {
-        wasGeneratedBy: `urn:aiwg:activity:${activityType}:${Date.now()}`,
-        wasAttributedTo: `urn:aiwg:agent:${agentId}`,
-      },
-    };
-
-    this.records.set(record.id, record);
-    return record;
-  }
-
-  trackDerivation(derivedEntityId: string, sources: Array<{ source: string; type: string }>): void {
-    this.derivations.set(derivedEntityId, sources);
-  }
-
-  async queryLineage(entityId: string): Promise<ProvenanceChain> {
-    const sources = this.derivations.get(entityId) || [];
-
-    const activities: Array<{
-      activity: ProvenanceActivity;
-      timestamp: string;
-      agent: string;
-    }> = [];
-
-    // Build chain from derivations
-    sources.forEach((source) => {
-      activities.push({
-        activity: {
-          type: 'transformation',
-          description: `Derived from ${source.source} via ${source.type}`,
-          agentId: 'research-service',
-          inputs: [source.source],
-          outputs: [entityId],
-        },
-        timestamp: new Date().toISOString(),
-        agent: 'research-service',
-      });
-    });
-
-    return {
-      entityId,
-      activities,
-      sources: sources.map((s) => s.source),
-      derived: [],
-    };
-  }
-
-  validateChain(chain: ProvenanceChain): boolean {
-    // Check that all sources exist and chain is complete
-    if (chain.activities.length === 0 && chain.sources.length === 0) {
-      return true; // Leaf entity
-    }
-
-    // Verify activities reference correct entities
-    for (const activity of chain.activities) {
-      if (!activity.activity.inputs.includes(chain.entityId) &&
-          !activity.activity.outputs.includes(chain.entityId)) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  exportPROVJSON(record: ProvenanceRecord): string {
-    return JSON.stringify(
-      {
-        entity: {
-          [record.entity.id]: {
-            'prov:type': record.entity.type,
-            ...record.entity.attributes,
-          },
-        },
-        activity: {
-          [record.activity.id]: {
-            'prov:type': record.activity.type,
-            'prov:startTime': record.activity.startedAt,
-            'prov:endTime': record.activity.endedAt,
-            ...record.activity.attributes,
-          },
-        },
-        agent: {
-          [record.agent.id]: {
-            'prov:type': record.agent.type,
-            ...record.agent.attributes,
-          },
-        },
-        wasGeneratedBy: record.relationships.wasGeneratedBy
-          ? {
-              [record.entity.id]: record.relationships.wasGeneratedBy,
-            }
-          : undefined,
-        wasAttributedTo: record.relationships.wasAttributedTo
-          ? {
-              [record.entity.id]: record.relationships.wasAttributedTo,
-            }
-          : undefined,
-        wasDerivedFrom: record.relationships.wasDerivedFrom
-          ? {
-              [record.entity.id]: record.relationships.wasDerivedFrom,
-            }
-          : undefined,
-      },
-      null,
-      2
-    );
-  }
-}
 
 describe('Provenance Service', () => {
   let service: MockProvenanceService;
@@ -481,5 +343,89 @@ describe('Provenance Service', () => {
       const json = service.exportPROVJSON(record);
       expect(json).toBeDefined();
     });
+  });
+});
+
+// Exercise the production service; the original contract tests above use a mock.
+describe('ProvenanceService regressions (#2325)', () => {
+  it.each(['summary-001', 'synthesis-001'])('retains acquisition sources for %s', async (entityId) => {
+    const service = new ProvenanceService({ autoPersist: false });
+    await service.recordActivity({
+      type: 'acquisition', description: 'Acquire source', agentId: 'fixture',
+      inputs: [], outputs: ['REF-001'],
+    });
+    await service.recordActivity({
+      type: 'transformation', description: 'Derive summary', agentId: 'fixture',
+      inputs: ['REF-001'], outputs: ['summary-001'],
+    });
+    if (entityId === 'synthesis-001') {
+      await service.recordActivity({
+        type: 'transformation', description: 'Derive synthesis', agentId: 'fixture',
+        inputs: ['summary-001'], outputs: ['synthesis-001'],
+      });
+    }
+
+    const chain = await service.queryLineage(entityId);
+    expect.soft(chain.sources).toEqual(['REF-001']);
+    expect.soft(chain.activities.map(({ activity }) => activity.outputs)).toEqual(
+      entityId === 'summary-001'
+        ? [['REF-001'], ['summary-001']]
+        : [['REF-001'], ['summary-001'], ['synthesis-001']]
+    );
+    expect(await service.validateChain(entityId)).toBe(true);
+    expect((await service.queryLineage('REF-001')).derived).toEqual(['summary-001']);
+  });
+
+  it.each([{ inputs: [] }, { inputs: ['missing-source'] }])(
+    'rejects an entity without acquisition (inputs $inputs)',
+    async ({ inputs }) => {
+      const service = new ProvenanceService({ autoPersist: false });
+      await service.recordActivity({
+        type: 'transformation', description: 'Unacquired summary', agentId: 'fixture',
+        inputs, outputs: ['summary-001'],
+      });
+      expect.soft((await service.queryLineage('summary-001')).sources).toEqual([]);
+      expect(await service.validateChain('summary-001')).toBe(false);
+      expect(await service.validateChain('unknown-entity')).toBe(false);
+    }
+  );
+
+  it('reuses the recorded activity ID and exports only declared relationship targets', async () => {
+    const service = new ProvenanceService({ autoPersist: false });
+    const originalNow = Date.now;
+    let tick = 1700000000000;
+    let acquisition: ProvenanceRecord;
+    let transformation: ProvenanceRecord;
+    try {
+      Date.now = () => tick++;
+      acquisition = await service.recordActivity({
+        type: 'acquisition', description: 'Acquire source', agentId: 'fixture',
+        inputs: [], outputs: ['REF-001'],
+      });
+      transformation = await service.recordActivity({
+        type: 'transformation', description: 'Derive summary', agentId: 'fixture',
+        inputs: ['REF-001'], outputs: ['summary-001'],
+      });
+    } finally {
+      Date.now = originalNow;
+    }
+    for (const record of [acquisition, transformation]) {
+      expect.soft(record.relationships.wasGeneratedBy).toBe(record.activity.id);
+    }
+    const exported = JSON.parse(await service.exportPROV('json'));
+    expect(Object.keys(exported.entity)).toEqual(['REF-001', 'summary-001']);
+    expect(Object.keys(exported.activity)).toEqual([acquisition.activity.id, transformation.activity.id]);
+    expect(Object.keys(exported.agent)).toEqual(['fixture']);
+    const components: Record<string, string> = {
+      'prov:entity': 'entity', 'prov:generatedEntity': 'entity', 'prov:usedEntity': 'entity',
+      'prov:activity': 'activity', 'prov:agent': 'agent',
+    };
+    for (const name of ['wasGeneratedBy', 'wasDerivedFrom', 'wasAttributedTo', 'wasAssociatedWith']) {
+      for (const relationship of Object.values(exported[name]) as Array<Record<string, string>>) {
+        for (const [field, target] of Object.entries(relationship)) {
+          expect.soft(Object.keys(exported[components[field]])).toContain(target);
+        }
+      }
+    }
   });
 });
