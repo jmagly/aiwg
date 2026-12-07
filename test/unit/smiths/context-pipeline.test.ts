@@ -68,6 +68,7 @@ describe('sanitizeDescription', () => {
     expect(r.ok).toBe(true);
     expect(r.value.length).toBe(120);
     expect(r.value.endsWith('…')).toBe(true);
+    expect(r.value).toBe('a'.repeat(119) + '…');
   });
 
   it('preserves descriptions exactly at the limit', async () => {
@@ -76,6 +77,7 @@ describe('sanitizeDescription', () => {
     expect(r.ok).toBe(true);
     expect(r.value.length).toBe(120);
     expect(r.value.endsWith('…')).toBe(false);
+    expect(r.value).toBe(exactly);
   });
 });
 

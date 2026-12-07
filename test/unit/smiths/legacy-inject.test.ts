@@ -26,15 +26,18 @@ describe('legacy full injection', () => {
 
   it('preserves operator prose, removes the canonical hook, and creates a backup', async () => {
     const root = await fixture();
-    await writeFile(join(root, 'AGENTS.md'), [
+    const original = [
       '# Team Rules', '', 'Keep this.', '', '<!-- AIWG:context-hook:start -->',
       '@WORKSPACE.md', '@AIWG.md', '<!-- AIWG:context-hook:end -->', '',
-    ].join('\n'));
+    ].join('\n');
+    await writeFile(join(root, 'AGENTS.md'), original);
     const result = await injectLegacyContext('codex', root, '# Framework');
     const content = await readFile(join(root, 'AGENTS.md'), 'utf8');
     expect(content).toContain('Keep this.');
     expect(content).not.toContain('@WORKSPACE.md');
     expect(result.backups).toHaveLength(1);
+    expect(result.backups[0].startsWith(`${join(root, 'AGENTS.md')}.bak.`)).toBe(true);
+    expect(await readFile(result.backups[0], 'utf8')).toBe(original);
   });
 
   it('is idempotent and dry-run does not write', async () => {
