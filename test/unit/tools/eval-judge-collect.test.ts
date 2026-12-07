@@ -218,6 +218,7 @@ describe('T-OG-10 judge vote collection (partial)', () => {
     const result = await collectJudges(options);
     expect(result.plan.estimated_calls).toBe(128 * 6);
     expect(result.plan.human_labels_needed).toEqual(['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6']);
+    await expect(readdir(options.runDir)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(readFile(path.join(options.runDir, 'study.json'))).rejects.toThrow();
   });
   it('archives exact resolver commands, prompts, all settings and unknown accounting; calibrates end to end', async () => {
