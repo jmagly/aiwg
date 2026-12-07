@@ -3,6 +3,10 @@ import { SANDBOX_BASELINE, validateSandboxIdentity } from '../../../tools/qualif
 
 describe('Agentic Sandbox qualification baseline', () => {
   it('accepts only the immutable v2026.8.3 release identity', () => {
+    expect(SANDBOX_BASELINE).toEqual({
+      tag: 'v2026.8.3',
+      commit: '201221e5a26f7f0cc719ab584520ce3164065825',
+    });
     expect(validateSandboxIdentity(SANDBOX_BASELINE)).toBe(SANDBOX_BASELINE);
   });
 
