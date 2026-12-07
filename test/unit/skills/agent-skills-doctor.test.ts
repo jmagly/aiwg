@@ -60,6 +60,26 @@ describe('Agent Skills doctor section', () => {
     ]));
     expect(section.hasFailures).toBe(true);
 
+    // A real managed projection must also report byte drift; an unowned
+    // collision alone exercises only the ownership half of the doctor gate.
+    fs.rmSync(path.dirname(deployed), { recursive: true });
+    const projection = deployImportedAgentSkill('doctor-skill', {
+      projectDir,
+      target: 'claude',
+    });
+    expect(projection.outcome).toBe('deployed');
+    expect(buildAgentSkillsDoctorSection(projectDir).diagnostics.filter((item) => (
+      item.code === 'AS_DOCTOR_DEPLOYED_DRIFT' && item.file === projection.path
+    ))).toEqual([]);
+    fs.appendFileSync(deployed, '\nChanged managed instructions.\n');
+    const managedDrift = buildAgentSkillsDoctorSection(projectDir);
+    expect(managedDrift.hasFailures).toBe(true);
+    expect(managedDrift.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        code: 'AS_DOCTOR_DEPLOYED_DRIFT', severity: 'error', file: projection.path,
+      }),
+    ]));
+
     const managed = path.join(
       projectDir,
       '.aiwg',

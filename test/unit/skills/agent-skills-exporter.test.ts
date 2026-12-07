@@ -81,6 +81,9 @@ describe('strict Agent Skills export', () => {
       aiwgVersion: 'test-version',
     });
     expect(exported.status).toBe('exported');
+    expect(exported.sourcePath).toBe(skill);
+    expect(exported.outputPath).toBe(path.join(outDir, 'portable-export'));
+    expect(exported.sourceDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(exported.exportDigest).toMatch(/^[0-9a-f]{64}$/);
     const skillPath = path.join(exported.outputPath, 'SKILL.md');
     const validation = validateAgentSkillFile(skillPath, {
@@ -108,7 +111,12 @@ describe('strict Agent Skills export', () => {
       schemaVersion: 1,
       kind: 'aiwg-agent-skill-export',
       name: 'portable-export',
+      sourcePath: skill,
+      outputPath: path.join(outDir, 'portable-export'),
+      sourceDigest: exported.sourceDigest,
       exportDigest: exported.exportDigest,
+      exportedAt: '2026-07-26T16:00:00.000Z',
+      aiwgVersion: 'test-version',
       omittedAiwgFields: ['commandHint', 'namespace', 'platforms'],
     });
     expect(exportAgentSkillDirectory(skill, {
