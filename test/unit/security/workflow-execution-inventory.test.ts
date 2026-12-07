@@ -52,8 +52,14 @@ describe('workflow execution inventory', () => {
         createHash('sha256').update(files['test.js']).digest('hex'),
       ],
     });
-    expect(report.nodes.filter(node => node.kind === 'remote-action').every(node => node.immutable)).toBe(true);
-    expect(report.nodes.filter(node => node.kind === 'container-image').every(node => node.immutable)).toBe(true);
+    const remoteActions = report.nodes.filter(node => node.kind === 'remote-action');
+    const containerImages = report.nodes.filter(node => node.kind === 'container-image');
+    expect(remoteActions).toEqual([
+      expect.objectContaining({ ref: `org/repo@${'b'.repeat(40)}`, immutable: true }),
+    ]);
+    expect(containerImages).toEqual([
+      expect.objectContaining({ ref: `postgres@sha256:${'c'.repeat(64)}`, immutable: true }),
+    ]);
     expect(report.completeness.complete).toBe(true);
     expect(report.nodes.find(node => node.kind === 'local-script-entrypoint')).toEqual(expect.objectContaining({ reviewed: true, source: expect.objectContaining({ path: 'test.js' }) }));
     expect(report.findings.every(item => item.severity === 'low')).toBe(true);
