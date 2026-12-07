@@ -18,13 +18,18 @@ afterEach(() => {
 describe('serve integration configuration isolation', () => {
   it('replaces inherited operator configuration with unique owned directories and cleans idempotently', () => {
     const inherited = '/operator/config/must-not-be-used';
-    const first = createServeIsolation({ AIWG_CONFIG: inherited, KEEP: 'yes' }, {});
+    const inheritedIdentities = join(inherited, 'executor-identities.json');
+    const first = createServeIsolation({
+      AIWG_CONFIG: inherited, AIWG_EXECUTOR_IDENTITY_STORE: inheritedIdentities, KEEP: 'yes',
+    }, {});
     const second = createServeIsolation({ AIWG_CONFIG: inherited }, {});
     ownedIsolations.push(first, second);
 
     expect(first.owned).toBe(true);
     expect(first.env).toMatchObject({ AIWG_CONFIG: first.configDir, KEEP: 'yes' });
     expect(first.configDir).not.toBe(inherited);
+    expect(first.env.AIWG_EXECUTOR_IDENTITY_STORE).toBe(join(first.configDir, 'executor-identities.json'));
+    expect(second.env.AIWG_EXECUTOR_IDENTITY_STORE).toBe(join(second.configDir, 'executor-identities.json'));
     expect(second.configDir).not.toBe(first.configDir);
     expect(existsSync(first.configDir)).toBe(true);
     expect(existsSync(second.configDir)).toBe(true);

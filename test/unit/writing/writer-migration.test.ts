@@ -136,6 +136,18 @@ describe('writer profile migration', () => {
     await expect(rollbackWriterProfileMigration(corrupt)).rejects.toThrow('backup integrity');
   });
 
+  it('refuses a target created after planning without overwriting it', async () => {
+    const { cwd, sourcePath } = await setup();
+    const plan = await planWriterProfileMigration({
+      cwd, sourcePath, format: 'yaml',
+      profile: { id: 'author', name: 'Migrated', provenance: { source: 'legacy.yaml', license: 'author-owned' } },
+    });
+    const store = new WriterProfileStore({ cwd });
+    const created = await store.save({ ...plan.profileTemplate, name: 'Created elsewhere' }, 0);
+    await expect(applyWriterProfileMigration(plan)).rejects.toThrow('changed after migration plan');
+    expect(await store.read('author')).toEqual(created);
+  });
+
   it('clears managed migration backups on later profile updates and refuses arbitrary rollback paths', async () => {
     const { cwd, sourcePath } = await setup();
     const store = new WriterProfileStore({ cwd });

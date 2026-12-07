@@ -202,6 +202,7 @@ describe('PtyWsClient', () => {
     };
     ws.receive(hello);
     expect(openHello).toEqual(hello);
+    expect(client.getSessionId()).toBe('sess-1');
     expect(client.getRole()).toBe('controller');
     expect(lastRole).toBe('controller');
   });

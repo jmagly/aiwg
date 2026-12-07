@@ -142,6 +142,9 @@ describe('sync-upstream.mjs headless conflict handling (#3062)', () => {
     const result = runScript(['feature', '--on-conflict', '2'], root);
     expect(result.exitCode).not.toBe(0);
     expect(result.stdout).toContain('conflict.txt');
+    expect(result.stdout).toContain('diff --cc conflict.txt');
+    expect(result.stdout).toContain('feature change');
+    expect(result.stdout).toContain('main change');
     expect(existsSync(join(root, '.git', 'MERGE_HEAD'))).toBe(true);
   });
 

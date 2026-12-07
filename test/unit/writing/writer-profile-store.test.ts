@@ -34,14 +34,21 @@ describe('writer profile storage and command boundaries', () => {
     const { store, profile } = await setup();
     await store.save(profile, 0);
     const cache = path.join(store.directory, 'cache', profile.id);
-    await mkdir(cache, { recursive: true }); await writeFile(path.join(cache, 'sample'), 'private text');
+    const history = path.join(store.directory, 'history', profile.id);
+    for (const directory of [cache, history]) {
+      await mkdir(directory, { recursive: true });
+      await writeFile(path.join(directory, 'sample'), 'private text');
+    }
     await store.save(profile, 1);
-    await expect(access(cache)).rejects.toThrow();
-    await mkdir(cache, { recursive: true });
+    for (const directory of [cache, history]) {
+      await expect(access(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+      await mkdir(directory, { recursive: true });
+      await writeFile(path.join(directory, 'sample'), 'private text');
+    }
     await expect(store.delete(profile.id, 1)).rejects.toThrow('revision conflict');
     await store.delete(profile.id, 2);
     expect(await store.list()).toEqual([]);
-    await expect(access(cache)).rejects.toThrow();
+    for (const directory of [cache, history]) await expect(access(directory)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(store.read('../outside')).rejects.toThrow('Invalid writer profile ID');
   });
 

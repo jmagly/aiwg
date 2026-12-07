@@ -295,9 +295,13 @@ describe('checkWorkerDispatch Tier 0 entry point', () => {
     };
     // Admission cannot lower the configured memory floor.
     expect(checkWorkerDispatch({ config, live }).ok).toBe(false);
-    // A stricter task memory floor blocks.
-    const overlaid = checkWorkerDispatch({ config, live, thresholdOverlay: { min_avail_mem_gb: 16 } });
+    // The host must pass the configured floor so ignoring the overlay cannot
+    // satisfy the stricter task-floor check through an unrelated failure.
+    const taskLive = { ...live, availMemGb: 8 };
+    expect(checkWorkerDispatch({ config, live: taskLive }).ok).toBe(true);
+    const overlaid = checkWorkerDispatch({ config, live: taskLive, thresholdOverlay: { min_avail_mem_gb: 16 } });
     expect(overlaid.ok).toBe(false);
+    expect(overlaid.thresholds.min_avail_mem_gb).toBe(16);
     expect(overlaid.failures.map((failure) => failure.signal)).toEqual(['avail-mem']);
   });
 
