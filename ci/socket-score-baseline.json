@@ -289,6 +289,20 @@
       "evidenceFile": "package/dist/commonjs/index.min.js"
     },
     {
+      "package": "glob",
+      "depth": "direct",
+      "type": "filesystemAccess",
+      "classification": "required-capability",
+      "rationale": "Pattern matching over project files the caller already selected.",
+      "artifactHash": "sha512-tiRK5MxAsWTadBLU7T3r2hanLM785BdqH9cfQ9wSTQNU+yULR5gTNiHjB1jpp88qIbX1U+rdrCUXhNv9A2G91g==",
+      "owner": "AIWG maintainers",
+      "reviewedOn": "2026-12-07",
+      "expiresOn": "2027-03-07",
+      "revalidateWhen": "glob version changes (new artifact hash) or AIWG starts using the flagged capability differently.",
+      "reviewedVersion": "15.0.0",
+      "evidenceFile": "package/dist/commonjs/index.min.js"
+    },
+    {
       "package": "ws",
       "depth": "direct",
       "type": "networkAccess",
