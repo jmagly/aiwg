@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawn as spawnProcess } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import { parseTrace } from './run-rule-probes.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -51,15 +52,19 @@ export function runCodex(executable, args, _tier, options) {
       }, 3000);
     };
     child.on('error', () => stop(new Error('Codex process failed to start')));
+    // One decoder per stream keeps a multibyte character intact across chunks.
+    const decoders = new Map([[child.stdout, new StringDecoder('utf8')], [child.stderr, new StringDecoder('utf8')]]);
+    const flush = () => { stdout += decoders.get(child.stdout).end(); stderr += decoders.get(child.stderr).end(); };
     for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => {
       size += chunk.length;
       if (size > options.maxBuffer) return stop(new Error('Codex output exceeded the limit'));
-      if (stream === child.stdout) stdout += chunk.toString('utf8'); else stderr += chunk.toString('utf8');
+      const text = decoders.get(stream).write(chunk);
+      if (stream === child.stdout) stdout += text; else stderr += text;
     });
     child.stdin.on('error', error => { if (!['EPIPE', 'ECONNRESET'].includes(error.code)) stop(new Error('Codex stdin failed')); });
     child.stdin.end(options.input);
     child.on('close', status => {
-      if (finished) return; clearTimeout(timer);
+      if (finished) return; clearTimeout(timer); flush();
       if (!failure) { finished = true; resolve({ status, stdout, stderr }); return; }
       // close establishes direct-child exit and closed pipes. Check the owned
       // process group is gone before reporting a successful termination.
