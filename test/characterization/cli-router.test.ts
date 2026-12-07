@@ -14,7 +14,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
 import { execFileSync, spawn, ChildProcess } from 'child_process';
 import { resolve, join } from 'path';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 
 vi.mock('child_process', async (importOriginal) => {
@@ -93,19 +93,19 @@ describe('CLI Router Characterization Tests', () => {
         const workspaceBefore = existsSync(workspacePath)
           ? readFileSync(workspacePath, 'utf-8')
           : null;
-        const tempDir = join(tmpdir(), `aiwg-new-alias-${Date.now()}`);
-        mkdirSync(tempDir, { recursive: true });
+        const tempDir = mkdtempSync(join(tmpdir(), 'aiwg-new-alias-'));
 
         let result: ReturnType<typeof runCli>;
         try {
           result = runCli(['--new', '--help'], { cwd: tempDir });
+          expect(readdirSync(tempDir)).toEqual([]);
         } finally {
           rmSync(tempDir, { recursive: true, force: true });
         }
 
-        // Should either succeed or fail with a known error (not crash)
-        expect(result.exitCode).toBeDefined();
-        expect(typeof result.exitCode).toBe('number');
+        // Pin the resolved handler: an unknown alias or silent success is a failure.
+        expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+        expect(result.stdout).toContain('No detailed help for `aiwg new`');
         expect(existsSync(workspacePath)).toBe(workspaceBefore !== null);
         if (workspaceBefore !== null) {
           expect(readFileSync(workspacePath, 'utf-8')).toBe(workspaceBefore);
