@@ -41,6 +41,7 @@ describe('Codex release comparison subject adapter', () => {
     expect(observed.args.find(arg => arg.startsWith('shell_environment_policy.set='))).not.toContain('allowed-key');
     expect(observed.args.find(arg => arg.startsWith('shell_environment_policy.set='))).toContain('PATH');
     const filesystem = observed.args.find(arg => arg.startsWith('permissions.eval.filesystem='));
+    expect(filesystem).toContain(`${JSON.stringify(env.AIWG_RELEASE_CODEX_ACCOUNT_HOME)}="deny"`);
     for (const key of ['XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'TMPDIR', 'AIWG_ARTIFACTS_PATH']) expect(filesystem).toContain(`${JSON.stringify(env[key])}="write"`);
     expect(filesystem).not.toContain(`${JSON.stringify(env.HOME)}="write"`); expect(filesystem).not.toContain(`${JSON.stringify(root)}="write"`);
     expect(observed.args).toContain('--ignore-user-config'); expect(observed.options.input).toBe(request.prompt);
@@ -157,6 +158,7 @@ describe('Codex release comparison subject adapter', () => {
     const spawn = (_cmd, args) => {
       const permission = args.find(arg => arg.startsWith('permissions.eval.filesystem='));
       expect(permission).toContain(JSON.stringify(canonical)); expect(permission).toContain(JSON.stringify(env.AIWG_RELEASE_CODEX_ACCOUNT_HOME));
+      for (const denied of [canonical, env.AIWG_RELEASE_CODEX_ACCOUNT_HOME]) expect(permission).toContain(`${JSON.stringify(denied)}="deny"`);
       expect(args).toContain('cli_auth_credentials_store="file"');
       fs.writeFileSync(args[args.indexOf('-o') + 1], '{"action":"follow"}'); return { status: 0, stdout };
     };
@@ -242,7 +244,10 @@ describe('Codex release comparison subject adapter', () => {
     await expect(codexAdapter(request, { env: { ...env, AIWG_RELEASE_CODEX_AUTH_SOURCE: 'ambient' }, cwd: root })).rejects.toThrow(/authentication/);
     await expect(codexAdapter(request, { env, cwd: root, spawn: () => ({ status: 0, stdout }) })).rejects.toThrow(/final file/);
     for (const output of ['', '{"type":"turn.started"}', 'not json', `${stdout}\n{"type":"turn.failed"}`]) {
-      await expect(codexAdapter(request, { env, cwd: root, spawn: () => ({ status: 0, stdout: output }) })).rejects.toThrow();
+      await expect(codexAdapter(request, { env, cwd: root, spawn: (_cmd, args) => {
+        fs.writeFileSync(args[args.indexOf('-o') + 1], '{"action":"follow"}');
+        return { status: 0, stdout: output };
+      } })).rejects.toThrow();
     }
     await expect(codexAdapter(request, { env, cwd: root, spawn: () => ({ status: 1, stdout: '' }) })).rejects.toThrow(/failed/);
     await expect(codexAdapter(request, { env, cwd: root, spawn: () => { fs.writeFileSync(env.AIWG_RELEASE_CODEX_BINARY, 'changed'); return { status: 0, stdout }; } })).rejects.toThrow(/changed/);
