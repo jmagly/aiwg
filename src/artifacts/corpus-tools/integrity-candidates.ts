@@ -10,6 +10,15 @@ export function unquoted(text: string): string {
     .replace(/^\s*>.*$/gm, mask);
 }
 
+/**
+ * Mask only quotations and backtick spans within one line. Unlike `unquoted`, a
+ * code fence or `>` callout stays visible: our own "> TBD" callouts and BibTeX
+ * `author = {TBD}` fields are debt, not quoted source content.
+ */
+export function unquotedInline(line: string): string {
+  return line.replace(/`[^`\n]+`|"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|(?<!\w)'(?:[^'\n]|(?<=\w)'(?=\w))*'(?!\w)/g, mask);
+}
+
 // Same escaped-pipe convention as the citation-table reader.
 export function tableCells(line: string): string[] {
   return line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/)
@@ -97,13 +106,18 @@ export function affirmativeExperiment(line: string, index: number): boolean {
 }
 
 /** Exclude conventional citation volumes and prose discussing REF naming. */
-export function templateMatch(line: string, match: RegExpMatchArray, table: TableContext): boolean {
+export function templateMatch(line: string, match: RegExpMatchArray, table: TableContext, citationFile = false): boolean {
   const text = match[0].trim();
   const index = match.index!;
   if (/^tbd$/i.test(text) && text !== 'TBD') return false;
   if (/^xxx$/i.test(text)) {
     if (text === 'XXX' && (/^\.\s*\d/.test(line.slice(index + match[0].length))
       || table.headers.some(header => /^(?:citations?|references?|ref|title|volume|pages|venue|doi)$/.test(header)))) return false;
+    const before = line.slice(0, index), after = line.slice(index + match[0].length);
+    // OCR'd historical citations: "I.XXX, S. 287", "Magaz.-XXX , 732", "(2) XXX, 2G4".
+    if (text === 'XXX' && citationFile && !/REF-$/i.test(before) && (/^\s*[,.]/.test(after) || /[.-]$/.test(before))) return false;
+    // Repeated-letter stimuli such as "XXX, YYY, ZZZ" are subject matter.
+    if (text === 'XXX' && /\b(?!XXX\b)([A-Z])\1\1\b/.test(line)) return false;
     if (/REF-$/i.test(line.slice(0, index))
       && !/^\s*(?:[-*+]\s+)?(?:\*\*)?REF-XXX(?:\*\*)?\s*:/i.test(line)) return false;
   }

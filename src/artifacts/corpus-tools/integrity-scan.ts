@@ -21,7 +21,7 @@ import { refIdFromFilename } from '../../research/identity.js';
 import * as path from 'path';
 import { load as loadYaml } from 'js-yaml';
 import { parseFrontmatter } from '../corpus-views/ref-parser.js';
-import { unquoted, tableCells, maskCells, submissionText, tableContexts, placeholderText,
+import { unquoted, unquotedInline, tableCells, maskCells, submissionText, tableContexts, placeholderText,
   affirmativeExperiment, templateMatch, findingSpan, excerpt } from './integrity-candidates.js';
 
 export type Severity = 'none' | 'low' | 'medium' | 'high' | 'critical';
@@ -154,6 +154,7 @@ function scanFile(root: string, file: string, patterns: CompiledPattern[]): Find
   const fmEnd = lines[0]?.trim() === '---' ? lines.findIndex((line, i) => i > 0 && line.trim() === '---') : -1;
   let profileLevel = 0;
   const tables = tableContexts(lines);
+  const citationFile = /-citations\.[^.]+$/i.test(path.basename(file));
   const primary = ref !== 'NO-REF' && !/-(?:citations|radar)\.[^.]+$/i.test(path.basename(file))
     && !['citations', 'radar'].includes(path.basename(path.dirname(file)));
   for (let i = 0; i < lines.length; i++) {
@@ -175,12 +176,17 @@ function scanFile(root: string, file: string, patterns: CompiledPattern[]): Find
       } else if (p.category === 'placeholder-data' && cells.length > 1) {
         candidate = placeholderText(line, cells, table);
       } else if (p.category === 'template-residue') {
-        candidate = voiceLines[i];
+        // TBD survives code fences and callouts; other residue must be in document voice too.
+        candidate = unquotedInline(line);
       }
       // Examine every match: a rejected source example must not hide later genuine debt.
       for (const match of candidate.matchAll(new RegExp(p.re.source, 'ig'))) {
         if (p.category === 'experiment-risk' && !affirmativeExperiment(candidate, match.index!)) continue;
-        if (p.category === 'template-residue' && !templateMatch(candidate, match, table)) continue;
+        if (p.category === 'template-residue') {
+          const inVoice = voiceLines[i].slice(match.index!, match.index! + match[0].length) === match[0];
+          if (!inVoice && !/^TBD$/.test(match[0].replace(/^[\s|]+|[\s|]+$/g, ''))) continue;
+          if (!templateMatch(candidate, match, table, citationFile)) continue;
+        }
         let span = findingSpan(match);
         let sourceLine = i;
         if (p.category === 'submission-risk') {
