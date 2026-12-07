@@ -10,6 +10,9 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { ProvenanceRecord, ProvenanceActivity, ProvenanceChain } from '@/research/services/types.js';
+import { provenancePersistenceTests } from './provenance-persistence.helper.js';
+
+provenancePersistenceTests();
 
 // Mock Provenance Service (implementation pending)
 class MockProvenanceService {

@@ -2,9 +2,10 @@
  * Integration tests for Research Framework
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'fs';
 import { join } from 'path';
+import { tmpdir } from 'os';
 import {
   SemanticScholarClient,
   CrossRefClient,
@@ -16,32 +17,25 @@ import {
   ResearchErrorCode,
   ResearchError,
 } from '../../../src/research/types.js';
+import type { ResearchPaper } from '../../../src/research/types.js';
 
 describe('Research Framework Integration', () => {
-  const testCacheDir = join(process.cwd(), '.test-integration-cache');
+  let testCacheDir: string;
   let cacheManager: CacheManager;
 
   beforeEach(async () => {
+    testCacheDir = await fs.mkdtemp(join(tmpdir(), 'research-integration-'));
+    vi.stubGlobal('fetch', vi.fn(() => { throw new Error('Unexpected fetch'); }));
     cacheManager = new CacheManager({
       cacheDir: testCacheDir,
       defaultTtl: 3600,
     });
-
-    // Clean up test cache directory
-    try {
-      await fs.rm(testCacheDir, { recursive: true, force: true });
-    } catch {
-      // Ignore if doesn't exist
-    }
   });
 
   afterEach(async () => {
-    // Clean up after tests
-    try {
-      await fs.rm(testCacheDir, { recursive: true, force: true });
-    } catch {
-      // Ignore if doesn't exist
-    }
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    await fs.rm(testCacheDir, { recursive: true, force: true });
   });
 
   describe('Client initialization', () => {
@@ -88,6 +82,11 @@ describe('Research Framework Integration', () => {
       const cached = await cacheManager.get(key);
 
       expect(cached).toEqual(testData);
+      const reader = new CacheManager({ cacheDir: testCacheDir });
+      expect(await reader.get(key)).toEqual(testData);
+      const diskEntry = JSON.parse(await fs.readFile(
+        join(testCacheDir, key.slice(0, 2), `${key}.json`), 'utf8'));
+      expect(diskEntry.data).toEqual(testData);
     });
 
     it('should handle cache miss gracefully', async () => {
@@ -113,61 +112,36 @@ describe('Research Framework Integration', () => {
   });
 
   describe('Type compatibility', () => {
-    it('should have compatible ResearchPaper types across clients', () => {
-      // This test verifies that all clients return compatible types
-      // If this compiles without errors, the types are compatible
-
-      const semanticScholarPaper: Awaited<
-        ReturnType<SemanticScholarClient['getPaperByDoi']>
-      > = {
-        id: '123',
-        title: 'Test',
-        authors: [],
-        year: 2024,
-        source: 'semantic-scholar',
-        retrievedAt: new Date().toISOString(),
-      };
-
-      const crossrefPaper: Awaited<
-        ReturnType<CrossRefClient['getPaperByDoi']>
-      > = {
-        id: '123',
-        title: 'Test',
-        authors: [],
-        year: 2024,
-        source: 'crossref',
-        retrievedAt: new Date().toISOString(),
-      };
-
-      const arxivPaper: Awaited<ReturnType<ArxivClient['getPaperById']>> = {
-        id: '123',
-        title: 'Test',
-        authors: [],
-        year: 2024,
-        source: 'arxiv',
-        retrievedAt: new Date().toISOString(),
-      };
-
-      const unpaywallPaper: Awaited<
-        ReturnType<UnpaywallClient['getPaperByDoi']>
-      > = {
-        id: '123',
-        title: 'Test',
-        authors: [],
-        year: 2024,
-        source: 'unpaywall',
-        retrievedAt: new Date().toISOString(),
-      };
-
-      // All should be assignable to ResearchPaper[]
-      const papers = [
-        semanticScholarPaper,
-        crossrefPaper,
-        arxivPaper,
-        unpaywallPaper,
+    it('should have compatible ResearchPaper types across clients', async () => {
+      const responses = [
+        { paperId: '123', title: 'Test', authors: [], year: 2024 },
+        { message: { DOI: '10.1234/test', title: ['Test'], published: { 'date-parts': [[2024]] } } },
+        '<feed><entry><id>https://arxiv.org/abs/2401.00001</id><title>Test</title>' +
+          '<published>2024-01-01</published></entry></feed>',
+        { doi: '10.1234/test', title: 'Test', year: 2024 },
       ];
-
+      const fetchFixture = vi.fn();
+      for (const response of responses) {
+        fetchFixture.mockResolvedValueOnce(new Response(
+          typeof response === 'string' ? response : JSON.stringify(response)));
+      }
+      vi.stubGlobal('fetch', fetchFixture);
+      const papers: ResearchPaper[] = await Promise.all([
+        new SemanticScholarClient().getPaperByDoi('10.1234/test'),
+        new CrossRefClient().getPaperByDoi('10.1234/test'),
+        new ArxivClient().getPaperById('2401.00001'),
+        new UnpaywallClient({ email: 'test@example.com' }).getPaperByDoi('10.1234/test'),
+      ]);
       expect(papers).toHaveLength(4);
+      expect(fetchFixture).toHaveBeenCalledTimes(4);
+      expect(papers.map(paper => paper.source)).toEqual([
+        'semantic-scholar', 'crossref', 'arxiv', 'unpaywall',
+      ]);
+      for (const paper of papers) {
+        expect(paper).toMatchObject({ title: 'Test', authors: [], year: 2024 });
+        expect(paper.id).toBeTruthy();
+        expect(Number.isFinite(Date.parse(paper.retrievedAt))).toBe(true);
+      }
     });
   });
 
@@ -186,29 +160,37 @@ describe('Research Framework Integration', () => {
 
   describe('Rate limiting across clients', () => {
     it('should respect rate limits independently', async () => {
-      const ssClient = new SemanticScholarClient({
-        rateLimit: {
-          maxTokens: 2,
-          refillRate: 1,
-          currentTokens: 2,
-          lastRefill: Date.now(),
-        },
-      });
-
-      const crClient = new CrossRefClient({
-        rateLimit: {
-          maxTokens: 2,
-          refillRate: 1,
-          currentTokens: 2,
-          lastRefill: Date.now(),
-        },
-      });
-
-      // Each client should have independent rate limiters
-      // This is verified by the fact that we can create them
-      // with different configurations
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      const fetchFixture = vi.fn(async (url: string) => new Response(JSON.stringify(
+        url.includes('crossref')
+          ? { message: { DOI: '10.1234/test', title: ['CrossRef'] } }
+          : { paperId: '123', title: 'Semantic Scholar', authors: [] },
+      )));
+      vi.stubGlobal('fetch', fetchFixture);
+      const rateLimit = { maxTokens: 1, refillRate: 1, currentTokens: 1, lastRefill: Date.now() };
+      const ssClient = new SemanticScholarClient({ rateLimit: { ...rateLimit } });
+      const crClient = new CrossRefClient({ rateLimit: { ...rateLimit } });
       expect(ssClient).toBeDefined();
       expect(crClient).toBeDefined();
+
+      await ssClient.getPaperByDoi('10.1234/first');
+      let secondSettled = false;
+      const second = ssClient.getPaperByDoi('10.1234/second').then(paper => {
+        secondSettled = true;
+        return paper;
+      });
+      // CrossRef's first token remains available while SS's second request waits.
+      const crossref = await crClient.getPaperByDoi('10.1234/test');
+      expect(crossref.title).toBe('CrossRef');
+      expect(fetchFixture).toHaveBeenCalledTimes(2);
+      expect(secondSettled).toBe(false);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(fetchFixture).toHaveBeenCalledTimes(2);
+      expect(secondSettled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await second).title).toBe('Semantic Scholar');
+      expect(fetchFixture).toHaveBeenCalledTimes(3);
     });
   });
 });
