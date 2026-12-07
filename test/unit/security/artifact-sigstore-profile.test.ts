@@ -91,19 +91,47 @@ describe('Sigstore trust-policy adapter (#2087)', () => {
     const state = bootstrapTrustRoot(rootBytes, sha256(rootBytes), '2026-08-16T12:00:00.000Z').state;
     const sig = Buffer.from('test-signature');
     const dsseEnvelope = { payloadType: 'application/vnd.in-toto+json', payload, signatures: [{ sig, keyid: Buffer.alloc(0) }] };
-    const outcome = await verifyArtifact({
+    const input = {
       artifactBytes: artifact, artifactName: 'provider.md', rootBytes, state, now: '2026-08-16T12:00:00.000Z',
       attestation: {
         mediaType: 'application/vnd.aiwg.artifact-attestation.v1+json',
         envelope: { payloadType: dsseEnvelope.payloadType, payload: payload.toString('base64'), signatures: [{ sig: sig.toString('base64') }] },
         verificationMaterial: { kind: 'sigstore-bundle', mediaType: 'application/vnd.dev.sigstore.bundle.v0.3+json', bundle: { content: { dsseEnvelope } } },
       },
-    });
+    };
+    const outcome = await verifyArtifact(input);
 
     expect(outcome.status).toBe('verified');
     expect(verifySpy).toHaveBeenCalledWith(expect.objectContaining({
+      trust: { decoded: root.signed.sigstoreProfiles[0].trustedRoot },
+      entity: input.attestation.verificationMaterial.bundle,
       options: { tlogThreshold: 1, ctlogThreshold: 1, timestampThreshold: 1 },
       policy: { subjectAlternativeName: releaseIdentity, extensions: { issuer: releaseIssuer } },
     }));
+
+    for (const mismatched of [
+      { ...dsseEnvelope, payloadType: 'application/wrong' },
+      { ...dsseEnvelope, payload: Buffer.from('different signed payload') },
+      { ...dsseEnvelope, signatures: [] },
+      { ...dsseEnvelope, signatures: [{ sig: Buffer.from('different signature'), keyid: Buffer.alloc(0) }] },
+    ]) {
+      verifySpy.mockClear();
+      const rejected = await verifyArtifact({
+        ...input,
+        attestation: {
+          ...input.attestation,
+          verificationMaterial: {
+            ...input.attestation.verificationMaterial,
+            bundle: { content: { dsseEnvelope: mismatched } },
+          },
+        },
+      });
+      expect(rejected.status).toBe('unknown-signer');
+      expect(rejected.exitCode).toBe(22);
+      expect(verifySpy).not.toHaveBeenCalled();
+    }
+
+    verifySpy.mockImplementationOnce(() => { throw new Error('Sigstore evidence rejected'); });
+    expect((await verifyArtifact(input)).status).toBe('unknown-signer');
   });
 });

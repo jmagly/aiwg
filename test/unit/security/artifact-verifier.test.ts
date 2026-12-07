@@ -126,6 +126,28 @@ describe('cross-asset verification contract (#2087)', () => {
       'schemas/security/aiwg-artifact-trust-root.v1.schema.json',
       'schemas/security/aiwg-artifact-verification-result.v1.schema.json',
     ]) expect(() => ajv.compile(JSON.parse(readFileSync(file, 'utf8'))), file).not.toThrow();
+
+    const fixture = unsignedRoot();
+    const rootBytes = encodeRoot(fixture.root, fixture.rootKey);
+    const state = bootstrapTrustRoot(rootBytes, sha256(rootBytes), NOW).state;
+    const result = {
+      schemaVersion: 'aiwg.verify.result.v1', status: 'verified', exitCode: 0,
+      artifact: { name: ARTIFACT_NAME, sha256: sha256(ARTIFACT) },
+      identities: ['release-1'], diagnostics: [{ code: 'VERIFIED', message: 'verified fixture' }],
+      nextState: state,
+    };
+    for (const [file, value] of [
+      ['schemas/security/aiwg-artifact-trust-root.v1.schema.json', fixture.root],
+      ['schemas/security/aiwg-artifact-trust-state.v1.schema.json', state],
+      ['schemas/security/aiwg-artifact-verification-result.v1.schema.json', result],
+    ] as const) {
+      const validate = ajv.getSchema(JSON.parse(readFileSync(file, 'utf8')).$id)!;
+      expect(validate(value), file).toBe(true);
+      expect(validate({ ...value, unexpectedField: true }), file).toBe(false);
+      expect(validate.errors, file).toEqual(expect.arrayContaining([
+        expect.objectContaining({ keyword: 'additionalProperties', instancePath: '' }),
+      ]));
+    }
     expect(ARTIFACT_VERIFICATION_EXIT_CODES).toEqual({
       verified: 0, 'policy-exempt': 20, unsigned: 21, 'unknown-signer': 22,
       expired: 23, revoked: 24, stale: 25, mismatched: 26, malformed: 27,
@@ -144,6 +166,14 @@ describe('cross-asset verification contract (#2087)', () => {
     expect(outcome.status).toBe('verified');
     expect(outcome.exitCode).toBe(0);
     expect(outcome.identities).toEqual(['release-1']);
+
+    const wrongName = await verifyArtifact({
+      artifactBytes: ARTIFACT, artifactName: 'other-provider.yaml',
+      attestation: attestation(fixture.releaseKey), rootBytes, state: bootstrap.state, now: NOW,
+    });
+    expect(wrongName.status).toBe('mismatched');
+    expect(wrongName.exitCode).toBe(26);
+    expect(wrongName.diagnostics[0]?.code).toBe('SUBJECT_DIGEST_MISMATCH');
   });
 
   it('tracks freshness independently for multiple signed assets in one release sequence', async () => {
