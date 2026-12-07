@@ -37,6 +37,7 @@ export class ProvenanceService {
    */
   async recordActivity(activity: ProvenanceActivity): Promise<ProvenanceRecord> {
     const recordId = this.generateRecordId();
+    const activityId = this.generateActivityId(activity.type);
     const timestamp = new Date().toISOString();
 
     // Create entity for each output
@@ -58,7 +59,7 @@ export class ProvenanceService {
       timestamp,
       entity: primaryEntity,
       activity: {
-        id: this.generateActivityId(activity.type),
+        id: activityId,
         type: activity.type,
         startedAt: timestamp,
         endedAt: timestamp,
@@ -73,7 +74,7 @@ export class ProvenanceService {
         attributes: {},
       },
       relationships: {
-        wasGeneratedBy: this.generateActivityId(activity.type),
+        wasGeneratedBy: activityId,
         wasDerivedFrom: activity.inputs,
         wasAttributedTo: activity.agentId,
         wasAssociatedWith: activity.agentId,
@@ -104,11 +105,23 @@ export class ProvenanceService {
     const sources: string[] = [];
     const derived: string[] = [];
 
+    // Follow inputs upstream, visiting each entity once even in cyclic records.
+    const ancestors = new Set([entityId]);
+    for (const ancestor of ancestors) {
+      for (const record of this.records.values()) {
+        if (record.entity.id === ancestor) {
+          for (const input of record.relationships.wasDerivedFrom || []) {
+            ancestors.add(input);
+          }
+        }
+      }
+    }
+
     // Search through records
     for (const record of this.records.values()) {
       // Check if this record involves the entity
       if (
-        record.entity.id === entityId ||
+        ancestors.has(record.entity.id) ||
         record.relationships.wasDerivedFrom?.includes(entityId)
       ) {
         // Reconstruct activity
@@ -135,10 +148,11 @@ export class ProvenanceService {
 
         // Track sources and derived
         if (
+          record.activity.type === 'acquisition' &&
           record.relationships.wasDerivedFrom &&
           record.relationships.wasDerivedFrom.length === 0
         ) {
-          sources.push(record.entity.id);
+          if (!sources.includes(record.entity.id)) sources.push(record.entity.id);
         }
 
         if (record.relationships.wasDerivedFrom?.includes(entityId)) {
@@ -161,6 +175,7 @@ export class ProvenanceService {
   async validateChain(chainId: string): Promise<boolean> {
     // Load chain
     const chain = await this.queryLineage(chainId);
+    if (chain.sources.length === 0) return false;
 
     // Check that all activities are connected
     const allInputs = new Set<string>();
