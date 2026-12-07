@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import Ajv from 'ajv';
 import { parseRuleFrontmatter } from '../../../src/rules/activation.mjs';
 import { validateRulesConfig } from '../../../src/rules/inline-budget.mjs';
@@ -146,6 +148,23 @@ describe('config load path', () => {
       const source = readFileSync(join(repo, file), 'utf8');
       expect(source, file).not.toMatch(/^import [^;]*from '\.\.\/rules\/project-precedence\.js'/m);
       expect(source, file).toContain("await import('../rules/project-precedence.js')");
+      // A fresh process observes transitive imports as well as direct imports.
+      // Keep Ajv's real compiler and count only the rule schema, then explicitly
+      // load that schema to prove the observation is active.
+      const output = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', `
+        import Ajv from 'ajv';
+        const compile = Ajv.prototype.compile;
+        let ruleCompiles = 0;
+        Ajv.prototype.compile = function(schema, ...args) {
+          if (schema?.$id === 'https://aiwg.io/schemas/rules/rule-frontmatter.v1.schema.json') ruleCompiles++;
+          return compile.call(this, schema, ...args);
+        };
+        await import(${JSON.stringify(pathToFileURL(join(repo, file)).href)});
+        const onConfigImport = ruleCompiles;
+        await import(${JSON.stringify(pathToFileURL(join(repo, 'src/rules/activation.mjs')).href)});
+        console.log(JSON.stringify([onConfigImport, ruleCompiles]));
+      `], { cwd: repo, encoding: 'utf8', timeout: 20_000 });
+      expect(JSON.parse(output), file).toEqual([0, 1]);
     }
   });
 });
