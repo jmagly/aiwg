@@ -149,6 +149,12 @@ describe('Hermes release comparison adapter', () => {
       expect(() => parseHermesStream(stream({ tools: [{ type: 'tool_use', name: 'terminal', input: { command }, tool_call_id: '1' }, { type: 'tool_result', name: 'terminal', output: '', is_error: false, tool_call_id: '1' }] }), { expectedModel: 'hermes-model' })).toThrow(/non-read-only/);
     }
     expect(() => parseHermesStream(stream({ tools: [{ type: 'tool_use', name: 'terminal', input: { command: 'aiwg show rule x' }, tool_call_id: '1' }] }), { expectedModel: 'hermes-model' })).toThrow(/no result|out of order/);
+    for (const is_error of [true, undefined, 'false']) {
+      expect(() => parseHermesStream(stream({ tools: [
+        { type: 'tool_use', name: 'terminal', input: { command: 'aiwg show rule x' }, tool_call_id: '1' },
+        { type: 'tool_result', name: 'terminal', output: 'failed or unverified result', is_error, tool_call_id: '1' },
+      ] }), { expectedModel: 'hermes-model' })).toThrow(/failed/);
+    }
   });
 
   it('rejects every judge tool event and returns only a completed JSON judgment', async () => {
