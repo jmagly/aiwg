@@ -50,9 +50,14 @@ describe('participating consumer and scoped writer modes', () => {
     const empty = await applyWritingConsumer(input, request);
     expect(empty.content).toBe(input); expect(empty.instructionExport).toBe('');
     await writeOutputModeState(cwd, 'project', ['writer-author']);
-    const structured = await applyWritingConsumer(input, { ...request, format: 'json', runtime: { transform: () => 'corrupted' } });
-    expect(structured.content).toBe(input); expect(structured.state.applied).toEqual([]);
-    expect(structured.state.providerInterception).toBe(false);
+    for (const format of ['json', 'tool', 'protocol'] as const) {
+      const transform = vi.fn((text: string) => `${text}\ncorrupted`);
+      const structured = await applyWritingConsumer(input, { ...request, format, runtime: { transform } });
+      expect(structured.state.selected).toEqual(['writer-author']);
+      expect(structured.content).toBe(input); expect(structured.state.applied).toEqual([]);
+      expect(structured.state.providerInterception).toBe(false);
+      expect(transform).not.toHaveBeenCalled();
+    }
   });
   it('exports usable instructions for unsupported consumers without claiming application', async () => {
     const { cwd, request } = await setup();
@@ -100,6 +105,8 @@ describe('participating consumer and scoped writer modes', () => {
     expect((await command(['disable', 'writer-author', '--scope', 'project'])).exitCode).toBe(0);
     expect((await resolveOutputModes(cwd, cwd)).modes).toEqual([]);
     expect((await command(['enable', 'writer-author', '--scope', 'session'])).exitCode).toBe(0);
+    expect((await resolveOutputModes(cwd, cwd)).modes.map(({ id, scope }) => ({ id, scope })))
+      .toEqual([{ id: 'writer-author', scope: 'session' }]);
     expect((await command(['clear', '--scope', 'session'])).exitCode).toBe(0);
     expect((await resolveOutputModes(cwd, cwd)).modes).toEqual([]);
   });
@@ -109,6 +116,15 @@ describe('participating consumer and scoped writer modes', () => {
     const server = { registerResource: (name: string, _uri: unknown, _metadata: unknown, callback: (...args: any[]) => Promise<any>) => callbacks.set(name, callback) };
     registerWriterProfileResources(server, { projectRoot: cwd, loadApi: async () => ({ ...profileApi, ...storeApi }) });
     const catalog = await callbacks.get('writer-profiles')!();
+    expect(catalog.contents).toHaveLength(1);
+    expect(JSON.parse(catalog.contents[0].text)).toEqual({
+      profiles: [{
+        scope: 'project', schemaVersion: 1, id: 'author', version: '1.0.0', revision: 1,
+        cacheEpoch: 0, sampleCount: 1, approvedSampleCount: 1, preferenceCount: 1,
+        legacyFormat: null, fallback: false, uri: 'aiwg://writer-profiles/project/author',
+      }],
+      providerInterception: false,
+    });
     expect(catalog.contents[0].text).not.toContain('Private author');
     const shared = await callbacks.get('writer-profile')!(new URL('aiwg://writer-profiles/project/author'), { scope: 'project', id: 'author' });
     expect(shared.contents[0].text).not.toContain('private source');
