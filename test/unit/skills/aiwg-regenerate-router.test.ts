@@ -21,7 +21,7 @@ beforeEach(async () => {
   log = join(root, 'calls.log');
   await mkdir(bin);
   const fakeAiwg = join(bin, 'aiwg');
-  await writeExecutable(fakeAiwg, '#!/usr/bin/env bash\nprintf \'%s\\n\' "$*" >> "$AIWG_ROUTER_LOG"\n');
+  await writeExecutable(fakeAiwg, '#!/usr/bin/env bash\nprintf \'%s\\0\' "$@" >> "$AIWG_ROUTER_LOG"\n');
 });
 
 afterEach(async () => rm(root, { recursive: true, force: true }));
@@ -31,7 +31,7 @@ async function run(args: string[] = []): Promise<string[]> {
     cwd: root,
     env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, AIWG_ROUTER_LOG: log },
   });
-  return (await readFile(log, 'utf8')).trim().split('\n');
+  return (await readFile(log, 'utf8')).split('\0').slice(0, -1);
 }
 
 describe('aiwg-regenerate executable-skill adapter', () => {
@@ -79,7 +79,7 @@ describe('aiwg-regenerate executable-skill adapter', () => {
     process.env.AIWG_ROUTER_LOG = log;
     try {
       expect(await runSkill({ cwd: root, name: 'aiwg-regenerate', args: ['--dry-run'] })).toBe(0);
-      expect((await readFile(log, 'utf8')).trim()).toBe('regenerate --dry-run');
+      expect((await readFile(log, 'utf8')).split('\0').slice(0, -1)).toEqual(['regenerate', '--dry-run']);
     } finally {
       if (priorRoot === undefined) delete process.env.AIWG_ROOT;
       else process.env.AIWG_ROOT = priorRoot;
@@ -96,7 +96,7 @@ describe('aiwg-regenerate executable-skill adapter', () => {
 
   it('keeps inferred existing-project dry runs read-only', async () => {
     await writeFile(join(root, 'README.md'), '# Existing project\n');
-    expect(await run(['--dry-run', '--provider', 'codex'])).toEqual(['regenerate --dry-run --provider codex']);
+    expect(await run(['--dry-run', '--provider', 'codex'])).toEqual(['regenerate', '--dry-run', '--provider', 'codex']);
   });
 
   it('routes an already-extracted project to canonical refresh', async () => {
@@ -112,7 +112,13 @@ describe('aiwg-regenerate executable-skill adapter', () => {
   it('honors an explicit branch without reinterpretation', async () => {
     await writeFile(join(root, 'package.json'), '{}\n');
     expect(await run(['--full-inject', '--provider', 'claude'])).toEqual([
-      'regenerate --full-inject --provider claude',
+      'regenerate', '--full-inject', '--provider', 'claude',
     ]);
+  });
+
+  it('preserves whitespace, empty arguments and literal globs at the CLI boundary', async () => {
+    await writeFile(join(root, 'expand.md'), 'glob expansion sentinel');
+    const args = ['--provider', 'provider with spaces', '', '*.md', 'line\nbreak'];
+    expect(await run(args)).toEqual(['regenerate', ...args]);
   });
 });

@@ -28,7 +28,7 @@ describe('repository skill bundle import', () => {
     const first = path.join(root, 'marketingskills');
     const second = path.join(root, 'social-media-skills');
     const commit = gitFixture(first, { ...repositorySkills('marketing', 53), LICENSE: 'MIT License\n' });
-    gitFixture(second, { ...repositorySkills('social', 17), 'LICENSE.md': 'MIT License\n' });
+    gitFixture(second, { ...repositorySkills('social', 17), 'LICENSE.md': 'MIT License\nSocial repository terms.\n' });
     const collision = path.join(root, 'agentic/code/frameworks/media-marketing-kit/skills/sales-enablement');
     fs.mkdirSync(collision, { recursive: true });
     fs.writeFileSync(path.join(collision, 'SKILL.md'), '---\nname: sales-enablement\n---\n');
@@ -40,6 +40,14 @@ describe('repository skill bundle import', () => {
     expect(BundleManifestSchema.safeParse(manifest()).success).toBe(true);
     expect(read('skills/marketingskills-sales-enablement/SKILL.md')).toContain('name: marketingskills-sales-enablement');
     expect(fs.readdirSync(path.join(bundle(), 'licenses'))).toHaveLength(2);
+    const licenses = fs.readdirSync(path.join(bundle(), 'licenses'), { recursive: true, withFileTypes: true })
+      .filter(entry => entry.isFile())
+      .map(entry => ({ name: entry.name, bytes: fs.readFileSync(path.join(entry.parentPath, entry.name), 'utf8') }))
+      .sort((left, right) => left.name.localeCompare(right.name));
+    expect(licenses).toEqual([
+      { name: 'LICENSE', bytes: 'MIT License\n' },
+      { name: 'LICENSE.md', bytes: 'MIT License\nSocial repository terms.\n' },
+    ]);
     const index: any = loadGraphIndexFile(projectDir, 'metadata.json', 'project');
     const skills = Object.values(index.entries).filter((entry: any) => entry.type === 'skill') as any[];
     expect(skills).toHaveLength(70);
