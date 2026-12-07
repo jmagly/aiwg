@@ -47,6 +47,7 @@ describe('corpusMain', () => {
       expect(text).toContain(`${f.path}:${f.line}`);
       expect(text).toContain(`${f.category} [${f.severity}]`);
       expect(text).toContain(f.excerpt);
+      expect(text).toContain(`Match: ${f.match}`);
     }
     expect(text.match(/ai-disclosure \[low\]/g)).toHaveLength(10);
   });
@@ -58,6 +59,7 @@ describe('corpusMain', () => {
     await corpusMain(['integrity-scan', '--ref', 'REF-3396', '--json', ...(out ? ['--out', 'scan.json'] : [])], root);
     const text = out ? readFileSync(join(root, 'scan.json'), 'utf-8') : stdout.mock.calls.map(([chunk]) => String(chunk)).join('');
     expect(JSON.parse(text)).toEqual(scanCorpus(root, { ref: 'REF-3396' }));
+    expect(JSON.parse(text).findings.every((finding: { match: string }) => finding.match === 'This analysis was AI-generated')).toBe(true);
   });
 
   it('#4797 keeps JSON parseable with quarantine and emits before fail-on rejects', async () => {

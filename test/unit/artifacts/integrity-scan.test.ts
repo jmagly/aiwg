@@ -30,6 +30,95 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('scanCorpus (#1506)', () => {
+
+  it.each([
+    '---\ntitle: LitLLM – AI-Powered Literature Review Tool\ntype: tool\n---',
+    '# REF-059: LitLLM – AI-Powered Literature Review Tool',
+    '## Document Profile\n| Field | Value |\n|---|---|\n| Title | Literature Review Tool |\n| Type | tool |',
+    '# REF-001: A Literature Review',
+  ])('#4813 ignores title words for submission risk: %s', body => {
+    doc('documentation/references/REF-059-tool.md', body);
+    expect(scanCorpus(root).findings).toEqual([]);
+  });
+
+  it.each(['citations', 'radar'])('#4813 ignores sidecar identity in %s', sidecar => {
+    doc(`documentation/${sidecar}/REF-059-${sidecar}.md`,
+      '---\ntitle: LitLLM – AI-Powered Literature Review Tool\nsource_type: survey\n---\n## Document Profile\n| Type | position paper |');
+    expect(scanCorpus(root).findings).toEqual([]);
+  });
+
+  it.each([
+    '| Node 2 | Taxonomy Leaf | Count |\n|---|---|---|\n| placeholder | placeholder | 32 |',
+    '| Node 2 | Taxonomy Leaf |\n|---|---|\n| placeholder | token |\n| placeholder | token |\n| control | token |',
+  ])('#4813 recognizes categorical data by table structure: %s', body => {
+    doc('documentation/references/REF-3625-table.md', body);
+    expect(scanCorpus(root).findings).toEqual([]);
+  });
+
+  it.each([
+    '**Corpus Grade**: `A-` (calibrated under WORKSPACE.md\'s 2026-10-17 Replication Rule)',
+    '| GRADE rationale | The rating is calibrated; results are simulated for grading. |',
+  ])('#4813 ignores grade/rating lines even with a custom trigger: %s', body => {
+    doc('documentation/integrity-patterns.yaml',
+      '- category: experiment-risk\n  severity: high\n  weight: 25\n  regex: "\\\\b(calibrated|results are simulated)\\\\b"\n  description: Non-final experiment\n');
+    doc('documentation/references/REF-3968-grade.md', body);
+    expect(scanCorpus(root).findings).toEqual([]);
+  });
+
+  it('#4813 skips corpus template files', () => {
+    doc('documentation/references/TEMPLATE-paper.md', 'TBD\nREF-XXX: (To be filled in)');
+    expect(scanCorpus(root).findings).toEqual([]);
+  });
+
+  it.each([
+    'TbD means tracking-by-detection.',
+    'Arch. d. sc. phys. XXX. 159—161',
+    'Phil. Magaz. (3) XXX. 366',
+    '| Citation | Volume |\n|---|---|\n| Historical source | XXX |',
+    '`REF-XXX.md`, `SLOT_xxx`, and `{xxx}` are source slots.',
+    '"<!-- TODO: add examples -->" is quoted README content.',
+    '“folders [TODO] for unknowns” describes the source convention.',
+    '> folders [TODO] for unknowns',
+    '```markdown\n<!-- TODO: add examples -->\n```',
+    'a new REF-XXX should be created',
+  ])('#4813 excludes source content and naming conventions: %s', body => {
+    doc('documentation/references/REF-001-source.md', body);
+    expect(scanCorpus(root).findings).toEqual([]);
+  });
+
+  it.each([
+    ['| Refresh | TBD on next refresh |', 'template-residue', 'TBD', 'high', 25],
+    ['- **REF-XXX**: (To be filled in)', 'template-residue', 'XXX', 'high', 25],
+    ['REF-XXX: (To be filled in)', 'template-residue', 'XXX', 'high', 25],
+    ['The DOI is https://doi.org/10.1016/j.neucom.2025.xxx in the source.', 'template-residue', 'xxx', 'high', 25],
+    ['| Field | Value |\n|---|---|\n| Outcome | placeholder |', 'placeholder-data', 'placeholder', 'high', 25],
+    ['---\ndocument_type: position\n---', 'submission-risk', 'position', 'low', 5],
+    ['The results are simulated.', 'experiment-risk', 'results are simulated', 'high', 25],
+  ])('#4813 preserves genuine debt and exposes its match: %s', (body, category, match, severity, weight) => {
+    doc('documentation/references/REF-001-debt.md', body);
+    const findings = scanCorpus(root).findings;
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ category, match, severity, weight });
+  });
+
+  it('#4813 locates a folded type value in the original source', () => {
+    doc('documentation/references/REF-001-paper.md', '---\nsource_type: >-\n  survey paper\n---');
+    expect(scanCorpus(root).findings).toEqual([expect.objectContaining({
+      line: 3, match: 'survey paper', excerpt: 'survey paper', category: 'submission-risk',
+    })]);
+  });
+
+  it('#4813 centers a long excerpt on the affirmative match, preserving source text', () => {
+    const prefix = 'Not evidence that results are fabricated. ' + 'Earlier context. '.repeat(30);
+    doc('documentation/references/REF-155-long.md', prefix + 'The results are simulated. ' + 'Later context. '.repeat(30));
+    const findings = scanCorpus(root).findings;
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ match: 'results are simulated', category: 'experiment-risk' });
+    expect(findings[0].excerpt).toContain('The results are simulated.');
+    expect(findings[0].excerpt.length).toBeLessThanOrEqual(220);
+    expect(findings[0].excerpt).toMatch(/^\.\.\..*\.\.\.$/);
+  });
+
   it.each([
     'The refusal is "Sorry, I cannot respond to this content".',
     '`"Sorry, I cannot"` is a refusal example.',
@@ -81,7 +170,6 @@ describe('scanCorpus (#1506)', () => {
     '---\ncontent_type: review article\n---',
     '---\nsource_type: >-\n  survey paper\n---',
     '---\r\nsource_type: survey paper\r\n---\r\n',
-    '# REF-001: A Literature Review',
     '## Document Profile\n| Field | Value |\n|---|---|\n| Content type | Position paper |',
     '## Document Profile\n- **Source Type**: Survey paper',
   ])('#4810 retains own content-type risk: %s', (body) => {
@@ -280,6 +368,8 @@ describe('quarantine reports + fail-on (#1506)', () => {
     const report = readFileSync(join(root, written[0]), 'utf-8');
     expect(report).toContain('recommendation: quarantine');
     expect(report).toContain('| critical | llm-meta-comment |');
+    expect(report).toContain('| Match | Excerpt |');
+    expect(report).toContain(r.findings[0].match);
     // REF-011 (pass) got no report
     expect(existsSync(join(root, '.aiwg/research/quarantine/REF-011-llm-artifact-scan.md'))).toBe(false);
   });
