@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync, readdirSync } from 'n
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 const fixtures = resolve('test/fixtures/host-exposure');
 const exposure = resolve('agentic/code/frameworks/forensics-complete/skills/exposure-analysis/scripts/analyze.mjs');
@@ -124,6 +125,105 @@ describe('exposure reconstruction', () => {
   });
 });
 
+describe('exposure reconstruction: rule matching details', () => {
+  const minimal = overrides => ({ host: 'fixture-min', capturedAt: '2026-11-01T00:00:00Z', ingressInterface: 'eth0', docker: '[]', ...overrides });
+  const header = 'Netid State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n';
+  const byPort = (items, port, family) => items.find(item => item.port === port && (family === undefined || item.family === family));
+  it('matches protocol, connection state, LOG targets, destinations and chain loops exactly', () => {
+    const { report } = run(exposure, minimal({
+      ss: header + ['0.0.0.0:53', '0.0.0.0:80', '0.0.0.0:8080', '0.0.0.0:9000', '203.0.113.5:443', '203.0.113.5:444']
+        .map(endpoint => `tcp LISTEN 0 128 ${endpoint} 0.0.0.0:*`).join('\n') + '\n',
+      iptables4: ['*filter', ':INPUT DROP [0:0]', ':FORWARD DROP [0:0]', ':LOOP - [0:0]',
+        '-A INPUT -p udp --dport 53 -j ACCEPT',
+        '-A INPUT -p tcp -m conntrack --ctstate ESTABLISHED --dport 80 -j ACCEPT',
+        '-A INPUT -p tcp --dport 8080 -j LOG',
+        '-A INPUT -p tcp --dport 8080 -j ACCEPT',
+        '-A INPUT -p tcp --dport 9000 -j LOOP',
+        '-A INPUT -d 203.0.113.5/32 -p tcp --dport 443 -j ACCEPT',
+        '-A INPUT -d 203.0.113.9/32 -p tcp --dport 444 -j ACCEPT',
+        '-A LOOP -j LOOP', 'COMMIT', ''].join('\n'),
+      iptables6: '*filter\n:INPUT DROP [0:0]\nCOMMIT\n',
+    }));
+    const verdict = port => byPort(report.hostExposures, port, 4).verdict;
+    expect(verdict(53)).toBe('blocked on captured host path'); // UDP accept must not admit a TCP listener
+    expect(verdict(80)).toBe('blocked on captured host path'); // ESTABLISHED-only accept does not admit new connections
+    expect(verdict(8080)).toBe('accepted on captured host path'); // LOG is non-terminal
+    expect(verdict(9000)).toBe('unknown'); // a jump loop is not proof of anything
+    expect(verdict(443)).toBe('accepted on captured host path'); // listener address matches -d
+    expect(verdict(444)).toBe('blocked on captured host path'); // listener address differs from -d
+  });
+  it('classifies listener scopes and owners from ss output', () => {
+    const { report } = run(exposure, minimal({
+      ss: header + [
+        'tcp LISTEN 0 128 172.20.0.1:5000 0.0.0.0:* users:(("app",pid=1,fd=1))',
+        'tcp LISTEN 0 128 [::1]:5001 [::]:*',
+        'tcp LISTEN 0 128 8.8.8.8:5002 0.0.0.0:*',
+        'tcp LISTEN 0 128 127.0.0.1:5003 0.0.0.0:*',
+        'tcp LISTEN 0 128 [fd00::1]:5004 [::]:*', ''].join('\n'),
+      iptables4: '*filter\n:INPUT DROP [0:0]\nCOMMIT\n', iptables6: '*filter\n:INPUT DROP [0:0]\nCOMMIT\n',
+    }));
+    const scopes = Object.fromEntries(report.listeners.map(listener => [listener.port, listener.scope]));
+    expect(scopes).toEqual({ 5000: 'private', 5001: 'loopback', 5002: 'public', 5003: 'loopback', 5004: 'private' });
+    expect(byPort(report.listeners, 5000).owner).toBe('"app",pid=1,fd=1');
+    expect(byPort(report.listeners, 5001).owner).toBe('unknown');
+  });
+  it('does not call a rule stale when a wildcard-family listener uses its port, and flags public-source allow-all rules', () => {
+    const data = capture();
+    data.ss += 'tcp LISTEN 0 128 *:5432 *:* users:(("postgres",pid=1,fd=1))\n';
+    data.iptables4 = data.iptables4.replace('-A INPUT -p tcp --dport 22 -j DROP',
+      '-A INPUT -p tcp --dport 22 -j DROP\n-A INPUT -s 198.51.100.0/24 -j ACCEPT\n-A INPUT -s 10.0.0.0/8 -j ACCEPT');
+    const { report } = run(exposure, data);
+    expect(report.findings.filter(finding => finding.code === 'stale-rule' && finding.port === 5432)).toEqual([]);
+    const broad = report.findings.filter(finding => finding.code === 'over-broad-source');
+    expect(broad.map(finding => finding.rule)).toEqual(['-A INPUT -s 198.51.100.0/24 -j ACCEPT']);
+    expect(report.findings.filter(finding => finding.code === 'over-broad-cdn')).toHaveLength(1);
+  });
+  it.each([['127.0.0.1', 'loopback'], ['10.8.0.2', 'vpn']])('treats a Docker publish bound to %s as a restricted bind, not internet-reachable', (address, expectedScope) => {
+    const data = capture();
+    const docker = JSON.parse(data.docker);
+    docker[0].NetworkSettings.Ports['6379/tcp'][0].HostIp = address;
+    data.docker = JSON.stringify(docker);
+    const { report } = run(exposure, data);
+    expect(report.exposures[0]).toMatchObject({ address, scope: expectedScope, verdict: 'restricted bind; routing requires review' });
+    expect(codes(report)).not.toContain('docker-ufw-bypass');
+  });
+  it('derives docker-ufw-bypass from a UFW deny alone, and only when UFW denies that port', () => {
+    const data = capture();
+    data.iptables4 = data.iptables4.replace('-A INPUT -p tcp --dport 6379 -j DROP\n', '');
+    expect(codes(run(exposure, data).report)).toContain('docker-ufw-bypass');
+    data.ufw = data.ufw.replace('6379/tcp DENY IN Anywhere', '6379/tcp ALLOW IN Anywhere');
+    expect(codes(run(exposure, data).report)).not.toContain('docker-ufw-bypass');
+  });
+  it('reports each missing evidence class, UNKNOWN status and exit 3 when nothing else is wrong', () => {
+    const result = run(exposure, { host: 'fixture-empty', capturedAt: '2026-11-01T00:00:00Z' });
+    expect(result.status).toBe(3);
+    expect(codes(result.report).sort()).toEqual(['missing-docker-evidence', 'missing-ipv4-evidence', 'missing-ipv6-evidence', 'missing-listener-evidence']);
+    expect(result.report.summary).toEqual({ status: 'UNKNOWN', failed: 0, unknown: 4 });
+  });
+  it('passes with exit 0 only when every evidence class is present and nothing is exposed', () => {
+    const filter = '*filter\n:INPUT DROP [0:0]\n:FORWARD DROP [0:0]\nCOMMIT\n';
+    const result = run(exposure, { host: 'fixture-clean', capturedAt: '2026-11-01T00:00:00Z', docker: '[]', iptables4: filter, iptables6: filter,
+      ss: 'Netid State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\ntcp LISTEN 0 128 127.0.0.1:9090 0.0.0.0:*\n' });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.report.summary).toEqual({ status: 'PASS', failed: 0, unknown: 0 });
+    expect(result.report.findings).toEqual([]);
+  });
+  it('records whether each capture hash was matched or merely absent', () => {
+    const data = capture();
+    data.hashes = { ss: createHash('sha256').update(data.ss).digest('hex') };
+    const { report, status } = run(exposure, data);
+    expect(status).toBe(2);
+    expect(report.evidence.ss.verification).toBe('matched supplied collection hash');
+    expect(report.evidence.docker.verification).toBe('collection hash not supplied');
+  });
+  it('rejects unexpected command-line arguments', () => {
+    const result = spawnSync(process.execPath, [exposure, '--snapshot'], { encoding: 'utf8', timeout: 20_000 });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Usage: analyze.mjs --snapshot');
+    expect(result.stdout).toBe('');
+  });
+});
+
 describe('read-only hardening', () => {
   it('flags short and long compose publishes without binds and preserves explicit IPv6 binds', () => {
     const result = run(hardening, capture(), ['--compose', join(fixtures, 'compose.yaml')]);
@@ -178,6 +278,53 @@ describe('read-only hardening', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toMatch(/read-only.*operator/i);
     expect(readdirSync(result.dir)).toEqual(['snapshot.json']);
+  });
+  const compliant = () => ({
+    ssh: { passwordAuthentication: 'no', permitRootLogin: 'no', maxAuthTries: 3, caTrustReviewed: true, authorizedKeysFromRestricted: true },
+    firewall: { defaultDeny4: true, defaultDeny6: true, persistent: true },
+    docker: { userGuard: true, afterVpn: true, liveRestore: true, explicitBinds: true },
+    datastores: { authAcl: true, redisDangerousCommandsRestricted: true, postgresConnectionLogging: true, appRolesNotSuperuser: true },
+    exporters: { privateBind: true, fixedTargets: true },
+    audit: { rulesLoaded: true, retentionReviewed: true },
+  });
+  it('passes with exit 0 and no plan when every control is satisfied', () => {
+    const data = capture();
+    data.baseline = compliant();
+    const result = run(hardening, data);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.report.summary).toEqual({ status: 'PASS', passed: 20, failed: 0, unknown: 0 });
+    expect(result.report.plan.backups).toEqual([]);
+    expect(result.report.plan.diff).toBe('');
+    expect(result.report.plan.transaction).toBeNull();
+  });
+  it.each([[1, 'PASS'], [3, 'PASS'], [4, 'FAIL'], [0, 'FAIL'], [-1, 'FAIL'], [2.5, 'FAIL'], ['3', 'UNKNOWN']])('grades MaxAuthTries %j as %s', (value, status) => {
+    const data = capture();
+    data.baseline = compliant();
+    data.baseline.ssh.maxAuthTries = value;
+    const check = run(hardening, data).report.checks.find(entry => entry.id === 'ssh.maxAuthTries');
+    expect(check.status).toBe(status);
+  });
+  it('requires a rollback transaction only for lockout-sensitive failures', () => {
+    const data = capture();
+    data.baseline = compliant();
+    data.baseline.datastores.authAcl = false;
+    const datastore = run(hardening, data);
+    expect(datastore.status).toBe(2);
+    expect(datastore.report.plan.transaction).toBeNull();
+    expect(datastore.report.plan.diff).toBe('--- datastore configuration\n- control datastores.authAcl: failed\n+ recommendation: Require datastore authentication and least-privilege ACLs');
+    data.baseline.datastores.authAcl = true;
+    data.baseline.exporters.privateBind = false;
+    expect(run(hardening, data).report.plan.transaction).toMatchObject({ operatorOnly: true, rollbackDeadlineSeconds: 300 });
+  });
+  it('reports host networking and wildcard publishes in Compose, including bracketed IPv6 and protocol suffixes', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aiwg-compose-'));
+    dirs.push(dir);
+    const compose = join(dir, 'compose.yaml');
+    writeFileSync(compose, ['services:', '  web:', '    network_mode: host', '  api:', '    ports:',
+      '      - "0.0.0.0:80:80"', '      - "[::]:443:443"', '      - "127.0.0.1:53:53/udp"', '      - target: 8080', '        host_ip: 0.0.0.0', ''].join('\n'));
+    const { report } = run(hardening, capture(), ['--compose', compose]);
+    const summary = report.findings.map(finding => `${finding.code}@${finding.location}`);
+    expect(summary).toEqual(['host-network@web', 'wildcard-bind@services.api.ports[0]', 'wildcard-bind@services.api.ports[1]', 'wildcard-bind@services.api.ports[3]']);
   });
 });
 
