@@ -20,6 +20,7 @@ import * as fs from 'fs';
 import { refIdFromFilename } from '../../research/identity.js';
 import * as path from 'path';
 import { load as loadYaml } from 'js-yaml';
+import { parseFrontmatter } from '../corpus-views/ref-parser.js';
 
 export type Severity = 'none' | 'low' | 'medium' | 'high' | 'critical';
 
@@ -68,7 +69,9 @@ const PATTERNS_FILE = ['documentation', 'integrity-patterns.yaml'];
 
 /** Built-in pattern catalog. Ports the section9 PATTERNS list. */
 export const DEFAULT_INTEGRITY_PATTERNS: IntegrityPattern[] = [
-  { category: 'llm-meta-comment', severity: 'critical', weight: 35, regex: "\\b(as an ai language model|i cannot|i can(?:not|'t) browse|here is a \\d+\\s+word summary)\\b", description: 'Visible assistant/system meta-comment' },
+  { category: 'llm-meta-comment', severity: 'critical', weight: 35,
+    regex: String.raw`(?:^\s*(?:[-*+]\s+)?|[.!?]\s+)(?:as an ai language model|i can(?:not|['’]t) browse|(?:i['’]m sorry,?\s*(?:but\s+)?|sorry,?\s*)i (?:can(?:not|['’]t)|am unable)|here is a \d+\s+word summary)\b`,
+    description: 'Visible assistant/system meta-comment' },
   { category: 'llm-meta-comment', severity: 'critical', weight: 35, regex: '\\b(would you like me to|let me know if you want|i hope this helps|i have provided)\\b', description: 'Conversational assistant residue' },
   { category: 'placeholder-data', severity: 'critical', weight: 40, regex: '\\b(fill (?:in|this) with (?:the )?real (?:numbers|data|results)|replace with actual|insert actual)\\b', description: 'Explicit instruction to replace fabricated or illustrative data' },
   // Match markers and unfinished field/cell values, rather than reports about them.
@@ -137,6 +140,59 @@ function* iterFiles(targets: string[]): Generator<string> {
   }
 }
 
+/** Match document voice without treating quoted examples as assistant residue. */
+function unquoted(text: string): string {
+  return text.replace(/(`+)[\s\S]*?\1|"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)'(?:[^']|(?<=\w)'(?=\w))*'(?!\w)/g,
+    match => match.replace(/[^\n]/g, ' '));
+}
+
+// Same escaped-pipe convention as the citation-table reader.
+function tableCells(line: string): string[] {
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/)
+    .map(cell => cell.replace(/\\\|/g, '|').trim());
+}
+
+function fieldName(text: string): string {
+  return text.replace(/[`*]|__/g, '').replace(/[-_]/g, ' ').trim().toLowerCase();
+}
+
+const TYPE_FIELD = /^(?:(?:source|content|document|paper) )?type$|^genre$/;
+
+/** Only identity fields describe this REF; cited titles and narrative do not. */
+function submissionText(line: string, inFrontmatter: boolean, metadata: Record<string, unknown>,
+  inProfile: boolean, ownHeading: boolean): string {
+  let field = '';
+  let value = '';
+  if (inFrontmatter) {
+    const key = line.match(/^([\w-]+):/);
+    if (!key) return '';
+    field = fieldName(key[1]);
+    value = String(metadata[key[1]] ?? '');
+  } else if (ownHeading) {
+    return line;
+  } else if (inProfile) {
+    const cells = line.trim().startsWith('|') ? tableCells(line) : [];
+    const pair = line.match(/^\s*(?:[-*+]\s+)?\*{0,2}([^:]+?):\*{0,2}\s*(.*)$/);
+    field = fieldName(cells[0] ?? pair?.[1] ?? '');
+    value = cells[1] ?? pair?.[2] ?? '';
+  }
+  if (field === 'title') return value;
+  if (!TYPE_FIELD.test(field)) return '';
+  value = value.replace(/[-_]/g, ' ').trim();
+  // Preserve survey/position subtypes: the source-type registry folds these to paper/other.
+  return /^(survey|position)$/i.test(value) ? `${value} paper` : value;
+}
+
+/** Negation applies within the claim's clause, not an earlier sentence. */
+function affirmativeExperiment(line: string, pattern: RegExp): boolean {
+  const re = new RegExp(pattern.source, 'ig');
+  for (const match of line.matchAll(re)) {
+    const prefix = line.slice(0, match.index).split(/[.!?;]|\bbut\b|\bhowever\b/i).pop() ?? '';
+    if (!/\b(?:not|never|no|cannot|can['’]t|isn['’]t|aren['’]t|doesn['’]t)\b/i.test(prefix)) return true;
+  }
+  return false;
+}
+
 function scanFile(root: string, file: string, patterns: CompiledPattern[]): Finding[] {
   const findings: Finding[] = [];
   const ref = refFromPath(file);
@@ -147,9 +203,38 @@ function scanFile(root: string, file: string, patterns: CompiledPattern[]): Find
   } catch (e) {
     return [{ ref, path: rel, line: 0, category: 'read-error', severity: 'high', weight: 20, description: `Could not read file: ${String(e)}`, excerpt: '' }];
   }
+  const metadata = parseFrontmatter(`${lines.join('\n').replace(/\r\n/g, '\n')}\n`);
+  const voiceLines = unquoted(lines.join('\n')).split('\n');
+  const fmEnd = lines[0]?.trim() === '---' ? lines.findIndex((line, i) => i > 0 && line.trim() === '---') : -1;
+  let profileLevel = 0;
+  let seenTitle = false;
+  let headers: string[] = [];
   for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const heading = line.match(/^\s*(#{1,6})\s+(.+)/);
+    const ownHeading = !!heading && heading[1].length === 1 && !seenTitle;
+    if (ownHeading) seenTitle = true;
+    if (heading) {
+      if (heading[1].length <= profileLevel) profileLevel = 0;
+      if (/^document profile\s*#*\s*$/i.test(heading[2])) profileLevel = heading[1].length;
+    }
+    const cells = line.trim().startsWith('|') ? tableCells(line) : [];
+    if (!cells.length) headers = [];
+    else if (/^\s*\|?\s*:?-{3,}/.test(lines[i + 1] ?? '')) headers = cells.map(fieldName);
     for (const p of patterns) {
-      if (p.re.test(lines[i])) {
+      let candidate = line;
+      if (p.category === 'submission-risk') {
+        candidate = submissionText(line, i > 0 && i < fmEnd, metadata, profileLevel > 0, ownHeading);
+      } else if (p.category === 'llm-meta-comment') {
+        candidate = cells.length ? tableCells(voiceLines[i]).map((cell, index) =>
+          /^(?:(?:paper|work) )?title$/.test(headers[index] ?? '') ? '' : cell).join(' | ') : voiceLines[i];
+      } else if (p.category === 'placeholder-data' && cells.length > 1) {
+        candidate = `| ${cells.map((cell, index) =>
+          /^(?:placeholder|dummy data|sample data|illustrative only|synthetic example values?)$/i.test(cell)
+          && /^(?:(?:token|experimental) )?(?:condition|label|method|variant|treatment)$/.test(headers[index] ?? '')
+            ? '' : cell).join(' | ')} |`;
+      }
+      if (p.re.test(candidate) && (p.category !== 'experiment-risk' || affirmativeExperiment(candidate, p.re))) {
         findings.push({ ref, path: rel, line: i + 1, category: p.category, severity: p.severity, weight: p.weight, description: p.description, excerpt: excerpt(lines[i]) });
       }
     }
