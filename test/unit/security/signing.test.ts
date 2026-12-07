@@ -55,6 +55,11 @@ describe('marketplace canonical signatures keep their golden bytes (#2716)', () 
   it('verifies the golden vector and rejects tampering', () => {
     expect(marketplace.verifyCanonicalSignature(document, golden as never)).toBe(true);
     expect(marketplace.verifyCanonicalSignature({ ...document, a: 'e' }, golden as never)).toBe(false);
+    expect(marketplace.verifyCanonicalSignature(document,
+      { ...golden, signature: Buffer.alloc(64).toString('base64') } as never)).toBe(false);
+    const changed = { ...document, a: 'forged' };
+    const payloadSha256 = createHash('sha256').update(marketplace.canonicalJson(changed)).digest('hex');
+    expect(marketplace.verifyCanonicalSignature(changed, { ...golden, payloadSha256 } as never)).toBe(false);
   });
 
   it('keeps the marketplace key-type error message', () => {
@@ -83,6 +88,10 @@ describe('shared Ed25519 canonical-document signing (#2716)', () => {
     });
     expect(verifyCanonicalSignature({ a: 'x', b: 1 }, signature)).toBe(true);
     expect(verifyCanonicalSignature({ a: 'x', b: 2 }, signature)).toBe(false);
+    expect(verifyCanonicalSignature({ a: 'x', b: 1 },
+      { ...signature, signature: Buffer.alloc(64).toString('base64') })).toBe(false);
+    const otherKey = generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+    expect(verifyCanonicalSignature({ a: 'x', b: 1 }, { ...signature, publicKey: otherKey })).toBe(false);
     expect(signingKeyId(PUBLIC_KEY_PEM)).toBe(signature.keyId);
   });
 

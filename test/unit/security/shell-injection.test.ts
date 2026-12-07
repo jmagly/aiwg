@@ -201,14 +201,15 @@ if (args[0] === 'auth') process.stderr.write('Logged in to github.com account te
 else if (args[1] === 'list') process.stdout.write(JSON.stringify([{ number: 42, state: 'OPEN' }]));
 else if (args[1] === 'view' && args[0] === 'pr') process.stdout.write(JSON.stringify({ state: 'OPEN', reviews: [] }));
 else if (args[1] === 'rate_limit') process.stdout.write(JSON.stringify({ resources: { core: { limit: 5000, remaining: 4999, reset: 1 } } }));
-else if (args[0] === 'api') process.stdout.write('[]');
+else if (args[0] === 'api') process.stdout.write(JSON.stringify([{ id: 9, path: 'src/app.ts', body: 'Review this line.' }]));
 `);
     expect(getUsername().username).toBe('tester');
     expect(forkRepo('owner/repo').alreadyExists).toBe(true);
     expect(getPRStatus(42).status.state).toBe('OPEN');
     expect(checkPRExists('owner/repo').hasPR).toBe(true);
     expect(getPRReviews(42).reviews).toEqual([]);
-    expect(getPRReviewComments(42).comments).toEqual([]);
+    expect(getPRReviewComments(42)).toEqual({ success: true,
+      comments: [{ id: 9, path: 'src/app.ts', body: 'Review this line.' }], error: null });
     expect(checkRateLimit().remaining).toBe(4999);
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { assessPrEvidence, collectPrEvidence } from '../../../tools/security/pr-evidence-receipt.mjs';
@@ -117,6 +118,20 @@ describe('PR evidence receipts', () => {
     expect(schema.properties.assessed.items.properties.surface.enum).toContain('pull-request-diff-summary');
     expect(result.evidenceManifest.length).toBeGreaterThan(3);
     expect(result.evidenceManifest.every((entry: any) => /^[a-f0-9]{64}$/.test(entry.sha256))).toBe(true);
+    const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+    const sources = {
+      title: fixture.title, body: fixture.body, 'body-history:0': fixture.bodyHistory[0].body,
+      ...Object.fromEntries(Object.entries(fixture.blobs).map(([path, content]) => [`file:${path}`, content])),
+    };
+    expect(Object.fromEntries(result.evidenceManifest.map((entry: any) => [entry.sourceId, entry.sha256])))
+      .toEqual(Object.fromEntries(Object.entries(sources).map(([id, content]) => [id, hash(String(content))])));
+    expect(result.body.current.sha256).toBe(hash(fixture.body));
+    expect(result.body.history[0].sha256).toBe(hash(fixture.bodyHistory[0].body));
+    for (const kind of ['bodyHistory', 'comments', 'reviews', 'reviewComments', 'checks', 'commits', 'files']) {
+      expect(result.collection[kind].sha256, kind).toBe(hash(JSON.stringify(fixture[kind] ?? [])));
+    }
+    const { sha256, ...unsigned } = result;
+    expect(sha256).toBe(hash(JSON.stringify(unsigned)));
     expect(result.evidenceManifest.find((entry: any) => entry.sourceId === 'file:FIFA/fc-market/src/app.ts')
       .lineCoverage).toEqual({ assessed: 1, total: 1 });
     expect(result.actionTrail[0].head).toBe(fixture.head);
