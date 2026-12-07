@@ -557,6 +557,19 @@ export function armIdentity(plan, project, packageRoot, { requireCompoundChecks 
       transport_sha256: fs.existsSync(helper) ? sourceDigest(helper) : null })).digest('hex') };
 }
 
+/** Resolve the nearest existing ancestor through symlinks and keep the not-yet-created remainder. */
+function physicalPath(target) {
+  let existing = path.resolve(target);
+  const rest = [];
+  while (!fs.existsSync(existing)) {
+    const parent = path.dirname(existing);
+    if (parent === existing) break;
+    rest.unshift(path.basename(existing));
+    existing = parent;
+  }
+  return path.join(fs.realpathSync(existing), ...rest);
+}
+
 export async function executePlan(plan, { output, baseline, packageRoot, expectedIdentity, expectedBaselineIdentity, requireCompoundChecks = false,
   spawn, runEvaluation, bootstrap = spawnSync, accountHome, executable, authTarget, skillsReference } = {}) {
   if (!output) throw new Error('--output is required for real runs (preserves traces)');
@@ -564,7 +577,11 @@ export async function executePlan(plan, { output, baseline, packageRoot, expecte
   if (!fs.statSync(project).isDirectory()) throw new Error('--project must be a deployed fixture directory');
   const contextFile = path.join(project, plan.provider === 'claude' ? 'CLAUDE.md' : 'AGENTS.md');
   if (!fs.existsSync(contextFile)) throw new Error(`Missing deployed provider context: ${contextFile}`);
-  const relativeOutput = path.relative(project, path.resolve(output));
+  // Compare physical paths: a symlinked output or parent must not lead into the fixture.
+  let outputStat = null;
+  try { outputStat = fs.lstatSync(output); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (outputStat?.isSymbolicLink()) throw new Error('--output must not be a symlink');
+  const relativeOutput = path.relative(fs.realpathSync(project), physicalPath(output));
   if (!relativeOutput.startsWith(`..${path.sep}`) && relativeOutput !== '..' && !path.isAbsolute(relativeOutput)) {
     throw new Error('--output must be outside --project so earlier answers cannot enter later probes');
   }
