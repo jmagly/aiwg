@@ -24,6 +24,7 @@ while (( $# )); do
   if [[ "$1" == --output ]]; then output="$2"; shift; fi
   shift
 done
+if [[ -s "$output" ]]; then echo retained; else echo empty; fi >> "$TEST_DIR/partial-state"
 if (( count <= FAILURES )); then
   echo partial >> "$output"
   echo 'simulated DNS/HTTP fetch failure' >&2
@@ -73,6 +74,7 @@ describe('pinned OMP binary acquisition', () => {
     expect(f.run(fetchStep.run).status).toBe(0);
     expect(f.run(verifyStep.run).status).toBe(0);
     expect(f.lines('requests')).toHaveLength(3);
+    expect(f.lines('partial-state')).toEqual(['empty', 'empty', 'empty']);
     expect(f.lines('delays')).toEqual(['2', '4']);
     expect(readFileSync(f.env.OMP_BINARY, 'utf8')).toBe(payload);
     expect(readdirSync(f.dir).some(name => name.includes('.part.'))).toBe(false);

@@ -7,14 +7,15 @@
  */
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const ROOT = process.cwd();
 
-function lint(args = []) {
+function lint(args = [], cwd = ROOT) {
   const out = execFileSync('node', [path.join(ROOT, 'tools/lint/rule-triggers.mjs'), ...args], { timeout: 60_000,
-    cwd: ROOT, encoding: 'utf8',
+    cwd, encoding: 'utf8',
   });
   return out;
 }
@@ -43,6 +44,18 @@ describe('rule trigger coverage lint (#2544)', () => {
       'delivery-policy', 'ops-safety', 'respect-repo-access-manifest',
     ]) {
       expect(report.missing.some((p) => p.endsWith(`/${name}.md`))).toBe(false);
+      const root = mkdtempSync(path.join(tmpdir(), 'aiwg-rule-trigger-'));
+      try {
+        const relative = `agentic/code/addons/example/rules/${name}.md`;
+        const file = path.join(root, relative);
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, '---\ntriggers:\n  - "require operator approval"\n---\n# Policy\n');
+        expect(JSON.parse(lint(['--json'], root))).toEqual({ total: 1, withTriggers: 1, missing: [] });
+        writeFileSync(file, '# Policy without triggers\n');
+        expect(JSON.parse(lint(['--json'], root))).toEqual({ total: 1, withTriggers: 0, missing: [relative] });
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
     }
   });
 
