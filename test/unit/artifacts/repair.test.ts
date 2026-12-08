@@ -96,6 +96,8 @@ describe('repairProjectArtifacts', () => {
     expect(preview.archivedConflicts).toHaveLength(1);
     expect(preview.archivedConflicts[0]).toMatch(/^archive\/local-corpus-migration\/conflicts\/local\/research\/divergent\.md\.[a-f0-9]{12}$/);
     expect(existsSync(join(projectDir, '.aiwg', 'research', 'new.md'))).toBe(true);
+    expect(existsSync(join(artifactRoot, 'research', 'new.md'))).toBe(false);
+    expect(existsSync(join(artifactRoot, preview.archivedConflicts[0]))).toBe(false);
 
     const applied = await repairProjectArtifacts({ projectDir, apply: true });
     expect(applied.after.classification).toBe('healthy-split-root');
