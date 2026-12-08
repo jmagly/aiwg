@@ -42,6 +42,7 @@ export class FrameworkMigration {
     const migrationId = this.generateMigrationId();
     const errors: MigrationError[] = [];
     const conflicts: Conflict[] = [];
+    const movedTargets: string[] = [];
     let backupPath: string | undefined;
 
     try {
@@ -70,7 +71,7 @@ export class FrameworkMigration {
       }
 
       // Create backup if requested
-      if (options.backup && !options.dryRun) {
+      if ((options.backup || options.rollbackOnError) && !options.dryRun) {
         backupPath = await this.createBackup(migrationId);
       }
 
@@ -115,6 +116,7 @@ export class FrameworkMigration {
         try {
           if (await this.moveResource(sourcePath, targetPath, options, conflicts, resource)) {
             filesMoved++;
+            movedTargets.push(targetPath);
           }
         } catch (error: any) {
           errors.push({
@@ -134,6 +136,7 @@ export class FrameworkMigration {
         try {
           if (await this.moveResource(sourcePath, targetPath, options, conflicts, resource)) {
             filesMoved++;
+            movedTargets.push(targetPath);
           }
         } catch (error: any) {
           errors.push({
@@ -144,14 +147,24 @@ export class FrameworkMigration {
         }
       }
 
+      const failed = errors.some(e => e.severity !== 'warning');
+      if (failed && options.rollbackOnError && backupPath) {
+        try {
+          await this.rollback(migrationId, movedTargets);
+          filesMoved = 0;
+        } catch (error: any) {
+          errors.push({ path: backupPath, error: `Rollback failed: ${error.message}`, severity: 'critical' });
+        }
+      }
+
       return {
         id: migrationId,
-        success: errors.filter(e => e.severity === 'critical').length === 0,
+        success: !failed,
         backupPath,
         validation: {
-          frameworkSpecificMoved: categorized.frameworkSpecific.length > 0,
-          sharedResourcesMoved: categorized.shared.length > 0,
-          legacyCleanedUp: true
+          frameworkSpecificMoved: !failed && categorized.frameworkSpecific.length > 0,
+          sharedResourcesMoved: !failed && categorized.shared.length > 0,
+          legacyCleanedUp: !failed && conflicts.length === 0
         },
         report: {
           filesMoved,
@@ -163,16 +176,21 @@ export class FrameworkMigration {
         suggestions: errors.length > 0 ? ['Check error details and retry with backup enabled'] : []
       };
     } catch (error: any) {
+      errors.push({ path: this.projectRoot, error: error.message, severity: 'critical' });
+      if (options.rollbackOnError && backupPath) {
+        try {
+          await this.rollback(migrationId, movedTargets);
+        } catch (rollbackError: any) {
+          errors.push({ path: backupPath, error: `Rollback failed: ${rollbackError.message}`, severity: 'critical' });
+        }
+      }
       return {
         id: migrationId,
         success: false,
+        backupPath,
         validation: {},
         report: { filesMoved: 0, frameworkSpecificCount: 0, sharedResourceCount: 0 },
-        errors: [{
-          path: this.projectRoot,
-          error: error.message,
-          severity: 'critical'
-        }],
+        errors,
         conflicts: [],
         suggestions: ['Ensure .aiwg directory exists and is readable']
       };
@@ -329,7 +347,7 @@ export class FrameworkMigration {
    *
    * @param migrationId - Migration ID
    */
-  async rollback(migrationId: string): Promise<void> {
+  async rollback(migrationId: string, movedTargets: string[] = []): Promise<void> {
     const backupPath = path.join(this.projectRoot, '.aiwg', 'backups', migrationId);
 
     try {
@@ -346,6 +364,18 @@ export class FrameworkMigration {
 
       await fs.mkdir(path.dirname(targetPath), { recursive: true });
       await fs.copyFile(sourcePath, targetPath);
+    }
+    // Remove only this migration's new copies; preserve pre-existing targets
+    // restored above and unrelated files created since the snapshot.
+    const originalFiles = new Set(files);
+    const workspacePath = path.join(this.projectRoot, '.aiwg');
+    for (const target of movedTargets) {
+      const relative = path.relative(workspacePath, target);
+      if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) ||
+          path.isAbsolute(relative) || relative.split(path.sep)[0] === 'backups') {
+        throw new Error(`Rollback target outside workspace: ${target}`);
+      }
+      if (!originalFiles.has(relative)) await fs.unlink(target);
     }
   }
 
@@ -411,21 +441,18 @@ export class FrameworkMigration {
     const files: string[] = [];
 
     const walk = async (currentPath: string, relativePath: string = '') => {
-      try {
-        const entries = await fs.readdir(currentPath, { withFileTypes: true });
+      const entries = await fs.readdir(currentPath, { withFileTypes: true });
 
-        for (const entry of entries) {
-          const fullPath = path.join(currentPath, entry.name);
-          const relPath = path.join(relativePath, entry.name);
+      for (const entry of entries) {
+        if (currentPath === path.join(this.projectRoot, '.aiwg') && entry.name === 'backups') continue;
+        const fullPath = path.join(currentPath, entry.name);
+        const relPath = path.join(relativePath, entry.name);
 
-          if (entry.isDirectory()) {
-            await walk(fullPath, relPath);
-          } else {
-            files.push(relPath);
-          }
+        if (entry.isDirectory()) {
+          await walk(fullPath, relPath);
+        } else {
+          files.push(relPath);
         }
-      } catch {
-        // Directory doesn't exist or permission denied
       }
     };
 

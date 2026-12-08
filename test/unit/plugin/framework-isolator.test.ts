@@ -308,6 +308,24 @@ describe('FrameworkIsolator', () => {
   // ===========================
 
   describe('Resource Access Control', () => {
+    describe.each(['canAccess', 'canRead', 'canWrite'] as const)('%s normalization', (method) => {
+      it.each([
+        'codex/../claude/agents/private.md', 'shared/../claude/agents/private.md',
+        'codex/../../outside.md', 'codex/../../../codex/agents/private.md',
+        'codex/agents/../../claude/agents/private.md',
+        'codex/..\\claude/agents/private.md', 'codex/agents/invalid\0.md',
+        '/codex/agents/private.md', 'C:\\codex\\agents\\private.md', ''
+      ])('audit-08: rejects unsafe path %j', async (resource) => {
+        const isolator = new FrameworkIsolator(projectRoot);
+        await expect(isolator[method]('codex', resource)).resolves.toBe(false);
+      });
+      it.each(['codex/agents/./own.md', 'codex/agents/nested/../own.md', 'shared/requirements/./uc.md'])
+      ('allows normalized in-scope path %s', async (resource) => {
+        const isolator = new FrameworkIsolator(projectRoot);
+        await expect(isolator[method]('codex', resource)).resolves.toBe(true);
+      });
+    });
+
     it('should enforce cross-framework access restrictions', async () => {
       await sandbox.createDirectory('.aiwg/claude/agents');
       await sandbox.createDirectory('.aiwg/codex/agents');

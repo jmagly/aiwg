@@ -26,6 +26,16 @@ describe('FrameworkConfigLoader', () => {
   });
 
   describe('loadConfig', () => {
+    it.each([false, true])('audit-08: separates local cache variants, local first=%s', async (localFirst) => {
+      await sandbox.writeFile('.aiwg/claude/settings.json', JSON.stringify({ value: 'base' }));
+      await sandbox.writeFile('.aiwg/claude/settings.local.json', JSON.stringify({ value: 'local' }));
+      const loader = new FrameworkConfigLoader(projectRoot);
+      for (const includeLocal of [localFirst, !localFirst, localFirst]) {
+        const config = await loader.loadConfig('claude', includeLocal ? { includeLocal } : {});
+        expect(config.value).toBe(includeLocal ? 'local' : 'base');
+        expect(loader.getConfigValue('claude', 'value')).toBe(config.value);
+      }
+    });
     it('should load Claude config from .aiwg/claude/settings.json', async () => {
       await sandbox.createDirectory('.aiwg/claude');
       await sandbox.writeFile('.aiwg/claude/settings.json', JSON.stringify({
@@ -41,7 +51,6 @@ describe('FrameworkConfigLoader', () => {
       expect(config.version).toBe('1.0.0');
       expect(config.maxTokens).toBe(100000);
     });
-
     it('should load Codex config from .aiwg/codex/config.yaml', async () => {
       await sandbox.createDirectory('.aiwg/codex');
       await sandbox.writeFile('.aiwg/codex/config.yaml', `
@@ -59,7 +68,6 @@ features:
       expect(config.version).toBe('2.0.0');
       expect(config.features).toContain('autocomplete');
     });
-
     it('should merge framework config with shared config', async () => {
       await sandbox.createDirectory('.aiwg/shared');
       await sandbox.createDirectory('.aiwg/claude');
@@ -84,7 +92,6 @@ features:
       expect(config.framework).toBe('claude');
       expect(config.maxTokens).toBe(100000);
     });
-
     it('should override shared config with framework-specific values', async () => {
       await sandbox.writeFile('.aiwg/workspace.json', JSON.stringify({
         shared: {
@@ -104,7 +111,6 @@ features:
       expect(config.timeout).toBe(10000);  // Framework-specific value
       expect(config.logLevel).toBe('info');  // Shared value
     });
-
     it('should handle missing config files gracefully', async () => {
       await sandbox.createDirectory('.aiwg/claude');
       // No settings.json file
@@ -115,7 +121,6 @@ features:
       expect(config).toBeDefined();
       expect(config.framework).toBe('claude');  // Default value
     });
-
     it('should parse JSON config correctly', async () => {
       await sandbox.createDirectory('.aiwg/claude');
       await sandbox.writeFile('.aiwg/claude/settings.json', JSON.stringify({
@@ -132,7 +137,6 @@ features:
       expect(config.nested.enabled).toBe(true);
       expect(config.nested.options).toEqual(['a', 'b', 'c']);
     });
-
     it('should parse YAML config correctly', async () => {
       await sandbox.createDirectory('.aiwg/codex');
       await sandbox.writeFile('.aiwg/codex/config.yaml', `
@@ -157,7 +161,6 @@ features:
         features: ['feature1', 'feature2']
       });
     });
-
     it('should handle malformed config files gracefully', async () => {
       await sandbox.createDirectory('.aiwg/claude');
       await sandbox.writeFile('.aiwg/claude/settings.json', 'invalid json {{{');
@@ -183,7 +186,6 @@ features:
       const value = loader.getConfigValue('claude', 'maxTokens');
       expect(value).toBe(100000);
     });
-
     it('should fallback to shared value when framework value missing', async () => {
       await sandbox.writeFile('.aiwg/workspace.json', JSON.stringify({
         shared: {
@@ -202,7 +204,6 @@ features:
       const value = loader.getConfigValue('claude', 'timeout');
       expect(value).toBe(5000);
     });
-
     it('should return default when both missing', async () => {
       await sandbox.createDirectory('.aiwg/claude');
       await sandbox.writeFile('.aiwg/claude/settings.json', JSON.stringify({}));
@@ -213,7 +214,6 @@ features:
       const value = loader.getConfigValue('claude', 'nonexistent', 'default-value');
       expect(value).toBe('default-value');
     });
-
     it('should retrieve nested config values', async () => {
       await sandbox.createDirectory('.aiwg/claude');
       await sandbox.writeFile('.aiwg/claude/settings.json', JSON.stringify({
@@ -235,6 +235,15 @@ features:
   });
 
   describe('saveConfig', () => {
+    it('invalidates all cached option variants after saving', async () => {
+      await sandbox.writeFile('.aiwg/claude/settings.json', JSON.stringify({ value: 'old' }));
+      const loader = new FrameworkConfigLoader(projectRoot);
+      const variants = [{}, { includeLocal: true }, { environment: 'test' }, { respectMergeStrategy: true }];
+      for (const options of variants) expect((await loader.loadConfig('claude', options)).value).toBe('old');
+      await loader.saveConfig('claude', { value: 'new' });
+      expect(loader.getConfigValue('claude', 'value', 'missing')).toBe('missing');
+      for (const options of variants) expect((await loader.loadConfig('claude', options)).value).toBe('new');
+    });
     it('should save to framework-specific config file', async () => {
       await sandbox.createDirectory('.aiwg/claude');
 
@@ -243,14 +252,12 @@ features:
         framework: 'claude',
         maxTokens: 200000
       });
-
       const content = await sandbox.readFile('.aiwg/claude/settings.json');
       const config = JSON.parse(content);
 
       expect(config.framework).toBe('claude');
       expect(config.maxTokens).toBe(200000);
     });
-
     it('should preserve shared config when saving framework config', async () => {
       await sandbox.writeFile('.aiwg/workspace.json', JSON.stringify({
         shared: {
@@ -265,14 +272,12 @@ features:
         framework: 'claude',
         maxTokens: 100000
       });
-
       // Shared config should still exist
       const sharedContent = await sandbox.readFile('.aiwg/workspace.json');
       const sharedConfig = JSON.parse(sharedContent);
 
       expect(sharedConfig.shared.projectName).toBe('Test Project');
     });
-
     it('should create config file if it does not exist', async () => {
       await sandbox.createDirectory('.aiwg/claude');
 
@@ -280,7 +285,6 @@ features:
       await loader.saveConfig('claude', {
         framework: 'claude'
       });
-
       const exists = await sandbox.fileExists('.aiwg/claude/settings.json');
       expect(exists).toBe(true);
     });
@@ -310,7 +314,6 @@ features:
       expect(config.timeout).toBe(10000);  // Framework overrides shared
       expect(config.maxTokens).toBe(100000);  // Framework-specific
     });
-
     it('should handle deep merge of nested objects', async () => {
       await sandbox.writeFile('.aiwg/workspace.json', JSON.stringify({
         shared: {
@@ -335,7 +338,6 @@ features:
       expect(config.server.timeout).toBe(5000);  // From shared
       expect(config.server.port).toBe(8080);  // Framework-specific
     });
-
     it('should merge array values correctly', async () => {
       await sandbox.writeFile('.aiwg/workspace.json', JSON.stringify({
         shared: {
@@ -354,7 +356,6 @@ features:
       // Framework config should override (not append)
       expect(config.plugins).toEqual(['plugin3']);
     });
-
     it('should respect merge strategy configuration', async () => {
       await sandbox.writeFile('.aiwg/workspace.json', JSON.stringify({
         shared: {
@@ -377,7 +378,6 @@ features:
       // Future enhancement: implement append strategy for arrays
       expect(config.features).toEqual(['feature3']);
     });
-
     it('should handle null and undefined values in merge', async () => {
       await sandbox.writeFile('.aiwg/workspace.json', JSON.stringify({
         shared: {
@@ -418,7 +418,6 @@ features:
       expect(config.debug).toBe(true);
       expect(config.logLevel).toBe('verbose');
     });
-
     it('should load production config when in production environment', async () => {
       await sandbox.createDirectory('.aiwg/claude');
       await sandbox.writeFile('.aiwg/claude/settings.json', JSON.stringify({
@@ -435,7 +434,6 @@ features:
       expect(config.debug).toBe(false);
       expect(config.logLevel).toBe('error');
     });
-
     it('should merge environment config with base config', async () => {
       await sandbox.createDirectory('.aiwg/claude');
       await sandbox.writeFile('.aiwg/claude/settings.json', JSON.stringify({
@@ -452,7 +450,6 @@ features:
       expect(config.framework).toBe('claude');
       expect(config.maxTokens).toBe(10000);  // Overridden by test config
     });
-
     it('should fallback to base config when environment config missing', async () => {
       await sandbox.createDirectory('.aiwg/claude');
       await sandbox.writeFile('.aiwg/claude/settings.json', JSON.stringify({
@@ -466,7 +463,6 @@ features:
       expect(config.framework).toBe('claude');
       expect(config.maxTokens).toBe(100000);
     });
-
     it('should respect environment precedence order', async () => {
       await sandbox.createDirectory('.aiwg/claude');
 
@@ -490,7 +486,6 @@ features:
         environment: 'development',
         includeLocal: true
       });
-
       // Local should override environment, which overrides base
       expect(config.value).toBe('local');
     });
