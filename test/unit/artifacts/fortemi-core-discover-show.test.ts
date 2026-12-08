@@ -467,10 +467,13 @@ describe("Fortemi Core discover/show parity adapter (#1688)", () => {
     await discoverCapability(tmp, {
       phrase: "collect intake forms",
       graph: "project",
+      backend: "local",
       json: true,
       limit: 2,
     });
     const local = readConsoleJson();
+    expect(local.query.backend).toBe("local");
+    expect(local.results.map((result: any) => result.path)).toEqual([entries[0].path]);
     consoleSpy.mockClear();
 
     await discoverCapability(tmp, {
@@ -1362,9 +1365,11 @@ describe("Fortemi Core discover/show parity adapter (#1688)", () => {
     await queryIndex(
       tmp,
       { text: "search architecture", type: "adr", tags: ["search"] },
-      { graph: "project", json: true },
+      { graph: "project", json: true, backend: "local" },
     );
     const local = readConsoleJson();
+    expect(local.query.backend).toBe("local");
+    expect(local.results.map((result: any) => result.path)).toEqual([entries[1].path]);
     consoleSpy.mockClear();
 
     await queryIndex(
