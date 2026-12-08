@@ -105,8 +105,10 @@ describe('prebuilt package build lock', () => {
     const lockPath = path.join(root, '.framework-build.lock');
     try {
       const release = await acquireDirectoryLock(lockPath);
+      const owner = await readFile(path.join(lockPath, 'owner'), 'utf8');
       await expect(acquireDirectoryLock(lockPath, { timeoutMs: 30, pollMs: 5 }))
         .rejects.toThrow(/timed out waiting for build lock/);
+      await expect(readFile(path.join(lockPath, 'owner'), 'utf8')).resolves.toBe(owner);
       await release();
       const releaseAfter = await acquireDirectoryLock(lockPath, { timeoutMs: 30, pollMs: 5 });
       await releaseAfter();

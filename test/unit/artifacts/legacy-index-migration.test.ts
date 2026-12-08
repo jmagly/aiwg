@@ -122,6 +122,14 @@ describe('legacy index migration (#1710)', () => {
     expect(report.results[0].fortemiCore?.status).toBe('created');
     expect(report.reportPath && fs.existsSync(report.reportPath)).toBe(true);
 
+    for (const name of ['metadata.json', 'tags.json', 'dependencies.json', 'stats.json']) {
+      expect(fs.existsSync(path.join(getGraphIndexDir(tmp, 'project'), name))).toBe(true);
+      expect(fs.readFileSync(path.join(getGraphIndexDir(tmp, 'project'), name))).toEqual(
+        fs.readFileSync(path.join(tmp, '.aiwg', '.index', name)),
+      );
+    }
+    expect(JSON.parse(fs.readFileSync(report.reportPath!, 'utf-8'))).toEqual(report);
+
     const migratedMetadata = JSON.parse(
       fs.readFileSync(path.join(getGraphIndexDir(tmp, 'project'), 'metadata.json'), 'utf-8'),
     ) as ArtifactIndex;

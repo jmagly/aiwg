@@ -48,6 +48,11 @@ describe('packaged deployment index selection', () => {
     fs.writeFileSync(manifestPath, '{}');
     expect(loadPrebuiltDeploymentIndex(root)).toBeNull();
   });
+  it('rejects a package version mismatch with otherwise valid source identity', () => {
+    expect(loadPrebuiltDeploymentIndex(root)).not.toBeNull();
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version: '2' }));
+    expect(loadPrebuiltDeploymentIndex(root)).toBeNull();
+  });
   it('rejects a tampered statistics payload', () => {
     fs.appendFileSync(path.join(root, 'source-stats.json'), ' ');
     expect(loadPrebuiltDeploymentIndex(root)).toBeNull();

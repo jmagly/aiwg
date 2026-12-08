@@ -367,6 +367,12 @@ describe('prebuilt relationship selection', () => {
     put(`${PREBUILT_RELATIONS_DIR}/relations.json`, '{}');
     expect(selectPrebuiltRelations(root).reason).toContain('checksum differs');
     expect(checkPrebuiltRelations(root)).toContain('relations.json checksum differs');
+    writeTables();
+    expect(selectPrebuiltRelations(root).reader).not.toBeNull();
+    put(`${PREBUILT_RELATIONS_DIR}/bindings.json`, '{}');
+    expect(selectPrebuiltRelations(root).reader).toBeNull();
+    expect(selectPrebuiltRelations(root).reason).toContain('binding checksum differs');
+    expect(checkPrebuiltRelations(root)).toContain('bindings.json checksum differs');
   });
 
   it('merges project contracts without changing precomputed shipped stats', () => {
