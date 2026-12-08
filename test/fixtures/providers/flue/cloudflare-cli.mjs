@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Offline fake for Wrangler and cloudflared; never opens a socket or writes secret input.
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 const args = process.argv.slice(2);
 const trace = value => fs.appendFileSync(process.env.FAKE_CF_TRACE, value + '\n');
 if (args[0] === '--version') console.log('cloudflared synthetic-test');
@@ -35,7 +36,7 @@ else if (args[0] === 'tunnel') {
 } else if (args[0] === 'secret') {
   let input = '';
   for await (const bytes of process.stdin) input += bytes;
-  trace(`secret ${args[2]} stdin=${Boolean(input.trim())}`);
+  trace(`secret ${args[2]} stdin=${Boolean(input.trim())} sha256=${createHash('sha256').update(input).digest('hex')}`);
   // Exercise output redaction, including secrets split across stream chunks.
   process.stdout.write(input.slice(0, 4));
   setTimeout(() => { process.stdout.write(input.slice(4)); }, 5);
