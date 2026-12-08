@@ -276,20 +276,39 @@ it.each([['telegram', TelegramAdapter], ['discord', DiscordAdapter], ['slack', S
             result: { username: 'syntheticbot', chat: { id: 'chat' }, message_id: 1 } } };
     }));
     const adapter = new Adapter(config.recipientConfig(platform));
-    const message = { title: 'Synthetic title', body: 'Synthetic body', severity: 'info', project: 'test', timestamp: '2026-01-01T00:00:00Z' };
+    const message = { title: 'Synthetic title', body: 'Synthetic body', fields: [], severity: 'info', project: 'test', timestamp: '2026-01-01T00:00:00Z' };
     await adapter.initialize();
     const sent = await adapter.send(message);
+    if (platform === 'slack') expect(sent).toMatch(/^slack_/);
+    else expect(sent).toMatchObject({ success: true, messageId: platform === 'telegram' ? 'chat:1' : 'message' });
     fail = true;
     const result = await adapter.send(message).catch(error => error.message);
     const update = await adapter.update(sent.messageId ?? sent, message).catch(error => error.message);
+    if (platform === 'slack') expect(result).toContain('[REDACTED]');
+    else expect(result).toMatchObject({ success: false, error: expect.stringContaining('[REDACTED]') });
+    expect(update).toContain('[REDACTED]');
+    expect(requests).toHaveLength(4);
     const visible = output() + JSON.stringify([result, update, adapter.getStatus()]);
     expect(visible).not.toContain(token);
     expect(visible).not.toContain(webhook);
     expect(visible).not.toContain(encodeURIComponent(webhook));
     expect(JSON.stringify(requests)).toContain(token);
+    if (platform === 'telegram') {
+      expect(requests.map(([url]) => url)).toEqual(['getMe', 'sendMessage', 'sendMessage', 'editMessageText']
+        .map(method => `https://api.telegram.org/bot${token}/${method}`));
+    }
+    if (platform === 'discord') {
+      expect(requests.map(([url, options]) => [url, options.method, options.headers.Authorization])).toEqual([
+        ['https://discord.com/api/v10/users/@me', 'GET', `Bot ${token}`],
+        ['https://discord.com/api/v10/channels/channel/messages', 'POST', `Bot ${token}`],
+        ['https://discord.com/api/v10/channels/channel/messages', 'POST', `Bot ${token}`],
+        ['https://discord.com/api/v10/channels/channel/messages/message', 'PATCH', `Bot ${token}`],
+      ]);
+    }
     if (platform === 'slack') {
       expect(requests.at(-1)[1].headers.Authorization).toBe(`Bearer ${token}`);
       expect(requests[0][0]).toBe(webhook);
+      expect(requests.map(([url]) => url)).toEqual([webhook, webhook, webhook, 'https://slack.com/api/chat.update']);
     }
     await adapter.shutdown();
   });
@@ -319,7 +338,7 @@ it('keeps daemon-only secrets out of worker argv and environments while preservi
     expect(calls).toHaveLength(calls === spawn.mock.calls ? 2 : 1);
     expect(JSON.stringify(calls)).not.toContain(fixtureValue);
     expect(JSON.stringify(calls)).not.toContain('legacy-secret');
-    expect(calls[0][2].env.ANTHROPIC_API_KEY).toBe('synthetic-provider-auth');
+    for (const call of calls) expect(call[2].env.ANTHROPIC_API_KEY).toBe('synthetic-provider-auth');
   }
   expect(output()).not.toContain(fixtureValue);
 });
@@ -330,7 +349,7 @@ it('keeps daemon secrets out of the npm provider watcher while preserving npm co
   const environment = config.workerEnvironment({ SYNTHETIC_WEB: fixtureValue,
     npm_config_registry: 'https://registry.example.test/', PATH: '/synthetic/bin' });
   execFileSync.mockReturnValue(JSON.stringify({ version: '1.2.3' }));
-  const watcher = new ProviderWatcher({ stateDir: path.join(os.tmpdir(), 'aiwg-unused-watch'), environment });
+  const watcher = new ProviderWatcher({ stateDir: path.join(root, 'provider-watch'), environment });
   const change = await watcher.checkNpm('fixture', { url: 'synthetic-package' }, { lastSeenVersions: {} });
   expect(change).toMatchObject({ newVersion: '1.2.3' });
   const options = execFileSync.mock.calls.at(-1)[2];

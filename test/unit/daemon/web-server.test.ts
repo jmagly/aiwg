@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { EventEmitter } from 'node:events';
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import { WebServer } from '../../../tools/daemon/web-server.mjs';
 
 // --- Stub DaemonSupervisor ---
@@ -67,6 +68,40 @@ function jsonRequest(url, options = {}) {
     ...res,
     json: res.body ? JSON.parse(res.body) : null,
   }));
+}
+
+function sseMessage(url, send) {
+  return new Promise((resolve, reject) => {
+    let text = '';
+    let sent = false;
+    const req = http.get(url, res => {
+      res.on('data', chunk => {
+        text += chunk.toString();
+        if (!sent && text.includes('\n\n')) {
+          sent = true;
+          send();
+        }
+        if (text.includes('data: ') && text.endsWith('\n\n')) {
+          clearTimeout(timer);
+          req.destroy();
+          resolve(text);
+        }
+      });
+      res.on('error', error => {
+        clearTimeout(timer);
+        req.destroy();
+        reject(error);
+      });
+    });
+    const timer = setTimeout(() => {
+      req.destroy();
+      reject(new Error('SSE message not received'));
+    }, 3000);
+    req.on('error', error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
 }
 
 // --- Tests ---
@@ -251,65 +286,27 @@ describe('WebServer', () => {
     });
 
     it('should broadcast events to SSE clients', async () => {
-      const events = [];
-      await new Promise((resolve, reject) => {
-        const req = http.get(`${baseUrl}/sse/events`, (res) => {
-          res.on('data', (chunk) => {
-            const text = chunk.toString();
-            events.push(text);
-            if (events.length >= 2) {
-              req.destroy();
-              resolve();
-            }
-          });
-          // Wait for connection, then broadcast
-          setTimeout(() => {
-            server.broadcastEvent('loop:started', { loopId: 'test-1' });
-          }, 50);
-        });
-        req.on('error', (err) => {
-          if (err.code !== 'ECONNRESET') reject(err);
-        });
-        setTimeout(() => { req.destroy(); resolve(); }, 3000);
+      const eventData = await sseMessage(`${baseUrl}/sse/events`, () => {
+        server.broadcastEvent('loop:started', { loopId: 'test-1' });
       });
-
-      const eventData = events.join('');
       expect(eventData).toContain('loop:started');
+      expect(eventData).toContain('data: {"loopId":"test-1"}\n\n');
     });
 
     it('GET /sse/output/:loopId should register and receive pushed output', async () => {
-      const chunks = [];
-      await new Promise((resolve, reject) => {
-        const req = http.get(`${baseUrl}/sse/output/loop-1`, (res) => {
-          res.on('data', (chunk) => {
-            chunks.push(chunk.toString());
-            if (chunks.join('').includes('hello')) {
-              req.destroy();
-              resolve();
-            }
-          });
-          setTimeout(() => {
-            server.pushOutput('loop-1', 'hello');
-          }, 50);
-        });
-        req.on('error', (err) => {
-          if (err.code !== 'ECONNRESET') reject(err);
-        });
-        setTimeout(() => { req.destroy(); resolve(); }, 3000);
+      const chunks = await sseMessage(`${baseUrl}/sse/output/loop-1`, () => {
+        server.pushOutput('loop-1', 'hello');
       });
-
-      expect(chunks.join('')).toContain('"chunk":"hello"');
+      expect(chunks).toContain('data: {"loopId":"loop-1","chunk":"hello"}\n\n');
     });
   });
 
   describe('static file serving', () => {
     it('should serve index.html at /', async () => {
       const res = await request(`${baseUrl}/`);
-      // May be 200 if index.html exists, or 404 if not yet created in this test context
-      expect([200, 404]).toContain(res.status);
-      if (res.status === 200) {
-        expect(res.headers['content-type']).toBe('text/html');
-      }
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toBe('text/html');
+      expect(res.body).toBe(readFileSync(new URL('../../../tools/daemon/web-ui/index.html', import.meta.url), 'utf8'));
     });
 
     it('should return 404 for nonexistent static files', async () => {
