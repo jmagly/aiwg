@@ -57,11 +57,12 @@ export class REPLChat extends EventEmitter {
   }
 
   /**
-   * Stop the REPL chat interface
+   * Stop the REPL chat interface and discard pending input.
    */
   stop() {
     if (!this.running) return;
     this.running = false;
+    this.inputQueue.length = 0;
 
     if (this.activeProcess) {
       try {
@@ -267,7 +268,7 @@ export class REPLChat extends EventEmitter {
     this._write('\n');
 
     // Process next queued message
-    if (this.inputQueue.length > 0) {
+    if (this.running && this.inputQueue.length > 0) {
       const next = this.inputQueue.shift();
       await this._processMessage(next);
     } else if (this.readline && this.running) {

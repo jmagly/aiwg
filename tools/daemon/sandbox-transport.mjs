@@ -19,6 +19,7 @@
 
 import { EventEmitter } from 'events';
 import { randomUUID } from 'crypto';
+import { dump } from 'js-yaml';
 
 /**
  * SandboxTransport wraps a gRPC connection to an agentic-sandbox management
@@ -79,20 +80,20 @@ export class SandboxTransport extends EventEmitter {
     // Submit task via REST API — the management server dispatches to the agent
     const cmdLine = [this.command, ...this.args].join(' ');
     const manifest = {
-      manifest_yaml: [
-        'version: "1"',
-        'kind: Task',
-        'metadata:',
-        `  name: "pty-${this.agentId}-${Date.now()}"`,
-        '  labels:',
-        '    aiwg_transport: pty',
-        'claude:',
-        `  prompt: "${cmdLine}"`,
-        '  headless: true',
-        '  skip_permissions: true',
-        'vm:',
-        '  profile: agentic-dev',
-      ].join('\n'),
+      manifest_yaml: dump({
+        version: '1',
+        kind: 'Task',
+        metadata: {
+          name: `pty-${this.agentId}-${Date.now()}`,
+          labels: { aiwg_transport: 'pty' },
+        },
+        claude: {
+          prompt: cmdLine,
+          headless: true,
+          skip_permissions: true,
+        },
+        vm: { profile: 'agentic-dev' },
+      }),
     };
 
     try {
