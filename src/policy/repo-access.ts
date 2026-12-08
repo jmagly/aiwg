@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'fs';
 import { homedir } from 'os';
-import { dirname, isAbsolute, join, relative, resolve } from 'path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
 import { load as loadYaml } from 'js-yaml';
 import {
   WORKSPACE_REPO_ACTIONS,
@@ -226,7 +226,7 @@ export function loadRepoAccessManifest(startDir = process.cwd()): RepoAccessMani
 
 function isSameOrInside(candidate: string, root: string): boolean {
   const rel = relative(root, candidate);
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
 export function findRepoEntry(manifest: RepoAccessManifest, requestedPath: string, cwd = process.cwd()): RepoAccessEntry | null {
