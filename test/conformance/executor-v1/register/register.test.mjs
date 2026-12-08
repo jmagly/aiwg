@@ -248,10 +248,8 @@ describe('[Core] Register', () => {
 
     const summary = registry.get(body.executor_id);
     expect(summary?.connected).toBe(false);
-    // disconnectedAt should be set
-    if (summary?.disconnected_at !== undefined) {
-      const ts = new Date(summary.disconnected_at);
-      expect(ts.toString()).not.toBe('Invalid Date');
-    }
+    expect(typeof summary?.disconnected_at).toBe('string');
+    const ts = new Date(summary.disconnected_at);
+    expect(ts.toString()).not.toBe('Invalid Date');
   });
 });
