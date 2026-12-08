@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,7 +9,10 @@ import { botHandoffHandler } from '../../../src/cli/handlers/bot-handoff.js';
 const proposal = { surface: 'memory', name: 'Project sources', summary: 'Use current issue status.', references: ['https://github.com/jmagly/aiwg/issues/245'] };
 const grokbot = getProviderDefinition('grokbot')!;
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true }));
+});
 
 describe('Provider-neutral operator handoffs', () => {
   it.each(listProviderDefinitions().map(provider => provider.id))('supports %s without inventing a native installer', providerId => {
@@ -31,7 +34,13 @@ describe('Provider-neutral operator handoffs', () => {
     expect(draft).toContain('host scheduler or CI');
   });
   it('does not fall back from an unknown explicitly requested provider', async () => {
-    const output = await botHandoffHandler.execute({ cwd: os.tmpdir(), frameworkRoot: os.tmpdir(), args: ['--provider', 'not-a-provider', '--input', 'unused.json'], rawArgs: [] });
+    const cwd = mkdtempSync(path.join(os.tmpdir(), 'bot-handoff-provider-'));
+    roots.push(cwd);
+    writeFileSync(path.join(cwd, 'proposal.json'), JSON.stringify(proposal));
+    vi.stubEnv('AIWG_PROVIDER', 'codex');
+    const context = { cwd, frameworkRoot: cwd, args: ['--provider', 'codex', '--input', 'proposal.json'], rawArgs: [] };
+    expect((await botHandoffHandler.execute(context)).exitCode).toBe(0);
+    const output = await botHandoffHandler.execute({ ...context, args: ['--provider', 'not-a-provider', '--input', 'proposal.json'] });
     expect(output.exitCode).toBe(1);
   });
   it.each(handoffSurfaces)('renders a review draft for %s without claiming installation', surface => {

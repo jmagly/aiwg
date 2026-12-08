@@ -10,7 +10,7 @@ import { listProviderDefinitions } from '../../../src/providers/provider-definit
 vi.mock('../../../src/config/aiwg-config.js', () => ({ readAiwgConfig: vi.fn() }));
 vi.mock('../../../src/cli/services/deployment-verification.js', () => ({ verifyProviderDeployment: vi.fn() }));
 const roots: string[] = [];
-afterEach(() => { vi.resetAllMocks(); roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })); });
+afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })); });
 function context(provider = 'codex') {
   const cwd = mkdtempSync(path.join(os.tmpdir(), 'build-verify-'));
   roots.push(cwd);
@@ -37,6 +37,10 @@ describe('provider-neutral build verification', () => {
     expect(verifyProviderDeployment).not.toHaveBeenCalled();
   });
   it.each(['unknown-provider', 'grok'])('does not silently fall back from invalid provider %s', async provider => {
+    vi.stubEnv('AIWG_PROVIDER', 'codex');
+    configured('codex'); result();
+    expect((await buildVerifyHandler.execute(context('codex'))).exitCode).toBe(0);
+    vi.mocked(verifyProviderDeployment).mockClear();
     expect((await buildVerifyHandler.execute(context(provider))).exitCode).toBe(1);
     expect(verifyProviderDeployment).not.toHaveBeenCalled();
   });

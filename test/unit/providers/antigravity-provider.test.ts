@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { EventEmitter } from 'node:events';
@@ -188,7 +188,13 @@ describe('Antigravity native project deployment', () => {
     writeFileSync(operator, 'operator-owned\n');
     const options = { dryRun: false, force: false, provider: 'antigravity' };
     expect(deployment.deploySkills([skill], root, options).kernel).toBe(1);
+    const deployed = join(root, '.agents/skills/aiwg-doctor/SKILL.md');
+    expect(existsSync(deployed)).toBe(true);
+    const first = readFileSync(deployed, 'utf8');
+    expect(first).toContain('description: fixture kernel');
+    expect(first).toContain('Fixture.');
     expect(deployment.deploySkills([skill], root, options).kernel).toBe(1);
+    expect(readFileSync(deployed, 'utf8')).toBe(first);
     expect(readFileSync(operator, 'utf8')).toBe('operator-owned\n');
   });
 
