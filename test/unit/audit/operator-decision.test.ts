@@ -82,11 +82,55 @@ describe('operator decision audit (#1567)', () => {
     await store.append(input({ event_id: 'event-2', timestamp: '2026-08-03T13:00:00.000Z' }));
     expect(verifyDecisionChain(await store.read())).toEqual({ ok: true });
     const result = await store.prune({ maxAgeDays: { public: 1, confidential: 30 } }, Date.parse('2026-08-05T12:00:00.000Z'));
-    expect(result).toMatchObject({ retained: 1, deleted: 1 });
-    expect(verifyDecisionChain(await store.read())).toEqual({ ok: true });
+    const expected = createDecisionRecord(input({ event_id: 'event-2', timestamp: '2026-08-03T13:00:00.000Z' }), null);
+    expect(result).toEqual({ retained: 1, deleted: 1, head_hash: expected.record_hash });
+    const retained = await store.read();
+    expect(retained).toEqual([expected]);
+    expect(verifyDecisionChain(retained)).toEqual({ ok: true });
 
     await writeFile(path, (await readFile(path, 'utf8')).replace('reviewed', 'tampered'));
     await expect(store.append(input({ event_id: 'event-3' }))).rejects.toThrow(/chain is invalid/);
+  });
+
+  it.each([
+    { index: 0, maxAgeDays: {} },
+    { index: 1, maxAgeDays: {} },
+    { index: 0, maxAgeDays: { public: 1 } },
+    { index: 0, maxAgeDays: { public: 1, confidential: 1 } },
+  ])('rejects pruning tampered record $index without changing bytes under $maxAgeDays (#4852)', async ({ index, maxAgeDays }) => {
+    const dir = await mkdtemp(join(tmpdir(), 'aiwg-decision-prune-tamper-'));
+    const path = join(dir, 'events.jsonl');
+    const store = new JsonlOperatorDecisionStore(path);
+    await store.append(input({ classification: 'public' }));
+    await store.append(input({ event_id: 'event-2' }));
+    const records = await store.read();
+    records[index]!.reason = 'tampered';
+    await writeFile(path, records.map(record => JSON.stringify(record)).join('\n') + '\n');
+    const before = await readFile(path);
+    const invalid = { ok: false, index, reason: 'record hash mismatch' };
+    expect(verifyDecisionChain(await store.read())).toEqual(invalid);
+
+    await expect(store.prune({ maxAgeDays }, Date.parse('2026-08-05T12:00:00.000Z')))
+      .rejects.toThrow(`operator decision audit chain is invalid at ${index}: record hash mismatch`);
+
+    expect(await readFile(path)).toEqual(before);
+    expect(verifyDecisionChain(await store.read())).toEqual(invalid);
+  });
+
+  it.each([false, true])('prunes a valid chain with deleteAll=%s and returns its head', async (deleteAll) => {
+    const dir = await mkdtemp(join(tmpdir(), 'aiwg-decision-prune-valid-'));
+    const store = new JsonlOperatorDecisionStore(join(dir, 'events.jsonl'));
+    const first = await store.append(input());
+    const second = await store.append(input({ event_id: 'event-2' }));
+    const result = await store.prune({ maxAgeDays: deleteAll ? { confidential: 1 } : {} }, Date.parse('2026-08-05T12:00:00.000Z'));
+    expect(result).toEqual({
+      retained: deleteAll ? 0 : 2,
+      deleted: deleteAll ? 2 : 0,
+      head_hash: deleteAll ? null : second.record_hash,
+    });
+    const retained = await store.read();
+    expect(retained).toEqual(deleteAll ? [] : [first, second]);
+    expect(verifyDecisionChain(retained)).toEqual({ ok: true });
   });
 
   it('exports an OpenTelemetry-compatible log record', () => {
