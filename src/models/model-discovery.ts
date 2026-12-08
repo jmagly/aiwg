@@ -265,7 +265,7 @@ export function classifyDiscoveryError(
   return 'command';
 }
 
-const SECRET_ASSIGNMENT = /((?:api[_-]?key|authorization|token|secret|password|cookie|extra_headers?)\s*[=:]\s*)([^\s,}\]]+)/gi;
+const SECRET_ASSIGNMENT = /((?:api[_-]?key|authorization|token|secret|password|cookie|extra_headers?)\s*[=:]\s*)(\[REDACTED\](?=$|[\s,}\]])|[^\s,}\]]+)/gi;
 const BEARER_SECRET = /(bearer\s+)[A-Za-z0-9._~+/=-]+/gi;
 
 /** Keep native diagnostics useful without ever echoing credential material. */
@@ -821,7 +821,7 @@ export async function resolveDynamicModelCatalog(
         };
       }
       const next = providerDiscovery[provider];
-      if (next.error) next.error = stripVTControlCharacters(next.error);
+      if (next.error) next.error = redactModelDiscoveryText(next.error);
       const instanceId = discoveryInstanceId(next);
       const prior = cached?.discovery?.instances?.[instanceId]
         ?? cached?.discovery?.providers[provider];
