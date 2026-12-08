@@ -1,5 +1,5 @@
 // Shared temp-HOME lifecycle and fake CLI fixtures for direct readiness tests.
-import { chmod, lstat, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
@@ -18,6 +18,7 @@ export function installDirectWorkerFixtures(): void {
     const home = await mkdtemp(join(tmpdir(), 'aiwg-direct-home-'));
     roots.push(home);
     vi.stubEnv('HOME', home);
+    vi.stubEnv('OPENAI_API_KEY', 'audit-synthetic-secret');
   });
 
   afterEach(async () => {
@@ -49,6 +50,17 @@ export async function fakeCli(banner: string): Promise<string> {
     { mode: 0o755 });
   await chmod(filename, 0o755);
   return filename;
+}
+
+export async function assertProbeBoundary(cwd: string): Promise<void> {
+  const records = (await readdir(cwd)).filter(name => name.startsWith('probe-record-'));
+  expect(records).toHaveLength(1);
+  const record = JSON.parse(await readFile(join(cwd, records[0]), 'utf8'));
+  expect(record.argv).toEqual(['--version']);
+  expect(record.cwd).toBe(cwd);
+  expect(record.env.PATH).toBe(process.env.PATH);
+  expect(record.env).not.toHaveProperty('OPENAI_API_KEY');
+  expect(record.env).not.toHaveProperty('HOME');
 }
 
 export function parallelismWith(clis: NonNullable<ParallelismConfig['clis']>, groups?: ParallelismConfig['groups']): ParallelismConfig {
