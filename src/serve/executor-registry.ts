@@ -701,14 +701,31 @@ export class ExecutorRegistry extends EventEmitter {
 
     executor.lastEventTs = envelope.ts || new Date().toISOString();
 
+    // Connection authentication identifies the sender, but does not authorize
+    // changes to missions belonging to another executor.
+    const ownedMission = (id: string): MissionRecord | undefined => {
+      const record = this.missions.get(id);
+      if (record && record.executorId !== envelope.executor_id) {
+        this.emit('executor:event_rejected', {
+          event: envelope.event,
+          executorId: envelope.executor_id,
+          missionId: id,
+          ownerExecutorId: record.executorId,
+          reason: 'mission_not_owned',
+        });
+        return undefined;
+      }
+      return record;
+    };
     const missionId = envelope.mission_id;
+    const mission = missionId && envelope.event.startsWith('mission.') ? ownedMission(missionId) : undefined;
 
     switch (envelope.event) {
       case 'executor.resync': {
         // Reconcile mission state on reconnect
         const ownedIds: string[] = (envelope.data?.['owned_mission_ids'] as string[]) ?? [];
         for (const mid of ownedIds) {
-          const mission = this.missions.get(mid);
+          const mission = ownedMission(mid);
           if (mission && !TERMINAL_STATES.has(mission.state)) {
             const prevState = mission.state;
             mission.state = 'running';
@@ -722,7 +739,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.assigned': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           const prevState = mission.state;
           mission.state = 'assigned';
@@ -735,7 +751,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.started': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           const prevState = mission.state;
           mission.state = 'running';
@@ -751,7 +766,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.progress': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           mission.updatedAt = envelope.ts;
           this.appendMissionEvent(mission, envelope);
@@ -761,7 +775,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.hitl_required': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           const prevState = mission.state;
           mission.state = 'hitl-required';
@@ -774,7 +787,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.paused': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           const prevState = mission.state;
           mission.state = 'paused';
@@ -787,7 +799,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.resumed': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           const prevState = mission.state;
           mission.state = 'running';
@@ -800,7 +811,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.suspended': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           const prevState = mission.state;
           mission.state = 'suspended';
@@ -813,7 +823,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.reconnected': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           const prevState = mission.state;
           mission.state = 'running';
@@ -826,7 +835,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.completed': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           const prevState = mission.state;
           mission.state = 'done';
@@ -844,7 +852,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.failed': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           const prevState = mission.state;
           mission.state = 'failed';
@@ -865,7 +872,6 @@ export class ExecutorRegistry extends EventEmitter {
 
       case 'mission.aborted': {
         if (!missionId) break;
-        const mission = this.missions.get(missionId);
         if (mission) {
           const prevState = mission.state;
           mission.state = 'aborted';
