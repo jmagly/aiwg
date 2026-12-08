@@ -43,6 +43,19 @@ describe.skipIf(process.platform === 'win32')('npm audit signatures gate', () =>
     expect(result.stderr).toContain('[invalid] left-pad@1.3.0');
   });
 
+  it('never waives an invalid signature even with an active matching waiver', () => {
+    const pkg = { name: 'left-pad', version: '1.3.0' };
+    const result = runWithNpm({ invalid: [pkg], missing: [] }, 1, [{ ...pkg, expires: '9999-12-31' }]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('[invalid] left-pad@1.3.0');
+  });
+
+  it('allows an active matching waiver for a missing signature', () => {
+    const pkg = { name: 'left-pad', version: '1.3.0' };
+    const result = runWithNpm({ invalid: [], missing: [pkg] }, 1, [{ ...pkg, expires: '9999-12-31' }]);
+    expect(result.status).toBe(0);
+  });
+
   it('passes when every package verified', () => {
     const result = runWithNpm({ invalid: [], missing: [], verified: [{ name: 'left-pad', version: '1.3.0' }] }, 0);
     expect(result.status).toBe(0);
