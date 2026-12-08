@@ -774,10 +774,12 @@ describe("AIWG Knowledge Shard 2.2.0 full-v1 candidate qualification", () => {
     ["provider dimension above limit", (_sets: EmbeddingRecord[], configs: EmbeddingRecord[]) => { configs[0].provider_dimension = 16385; }],
   ] as const)("rejects %s before any database call", async (_label, mutate) => {
     const destination = await manager.create("shard22-invalid");
+    const exec = vi.spyOn(destination, "exec");
     const query = vi.spyOn(destination, "query");
     const transaction = vi.spyOn(destination, "transaction");
     await expect(importAiwgFortemiKnowledgeShard(destination, corpusShard(mutate)))
       .rejects.toThrow(/Canonical full-v1 validation failed/);
+    expect(exec).not.toHaveBeenCalled();
     expect(query).not.toHaveBeenCalled();
     expect(transaction).not.toHaveBeenCalled();
   }, 20_000);
