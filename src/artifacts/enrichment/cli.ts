@@ -29,6 +29,7 @@ import {
   put as putEnrichment,
   reset as resetEnrichments,
   resolveSemanticRoot,
+  sanitizeId,
 } from './store.js';
 import type { EnrichmentPlan, SemanticFields } from './types.js';
 
@@ -212,7 +213,7 @@ function handleUsingRlm(args: string[]): void {
       artifactId:  f,
       contentHash,
       prompt:      ENRICHMENT_PROMPT,
-      outputPath:  join(root, `${f.replace(/\//g, '__')}.json`),
+      outputPath:  join(root, `${sanitizeId(f)}.json`),
       cacheKey,
     });
   }

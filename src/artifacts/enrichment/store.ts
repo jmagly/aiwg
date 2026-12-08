@@ -4,8 +4,9 @@
  * Storage:
  *   .aiwg/index/semantic/<sanitized-id>.json
  *
- * Sanitization: replace `/` with `__` and any non-[a-zA-Z0-9._-] with `_`.
- * Preserves `.md`, `.ts`, etc. extensions readably while keeping filesystem-safe.
+ * IDs use a `v2~` prefix and reversible percent encoding. Legacy filenames
+ * cannot contain `~`, so they are ignored as cache misses rather than guessed.
+ * Regenerate legacy entries, or remove them with `aiwg index enrich --reset`.
  *
  * @implements #1204
  */
@@ -25,13 +26,15 @@ import { join } from 'node:path';
 import type { EnrichmentSummary, SemanticFields } from './types.js';
 
 const SEMANTIC_ROOT_DEFAULT = '.aiwg/index/semantic';
+const ID_PREFIX = 'v2~';
 
 export function resolveSemanticRoot(cwd: string = process.cwd()): string {
   return join(cwd, SEMANTIC_ROOT_DEFAULT);
 }
 
 export function sanitizeId(id: string): string {
-  return id.replace(/\//g, '__').replace(/[^a-zA-Z0-9._\-]/g, '_');
+  return ID_PREFIX + encodeURIComponent(id).replace(/[!'()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
 }
 
 function entryPath(root: string, id: string): string {
@@ -85,13 +88,17 @@ export function list(
   const out: EnrichmentSummary[] = [];
   for (const file of readdirSync(root)) {
     if (!file.endsWith('.json')) continue;
+    const encoded = file.slice(0, -5);
+    if (!encoded.startsWith(ID_PREFIX)) continue;
+    let id: string;
     let fields: SemanticFields;
     try {
+      id = decodeURIComponent(encoded.slice(ID_PREFIX.length));
+      if (sanitizeId(id) !== encoded) continue;
       fields = JSON.parse(readFileSync(join(root, file), 'utf-8')) as SemanticFields;
     } catch {
       continue;
     }
-    const id = file.replace(/\.json$/, '').replace(/__/g, '/');
     const ageDays = Math.max(
       0,
       Math.floor((now.getTime() - new Date(fields.enrichedAt).getTime()) / 86_400_000),

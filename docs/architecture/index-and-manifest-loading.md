@@ -42,6 +42,22 @@ a valid shipped package avoids a redundant framework rebuild in the default path
 | `stats.json` | Counts by type/phase, graph-level metrics |
 | `checksum-manifest.json` | Per-file SHA-256 hashes for incremental rebuild — only files whose hash changes get re-parsed |
 
+### Semantic enrichment sidecars
+
+The enrichment store (`src/artifacts/enrichment/store.ts`) names sidecars
+`<semantic-root>/v2~<percent-encoded-id>.json`. Slash, percent, whitespace and
+filesystem-unsafe punctuation are escaped; literal underscores remain distinct
+from encoded slashes. Listing decodes the same encoding and accepts only
+canonical filenames, preserving artifact IDs and their individual staleness.
+Enrichment dispatch plans use the same encoder as store reads and writes.
+
+Legacy sidecars used lossy slash-to-double-underscore names and cannot be
+reliably migrated. They are ignored by reads and listing as regenerable cache
+misses, including legacy names without slashes. Run
+`aiwg index enrich --using-rlm --files <path|csv>` and apply the resulting
+enrichments to regenerate them. `aiwg index enrich --reset` removes both legacy
+and current sidecars when a full reset is desired.
+
 ### Built-in graphs
 
 From `BUILTIN_GRAPH_CONFIGS` (`src/artifacts/types.ts:418`):
