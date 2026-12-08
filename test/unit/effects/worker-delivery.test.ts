@@ -42,7 +42,10 @@ it('rejects a changed published digest and a tampered signed delivery record', a
   expect(await lookupWorkerDelivery(ledger, deliverablePath)).toMatchObject({ verified: false, reason: 'ledger-integrity-failed' });
 });
 it('reports an absent deliverable as unverified without creating ledger state', async () => {
-  expect(await lookupWorkerDelivery(h.ledger(), join(h.dir, 'missing'))).toMatchObject({ verified: false, reason: 'deliverable-unreadable' });
+  const ledger = h.ledger();
+  expect(existsSync(ledger.paths().root)).toBe(false);
+  expect(await lookupWorkerDelivery(ledger, join(h.dir, 'missing'))).toMatchObject({ verified: false, reason: 'deliverable-unreadable' });
+  expect(existsSync(ledger.paths().root)).toBe(false);
 });
 
 describe('T-OG-04 signed typed-stop delivery', () => {

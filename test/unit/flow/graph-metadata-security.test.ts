@@ -30,4 +30,17 @@ describe('graph metadata security projections', () => {
       expect(projected).not.toHaveProperty(field);
     }
   });
+
+  it('drops undeclared task and user context without mutating the source', () => {
+    const input = { ...metadata, taskContext: { prompt: 'private-task-canary' }, userContext: 'private-user-canary' };
+    const before = structuredClone(input);
+    for (const audience of ['cockpit', 'public'] as const) {
+      const projected = projectGraphMetadata(input, audience);
+      expect(projected).not.toHaveProperty('taskContext');
+      expect(projected).not.toHaveProperty('userContext');
+      expect(JSON.stringify(projected)).not.toContain('private-task-canary');
+      expect(JSON.stringify(projected)).not.toContain('private-user-canary');
+    }
+    expect(input).toEqual(before);
+  });
 });

@@ -149,6 +149,11 @@ describe('git.tag', () => {
       expect(result.observation, tag).toMatchObject({ result: 'unknown', reason: 'evidence-conflict' });
       expect(result.evidence, tag).toMatchObject({ signature: 'unsigned' });
     }
+    const noTrust = join(root, 'tag-no-trust');
+    execFileSync('git', ['clone', '-q', `file://${repo}`, noTrust], { timeout: TIMEOUT_MS, env: { ...process.env, ...ISOLATED } });
+    const unverifiable = await run(gitTagVerifier({ repoDir: noTrust }), 'git-tag:signed', { signed: true });
+    expect(unverifiable.observation).toMatchObject({ result: 'unknown', reason: 'container-unreadable' });
+    expect(unverifiable.evidence).toMatchObject({ signature: 'unverifiable', signatureRequired: true });
   });
 
   it('EFF-VER-GIT-08 a missing repository, a failing binary and a malformed tag name are unknown', async () => {

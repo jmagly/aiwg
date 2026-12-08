@@ -3,7 +3,7 @@
  * mapping, file.digest, decision.receipt, the unconfigured review verifier, the
  * crash-window harness and append-only reconcile history. Offline only.
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -115,6 +115,9 @@ describe('framework error mapping', () => {
   it('EFF-VER-05 a heuristic match may be present and evidence is digested, not recorded', async () => {
     const run = await runVerifier(fake(async () => ({ result: 'present', reason: 'heuristic-match', complete: false, evidence: { comment: 42, author: 'bot' } })), request('tracker.comment', 'gitea:example/repo#1'));
     expect(run.observation).toEqual({ result: 'present', reason: 'heuristic-match', complete: false, evidenceDigest: evidenceDigest({ comment: 42, author: 'bot' }) });
+    const digest = `sha256:${createHash('sha256').update('{"author":"bot","comment":42}', 'utf8').digest('hex')}`;
+    expect(run.observation.evidenceDigest).toBe(digest);
+    expect(evidenceDigest({ author: 'bot', comment: 42 })).toBe(digest);
     expect(run.evidence).toEqual({ comment: 42, author: 'bot' });
   });
 });

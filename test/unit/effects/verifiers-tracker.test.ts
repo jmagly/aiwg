@@ -264,6 +264,15 @@ describe.each(PROVIDERS)('%s tri-state', (provider) => {
     expect(run.evidence?.hint).toContain(provider === 'gitea' ? 'remotes.tracker_actor.login' : 'remotes.customer_tracker_actor.login');
   });
 
+  it('EFF-TRK-22 tracker.comment: an explicit actor prohibition overrides the pinned login', async () => {
+    const actor = { login: 'delivery-bot', via: 'api' as const, forbid_actors: ['DELIVERY-BOT'] };
+    const forbidden = { remotes: { ...config.remotes, tracker_actor: actor, customer_tracker_actor: actor } } as AiwgConfig;
+    const { options } = setup(provider, { comments: [{ id: 1, author: 'Delivery-Bot', body: marker() }] }, { config: forbidden });
+    const run = await runVerifier(trackerCommentVerifier(options), request('tracker.comment', provider));
+    expect(run.observation).toMatchObject({ result: 'unknown', reason: 'evidence-conflict', complete: false });
+    expect(run.evidence).toMatchObject({ foreignMarker: true });
+  });
+
   it('EFF-TRK-20 tracker.comment: an author and time-window match is heuristic present, never absent', async () => {
     const comments = [{ id: 7, author: 'delivery-bot', body: 'Cycle update without marker', created_at: '2026-09-24T10:00:20.000Z' }];
     const { options } = setup(provider, { comments }, { heuristicWindowMs: 120_000 });
