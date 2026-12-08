@@ -52,12 +52,18 @@ describe.each([['typed', typed], ['runtime', runtime]] as const)('%s Antigravity
   });
 
   it('previews without writes and creates the required manifest on injection', async () => {
-    const { root, inject } = await fixture();
+    const { root, registry, inject } = await fixture();
     put(root, legacy, { mcpServers: { local: { command: 'operator' } } });
+    const registryBefore = readFileSync(registry.getPath());
+    const legacyBefore = readFileSync(join(root, legacy));
     expect((await inject({ dryRun: true })).warnings).toEqual(expect.arrayContaining([expect.stringContaining('superseded')]));
     expect(existsSync(join(root, plugin))).toBe(false);
+    expect(readFileSync(registry.getPath())).toEqual(registryBefore);
+    expect(readFileSync(join(root, legacy))).toEqual(legacyBefore);
     await inject();
     expect(json(root, `${plugin}/plugin.json`)).toEqual({ name: 'aiwg' });
+    const reloaded = new api.McpServerRegistry(join(root, 'registry'));
+    expect((await reloaded.get('new'))?.injectedProviders).toEqual(['antigravity']);
   });
 
   it.each([legacy, `${plugin}/plugin.json`])('refuses malformed %s before creating a config', async file => {
