@@ -1,5 +1,5 @@
 import { mkdtemp } from '../../helpers/temp-dir.js';
-import { readFile, writeFile } from 'node:fs/promises';
+import { chmod, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -79,7 +79,10 @@ describe('operator decision audit (#1567)', () => {
     const path = join(dir, 'events.jsonl');
     const store = new JsonlOperatorDecisionStore(path);
     await store.append(input({ classification: 'public' }));
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    await chmod(path, 0o644);
     await store.append(input({ event_id: 'event-2', timestamp: '2026-08-03T13:00:00.000Z' }));
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
     expect(verifyDecisionChain(await store.read())).toEqual({ ok: true });
     const result = await store.prune({ maxAgeDays: { public: 1, confidential: 30 } }, Date.parse('2026-08-05T12:00:00.000Z'));
     const expected = createDecisionRecord(input({ event_id: 'event-2', timestamp: '2026-08-03T13:00:00.000Z' }), null);
@@ -87,6 +90,7 @@ describe('operator decision audit (#1567)', () => {
     const retained = await store.read();
     expect(retained).toEqual([expected]);
     expect(verifyDecisionChain(retained)).toEqual({ ok: true });
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
 
     await writeFile(path, (await readFile(path, 'utf8')).replace('reviewed', 'tampered'));
     await expect(store.append(input({ event_id: 'event-3' }))).rejects.toThrow(/chain is invalid/);

@@ -61,6 +61,9 @@ console.log(JSON.stringify({complete:true,cases:[{file:'tests/add.mjs',name:'add
     const assessment=await run('assess','--inventory','.aiwg/testing/inventory.json','--evidence','.aiwg/testing/discovery.json','--evidence','.aiwg/testing/execution.json','--evidence','.aiwg/testing/controls.json','--reviews','.aiwg/testing/review.json','--output','.aiwg/testing/assessment.json');
     expect(assessment.status,assessment.stderr+'\n'+assessment.stdout).toBe(0);expect(assessment.value.spec.status).toBe('conformant');
     const report=await run('report','--assessment','.aiwg/testing/assessment.json','--format','markdown','--output','.aiwg/testing/report.md');expect(report.status,report.stderr).toBe(0);expect(report.stdout).toContain('conformant');
+    expect(report.stdout.split('\n')[0]).toBe('# Test conformance: conformant');
+    expect(report.stdout).toContain(`Snapshot: \`${assessment.value.spec.snapshotHash}\``);
+    expect(await fs.readFile(path.join(root,'.aiwg/testing/report.md'),'utf8')).toBe(report.stdout);
     // A real later regression produces nonzero collection and incomplete/stale prior assessment inputs.
     await fs.writeFile(path.join(root,'src/add.mjs'),'export const add=()=>0;\n');
     const failed=await run('collect','--mode','execution','--output','.aiwg/testing/regression.json');expect(failed.status).toBe(2);expect(failed.value.spec.lanes[0].normalized.summary.failed).toBe(1);
