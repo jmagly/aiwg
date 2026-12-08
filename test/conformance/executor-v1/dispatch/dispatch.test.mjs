@@ -162,28 +162,29 @@ describe('[Core] Dispatch — executor_filter resolution', () => {
 });
 
 describe('[Core] Dispatch — sandbox-first default-selection policy', () => {
-  it('prefers isolation:vm over isolation:none', async () => {
-    const { registry, executorId: vmId } = await setupConnectedExecutor(
-      ['isolation:vm', 'runtime:claude-code'],
-      'aaaaaaaa-0000-0000-0000-000000000001'
+  it.each(['isolation:vm', 'isolation:container'])('prefers %s over earlier isolation:none', async isolation => {
+    const localId = 'bbbbbbbb-0000-0000-0000-000000000002';
+    const { registry } = await setupConnectedExecutor(
+      ['isolation:none', 'runtime:claude-code'],
+      localId
     );
 
-    // Register a second local-only executor
-    const localId = 'bbbbbbbb-0000-0000-0000-000000000002';
+    // A local executor registered first must not win through insertion order.
+    const vmId = 'aaaaaaaa-0000-0000-0000-000000000001';
     registry.register({
-      executor_id: localId,
-      name: 'local-executor',
+      executor_id: vmId,
+      name: 'sandbox-executor',
       version: '1.0.0',
       spec_version: '1.0.0',
       transport_endpoints: { rest: 'http://127.0.0.1:8200', ws: 'ws://127.0.0.1:8201' },
-      capabilities: ['isolation:none', 'runtime:claude-code'],
+      capabilities: [isolation, 'runtime:claude-code'],
     });
     const fakeWs2 = new FakeWsConn();
-    registry.setConnected(localId, true, fakeWs2);
+    registry.setConnected(vmId, true, fakeWs2);
 
     const result = registry.pickByFilter({ capabilities: ['runtime:claude-code'] });
     expect(result).not.toBeNull();
-    // Must pick the vm executor (sandbox-first)
+    // Must pick the isolated executor (sandbox-first).
     expect(result.executor.executorId).toBe(vmId);
     expect(result.reason).toContain('sandbox-first');
 

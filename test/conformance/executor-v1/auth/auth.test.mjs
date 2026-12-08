@@ -72,6 +72,16 @@ describe('[Core] Auth — token enforcement', () => {
   it('authenticate returns false for unknown executor_id', () => {
     expect(registry.authenticate('00000000-0000-0000-0000-000000000000', 'any-token')).toBe(false);
   });
+
+  it.each([undefined, '', 'completely-wrong-token-abc123'])('rejects identity reclaim with credential %s without changing registration', credential => {
+    const body = loadFixture('auth-token-rotation').phase_1_initial_loopback_register.request.body;
+    const before = structuredClone(registry.get(executorId));
+    const result = registry.register({ ...body, name: 'unauthorized-replacement' }, credential);
+    expect(result).toEqual({ error: 'Unauthorized', status: 401 });
+    expect(registry.get(executorId)).toEqual(before);
+    expect(registry.authenticate(executorId, issuedToken)).toBe(true);
+    expect(registry.register(body, issuedToken).token).toBe(issuedToken);
+  });
 });
 
 // ── Loopback registration ─────────────────────────────────────────────────────

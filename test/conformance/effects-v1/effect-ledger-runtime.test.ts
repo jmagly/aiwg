@@ -104,4 +104,19 @@ describe('effect ledger v1 runtime conformance', () => {
     writeFileSync(segment, `${lines[1]}\n${lines[0]}\n`);
     expect((await verifyLedger(ledger(), { checkIndex: false })).ok).toBe(false);
   });
+
+  it('EFF-RT-07 rejects a forged segment signature with otherwise unchanged ledger', async () => {
+    expect((await verifyLedger(ledger(), { checkIndex: false })).ok).toBe(true);
+    const segment = join(projectDir, '.aiwg', 'effects', 'delivery', 'segments', 'writer-a.jsonl');
+    const lines = readFileSync(segment, 'utf8').trim().split('\n');
+    const line = JSON.parse(lines[1]!);
+    const signature = Buffer.from(line.envelope.signatures[0].sig, 'base64');
+    signature[0] = signature[0]! ^ 1;
+    line.envelope.signatures[0].sig = signature.toString('base64');
+    lines[1] = JSON.stringify(line);
+    writeFileSync(segment, `${lines.join('\n')}\n`);
+    const result = await verifyLedger(ledger(), { checkIndex: false });
+    expect(result).toMatchObject({ ok: false, exitCode: 6 });
+    expect(result.failures).toEqual([{ reason: 'signature-invalid', writer: 'writer-a', seq: 1 }]);
+  });
 });
