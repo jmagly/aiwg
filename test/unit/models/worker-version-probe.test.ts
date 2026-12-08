@@ -107,6 +107,25 @@ describe('shared bounded version probe (#2894)', () => {
     )).rejects.toThrow('Bounded version probe failed');
   });
 
+  it('enforces the requested timeout before a late successful exit', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'aiwg-probe-late-'));
+    roots.push(dir);
+    const executable = join(dir, 'late-cli');
+    // A late successful exit distinguishes the requested deadline from a longer default.
+    await writeFile(executable,
+      '#!/usr/bin/env node\nsetTimeout(() => { process.stdout.write("late-version\\n"); }, 1000);\n',
+      { mode: 0o755 });
+    await chmod(executable, 0o755);
+    const cwd = await probeCwd();
+    await expect(boundedVersionProbe(
+      executable, ['--version'], workerVersionProbeEnvironment(), cwd, 200, 64 * 1024, undefined,
+    )).rejects.toThrow('Bounded version probe failed');
+    const longer = await boundedVersionProbe(
+      executable, ['--version'], workerVersionProbeEnvironment(), cwd, 5000, 64 * 1024, undefined,
+    );
+    expect(longer).toEqual({ rawBanner: 'late-version\n', version: 'late-version' });
+  });
+
   it('rejects a child that floods output past the byte bound', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'aiwg-probe-flood-'));
     roots.push(dir);
