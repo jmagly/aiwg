@@ -118,8 +118,9 @@ describe('memory maintenance provider qualification (#3285), offline default lan
       expect(global.items.some(item => item.sourcePath.endsWith('global.json'))).toBe(true);
       expect(local.coverage.limitsHit).toEqual([]); expect(global.coverage.limitsHit).toEqual([]);
       expect(local.items.every(item => item.observation.status !== 'observed')).toBe(true);
-      await main(['audit', '--scope', 'project', '--provider', adapter.providerId, '--json']);
+      expect(await main(['audit', '--scope', 'project', '--provider', adapter.providerId, '--json'])).toBe(1);
       const cliAudit = JSON.parse(String(output.mock.calls.at(-1)![0]));
+      expect(cliAudit.findings.some((finding: { code: string }) => finding.code === 'alias-collision')).toBe(true);
       expect(cliAudit.providers.map((provider: { id: string }) => provider.id)).toEqual([adapter.providerId]);
       expect(cliAudit.items.some((item: { sourcePath: string }) => item.sourcePath === sourcePath('retry'))).toBe(true);
       expect(snapshot(temp)).toEqual(before);
@@ -141,6 +142,11 @@ describe('memory maintenance provider qualification (#3285), offline default lan
         expect(candidates).toHaveLength(1);
         expect(candidates[0].status).toBe('blocked');
         expect(candidates[0].blockedReasons.join(' ')).toMatch(/unknown/);
+        if (item.sourcePath === sourcePath('recovery')) {
+          expect(candidates[0].blockedReasons).toEqual(expect.arrayContaining([
+            'Owner pin protects this item', 'Rare obligation must remain available',
+          ]));
+        }
       }
       const age = await plan(owner, 'retire', 'recovery'); age.operations[0].review!.retirementBasis = 'age';
       await expect(previewMaintenancePlan(age, [owner])).rejects.toThrow(/Pinned/);
