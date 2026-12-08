@@ -106,4 +106,19 @@ describe('key rotation', () => {
     await expect(rotateKey(h.ledger({ key: 'a' }), staticKeyProvider(testKey('c')))).rejects.toMatchObject({ reason: 'rotation-prior-not-active' });
     await expect(rotateKey(ledger, staticKeyProvider(testKey('a')))).rejects.toMatchObject({ reason: 'rotation-key-reused' });
   });
+
+  it('EFF-ROT-05 rejects a rotation signed by the prior key in place of the successor', async () => {
+    const ledger = h.ledger();
+    await recordIntent(ledger, comment(1));
+    h.clock.advance(60_000);
+    await rotateKey(ledger, staticKeyProvider(testKey('b')));
+    const ring = readKeyring();
+    const prior = ring.rotations[0].signatures.find(signature => signature.role === 'prior')!;
+    const successor = ring.rotations[0].signatures.find(signature => signature.role === 'successor')!;
+    successor.sig = prior.sig;
+    expect(keyringFailure(ring, scope)).toBe('keyring-rotation-successor-signature');
+    writeFileSync(keyringFile(), JSON.stringify(ring));
+    expect((await verifyLedger(h.ledger(), { sink: null })).failures)
+      .toContainEqual({ reason: 'keyring-rotation-successor-signature' });
+  });
 });

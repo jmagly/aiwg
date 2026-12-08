@@ -64,6 +64,8 @@ describe('effect identity', () => {
     const input = { scope, kind: 'tracker.comment', target: 'gitea:example/repo#12', context: { issue: 12 } };
     expect(effectId(input)).toBe(effectId({ context: { issue: 12 }, target: input.target, kind: input.kind, scope: { subsystem: 'delivery', project: 'example/repo', tenant: 'local' } }));
     expect(effectId(input)).not.toBe(effectId({ ...input, scope: { ...scope, subsystem: 'job' } }));
+    expect(effectId(input)).not.toBe(effectId({ ...input, scope: { ...scope, tenant: 'another-tenant' } }));
+    expect(effectId(input)).not.toBe(effectId({ ...input, scope: { ...scope, project: 'another/repo' } }));
     expect(effectId({ ...input, kind: 'x.example.notify', target: 'x-example:channel' })).toMatch(/^eff1_/);
     for (const bad of [
       { ...input, kind: 'x.bad' },

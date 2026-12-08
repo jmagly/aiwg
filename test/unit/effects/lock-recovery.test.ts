@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acquireDirectoryLock } from '../../../src/artifacts/prebuilt-build-lock.js';
 import { inspectLedgerLock, recoverStaleLedgerLock } from '../../../src/effects/lock-recovery.js';
 import { ensureLedgerDirectories } from '../../../src/effects/store.js';
+import { lookupEffect } from '../../../src/effects/ledger.js';
+import { verifyLedger } from '../../../src/effects/verify.js';
 import { harness, type Harness } from './helpers.js';
 
 let h: Harness;
@@ -31,8 +33,15 @@ describe('effect ledger recovery uses the directory lock writer contract', () =>
     expect(await inspectLedgerLock(ledger, 'writer-writer-a')).toMatchObject({ state: 'dead' });
     expect(await recoverStaleLedgerLock(ledger, 'writer-writer-a', { authorize: async () => false }))
       .toMatchObject({ outcome: 'not-authorized' });
-    expect(await recoverStaleLedgerLock(ledger, 'writer-writer-a', { authorize: async () => true }))
+    const recovered = await recoverStaleLedgerLock(ledger, 'writer-writer-a', { authorize: async () => true });
+    expect(recovered)
       .toMatchObject({ outcome: 'recovered', verification: { result: 'present' }, completed: { phase: 'completed' } });
+    expect(await inspectLedgerLock(ledger, 'writer-writer-a')).toMatchObject({ held: false, reason: 'not-held' });
+    const stored = await lookupEffect(h.ledger(), recovered.effectId!);
+    expect(stored).toMatchObject({ status: 'completed', exitCode: 0 });
+    expect(stored.records.map(record => record.phase)).toEqual(['intent', 'completed']);
+    expect(stored.records[1].recordHash).toBe(recovered.completed!.recordHash);
+    expect(await verifyLedger(h.ledger())).toMatchObject({ ok: true, records: 2, failures: [] });
   });
 
   it('refuses a real live owner and a remote dead PID without probing the remote PID', async () => {
