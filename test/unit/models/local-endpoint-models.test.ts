@@ -91,7 +91,8 @@ describe('declared self-hosted model observations (T-OG-03/12)', () => {
     expect((await f.observe({ fetchImpl })).models[0].worker?.unavailableReason).toBe('host-denied');
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(localModelsUrl({ ...f.source, allowedHosts: ['undeclared.invalid'] }).hostname).toBe('undeclared.invalid');
-    for (const endpoint of ['http://user:secret@127.0.0.1/v1', 'http://127.0.0.1/v1?token=secret']) {
+    for (const endpoint of ['http://user:secret@127.0.0.1/v1', 'http://127.0.0.1/v1?token=secret',
+      'ftp://127.0.0.1/v1', 'http://127.0.0.1/v1#secret']) {
       expect(() => localModelsUrl({ ...f.source, endpoint })).toThrow();
     }
   });

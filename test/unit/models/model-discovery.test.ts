@@ -147,7 +147,7 @@ describe('dynamic model catalog', () => {
       2,
       'opencode',
       ['models', '--pure'],
-      expect.objectContaining({ timeoutMs: 15_000 }),
+      { cwd: tmpdir(), timeoutMs: 15_000 },
     );
   });
 
@@ -985,6 +985,7 @@ describe('#2882 complete versus failed/partial legacy refreshes', () => {
     if (refresh === 'success') {
       expect(entry.models).toEqual(next.models);
       expect(entry.observedAt).toBe(next.observedAt);
+      expect(selectRoleModels(entry.models)).not.toEqual({});
       expect(Object.values(selectRoleModels(entry.models)).every(model => model.id.endsWith('new-code'))).toBe(true);
       if (provider === 'omp') {
         expect(result.providers[provider].roles.coding).toEqual({ id: pinned, status: 'unverified', observed: false });
@@ -992,6 +993,7 @@ describe('#2882 complete versus failed/partial legacy refreshes', () => {
         expect(retirementGuard(pinned).blocked).toBe(true);
         expect(() => resolveOmpRoleModel(entry, 'coding', { coding: pinned })).toThrow('unavailable');
       } else {
+        expect(result.providers[provider].roles).not.toEqual({});
         expect(Object.values(result.providers[provider].roles).every(role => role.id.endsWith('new-code'))).toBe(true);
       }
     } else {

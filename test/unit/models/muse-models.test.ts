@@ -27,11 +27,13 @@ async function fixture() {
 }
 
 it('probes the default Muse runtime without a project installation', async () => {
+  vi.stubEnv('MUSE_API_KEY', 'fixture-secret-key');
   const { options, runner } = await fixture();
   const result = await discoverProjectMuseModels(options);
   expect(result.models[0].worker).toMatchObject({ runtimeVersion: '1.4.25', accountScope: 'local-account' });
   expect(runner).toHaveBeenCalledWith('muse', ['--version'], { cwd: tmpdir(), timeoutMs: 5000, env: expect.any(Object) });
   expect(runner.mock.calls[0][2]!.env).not.toHaveProperty('HOME');
+  expect(runner.mock.calls[0][2]!.env).not.toHaveProperty('MUSE_API_KEY');
 });
 
 it.each(['exit', 'banner', 'throw'])('keeps a %s version probe unknown without losing catalog facts', async failure => {
@@ -74,10 +76,11 @@ it('does not assign an ambiguous installation account to provider-wide refresh',
 it('uses the isolated HOME catalog and real bounded command runner when overrides are absent', async () => {
   const { options } = await fixture();
   await writeExecutable(path.join(options.homeDir!, 'muse'), `#!${process.execPath}
-if (process.argv.slice(2).join(' ') !== '--version' || process.env.HOME) process.exit(90);
+if (process.argv.slice(2).join(' ') !== '--version' || process.env.HOME || process.env.MUSE_API_KEY) process.exit(90);
 console.log('Muse Code 1.4.25 (1.4.25-R9361.1)');
 `);
   vi.stubEnv('HOME', options.homeDir!);
+  vi.stubEnv('MUSE_API_KEY', 'fixture-secret-key');
   vi.stubEnv('PATH', options.homeDir!);
   delete options.homeDir;
   delete options.runner;
