@@ -13,7 +13,7 @@ function normalizeSemanticStrings(value: unknown): unknown {
   if (typeof value === 'string') return value.normalize('NFC');
   if (Array.isArray(value)) return value.map(normalizeSemanticStrings);
   if (value !== null && typeof value === 'object') {
-    const result: Record<string, unknown> = {};
+    const result: Record<string, unknown> = Object.create(null);
     for (const [rawKey, child] of Object.entries(value)) {
       const key = rawKey.normalize('NFC');
       if (Object.hasOwn(result, key)) throw new Error('Ambiguous Unicode keys in semantic identity');

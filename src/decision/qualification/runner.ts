@@ -1,6 +1,6 @@
 import { boundedQualificationInteger as boundedInteger, withQualificationTimeout as withTimeout } from './timeout.js';
 import { createHash } from 'node:crypto';
-import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { DECISION_STAGED_LOAD_RESULT_VERSIONS } from './load.js';
 import { evaluateQualification } from './gates.js';
@@ -325,7 +325,7 @@ export async function verifyQualificationGateArtifacts(
   for (const flag of GATE_ARTIFACT_FLAGS) {
     const ref = refs[flag];
     if (!ref) continue;
-    const path = containedArtifactPath(artifactRoot, ref.artifact);
+    const path = await containedArtifactPath(artifactRoot, ref.artifact);
     if (!path || !ref.artifact.startsWith(`${manifest.runId}/gates/`)) { results.push({ flag, verified: false, reason: 'unsafe-path' }); continue; }
     const bytes = await readBoundedFile(path, maxBytes);
     if (!Buffer.isBuffer(bytes)) { results.push({ flag, verified: false, reason: bytes }); continue; }
@@ -362,15 +362,19 @@ export function withQualificationPrivacyScan(
   return { ...manifest, evidenceFlags: { ...manifest.evidenceFlags, 'privacy-scan-clean': clean } };
 }
 
-function containedArtifactPath(root: string, relative: string): string | null {
+async function containedArtifactPath(root: string, relative: string): Promise<string | null> {
   if (relative.startsWith('/') || relative.includes('\\')) return null;
-  const rootPath = resolve(root);
-  const candidate = resolve(rootPath, relative);
-  return candidate.startsWith(`${rootPath}${sep}`) ? candidate : null;
+  try {
+    const rootPath = await realpath(root);
+    const candidate = resolve(rootPath, relative);
+    // Resolve every parent: a regular leaf can still escape through a directory link.
+    if (!candidate.startsWith(`${rootPath}${sep}`) || await realpath(dirname(candidate)) !== dirname(candidate)) return null;
+    return candidate;
+  } catch { return null; }
 }
 
 async function verifiedSource(root: string, relative: string): Promise<{ path: string; digest: `sha256:${string}` }> {
-  const path = containedArtifactPath(root, relative);
+  const path = await containedArtifactPath(root, relative);
   if (!path) throw new Error(`unsafe qualification evidence source: ${relative}`);
   const stat = await lstat(path);
   if (!stat.isFile() || stat.isSymbolicLink()) throw new Error(`qualification evidence source is not a regular file: ${relative}`);
@@ -442,13 +446,11 @@ export async function verifyQualificationArtifacts(
   const maxBytes = boundedInteger(maxArtifactBytes, DEFAULT_MAX_ARTIFACT_BYTES, 256, 4 * 1024 * 1024);
   return Promise.all(manifest.evidence.map(async item => {
     if (!item.artifact || !item.digest) return { caseId: item.caseId, verified: false, reason: 'missing' } as const;
-    const path = containedArtifactPath(artifactRoot, item.artifact);
+    const path = await containedArtifactPath(artifactRoot, item.artifact);
     if (!path) return { caseId: item.caseId, verified: false, reason: 'unsafe-path' } as const;
     try {
-      const stat = await lstat(path);
-      if (!stat.isFile() || stat.isSymbolicLink()) return { caseId: item.caseId, verified: false, reason: 'not-file' } as const;
-      if (stat.size > maxBytes) return { caseId: item.caseId, verified: false, reason: 'too-large' } as const;
-      const bytes = await readFile(path);
+      const bytes = await readBoundedFile(path, maxBytes);
+      if (!Buffer.isBuffer(bytes)) return { caseId: item.caseId, verified: false, reason: bytes } as const;
       if (digest(bytes) !== item.digest) return { caseId: item.caseId, verified: false, reason: 'digest-mismatch' } as const;
       const parsed = JSON.parse(bytes.toString('utf8')) as Partial<QualificationArtifact>;
       if (parsed.schemaVersion !== 'decision-qualification-artifact/v1' || parsed.runId !== manifest.runId

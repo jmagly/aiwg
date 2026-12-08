@@ -95,7 +95,7 @@ function schemaRoot(): string {
 
 function schemaValidator(kind: SchemaKind): ValidateFunction {
   if (!validators) {
-    const ajv = new Ajv2020({ strict: true, allErrors: true, validateFormats: false });
+    const ajv = new Ajv2020({ strict: true, allErrors: true, validateFormats: true });
     addFormats(ajv);
     validators = new Map((Object.keys(SCHEMA_FILES) as SchemaKind[]).map(name => [
       name,
@@ -180,8 +180,11 @@ export function validateIssueTriageEvaluationManifest(value: unknown): IssueTria
   if (rule && (!rule.requestedAlias.trim() || !rule.runIdPrefix.trim() || !Number.isFinite(Date.parse(rule.notBefore)))) {
     problems.push('calibration request rule must pin an alias, run id prefix and notBefore instant');
   }
-  if (manifest.holdout.holdoutAccessedAt !== null
-    && Date.parse(manifest.holdout.holdoutAccessedAt) <= Date.parse(manifest.holdout.thresholdsRegisteredAt)) {
+  const registeredAt = Date.parse(manifest.holdout.thresholdsRegisteredAt);
+  const accessedAt = manifest.holdout.holdoutAccessedAt === null ? null : Date.parse(manifest.holdout.holdoutAccessedAt);
+  if (!Number.isFinite(registeredAt) || (accessedAt !== null && !Number.isFinite(accessedAt))) {
+    problems.push('holdout timestamps must be parseable date-time instants');
+  } else if (accessedAt !== null && accessedAt <= registeredAt) {
     problems.push('thresholds must be preregistered before holdout access');
   }
   semantic(problems, 'issue triage evaluation manifest rejected');

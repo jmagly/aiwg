@@ -393,6 +393,24 @@ describe('issue triage pilot contract (#2618)', () => {
     });
   });
 
+  it.each(['thresholdsRegisteredAt', 'holdoutAccessedAt'] as const)(
+    'audit-08 rejects invalid holdout date-times in %s', field => {
+      for (const invalid of ['not-a-date', '', '2026-09-28', '2026-02-30T00:00:00Z', '2026-09-28T25:00:00Z', '2026-06-30T23:59:60Z']) {
+        const prereg = manifest();
+        const holdout = { thresholdsRegisteredAt: '2026-09-27T00:00:00Z', holdoutAccessedAt: '2026-09-28T00:00:00Z', [field]: invalid };
+        expect(() => validateIssueTriageEvaluationManifest({ ...prereg, holdout }), invalid).toThrow(IssueTriagePilotError);
+      }
+    },
+  );
+
+  it('audit-08 accepts valid holdout instants with offsets and nullable access', () => {
+    const prereg = manifest();
+    for (const holdoutAccessedAt of [null, '2026-09-28T01:00:01+01:00']) {
+      const value = { ...prereg, holdout: { thresholdsRegisteredAt: '2026-09-28T00:00:00Z', holdoutAccessedAt } };
+      expect(validateIssueTriageEvaluationManifest(value)).toBe(value);
+    }
+  });
+
   it('TRIAGE-MANIFEST-01 preregisters support, suppression, thresholds and holdout ordering', () => {
     const prereg = validateIssueTriageEvaluationManifest(manifest());
     expect(prereg.holdout.holdoutAccessedAt).toBeNull();

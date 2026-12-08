@@ -371,7 +371,7 @@ describe('decision ledger', () => {
       { ...answered, estimationMethod: { ...answered.estimationMethod as object, jev_input_per_mtok: -1 } },
       { ...answered, estimationMethod: { ...answered.estimationMethod as object, source: 'guess' } },
       { ...answered, estimationMethod: { ...answered.estimationMethod as object, checked_at: '2026-02-30' } }];
-    await writeFile(ledgerFilePath(projectRoot), records.map(record => JSON.stringify(record)).join('\n'));
+    await writeFile(ledgerFilePath(projectRoot), records.map(record => JSON.stringify(record)).join('\n'), { mode: 0o600 });
     const stats = await decisionLedgerStats(projectRoot);
     expect(stats.skipped).toBe(6);
     expect(stats.groups[0]).toMatchObject({ totalCalls: 3, legacyReestimatedCalls: 2, jev_tokens: 55, llm_tokens_avoided: answered.llm_tokens_avoided! * 2 });
@@ -832,6 +832,37 @@ describe('decision ledger', () => {
   // ---------------------------------------------------------------------
 
   describe('review r2 item 12 — strict read validation', () => {
+    it.each(['history', 'stats'] as const)('audit-08 refuses linked live ledgers in %s', async reader => {
+      const read = reader === 'history' ? decisionLedgerHistory : decisionLedgerStats;
+      const projectRoot = await tempRoot();
+      const outside = path.join(await tempRoot(), 'outside.jsonl');
+      const bytes = `${JSON.stringify(buildDecisionLedgerRecord(yesNoInput, answeredResult, buildContext()))}\n`;
+      await writeFile(outside, bytes, { mode: 0o600 });
+      await mkdir(path.dirname(ledgerFilePath(projectRoot)), { recursive: true, mode: 0o700 });
+      await symlink(outside, ledgerFilePath(projectRoot));
+      await expect(read(projectRoot)).rejects.toThrow(/symlink/i);
+      await rm(ledgerFilePath(projectRoot));
+      await link(outside, ledgerFilePath(projectRoot));
+      await expect(read(projectRoot)).rejects.toThrow(/hard link/i);
+      expect(await readFile(outside, 'utf8')).toBe(bytes);
+    });
+
+    it('audit-08 applies live ledger permission checks without changing its mode', async () => {
+      const projectRoot = await tempRoot();
+      await mkdir(path.dirname(ledgerFilePath(projectRoot)), { recursive: true, mode: 0o700 });
+      await writeFile(ledgerFilePath(projectRoot), '', { mode: 0o644 });
+      const mode = (await stat(ledgerFilePath(projectRoot))).mode;
+      if (!IS_WINDOWS) {
+        await expect(decisionLedgerHistory(projectRoot)).rejects.toThrow(/permission bits/i);
+        await expect(decisionLedgerStats(projectRoot)).rejects.toThrow(/permission bits/i);
+        expect(mode & 0o777).toBe(0o644);
+      } else {
+        expect((await decisionLedgerHistory(projectRoot)).count).toBe(0);
+        expect((await decisionLedgerStats(projectRoot)).groups).toEqual([]);
+      }
+      expect((await stat(ledgerFilePath(projectRoot))).mode).toBe(mode);
+    });
+
     it('rejects a schema-only record, counts it skipped, and keeps aggregation finite', async () => {
       const projectRoot = await tempRoot();
       await mkdir(path.join(projectRoot, '.aiwg', 'decision'), { recursive: true, mode: 0o700 });

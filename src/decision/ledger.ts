@@ -55,7 +55,7 @@
 
 import { workspaceFileMode, workspaceDirectoryMode, workspacePermissionsAllowed, preserveReplacementMode } from '../storage/workspace-permissions.js';
 import { randomUUID, createHash } from 'node:crypto';
-import { constants as fsConstants, createReadStream, existsSync } from 'node:fs';
+import { constants as fsConstants, existsSync } from 'node:fs';
 import { lstat, mkdir, open, readdir, rename, rm, type FileHandle } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -939,12 +939,18 @@ function isDecisionLedgerRecord(value: unknown): value is DecisionLedgerRecord {
 }
 
 async function* streamDecisionLedgerLines(path: string): AsyncGenerator<string> {
-  if (!existsSync(path)) return;
-  const rl = createInterface({ input: createReadStream(path, { encoding: 'utf8' }), crlfDelay: Infinity });
+  try { await lstat(path); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
+  const handle = await openPrivateLedgerFile(path, message => { throw new Error(message); }, fsConstants.O_RDONLY);
+  if (!handle) throw new Error(`Unsafe decision ledger: ${path}`);
+  const input = handle.createReadStream({ encoding: 'utf8', autoClose: false });
+  const rl = createInterface({ input, crlfDelay: Infinity });
   try {
     for await (const line of rl) yield line;
   } finally {
     rl.close();
+    input.destroy();
+    await handle.close();
   }
 }
 
