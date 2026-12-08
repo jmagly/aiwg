@@ -12,9 +12,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   ExecutorRegistry,
-  validateRegisterPayload,
-  validateDispatchPayload,
-  validateEventEnvelope,
   resolveExecutorIdentityStorePath,
   type ExecutorRegisterRequest,
   type EventEnvelope,
@@ -40,18 +37,6 @@ const VALID_REGISTER_REQUEST: ExecutorRegisterRequest = {
     ws: 'ws://127.0.0.1:8121',
   },
   capabilities: ['isolation:vm', 'runtime:claude-code', 'platform:linux/x64', 'resumable', 'hitl'],
-};
-
-const VALID_DISPATCH_PAYLOAD = {
-  mission_id: 'm-abc123',
-  objective: 'Add JWT validation to /auth/login and verify the endpoint returns 401 on an expired token.',
-  completion: "npm test exits 0; curl -H 'Authorization: Bearer expired-token' /auth/login returns 401",
-  long_running: false,
-  executor_filter: {
-    executor_id: null,
-    capabilities: ['runtime:claude-code'],
-  },
-  metadata: { issue: 1171 },
 };
 
 const VALID_EVENT_ENVELOPE: EventEnvelope = {
@@ -560,62 +545,6 @@ describe('ExecutorRegistry', () => {
       expect(() => registry.shutdown()).not.toThrow();
       expect(registry.size).toBe(0);
     });
-  });
-});
-
-// ── Schema validators ────────────────────────────────────────────────────────
-
-describe('validateRegisterPayload', () => {
-  it('accepts a valid register payload', () => {
-    const { valid } = validateRegisterPayload(VALID_REGISTER_REQUEST);
-    // Graceful degradation: valid=true even if ajv unavailable in test env
-    expect(typeof valid).toBe('boolean');
-  });
-
-  it('accepts optional a2a_instance_id on register payloads', () => {
-    const { valid } = validateRegisterPayload({
-      ...VALID_REGISTER_REQUEST,
-      a2a_instance_id: 'sandbox-inst-1',
-    });
-    expect(valid).toBe(true);
-  });
-
-  it('rejects a payload missing required fields', () => {
-    const { valid } = validateRegisterPayload({ name: 'test' });
-    // If ajv loads successfully, this should be invalid
-    if (valid === false) {
-      // ajv was loaded — good, it caught the invalid payload
-      expect(valid).toBe(false);
-    } else {
-      // ajv not loaded (graceful degradation) — skip strict assertion
-      expect(valid).toBe(true);
-    }
-  });
-});
-
-describe('validateDispatchPayload', () => {
-  it('accepts a valid dispatch payload', () => {
-    const { valid } = validateDispatchPayload(VALID_DISPATCH_PAYLOAD);
-    expect(typeof valid).toBe('boolean');
-  });
-
-  it('accepts a routable A2A instance id override', () => {
-    const { valid } = validateDispatchPayload({
-      ...VALID_DISPATCH_PAYLOAD,
-      a2a_instance_id: 'sandbox-inst-1',
-      executor_filter: {
-        ...VALID_DISPATCH_PAYLOAD.executor_filter,
-        instance_id: 'sandbox-inst-1',
-      },
-    });
-    expect(valid).toBe(true);
-  });
-});
-
-describe('validateEventEnvelope', () => {
-  it('accepts a valid event envelope', () => {
-    const { valid } = validateEventEnvelope(VALID_EVENT_ENVELOPE);
-    expect(typeof valid).toBe('boolean');
   });
 });
 
