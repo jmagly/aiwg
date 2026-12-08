@@ -114,6 +114,7 @@ describe('Artifact Index Statistics', () => {
     expect(output).toContain('requirements');
     expect(output).toContain('use-case');
     expect(output).toContain('Total edges:');
+    expect(output).toContain('Total edges:        22');
     expect(output).toContain('22');
     expect(output).toContain('Markdown link edges:');
     expect(output).toContain('3');
