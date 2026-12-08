@@ -12,7 +12,7 @@
 
 import { canonicalJson } from '../security/artifact-trust.js';
 import { gitRefCheckpointSink, type CheckpointSink } from './checkpoint-sinks.js';
-import { conflictError, EFFECT_EXIT_CODES, EffectLedgerError, integrityError, usageError, type EffectExitCode } from './errors.js';
+import { conflictError, EffectLedgerError, integrityError, usageError, type EffectExitCode } from './errors.js';
 import {
   assertEffectId,
   assertEffectScope,
@@ -23,8 +23,8 @@ import {
 } from './identity.js';
 import { activeKey, assertKeyring, createGenesisKeyring, keyValidAt, rotateKeyring } from './keyring.js';
 import type { LedgerKeyProvider, LedgerSigningKey } from './keys.js';
-import { lineFailures, mergeOrder, readAllSegments, readKeyring, readWriterSegment } from './reader.js';
-import { decodeSegmentLine, signSegmentLine, statementFor, type DecodedLine } from './records.js';
+import { lineFailures, readKeyring, readWriterSegment, segmentHead } from './reader.js';
+import { decodeSegmentLine, receiptFromEntry, receiptFromLine, signSegmentLine, statementFor, type DecodedLine } from './records.js';
 import { assertEffectSchema } from './schema.js';
 import {
   appendSegmentLine,
@@ -35,7 +35,6 @@ import {
   loadIndexKey,
   readIndexEntry,
   readPending,
-  readSegment,
   replaceFile,
   resolveLedgerPaths,
   withLedgerLock,
@@ -61,7 +60,6 @@ import {
   type EffectPredicate,
   type EffectScope,
   type EffectSegmentLine,
-  type EffectTombstone,
   type EffectVerification,
   type EffectVerifierResult,
   type VerificationResult,
@@ -151,6 +149,8 @@ export function openEffectLedger(options: OpenEffectLedgerOptions): EffectLedger
 // Receipts and lookup results
 // ---------------------------------------------------------------------------
 
+export { lookupEffect, type EffectLookup, type EffectLookupStatus, type EffectRecordSummary } from './reader.js';
+
 export interface EffectReceipt {
   effectId: string;
   idDerivation: EffectIdDerivationName;
@@ -161,33 +161,6 @@ export interface EffectReceipt {
   recordHash: string;
   /** True when an existing record was returned and nothing was appended. */
   idempotent: boolean;
-  exitCode: EffectExitCode;
-}
-
-export interface EffectRecordSummary {
-  phase: EffectPhase;
-  writer: string;
-  seq: number;
-  recordHash: string;
-  recordedAt: string;
-  payloadDigest: string;
-  keyid: string;
-  verification?: EffectVerification;
-  failure?: EffectFailure;
-  tombstone?: EffectTombstone;
-}
-
-export type EffectLookupStatus = 'none' | 'intent' | 'completed' | 'failed' | 'reconciled' | 'tombstoned';
-
-export interface EffectLookup {
-  effectId: string;
-  found: boolean;
-  status: EffectLookupStatus;
-  result?: VerificationResult;
-  kind?: string;
-  target?: string;
-  tombstoned: boolean;
-  records: EffectRecordSummary[];
   exitCode: EffectExitCode;
 }
 
@@ -221,24 +194,12 @@ function assertSigningKeyActive(keyring: EffectKeyring, key: LedgerSigningKey, a
   }
 }
 
-interface SegmentHead { count: number; hash: string | null }
-
-async function segmentHead(paths: LedgerPaths, writer: string): Promise<SegmentHead> {
-  const segment = await readSegment(paths, writer);
-  if (!segment) return { count: 0, hash: null };
-  if (segment.torn) throw integrityError('segment-torn', 'Effect ledger segment has a torn tail; run verify');
-  if (!segment.lines.length) return { count: 0, hash: null };
-  const last = decodeSegmentLine(segment.lines.at(-1)!);
-  if ('failure' in last) throw integrityError(last.failure, 'Effect ledger segment head is malformed; run verify');
-  return { count: segment.lines.length, hash: last.line.recordHash };
-}
-
 /** Finish an append that crashed between its index claim and the segment write. */
-async function repairPending(paths: LedgerPaths, writer: string): Promise<void> {
+async function repairPending(paths: LedgerPaths, writer: string, keyring: EffectKeyring, scope: EffectScope): Promise<void> {
   const pending = await readPending(paths, writer);
   if (!pending) return;
   const line = pending.line as EffectSegmentLine;
-  const head = await segmentHead(paths, writer);
+  const head = await segmentHead(paths, writer, keyring, scope);
   const entry = await readIndexEntry(paths, pending.indexName).catch(() => null);
   const decoded = decodeSegmentLine(JSON.stringify(line));
   if (!('failure' in decoded) && entry && entry.recordHash === line.recordHash && entry.writer === writer
@@ -267,8 +228,8 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
     const keyring = await ensureKeyring(ledger, paths, key, ledger.now());
     const recordedAt = ledger.now();
     assertSigningKeyActive(keyring, key, recordedAt);
-    await repairPending(paths, ledger.writer);
-    const head = await segmentHead(paths, ledger.writer);
+    await repairPending(paths, ledger.writer, keyring, ledger.scope);
+    const head = await segmentHead(paths, ledger.writer, keyring, ledger.scope);
     const predicate = plan.build(head.count, head.hash, recordedAt);
     const line = signSegmentLine(statementFor(predicate), key);
     if (plan.role) {
@@ -291,21 +252,6 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
     }
     return { line };
   });
-}
-
-function receiptFromEntry(entry: IndexEntry, idDerivation: EffectIdDerivationName, idempotent: boolean): EffectReceipt {
-  return {
-    effectId: entry.effectId, idDerivation, phase: entry.phase, payloadDigest: entry.payloadDigest,
-    writer: entry.writer, seq: entry.seq, recordHash: entry.recordHash, idempotent, exitCode: EFFECT_EXIT_CODES.ok,
-  };
-}
-
-function receiptFromLine(line: EffectSegmentLine, predicate: EffectPredicate): EffectReceipt {
-  return {
-    effectId: predicate.effectId, idDerivation: predicate.idDerivation, phase: predicate.phase as EffectReceipt['phase'],
-    payloadDigest: predicate.payloadDigest, writer: line.writer, seq: line.seq, recordHash: line.recordHash,
-    idempotent: false, exitCode: EFFECT_EXIT_CODES.ok,
-  };
 }
 
 /** Decode and verify the intent record an index entry points at. */
@@ -493,65 +439,6 @@ export async function reconcileEffect(ledger: EffectLedger, id: string, options:
     }
   }
   return { result, receipt: { ...receipt, exitCode: result.exitCode }, completed, ...(run.evidence ? { evidence: run.evidence } : {}) };
-}
-
-function summarize(decoded: DecodedLine): EffectRecordSummary {
-  const predicate = decoded.statement.predicate;
-  return {
-    phase: predicate.phase, writer: decoded.line.writer, seq: decoded.line.seq, recordHash: decoded.line.recordHash,
-    recordedAt: predicate.recordedAt, payloadDigest: predicate.payloadDigest, keyid: decoded.line.envelope.signatures[0].keyid,
-    ...(predicate.verification ? { verification: structuredClone(predicate.verification) } : {}),
-    ...(predicate.failure ? { failure: structuredClone(predicate.failure) } : {}),
-    ...(predicate.tombstone ? { tombstone: structuredClone(predicate.tombstone) } : {}),
-  };
-}
-
-/**
- * Look up everything recorded for an effect ID, merged across writers. Every
- * returned record is signature- and chain-checked; a failure is exit 6.
- * A tombstoned record is returned without its target, context or outcome body.
- */
-export async function lookupEffect(ledger: EffectLedger, id: string): Promise<EffectLookup> {
-  assertEffectId(id);
-  const paths = ledger.paths();
-  const keyring = await readKeyring(paths);
-  const none: EffectLookup = { effectId: id, found: false, status: 'none', tombstoned: false, records: [], exitCode: EFFECT_EXIT_CODES.absent };
-  if (keyring === null) return none;
-  assertKeyring(keyring, ledger.scope);
-  const matches: DecodedLine[] = [];
-  for (const segment of await readAllSegments(paths)) {
-    let previous: string | null = null;
-    for (const read of segment.lines) {
-      if (!read.decoded) throw integrityError(read.failure!);
-      if (read.decoded.statement.predicate.effectId === id) {
-        const failures = lineFailures(keyring, ledger.scope, segment.writer, read.index, read.decoded, previous);
-        if (failures.length) throw integrityError(failures[0]);
-        matches.push(read.decoded);
-      }
-      previous = read.decoded.line.recordHash;
-    }
-  }
-  if (!matches.length) return none;
-  matches.sort(mergeOrder);
-  const records = matches.map(summarize);
-  const live = matches.map(item => item.statement.predicate).filter(predicate => predicate.phase !== 'tombstone');
-  const tombstoned = records.some(record => record.phase === 'tombstone');
-  const identity = live[0];
-  const base = { effectId: id, found: true, tombstoned, records, kind: matches[0].statement.predicate.kind, ...(identity?.target ? { target: identity.target } : {}) };
-  const outcomes = records.filter(record => record.phase === 'completed' || record.phase === 'failed' || record.phase === 'reconciled');
-  const latest = outcomes.at(-1);
-  if (!latest) {
-    if (!live.length) {
-      const phases = records.map(record => record.tombstone!.originalPhase);
-      const exitCode = phases.includes('completed') ? EFFECT_EXIT_CODES.ok : phases.includes('failed') ? EFFECT_EXIT_CODES.absent : EFFECT_EXIT_CODES.unknown;
-      return { ...base, status: 'tombstoned', exitCode };
-    }
-    return { ...base, status: 'intent', exitCode: EFFECT_EXIT_CODES.unknown };
-  }
-  if (latest.phase === 'completed') return { ...base, status: 'completed', result: 'present', exitCode: EFFECT_EXIT_CODES.ok };
-  if (latest.phase === 'failed') return { ...base, status: 'failed', exitCode: EFFECT_EXIT_CODES.absent };
-  const result = latest.verification!.result;
-  return { ...base, status: 'reconciled', result, exitCode: EXIT_FOR_RESULT[result] };
 }
 
 /**
