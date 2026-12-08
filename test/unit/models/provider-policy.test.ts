@@ -102,11 +102,12 @@ describe('project/user model config validation', () => {
     expect(validateUserProjectModelConfig({
       defaults: { provider: 'codex', tier: 'max-quality' },
     }).valid).toBe(true);
-    const result = validateUserProjectModelConfig({
-      defaults: { provider: 'mystery', tier: 'free' },
-    });
-    expect(result.valid).toBe(false);
-    expect(result.diagnostics.every(item => item.code === 'MODEL_POLICY_INVALID')).toBe(true);
+    for (const defaults of [{ provider: 'mystery' }, { tier: 'free' }]) {
+      const result = validateUserProjectModelConfig({ defaults });
+      expect(result.valid).toBe(false);
+      expect(result.diagnostics.length).toBeGreaterThan(0);
+      expect(result.diagnostics.every(item => item.code === 'MODEL_POLICY_INVALID')).toBe(true);
+    }
   });
 });
 describe('canonical model policy validation', () => {
@@ -278,7 +279,7 @@ describe('operator-approved native Codex controls', () => {
   it.each(['codex', 'muse'])('keeps native-sandbox incompatible with external for %s', provider => {
     expect(() => assertWorkerLaunchMode({ ...adapter(), provider }, { launchMode: 'native-sandbox', sandbox: 'external' })).toThrow('native-sandbox requires');
   });
-  it.each(['-m', '-s', 'model_reasoning_effort="medium"'])('blocks dropped %s', control => {
+  it.each(['-m', '-s', 'model_reasoning_effort="medium"', 'approval_policy="never"'])('blocks dropped %s', control => {
     const broken = [...argv];
     const index = broken.indexOf(control);
     if (control.startsWith('-')) broken.splice(index, 2);
