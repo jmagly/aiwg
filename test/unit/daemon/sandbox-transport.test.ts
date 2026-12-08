@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import yaml from 'js-yaml';
 import { SandboxTransport } from '../../../tools/daemon/sandbox-transport.mjs';
 
 type FetchCall = { url: string; init?: RequestInit };
@@ -69,6 +70,14 @@ describe('SandboxTransport', () => {
     });
 
     await expect(transport.start()).resolves.toBe('task-1');
+    const submission = calls.find(call => call.init?.method === 'POST');
+    expect(submission?.url).toBe('http://sandbox.test/api/v1/tasks');
+    const body = JSON.parse(String(submission?.init?.body));
+    expect(yaml.load(body.manifest_yaml)).toMatchObject({
+      version: '1', kind: 'Task',
+      metadata: { name: expect.stringMatching(/^pty-agent-1-\d+$/), labels: { aiwg_transport: 'pty' } },
+      claude: { prompt: 'codex run', headless: true },
+    });
     await vi.runOnlyPendingTimersAsync();
 
     expect(data).toEqual(['hello']);
