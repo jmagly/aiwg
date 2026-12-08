@@ -286,6 +286,12 @@ describe('test runner registration gate', () => {
     const report = JSON.parse(fs.readFileSync(path.join(root, 'test-results/test-registration.json'), 'utf8'));
     expect(report.totalFiles).toBe(1);
     expect(report.errors).toHaveLength(status);
+    expect(report.errors).toEqual(status === 0 ? [] : [
+      'Offline lane is not reachable from canonical CI: config/vitest.config.js',
+    ]);
+    expect(report.files).toEqual([
+      { file: baseline, runner: 'vitest', lanes: [{ id: 'config/vitest.config.js', live: false }] },
+    ]);
   });
 
   it('keeps a producer for the report that CI uploads and the conformance audit reads', () => {

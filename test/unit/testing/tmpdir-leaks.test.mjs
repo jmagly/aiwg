@@ -46,6 +46,8 @@ describe('tmpdir leak gate (#3018)', () => {
   it('honors caller-supplied allow patterns in addition to the defaults', async () => {
     const dir = await tmpDir('aiwg-leak-gate-custom-allow-');
     await mkdir(join(dir, 'known-fixture-cache'));
+    await mkdir(join(dir, 'node-compile-cache'));
+    await mkdir(join(dir, 'tsx-1000'));
     await mkdir(join(dir, 'aiwg-skill-usage-abc123'));
     expect(findLeakedEntries(dir, { allow: [/^known-fixture-cache$/] })).toEqual(['aiwg-skill-usage-abc123']);
   });
