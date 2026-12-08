@@ -91,7 +91,7 @@ describe('housekeeper profile construction boundary', () => {
     daemon.taskStorePath = path.join(root, 'tasks.json');
     daemon.socketPath = path.join(root, 'daemon.sock');
 
-    await daemon.initializeHousekeeperSubsystems();
+    await expect(daemon.initializeSubsystems()).resolves.toBeUndefined();
 
     expect(constructed).toEqual([]);
     expect(daemon.memoryManager).toBeNull();

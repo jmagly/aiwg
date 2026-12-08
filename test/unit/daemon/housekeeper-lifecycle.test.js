@@ -158,6 +158,11 @@ describe('housekeeper daemon lifecycle', () => {
       watch: { enabled: false },
       schedule: { enabled: true, jobs: [{ id: 'probe', kind: 'cache.prune', cron: '0 0 * * *' }] },
     }));
+    const child = spawnDaemon();
+    await poll('housekeeper socket readiness before stop', () => fs.existsSync(socketPath()));
+    process.kill(child.pid, 'SIGTERM');
+    expect(await waitExit(child)).toBe(0);
+    expect(fs.existsSync(configPath)).toBe(true);
     const executeOwner = vi.fn(async () => ({ exitStatus: 0, summary: 'pruned', detail: { removed: [] } }));
     const code = await runManualSchedule(
       { job: 'probe', json: true, config: configPath, 'store-path': storePath },
