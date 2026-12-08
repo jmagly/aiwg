@@ -184,7 +184,10 @@ describe('framework relationship sidecar', () => {
     fs.rmSync(sidecar());
     await build();
     expect(loadRelations(root)).not.toBeNull();
-    const unsupported = { ...loadRelations(root)!.index, version: 999 };
+    const valid = loadRelations(root)!.index;
+    fs.writeFileSync(sidecar(), JSON.stringify({ ...valid, $schema: 'https://example.invalid/unrelated.schema.json' }));
+    expect(loadRelations(root)).toBeNull();
+    const unsupported = { ...valid, version: 999 };
     fs.writeFileSync(sidecar(), JSON.stringify(unsupported));
     expect(loadRelations(root)).toBeNull();
     await build();

@@ -105,5 +105,8 @@ describe('show executable skills (#4030)', () => {
     put('agentic/code/addons/example/skills/unindexed/SKILL.md', '# Unindexed\n');
     await showArtifact(project, { name: 'unindexed', typeFilter: ['skill'], graph: 'project', backend: 'local' });
     expect(String(log.mock.calls.at(-1)![0])).toContain('# skill: unindexed');
+    await showArtifact(project, { name: 'unindexed', typeFilter: ['skill'], graph: 'project', backend: 'local', json: true });
+    expect(JSON.parse(String(log.mock.calls.at(-1)![0])).hint)
+      .toBe('Run `aiwg use example` to install this addon into the workspace.');
   });
 });
