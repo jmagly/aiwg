@@ -8,6 +8,11 @@ import {
 import { refreshSessionCatalog, sessionRefreshAvailable } from '../../../src/sessions/refresh.js';
 import { acquireImportLease } from '../../../src/sessions/import-lease.js';
 
+vi.mock('node:fs', async importOriginal => {
+  const original = await importOriginal<typeof import('node:fs')>();
+  return { ...original, existsSync: vi.fn(original.existsSync) };
+});
+
 const mocks = vi.hoisted(() => ({
   prior: vi.fn(), reindex: vi.fn(), close: vi.fn(), importBatch: vi.fn(), feature: vi.fn(),
 }));
@@ -154,7 +159,12 @@ describe('session refresh integration boundaries', () => {
   });
 
   it('skips catalogs with no saved authorization without accessing provider homes', async () => {
+    const probes = vi.mocked(fs.existsSync);
+    probes.mockClear();
     expect(await refreshSessionCatalog(workspace, false, 0)).toBe('no authorized discovery manifest');
+    const providerHomes = ['.claude', '.codex'].map(name => path.join(process.env.HOME!, name));
+    expect(probes.mock.calls.filter(([file]) => providerHomes.some(home =>
+      String(file) === home || String(file).startsWith(home + path.sep)))).toEqual([]);
     expect(mocks.importBatch).not.toHaveBeenCalled();
     expect(mocks.close).not.toHaveBeenCalled();
     expect(fs.existsSync(defaultDiscoveryManifestPath(workspace))).toBe(false);

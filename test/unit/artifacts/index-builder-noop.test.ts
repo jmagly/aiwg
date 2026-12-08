@@ -1,5 +1,5 @@
 // Verify incremental build work and payload stability independently of wall-clock timing.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -54,9 +54,13 @@ describe('index-builder no-op work', () => {
       'checksum-manifest.json', 'dependencies.json', 'metadata.json', 'tags.json',
     ]);
 
+    const reads = vi.spyOn(fs, 'readFileSync');
     const incrementalStart = performance.now();
     const incremental = await buildIndex(tmpDir, options);
     const incrementalMs = performance.now() - incrementalStart;
+    expect(reads.mock.calls.filter(([file]) =>
+      path.dirname(String(file)) === path.join(tmpDir, 'src'))).toEqual([]);
+    reads.mockRestore();
     console.info(`3000 artifacts: forced=${forcedMs.toFixed(1)}ms, no-op=${incrementalMs.toFixed(1)}ms (${(100 * incrementalMs / forcedMs).toFixed(1)}%)`);
 
     expect(incremental).toMatchObject({
@@ -75,7 +79,10 @@ describe('index-builder no-op work', () => {
     try {
       // Change content as well as size: an mtime-only touch just verifies the checksum.
       fs.appendFileSync(source, '\nChanged artifact content.\n');
+      const reads = vi.spyOn(fs, 'readFileSync');
       const changed = await buildIndex(tmpDir, options);
+      expect(reads.mock.calls.filter(([file]) =>
+        path.dirname(String(file)) === path.join(tmpDir, 'src')).map(([file]) => file)).toEqual([source]);
       expect(changed).toMatchObject({
         checked: ARTIFACT_COUNT, statSkipped: ARTIFACT_COUNT - 1, checksumSkipped: 0, reindexed: 1,
       });
@@ -83,7 +90,11 @@ describe('index-builder no-op work', () => {
       expect(metadata.entries['src/artifact-0.ts'].checksum)
         .toBe(createHash('sha256').update(fs.readFileSync(source)).digest('hex').slice(0, 16));
       const before = snapshotPayloads(indexDir);
+      reads.mockClear();
       expect(await buildIndex(tmpDir, options)).toMatchObject({ reindexed: 0 });
+      expect(reads.mock.calls.filter(([file]) =>
+        path.dirname(String(file)) === path.join(tmpDir, 'src'))).toEqual([]);
+      reads.mockRestore();
       expect(snapshotPayloads(indexDir)).toEqual(before);
     } finally {
       fs.writeFileSync(source, original);
