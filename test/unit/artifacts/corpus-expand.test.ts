@@ -138,6 +138,22 @@ describe('corpus expand frontier and HTTP contract', () => {
     fetchMock.mockClear(); await cli(['--all', '--write', '--max-seeds', '2']); expect(fetchMock).toHaveBeenCalledTimes(0);
   });
 
+  it('refreshes at the default 180-day deadline and keeps the seed cached before it', async () => {
+    seed('REF-0001'); state.recommendations['arXiv:2401.12345'] = [recommended('a')];
+    expect((await cli(['--all', '--write'])).exitCode).toBe(0);
+    const explored = Date.parse(rows('expansion-state.jsonl')[0].explored_on);
+    fetchMock.mockClear();
+    vi.setSystemTime(explored + 180 * 86400000 - 60000);
+    expect((await cli(['--all', '--write'])).data!.processed).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.setSystemTime(explored + 180 * 86400000);
+    const refreshed = await cli(['--all', '--write']);
+    expect(refreshed.exitCode).toBe(0);
+    expect(refreshed.data!.processed.map(row => row.ref)).toEqual(['REF-0001']);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(rows('expansion-state.jsonl')).toEqual(refreshed.data!.processed);
+  });
+
   it.each([429, 404, 503, 'network', 'malformed'] as const)('records %s as retryable and retries next run', async failure => {
     seed('REF-0001'); state.recommendations['arXiv:2401.12345'] = failure;
     const result = await cli(['--all', '--write']);
