@@ -101,6 +101,25 @@ describe('repo access manifest policy', () => {
     });
   });
 
+  it.each(['cache', '..cache', '...cache', '..'])('allows legal child segment %s inside a listed repo', (child) => {
+    const manifest = loadRepoAccessManifest(projectDir);
+    const requested = child === '..' ? path.join('nested', child, 'file.ts') : path.join(child, 'file.ts');
+
+    expect(checkRepoAccess(manifest, requested, 'write', projectDir)).toMatchObject({
+      allowed: true, matchedRepo: { name: 'project' },
+    });
+  });
+
+  it.each(['..', '../outside/file.ts', '../project-sibling/file.ts', '..cache/../../outside/file.ts'])(
+    'denies paths escaping a listed repo: %s', (requested) => {
+      const manifest = loadRepoAccessManifest(projectDir);
+
+      expect(checkRepoAccess(manifest, requested, 'write', projectDir)).toMatchObject({
+        allowed: false, matchedRepo: null,
+      });
+    },
+  );
+
   it('rejects invalid actions during validation', async () => {
     await fs.writeFile(
       path.join(projectDir, '.aiwg', 'ops', 'security', 'repo-access.manifest.yaml'),

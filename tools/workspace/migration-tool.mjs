@@ -278,15 +278,16 @@ export class MigrationTool {
       return await this.dryRun(projectId, frameworkId);
     }
 
-    // Create migration lock
+    // Validate before creating our own lock; failed preflight must not roll back
+    // or remove another migration's lock.
+    if (!force) {
+      await this.validate();
+    }
+
+    // Acquire exclusively: another migration may have started after validation.
     await this._createLock();
 
     try {
-      // Pre-migration validation
-      if (!force) {
-        await this.validate();
-      }
-
       // Analyze existing structure
       const analysis = await this.analyzeExistingStructure();
 
@@ -965,7 +966,7 @@ export class MigrationTool {
     };
 
     await fs.mkdir(path.dirname(this.migrationLockFile), { recursive: true });
-    await fs.writeFile(this.migrationLockFile, JSON.stringify(lockData, null, 2));
+    await fs.writeFile(this.migrationLockFile, JSON.stringify(lockData, null, 2), { flag: 'wx' });
   }
 
   /**
