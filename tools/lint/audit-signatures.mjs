@@ -136,8 +136,8 @@ try {
 // `npm audit signatures --json` shape (npm 9+):
 //   { invalid: [...], missing: [...], ... }
 // Each invalid/missing entry has { name, version, ... }.
-const invalid = Array.isArray(auditJson.invalid) ? auditJson.invalid : [];
-const missing = Array.isArray(auditJson.missing) ? auditJson.missing : [];
+const invalid = Array.isArray(auditJson?.invalid) ? auditJson.invalid : [];
+const missing = Array.isArray(auditJson?.missing) ? auditJson.missing : [];
 
 // npm reports its own failures (offline, registry or auth errors) as an
 // `error` object with a nonzero exit and no signature lists. Nothing was
@@ -146,6 +146,13 @@ if (auditJson?.error || (result.status !== 0 && invalid.length === 0 && missing.
   const code = auditJson?.error?.code ?? `exit ${result.status ?? result.signal ?? 'unknown'}`;
   console.error(`✗ \`npm audit signatures\` did not verify any signatures (${code}).`);
   if (auditJson?.error?.summary) console.error(`  ${auditJson.error.summary}`);
+  process.exit(2);
+}
+
+// Missing or malformed lists cannot establish that signature verification ran.
+const malformedFields = ['invalid', 'missing'].filter(field => !Array.isArray(auditJson?.[field]));
+if (malformedFields.length > 0) {
+  console.error(`✗ Unrecognized \`npm audit signatures --json\` output: required array fields missing or invalid: ${malformedFields.join(', ')}.`);
   process.exit(2);
 }
 
