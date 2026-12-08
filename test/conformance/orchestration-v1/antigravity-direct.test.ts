@@ -256,6 +256,20 @@ describe('T-OG-15 Antigravity direct command contract (render via production bui
     expect(claimsResult.code, claimsResult.stderr).toBe(0);
     const claims = await installed.owner.parseWorkerFinal(claimsResult.stdout, { observation: OBSERVATION });
     expect(claims).toBeDefined();
+    expect(claims).toEqual(JSON.parse(claimsPayload));
+    // A valid vendor terminal and claims payload cannot replace host evidence.
+    for (const observation of [
+      { ...OBSERVATION, termination: 'uncertain' },
+      { ...OBSERVATION, status: 'failed' },
+      { ...OBSERVATION, exitCode: 1 },
+      { ...OBSERVATION, isError: true },
+    ]) {
+      await expect(installed.owner.parseWorkerFinal(claimsResult.stdout, { observation }))
+        .rejects.toThrow(/Worker terminal evidence is missing, erroneous or uncertain/);
+    }
+    await expect(installed.owner.parseWorkerFinal(claimsResult.stdout, {
+      observation: { ...OBSERVATION, transport: 'mcp' },
+    })).rejects.toThrow(/Worker transport observation mismatch/);
   });
 
   it('AG04 the fixture refuses the never-emitted blanket-bypass flags (regression guard)', async () => {

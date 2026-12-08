@@ -213,6 +213,14 @@ describe('Claude direct CLI profile (#2900)', () => {
     const f = await execute('structured'); vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
     await expect(installed.owner.parseWorkerFinal(f.stream, { observation })).resolves.toMatchObject({ status: 'completed' });
     await expect(installed.owner.parseWorkerFinal(f.stream, { observation: { ...observation, exitCode: 7, status: 'failed' } })).rejects.toThrow();
+    // Vary each host signal alone so another guard cannot hide its removal.
+    for (const invalid of [
+      { ...observation, exitCode: 7 }, { ...observation, status: 'failed' },
+      { ...observation, termination: 'uncertain' }, { ...observation, isError: true },
+    ]) {
+      await expect(installed.owner.parseWorkerFinal(f.stream, { observation: invalid }))
+        .rejects.toThrow(/Worker terminal evidence is missing, erroneous or uncertain/);
+    }
   });
   it('CD06 duplicate envelope members, malformed UTF-8 and bounded streams fail', async () => {
     const f = await execute();
