@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -61,7 +62,7 @@ describe('manual Cloudflare deployed check (offline)', () => {
     const redact = createRedactor([secret]);
     redact.add('rotated-token');
     for (const value of [secret, encodeURIComponent(secret), JSON.stringify(secret).slice(1, -1), 'rotated-token', 'Bearer unknown-token']) {
-      expect(redact(value)).toContain('[REDACTED]');
+      expect(redact(value)).toBe(value.startsWith('Bearer ') ? 'Bearer [REDACTED]' : '[REDACTED]');
     }
     expect(redact('safe diagnostic')).toBe('safe diagnostic');
   });
@@ -146,6 +147,13 @@ describe('manual Cloudflare deployed check (offline)', () => {
       const trace = fs.readFileSync(path.join(dir, 'trace'), 'utf8');
       expect(trace).toContain('secret AIWG_MCP_URL stdin=true');
       expect(trace).toContain('secret AIWG_MCP_TOKEN stdin=true');
+      const secretLine = (key, value) =>
+        `secret ${key} stdin=true sha256=${createHash('sha256').update(value + '\n').digest('hex')}`;
+      expect(trace.split('\n').filter(line => line.startsWith('secret '))).toEqual([
+        secretLine('AIWG_MCP_URL', 'https://synthetic-check.trycloudflare.com/mcp'),
+        secretLine('AIWG_MCP_TOKEN', 'synthetic-mcp-token'),
+        secretLine('AIWG_MCP_TOKEN', 'synthetic-wrong-token'),
+      ]);
       expect(trace).toContain(`deployments deployments status --json --name ${check.name}`);
       expect(trace).toContain(`tail ${check.name}`);
       expect(trace).not.toContain('synthetic-mcp-token');

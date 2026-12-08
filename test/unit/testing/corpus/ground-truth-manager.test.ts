@@ -14,6 +14,16 @@ import {
   GroundTruthItem
 } from '../../../../src/testing/corpus/ground-truth-manager.js';
 
+function booleanManifest(overrides: Partial<CorpusManifest> = {}): CorpusManifest {
+  return {
+    name: 'Test', type: 'ai-vs-human', version: '1.0.0', description: 'Test',
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    itemCount: 2, schema: { groundTruthType: 'boolean', formatDescription: 'boolean' },
+    labelDistribution: {}, linkedNFRs: [], dataFiles: ['data.json'],
+    ...overrides
+  };
+}
+
 describe('GroundTruthCorpusManager', () => {
   let testDir: string;
   let manager: GroundTruthCorpusManager;
@@ -66,13 +76,9 @@ describe('GroundTruthCorpusManager', () => {
     });
 
     it('should discover existing manifests', async () => {
-      const manifest: CorpusManifest = {
+      const manifest: CorpusManifest = booleanManifest({
         name: 'Test Corpus',
-        type: 'ai-vs-human',
-        version: '1.0.0',
         description: 'Test',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         itemCount: 2,
         schema: {
           groundTruthType: 'boolean',
@@ -81,7 +87,7 @@ describe('GroundTruthCorpusManager', () => {
         labelDistribution: { 'true': 1, 'false': 1 },
         linkedNFRs: ['NFR-ACC-001'],
         dataFiles: ['test-data.json']
-      };
+      });
 
       await createManifest(manifest);
       await manager.initialize();
@@ -94,13 +100,9 @@ describe('GroundTruthCorpusManager', () => {
   });
 
   describe('Corpus Loading', () => {
-    const testManifest: CorpusManifest = {
+    const testManifest: CorpusManifest = booleanManifest({
       name: 'AI vs Human Test',
-      type: 'ai-vs-human',
-      version: '1.0.0',
       description: 'Test corpus',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
       itemCount: 3,
       schema: {
         groundTruthType: 'boolean',
@@ -109,7 +111,7 @@ describe('GroundTruthCorpusManager', () => {
       labelDistribution: { 'true': 2, 'false': 1 },
       linkedNFRs: ['NFR-ACC-001'],
       dataFiles: ['test-data.json']
-    };
+    });
 
     const testItems: GroundTruthItem[] = [
       { id: 'doc-001', content: 'AI generated text', groundTruth: true },
@@ -131,9 +133,21 @@ describe('GroundTruthCorpusManager', () => {
     });
 
     it('should load latest version by default', async () => {
+      // Distinct data makes choosing an older manifest observably wrong.
+      for (const version of ['1.9.0', '1.10.0', '1.2.9']) {
+        const dataFile = `data-${version}.json`;
+        await createManifest({ ...testManifest, version, itemCount: 1, dataFiles: [dataFile] });
+        await createDataFile('ai-vs-human', dataFile, [
+          { id: `doc-${version}`, content: version, groundTruth: false }
+        ]);
+      }
       const corpus = await manager.loadCorpus('ai-vs-human');
 
-      expect(corpus.size).toBe(3);
+      expect((await manager.loadCorpus('ai-vs-human', '1.0.0')).size).toBe(3);
+      expect(corpus.size).toBe(1);
+      expect([...corpus.values()]).toEqual([
+        { id: 'doc-1.10.0', content: '1.10.0', groundTruth: false }
+      ]);
     });
 
     it('should throw for non-existent corpus', async () => {
@@ -151,22 +165,12 @@ describe('GroundTruthCorpusManager', () => {
   });
 
   describe('Ground Truth Retrieval', () => {
-    const testManifest: CorpusManifest = {
+    const testManifest: CorpusManifest = booleanManifest({
       name: 'Test',
-      type: 'ai-vs-human',
-      version: '1.0.0',
       description: 'Test',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
       itemCount: 2,
-      schema: {
-        groundTruthType: 'boolean',
-        formatDescription: 'boolean'
-      },
       labelDistribution: { 'true': 1, 'false': 1 },
-      linkedNFRs: [],
-      dataFiles: ['data.json']
-    };
+    });
 
     const testItems: GroundTruthItem[] = [
       { id: 'item-001', content: 'content 1', groundTruth: true },
@@ -190,22 +194,12 @@ describe('GroundTruthCorpusManager', () => {
   });
 
   describe('Ground Truth Validation', () => {
-    const testManifest: CorpusManifest = {
+    const testManifest: CorpusManifest = booleanManifest({
       name: 'Test',
-      type: 'ai-vs-human',
-      version: '1.0.0',
       description: 'Test',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
       itemCount: 2,
-      schema: {
-        groundTruthType: 'boolean',
-        formatDescription: 'boolean'
-      },
       labelDistribution: { 'true': 1, 'false': 1 },
-      linkedNFRs: [],
-      dataFiles: ['data.json']
-    };
+    });
 
     const testItems: GroundTruthItem[] = [
       { id: 'item-001', content: 'content 1', groundTruth: true },
@@ -275,22 +269,15 @@ describe('GroundTruthCorpusManager', () => {
   });
 
   describe('Corpus Statistics', () => {
-    const testManifest: CorpusManifest = {
+    const testManifest: CorpusManifest = booleanManifest({
       name: 'Test',
-      type: 'ai-vs-human',
-      version: '1.0.0',
       description: 'Test corpus for stats',
       createdAt: '2024-01-01T00:00:00Z',
       updatedAt: '2024-01-15T00:00:00Z',
       itemCount: 100,
-      schema: {
-        groundTruthType: 'boolean',
-        formatDescription: 'boolean'
-      },
       labelDistribution: { 'true': 50, 'false': 50 },
       linkedNFRs: ['NFR-ACC-001', 'NFR-ACC-002'],
-      dataFiles: ['data.json']
-    };
+    });
 
     beforeEach(async () => {
       await createManifest(testManifest);
@@ -311,22 +298,12 @@ describe('GroundTruthCorpusManager', () => {
 
   describe('Corpus Validation', () => {
     it('should validate valid corpus', async () => {
-      const testManifest: CorpusManifest = {
+      const testManifest: CorpusManifest = booleanManifest({
         name: 'Valid Test',
-        type: 'ai-vs-human',
-        version: '1.0.0',
         description: 'Test',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         itemCount: 10,
-        schema: {
-          groundTruthType: 'boolean',
-          formatDescription: 'boolean'
-        },
         labelDistribution: { 'true': 5, 'false': 5 },
-        linkedNFRs: [],
-        dataFiles: ['data.json']
-      };
+      });
 
       const items: GroundTruthItem[] = Array.from({ length: 10 }, (_, i) => ({
         id: `item-${i}`,
@@ -344,22 +321,11 @@ describe('GroundTruthCorpusManager', () => {
     });
 
     it('should detect item count mismatch', async () => {
-      const testManifest: CorpusManifest = {
+      const testManifest: CorpusManifest = booleanManifest({
         name: 'Mismatch Test',
-        type: 'ai-vs-human',
-        version: '1.0.0',
         description: 'Test',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         itemCount: 100, // Claims 100, but will only have 10
-        schema: {
-          groundTruthType: 'boolean',
-          formatDescription: 'boolean'
-        },
-        labelDistribution: {},
-        linkedNFRs: [],
-        dataFiles: ['data.json']
-      };
+      });
 
       const items: GroundTruthItem[] = Array.from({ length: 10 }, (_, i) => ({
         id: `item-${i}`,
@@ -377,22 +343,11 @@ describe('GroundTruthCorpusManager', () => {
     });
 
     it('should warn on small corpus', async () => {
-      const testManifest: CorpusManifest = {
+      const testManifest: CorpusManifest = booleanManifest({
         name: 'Small Test',
-        type: 'ai-vs-human',
-        version: '1.0.0',
         description: 'Test',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         itemCount: 3,
-        schema: {
-          groundTruthType: 'boolean',
-          formatDescription: 'boolean'
-        },
-        labelDistribution: {},
-        linkedNFRs: [],
-        dataFiles: ['data.json']
-      };
+      });
 
       const items: GroundTruthItem[] = [
         { id: 'a', content: 'a', groundTruth: true },
@@ -413,19 +368,13 @@ describe('GroundTruthCorpusManager', () => {
     it('should list all available corpora', async () => {
       // Create multiple versions
       for (const version of ['1.0.0', '1.1.0', '2.0.0']) {
-        const manifest: CorpusManifest = {
+        const manifest: CorpusManifest = booleanManifest({
           name: 'Test',
-          type: 'ai-vs-human',
           version,
           description: 'Test',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
           itemCount: 1,
-          schema: { groundTruthType: 'boolean', formatDescription: 'boolean' },
-          labelDistribution: {},
-          linkedNFRs: [],
           dataFiles: []
-        };
+        });
         await createManifest(manifest);
       }
 
@@ -438,19 +387,12 @@ describe('GroundTruthCorpusManager', () => {
     });
 
     it('should check if corpus exists', async () => {
-      const manifest: CorpusManifest = {
+      const manifest: CorpusManifest = booleanManifest({
         name: 'Test',
-        type: 'ai-vs-human',
-        version: '1.0.0',
         description: 'Test',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         itemCount: 1,
-        schema: { groundTruthType: 'boolean', formatDescription: 'boolean' },
-        labelDistribution: {},
-        linkedNFRs: [],
         dataFiles: []
-      };
+      });
       await createManifest(manifest);
 
       await manager.initialize();
@@ -462,22 +404,11 @@ describe('GroundTruthCorpusManager', () => {
   });
 
   describe('Batch Validation', () => {
-    const testManifest: CorpusManifest = {
+    const testManifest: CorpusManifest = booleanManifest({
       name: 'Batch Test',
-      type: 'ai-vs-human',
-      version: '1.0.0',
       description: 'Test',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
       itemCount: 5,
-      schema: {
-        groundTruthType: 'boolean',
-        formatDescription: 'boolean'
-      },
-      labelDistribution: {},
-      linkedNFRs: [],
-      dataFiles: ['data.json']
-    };
+    });
 
     const testItems: GroundTruthItem[] = [
       { id: 'item-1', content: '1', groundTruth: true },
@@ -526,22 +457,11 @@ describe('GroundTruthCorpusManager', () => {
 
   describe('Get All Items', () => {
     it('should return all items from corpus', async () => {
-      const testManifest: CorpusManifest = {
+      const testManifest: CorpusManifest = booleanManifest({
         name: 'Test',
-        type: 'ai-vs-human',
-        version: '1.0.0',
         description: 'Test',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         itemCount: 3,
-        schema: {
-          groundTruthType: 'boolean',
-          formatDescription: 'boolean'
-        },
-        labelDistribution: {},
-        linkedNFRs: [],
-        dataFiles: ['data.json']
-      };
+      });
 
       const testItems: GroundTruthItem[] = [
         { id: 'a', content: 'a', groundTruth: true },

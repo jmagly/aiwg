@@ -262,6 +262,7 @@ describe('CorpusBuilder', () => {
       const data = JSON.parse(dataContent);
 
       expect(data.length).toBe(20);
+      expect(data).toEqual(builder.getAllItems());
     });
 
     it('should reject export of invalid corpus', async () => {
@@ -298,6 +299,11 @@ describe('CorpusBuilder', () => {
       const manifest = JSON.parse(manifestContent);
 
       expect(manifest.dataFiles.length).toBe(3); // 50 / 20 = 3 files
+      const parts = await Promise.all(manifest.dataFiles.map((name: string) =>
+        fs.readFile(path.join(testDir, 'data', 'ai-vs-human', name), 'utf-8').then(content => JSON.parse(content))
+      ));
+      expect(parts.map(part => part.length)).toEqual([20, 20, 10]);
+      expect(parts.flat()).toEqual(builder.getAllItems());
     });
   });
 
