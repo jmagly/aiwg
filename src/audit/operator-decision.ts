@@ -213,6 +213,8 @@ export class JsonlOperatorDecisionStore {
 
   async prune(policy: RetentionPolicy, now = Date.now()): Promise<{ retained: number; deleted: number; head_hash: string | null }> {
     const prior = await this.read();
+    const verification = verifyDecisionChain(prior);
+    if (!verification.ok) throw new Error(`operator decision audit chain is invalid at ${verification.index}: ${verification.reason}`);
     const retainedInputs = prior.filter(record => {
       const days = policy.maxAgeDays[record.classification];
       return days === undefined || Date.parse(record.timestamp) + days * 86_400_000 > now;
