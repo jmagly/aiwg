@@ -62,10 +62,12 @@ describe('qualification store permission repair', () => {
     })]);
     expect(diagnostics[0].message).toContain('aiwg doctor --probe-workers --qualify');
     record.installation.evidence.verifiedAt = '2000-01-01T00:00:00.000Z';
+    signing.sign(record);
     await write();
     expect(await inspectRecordedWorkerQualifications(input)).toEqual([]);
     record.installation.evidence.verifiedAt = new Date().toISOString();
     record.binding.accountScope = 'other-account';
+    signing.sign(record);
     await write();
     expect(await inspectRecordedWorkerQualifications(input)).toEqual([]);
   });

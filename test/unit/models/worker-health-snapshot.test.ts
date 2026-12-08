@@ -15,15 +15,19 @@ describe('offline recorded worker health snapshot', () => {
     const before = structuredClone(snapshot);
     const binding = structuredClone(snapshot.installations.codex);
     const adapter = structuredClone(snapshot.registry.providers.codex.workerAdapter!);
+    adapter.adapterVersion = '9.9.9';
     const observations = structuredClone(snapshot.catalog.discovery!.instances!.codex);
     snapshot.installations = {};
     snapshot.catalog.discovery!.instances = {};
+    const inputBefore = structuredClone(snapshot);
     vi.mocked(inspectRecordedWorkerQualifications).mockResolvedValue([{ cli: 'codex', provider: 'codex', binding, adapter, observations }]);
     const result = await recordedWorkerHealthSnapshot(snapshot, '/synthetic/project');
     expect(result.installations).toEqual(before.installations);
+    expect(result.registry.providers.codex.workerAdapter).toEqual(adapter);
     expect(result.catalog.discovery!.instances!.codex).toEqual(observations);
     expect(snapshot.installations).toEqual({});
     expect(snapshot.catalog.discovery!.instances).toEqual({});
+    expect(snapshot).toEqual(inputBefore);
     expect(inspectRecordedWorkerQualifications).toHaveBeenCalledWith({ cwd: '/synthetic/project',
       policy: snapshot.models.defaults.workerSelection, parallelism: snapshot.config.parallelism, includeInputs: true });
   });
