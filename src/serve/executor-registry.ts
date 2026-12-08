@@ -23,6 +23,8 @@ import { homedir } from 'os';
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'path';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
+import type { ValidateFunction } from 'ajv';
+import { findPackageRoot } from '../cli/find-package-root.js';
 import { projectAiwgPath } from '../config/project-artifacts.js';
 import { FileAdmissionStore, hostProjectAdmissionPolicy, type AdmissionStore, type SharedHostPolicy } from './shared-host-scheduler.js';
 import type { MissionA2ABinding } from './mission-hitl.js';
@@ -33,88 +35,68 @@ import type {
 } from '../a2a/types.js';
 
 // ============================================================
-// Ajv bootstrap (transitive dep — zero new top-level deps)
+// Lazy schema validators (required package dependencies)
 // ============================================================
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let _validateRegisterPayload: ((data: unknown) => boolean) | null = null;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let _validateEventEnvelope: ((data: unknown) => boolean) | null = null;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let _validateDispatchPayload: ((data: unknown) => boolean) | null = null;
+let _validateRegisterPayload: ValidateFunction | null = null;
+let _validateEventEnvelope: ValidateFunction | null = null;
+let _validateDispatchPayload: ValidateFunction | null = null;
+let _validatorLoadError = '';
 function loadValidators(): void {
-  if (_validateRegisterPayload !== null) return; // already loaded
+  if (_validateRegisterPayload !== null || _validatorLoadError) return;
 
   try {
-    const require = createRequire(fileURLToPath(import.meta.url));
-    const projectRoot = resolvePath(dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-    const ajvPaths = [
-      join(projectRoot, 'node_modules', 'ajv', 'dist', '2020.js'),
-      join(projectRoot, 'node_modules', 'ajv', 'dist', 'ajv.js'),
-    ];
-    const formatsPath = join(projectRoot, 'node_modules', 'ajv-formats', 'dist', 'index.js');
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let Ajv: any = null;
-    for (const p of ajvPaths) {
-      if (existsSync(p)) {
-        try { Ajv = require(p); break; } catch { /* try next */ }
-      }
-    }
-    if (!Ajv) return; // graceful: validators stay null, schema checks skipped
-
+    const require = createRequire(import.meta.url);
+    const projectRoot = findPackageRoot(dirname(fileURLToPath(import.meta.url)));
+    if (!projectRoot) throw new Error('AIWG package root unavailable');
+    const Ajv = require('ajv/dist/2020.js');
     const AjvClass = Ajv?.default ?? Ajv;
     // validateSchema: false — prevents AJV from trying to fetch the draft-2020-12
     // meta-schema URI at runtime. The Ajv2020 constructor already implies the dialect.
     const ajv = new AjvClass({ strict: false, allErrors: true, validateSchema: false });
 
-    if (existsSync(formatsPath)) {
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const fmtMod: any = require(formatsPath);
-        const addFormats = fmtMod?.default ?? fmtMod;
-        if (typeof addFormats === 'function') addFormats(ajv);
-      } catch { /* formats optional */ }
-    }
+    const fmtMod = require('ajv-formats');
+    const addFormats = fmtMod?.default ?? fmtMod;
+    addFormats(ajv);
 
     const schemaPath = join(projectRoot, 'schemas', 'executor-v1.json');
-    if (!existsSync(schemaPath)) return;
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const schema: any = JSON.parse(readFileSync(schemaPath, 'utf-8'));
+    const schema = JSON.parse(readFileSync(schemaPath, 'utf-8'));
     ajv.addSchema(schema, 'executor.aiwg.io/v1');
 
-    _validateRegisterPayload = ajv.compile({ $ref: 'executor.aiwg.io/v1#/$defs/register_payload' });
-    _validateEventEnvelope   = ajv.compile({ $ref: 'executor.aiwg.io/v1#/$defs/event_envelope' });
-    _validateDispatchPayload = ajv.compile({ $ref: 'executor.aiwg.io/v1#/$defs/dispatch_payload' });
-  } catch { /* validation degraded to no-op */ }
+    // Publish only after every schema compiles; a late failure must not leave
+    // one payload type accepting requests while the others reject them.
+    const validators = [
+      ajv.compile({ $ref: 'executor.aiwg.io/v1#/$defs/register_payload' }),
+      ajv.compile({ $ref: 'executor.aiwg.io/v1#/$defs/event_envelope' }),
+      ajv.compile({ $ref: 'executor.aiwg.io/v1#/$defs/dispatch_payload' }),
+    ];
+    [_validateRegisterPayload, _validateEventEnvelope, _validateDispatchPayload] = validators;
+  } catch (error) {
+    _validatorLoadError = `Executor schema validation unavailable: ${error instanceof Error ? error.message : String(error)}`;
+  }
 }
 
 export function validateRegisterPayload(data: unknown): { valid: boolean; errors: string } {
   loadValidators();
-  if (!_validateRegisterPayload) return { valid: true, errors: '' }; // graceful degradation
+  if (!_validateRegisterPayload) return { valid: false, errors: _validatorLoadError };
   const valid = _validateRegisterPayload(data);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const errors = valid ? '' : JSON.stringify((_validateRegisterPayload as any).errors ?? []);
+  const errors = valid ? '' : JSON.stringify(_validateRegisterPayload.errors ?? []);
   return { valid, errors };
 }
 
 export function validateEventEnvelope(data: unknown): { valid: boolean; errors: string } {
   loadValidators();
-  if (!_validateEventEnvelope) return { valid: true, errors: '' };
+  if (!_validateEventEnvelope) return { valid: false, errors: _validatorLoadError };
   const valid = _validateEventEnvelope(data);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const errors = valid ? '' : JSON.stringify((_validateEventEnvelope as any).errors ?? []);
+  const errors = valid ? '' : JSON.stringify(_validateEventEnvelope.errors ?? []);
   return { valid, errors };
 }
 
 export function validateDispatchPayload(data: unknown): { valid: boolean; errors: string } {
   loadValidators();
-  if (!_validateDispatchPayload) return { valid: true, errors: '' };
+  if (!_validateDispatchPayload) return { valid: false, errors: _validatorLoadError };
   const valid = _validateDispatchPayload(data);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const errors = valid ? '' : JSON.stringify((_validateDispatchPayload as any).errors ?? []);
+  const errors = valid ? '' : JSON.stringify(_validateDispatchPayload.errors ?? []);
   return { valid, errors };
 }
 

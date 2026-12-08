@@ -271,7 +271,7 @@ describe('[Resumable] Resumable — resync for running mission', () => {
   it('executor.resync reconciles a running mission (idempotent)', async () => {
     const { registry } = await createRegistryForTest();
 
-    const execId = 'resync-test-executor-001-a';
+    const execId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567891';
     registry.register({
       executor_id: execId,
       name: 'r', version: '1.0.0', spec_version: '1.0.0',
@@ -308,7 +308,7 @@ describe('[Resumable] Resumable — suspend without explicit resync', () => {
   it('suspended mission remains suspended after executor disconnect (no resync sent)', async () => {
     const { registry } = await createRegistryForTest();
 
-    const execId = 'suspend-no-resync-exec';
+    const execId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567892';
     registry.register({
       executor_id: execId,
       name: 'r', version: '1.0.0', spec_version: '1.0.0',

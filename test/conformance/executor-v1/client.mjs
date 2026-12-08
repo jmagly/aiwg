@@ -84,7 +84,9 @@ export function hashFixture(fixtureName) {
 
 export function loadFixture(fixtureName) {
   const fixturePath = join(__dirname, 'fixtures', `${fixtureName}.json`);
-  return JSON.parse(readFileSync(fixturePath, 'utf-8'));
+  // Runtime replay receives wire payloads, not the corpus's schema annotations.
+  // Integrity hashes above still cover the original, reviewed fixture bytes.
+  return stripAnnotations(JSON.parse(readFileSync(fixturePath, 'utf-8')));
 }
 
 // ── ExecutorRegistry shim for fixture mode ──
