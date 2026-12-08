@@ -4,8 +4,8 @@
  * @implements #1204
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ENRICHMENT_PROMPT, validateEnrichmentOutput } from '../../../src/artifacts/enrichment/prompt.js';
@@ -21,6 +21,7 @@ import {
   sanitizeId,
 } from '../../../src/artifacts/enrichment/store.js';
 import type { SemanticFields } from '../../../src/artifacts/enrichment/types.js';
+import { main as enrich } from '../../../src/artifacts/enrichment/cli.js';
 
 const fields = (overrides: Partial<SemanticFields> = {}): SemanticFields => ({
   summary:         'A brief summary',
@@ -118,9 +119,84 @@ describe('enrichment store', () => {
   });
 
   it('sanitizes id paths to filesystem-safe names', () => {
-    expect(sanitizeId('src/auth/login.ts')).toBe('src__auth__login.ts');
-    expect(sanitizeId('REF-001')).toBe('REF-001');
-    expect(sanitizeId('foo bar/baz')).toBe('foo_bar__baz');
+    expect(sanitizeId('src/auth/login.ts')).toBe('v2~src%2Fauth%2Flogin.ts');
+    expect(sanitizeId('REF-001')).toBe('v2~REF-001');
+    expect(sanitizeId('foo bar/baz')).toBe('v2~foo%20bar%2Fbaz');
+    expect(sanitizeId("a!*'()\\b")).toBe('v2~a%21%2A%27%28%29%5Cb');
+  });
+
+  it('keeps nested and double-underscore ID enrichments distinct', () => {
+    const nested = fields({ summary: 'nested path' });
+    const flat = fields({ summary: 'flat path' });
+    const nestedPath = put(root, 'src/a.ts', nested);
+    const flatPath = put(root, 'src__a.ts', flat);
+
+    expect(get(root, 'src/a.ts')).toEqual(nested);
+    expect(get(root, 'src__a.ts')).toEqual(flat);
+    expect(nestedPath).not.toBe(flatPath);
+    expect(remove(root, 'src/a.ts')).toBe(true);
+    expect(has(root, 'src/a.ts')).toBe(false);
+    expect(get(root, 'src__a.ts')).toEqual(flat);
+  });
+
+  it('lists both colliding legacy IDs exactly with independent staleness', () => {
+    put(root, 'src/a.ts', fields({ enrichedHash: 'nested' }));
+    put(root, 'src__a.ts', fields({ enrichedHash: 'flat' }));
+
+    const summaries = list(root, { 'src/a.ts': 'nested', 'src__a.ts': 'changed' });
+    expect(summaries.map(({ artifactId }) => artifactId).sort()).toEqual(
+      ['src/a.ts', 'src__a.ts'].sort(),
+    );
+    expect(summaries.find(({ artifactId }) => artifactId === 'src/a.ts')?.isStale).toBe(false);
+    expect(summaries.find(({ artifactId }) => artifactId === 'src__a.ts')?.isStale).toBe(true);
+  });
+
+  it('round-trips punctuation, escape sequences and Unicode without collisions', () => {
+    const ids = ['foo bar', 'foo_bar', 'foo?bar', 'foo%20bar', 'é/文.md', 'é__文.md',
+      'src%2Fa.ts', 'v2~src/a.ts', 'a\\b', 'a/b', '../a'];
+    const paths = ids.map((id) => put(root, id, fields({ summary: id })));
+    expect(new Set(paths).size).toBe(ids.length);
+    for (const id of ids) expect(get(root, id).summary).toBe(id);
+    expect(list(root, {}).map(({ artifactId }) => artifactId).sort()).toEqual(ids.sort());
+  });
+
+  it('ignores legacy sidecars as cache misses until regenerated or reset', () => {
+    writeFileSync(join(root, 'src__a.ts.json'), JSON.stringify(fields()));
+    writeFileSync(join(root, 'REF-001.json'), JSON.stringify(fields()));
+    for (const id of ['src/a.ts', 'src__a.ts', 'REF-001']) {
+      expect(has(root, id)).toBe(false);
+      expect(() => get(root, id)).toThrow(`No enrichment for: ${id}`);
+      expect(remove(root, id)).toBe(false);
+    }
+    expect(list(root, {})).toEqual([]);
+    put(root, 'src/a.ts', fields({ summary: 'regenerated' }));
+    expect(get(root, 'src/a.ts').summary).toBe('regenerated');
+    expect(list(root, {}).map(({ artifactId }) => artifactId)).toEqual(['src/a.ts']);
+    expect(reset(root).removed).toBe(3);
+  });
+
+  it('ignores malformed or noncanonical encoded sidecar names', () => {
+    for (const name of ['v2~bad%GG', 'v2~src%2fa.ts']) {
+      writeFileSync(join(root, `${name}.json`), JSON.stringify(fields()));
+    }
+    expect(list(root, {})).toEqual([]);
+  });
+
+  it('emits distinct plan output paths matching store writes', async () => {
+    mkdirSync(join(root, 'src'));
+    const ids = [join(root, 'src/a.ts'), join(root, 'src__a.ts')];
+    for (const id of ids) writeFileSync(id, 'export const a = 1;');
+    vi.spyOn(process, 'cwd').mockReturnValue(root);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    await enrich(['--using-rlm', '--files', ids.join(','), '--json']);
+
+    const { plans } = JSON.parse(log.mock.calls[0][0]);
+    expect(plans).toHaveLength(2);
+    expect(new Set(plans.map((plan: { outputPath: string }) => plan.outputPath)).size).toBe(2);
+    for (const plan of plans) {
+      expect(plan.outputPath).toBe(put(resolveSemanticRoot(root), plan.artifactId, fields()));
+    }
   });
 
   it('remove returns false when nothing to remove', () => {
