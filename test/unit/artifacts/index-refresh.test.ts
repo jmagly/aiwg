@@ -34,10 +34,13 @@ describe('index refresh', () => {
 
   it('finds the current project from a subdirectory and stops at repository boundaries', () => {
     const jobs = planIndexRefresh({ cwd: path.join(workspace, 'src') });
+    expect(jobs).toContainEqual(expect.objectContaining({ workspace }));
     expect(jobs.filter(job => job.scope !== 'host').every(job => job.workspace === workspace)).toBe(true);
     const nested = path.join(workspace, 'nested');
     fs.mkdirSync(path.join(nested, '.git'), { recursive: true });
-    expect(planIndexRefresh({ cwd: nested }).filter(job => job.scope !== 'host').every(job => job.workspace === nested)).toBe(true);
+    const nestedJobs = planIndexRefresh({ cwd: nested });
+    expect(nestedJobs).toContainEqual(expect.objectContaining({ workspace: nested }));
+    expect(nestedJobs.filter(job => job.scope !== 'host').every(job => job.workspace === nested)).toBe(true);
   });
 
   it('keeps the physical project boundary when cwd is a symlink into a subdirectory', () => {

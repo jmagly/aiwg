@@ -1165,6 +1165,7 @@ type: use-case
       });
 
       await expect(buildIndex(path.join(tmpDir, 'nonexistent'))).rejects.toThrow('process.exit');
+      expect(exitSpy).toHaveBeenCalledExactlyOnceWith(1);
 
       exitSpy.mockRestore();
       consoleSpy.mockRestore();
@@ -1214,6 +1215,7 @@ type: use-case
       });
 
       await expect(buildIndex(tmpDir, { graph: 'codebase', explicit: true })).rejects.toThrow('process.exit');
+      expect(exitSpy).toHaveBeenCalledExactlyOnceWith(1);
 
       exitSpy.mockRestore();
       consoleSpy.mockRestore();

@@ -122,10 +122,17 @@ describe('host discovery during index refresh', () => {
     expect(next.totals).toMatchObject({ jobs: 3, skipped: 3, ok: 0, errors: 0 });
     expect(next.jobs.every(job => job.reason === 'unchanged')).toBe(true);
     expect(workspaces.map(workspace => fs.statSync(runtimePath(workspace)).mtimeMs)).toEqual(before);
+    const outputs = workspaces.flatMap(workspace =>
+      [runtimePath(workspace), runtimePath(workspace, 'runtime-info.md')]);
+    for (const file of outputs) fs.utimesSync(file, new Date('2000-01-01'), new Date('2000-01-01'));
+    const priorMtimes = outputs.map(file => fs.statSync(file, { bigint: true }).mtimeNs);
     const full = await refreshIndexes({ ...options, full: true }, admitted);
     expect(full.totals).toMatchObject({ jobs: 3, ok: 3, skipped: 0, errors: 0 });
     expect(RuntimeDiscovery.prototype.discover).toHaveBeenCalledTimes(3);
     expect(RuntimeDiscovery.prototype.discover).toHaveBeenLastCalledWith({ force: true });
+    for (const [index, file] of outputs.entries()) {
+      expect(fs.statSync(file, { bigint: true }).mtimeNs, file).not.toBe(priorMtimes[index]);
+    }
   });
 
   it('republishes changed host tools and repairs a missing workspace summary', async () => {

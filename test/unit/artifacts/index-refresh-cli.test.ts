@@ -7,6 +7,10 @@ import { discoverWorkspaceHistories, writeDiscoveryManifest } from '../../../src
 import * as builder from '../../../src/artifacts/index-builder.js';
 import { main } from '../../../src/artifacts/cli.js';
 import { run } from '../../../src/cli/router.js';
+import * as registryLoader from '../../../src/extensions/loader.js';
+import { HookExecutor } from '../../../src/cli/hooks/index.js';
+import * as commandLog from '../../../src/cli/command-log.js';
+import * as skillUsage from '../../../src/cli/skill-usage.js';
 import { SessionRepository } from '../../../src/sessions/repository.js';
 import { itWithSqlite } from '../../helpers/sqlite.js';
 
@@ -216,7 +220,15 @@ describe('index refresh CLI routing', () => {
   });
 
   it('routes without registry initialization, hooks or telemetry even when command logging is enabled', async () => {
+    const registry = vi.spyOn(registryLoader, 'loadRegistry');
+    const hooks = vi.spyOn(HookExecutor.prototype, 'execute');
+    const commands = vi.spyOn(commandLog, 'maybeAppendCommandLog');
+    const skills = vi.spyOn(skillUsage, 'maybeAppendSkillUsage');
     await run(['index', 'refresh', '--dry-run', '--json'], { cwd: root });
+    expect(registry).not.toHaveBeenCalled();
+    expect(hooks).not.toHaveBeenCalled();
+    expect(commands).not.toHaveBeenCalled();
+    expect(skills).not.toHaveBeenCalled();
     expect(output).toHaveBeenCalledOnce();
     expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ command: 'index.refresh', status: 'ok' });
     expect(fs.readdirSync(root).sort()).toEqual(['.aiwg']);
