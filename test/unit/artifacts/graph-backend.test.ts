@@ -161,14 +161,14 @@ describe('JsonGraphBackend', () => {
     });
 
     it('deserializes legacy string edges as depends-on', () => {
-      const legacy: DependencyGraph = {
+      const legacy = {
         'A': {
-          upstream: [{ path: 'B', type: 'depends-on' }],
-          downstream: [{ path: 'C', type: 'depends-on' }],
+          upstream: ['B'],
+          downstream: ['C'],
         },
-        'B': { upstream: [], downstream: [{ path: 'A', type: 'depends-on' }] },
-        'C': { upstream: [{ path: 'A', type: 'depends-on' }], downstream: [] },
-      };
+        'B': { upstream: [], downstream: ['A'] },
+        'C': { upstream: ['A'], downstream: [] },
+      } as unknown as DependencyGraph;
 
       const g = new JsonGraphBackend();
       g.deserialize(legacy);
@@ -176,6 +176,8 @@ describe('JsonGraphBackend', () => {
       expect(g.hasNode('A')).toBe(true);
       expect(g.neighbors('A', 'in')).toContain('B');
       expect(g.neighbors('A', 'out')).toContain('C');
+      expect(g.hasEdge('B', 'A', 'depends-on')).toBe(true);
+      expect(g.hasEdge('A', 'C', 'depends-on')).toBe(true);
     });
 
     it('creates nodes for edges referencing missing nodes', () => {

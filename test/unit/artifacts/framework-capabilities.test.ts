@@ -454,6 +454,7 @@ describe('root-isolated framework indexes (#3308)', () => {
     }
     const builder = vi.spyOn(indexBuilder, 'buildIndex');
     const sync = vi.spyOn(fortemiSync, 'syncFortemiCoreIndex');
+    const read = vi.spyOn(fs, 'readFileSync');
     for (let i = 0; i < 3; i++) {
       await refreshFrameworkCapabilities(root);
       await showArtifact(project, { body: true, name: 'corpus-health-audit', typeFilter: ['skill'], json: true });
@@ -461,6 +462,8 @@ describe('root-isolated framework indexes (#3308)', () => {
     }
     expect(builder).toHaveBeenCalledTimes(1);
     expect(sync).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls.filter(([file]) => [legacy, legacyCache]
+      .some(directory => String(file).startsWith(directory + path.sep)))).toEqual([]);
     expect(fs.readFileSync(path.join(legacy, 'metadata.json'), 'utf8')).toBe('{"foreign":"/previous/root"}');
     expect(fs.readFileSync(path.join(legacyCache, 'capability-sources.json'), 'utf8')).toBe('{"source":"legacy"}');
   });
