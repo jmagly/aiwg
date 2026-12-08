@@ -222,7 +222,7 @@ export class CorpusBuilder {
     }
 
     // Validate ground truth type
-    const gtType = typeof item.groundTruth;
+    const gtType = item.groundTruth === null ? 'null' : typeof item.groundTruth;
     if (schema.groundTruthType === 'boolean' && gtType !== 'boolean') {
       errors.push(`Ground truth should be boolean, got ${gtType}`);
     }
@@ -240,7 +240,7 @@ export class CorpusBuilder {
     }
 
     // Check required fields for object type
-    if (schema.groundTruthType === 'object' && schema.requiredFields && typeof item.groundTruth === 'object') {
+    if (schema.groundTruthType === 'object' && schema.requiredFields && gtType === 'object') {
       for (const field of schema.requiredFields) {
         if (!(field in (item.groundTruth as object))) {
           errors.push(`Ground truth missing required field: ${field}`);
