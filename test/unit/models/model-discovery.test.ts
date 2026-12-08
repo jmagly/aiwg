@@ -576,6 +576,39 @@ describe('dynamic model catalog', () => {
   });
 });
 
+describe('#4853 native discovery error redaction', () => {
+  it('keeps already redacted assignments stable while redacting remaining secrets', () => {
+    const redacted = 'token=[REDACTED] api_key=[REDACTED] password=[REDACTED]';
+    expect(redactModelDiscoveryText(redacted)).toBe(redacted);
+    expect(redactModelDiscoveryText(`${redacted} secret=fixture-secret`)).toBe(`${redacted} secret=[REDACTED]`);
+  });
+
+  describe.each(['returned', 'thrown'])('%s errors', mode => {
+    it.each([
+      ['HTTP 403 forbidden token=fixture-secret-token', 'fixture-secret-token', 'HTTP 403 forbidden token=[REDACTED]'],
+      ['Discovery failed token=fixture-403-token', 'fixture-403-token', 'Discovery failed token=[REDACTED]'],
+    ])('redacts %s before persisting without changing classification', async (message, secret, redacted) => {
+      const { root, cacheFile, inventory } = await fixture();
+      const resolved = await resolveDynamicModelCatalog({
+        aiwgRoot: root, homeDir: root, cacheFile, inventory, forceRefresh: true, allowNetwork: false,
+        nativeDiscoverers: { codex: async () => {
+          if (mode === 'thrown') throw new Error(message);
+          return { provider: 'codex', source: 'native', observedAt: new Date(0).toISOString(),
+            accountScope: 'local-account', models: [], errorKind: 'authentication', error: message };
+        } },
+      });
+      const serialized = await readFile(cacheFile, 'utf8');
+      const cached = JSON.parse(serialized);
+      expect(resolved.discovery!.providers.codex.errorKind).toBe('authentication');
+      expect(cached.discovery.providers.codex.errorKind).toBe('authentication');
+      expect(serialized).not.toContain(secret);
+      expect(cached.discovery.providers.codex.error).toBe(redacted);
+      expect(Object.values(cached.discovery.instances)).toContainEqual(cached.discovery.providers.codex);
+      expect(resolved.discovery!.providers.codex.error).toBe(redacted);
+    });
+  });
+});
+
 describe('OMP catalog scope isolation', () => {
   it('isolates cache by profile, config overlay and extension discovery mode', async () => {
     const { root, cacheFile, inventory } = await fixture();
