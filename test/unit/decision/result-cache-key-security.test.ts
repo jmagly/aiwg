@@ -40,6 +40,16 @@ describe('result-cache key construction security review', () => {
     expect(new Set(distinct.map(key)).size).toBe(distinct.length);
   });
 
+  it('audit-08 preserves own JSON __proto__ properties in full semantic identities', () => {
+    const input = JSON.parse('{"__proto__":{"answer":"different"}}');
+    expect(Object.hasOwn(input, '__proto__')).toBe(true);
+    expect(key(input)).not.toBe(key({}));
+    expect(key({ nested: input })).not.toBe(key({ nested: {} }));
+    expect(key([input])).not.toBe(key([{}]));
+    expect(key(input)).not.toBe(key(JSON.parse('{"__proto__":{"answer":"other"}}')));
+    expect(key(JSON.parse('{"__proto__":{"text":"é"}}'))).toBe(key(JSON.parse('{"__proto__":{"text":"é"}}')));
+  });
+
   it('RCK-02 canonicalizes order, Unicode and numbers, and refuses non-JSON values', () => {
     expect(key({ a: 1, b: 2 })).toBe(key({ b: 2, a: 1 }));
     expect(key({ text: 'é' })).toBe(key({ text: 'é' }));

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -238,6 +238,20 @@ describe('decision qualification executable runner', () => {
     expect(evaluated.verification).toEqual([{ caseId: 'TV01', verified: false, reason: 'digest-mismatch' }]);
     expect(evaluated.report.decision).toBe('HOLD');
     expect(evaluated.report.gates[0]?.missing).toContain('case:TV01');
+  });
+
+  it('audit-08 rejects digest-valid artifacts through an escaping directory symlink', async () => {
+    const root = await artifactRoot();
+    const outside = await artifactRoot();
+    const item: QualificationCase = { id: 'TV01', kind: 'vendor', mandatory: true, candidateTests: [] };
+    const run = await executeQualificationPlan({
+      manifest: manifest([item]), artifactRoot: root, executors: { TV01: () => ({ outcome: 'pass' }) },
+    });
+    expect(await verifyQualificationArtifacts(run, root)).toEqual([{ caseId: 'TV01', verified: true }]);
+    await rename(join(root, run.runId), join(outside, run.runId));
+    await symlink(join(outside, run.runId), join(root, run.runId), process.platform === 'win32' ? 'junction' : 'dir');
+    expect(await verifyQualificationArtifacts(run, root)).toEqual([{ caseId: 'TV01', verified: false, reason: 'unsafe-path' }]);
+    expect((await evaluateExecutedQualification(run, root)).report.decision).toBe('HOLD');
   });
 
   it('rejects traversal and symlink artifact references', async () => {
