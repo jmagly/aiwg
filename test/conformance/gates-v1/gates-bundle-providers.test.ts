@@ -1,5 +1,5 @@
 import { mkdtempSync } from '../../helpers/temp-dir.js';
-import { cpSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -189,15 +189,9 @@ describe('gates bundle providers', () => {
     cpSync(EXAMPLE_ROOT, dir, { recursive: true });
     const outside = join(mkdtempSync(join(tmpdir(), 'gates-outside-')), 'outside.mjs');
     writeFileSync(outside, 'export const provider = { id: "example.count/v1" };');
-    try {
-      symlinkSync(outside, join(dir, 'gate-providers/link.mjs'));
-    } catch { /* symlink privilege: fall back to traversal assertion above */ }
-    try {
-      realpathSync(join(dir, 'gate-providers/link.mjs'));
-      expect(() => computeProviderCodeDigest(dir, 'gate-providers/link.mjs')).toThrow();
-    } catch (error) {
-      expect(error instanceof GateProviderError || (error as Error).message.length > 0).toBe(true);
-    }
+    symlinkSync(outside, join(dir, 'gate-providers/link.mjs'));
+    expect(() => computeProviderCodeDigest(dir, 'gate-providers/link.mjs'))
+      .toThrow(GateProviderError);
     // The manifest Zod shape rejects escapes before the loader ever imports.
     expect(BundleManifestSchema.safeParse({
       id: 'gates-example', type: 'extension', name: 'G', version: '1.0.0', description: 'D',

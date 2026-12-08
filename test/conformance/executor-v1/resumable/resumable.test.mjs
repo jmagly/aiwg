@@ -239,10 +239,14 @@ describe('[Resumable] Resumable — full suspend/resume cycle', () => {
   it('handleEvent(mission.reconnected) keeps mission in running state', () => {
     const reconnectedEvt = fixture.phase_5_executor_reconnects_mission.reconnected_event;
     const { _step, _validates_as, ...envelope } = reconnectedEvt;
+    const previousEvents = registry.getMission(missionId).recentEvents.length;
     registry.handleEvent(envelope);
 
     const mission = registry.getMission(missionId);
     expect(mission?.state).toBe('running');
+    expect(mission.updatedAt).toBe(envelope.ts);
+    expect(mission.recentEvents).toHaveLength(previousEvents + 1);
+    expect(mission.recentEvents.at(-1)).toEqual(envelope);
   });
 
   // Phase 6: completion after resume
