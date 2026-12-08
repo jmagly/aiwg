@@ -1,5 +1,6 @@
 // Muse catalog refresh and approval exercise only a disposable native catalog and fake CLI.
 import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { doctorWorkerCliFixture } from '../../helpers/doctor-worker-cli.js';
@@ -56,6 +57,19 @@ it('#4394 refresh binds native Muse catalog rows to the installed runtime and ac
   expect(JSON.parse(result.stdout).qualification).toMatchObject({ status: 'recorded', results: [{
     cli: 'muse', status: 'qualified', models: ['muse-spark-1.3'],
   }] });
+  const storeFile = path.join(f.config, 'worker-installations.json');
+  expect(existsSync(storeFile)).toBe(true);
+  const store = JSON.parse(await readFile(storeFile, 'utf8'));
+  expect(store.registrations).toHaveLength(1);
+  expect(store.registrations[0]).toMatchObject({ cli: 'muse',
+    binding: { cliVersion: '1.4.25', accountScope: 'synthetic-account' },
+    installation: { cwd: f.project },
+    modelObservations: { models: [{ id: 'muse-spark-1.3', worker: {
+      runtimeVersion: '1.4.25', accountScope: 'synthetic-account',
+      qualification: { status: 'qualified', roles: ['coding'] },
+    } }] },
+    signature: { sig: expect.any(String) },
+  });
   expect((await readFile(f.calls, 'utf8')).trim().split('\n').every(line => JSON.parse(line).join(' ') === '--version')).toBe(true);
 });
 
