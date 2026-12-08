@@ -10,7 +10,9 @@
 
 import { canonicalJson, decodeBase64, dssePae } from '../security/artifact-trust.js';
 import { authorizationGrantFailure } from './authorization-grant.js';
-import { integrityError } from './errors.js';
+import { EFFECT_EXIT_CODES, integrityError } from './errors.js';
+import type { EffectReceipt } from './ledger.js';
+import type { IndexEntry } from './store.js';
 import { effectIdDerivation, sha256Digest } from './identity.js';
 import type { LedgerSigningKey } from './keys.js';
 import { assertDigestOnly } from './redaction.js';
@@ -20,6 +22,7 @@ import {
   IN_TOTO_STATEMENT_TYPE,
   SEGMENT_LINE_SCHEMA_VERSION,
   STATEMENT_PAYLOAD_TYPE,
+  type EffectIdDerivationName,
   type EffectPredicate,
   type EffectSegmentLine,
   type EffectStatement,
@@ -113,4 +116,20 @@ export function subjectBindingHolds(statement: EffectStatement): boolean {
 /** The time a record's signature must fall inside its key window. */
 export function signedAt(predicate: EffectPredicate): string {
   return predicate.phase === 'tombstone' ? predicate.tombstone!.purgedAt : predicate.recordedAt;
+}
+
+/** Receipts contain only the signed record references and idempotence result. */
+export function receiptFromEntry(entry: IndexEntry, idDerivation: EffectIdDerivationName, idempotent: boolean): EffectReceipt {
+  return {
+    effectId: entry.effectId, idDerivation, phase: entry.phase, payloadDigest: entry.payloadDigest,
+    writer: entry.writer, seq: entry.seq, recordHash: entry.recordHash, idempotent, exitCode: EFFECT_EXIT_CODES.ok,
+  };
+}
+
+export function receiptFromLine(line: EffectSegmentLine, predicate: EffectPredicate): EffectReceipt {
+  return {
+    effectId: predicate.effectId, idDerivation: predicate.idDerivation, phase: predicate.phase as EffectReceipt['phase'],
+    payloadDigest: predicate.payloadDigest, writer: line.writer, seq: line.seq, recordHash: line.recordHash,
+    idempotent: false, exitCode: EFFECT_EXIT_CODES.ok,
+  };
 }
