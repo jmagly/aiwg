@@ -244,14 +244,17 @@ describe('MemoryManager', () => {
     for (const [content, label] of secretCases) {
       it(`rejects ${label} in project scope`, () => {
         expect(() => mgr.write('project', 'bad_key', content)).toThrow(/secret|token|credential/i);
+        expect(mgr.read('project', 'bad_key')).toBeNull();
       });
 
       it(`rejects ${label} in user scope`, () => {
         expect(() => mgr.write('user', 'bad_key', content)).toThrow(/secret|token|credential/i);
+        expect(mgr.read('user', 'bad_key')).toBeNull();
       });
 
       it(`rejects ${label} in session scope`, () => {
         expect(() => mgr.write('session', 'bad_key', content)).toThrow(/secret|token|credential/i);
+        expect(mgr.read('session', 'bad_key')).toBeNull();
       });
     }
 

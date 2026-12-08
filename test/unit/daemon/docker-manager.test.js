@@ -183,9 +183,14 @@ describe('ContainerManager', () => {
     it('generates container name from project dir hash', () => {
       const m1 = new ContainerManager({ projectDir: '/path/a' });
       const m2 = new ContainerManager({ projectDir: '/path/b' });
-      // Different projects get different container names
-      // (we can't easily test the names without accessing private fields,
-      // but we can verify construction doesn't throw)
+      execFileSync.mockReturnValue('true healthy');
+      m1.status();
+      m2.status();
+      new ContainerManager({ projectDir: '/path/a' }).status();
+      const names = execFileSync.mock.calls.map(([, args]) => args[3]);
+      expect(names[0]).toMatch(/^aiwg-daemon-[a-f0-9]{8}$/);
+      expect(names[1]).not.toBe(names[0]);
+      expect(names[2]).toBe(names[0]);
       expect(m1).toBeDefined();
       expect(m2).toBeDefined();
     });

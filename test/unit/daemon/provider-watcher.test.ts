@@ -20,6 +20,7 @@ describe('ProviderWatcher (#615)', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
@@ -336,6 +337,8 @@ describe('ProviderWatcher (#615)', () => {
     });
 
     it('should update lastFullCheck timestamp', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-01-02T03:04:05Z'));
       const watcher = new ProviderWatcher({
         stateDir: join(tmpDir, 'state'),
         providers: ['claude-code'],
@@ -344,7 +347,9 @@ describe('ProviderWatcher (#615)', () => {
 
       expect(watcher.state.lastFullCheck).toBeNull();
       await watcher.checkAll();
-      expect(watcher.state.lastFullCheck).toBeDefined();
+      expect(watcher.state.lastFullCheck).toBe('2026-01-02T03:04:05.000Z');
+      const saved = JSON.parse(readFileSync(join(tmpDir, 'state', 'state.json'), 'utf8'));
+      expect(saved.lastFullCheck).toBe('2026-01-02T03:04:05.000Z');
     });
   });
 });

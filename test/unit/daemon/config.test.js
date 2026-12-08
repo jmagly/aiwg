@@ -128,6 +128,7 @@ describe('Config', () => {
         testConfigPath,
         expect.stringContaining('"daemon"')
       );
+      expect(JSON.parse(vi.mocked(fs.writeFileSync).mock.calls[0][1])).toEqual(config.config);
     });
 
     it('should create directory if it does not exist', () => {
