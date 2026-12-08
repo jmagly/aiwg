@@ -125,6 +125,46 @@ describe('ProviderWatcher (#615)', () => {
     });
   });
 
+  describe('#4857 delayed check lifecycle regressions', () => {
+    let watcher: any;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      watcher = new ProviderWatcher({ stateDir: join(tmpDir, 'state'), intervalHours: 1 });
+      watcher.checkAll = vi.fn().mockResolvedValue([]);
+    });
+
+    afterEach(() => {
+      watcher.stop();
+      vi.useRealTimers();
+    });
+
+    it('cancels the initial check and recurring checks when stopped early', async () => {
+      watcher.start();
+      watcher.stop();
+      watcher.stop();
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      expect(watcher.checkAll).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('schedules a fresh initial check on restart without reviving the stopped check', async () => {
+      watcher.start();
+      await vi.advanceTimersByTimeAsync(10_000);
+      watcher.stop();
+      watcher.start();
+      watcher.start();
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(watcher.checkAll).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(watcher.checkAll).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(3_570_000);
+      expect(watcher.checkAll).toHaveBeenCalledTimes(2);
+      watcher.stop();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
   describe('getCronExpression', () => {
     it('should return correct cron for default 6h interval', () => {
       const watcher = new ProviderWatcher({ stateDir: join(tmpDir, 'state') });

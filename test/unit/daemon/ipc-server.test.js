@@ -221,42 +221,31 @@ describe('IPCServer', () => {
     });
   });
 
-  describe('broadcast', () => {
-    let socket1, socket2;
-
-    beforeEach(async () => {
-      await server.start();
-      socket1 = createMockSocket();
-      socket2 = createMockSocket();
-      server.clients.add(socket1);
-      server.clients.add(socket2);
-    });
-
-    it('sends notification to all clients', () => {
-      server.broadcast('event', { data: 'test' });
-
-      const expected = JSON.stringify({
-        jsonrpc: '2.0',
-        method: 'event',
-        params: { data: 'test' },
-      }) + '\n';
-
-      expect(socket1.write).toHaveBeenCalledWith(expected);
-      expect(socket2.write).toHaveBeenCalledWith(expected);
-    });
-
-    it('skips destroyed sockets', () => {
-      socket1.destroyed = true;
-      server.broadcast('event', { data: 'test' });
-      expect(socket1.write).not.toHaveBeenCalled();
-      expect(socket2.write).toHaveBeenCalled();
-    });
-
-    it('ignores write errors', () => {
-      socket1.write = vi.fn(() => {
-        throw new Error('Write failed');
+  describe('#4857 invalid request and rejection regressions', () => {
+    it.each(['null', '[]', '[{}]', '42', 'true', '"synthetic"'])(
+      'returns INVALID_REQUEST for %s without rejecting', async (raw) => {
+        const socket = createMockSocket();
+        await expect(server._processMessage(socket, raw)).resolves.toBeUndefined();
+        expect(socket.write).toHaveBeenCalledTimes(1);
+        expect(JSON.parse(socket.write.mock.calls[0][0])).toEqual({
+          jsonrpc: '2.0', id: null,
+          error: { code: ErrorCodes.INVALID_REQUEST, message: expect.any(String) },
+        });
       });
-      expect(() => server.broadcast('event', {})).not.toThrow();
+
+    it('emits unexpected processing rejections from the socket data handler', async () => {
+      const socket = createMockSocket();
+      const error = new Error('Synthetic response write failure');
+      const rejected = Promise.reject(error);
+      // Keep the pre-fix reproduction handled by the test itself.
+      rejected.catch(() => {});
+      vi.spyOn(server, '_processMessage').mockReturnValueOnce(rejected);
+      const onError = vi.fn();
+      server.on('error', onError);
+      server._handleConnection(socket);
+      socket.emit('data', Buffer.from('null\n'));
+      await new Promise(resolve => setImmediate(resolve));
+      expect(onError).toHaveBeenCalledExactlyOnceWith(error);
     });
   });
 

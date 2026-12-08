@@ -263,6 +263,34 @@ describe('MemoryManager', () => {
     });
   });
 
+  describe('#4857 metadata validation regressions', () => {
+    const forbidden = ['token: synthetic', 'password=synthetic', 'secret: synthetic',
+      'API_KEY=synthetic', 'Bearer synthetic-value-123', '-----BEGIN RSA PRIVATE KEY-----'];
+    for (const scope of ['project', 'user', 'session'] as const) {
+      for (const field of ['name', 'description', 'type']) {
+        it.each(forbidden)(`rejects ${scope} ${field}: %s before storing anything`, (value) => {
+          expect(() => mgr.write(scope, 'entry', 'safe content', { [field]: value }))
+            .toThrow('Memory content must not contain secrets, tokens, or credentials');
+          expect(mgr.read(scope, 'entry')).toBeNull();
+          expect(fs.readdirSync(tmpProject)).toEqual([]);
+          expect(fs.readdirSync(tmpHome)).toEqual([]);
+        });
+
+        it(`preserves an existing ${scope} entry when ${field} is forbidden`, () => {
+          mgr.write(scope, 'entry', 'safe content', { name: 'Safe', description: 'Safe description' });
+          const before = mgr.read(scope, 'entry');
+          const dir = scope === 'project' ? mgr.paths.project : mgr.paths.user;
+          const files = scope === 'session' ? [] : fs.readdirSync(dir);
+          const snapshot = files.map(file => fs.readFileSync(path.join(dir, file), 'utf8'));
+          expect(() => mgr.write(scope, 'entry', 'replacement', { [field]: 'token: synthetic' }))
+            .toThrow('Memory content must not contain secrets, tokens, or credentials');
+          expect(mgr.read(scope, 'entry')).toEqual(before);
+          expect(files.map(file => fs.readFileSync(path.join(dir, file), 'utf8'))).toEqual(snapshot);
+        });
+      }
+    }
+  });
+
   // -------------------------------------------------------------------------
   // Key validation
   // -------------------------------------------------------------------------
