@@ -166,7 +166,8 @@ export class WebServer extends EventEmitter {
         return this._handleApiResources(req, res);
       }
       if (pathname === '/api/submit' && req.method === 'POST') {
-        return this._handleApiSubmit(req, res);
+        // Await so body-read rejections reach the JSON error response below.
+        return await this._handleApiSubmit(req, res);
       }
       if (pathname.startsWith('/api/cancel/') && req.method === 'POST') {
         const loopId = pathname.slice('/api/cancel/'.length);
