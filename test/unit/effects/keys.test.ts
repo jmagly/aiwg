@@ -4,6 +4,7 @@
  * containment. Offline only: native helpers are replaced by a recorded runner.
  */
 import { inspect } from 'node:util';
+import { createPublicKey, verify } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { MemorySecretStore, type CommandRunner } from '../../../src/auth/credential-store.js';
 import {
@@ -65,5 +66,9 @@ describe('ledger key providers', () => {
     expect(text).not.toMatch(/PRIVATE KEY|MC4CAQAwBQYDK2Vw/);
     expect(JSON.parse(JSON.stringify(key))).toEqual({ keyid: key.keyid, publicKey: key.publicKey });
     expect(() => new LedgerSigningKey(testKey('contain') as never).signPae('x', Buffer.from('y'))).not.toThrow();
+    const signature = Buffer.from(key.signPae('x', Buffer.from('y')), 'base64');
+    const publicKey = createPublicKey(testKey('contain'));
+    expect(verify(null, Buffer.from('DSSEv1 1 x 1 y'), publicKey, signature)).toBe(true);
+    expect(verify(null, Buffer.from('DSSEv1 1 x 1 z'), publicKey, signature)).toBe(false);
   });
 });

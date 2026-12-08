@@ -153,10 +153,18 @@ describe('decision reconciliation', () => {
 
   it('leaves every ledger and receipt byte unchanged', async () => {
     const r = await receipt(); await complete(); observation = 'present';
-    const snapshot = async () => Promise.all(['custom', 'delivery'].map(async sub => {
-      const paths = ledger(sub as 'custom' | 'delivery').paths();
-      return Promise.all((await readdir(paths.segments)).map(file => readFile(join(paths.segments, file), 'utf8')));
-    }));
+    const snapshot = async () => {
+      const files: Record<string, string> = {};
+      const visit = async (directory: string) => {
+        for (const entry of (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+          const file = join(directory, entry.name);
+          if (entry.isDirectory()) await visit(file);
+          else files[file] = (await readFile(file)).toString('hex');
+        }
+      };
+      await visit(join(h.dir, '.aiwg', 'effects'));
+      return files;
+    };
     const before = await snapshot(); const bytes = await readFile(r.file, 'utf8');
     await reconcile(); await reconcile(context().now);
     expect(await snapshot()).toEqual(before); expect(await readFile(r.file, 'utf8')).toBe(bytes);
