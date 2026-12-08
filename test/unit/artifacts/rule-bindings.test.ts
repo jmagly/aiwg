@@ -70,6 +70,10 @@ describe('bound rule expansion', () => {
     const card = await show('first', 'rule');
     expect(card.bound_to).toEqual({ skills: ['work'], agents: ['worker'], flows: ['workflow'] });
     expect(card.bound_targets.map((target: any) => target.type).sort()).toEqual(['agent', 'flow', 'skill']);
+    expect(card.bound_targets.map(({ type, name }: { type: string; name: string }) => ({ type, name }))
+      .sort((a: { type: string }, b: { type: string }) => a.type.localeCompare(b.type))).toEqual([
+      { type: 'agent', name: 'worker' }, { type: 'flow', name: 'workflow' }, { type: 'skill', name: 'work' },
+    ]);
     expect(await show('first', 'rule', { json: false })).toContain('## Bound targets');
     expect((await show('legacy', 'rule')).bound_to).toEqual({});
   });

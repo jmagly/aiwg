@@ -5,7 +5,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -71,6 +71,8 @@ describe('views store', () => {
     const r = removeView(root, 'sample-view');
     expect(r.defRemoved).toBe(true);
     expect(r.resultRemoved).toBe(true);
+    expect(existsSync(join(root, 'results', 'sample-view.json'))).toBe(false);
+    expect(existsSync(join(root, 'results', 'sample-view.meta.json'))).toBe(false);
     expect(() => getDefinition(root, 'sample-view')).toThrow();
   });
 
