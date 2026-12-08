@@ -102,13 +102,16 @@ describe('JOB fenced offline executor', () => {
     await queued(runtime);
     const worker = new OfflineJobWorker(runtime); const gate = barrier(); const started = barrier();
     let calls = 0;
+    let executionSignal!: AbortSignal;
     const first = worker.run(scope, 'jobA', 'subjectA', async (_item, signal) => {
-      calls++; started.release(); await gate.promise;
-      expect(signal.aborted).toBe(true); return success;
+      executionSignal = signal;
+      calls++; started.release(); await gate.promise; return success;
     });
     await started.promise;
+    expect(executionSignal.aborted).toBe(false);
     await expect(worker.run(scope, 'jobA', 'subjectA', async () => { calls++; return success; })).rejects.toThrow(JobConflictError);
     const canceled = await worker.cancel(scope, 'jobA');
+    expect(executionSignal.aborted).toBe(true);
     expect(canceled?.job.items.map(item => item.state)).toEqual(['running', 'canceled']);
     gate.release();
     const final = await first;
