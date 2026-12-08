@@ -156,7 +156,7 @@ describe('direct/shared consumer guards (T-OG-01/15/19)', () => {
     const input = patch({ policy, role: 'efficiency', inferenceProvider: 'fixture', apiModelId: 'fixture-text:q4', selectedModel: 'fixture-text:q4', effort: null, identityEvidence: 'runtime-configured', observation }, vector.patch);
     input.now = new Date('2026-10-07T01:00:00Z');
     const result = validateWorkerPolicyRoute(input);
-    if (vector.code) expect(result.map(d => d.code)).toContain(vector.code);
+    if (vector.code) expect(result.filter(d => d.blocking !== false).map(d => d.code)).toContain(vector.code);
     else expect(result).toEqual([]);
   });
 
@@ -167,7 +167,7 @@ describe('direct/shared consumer guards (T-OG-01/15/19)', () => {
     const policy = patch(DEFAULT_WORKER_SELECTION, shapeVectors.find((v: any) => v.id === 'direct-model-no-effort').value.defaults.workerSelection);
     const input = { policy, role: 'efficiency', inferenceProvider: 'Not Canonical', apiModelId: '', selectedModel: '', effort: null, identityEvidence: 'runtime-configured' as const, observation, now: new Date('2026-10-07T01:00:00Z') };
     expect(() => validateWorkerPolicyRoute(input)).not.toThrow();
-    expect(validateWorkerPolicyRoute(input).map(d => d.code)).toContain('OG_CONFIG_REFERENCE');
+    expect(validateWorkerPolicyRoute(input).filter(d => d.blocking !== false).map(d => d.code)).toContain('OG_CONFIG_REFERENCE');
   });
 
   it('keeps observation evidence per installation and rejects conflicting effort/visibility, dates and URIs', () => {
@@ -278,6 +278,8 @@ describe('S0 activation digest/copy inventory contracts; runtime deferred S2+', 
     config.parallelism = { worker_dispatch: true, worker_mode: 'managed' };
     const before = workerActivationDigests(config);
     expect(before.projectModelsDigest).toBe(workerConfigDigest(null));
+    expect(before.userModelsDigest).toBe(workerConfigDigest(null));
+    expect(before.builtinModelsDigest).toBe(workerConfigDigest(null));
     const after = structuredClone(config);
     after.parallelism!.activation = { revision: 1, snapshotRef: 'fixture:immutable', ...before };
     expect(workerActivationDigests(after)).toEqual(before);
@@ -287,5 +289,21 @@ describe('S0 activation digest/copy inventory contracts; runtime deferred S2+', 
     const validate = draft07.getSchema(schemas.config.$id)!;
     expect(validate({ parallelism: { activation: { revision: 1, snapshotRef: 'fixture:immutable', ...before } } })).toBe(true);
     expect(validate({ parallelism: { activation: { revision: 1, snapshotRef: 'fixture:immutable', ...before, configDigest: 'bad' } } })).toBe(false);
+  });
+  it.each(['project', 'user', 'builtin'] as const)('binds the %s model input independently', source => {
+    const config = emptyConfig();
+    const inputs = [
+      { defaults: { tier: 'economy' } },
+      { defaults: { tier: 'standard' } },
+      { defaults: { tier: 'premium' } },
+    ];
+    const before = workerActivationDigests(config, inputs[0], inputs[1], inputs[2]);
+    expect(before).toEqual({ configDigest: workerConfigDigest(config), projectModelsDigest: workerConfigDigest(inputs[0]), userModelsDigest: workerConfigDigest(inputs[1]), builtinModelsDigest: workerConfigDigest(inputs[2]) });
+    const index = ['project', 'user', 'builtin'].indexOf(source);
+    const changed = structuredClone(inputs);
+    changed[index].defaults.tier = 'flagship';
+    const after = workerActivationDigests(config, changed[0], changed[1], changed[2]);
+    expect(after).toEqual({ ...before, [`${source}ModelsDigest`]: workerConfigDigest(changed[index]) });
+    expect(after[`${source}ModelsDigest`]).not.toBe(before[`${source}ModelsDigest`]);
   });
 });
