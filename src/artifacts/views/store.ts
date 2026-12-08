@@ -31,15 +31,19 @@ export function resolveViewsRoot(cwd: string = process.cwd()): string {
   return join(cwd, VIEWS_ROOT_DEFAULT);
 }
 
-function defPath(root: string, name: string): string {
+function viewPath(root: string, name: string, extension: string): string {
   if (!NAME_RE.test(name)) throw new Error(`Invalid view name: ${name}`);
-  return join(root, `${name}.yaml`);
+  return join(root, `${name}${extension}`);
+}
+
+function defPath(root: string, name: string): string {
+  return viewPath(root, name, '.yaml');
 }
 function resultPath(root: string, name: string): string {
-  return join(root, 'results', `${name}.json`);
+  return viewPath(join(root, 'results'), name, '.json');
 }
 function metaPath(root: string, name: string): string {
-  return join(root, 'results', `${name}.meta.json`);
+  return viewPath(join(root, 'results'), name, '.meta.json');
 }
 
 /** Persist a definition; creates the views directory if needed. */
@@ -116,9 +120,11 @@ export function putResult(
   result: unknown,
   meta:   ViewResultMeta,
 ): void {
+  const rp = resultPath(root, name);
+  const mp = metaPath(root, name);
   mkdirSync(join(root, 'results'), { recursive: true });
-  writeFileSync(resultPath(root, name), JSON.stringify(result, null, 2), 'utf-8');
-  writeFileSync(metaPath(root, name),   JSON.stringify(meta,   null, 2), 'utf-8');
+  writeFileSync(rp, JSON.stringify(result, null, 2), 'utf-8');
+  writeFileSync(mp, JSON.stringify(meta,   null, 2), 'utf-8');
 }
 
 function readMeta(root: string, name: string): ViewResultMeta | null {
