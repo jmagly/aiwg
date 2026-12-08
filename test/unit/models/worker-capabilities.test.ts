@@ -80,6 +80,7 @@ describe('S1 production capability contracts (T-OG-03/14/15/17/19)', () => {
     value.workerAdapters.fixture = materialize(vectors[0], vectors);
     expect(resolveWorkerInstallation(value, { adapter: 'workerAdapters:fixture', endpoint: 'http://127.0.0.1:1' }).endpoint).toBe('http://127.0.0.1:1');
     for (const extra of [{}, { executable: 'worker' }, { endpoint: 'file:///tmp/worker' }, { endpoint: 'http://user:pass@localhost' },
+      { endpoint: 'http://127.0.0.1:1#fragment' },
       { executable: 'worker', endpoint: 'http://localhost' }]) {
       expect(() => resolveWorkerInstallation(value, { adapter: 'workerAdapters:fixture', ...extra })).toThrow();
     }

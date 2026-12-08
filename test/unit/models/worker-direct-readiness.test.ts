@@ -5,7 +5,7 @@ import {
   diagnoseDirectWorkerReadiness,
   probeDirectWorkerVersion,
 } from '../../../src/models/worker-direct-readiness.js';
-import { codexCli, fakeCli, installDirectWorkerFixtures, parallelismWith, registry, scratchDir } from './worker-direct-readiness.fixtures.js';
+import { assertProbeBoundary, codexCli, fakeCli, installDirectWorkerFixtures, parallelismWith, registry, scratchDir } from './worker-direct-readiness.fixtures.js';
 import { directReadinessHazards } from './worker-direct-readiness.hazards.js';
 import type { ParallelismConfig } from '../../../src/config/aiwg-config.js';
 import { unqualifiedWorkerRolesFixture, workerResolutionFixture } from '../../fixtures/worker-resolution.js';
@@ -38,6 +38,7 @@ describe('T-OG-12 direct worker onboarding/readiness (#2894)', () => {
       registry: registry(), probe: probeDirectWorkerVersion, probeCwd,
     });
     expect(report).toMatchObject({ enabled: true, workersConfigured: true, ready: true });
+    await assertProbeBoundary(probeCwd);
     const install = report.findings.filter(finding => finding.kind === 'install');
     expect(install).toContainEqual(expect.objectContaining({ cli: 'codex',
       code: 'WORKER_DIRECT_READY', status: 'ok', installedVersion: '0.161.0',
