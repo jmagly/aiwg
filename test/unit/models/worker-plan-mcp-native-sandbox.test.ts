@@ -19,6 +19,7 @@ it('#4147 explains that --transport mcp means an MCP-server worker and names the
   expect(diagnostic?.message).toContain('--transport shell');
   expect(diagnostic?.message).toContain('worker-invoke transport "shell"');
   expect(diagnostic?.message).not.toMatch(/does not support native-sandbox isolation\. Use models resolve --transport shell and the shell launcher/);
+  expect(plan.exclusions.map(e => e.member)).toEqual(f.snapshot.config.parallelism!.groups!.workers.members.map(member => member.id));
   expect(plan.exclusions.every(e => e.diagnostics.some(d => d.code === 'OG_POLICY_RELAXATION'))).toBe(true);
   expect(resolveWorkerPlan(f.snapshot, { ...f.request, group: 'workers', transport: 'shell' }).status).toBe('eligible');
 });

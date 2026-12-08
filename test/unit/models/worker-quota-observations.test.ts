@@ -121,6 +121,9 @@ describe('quota event parsing and persistence boundaries', () => {
 
   it('serializes scopes, retains approvals, never shortens a reset, and prunes expired observations', async () => {
     const f = await fixture();
+    const registrations = [{ cli: 'synthetic', preserved: true }];
+    await mkdir(path.join(f.root, 'config'), { mode: 0o700 });
+    await writeFile(path.join(f.root, 'config/worker-installations.json'), JSON.stringify({ version: 1, registrations }), { mode: 0o600 });
     const input = { cwd: f.cwd, cli: 'codex', quotaScope: 'q', output: f.event, exitCode: 1, now };
     const later = JSON.stringify({ type: 'error', message: 'Quota exceeded', resetAt: '2026-12-01T00:00:00Z' });
     await Promise.all([recordWorkerQuotaFailure(input), recordWorkerQuotaFailure({ ...input, quotaScope: 'other', output: later })]);
@@ -133,7 +136,7 @@ describe('quota event parsing and persistence boundaries', () => {
     await recordWorkerQuotaFailure({ ...input, quotaScope: 'new', now: Date.parse('2026-12-02T00:00:00Z') });
     expect((await loadWorkerQuotaObservations(f.cwd)).map(q => q.quotaScope)).toEqual(['q', 'new']);
     const stored = JSON.parse(await readFile(path.join(f.root, 'config/worker-installations.json'), 'utf8'));
-    expect(stored.registrations).toEqual([]);
+    expect(stored.registrations).toEqual(registrations);
   });
 
   it.each([{}, [null], [{ quotaScope: 1 }], [{ quotaScope: '' }], [{ quotaScope: 'q' }], [{ quotaScope: 'q', cli: 'c', observedAt: 'invalid', resetAt: null }],

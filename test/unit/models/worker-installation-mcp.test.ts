@@ -1,6 +1,6 @@
 // Preserve MCP driver delegation and installation rechecks alongside shell argv rendering.
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -105,12 +105,19 @@ console.log('1.0.0');
   f.snapshot.hostResources!.collectedAt = now;
   const brief = path.join(cwd, 'brief.md');
   await writeFile(brief, 'Synthetic MCP task.');
-  const plan = await resolveWorkerInvocation(f.snapshot, { role: 'coding', group: 'workers', task: 'implementation',
+  const resolve = () => resolveWorkerInvocation(f.snapshot, { role: 'coding', group: 'workers', task: 'implementation',
     brief, workdir: cwd, final_output: path.join(cwd, 'final.json'), transport: 'mcp' }, loaded.drivers, now);
+  const plan = await resolve();
   expect(plan.invocation, JSON.stringify({ diagnostics: plan.diagnostics, exclusions: plan.exclusions })).toMatchObject({
     readiness: 'launchable', transport: 'mcp', mcp: { ...transportMcp, arguments: { model: 'synthetic/a%b' }, timeoutSeconds: 30 } });
   expect(plan.invocation!.argv).toBeUndefined();
   expect(plan.invocation!.shellCommand).toBeUndefined();
   expect(registration).toHaveBeenCalledWith(mcp.serverRef, expect.objectContaining({
     cliVersion: '1.0.0', mcp, authorizedServerDigest: installation.mcpServerDigest }));
+  await appendFile(executable, '\n// Changed after loading the recorded installation.\n');
+  const changed = await resolve();
+  expect(changed.status).toBe('blocked');
+  expect(changed.invocation).toBeUndefined();
+  expect(changed.diagnostics).toContainEqual(expect.objectContaining({
+    code: 'OG_PIN_MISMATCH', reason: 'invocation_prepare_failed' }));
 });
