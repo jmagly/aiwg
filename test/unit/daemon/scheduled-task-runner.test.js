@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ScheduledTaskRunner } from '../../../tools/daemon/scheduled-task-runner.mjs';
 import { EventEmitter } from 'events';
 
@@ -26,6 +26,8 @@ describe('ScheduledTaskRunner', () => {
     });
   });
 
+  afterEach(() => runner.stop());
+
   describe('start / stop', () => {
     it('starts listening for events', () => {
       runner.start();
@@ -40,6 +42,17 @@ describe('ScheduledTaskRunner', () => {
   });
 
   describe('cron event handling', () => {
+    it('ignores non-cron events from schedule sources', async () => {
+      runner.start();
+      eventRouter.emit('event', {
+        source: 'schedule', type: 'schedule.updated',
+        payload: { job_id: 'health-check', action: 'doctor', priority: 2 },
+      });
+      await Promise.resolve();
+      expect(supervisor.submit).not.toHaveBeenCalled();
+      expect(runner.getHistory()).toEqual([]);
+    });
+
     it('submits a task for known action', async () => {
       runner.start();
 
@@ -51,7 +64,7 @@ describe('ScheduledTaskRunner', () => {
       });
 
       // Wait for async handler
-      await new Promise(r => setTimeout(r, 50));
+      await Promise.resolve();
 
       expect(supervisor.submit).toHaveBeenCalledOnce();
       const call = supervisor.submit.mock.calls[0][0];
@@ -69,7 +82,7 @@ describe('ScheduledTaskRunner', () => {
         payload: { job_id: 'custom-1', action: 'custom', prompt: 'Do custom thing', priority: 1 },
       });
 
-      await new Promise(r => setTimeout(r, 50));
+      await Promise.resolve();
 
       expect(supervisor.submit).toHaveBeenCalledOnce();
       expect(supervisor.submit.mock.calls[0][0].prompt).toBe('Do custom thing');
@@ -84,7 +97,7 @@ describe('ScheduledTaskRunner', () => {
         payload: { job_id: 'test', action: 'doctor' },
       });
 
-      await new Promise(r => setTimeout(r, 50));
+      await Promise.resolve();
       expect(supervisor.submit).not.toHaveBeenCalled();
     });
 
@@ -97,7 +110,7 @@ describe('ScheduledTaskRunner', () => {
         payload: { job_id: 'unknown-1', action: 'nonexistent' },
       });
 
-      await new Promise(r => setTimeout(r, 50));
+      await Promise.resolve();
       expect(supervisor.submit).not.toHaveBeenCalled();
     });
   });
@@ -113,7 +126,7 @@ describe('ScheduledTaskRunner', () => {
         payload: { job_id: 'custom', action: 'my-action' },
       });
 
-      await new Promise(r => setTimeout(r, 50));
+      await Promise.resolve();
       expect(supervisor.submit).toHaveBeenCalledOnce();
       expect(supervisor.submit.mock.calls[0][0].prompt).toBe('Do my thing');
     });
