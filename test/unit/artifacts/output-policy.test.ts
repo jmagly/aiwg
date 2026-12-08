@@ -71,11 +71,20 @@ describe('artifact output policy', () => {
 
   it('records dual-output provenance with one canonical source of truth', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aiwg-artifact-output-'));
-    const path = await recordArtifactOutputProvenance(root, {
+    const input = {
       canonicalPath: '/project/.aiwg/planning/plan.md', presentationDestination: 'claude-code.design',
-      presentationReference: 'design://artifact/123', authority: 'explicit-task',
-    });
+      presentationReference: 'design://artifact/123', authority: 'explicit-task' as const,
+    };
+    const path = await recordArtifactOutputProvenance(root, input);
     const record = JSON.parse((await readFile(path, 'utf8')).trim());
     expect(record).toMatchObject({ schemaVersion: 'aiwg.artifact-output-provenance.v1', canonicalPath: '/project/.aiwg/planning/plan.md', presentationDestination: 'claude-code.design' });
+    expect(path).toBe(join(root, 'provenance', 'artifact-outputs.jsonl'));
+    expect(record).toEqual({ ...input, schemaVersion: 'aiwg.artifact-output-provenance.v1', createdAt: expect.any(String) });
+    expect(new Date(record.createdAt).toISOString()).toBe(record.createdAt);
+
+    const second = { ...input, presentationReference: 'design://artifact/456' };
+    expect(await recordArtifactOutputProvenance(root, second)).toBe(path);
+    const lines = (await readFile(path, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+    expect(lines).toEqual([record, { ...second, schemaVersion: 'aiwg.artifact-output-provenance.v1', createdAt: expect.any(String) }]);
   });
 });
