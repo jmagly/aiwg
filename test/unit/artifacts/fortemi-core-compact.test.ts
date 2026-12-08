@@ -76,6 +76,8 @@ describe('compact prebuilt Fortemi storage', () => {
       expect(() => consumeFortemiCoreExport(paths.exportPath, 'wrong')).toThrow(/checksum/);
       fs.appendFileSync(paths.exportPath, ' ');
       expect(loadFortemiCoreExport(root, 'framework', paths).reason).toMatch(/size/);
+      expect(() => validateFortemiFiles(fs.readFileSync(paths.manifestPath), fs.readFileSync(paths.exportPath)))
+        .toThrow(/checksum/);
     }
   });
 
