@@ -172,7 +172,7 @@ export class IPCServer extends EventEmitter {
         buffer = buffer.slice(newlineIndex + 1);
 
         if (line.trim()) {
-          this._processMessage(socket, line);
+          this._processMessage(socket, line).catch((err) => this.emit('error', err));
         }
       }
     });
@@ -196,6 +196,12 @@ export class IPCServer extends EventEmitter {
       request = JSON.parse(raw);
     } catch {
       this._sendError(socket, null, PARSE_ERROR, 'Parse error');
+      return;
+    }
+
+    // Reject scalar values and unsupported batches before reading request fields.
+    if (request === null || typeof request !== 'object' || Array.isArray(request)) {
+      this._sendError(socket, null, INVALID_REQUEST, 'Invalid Request: expected an object');
       return;
     }
 

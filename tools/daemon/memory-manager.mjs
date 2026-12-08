@@ -123,6 +123,11 @@ export class MemoryManager {
       updatedAt: new Date().toISOString(),
     };
 
+    // Metadata is persisted in frontmatter and the index alongside content.
+    for (const field of ['name', 'description', 'type']) {
+      this._validateContent(entry[field]);
+    }
+
     if (scope === 'session') {
       if (this._session.size >= MAX_SESSION_ENTRIES) {
         // Drop the oldest entry
