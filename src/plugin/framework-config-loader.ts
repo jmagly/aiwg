@@ -44,11 +44,13 @@ export class FrameworkConfigLoader {
    * @returns Merged configuration
    */
   async loadConfig(framework: string, options: LoadOptions = {}): Promise<any> {
-    const cacheKey = `${framework}-${options.environment || 'default'}`;
+    const cacheKey = this.cacheKey(framework, options);
 
     // Check cache
     if (this.configCache.has(cacheKey)) {
-      return this.configCache.get(cacheKey);
+      const config = this.configCache.get(cacheKey);
+      if (!options.environment) this.configCache.set(JSON.stringify([framework]), config);
+      return config;
     }
 
     // Load shared config
@@ -84,12 +86,13 @@ export class FrameworkConfigLoader {
 
     // Cache result
     this.configCache.set(cacheKey, merged);
+    if (!options.environment) this.configCache.set(JSON.stringify([framework]), merged);
 
     return merged;
   }
 
   /**
-   * Get specific config value
+   * Get specific config value from the last default-environment load
    *
    * @param framework - Framework name
    * @param key - Config key (supports dot notation)
@@ -97,7 +100,7 @@ export class FrameworkConfigLoader {
    * @returns Config value
    */
   getConfigValue(framework: string, key: string, defaultValue?: any): any {
-    const config = this.configCache.get(`${framework}-default`);
+    const config = this.configCache.get(JSON.stringify([framework]));
     if (!config) {
       return defaultValue;
     }
@@ -132,12 +135,19 @@ export class FrameworkConfigLoader {
     await fs.writeFile(configPath, JSON.stringify(config, null, 2));
 
     // Invalidate cache
-    this.configCache.delete(`${framework}-default`);
+    for (const key of this.configCache.keys()) {
+      if (JSON.parse(key)[0] === framework) this.configCache.delete(key);
+    }
   }
 
   // ===========================
   // Private Methods
   // ===========================
+
+  private cacheKey(framework: string, options: LoadOptions = {}): string {
+    return JSON.stringify([framework, options.environment ?? null,
+      !!options.includeLocal, !!options.respectMergeStrategy]);
+  }
 
   private async loadSharedConfig(): Promise<any> {
     const workspacePath = path.join(this.projectRoot, '.aiwg', 'workspace.json');

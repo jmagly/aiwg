@@ -215,17 +215,26 @@ export class FrameworkIsolator {
    * @returns True if access allowed
    */
   async canAccess(framework: string, resourcePath: string): Promise<boolean> {
-    // Shared resources are accessible to all
-    if (resourcePath.startsWith('shared/')) {
-      return true;
+    if (!['claude', 'codex', 'cursor'].includes(framework) || !resourcePath ||
+        /[\\\0]/.test(resourcePath) || path.posix.isAbsolute(resourcePath) ||
+        path.win32.isAbsolute(resourcePath)) {
+      return false;
     }
 
-    // Framework can access its own resources
-    if (resourcePath.startsWith(`${framework}/`)) {
-      return true;
+    // Reject traversal out of a namespace, even if it later re-enters it.
+    let depth = 0;
+    for (const segment of resourcePath.split('/')) {
+      if (!segment || segment === '.') continue;
+      if (segment === '..') {
+        if (depth <= 1) return false;
+        depth--;
+      } else {
+        depth++;
+      }
     }
 
-    return false;
+    const normalized = path.posix.normalize(resourcePath);
+    return normalized.startsWith('shared/') || normalized.startsWith(`${framework}/`);
   }
 
   /**
@@ -247,19 +256,7 @@ export class FrameworkIsolator {
    * @returns True if write allowed
    */
   async canWrite(framework: string, resourcePath: string): Promise<boolean> {
-    // Cannot write to other framework's directories
-    if (resourcePath.startsWith('claude/') ||
-        resourcePath.startsWith('codex/') ||
-        resourcePath.startsWith('cursor/')) {
-      return resourcePath.startsWith(`${framework}/`);
-    }
-
-    // Can write to shared if authorized
-    if (resourcePath.startsWith('shared/')) {
-      return true;
-    }
-
-    return false;
+    return this.canAccess(framework, resourcePath);
   }
 
   /**

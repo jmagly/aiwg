@@ -34,6 +34,44 @@ describe('FrameworkMigration', () => {
   // ===========================
 
   describe('migrateLegacyToScoped', () => {
+    it.each([true, false])('audit-08: restores moved agents after EISDIR, backup=%s', async (backup) => {
+      await sandbox.writeFile('.aiwg/agents/agent.md', '# Original agent');
+      await sandbox.writeFile('.aiwg/agents/existing.md', '# Legacy');
+      await sandbox.writeFile('.aiwg/claude/agents/existing.md', '# Existing target');
+      await sandbox.writeFile('.aiwg/requirements/blocked.md', '# Requirement');
+      await sandbox.writeFile('.aiwg/shared/requirements/blocked.md/keep.md', '# Keep');
+      const result = await new FrameworkMigration(projectRoot).migrateLegacyToScoped({
+        defaultFramework: 'claude', backup, rollbackOnError: true, conflictStrategy: 'overwrite'
+      });
+      expect(result.errors).toContainEqual(expect.objectContaining({
+        path: 'requirements/blocked.md', severity: 'error', error: expect.stringContaining('EISDIR')
+      }));
+      expect.soft(result.success).toBe(false);
+      expect.soft(await sandbox.fileExists('.aiwg/agents/agent.md')).toBe(true);
+      expect.soft(await sandbox.fileExists('.aiwg/claude/agents/agent.md')).toBe(false);
+      expect(result.backupPath).toBeDefined();
+      expect(await sandbox.readFile('.aiwg/agents/agent.md')).toBe('# Original agent');
+      expect(await sandbox.readFile('.aiwg/agents/existing.md')).toBe('# Legacy');
+      expect(await sandbox.readFile('.aiwg/claude/agents/existing.md')).toBe('# Existing target');
+      expect(await sandbox.readFile('.aiwg/requirements/blocked.md')).toBe('# Requirement');
+      expect(await sandbox.readFile('.aiwg/shared/requirements/blocked.md/keep.md')).toBe('# Keep');
+      expect(result.validation.legacyCleanedUp).toBe(false);
+      expect(result.report.filesMoved).toBe(0);
+    });
+
+    it('reports a real copy failure without rollback and retains successful moves', async () => {
+      await sandbox.writeFile('.aiwg/agents/agent.md', '# Agent');
+      await sandbox.writeFile('.aiwg/requirements/blocked.md', '# Requirement');
+      await sandbox.createDirectory('.aiwg/shared/requirements/blocked.md');
+      const result = await new FrameworkMigration(projectRoot).migrateLegacyToScoped({
+        defaultFramework: 'claude', conflictStrategy: 'overwrite'
+      });
+      expect(result.success).toBe(false);
+      expect(result.errors[0].error).toContain('EISDIR');
+      expect(result.report.filesMoved).toBe(1);
+      expect(await sandbox.readFile('.aiwg/claude/agents/agent.md')).toBe('# Agent');
+    });
+
     it('should migrate structure and move directories correctly', async () => {
       // Test 1: Basic migration
       await sandbox.createDirectory('.aiwg/intake');
