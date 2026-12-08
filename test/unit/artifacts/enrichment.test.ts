@@ -114,6 +114,7 @@ describe('enrichment store', () => {
     const got = get(root, 'src/auth/login.ts');
     expect(got.summary).toBe('A brief summary');
     expect(got.declaredSymbols).toEqual(['fooFunc', 'BarType']);
+    expect(got).toEqual(f);
   });
 
   it('sanitizes id paths to filesystem-safe names', () => {
@@ -134,6 +135,12 @@ describe('enrichment store', () => {
     put(root, 'b', fields());
     const r = reset(root);
     expect(r.removed).toBe(2);
+    expect(has(root, 'a')).toBe(false);
+    expect(has(root, 'b')).toBe(false);
+    expect(() => get(root, 'a')).toThrow('No enrichment for: a');
+    expect(() => get(root, 'b')).toThrow('No enrichment for: b');
+    expect(list(root, {})).toEqual([]);
+    expect(reset(root)).toEqual({ removed: 0 });
   });
 
   it('list flags stale entries when current hash differs', () => {

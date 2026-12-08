@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as builder from '../../../src/artifacts/index-builder.js';
+import * as fortemi from '../../../src/artifacts/fortemi-core-query-adapter.js';
 import { discoverCapability } from '../../../src/artifacts/query-engine-discover.js';
 import { main } from '../../../src/artifacts/cli.js';
 import { getGraphIndexDir } from '../../../src/artifacts/types.js';
@@ -65,9 +66,20 @@ describe('first-use project index', () => {
       it(`builds a ${state} index once and returns project results (${backend})`, async () => {
         if (state === 'empty') put('.aiwg/.index/project/metadata.json', '{"entries":{}}');
         const build = vi.spyOn(builder, 'buildIndex');
+        const query = vi.spyOn(fortemi, 'queryFortemiCoreAiwgDiscovery');
         const params = { phrase: 'workspace orbit', graph: 'project', backend, json: true } as const;
         await discoverCapability(project, params);
-        expect(output().results[0]).toMatchObject({ name: 'workspace-orbit', provenance: { graph: 'project' } });
+        const first = output();
+        expect(first.results[0]).toMatchObject({ name: 'workspace-orbit', provenance: { graph: 'project' } });
+        expect(first.query.backend).toBe(backend);
+        if (backend === 'fortemi-core') {
+          expect(query).toHaveBeenCalledWith(project, expect.objectContaining({ graph: 'project', text: 'workspace orbit' }));
+          const queried = await query.mock.results[0].value;
+          expect(queried).not.toHaveProperty('reason');
+          expect(queried.results.map(result => result.entry.name)).toContain('workspace-orbit');
+        } else {
+          expect(query).not.toHaveBeenCalled();
+        }
         expect(build).toHaveBeenCalledOnce();
         expect(error.mock.calls).toEqual([[notice]]);
         const before = snapshot();
