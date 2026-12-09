@@ -1,6 +1,6 @@
 // Compare prose sentences and opening/closing forms within one explicit campaign set.
-import { maskProse } from './prose-mask.js';
-import { proseParagraphs, stopWords, words, type ProseSentence } from './structural-patterns.js';
+import { prepareCampaign } from './campaign-prose.js';
+import { stopWords, words, type ProseSentence } from './structural-patterns.js';
 import type { CurrentPatternFinding, PatternTier } from './current-patterns.js';
 
 interface SentenceRecord extends ProseSentence { document: WritingDocument; key: string; line: number }
@@ -16,10 +16,11 @@ export function scanCampaignPatterns(documents: WritingDocument[]): Map<string, 
   checkCampaignSize(documents.length);
   const byDocument = new Map<string, SentenceRecord[]>();
   const out = new Map<string, CampaignFinding[]>();
-  const records = documents.flatMap(d => {
+  const prepared = prepareCampaign(documents);
+  const records: SentenceRecord[] = prepared.flatMap(d => {
     if (out.has(d.id)) throw new Error(`Duplicate document ID: ${d.id}`);
     out.set(d.id, []);
-    const own = proseParagraphs(maskProse(d.content)).flatMap(p => p.sentences);
+    const own = d.sentences;
     const indexed = own.map(s => ({ ...s, document: d, key: s.tokens.join(' '), line: d.content.slice(0, s.start).split('\n').length }));
     byDocument.set(d.id, indexed);
     return indexed;
@@ -31,6 +32,10 @@ export function scanCampaignPatterns(documents: WritingDocument[]): Map<string, 
     out.get(r.document.id)!.push({ ruleId: id, tier, start: r.start, end: r.end, scope: 'cross', explanation, suggestion,
       related: related.filter(o => o !== r).map(o => ({ documentId: o.document.id, line: o.line })).sort((a, b) => a.documentId.localeCompare(b.documentId) || a.line - b.line) });
   };
+  for (const d of prepared) for (const s of d.extras) {
+    const r = { ...s, document: d, key: s.tokens.join(' ') };
+    emit('allow-repeat-extra', 'check', r, [], 'Only one distinct declared line is exempt per campaign.', 'Keep one required repeated line; review this additional declaration.');
+  }
   const group = (pairs: Array<[string, Record]>) => {
     const map = new Map<string, Record[]>();
     for (const [key, record] of pairs) {

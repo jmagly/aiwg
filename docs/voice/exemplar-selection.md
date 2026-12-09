@@ -1,5 +1,11 @@
 # Budgeted exemplar selection
 
+“Select approved development examples for this draft, keeping reserved topics
+out of both retrieval and selector fitting.”
+
+Profile-level [holdout reservations](../addons/voice-framework/writing-workflows.md#evidence-linked-profiles-and-reserved-samples)
+are enforced even when the separate selector holdout manifest is empty.
+
 `src/writing/exemplar-selection.ts` provides a deterministic, profile-scoped example store and four explicit selection policies. It uses approved writer-profile samples as inert example data. It does not infer an identity, generate signature phrases, train a retriever, select a production default, or establish writing quality.
 
 ## Public contract
@@ -35,7 +41,7 @@ The duplicate guard is explicitly `normalized-word-trigram-jaccard-v1`:
 
 The fixture uses `0.8` as a declared lexical duplicate policy, not a research-derived universal threshold. This algorithm can miss paraphrases, translations, semantic duplicates and copied passages diluted by much longer text. It can also reject legitimately similar boilerplate. A successful guard proves only these declared checks over the supplied manifest; it does not prove semantic independence of the corpus. Holdout scanning is solely an exclusion check, not descriptor training or target-quality optimization.
 
-Retrieval re-runs approval and duplicate checks. A store's fingerprint binds its complete manifest, including holdout contents, author sets, purpose, duplicate metric/threshold and accepted descriptors. Mutation without renewed enrollment fails validation. Profile content hashes, approval/rights state, revision, semantic version and cache epoch are bound into cache identity. Changes return an empty stale-store fallback until the caller recreates enrollment. Store fingerprints detect accidental mutation; they are not cryptographic signatures or authorization for an attacker-controlled replacement manifest.
+Retrieval re-runs approval and duplicate checks. A store's fingerprint binds its complete manifest, including holdout contents, author sets, purpose, duplicate metric/threshold and accepted descriptors. Mutation without renewed enrollment fails validation. Profile content hashes, holdout enrollment records, sample partitions/topics, approval/rights state, revision, semantic version and cache epoch are bound into cache identity. Changes return an empty stale-store fallback until the caller recreates enrollment. Store fingerprints detect accidental mutation; they are not cryptographic signatures or authorization for an attacker-controlled replacement manifest.
 
 ## Budget and example trust boundary
 

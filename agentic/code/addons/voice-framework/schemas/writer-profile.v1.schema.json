@@ -1,0 +1,292 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://aiwg.dev/schemas/writer-profile.v1.schema.json",
+  "title": "Writer profile sidecar v1",
+  "description": "Additive v1 holdout enrollment and author statement links. Runtime also checks hashes, spans and immutable store transitions.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "revision": {"type": "integer", "minimum": 1},
+    "metadataSharingApproved": {"type": "boolean"},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{0,79}$", "not": {"pattern": "\\.\\."}},
+    "version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+    "provenance": {"$ref": "#/$defs/provenance"},
+    "samples": {"type": "array", "items": {"$ref": "#/$defs/sample"}},
+    "holdoutGroups": {"type": "array", "items": {"$ref": "#/$defs/holdoutGroup"}},
+    "preferences": {"type": "array", "items": {"$ref": "#/$defs/preference"}},
+    "overrides": {"type": "array", "items": {"$ref": "#/$defs/override"}},
+    "counterexamples": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+    "legacy": {"$ref": "#/$defs/legacy"},
+    "cacheEpoch": {"type": "integer", "minimum": 0}
+  },
+  "required": ["schemaVersion", "id", "version", "name", "provenance", "samples", "preferences"],
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "license": {"type": "string", "minLength": 1, "maxLength": 200}
+      },
+      "required": ["source", "license"]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sampleId": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"},
+        "start": {"type": "integer", "minimum": 0},
+        "end": {"type": "integer", "minimum": 1}
+      },
+      "required": ["sampleId", "start", "end"]
+    },
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"source": {"type": "string", "minLength": 1, "maxLength": 2000}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}},
+      "required": ["source", "sha256"]
+    },
+    "sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"},
+        "text": {"type": "string", "maxLength": 1000000},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "approved": {"type": "boolean"},
+        "status": {"type": "string", "enum": ["active", "revoked"]},
+        "provenance": {"$ref": "#/$defs/provenance"},
+        "rights": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"useForVoice": {"type": "boolean"}, "shareText": {"type": "boolean"}},
+          "required": ["useForVoice", "shareText"]
+        },
+        "sensitivity": {"type": "string", "enum": ["public", "private", "secret"]},
+        "partition": {"type": "string", "enum": ["development", "holdout"]},
+        "topic": {"type": "string", "minLength": 1, "maxLength": 200},
+        "holdoutGroup": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"}
+      },
+      "required": ["id", "sha256", "approved", "status", "provenance", "rights", "sensitivity"],
+      "allOf": [
+        {
+          "if": {"properties": {"partition": {"const": "holdout"}}, "required": ["partition"]},
+          "then": {"required": ["topic", "holdoutGroup"]},
+          "else": {"not": {"required": ["holdoutGroup"]}}
+        }
+      ]
+    },
+    "holdoutGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"},
+        "topic": {"type": "string", "minLength": 1, "maxLength": 200},
+        "enrolledAt": {"type": "string", "format": "date-time"},
+        "samples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sampleId": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"},
+              "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+            },
+            "required": ["sampleId", "sha256"]
+          },
+          "minItems": 1
+        }
+      },
+      "required": ["id", "topic", "enrolledAt", "samples"]
+    },
+    "preference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"},
+        "key": {
+          "type": "string",
+          "enum": [
+            "dialect",
+            "register",
+            "formality",
+            "warmth",
+            "directness",
+            "sentenceLength",
+            "paragraphLength",
+            "contractions",
+            "punctuation",
+            "lexicalChoice",
+            "rhetoric",
+            "structure"
+          ]
+        },
+        "value": {"type": "string"},
+        "origin": {"type": "string", "enum": ["explicit", "inferred"]},
+        "confidence": {"type": "string", "enum": ["low", "moderate", "high"]},
+        "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
+        "statement": {"$ref": "#/$defs/statement"},
+        "task": {"type": "string", "maxLength": 120},
+        "status": {"type": "string", "enum": ["accepted", "rejected"]}
+      },
+      "required": ["id", "key", "value", "origin", "confidence"],
+      "allOf": [
+        {
+          "if": {"properties": {"key": {"const": "dialect"}}},
+          "then": {
+            "properties": {"value": {"type": "string", "enum": ["unspecified", "en-US", "en-GB", "en-AU", "en-CA", "fr-FR", "fr-CA"]}}
+          }
+        },
+        {
+          "if": {"properties": {"key": {"const": "register"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["conversational", "professional", "technical", "formal"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "formality"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["casual", "neutral", "formal"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "warmth"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["reserved", "neutral", "warm"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "directness"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["gentle", "neutral", "direct"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "sentenceLength"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["short", "varied", "long"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "paragraphLength"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["short", "varied", "long"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "contractions"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["prefer", "avoid", "contextual"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "punctuation"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["minimal", "varied", "contextual"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "lexicalChoice"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["familiar", "technical", "contextual"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "rhetoric"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["plain", "illustrative", "contextual"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "structure"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["prose", "lists", "contextual"]}}}
+        },
+        {
+          "if": {"properties": {"origin": {"const": "inferred"}}},
+          "then": {"required": ["evidence"], "properties": {"evidence": {"minItems": 1}}, "not": {"required": ["statement"]}}
+        }
+      ]
+    },
+    "override": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "enum": [
+            "dialect",
+            "register",
+            "formality",
+            "warmth",
+            "directness",
+            "sentenceLength",
+            "paragraphLength",
+            "contractions",
+            "punctuation",
+            "lexicalChoice",
+            "rhetoric",
+            "structure"
+          ]
+        },
+        "action": {"type": "string", "enum": ["set", "reject", "reset"]},
+        "value": {"type": "string"},
+        "task": {"type": "string", "maxLength": 120}
+      },
+      "required": ["key", "action"],
+      "allOf": [
+        {
+          "if": {"properties": {"action": {"const": "set"}}},
+          "then": {"required": ["value"]},
+          "else": {"not": {"required": ["value"]}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "dialect"}, "action": {"const": "set"}}},
+          "then": {
+            "properties": {"value": {"type": "string", "enum": ["unspecified", "en-US", "en-GB", "en-AU", "en-CA", "fr-FR", "fr-CA"]}}
+          }
+        },
+        {
+          "if": {"properties": {"key": {"const": "register"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["conversational", "professional", "technical", "formal"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "formality"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["casual", "neutral", "formal"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "warmth"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["reserved", "neutral", "warm"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "directness"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["gentle", "neutral", "direct"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "sentenceLength"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["short", "varied", "long"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "paragraphLength"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["short", "varied", "long"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "contractions"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["prefer", "avoid", "contextual"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "punctuation"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["minimal", "varied", "contextual"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "lexicalChoice"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["familiar", "technical", "contextual"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "rhetoric"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["plain", "illustrative", "contextual"]}}}
+        },
+        {
+          "if": {"properties": {"key": {"const": "structure"}, "action": {"const": "set"}}},
+          "then": {"properties": {"value": {"type": "string", "enum": ["prose", "lists", "contextual"]}}}
+        }
+      ]
+    },
+    "legacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format": {"type": "string", "enum": ["yaml", "json"]},
+        "kind": {
+          "type": "string",
+          "enum": ["addon-template", "python-generated", "python-analyzed", "python-blended", "ts-analyzer", "ts-calibration"]
+        },
+        "raw": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "payload": {}
+      },
+      "required": ["format", "kind", "raw", "sha256"]
+    }
+  }
+}

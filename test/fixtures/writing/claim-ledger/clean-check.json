@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "ledgerId": "release-report",
+  "valid": true,
+  "advisory": true,
+  "method": "literal-claim-lock-v1",
+  "sourceVerification": "not-performed",
+  "usedClaimIds": [
+    "adapter",
+    "recovery"
+  ],
+  "unusedClaimIds": [],
+  "findings": [],
+  "metrics": {
+    "support": 1,
+    "preservation": 1,
+    "used": 2,
+    "supported": 2,
+    "baseline": 2,
+    "preserved": 2
+  }
+}

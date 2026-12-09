@@ -1,0 +1,26 @@
+{
+  "positive": [
+    {
+      "text": "We leverage a multifaceted approach.",
+      "tier": "check",
+      "count": 1
+    },
+    {
+      "text": "Quiet echoes hum.",
+      "tier": "watch",
+      "count": 1
+    },
+    {
+      "text": "Teams leverage the cache.\n\nEnhance the pipeline.\n\nA meticulous review.\n\nA multifaceted approach.",
+      "tier": "check",
+      "count": 4
+    }
+  ],
+  "negative": [
+    "We leverage the cache.",
+    "Moreover, the state-of-the-art tool is revolutionary.",
+    "The run \u2014 after approval \u2014 finishes at 10:30; the log is stored.",
+    "`leverage multifaceted`",
+    "> Leverage a multifaceted approach."
+  ]
+}

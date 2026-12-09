@@ -148,6 +148,7 @@ Marketing automation framework with 37 specialized agents.
       { from: 'agentic/code/addons/writing-quality/patterns/common-ai-tells.md', to: 'docs/structural-editing.md' },
       { from: 'agentic/code/addons/writing-quality/skills/ai-pattern-detection/references/current-patterns.json', to: 'docs/current-patterns.json' },
       { from: 'agentic/code/addons/voice-framework/docs/writing-workflows.md', to: 'docs/writing-workflows.md' },
+      { from: 'agentic/code/addons/voice-framework/docs/independent-evaluation.md', to: 'docs/independent-evaluation.md' },
       { from: 'agentic/code/addons/voice-framework/docs/voice-output-impact.md', to: 'docs/voice-output-impact.md' },
       { from: 'agentic/code/addons/voice-framework/docs/natural-voice/ADR-001-evidence-and-ownership.md', to: 'docs/natural-voice/ADR-001-evidence-and-ownership.md' },
       { from: 'agentic/code/addons/voice-framework/docs/natural-voice/evidence-ledger.v1.json', to: 'docs/natural-voice/evidence-ledger.v1.json' },

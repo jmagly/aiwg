@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "invalid",
+  "claims": [
+    {
+      "id": "missing-source",
+      "text": "Adapter 47"
+    }
+  ]
+}

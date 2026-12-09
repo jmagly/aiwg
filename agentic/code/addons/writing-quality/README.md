@@ -6,6 +6,9 @@ Evidence status: design intent.
 **Version**: 1.1.0
 **Framework Dependency**: None (works with any framework or standalone)
 
+> “Review this draft for clarity: name the actors, connect claims to evidence,
+> and compare recurring vocabulary with accepted examples from this genre.”
+
 ## Overview
 
 The Writing Quality addon provides content validation and writing improvement capabilities. It works alongside the Voice Framework to review clarity and fit to your intended voice.
@@ -18,7 +21,20 @@ These are editorial preferences, not evidence of human or AI authorship. Apply o
 
 `WritingValidationEngine.diagnose(content, options)` and the exported `diagnoseWriting` API return contextual diagnostics with UTF-16 spans, explanations and reasoned exceptions, with `publicationGate: false`. The Python scanner in `skills/ai-pattern-detection/scripts/` does not implement that API. Its `authenticity_score` and `grade`, and the legacy validator’s `score`, `authenticityScore` and `aiPatternScore`, are deprecated heuristic compatibility output. Numeric fields remain available; they are not human-authorship probabilities or quality guarantees.
 
-## Current Scanner Coverage (November 2026)
+## Advisory Structure Review
+
+> "Check the draft's nesting, signposts, paragraph links and answer placement
+> without dropping content or qualifications."
+
+`aiwg writing --structure [--json] <file-or-dir>...` and
+`diagnoseWriting(content, { structure: true })` add four advisory watch-tier
+warnings. Add `--cross` for campaign comparison. The answer-first heuristic has
+low confidence. Findings never affect legacy scores or fail-on behavior; no
+readability formula is used. The Python legacy scanner does not run these new
+checks. See `$AIWG_ROOT/docs/voice/structure-warnings.md` for thresholds,
+false-positive notes, examples and exchanged-diagnostic schema.
+
+## Current Scanner Coverage (December 2026)
 
 The [shared structural editing rules](patterns/common-ai-tells.md) and
 [review checklist](validation/banned-patterns.md) give tiered examples and fixes
@@ -47,6 +63,8 @@ Fragment review excludes questions and runs made entirely of one identical
 sentence; exact repetition is handled by campaign comparison. This preserves
 questionnaire punctuation and keeps repetition distinct from staccato rhythm.
 
+> "Compare this campaign for repeated forms and vocabulary; tag these narratives and retain the required notice."
+
 Campaign mode compares repeated sentences of six or more words (cut), eight-word
 runs shared by three documents (check), and opening/closing three-word skeletons
 shared by three documents (check). Numbers and versions normalize only for
@@ -59,8 +77,17 @@ not the number of findings or related occurrences in a repetitive campaign.
 ```bash
 aiwg writing --cross linkedin.md telegram.md x-thread.md
 aiwg writing --cross --json campaign/
+aiwg writing --cross --json --arcs narratives/
 python3 -I skills/ai-pattern-detection/scripts/pattern_scanner.py --cross --report campaign/
 ```
+
+The TypeScript CLI also reports length-controlled batch sameness: equal prose
+sentence prefixes (5–12), bounded lexical features, and pair-averaged overlaps.
+`--arcs` adds opt-in English lexical trajectory tags and a dominant-arc flag.
+`<!-- voice:allow-repeat -->` exempts the next nonblank physical prose line,
+with one distinct line per campaign; extras are reported. These additions are
+advisory, never fail-on targets. See the method, JSON fields and limitations in
+[writing workflows]($AIWG_ROOT/docs/addons/voice-framework/writing-workflows.md).
 
 Python defaults to JSON; omit `--report` for structured campaign output.
 Programmatic callers use `diagnoseWritingBatch(documents, { cross: true })` or
@@ -75,13 +102,25 @@ Sentence boundaries handle common abbreviations and versions but cannot parse
 all prose. These checks do not identify authorship.
 
 The shared [dated catalogue](skills/ai-pattern-detection/references/current-patterns.json)
-contains the 2023, 2024–25, 2026, copula and spectral lexical sets; next review is
-2027-02-12. Two markers in a paragraph or four in a file trigger a lexical finding
+was reviewed 2026-12-08 and contains the 2023, 2024–25, 2026, copula and spectral lexical sets; next review is
+2027-03-08. Two markers in a paragraph or four in a file trigger a lexical finding
 per affected paragraph. Spectral-only clusters are watch tier. Lone leverage and
 enhance do not trigger findings. Contextual diagnostics retain the existing single
 delve and figurative rich-tapestry prompts when no cluster replaces them; explicit
 author phrase rules and exceptions still apply. Literal textile descriptions are
 exempt from the default rich-tapestry prompt.
+
+The catalogue is a dated frequency audit against a genre baseline (REF-6100,
+REF-6101, REF-6112), refreshed quarterly using the
+[review procedure](patterns/common-ai-tells.md#dated-lexical-frequency-audit).
+It supplies candidates, not measured corpus enrichment. Lexical hits are advisory,
+`check` at most, and never a default fail-on target; loaders reject `cut` tiers.
+The Python scanner now uses this audit in place of its static critical phrase
+and contextual word lists. Compatibility numeric fields remain deprecated.
+No punctuation-only rule is retained (REF-6309, REF-6311). Detectors and
+humanizers are not quality tools; review visible actors and claim–evidence links
+instead (REF-6312, REF-6127). [Evidence notes](skills/ai-pattern-detection/references/evidence.md).
+
 
 All three surfaces protect front matter, headings (including Setext), image alt
 text, fenced/inline/indented code, quoted passages, tables, comments and inventory

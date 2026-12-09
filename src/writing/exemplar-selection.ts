@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { isDevelopmentWriterSample } from './writer-holdouts.js';
 import { parseWriterProfile, type WriterProfile } from './writer-profile.js';
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -58,7 +59,8 @@ export interface ExemplarSelection { examples: SelectedExemplar[]; serializedDat
 
 function profileFingerprint(profile: WriterProfile): string {
   return digest(JSON.stringify({ id: profile.id, version: profile.version, revision: profile.revision, cacheEpoch: profile.cacheEpoch,
-    samples: profile.samples.map(s => ({ id: s.id, sha256: s.sha256, approved: s.approved, status: s.status, rights: s.rights, sensitivity: s.sensitivity, textPresent: s.text !== undefined })).sort((a, b) => a.id.localeCompare(b.id)),
+    holdoutGroups: profile.holdoutGroups,
+    samples: profile.samples.map(s => ({ id: s.id, sha256: s.sha256, partition: s.partition, topic: s.topic, holdoutGroup: s.holdoutGroup, approved: s.approved, status: s.status, rights: s.rights, sensitivity: s.sensitivity, textPresent: s.text !== undefined })).sort((a, b) => a.id.localeCompare(b.id)),
   }));
 }
 function partitionFingerprint(partition: ExemplarPartition): string { return digest(JSON.stringify(partition)); }
@@ -87,13 +89,15 @@ function validatePartition(profileId: string, input: unknown): ExemplarPartition
 }
 function enroll(profile: WriterProfile, descriptors: ExemplarDescriptor[], partition: ExemplarPartition) {
   const accepted: ExemplarDescriptor[] = []; const exclusions: ExemplarExclusion[] = []; const texts: string[] = [];
+  const holdouts = [...partition.holdouts, ...profile.samples.filter(s => s.partition === 'holdout' && s.text !== undefined).map(s => ({ id: s.id, authorId: profile.id, text: s.text! }))];
   for (const d of [...descriptors].sort((a, b) => a.sampleId.localeCompare(b.sampleId))) {
     const s = profile.samples.find(s => s.id === d.sampleId);
     let reason: ExemplarExclusion['reason'] | undefined;
     if (d.profileId !== profile.id) reason = 'cross-author';
     else if (!s || !s.approved || !s.rights.useForVoice || s.status !== 'active' || s.sensitivity === 'secret' || !s.text?.trim()) reason = 'unusable';
-    else if (partition.holdouts.some(h => (h.authorId === profile.id && h.id === s.id) || digest(h.text) === s.sha256)) reason = 'holdout';
-    else if (partition.holdouts.some(h => duplicate(s.text!, h.text, partition.nearDuplicateThreshold))) reason = 'near-holdout';
+    else if (!isDevelopmentWriterSample(profile, s)) reason = 'holdout';
+    else if (holdouts.some(h => (h.authorId === profile.id && h.id === s.id) || digest(h.text) === s.sha256)) reason = 'holdout';
+    else if (holdouts.some(h => duplicate(s.text!, h.text, partition.nearDuplicateThreshold))) reason = 'near-holdout';
     else if (texts.some(text => duplicate(s.text!, text, partition.nearDuplicateThreshold))) reason = 'duplicate-enrollment';
     if (reason) exclusions.push({ sampleId: d.sampleId, reason });
     else { accepted.push(d); texts.push(s!.text!); }

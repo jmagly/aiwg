@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "kind": "frequency-audit",
+  "reviewed": "2026-12-08",
+  "nextReview": "2027-03-08",
+  "refresh": "quarterly",
+  "baseline": "Compare recent engineering prose with accepted same-genre writing from the previous quarter; no measured corpus comparison is bundled.",
+  "evidence": [
+    "REF-6100",
+    "REF-6101",
+    "REF-6112",
+    "REF-6309"
+  ],
+  "advisoryOnly": true,
+  "paragraphMinHits": 2,
+  "fileMinHits": 4,
+  "sets": [
+    {
+      "name": "example",
+      "tier": "check",
+      "words": [
+        "leverage",
+        "multifaceted"
+      ],
+      "evidence": [
+        "REF-6100",
+        "REF-6101"
+      ]
+    }
+  ]
+}

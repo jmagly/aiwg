@@ -1,7 +1,9 @@
+import { structureWarnings } from './structure-warnings.js';
 import { createHash } from 'node:crypto';
 import { scanCurrentPatterns, type PatternTier, type CurrentPatternFinding } from './current-patterns.js';
 import { modelAssistedPatterns, type WritingJudgmentOptions } from './structural-judgment.js';
 import { maskProse, protectedRegions } from './prose-mask.js';
+import { prepareCampaign } from './campaign-prose.js';
 import { scanCampaignPatterns, type CampaignFinding } from './campaign-patterns.js';
 
 /** Offsets use JavaScript UTF-16 code units, so content.slice(start, end) is exact. */
@@ -33,12 +35,14 @@ export interface ContextualDiagnostic extends WritingSpan {
   suggestion: string;
   authority: 'advisory' | 'user';
   /** A heuristic match is not calibrated statistical confidence. */
-  confidence: { kind: 'heuristic'; calibrated: false } | { kind: 'model-assisted'; value: number; calibrated: false };
+  confidence: { kind: 'heuristic'; calibrated: false; level?: 'low' } | { kind: 'model-assisted'; value: number; calibrated: false };
   resolution: 'review' | 'retained';
   reason?: string;
   tier?: PatternTier;
 }
 export interface DiagnosticOptions {
+  /** Opt-in advisory structure review; never affects legacy scores or fail-on targets. */
+  structure?: boolean;
   /** Compare sentence repetition, eight-word runs and boundary skeletons in a batch. */
   cross?: boolean;
   language?: string;
@@ -125,7 +129,7 @@ export async function diagnoseWritingAssisted(content: string, options: Diagnost
   return (await reviewWritingPatterns(content, options, runtime)).result;
 }
 
-function diagnoseDocument(content: string, options: DiagnosticOptions, priorParagraphs = new Map<string, string>(), documentId = '', campaign: CampaignFinding[] = [], assisted: CurrentPatternFinding[] = []): ContextualDiagnosticResult {
+function diagnoseDocument(content: string, options: DiagnosticOptions, priorParagraphs = new Map<string, string>(), documentId = '', campaign: CampaignFinding[] = [], assisted: CurrentPatternFinding[] = [], declaredRepeatLines: number[] = []): ContextualDiagnosticResult {
   const contentHash = writingContentHash(content);
   const language = options.language ?? 'en';
   const notices: string[] = [];
@@ -160,7 +164,7 @@ function diagnoseDocument(content: string, options: DiagnosticOptions, priorPara
     if ('scope' in f) Object.assign(diagnostics.at(-1)!, { scope: f.scope, related: f.related });
   }
   for (const rule of rules.values()) {
-    if (rule.enabled === false || rule.id.startsWith('repetition:')) continue;
+    if (rule.enabled === false || rule.id.startsWith('repetition:') || (options.structure && ['deep-nesting', 'long-unsigned', 'paragraph-link-gap', 'answer-not-front-loaded'].includes(rule.id))) continue;
     const escaped = rule.phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'giu');
     for (const match of content.matchAll(pattern)) {
@@ -186,11 +190,13 @@ function diagnoseDocument(content: string, options: DiagnosticOptions, priorPara
     const text = match[0].trim();
     const span = { start: match.index!, end: match.index! + match[0].length };
     if (contextAt(span, contexts, true) !== 'prose') continue;
-    const priorDocument = priorParagraphs.get(text);
+    const firstLine = content.slice(0, span.start).split('\n').length;
+    const crossText = match[0].split('\n').filter((_, i) => !declaredRepeatLines.includes(firstLine + i)).join('\n').trim();
+    const priorDocument = crossText ? priorParagraphs.get(crossText) : undefined;
     const coveredByCampaign = campaign.some(f => f.ruleId === 'repeated-sentence' && f.start >= span.start && f.end <= span.end);
-    if (!coveredByCampaign && (seen.has(text) || priorDocument !== undefined)) emit(span, repetitionOverride ?? { ...repetitionRule, explanation: priorDocument !== undefined && priorDocument !== documentId ? `This paragraph also occurs in document ${priorDocument}; repetition may be intentional.` : repetitionRule.explanation }, 'prose');
+    if (crossText && !coveredByCampaign && (seen.has(text) || priorDocument !== undefined)) emit(span, repetitionOverride ?? { ...repetitionRule, explanation: priorDocument !== undefined && priorDocument !== documentId ? `This paragraph also occurs in document ${priorDocument}; repetition may be intentional.` : repetitionRule.explanation }, 'prose');
     seen.add(text);
-    if (priorDocument === undefined) priorParagraphs.set(text, documentId);
+    if (crossText && priorDocument === undefined) priorParagraphs.set(crossText, documentId);
   }
   const wordRule: DiagnosticRule = { id: 'repetition:word', phrase: '', authority: 'advisory', explanation: 'An adjacent word repeats; grammar or emphasis may require it.', suggestion: 'Retain deliberate repetition with a reason, or remove an accidental duplicate.' };
   const wordOverride = rules.get(wordRule.id);
@@ -198,6 +204,7 @@ function diagnoseDocument(content: string, options: DiagnosticOptions, priorPara
     const span = { start: match.index!, end: match.index! + match[0].length };
     if (contextAt(span, contexts) === 'prose') emit(span, wordOverride ?? wordRule, 'prose');
   }
+  if (options.structure && language.split('-')[0] === 'en') diagnostics.push(...structureWarnings(content, options, contentHash));
   diagnostics.sort((a, b) => a.start - b.start || a.end - b.end || a.ruleId.localeCompare(b.ruleId));
   return { schemaVersion: 1, contentHash, language, offsetEncoding: 'utf-16', diagnostics, notices: [...new Set(notices)], publicationGate: false };
 }
@@ -206,10 +213,12 @@ function diagnoseDocument(content: string, options: DiagnosticOptions, priorPara
 export function diagnoseWritingBatch(documents: Array<{ id: string; content: string }>, options: DiagnosticOptions = {}): Map<string, ContextualDiagnosticResult> {
   const results = new Map<string, ContextualDiagnosticResult>();
   const seen = new Map<string, string>();
-  const campaign = options.cross ? scanCampaignPatterns(documents.map(d => ({ ...d, content: maskProse(d.content, (options.contexts ?? []).filter(c => c.context !== 'prose').map(c => ({ ...c, context: 'code' as const }))) }))) : undefined;
+  const crossDocuments = options.cross ? documents.map(d => ({ ...d, content: maskProse(d.content, (options.contexts ?? []).filter(c => c.context !== 'prose').map(c => ({ ...c, context: 'code' as const }))) })) : [];
+  const declarations = new Map(prepareCampaign(crossDocuments).map(d => [d.id, d.declaredRepeatLines]));
+  const campaign = options.cross ? scanCampaignPatterns(crossDocuments) : undefined;
   for (const document of documents) {
     if (results.has(document.id)) throw new Error(`Duplicate document ID: ${document.id}`);
-    const result = diagnoseDocument(document.content, options, seen, document.id, campaign?.get(document.id));
+    const result = diagnoseDocument(document.content, options, seen, document.id, campaign?.get(document.id), undefined, declarations.get(document.id));
     results.set(document.id, result);
   }
   return results;

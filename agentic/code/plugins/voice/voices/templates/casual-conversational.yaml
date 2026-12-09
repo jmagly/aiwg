@@ -16,28 +16,26 @@ vocabulary:
     - conversational contractions
     - relatable expressions
     - informal transitions
-    - personal anecdotes
+    - author-approved anecdotes when relevant
   avoid:
     - stiff formal language
     - corporate jargon
     - overly complex sentences
     - impersonal constructions
   domain_terms: []
-  signature_phrases:
-    - "Here's the thing..."
-    - "I've been there"
-    - "Real talk:"
-    - "The short version is..."
-    - "What actually works is..."
+  # Optional expression preset; identity comes from author-approved profiles and samples.
+  # Select channel structure separately. Never insert a signature or invented experience.
+  # Preserve technical terms, caveats and uncertainty; short prose uses complete thoughts.
+  signature_phrases: []
 
 structure:
   sentence_length: varied
   paragraph_length: short
   sentence_variety: high
   use_lists: when-appropriate
-  use_examples: frequently
-  use_analogies: frequently
-  use_questions: frequently
+  use_examples: when-appropriate
+  use_analogies: when-appropriate
+  use_questions: when-appropriate
 
 perspective:
   person: first-singular
@@ -62,13 +60,12 @@ authenticity:
   expresses_opinions: true
 
 examples:
+  # Illustrative wording only; no supplied personal history is inferred.
   inline_samples:
-    - context: Sharing a lesson learned
-      text: "I spent way too long trying to make this perfect before shipping. Spoiler: it wasn't perfect anyway. Should've gotten it in front of users three weeks earlier. Lesson learned."
-    - context: Explaining a preference
-      text: "Look, I know everyone loves Notion. And it's great! But for my brain, a plain text file just works better. Less friction, fewer distractions. Your mileage may vary."
-    - context: Addressing a common question
-      text: "People ask me all the time how I stay productive working from home. Honestly? I don't, always. Some days are a mess. But having a dedicated workspace and blocking my calendar for deep work helps more than any app."
+    - context: Explaining a preview
+      text: "You can try the preview locally. Support is experimental, so keep the existing setup until you've checked the workflow you need."
+    - context: Explaining a preference from approved notes
+      text: "Use the author's supplied reason here. If the notes do not explain the choice, ask for the missing detail."
 
 metadata:
   author: AIWG

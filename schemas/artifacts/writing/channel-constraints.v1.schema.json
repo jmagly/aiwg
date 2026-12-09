@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/artifacts/writing/channel-constraints.v1.schema.json",
+  "title": "Explicit writing channel constraints",
+  "description": "Mechanical caller constraints exchanged in channel instruction exports; not a voice quality gate.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "maxCharacters": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "destination": { "enum": ["telegram", "discord", "other"] },
+    "cta": { "$ref": "#/$defs/literal" },
+    "requiredLiterals": { "type": "array", "items": { "$ref": "#/$defs/literal" } },
+    "forbiddenLiterals": { "type": "array", "items": { "$ref": "#/$defs/literal" } },
+    "onFailure": { "enum": ["unaltered", "fail"] },
+    "limitationPlacements": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["action", "limitation"],
+        "properties": {
+          "action": { "$ref": "#/$defs/literal" },
+          "limitation": { "$ref": "#/$defs/literal" }
+        }
+      }
+    }
+  },
+  "$defs": { "literal": { "type": "string", "pattern": "\\S" } },
+  "allOf": [{
+    "if": { "required": ["destination"], "properties": { "destination": { "enum": ["telegram", "discord"] } } },
+    "then": { "required": ["cta"], "properties": { "cta": { "$ref": "#/$defs/literal" } } }
+  }]
+}

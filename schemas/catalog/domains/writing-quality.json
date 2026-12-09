@@ -1,0 +1,78 @@
+{
+  "$schema": "../domain-manifest.v1.schema.json",
+  "schemaVersion": "1",
+  "domain": "writing-quality",
+  "owner": {
+    "id": "writing-quality"
+  },
+  "artifacts": [
+    {
+      "logicalName": "writing-quality.lexical-frequency-audit",
+      "id": "https://aiwg.io/schemas/writing/lexical-frequency-audit.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "writing-quality"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/artifacts/writing/lexical-frequency-audit.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "current-patterns",
+          "path": "src/writing/lexical-frequency-audit.ts",
+          "boundary": "Lexical audit catalogue loading and advisory matching"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/lexical-frequency-audit/valid.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/lexical-frequency-audit/invalid-cut.json"
+        ]
+      }
+    },
+    {
+      "logicalName": "writing-quality.current-patterns-catalogue",
+      "id": "https://aiwg.io/schemas/writing/current-patterns-catalogue.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "writing-quality"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/artifacts/writing/current-patterns-catalogue.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "current-patterns",
+          "path": "src/writing/lexical-frequency-audit.ts",
+          "boundary": "Lexical audit catalogue loading and advisory matching"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "agentic/code/addons/writing-quality/skills/ai-pattern-detection/references/current-patterns.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/lexical-frequency-audit/invalid-evidence.json"
+        ]
+      }
+    }
+  ]
+}

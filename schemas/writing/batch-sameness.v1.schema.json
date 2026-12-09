@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/writing/batch-sameness.v1.schema.json",
+  "title": "Advisory batch sameness and optional heuristic arc report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "summary",
+    "documents",
+    "arcSummary"
+  ],
+  "properties": {
+    "summary": { "$ref": "#/$defs/summary" },
+    "documents": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/document" }
+    },
+    "arcSummary": {
+      "anyOf": [
+        { "$ref": "#/$defs/arcSummary" },
+        { "type": "null" }
+      ]
+    }
+  },
+  "$defs": {
+    "arcTag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentId",
+        "method",
+        "type",
+        "setbackPosition",
+        "evidenceSentences"
+      ],
+      "properties": {
+        "documentId": { "type": "string" },
+        "method": { "const": "lexical-heuristic" },
+        "type": {
+          "enum": [
+            "rags-to-riches",
+            "tragedy",
+            "man-in-a-hole",
+            "icarus",
+            "cinderella",
+            "oedipus",
+            "unknown"
+          ]
+        },
+        "setbackPosition": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            { "type": "null" }
+          ]
+        },
+        "evidenceSentences": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "arcSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "taggedDocuments",
+        "dominantArc",
+        "dominantShare",
+        "threshold",
+        "flagged"
+      ],
+      "properties": {
+        "taggedDocuments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dominantArc": {
+          "anyOf": [
+            {
+              "enum": [
+                "rags-to-riches",
+                "tragedy",
+                "man-in-a-hole",
+                "icarus",
+                "cinderella",
+                "oedipus"
+              ]
+            },
+            { "type": "null" }
+          ]
+        },
+        "dominantShare": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            { "type": "null" }
+          ]
+        },
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "flagged": { "type": "boolean" }
+      }
+    },
+    "components": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "openingWords",
+        "sentenceSkeletons",
+        "lexicalOverlap"
+      ],
+      "properties": {
+        "openingWords": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            { "type": "null" }
+          ]
+        },
+        "sentenceSkeletons": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            { "type": "null" }
+          ]
+        },
+        "lexicalOverlap": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "advisory",
+        "method",
+        "minimumSentences",
+        "maximumSentences",
+        "documentCount",
+        "eligibleDocuments",
+        "pairs",
+        "score",
+        "components",
+        "threshold",
+        "flagged"
+      ],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "advisory": { "const": true },
+        "method": { "const": "equal-prefix-jaccard" },
+        "minimumSentences": { "const": 5 },
+        "maximumSentences": { "const": 12 },
+        "documentCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "eligibleDocuments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            { "type": "null" }
+          ]
+        },
+        "components": { "$ref": "#/$defs/components" },
+        "threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "flagged": { "type": "boolean" }
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documentId",
+        "score",
+        "pairs",
+        "declaredRepeatLines",
+        "extraDeclaredRepeatLines",
+        "arcTag"
+      ],
+      "properties": {
+        "documentId": { "type": "string" },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            { "type": "null" }
+          ]
+        },
+        "pairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "declaredRepeatLines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "extraDeclaredRepeatLines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "arcTag": {
+          "anyOf": [
+            { "$ref": "#/$defs/arcTag" },
+            { "type": "null" }
+          ]
+        }
+      }
+    }
+  }
+}

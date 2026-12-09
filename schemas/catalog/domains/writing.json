@@ -1,0 +1,473 @@
+{
+  "$schema": "../domain-manifest.v1.schema.json",
+  "schemaVersion": "1",
+  "domain": "writing",
+  "owner": {
+    "id": "writing-quality"
+  },
+  "policy": {
+    "strict": true,
+    "compatibility": "backward",
+    "requireFixtures": true
+  },
+  "artifacts": [
+    {
+      "logicalName": "writing.structure-warning",
+      "id": "https://aiwg.io/schemas/writing/structure-warning.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "writing-quality"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/structure-warning.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "writing-diagnostics",
+          "boundary": "Advisory structure diagnostics in writing report JSON"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/structure-warnings/diagnostic-valid.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/structure-warnings/diagnostic-invalid.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-blind",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-blind.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-blind.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/evaluation-blind.v1.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/evaluation-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-calibration",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-calibration.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-calibration.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/evaluation-calibration.v1.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/evaluation-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-manifest",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-manifest.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-manifest.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/evaluation-manifest.v1.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/evaluation-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-preregistration",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-preregistration.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-preregistration.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/evaluation-preregistration.v1.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/evaluation-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-report",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-report.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-report.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/evaluation-report.v1.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/evaluation-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-result",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-result.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-result.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/evaluation-result.v1.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/evaluation-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-stimulus",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-stimulus.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-stimulus.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/evaluation-stimulus.v1.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/evaluation-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-study",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-study.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-study.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/evaluation-study.v1.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/evaluation-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.channel-constraints.v1",
+      "id": "https://aiwg.io/schemas/artifacts/writing/channel-constraints.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "writing-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/artifacts/writing/channel-constraints.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-channels",
+          "path": "src/writing/channel-contract.ts",
+          "notes": "Schema/runtime positive and negative parity: test/unit/writing/channel-contract.test.ts"
+        }
+      ]
+    },
+    {
+      "logicalName": "writing.batch-sameness",
+      "id": "https://aiwg.io/schemas/writing/batch-sameness.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "writing-quality"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/batch-sameness.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "writing-diagnostics",
+          "boundary": "Advisory batch sameness and arc report in aiwg writing --cross JSON"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/batch-sameness/report-valid.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/batch-sameness/report-invalid.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.claim-ledger",
+      "id": "https://aiwg.io/schemas/writing/claim-ledger.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "writing-quality"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/claim-ledger.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "writing-diagnostics",
+          "boundary": "Claim ledger input to aiwg writing check and bounded revision"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/claim-ledger/ledger.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/claim-ledger/invalid.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.claim-ledger-check",
+      "id": "https://aiwg.io/schemas/writing/claim-ledger-check.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "writing-quality"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/claim-ledger-check.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "writing-diagnostics",
+          "boundary": "Advisory claim check report from aiwg writing check --json"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/claim-ledger/clean-check.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/claim-ledger/invalid-check.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    }
+  ]
+}

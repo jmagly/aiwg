@@ -1,0 +1,22 @@
+{
+  "summary": {
+    "schemaVersion": 1,
+    "advisory": true,
+    "method": "equal-prefix-jaccard",
+    "minimumSentences": 5,
+    "maximumSentences": 12,
+    "documentCount": 0,
+    "eligibleDocuments": 0,
+    "pairs": 0,
+    "score": null,
+    "components": {
+      "openingWords": null,
+      "sentenceSkeletons": null,
+      "lexicalOverlap": null
+    },
+    "threshold": 0.2,
+    "flagged": false
+  },
+  "documents": [],
+  "arcSummary": null
+}

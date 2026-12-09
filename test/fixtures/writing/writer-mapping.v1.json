@@ -1,0 +1,189 @@
+{
+  "writer": {
+    "schemaVersion": 1,
+    "id": "synthetic-author",
+    "version": "1.0.0",
+    "name": "Synthetic author",
+    "provenance": {
+      "source": "synthetic-fixture",
+      "license": "MIT"
+    },
+    "samples": [
+      {
+        "id": "dev",
+        "text": "A short development example.",
+        "sha256": "627ecc6e1b11a6c0ea89323eea79ece52c5ecb940d09e0557d6fce5f24f4f309",
+        "approved": true,
+        "status": "active",
+        "provenance": {
+          "source": "synthetic-fixture",
+          "license": "MIT"
+        },
+        "rights": {
+          "useForVoice": true,
+          "shareText": false
+        },
+        "sensitivity": "private",
+        "topic": "operations",
+        "partition": "development"
+      },
+      {
+        "id": "held",
+        "text": "Fresh reserved topic for later review.",
+        "sha256": "7e3a79649317c6644fe535903799e5e83fdcd09ee567160ee78be680ff24dcd4",
+        "approved": true,
+        "status": "active",
+        "provenance": {
+          "source": "synthetic-fixture",
+          "license": "MIT"
+        },
+        "rights": {
+          "useForVoice": true,
+          "shareText": false
+        },
+        "sensitivity": "private",
+        "topic": "gardening",
+        "partition": "holdout",
+        "holdoutGroup": "reserved"
+      }
+    ],
+    "holdoutGroups": [
+      {
+        "id": "reserved",
+        "topic": "gardening",
+        "enrolledAt": "2026-12-08T12:00:00Z",
+        "samples": [
+          {
+            "sampleId": "held",
+            "sha256": "7e3a79649317c6644fe535903799e5e83fdcd09ee567160ee78be680ff24dcd4"
+          }
+        ]
+      }
+    ],
+    "preferences": [
+      {
+        "id": "stated-warmth",
+        "key": "warmth",
+        "value": "warm",
+        "origin": "explicit",
+        "confidence": "high",
+        "evidence": [],
+        "statement": {
+          "source": "author-review:1",
+          "sha256": "d3a293461f64194c0595ce57d1718c23d00cf8af39380822f679aab3b225f816"
+        }
+      },
+      {
+        "id": "measured-length",
+        "key": "sentenceLength",
+        "value": "short",
+        "origin": "inferred",
+        "confidence": "moderate",
+        "evidence": [
+          {
+            "sampleId": "dev",
+            "start": 0,
+            "end": 7
+          }
+        ]
+      },
+      {
+        "id": "stated-lexicalChoice",
+        "key": "lexicalChoice",
+        "value": "familiar",
+        "origin": "explicit",
+        "confidence": "high",
+        "evidence": [],
+        "statement": {
+          "source": "author-review:1",
+          "sha256": "d3a293461f64194c0595ce57d1718c23d00cf8af39380822f679aab3b225f816"
+        }
+      },
+      {
+        "id": "stated-directness",
+        "key": "directness",
+        "value": "direct",
+        "origin": "explicit",
+        "confidence": "high",
+        "evidence": [],
+        "statement": {
+          "source": "author-review:1",
+          "sha256": "d3a293461f64194c0595ce57d1718c23d00cf8af39380822f679aab3b225f816"
+        }
+      },
+      {
+        "id": "stated-rhetoric",
+        "key": "rhetoric",
+        "value": "illustrative",
+        "origin": "explicit",
+        "confidence": "high",
+        "evidence": [],
+        "statement": {
+          "source": "author-review:1",
+          "sha256": "d3a293461f64194c0595ce57d1718c23d00cf8af39380822f679aab3b225f816"
+        }
+      }
+    ]
+  },
+  "voice": {
+    "name": "writer-synthetic-author",
+    "version": "1.0.0",
+    "description": "Author-controlled advisory expression profile.",
+    "tone": {
+      "formality": 0.5,
+      "confidence": 0.75,
+      "warmth": 0.75,
+      "energy": 0.5,
+      "complexity": 0.25
+    },
+    "vocabulary": {
+      "prefer": [
+        "familiar words"
+      ],
+      "avoid": [
+        "unnecessary jargon"
+      ]
+    },
+    "structure": {
+      "sentence_length": "short",
+      "use_analogies": "frequently"
+    },
+    "metadata": {
+      "writerMappingVersion": "1.0.0",
+      "writerMappedKeys": [
+        "lexicalChoice",
+        "directness",
+        "sentenceLength",
+        "rhetoric",
+        "warmth"
+      ]
+    }
+  },
+  "recoveredSettings": {
+    "lexicalChoice": "familiar",
+    "directness": "direct",
+    "sentenceLength": "short",
+    "rhetoric": "illustrative",
+    "warmth": "warm"
+  },
+  "invalidCases": [
+    {
+      "name": "missing-group",
+      "samplePatch": {
+        "holdoutGroup": "missing"
+      }
+    },
+    {
+      "name": "development-relabel",
+      "samplePatch": {
+        "partition": "development"
+      }
+    },
+    {
+      "name": "topic-relabel",
+      "samplePatch": {
+        "topic": "operations"
+      }
+    }
+  ]
+}

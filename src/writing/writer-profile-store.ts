@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile, rename, rm, readdir, lstat } from 'node:fs/
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { resolveUserConfigDir } from '../config/user-config-dir.mjs';
+import { assertWriterHoldoutTransition } from './writer-holdouts.js';
 import { parseWriterProfile, type WriterProfile } from './writer-profile.js';
 
 export interface WriterProfileStoreOptions {
@@ -75,6 +76,7 @@ export class WriterProfileStore {
       try { current = await this.read(profile.id); }
       catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
       if ((current?.revision ?? 0) !== expectedRevision) throw new Error('Writer profile revision conflict');
+      assertWriterHoldoutTransition(current, profile);
       const next = parseWriterProfile({ ...profile, revision: expectedRevision + 1 });
       const file = this.profilePath(profile.id);
       const temporary = `${file}.${randomUUID()}.tmp`;

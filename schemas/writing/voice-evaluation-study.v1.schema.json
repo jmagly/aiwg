@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type":"number","const":1},
+    "manifest": {"$ref":"https://aiwg.io/schemas/writing/voice-evaluation-manifest.v1.schema.json"},
+    "preregistration": {"$ref":"https://aiwg.io/schemas/writing/voice-evaluation-preregistration.v1.schema.json"},
+    "selectorAblations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "authorId": {"type":"string","minLength":1,"maxLength":120},
+          "strategy": {"type":"string","enum":["random","style-varied","length-matched","topic-matched"]},
+          "sampleCount": {"type":"integer","exclusiveMinimum":0},
+          "selectorPoliciesSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+          "budget": {
+            "type": "object",
+            "properties": {
+              "limit": {"type":"integer","exclusiveMinimum":0},
+              "used": {"type":"integer","minimum":0},
+              "tokenizerId": {"type":"string","minLength":1},
+              "tokenizerVersion": {"type":"string","minLength":1}
+            },
+            "required": ["limit","used","tokenizerId","tokenizerVersion"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["authorId","strategy","sampleCount","selectorPoliciesSha256","budget"],
+        "additionalProperties": false
+      }
+    },
+    "stimuli": {"type":"array","items":{"$ref":"https://aiwg.io/schemas/writing/voice-evaluation-stimulus.v1.schema.json"}},
+    "ratings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "stimulusId": {"type":"string","minLength":1,"maxLength":120},
+          "judgeId": {"type":"string","minLength":1,"maxLength":120},
+          "role": {"type":"string","enum":["author","reader"]},
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "factual-fidelity",
+              "author-authenticity",
+              "reader-suitability",
+              "effort",
+              "within-author-preservation",
+              "between-author-diversity"
+            ]
+          },
+          "authorId": {"type":"string","minLength":1,"maxLength":120},
+          "value": {"type":["number","null"]},
+          "missingReason": {"type":"string","minLength":1},
+          "tie": {"type":"boolean"}
+        },
+        "required": ["stimulusId","judgeId","role","dimension","authorId","value","tie"],
+        "additionalProperties": false
+      }
+    },
+    "assignments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "stimulusId": {"type":"string","minLength":1,"maxLength":120},
+          "judgeId": {"type":"string","minLength":1,"maxLength":120},
+          "role": {"type":"string","enum":["author","reader"]},
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "factual-fidelity",
+              "author-authenticity",
+              "reader-suitability",
+              "effort",
+              "within-author-preservation",
+              "between-author-diversity"
+            ]
+          }
+        },
+        "required": ["stimulusId","judgeId","role","dimension"],
+        "additionalProperties": false
+      }
+    },
+    "bootstrap": {
+      "type": "object",
+      "properties": {
+        "seed": {"type":"string","minLength":1},
+        "iterations": {"type":"integer","minimum":2},
+        "confidence": {"type":"number","exclusiveMinimum":0,"exclusiveMaximum":1}
+      },
+      "required": ["seed","iterations","confidence"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schemaVersion","manifest","preregistration","stimuli","ratings","assignments","bootstrap"],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-study.v1.schema.json"
+}

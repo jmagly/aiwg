@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import type patternData from './current-patterns.catalogue.json';
 import { maskProse, protectedRegions } from './prose-mask.js';
 import { structuralPatterns } from './structural-patterns.js';
+import { createLexicalScanner } from './lexical-frequency-audit.js';
 
 const require = createRequire(import.meta.url);
 // Package-local copy of the writing-quality addon catalogue (the addon file stays canonical for the
@@ -20,9 +21,7 @@ export interface CurrentPatternFinding {
   explanation: string; suggestion: string;
 }
 const compiled = catalogue.rules.map(rule => ({ ...rule, regex: new RegExp(rule.pattern, 'gim') }));
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const lexicon = catalogue.lexicon.sets.map(set => ({ ...set,
-  regex: new RegExp(`\\b(?:${set.words.map(escape).join('|')})\\b`, 'gi') }));
+const scanLexical = createLexicalScanner(catalogue.lexicon);
 export const rhetoricalTriad = new RegExp(catalogue.triadPattern, 'gi');
 const tokens = (s: string) => s.toLowerCase().match(/[a-z]+(?:['-][a-z]+)*/g) ?? [];
 
@@ -43,24 +42,13 @@ function groundedComparison(text: string, start: number, end: number): boolean {
 
 export function scanCurrentPatterns(content: string): CurrentPatternFinding[] {
   const prose = maskProse(content).replace(/[‘’]/g, "'");
-  const findings: CurrentPatternFinding[] = [];
-  const paragraphs = [...prose.matchAll(/\S[^\n]*(?:\n(?!\s*\n)[^\n]+)*/g)];
-  const lexical: Array<{ start: number; end: number; tier: PatternTier; hits: number }> = [];
+  const findings: CurrentPatternFinding[] = scanLexical(prose);
   const emit = (ruleId: string, tier: PatternTier, start: number, end: number, explanation: string, suggestion: string) => {
     findings.push({ ruleId, tier, start, end, explanation, suggestion });
   };
   for (const m of prose.matchAll(rhetoricalTriad)) {
     emit('struct_three_items', 'watch', m.index!, m.index! + m[0].length,
       'Rhetorical three-item predicate detected.', 'Replace generic claims with supported details; retain real inventories.');
-  }
-  for (const p of paragraphs) {
-    const hits = lexicon.flatMap(set => [...p[0].matchAll(set.regex)].map(m => ({ start: p.index! + m.index!, end: p.index! + m.index! + m[0].length, tier: set.tier as PatternTier })));
-    hits.sort((a, b) => a.start - b.start);
-    if (hits.length) lexical.push({ ...hits[0], tier: hits.some(h => h.tier === 'check') ? 'check' : 'watch', hits: hits.length });
-  }
-  const total = lexical.reduce((n, p) => n + p.hits, 0);
-  for (const p of lexical) if (p.hits >= catalogue.lexicon.paragraphMinHits || total >= catalogue.lexicon.fileMinHits) {
-    emit('lexical-cluster', p.tier, p.start, p.end, 'Dated lexical markers cluster in this prose.', 'Replace vague markers with the specific action or fact.');
   }
   // Clause checks retain the existing protected-region boundaries.
   for (const sentence of prose.matchAll(/[^.!?\n\u0001]+(?:[.!?]+|(?=[\n\u0001]|$))/g)) {

@@ -13,9 +13,12 @@ import { readAiwgConfig } from '../../config/aiwg-config.js';
 import { resolveArtifactOutputs, writeArtifactOutputs } from '../../artifacts/output-policy.js';
 import type { WritingChannel } from '../../writing/channel-packs.js';
 import { campaignReport } from '../../writing/campaign-report.js';
+import { claimLedgerReport } from '../../writing/claim-ledger-report.js';
 
 async function execute(ctx: HandlerContext): Promise<HandlerResult> {
-  if (ctx.args.includes('--cross')) return { exitCode: 0, rawOutput: true, message: await campaignReport(ctx.cwd, ctx.args) };
+  if (ctx.args[0] === 'evaluate') { const { voiceEvaluationReport } = await import('../../writing/voice-evaluation-report.js'); return { exitCode: 0, rawOutput: true, message: await voiceEvaluationReport(ctx.cwd, ctx.args.slice(1)) }; }
+  if (ctx.args[0] === 'check') return claimLedgerReport(ctx.cwd, ctx.args.slice(1));
+  if (ctx.args.includes('--cross') || ctx.args.includes('--structure')) return { exitCode: 0, rawOutput: true, message: await campaignReport(ctx.cwd, ctx.args) };
   const [action, ...args] = ctx.args;
   if (!['plan', 'proofread'].includes(action)) throw new Error('Expected writing plan or proofread');
   const flags: Record<string, string> = {};
@@ -100,10 +103,14 @@ export const writingHandler: CommandHandler = {
   async help() { return { exitCode: 0, rawOutput: true, message: [
     'aiwg writing plan --brief <brief.json> --profile <id> [--channel article|social|email|engineering|conversation] [--output <new-file>]',
     'aiwg writing proofread --brief <brief.json> --profile <id> [--correction <id>]... [--output <new-file>]',
-    'aiwg writing --cross [--json] <file-or-dir>...  Review one campaign without writing files',
+    'aiwg writing evaluate --input <study.json> [--calibration <calibration.json>] [--json]  Read-only advisory research report',
+    'aiwg writing --cross [--structure] [--json] [--arcs] <file-or-dir>...  Review one campaign without writing files',
+    '--arcs adds advisory English lexical narrative tags and a dominant-arc flag; --cross never gates publication.',
+    'aiwg writing --structure [--json] <file-or-dir>...  Advisory structure review; no scores, gates or model calls',
+    'aiwg writing check --ledger <ledger.json> [--baseline <original.md>] [--json] [--strict] <copy.md>...  Advisory claim checks; --strict opts into exit 2 on findings',
     'Proofreading applies listed author-authorized corrections (all by default), without a model or voice rewrite.',
     'Canonical output and a receipt are written first. Optional local exports require a new file and project-policy allowance.',
     'Mode selections are inspected; this command does not claim provider response interception or publication approval.',
   ].join('\n') }; },
-  async execute(ctx) { try { return await execute(ctx); } catch (error) { if (error instanceof RangeError && error.message.startsWith('Campaign exceeds')) return { exitCode: 1, message: error.message }; return { exitCode: 1, message: 'Writing operation failed. Check the brief, profile, correction IDs, output destination and artifact policy. Private source text is omitted; any completed canonical artifacts remain available.' }; } },
+  async execute(ctx) { try { return await execute(ctx); } catch (error) { if (ctx.args[0] === 'check') return { exitCode: 1, message: 'Claim check failed. Check the ledger, copy paths and options. Private source text is omitted.' }; if (error instanceof RangeError && error.message.startsWith('Campaign exceeds')) return { exitCode: 1, message: error.message }; return { exitCode: 1, message: 'Writing operation failed. Check the brief, profile, correction IDs, output destination and artifact policy. Private source text is omitted; any completed canonical artifacts remain available.' }; } },
 };

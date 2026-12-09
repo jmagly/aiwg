@@ -1,0 +1,17 @@
+{
+  "id": "a-test-family-a-r0v0e0",
+  "taskId": "a-test",
+  "authorId": "author-a",
+  "heldoutDocumentId": "a-test",
+  "text": "The train stopped outside a village after midnight.",
+  "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d",
+  "budgetUsed": 500,
+  "tokenizerId": "synthetic",
+  "tokenizerVersion": "1",
+  "conditionId": "r0v0e0",
+  "workflow": "notes-plus-author-edits",
+  "modelId": "family-a",
+  "genre": "article",
+  "lengthBand": "short",
+  "editingStrength": "light"
+}

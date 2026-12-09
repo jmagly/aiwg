@@ -31,6 +31,20 @@ transitions and real lists are not problems on their own. The existing
 [dated lexical catalogue](https://github.com/jmagly/aiwg/blob/main/agentic/code/addons/writing-quality/skills/ai-pattern-detection/references/current-patterns.json)
 is reviewed quarterly; word choice alone does not establish quality.
 
+## Advisory structure review
+
+> "Check this draft for nested clauses, missing signposts and paragraph links,
+> and flag a delayed answer without removing qualifications."
+
+Use `aiwg writing --structure [--json] <file-or-dir>...` or pass
+`{ structure: true }` to the contextual diagnostics API. Combine with `--cross`
+for campaign review. Four English watch-tier warnings cover nesting, long
+unsigned prose, paragraph links and a low-confidence answer-first proxy.
+They are opt-in advisories, never numeric score deductions or fail-on targets;
+no readability formula is used. Structure-only review makes no model calls.
+See `$AIWG_ROOT/docs/voice/structure-warnings.md` for all thresholds,
+false-positive notes, CLI flags and the exchanged-diagnostic schema.
+
 ## Command reference
 
 The JavaScript package exports `diagnoseWriting`, `diagnoseWritingBatch` and

@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/writing/claim-ledger-check.v1.schema.json",
+  "title": "Advisory literal claim check v1",
+  "description": "Offline check result. CLI JSON is an array of these results with file labels. Revision candidates and receipts embed the metrics definition. Ratios are literal integrity indicators, not factual accuracy or semantic support.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "ledgerId",
+    "valid",
+    "advisory",
+    "method",
+    "sourceVerification",
+    "usedClaimIds",
+    "unusedClaimIds",
+    "findings",
+    "metrics"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "ledgerId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "valid": {
+      "type": "boolean"
+    },
+    "advisory": {
+      "const": true
+    },
+    "method": {
+      "const": "literal-claim-lock-v1"
+    },
+    "sourceVerification": {
+      "const": "not-performed"
+    },
+    "usedClaimIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "unusedClaimIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "line",
+          "detail"
+        ],
+        "properties": {
+          "code": {
+            "enum": [
+              "dropped-value",
+              "dropped-qualifier",
+              "direction-flip",
+              "direction-lost",
+              "comparator-lost",
+              "hedge-lost",
+              "unsupported-number"
+            ]
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "claimId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "metrics": {
+      "$ref": "#/$defs/metrics"
+    },
+    "file": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$defs": {
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "support",
+        "preservation",
+        "used",
+        "supported",
+        "baseline",
+        "preserved"
+      ],
+      "properties": {
+        "support": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "preservation": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "supported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "baseline": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "preserved": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

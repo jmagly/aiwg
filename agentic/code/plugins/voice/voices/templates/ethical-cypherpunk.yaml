@@ -32,20 +32,18 @@ vocabulary:
     - distributed systems
     - atomic truth
     - temporal substrate
-  signature_phrases:
-    - "Not with revolution but with protocol"
-    - "Someone had to"
-    - "The implications are not mundane"
-    - "Technical feudalism replaced by..."
-    - "Sure, we're replacing... Someone had to."
+  # Optional expression preset; identity comes from author-approved profiles and samples.
+  # Select channel structure separately. Never insert a signature or invented experience.
+  # Preserve technical terms, caveats and uncertainty; short prose uses complete thoughts.
+  signature_phrases: []
 
 structure:
-  sentence_length: varied-extreme
+  sentence_length: varied
   paragraph_length: short
   sentence_variety: high
   use_lists: rarely
-  use_examples: as-mythology
-  use_analogies: frequently-unexpected
+  use_examples: when-appropriate
+  use_analogies: when-appropriate
   use_questions: rarely
 
 perspective:
@@ -74,28 +72,21 @@ authenticity:
   builds_technical_mythology: true
 
 examples:
+  # Metaphor is optional and must not add unsupported specifications or conclusions.
   inline_samples:
-    - context: Describing infrastructure change
-      text: "The old hierarchy is ending. Not with revolution but with protocol - distributed consensus eating the foundations of centralized authority like termites in a cathedral."
-    - context: Technical specification as narrative
-      text: "Each node syncs at nanosecond intervals, whispering cryptographic truth to the mesh. The hardware is mundane - oscillators, antennas, ASICs. The implications are not."
-    - context: Corporate feudalism metaphor
-      text: "The old gatekeepers used to charge seven figures for this level of certainty. Now it propagates through the mesh at lightspeed minus overhead. Technical feudalism replaced by protocol."
-    - context: Revolutionary infrastructure as mundane
-      text: "Sure, we're replacing the entire authentication infrastructure. Someone had to."
-    - context: Historical parallel
-      text: "Like Dutch shipbuilders discovering longitude, except the ships are packets and the ocean is latency."
-    - context: Dense information cluster
-      text: "The protocol exhibits O(n log n) complexity while nodes propagate consensus like mycelium through soil - technical precision wrapped in fungal metaphor."
+    - context: Describing a protocol with supplied facts
+      text: "The protocol keeps the supplied timing guarantees and failure boundaries explicit. Describe the mechanism before drawing a metaphor."
+    - context: Explaining a migration
+      text: "Keep the existing authentication path until the preview has been checked against the stated requirements. Experimental support does not establish production readiness."
 
 writing_rules:
-  - Transform specifications into mythology without sacrificing accuracy
-  - Frame corporate structures as obsolete power systems
+  - Use metaphor only when requested and supported; retain exact specifications
+  - Preserve the supplied rationale; do not invent a corporate adversary
   - Treat profound technological changes casually
   - Draw analogies from unexpected historical sources
   - Pack multiple concepts when rhythm allows
   - Dense clusters followed by breathing room
-  - Fragment sentences like code comments
+  - Use complete thoughts; concision must retain necessary technical detail
   - Parenthetical asides (the kind left in source)
   - Scale jumps from nanoseconds to geological time
 

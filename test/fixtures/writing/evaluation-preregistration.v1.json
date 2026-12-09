@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "synthetic-preregistration",
+  "manifestSha256": "b943ebaa43a3c9d6bbe1e34f7b13731573d9137d288b9e211a461a9c27b14761",
+  "pilot": {"artifactSha256":"44b04f747b58adcf4a2cc02501570bba88a60443a0a4d3ab5258febd206ce981","completedAt":"2026-09-01T12:00:00Z","authorIds":["developer"],"findings":"Synthetic only. No pilot conducted."},
+  "registeredAt": "2026-09-02T12:00:00Z",
+  "finalDataNotAccessed": true,
+  "plannedAuthors": 2,
+  "sampleSizeJustification": "Synthetic only; not a power analysis.",
+  "thresholds": [{"dimension":"factual-fidelity","value":1,"direction":"at-least","justification":"Test only."}],
+  "primaryOutcomes": ["factual-fidelity"],
+  "analysisPlan": "Author clustered paired contrasts.",
+  "selectorPoliciesSha256": "469c24f3902b5311ad2599eaf507c30375535d3c88c27b95fa712e9f6ef50fe0",
+  "budget": {"limit":1000,"tokenizerId":"synthetic","tokenizerVersion":"1"}
+}

@@ -15,6 +15,13 @@ never manufacture errors, quips or signature formulas. The
 [contextual diagnostics guide](docs/contextual-diagnostics.md) describes the
 automated checks and the editorial review they still require.
 
+## Evidence-linked writer profiles
+
+“Reserve fresh sample topics for later review, then export my approved style for
+voice-apply.” The [writer-profile mapping guide](docs/writing-workflows.md#evidence-linked-profiles-and-reserved-samples)
+describes immutable holdout enrollment, stated versus inferred evidence and the
+versioned numeric projection. Compilation stays advisory.
+
 ## Author-controlled writing
 
 [Writing workflows](docs/writing-workflows.md) documents the local plan/proofread
@@ -24,7 +31,8 @@ Selection alone does not apply a profile to provider responses.
 
 Legacy YAML voices below remain supported as expression presets. Their numeric
 tone fields are not evidence-confidence or authorship measures, and signature
-phrase examples are optional author choices rather than automatic insertions.
+phrases are not supplied for automatic insertion. Choose channel structure separately;
+see the [consumer coverage matrix](docs/consumer-coverage.md).
 
 ## Installation
 

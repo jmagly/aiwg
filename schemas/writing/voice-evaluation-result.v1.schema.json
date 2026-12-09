@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type":"number","const":1},
+    "status": {"type":"string","enum":["advisory","insufficient","threshold-met","threshold-not-met"]},
+    "judge": {
+      "type": "object",
+      "properties": {
+        "id": {"type":"string","minLength":1,"maxLength":120},
+        "family": {"type":"string","minLength":1},
+        "provider": {"type":"string","minLength":1},
+        "snapshot": {"type":"string","minLength":1},
+        "decoding": {
+          "type": "object",
+          "propertyNames": {"type":"string"},
+          "additionalProperties": {"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"}]}
+        },
+        "promptSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"}
+      },
+      "required": ["id","family","provider","snapshot","decoding","promptSha256"],
+      "additionalProperties": false
+    },
+    "rubric": {
+      "type": "object",
+      "properties": {
+        "version": {"type":"string"},
+        "sha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+        "dimension": {
+          "type": "string",
+          "enum": [
+            "factual-fidelity",
+            "author-authenticity",
+            "reader-suitability",
+            "effort",
+            "within-author-preservation",
+            "between-author-diversity"
+          ]
+        }
+      },
+      "required": ["version","sha256","dimension"],
+      "additionalProperties": false
+    },
+    "evidencePacketSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "humanReferenceSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {"type":"string","enum":["author","reader"]},
+          "length": {"type":"string","enum":["all","matched","unmatched"]},
+          "paired": {"type":"integer","minimum":0},
+          "uniqueComparisons": {"type":"integer","minimum":0},
+          "missing": {"type":"integer","minimum":0},
+          "ties": {"type":"integer","minimum":0},
+          "agreement": {"type":["number","null"]},
+          "kappa": {"type":["number","null"]},
+          "disagreementIds": {"type":"array","items":{"type":"string"}},
+          "uncertainty": {
+            "type": "object",
+            "properties": {
+              "estimate": {"type":["number","null"]},
+              "interval": {"anyOf":[{"minItems":2,"maxItems":2,"type":"array","items":{"type":"number"}},{"type":"null"}]},
+              "authors": {"type":"integer","minimum":0},
+              "excludedAuthors": {"type":"integer","minimum":0},
+              "method": {"type":"string","const":"author-cluster-percentile"}
+            },
+            "required": ["estimate","interval","authors","excludedAuthors","method"],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "role",
+          "length",
+          "paired",
+          "uniqueComparisons",
+          "missing",
+          "ties",
+          "agreement",
+          "kappa",
+          "disagreementIds",
+          "uncertainty"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "positionBias": {
+      "type": "object",
+      "properties": {"humanPicksFirstRate":{"type":["number","null"]},"judgePicksFirstRate":{"type":["number","null"]}},
+      "required": ["humanPicksFirstRate","judgePicksFirstRate"],
+      "additionalProperties": false
+    },
+    "orderSwaps": {
+      "type": "object",
+      "properties": {
+        "comparisons": {"type":"integer","minimum":0},
+        "humanInconsistent": {"type":"integer","minimum":0},
+        "judgeInconsistent": {"type":"integer","minimum":0}
+      },
+      "required": ["comparisons","humanInconsistent","judgeInconsistent"],
+      "additionalProperties": false
+    },
+    "selfPreference": {
+      "type": "object",
+      "properties": {
+        "eligible": {"type":"integer","minimum":0},
+        "judgeOwnFamilyRate": {"type":["number","null"]},
+        "humanOwnFamilyRate": {"type":["number","null"]},
+        "excess": {"type":["number","null"]}
+      },
+      "required": ["eligible","judgeOwnFamilyRate","humanOwnFamilyRate","excess"],
+      "additionalProperties": false
+    },
+    "humanQualityValidated": {"type":"boolean","const":false},
+    "publicationGate": {"type":"boolean","const":false},
+    "authorshipCertification": {"type":"boolean","const":false}
+  },
+  "required": [
+    "schemaVersion",
+    "status",
+    "judge",
+    "rubric",
+    "evidencePacketSha256",
+    "humanReferenceSha256",
+    "groups",
+    "positionBias",
+    "orderSwaps",
+    "selfPreference",
+    "humanQualityValidated",
+    "publicationGate",
+    "authorshipCertification"
+  ],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-result.v1.schema.json"
+}

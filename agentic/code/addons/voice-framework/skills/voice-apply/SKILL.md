@@ -14,6 +14,40 @@ triggers:
 
 # Voice Apply Skill
 
+## Evidence-linked writer profiles
+
+“Apply my approved writer preferences without exposing private samples.”
+Compile the sidecar with `aiwg writer-profile compile <id> --format voice-profile
+--output <new-file>` and load that numeric profile through the existing loader.
+Follow the [holdout and mapping contract](../../docs/writing-workflows.md#evidence-linked-profiles-and-reserved-samples).
+Reserved topic groups never supply development examples, selector fitting data or
+ordinary evaluation inputs. The numeric projection is lossy; retain the private
+sidecar for evidence, stated/inferred origins, overrides and counterexamples.
+Tone confidence controls expression and never strengthens factual evidence.
+Compilation does not activate a profile or certify writing quality.
+
+## Channel-aware requests
+
+“Keep my writer profile while adapting this article into one Discord announcement
+and an email. Preserve the support limitation beside the preview action.”
+
+Choose `writer-<id>` for author identity and independently select article, social,
+email, engineering or conversation structure through `applyWritingChannel`.
+Keep the same parsed brief and evidence strength across channels. For exact support
+wording use `constraints.limitationPlacements: [{ action, limitation }]`: each
+literal appears once in the same paragraph, protected through the callback.
+Telegram/Discord keep one CTA inside the announcement. Supply destination limits;
+return for review when a caveat cannot fit. Preserve technical terms, necessary
+uncertainty and complete thoughts; engineering standards guidance stays advisory.
+
+Keep campaign review notes outside publishable prose. Use `forbiddenLiterals` for
+known internal wording and review semantic leakage after formatting. Do not force
+quizzes, contrast lines, signature phrases or a recap. Legacy presets are register
+examples, not evidence of author identity; anecdotes require author-approved notes.
+See `$AIWG_ROOT/docs/voice/channels.md` and the
+`$AIWG_ROOT/docs/addons/voice-framework/consumer-coverage.md` for API details and
+explicit fallbacks, including Concierge and project-local publishers.
+
 ## Shared structural review
 
 Apply the [shared structural rules](../../../writing-quality/patterns/common-ai-tells.md)
@@ -47,6 +81,19 @@ the user's existing workflow.
 For model-driven voice transformation, use the packaged [criticism/correction flow](../../flows/voice-critique-correction.flow.yaml) and [output impact guide](../../docs/voice-output-impact.md). The selected development lane uses one Astra draw and at most one correction with the primary session as reviewer. Neutral analytical packets are required; private author provenance stays outside generator and corrector context. Preserve the original unless a hash-bound review accepts both fidelity and cadence. This does not change deterministic proofread-only behavior or qualify all channels.
 
 ## Brief and fidelity contract
+
+> "Lock these report claims before writing, then check values, qualifiers and uncertainty after the voice pass."
+
+When the user supplies a claim ledger, review canonical wording and source locators
+before drafting. Carry its claim-specific hedge, values, comparator and qualifiers
+into the finished prose. Use `aiwg writing check --ledger ledger.json copy.md` for
+read-only advisory checks; `--baseline original.md --json` shows preservation
+alongside support for one revised copy. Explicit `--strict` opts into exit 2 on
+findings. For bounded revision, pass `claimLedger` to `runVoiceRevision`; keep
+candidate and retained-best `claimMetrics` together. Deletion can improve support
+while reducing preservation. Literal matching is not source verification or
+semantic entailment. See `$AIWG_ROOT/docs/voice/claim-ledgers.md` for the full
+schema, flags and limits.
 
 For author-controlled writing, prepare a structured
 [writing brief](../../../../../../docs/voice/writing-briefs.md) before generating prose.

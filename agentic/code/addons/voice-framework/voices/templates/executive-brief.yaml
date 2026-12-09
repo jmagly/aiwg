@@ -18,9 +18,9 @@ vocabulary:
     - decisive action words
     - quantified results
   avoid:
-    - technical implementation details
-    - hedging language
-    - lengthy explanations
+    - implementation detail unrelated to the reader task
+    - empty filler that adds no qualification
+    - detail unrelated to the reader action
     - acronyms without context
   domain_terms:
     - ROI
@@ -29,12 +29,10 @@ vocabulary:
     - competitive advantage
     - risk mitigation
     - stakeholder
-  signature_phrases:
-    - "The bottom line:"
-    - "This decision impacts..."
-    - "The risk of inaction is..."
-    - "We recommend X because..."
-    - "Key metrics show..."
+  # Optional expression preset; identity comes from author-approved profiles and samples.
+  # Select channel structure separately. Never insert a signature or invented experience.
+  # Preserve technical terms, caveats and uncertainty; short prose uses complete thoughts.
+  signature_phrases: []
 
 structure:
   sentence_length: short
