@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { dateTime, integer } from '../schema/zod-validation.mjs';
 import { EVALUATION_DIMENSIONS, evaluationManifestSchema, preregistrationSchema, stimulusSchema } from './voice-evaluation.js';
 
+import { evaluationSnapshotSchema } from './voice-evaluation-freshness.js';
+
 const id = z.string().min(1).max(120);
 const text = z.string().min(1);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -13,6 +15,7 @@ export const evaluationStudySchema = z.strictObject({
   schemaVersion: z.literal(1), manifest: evaluationManifestSchema, preregistration: preregistrationSchema,
   selectorAblations: z.array(z.strictObject({ authorId: id, strategy: z.enum(['random', 'style-varied', 'length-matched', 'topic-matched']), sampleCount: integer().positive(), selectorPoliciesSha256: hash,
     budget: z.strictObject({ limit: integer().positive(), used: integer().nonnegative(), tokenizerId: text, tokenizerVersion: text }), })).optional(),
+  snapshots: z.array(evaluationSnapshotSchema).optional(),
   stimuli: z.array(stimulusSchema), ratings: z.array(rating), assignments: z.array(assignment), bootstrap: evaluationBootstrapSchema,
 });
 export type EvaluationStudy = z.infer<typeof evaluationStudySchema>;

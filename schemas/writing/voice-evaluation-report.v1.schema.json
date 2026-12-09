@@ -15,6 +15,7 @@
       "required": ["designComplete","gaps","humanEvaluation","qualityVerdict"],
       "additionalProperties": false
     },
+    "reevaluation": {"$ref":"https://aiwg.io/schemas/writing/voice-evaluation-freshness.v1.schema.json"},
     "selectorAblations": {
       "type": "object",
       "properties": {"complete":{"type":"boolean"},"gaps":{"type":"array","items":{"type":"string"}}},

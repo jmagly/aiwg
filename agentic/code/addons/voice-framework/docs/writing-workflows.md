@@ -293,7 +293,7 @@ versioned study records, separate rubric dimensions, pilot-based preregistration
 sealed keys and author-clustered analysis. The read-only command reference is:
 
 ```sh
-aiwg writing evaluate --input study.json [--calibration calibration.json] [--json]
+aiwg writing evaluate --input study.json [--calibration calibration.json] [--current current.json] [--json]
 ```
 
 Human labeling and model collection happen outside this offline command. Research

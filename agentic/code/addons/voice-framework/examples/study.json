@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "manifest": {
+    "schemaVersion": 1,
+    "id": "synthetic-evaluation",
+    "developmentAuthorIds": [
+      "developer"
+    ],
+    "finalAuthorIds": [
+      "author-a",
+      "author-b"
+    ],
+    "documents": [
+      {
+        "id": "dev",
+        "authorId": "developer",
+        "topic": "tools",
+        "split": "development",
+        "text": "A brass compass marked the northern edge of the map.",
+        "sha256": "7974df1e63461ced78764351e33d7f99ede1bc8a5c7d7bcf3d7594acbb1a9cd3"
+      },
+      {
+        "id": "a-enroll",
+        "authorId": "author-a",
+        "topic": "gardens",
+        "split": "enrollment",
+        "text": "Our tomatoes ripened slowly beside the old brick wall.",
+        "sha256": "30c7543d29643ce0386c30b328a95b522ec186bbd43f7dad386b5acefa3ed617"
+      },
+      {
+        "id": "a-test",
+        "authorId": "author-a",
+        "topic": "travel",
+        "split": "heldout",
+        "text": "The train stopped outside a village after midnight.",
+        "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d"
+      },
+      {
+        "id": "b-enroll",
+        "authorId": "author-b",
+        "topic": "music",
+        "split": "enrollment",
+        "text": "My cello teacher counted each bar with her pencil.",
+        "sha256": "9cfbe4c8bd2ecd8c5aef6d024d9b3b9215dc0d7cfdb8063d2215b87bfae5c5b4"
+      },
+      {
+        "id": "b-test",
+        "authorId": "author-b",
+        "topic": "travel",
+        "split": "heldout",
+        "text": "Pack wool socks for the coastal ferry crossing.",
+        "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb"
+      }
+    ],
+    "duplicatePolicy": {
+      "metric": "normalized-word-trigram-jaccard-v1",
+      "threshold": 0.8,
+      "justification": "Synthetic only, not calibrated."
+    },
+    "controls": [
+      {
+        "kind": "same-author-different-topic",
+        "leftDocumentId": "a-enroll",
+        "rightDocumentId": "a-test"
+      },
+      {
+        "kind": "different-author-same-topic",
+        "leftDocumentId": "a-test",
+        "rightDocumentId": "b-test"
+      }
+    ],
+    "models": [
+      {
+        "id": "extract",
+        "family": "extract",
+        "provider": "synthetic",
+        "snapshot": "fixture-v1-extract",
+        "decoding": {
+          "temperature": 0
+        },
+        "promptSha256": "721967fb7fd9f346d20833536b34a1c1a903dbdb2f6842f4a4614f9b3a802491"
+      },
+      {
+        "id": "family-a",
+        "family": "family-a",
+        "provider": "synthetic",
+        "snapshot": "fixture-v1-family-a",
+        "decoding": {
+          "temperature": 0
+        },
+        "promptSha256": "721967fb7fd9f346d20833536b34a1c1a903dbdb2f6842f4a4614f9b3a802491"
+      },
+      {
+        "id": "family-b",
+        "family": "family-b",
+        "provider": "synthetic",
+        "snapshot": "fixture-v1-family-b",
+        "decoding": {
+          "temperature": 0
+        },
+        "promptSha256": "721967fb7fd9f346d20833536b34a1c1a903dbdb2f6842f4a4614f9b3a802491"
+      },
+      {
+        "id": "judge",
+        "family": "judge",
+        "provider": "synthetic",
+        "snapshot": "fixture-v1-judge",
+        "decoding": {
+          "temperature": 0
+        },
+        "promptSha256": "721967fb7fd9f346d20833536b34a1c1a903dbdb2f6842f4a4614f9b3a802491"
+      }
+    ],
+    "extractionModelIds": [
+      "extract"
+    ],
+    "judges": [
+      {
+        "id": "judge",
+        "modelId": "judge",
+        "role": "reader",
+        "independentCalibrationSha256": "a3ddba49df055506ecf5373eaa6a9f79041d3a9f7e9689160adb819946cad504",
+        "selfPreferenceAuditSha256": "90bbd5279f834a02beef1c1175e58ff6baf81fd8a5fc14f5994c21d6c30bb12a"
+      }
+    ],
+    "humanJudges": [
+      {
+        "id": "reader-0",
+        "role": "reader"
+      },
+      {
+        "id": "reader-1",
+        "role": "reader"
+      },
+      {
+        "id": "reader-2",
+        "role": "reader"
+      },
+      {
+        "id": "reader-3",
+        "role": "reader"
+      },
+      {
+        "id": "author-a-self",
+        "role": "author",
+        "authorId": "author-a"
+      },
+      {
+        "id": "author-b-self",
+        "role": "author",
+        "authorId": "author-b"
+      }
+    ],
+    "voluntaryStrata": [
+      {
+        "authorId": "author-a",
+        "suppliedByAuthor": true,
+        "language": "English",
+        "proficiency": "self-described"
+      },
+      {
+        "authorId": "author-b",
+        "suppliedByAuthor": true,
+        "language": "English",
+        "proficiency": "self-described"
+      }
+    ]
+  },
+  "preregistration": {
+    "schemaVersion": 1,
+    "id": "synthetic-preregistration",
+    "manifestSha256": "b943ebaa43a3c9d6bbe1e34f7b13731573d9137d288b9e211a461a9c27b14761",
+    "pilot": {
+      "artifactSha256": "44b04f747b58adcf4a2cc02501570bba88a60443a0a4d3ab5258febd206ce981",
+      "completedAt": "2026-09-01T12:00:00Z",
+      "authorIds": [
+        "developer"
+      ],
+      "findings": "Synthetic only. No pilot conducted."
+    },
+    "registeredAt": "2026-09-02T12:00:00Z",
+    "finalDataNotAccessed": true,
+    "plannedAuthors": 2,
+    "sampleSizeJustification": "Synthetic only; not a power analysis.",
+    "thresholds": [
+      {
+        "dimension": "factual-fidelity",
+        "value": 1,
+        "direction": "at-least",
+        "justification": "Test only."
+      }
+    ],
+    "primaryOutcomes": [
+      "factual-fidelity"
+    ],
+    "analysisPlan": "Author clustered paired contrasts.",
+    "selectorPoliciesSha256": "469c24f3902b5311ad2599eaf507c30375535d3c88c27b95fa712e9f6ef50fe0",
+    "budget": {
+      "limit": 1000,
+      "tokenizerId": "synthetic",
+      "tokenizerVersion": "1"
+    }
+  },
+  "ratings": [],
+  "assignments": [],
+  "bootstrap": {
+    "seed": "fixture",
+    "iterations": 200,
+    "confidence": 0.95
+  },
+  "stimuli": [
+    {"id": "a-test-family-a-r0v0e0", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "The train stopped outside a village after midnight.", "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e0", "workflow": "notes-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-a-r0v0e1", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "The train stopped outside a village after midnight.", "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-a-r0v1e0", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "The train stopped outside a village after midnight.", "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v1e0", "workflow": "notes-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-a-r0v1e1", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "The train stopped outside a village after midnight.", "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v1e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-a-r1v0e0", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "The train stopped outside a village after midnight.", "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v0e0", "workflow": "notes-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-a-r1v0e1", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "The train stopped outside a village after midnight.", "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v0e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-a-r1v1e0", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "The train stopped outside a village after midnight.", "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v1e0", "workflow": "notes-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-a-r1v1e1", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "The train stopped outside a village after midnight.", "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v1e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-b-r0v0e0", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e0", "workflow": "notes-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-b-r0v0e1", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-b-r0v1e0", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v1e0", "workflow": "notes-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-b-r0v1e1", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v1e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-b-r1v0e0", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v0e0", "workflow": "notes-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-b-r1v0e1", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v0e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-b-r1v1e0", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v1e0", "workflow": "notes-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-family-b-r1v1e1", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v1e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-unassisted", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "The train stopped outside a village after midnight.", "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e0", "workflow": "unassisted", "modelId": null, "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "a-test-minimal-editing", "taskId": "a-test", "authorId": "author-a", "heldoutDocumentId": "a-test", "text": "The train stopped outside a village after midnight.", "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e0", "workflow": "minimal-editing", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-a-r0v0e0", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Pack wool socks for the coastal ferry crossing.", "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e0", "workflow": "notes-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-a-r0v0e1", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Pack wool socks for the coastal ferry crossing.", "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-a-r0v1e0", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Pack wool socks for the coastal ferry crossing.", "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v1e0", "workflow": "notes-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-a-r0v1e1", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Pack wool socks for the coastal ferry crossing.", "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v1e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-a-r1v0e0", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Pack wool socks for the coastal ferry crossing.", "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v0e0", "workflow": "notes-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-a-r1v0e1", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Pack wool socks for the coastal ferry crossing.", "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v0e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-a-r1v1e0", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Pack wool socks for the coastal ferry crossing.", "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v1e0", "workflow": "notes-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-a-r1v1e1", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Pack wool socks for the coastal ferry crossing.", "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v1e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-b-r0v0e0", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e0", "workflow": "notes-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-b-r0v0e1", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-b-r0v1e0", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v1e0", "workflow": "notes-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-b-r0v1e1", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v1e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-b-r1v0e0", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v0e0", "workflow": "notes-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-b-r1v0e1", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v0e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-b-r1v1e0", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v1e0", "workflow": "notes-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-family-b-r1v1e1", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Wait! Why? Go now. Stop. Watch.", "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r1v1e1", "workflow": "notes-plus-exemplars-plus-author-edits", "modelId": "family-b", "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-unassisted", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Pack wool socks for the coastal ferry crossing.", "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e0", "workflow": "unassisted", "modelId": null, "genre": "article", "lengthBand": "short", "editingStrength": "light"},
+    {"id": "b-test-minimal-editing", "taskId": "b-test", "authorId": "author-b", "heldoutDocumentId": "b-test", "text": "Pack wool socks for the coastal ferry crossing.", "sha256": "b011a3e100f4a5c18a6f0f1e5bd43d595ebfacbf404b69c806f9e3e1ed94e9cb", "budgetUsed": 500, "tokenizerId": "synthetic", "tokenizerVersion": "1", "conditionId": "r0v0e0", "workflow": "minimal-editing", "modelId": "family-a", "genre": "article", "lengthBand": "short", "editingStrength": "light"}
+  ],
+  "snapshots": [{"sliceId":"synthetic-article","authorId":"author-a","channel":"article","consumer":"local-api","language":"en","stimulusIds":["a-test-family-a-r0v0e0","a-test-family-a-r0v0e1","a-test-family-a-r0v1e0","a-test-family-a-r0v1e1","a-test-family-a-r1v0e0","a-test-family-a-r1v0e1","a-test-family-a-r1v1e0","a-test-family-a-r1v1e1","a-test-minimal-editing"],"model":{"id":"family-a","sha256":"7fd529c0ca01b0ae08a309fbffacffccec2369df253863b8c58ebb8010e5f07f"},"profile":{"id":"synthetic-writer","sha256":"fa1300adea006eb9da2e5f051c0509ac70dda01fdcecbdc537c05c774216ed8e"},"template":{"id":"synthetic-template","sha256":"e87b8b915fc1917db35a25da9bc88d4d09bebf25018772da17a34d6e63838fc8"}}]
+}

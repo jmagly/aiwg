@@ -81,3 +81,44 @@ The full API contract, formula, limitations and study handoff are described in
 `$AIWG_ROOT/docs/voice/evaluation-protocol.md`. No human study or paid evaluation
 is performed by these commands. Human labeling and independent calibration remain
 required before claiming measured quality, demographic fairness or naturalness.
+
+## Change trigger
+
+“Show which author/channel/model slices are stale after this profile or template update.”
+
+```sh
+aiwg writing evaluate --input study.json --current current.json --json
+```
+
+Attach optional `snapshots` to the existing study. Each row records `sliceId`,
+`authorId`, `channel`, `consumer`, `language`, `stimulusIds`, and `model`, `profile`,
+`template` pins, each `{ "id": "...", "sha256": "<64 lowercase hex>" }`.
+The model digest is `evaluationHash(JSON.stringify(modelDescriptor))` using the
+parsed manifest's model object, which includes provider, family, snapshot,
+decoding and prompt hash. Bind each stimulus to the same final author and model.
+Hash the exact approved profile and template artifact bytes, retaining those files
+with the run. Pin compiled/effective instructions as part of the template artifact
+if they affect output. Caller-supplied hashes do not verify provider execution.
+
+`current.json` follows `voice-evaluation-current.v1.schema.json`:
+`{ "schemaVersion": 1, "models": [...], "profiles": [...], "templates": [...] }`.
+Each list uses the same pin shape; identities must be unique within its list. Keep
+stable IDs when changing contents; removed/renamed IDs report missing evidence.
+The API is `assessEvaluationFreshness(study, current)` or
+`analyzeVoiceEvaluation(study, calibration, current)`, exported from `aiwg`.
+
+The report adds `reevaluation` with per-slice author, channel, consumer, language,
+model/profile/template IDs, `stale`, and explicit reasons (`model-changed`,
+`profile-changed`, `template-changed`, their `-missing` counterparts, or
+`current-not-supplied`). Unpinned generated stimuli remain coverage gaps. Legacy
+studies remain readable and report missing snapshots rather than qualification.
+Schema-valid, unchanged pins mean only unchanged declared inputs, never a quality
+verdict. Re-run affected slices and dependent calibration after changes; prompt and
+decoding changes enter the model pin, while rubric/validator/selector changes still
+require the existing manual review triggers in the protocol.
+
+Review evidence monthly, patterns quarterly, and both before release. Maintainers
+record the owner/date, adverse outcomes, disagreements and next review in study
+handoffs; this cadence does not install a scheduler or contact reviewers. Report
+measured live cost/latency and voluntary language/channel scope with release evidence.
+Do not invent those measurements from deterministic fixtures or promise authorship.

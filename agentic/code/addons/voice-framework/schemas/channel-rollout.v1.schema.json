@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/voice-framework/channel-rollout.v1.schema.json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "type": "number"
+    },
+    "defaultEnabled": {
+      "const": false,
+      "type": "boolean"
+    },
+    "coverageSource": {
+      "type": "string",
+      "minLength": 1
+    },
+    "consumers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "route": {
+            "enum": [
+              "callback",
+              "plan-proofread",
+              "instruction-export",
+              "external-fallback"
+            ],
+            "type": "string"
+          },
+          "limitation": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "route",
+          "limitation"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "slices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "article",
+              "social",
+              "email",
+              "engineering",
+              "conversation"
+            ]
+          },
+          "consumer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "status": {
+            "enum": [
+              "opt-in",
+              "qualified",
+              "limited"
+            ],
+            "type": "string"
+          },
+          "qualification": {
+            "type": "object",
+            "properties": {
+              "engineering": {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              "fidelity": {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              },
+              "humanEvaluation": {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "sha256"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "engineering",
+              "fidelity",
+              "humanEvaluation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "channel",
+          "consumer",
+          "status"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "qualified"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "qualification"
+              ],
+              "properties": {
+                "qualification": {}
+              }
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "qualification"
+                ],
+                "properties": {
+                  "qualification": {}
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 5
+    },
+    "publicationGate": {
+      "const": false,
+      "type": "boolean"
+    },
+    "authorshipCertification": {
+      "const": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "defaultEnabled",
+    "coverageSource",
+    "consumers",
+    "slices",
+    "publicationGate",
+    "authorshipCertification"
+  ],
+  "additionalProperties": false
+}

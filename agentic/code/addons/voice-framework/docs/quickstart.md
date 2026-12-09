@@ -1,169 +1,167 @@
-# Voice Framework Quickstart
+# Voice framework quickstart
 
-## Grounded writing entry point
+“Use my approved writer profile for this article. Keep the experimental qualifier,
+show proposed changes, and leave publication approval with me.”
 
-See [author-controlled writing workflows](https://git.integrolabs.net/roctinam/aiwg/src/branch/main/agentic/code/addons/voice-framework/docs/writing-workflows.md) for copyable
-`writing plan` / `writing proofread` commands, invocation/session/project
-selection, MCP resources, channel and revision APIs, receipts and rollback.
-The examples below illustrate prompt-guided legacy voices; they are not recorded
-model runs or evidence that all provider responses are transformed. Personal
-voice and channel quality remain subject to the documented qualification gates.
+“Proofread only the typo I authorized. Do not rewrite my voice.”
 
-> **First time using AIWG?** Begin with [Install, Connect, and
-Verify](../../getting-started/install-connect-verify.md). This guide assumes AIWG is connected to the target project
-and your provider session can read the deployed context.
+“Try this voice for one request, then restore my previous profile.”
 
-Apply a voice profile to one piece of content and review the before/after.
+Voice use is opt-in. Ask the `voice-apply` or `output-mode-guide` skill to inspect
+the profile, use the same supported facts, and review final prose. Presets supply
+register guidance; an author-approved writer sidecar supplies personal preferences.
+Neither identifies authorship or guarantees quality. See the [rollout matrix](rollout.md):
+all five channels are available to participating consumers, with **no qualified slices**.
 
-## Enable If Needed
+> **First time using AIWG?** Begin with [Install, Connect, and Verify](../../getting-started/install-connect-verify.md).
 
-```bash
-aiwg use writing
+## Run the packaged examples
+
+Set `AIWG_ROOT` to the installed **aiwg package directory** (the directory containing
+`package.json` and `agentic/`). These examples require Node 24+ and Python 3 for the
+legacy profile loader. The smoke script creates its own temporary HOME, config,
+project and session files, runs the commands below, checks before/after output,
+reads MCP resources through the packaged stdio server, and cleans up afterward:
+
+```sh
+node "$AIWG_ROOT/agentic/code/addons/voice-framework/examples/offline-smoke.mjs"
 ```
 
-Skip this when the complete setup path already made writing and voice tools
-available in your provider session. Use `aiwg use voice-framework` only for a
-targeted standalone deployment.
+It uses synthetic facts and a deterministic local transformation callback. It does
+not call a model, contact human judges, publish, or measure live-model cost/latency.
+CLI proofreading changes `The adpater` to `The adapter`; the five channel API
+callbacks change `Use the preview.` to `Try the preview.` and check final output.
+The fixture reviewer accepts only that exact change; it is not semantic qualification.
 
-## Apply a Built-in Voice
+## CLI reference: one request, session and project
 
-The simplest usage — specify content and a profile name:
+For a disposable walkthrough in a POSIX shell, copy the shipped examples:
 
-```
-Write release notes for v2.3.0 in technical-authority voice
-```
-
-```
-Make this documentation more friendly for beginners
-```
-
-```
-Rewrite this for an executive audience
-```
-
-The voice-apply skill picks up the intent from natural language. You can name the profile explicitly ("technical-authority voice") or describe what you want ("more casual," "executive audience") and the skill maps it to the closest built-in profile.
-
-## Choose the Right Profile
-
-| If you're writing... | Use this profile |
-|----------------------|-----------------|
-| API docs, architecture docs, engineering specs | `technical-authority` |
-| Tutorials, onboarding guides, how-to content | `friendly-explainer` |
-| Business cases, stakeholder updates, exec summaries | `executive-brief` |
-| Blog posts, social content, newsletters | `casual-conversational` |
-
-## Transform Existing Content
-
-Paste content directly into your prompt:
-
-```
-Transform this to match friendly-explainer voice:
-
-The API endpoint accepts a JSON payload containing the requisite parameters
-for authentication token generation. Token validity is contingent upon the
-expiration interval specified in the request body.
+```sh
+voice_demo=$(mktemp -d)
+export HOME="$voice_demo/home" XDG_CONFIG_HOME="$voice_demo/xdg"
+export XDG_DATA_HOME="$voice_demo/data" AIWG_CONFIG="$voice_demo/config"
+export TMPDIR="$voice_demo/tmp" AIWG_SESSION_ID=voice-demo
+mkdir -p "$TMPDIR" "$voice_demo/project"
+cd "$voice_demo/project"
+cp "$AIWG_ROOT/agentic/code/addons/voice-framework/examples/"*.json .
+aiwg writer-profile import writer.json --revision 0
+aiwg writer-profile inspect smoke-writer
+aiwg output-mode show writer-smoke-writer
+aiwg output-mode status --output-mode writer-smoke-writer --output-mode channel-article
+aiwg output-mode enable writer-smoke-writer --scope session
+aiwg output-mode enable channel-article --scope project
+aiwg output-mode status
 ```
 
-Output:
+Run this in a separate shell so temporary environment settings do not replace your
+normal shell settings. Import does not activate the profile. The invocation `status`
+command inspects a temporary selection; it does not persist it or transform prose.
+A participating callback can pass `invocationModes: ['writer-smoke-writer']` to the
+package API for one operation, as the smoke script demonstrates. A provider or
+script must explicitly consume exported instructions to apply a selected mode.
 
-```
-To get an authentication token, send this endpoint a JSON request with the
-info it needs. The token will stay valid as long as you specified in your
-request.
-```
+Session state is workspace-specific, keyed by `AIWG_SESSION_ID` (or `default` when
+omitted), and stored in the temporary directory. Use a distinct ID for each intended
+session; it is not automatically bound to a chat window. Project selection persists
+until changed. Neither selection mechanism changes publisher permissions.
 
-## Create a Custom Profile
+## CLI reference: plans and proofread-only
 
-When the built-in profiles do not fit your use case:
-
-```
-Create a voice profile for our internal engineering documentation — casual but technically precise, second person, with specific examples and acknowledged tradeoffs
-```
-
-The voice-create skill generates a YAML profile and saves it to `.aiwg/voices/<name>.yaml`. You can then reference it by name:
-
-```
-Rewrite this in the internal-engineering-docs voice
-```
-
-## Blend Two Profiles
-
-For content that needs to bridge two audiences:
-
-```
-Write the API migration guide with 70% technical-authority and 30% friendly-explainer
+```sh
+aiwg writing plan --brief channel-brief.json --profile smoke-writer --channel article
+aiwg writing plan --brief channel-brief.json --profile smoke-writer --channel social
+aiwg writing plan --brief channel-brief.json --profile smoke-writer --channel email
+aiwg writing plan --brief channel-brief.json --profile smoke-writer --channel engineering
+aiwg writing plan --brief channel-brief.json --profile smoke-writer --channel conversation
+aiwg writing proofread --brief proofread-brief.json --profile smoke-writer --correction typo-1 --output reviewed.txt
 ```
 
-```
-Blend executive-brief and technical-authority voices with a 60/40 ratio
-```
+`plan` writes structured planning data and a receipt, without generating prose.
+`proofread` requires `operation: "proofread-only"` and applies exact authorized
+corrections; it does not voice-rewrite. Repeated `--correction` selects a subset;
+omitting it selects all listed corrections. `--output` requires a new path allowed
+by project artifact policy. Canonical output and the receipt are written first.
+Returned `publicationApproval: false` and pending author acceptance preserve the
+publication boundary. A failed optional export can leave canonical artifacts.
 
-The voice-blend skill creates a merged profile for the request and applies the
-requested weighting as guidance.
+For the shipped synthetic evaluation records (not collected human outcomes):
 
-## Analyze Existing Content
-
-Before applying a voice, check what voice the content currently has:
-
-```
-What voice is this written in?
-```
-
-```
-Analyze the tone of this documentation
+```sh
+aiwg writing evaluate --input study.json --calibration calibration.json --current current.json --json
 ```
 
-Output includes a structured breakdown of detected tone dimensions compared to the built-in profiles, plus a recommended profile if you want to normalize it.
+This checks the analysis and freshness interface. The fixture has intentionally
+unpinned stimuli, so its gaps remain visible. See [the change trigger](independent-evaluation.md#change-trigger).
 
-## Profile Locations
+## Skill and MCP reference
 
-Store custom profiles in:
+Ask: “Apply smoke-writer to this conversation, preserve the supplied brief, and show
+changes for review.” Use [voice-apply](../skills/voice-apply/SKILL.md) as instructions.
+It has no `aiwg run skill voice-apply` entrypoint. Inspect its actual instructions
+and run the legacy loader separately when needed:
 
-- `.aiwg/voices/` — Project-specific (checked into git, shared with team)
-- `~/.config/aiwg/voices/` — User-wide (personal, across all projects)
-
-Project profiles take precedence over user profiles, which take precedence over built-ins. To override the `technical-authority` profile for a specific project, create `.aiwg/voices/technical-authority.yaml` with your project-specific vocabulary.
-
-## Examples in Practice
-
-### Documentation Rewrite
-
-**Input** (AI-sounding):
-```
-Leverage our robust authentication framework to seamlessly integrate 
-secure token-based access into your application workflow.
+```sh
+cat "$AIWG_ROOT/agentic/code/addons/voice-framework/skills/voice-apply/SKILL.md"
+python3 "$AIWG_ROOT/agentic/code/addons/voice-framework/skills/voice-apply/scripts/voice_loader.py" --profile technical-authority --format json
 ```
 
-**Request**:
-```
-Rewrite this in technical-authority voice
-```
+The loader exports a numeric profile; it does not transform prose. Its minimal YAML
+fallback is limited; use a full YAML parser or the TypeScript writer path for complete
+YAML semantics. For actual reviewed transformations use the existing package API
+`applyWritingChannel` with explicit `transform` and `runtime.validateFinal` callbacks,
+as in the smoke script. Unsupported consumers receive an instruction export.
 
-**Output**:
-```
-The authentication framework handles token generation and validation.
-To integrate it: generate a token with your credentials, include it in
-the Authorization header, and refresh it before the 1-hour expiration.
-```
+Start the existing MCP stdio server from the target project:
 
-### Tone Calibration for Different Channels
-
-```
-I have a product announcement. Give me three versions:
-1. technical-authority for the engineering blog
-2. executive-brief for the investor update  
-3. casual-conversational for the company Slack
+```sh
+aiwg mcp serve
 ```
 
-The voice-apply skill drafts all three in a single response, applying the
-requested profile to each.
+In an MCP client use `resources/read` with these request parameters:
 
-Success means the rewritten content preserves the facts, names the profile or
-guidance used, and gives you a short review note for any factual or tone risk.
+```json
+{"uri":"aiwg://writer-profiles/catalog"}
+```
 
-## References
+```json
+{"uri":"aiwg://writer-profiles/project/smoke-writer"}
+```
 
-- `@$AIWG_ROOT/agentic/code/addons/voice-framework/docs/overview.md` — Profile schema and full skill list
-- `@$AIWG_ROOT/agentic/code/addons/voice-framework/docs/output-modes.md` — Apply voices with composable invocation, session, or project policy
-- `@$AIWG_ROOT/agentic/code/addons/voice-framework/docs/custom-output-modes.md` — Turn a preferred syntax into a custom output mode
-- `@$AIWG_ROOT/agentic/code/addons/voice-framework/voices/templates/` — Built-in profile YAML files
+The catalog supplies scoped identifiers. Explicit profile reads apply shared export
+policy; private sample text is unavailable. These resources do not select modes,
+generate prose or approve publication. The smoke script demonstrates actual client
+calls; there is no dedicated MCP voice-generation or rollback tool.
+
+## Exceptions and rollback
+
+“Keep this required phrase and command exact; do not rewrite JSON or tool output.”
+
+Use brief exclusions and channel `requiredLiterals`/`limitationPlacements` for exact
+content. Structured output stays unchanged unless a consumer explicitly selects a
+prose field. Uncertain final review retains the original. To allow a deliberate
+campaign repeat, use the documented `<!-- voice:allow-repeat -->` marker in the
+[writing workflow guide](writing-workflows.md); it does not exempt factual checks.
+
+Record the prior stack with `output-mode status` before changing it. Remove only
+the additions you made, then re-enable any prior profile you explicitly disabled:
+
+```sh
+aiwg output-mode disable channel-article --scope project
+aiwg output-mode disable writer-smoke-writer --scope session
+aiwg output-mode status
+```
+
+For a deliberately empty-stack reset in the disposable walkthrough:
+
+```sh
+aiwg output-mode clear --scope session
+aiwg output-mode clear --scope project
+aiwg output-mode status
+```
+
+The final output is `Effective output mode: unaltered` and `No transformations active.`
+Clearing settings affects future operations; it does not undo already accepted text.
+Use revision-review undo, learned-preference undo or migration rollback separately
+with their matching revision/hash artifacts. See [writing workflows](writing-workflows.md),
+[troubleshooting](output-mode-troubleshooting.md), and [evaluation](independent-evaluation.md).

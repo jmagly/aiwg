@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "defaultEnabled": false,
+  "coverageSource": "fixture",
+  "consumers": [
+    {
+      "id": "local-api",
+      "route": "callback",
+      "limitation": "Synthetic only"
+    }
+  ],
+  "slices": [
+    {
+      "channel": "article",
+      "consumer": "local-api",
+      "status": "qualified"
+    },
+    {
+      "channel": "social",
+      "consumer": "local-api",
+      "status": "qualified"
+    },
+    {
+      "channel": "email",
+      "consumer": "local-api",
+      "status": "qualified"
+    },
+    {
+      "channel": "engineering",
+      "consumer": "local-api",
+      "status": "qualified"
+    },
+    {
+      "channel": "conversation",
+      "consumer": "local-api",
+      "status": "qualified"
+    }
+  ],
+  "publicationGate": false,
+  "authorshipCertification": false
+}

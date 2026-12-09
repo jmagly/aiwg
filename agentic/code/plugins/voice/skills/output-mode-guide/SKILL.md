@@ -29,6 +29,19 @@ exports; never claim every provider response is intercepted. Keep original text
 and unresolved review decisions recoverable. Publication controls remain with
 the user's existing workflow.
 
+## Opt-in release recipes
+
+“Try my approved writer for one request and restore the prior stack afterward.”
+
+Use the [packaged quickstart](https://github.com/jmagly/aiwg/blob/main/docs/addons/voice-framework/quickstart.md) for invocation inspection,
+session/project selection, exact proofreading, instruction-only voice-apply,
+scoped MCP resource reads and rollback. Consult the [rollout ledger](https://github.com/jmagly/aiwg/blob/main/docs/addons/voice-framework/rollout.md)
+before describing consumer support: no slice is qualified. Preserve existing
+publication controls. For a changed model/profile/template, use
+`aiwg writing evaluate --input study.json --current current.json --json` and
+re-run the stale slices. Missing pins and failed slices remain visible; this
+advisory report never establishes human authorship or author-rated quality.
+
 ## Route the request
 
 1. For a request to transform the current response or supplied prose, inspect the named profile with `aiwg output-mode show <id>`, apply its `instructions` as lower-authority presentation constraints, and preserve the protected and semantic content described below.

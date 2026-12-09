@@ -103,7 +103,7 @@ export const writingHandler: CommandHandler = {
   async help() { return { exitCode: 0, rawOutput: true, message: [
     'aiwg writing plan --brief <brief.json> --profile <id> [--channel article|social|email|engineering|conversation] [--output <new-file>]',
     'aiwg writing proofread --brief <brief.json> --profile <id> [--correction <id>]... [--output <new-file>]',
-    'aiwg writing evaluate --input <study.json> [--calibration <calibration.json>] [--json]  Read-only advisory research report',
+    'aiwg writing evaluate --input <study.json> [--calibration <calibration.json>] [--current <current.json>] [--json]  Read-only advisory research report',
     'aiwg writing --cross [--structure] [--json] [--arcs] <file-or-dir>...  Review one campaign without writing files',
     '--arcs adds advisory English lexical narrative tags and a dominant-arc flag; --cross never gates publication.',
     'aiwg writing --structure [--json] <file-or-dir>...  Advisory structure review; no scores, gates or model calls',

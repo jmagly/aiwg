@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "status": {"type":"string","const":"advisory"},
+    "gaps": {"type":"array","items":{"type":"string","minLength":1}},
+    "slices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sliceId": {"type":"string","minLength":1,"maxLength":120},
+          "authorId": {"type":"string","minLength":1,"maxLength":120},
+          "channel": {"type":"string","enum":["article","social","email","engineering","conversation"]},
+          "consumer": {"type":"string","minLength":1,"maxLength":120},
+          "language": {"type":"string","minLength":1},
+          "modelId": {"type":"string","minLength":1,"maxLength":120},
+          "profileId": {"type":"string","minLength":1,"maxLength":120},
+          "templateId": {"type":"string","minLength":1,"maxLength":120},
+          "stale": {"type":"boolean"},
+          "reasons": {"type":"array","items":{"type":"string","minLength":1}}
+        },
+        "required": ["sliceId","authorId","channel","consumer","language","modelId","profileId","templateId","stale","reasons"],
+        "additionalProperties": false
+      }
+    },
+    "publicationGate": {"type":"boolean","const":false}
+  },
+  "required": ["status","gaps","slices","publicationGate"],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-freshness.v1.schema.json"
+}

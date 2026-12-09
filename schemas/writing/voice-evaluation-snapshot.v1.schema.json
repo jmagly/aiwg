@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sliceId": {"type":"string","minLength":1,"maxLength":120},
+    "authorId": {"type":"string","minLength":1,"maxLength":120},
+    "channel": {"type":"string","enum":["article","social","email","engineering","conversation"]},
+    "consumer": {"type":"string","minLength":1,"maxLength":120},
+    "language": {"type":"string","minLength":1},
+    "stimulusIds": {"minItems":1,"type":"array","items":{"type":"string","minLength":1,"maxLength":120},"uniqueItems":true},
+    "model": {
+      "type": "object",
+      "properties": {"id":{"type":"string","minLength":1,"maxLength":120},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
+      "required": ["id","sha256"],
+      "additionalProperties": false
+    },
+    "profile": {
+      "type": "object",
+      "properties": {"id":{"type":"string","minLength":1,"maxLength":120},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
+      "required": ["id","sha256"],
+      "additionalProperties": false
+    },
+    "template": {
+      "type": "object",
+      "properties": {"id":{"type":"string","minLength":1,"maxLength":120},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
+      "required": ["id","sha256"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["sliceId","authorId","channel","consumer","language","stimulusIds","model","profile","template"],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-snapshot.v1.schema.json"
+}

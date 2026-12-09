@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type":"number","const":1},
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {"id":{"type":"string","minLength":1,"maxLength":120},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
+        "required": ["id","sha256"],
+        "additionalProperties": false
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {"id":{"type":"string","minLength":1,"maxLength":120},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
+        "required": ["id","sha256"],
+        "additionalProperties": false
+      }
+    },
+    "templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {"id":{"type":"string","minLength":1,"maxLength":120},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
+        "required": ["id","sha256"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["schemaVersion","models","profiles","templates"],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-current.v1.schema.json"
+}
