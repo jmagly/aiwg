@@ -73,6 +73,8 @@ A voice and writing release, plus a large batch of fixes from the full-repo test
 
 ### Changed
 
+- **Grok Build rules and live inspect (#2577):** `aiwg remove grok-build --provider grok-build` now also removes unchanged receipt-tracked `.grok/rules/*.md` files and the generated `.grok-build/RULES-BOUND.md`, and drops their receipts and any directory it emptied. Edited and operator rules are preserved and block a clean removal, like skills and agents. `grok inspect` verification now also requires every AIWG rule under `projectInstructions` and every compiled agent by name. A new live test runs a real deploy, inspect and removal when a Grok Build binary is available and skips otherwise; it passed against 1.0.92 on Linux. Shared context files (`AGENTS.md`, `AIWG.md`, `WORKSPACE.md`, `.gitignore`) and `.aiwg/` state are still kept on removal.
+
 - **Writing pattern guidance (#4874):** the static AI-tell lists are replaced by a dated frequency audit (reviewed 2026-12-08, next review 2027-03-08), and every retained item cites its evidence or is marked house style. Word-list hits are capped at advisory tiers in `aiwg writing --cross` and `ai-pattern-detection`. No punctuation-only rules remain, and the Python scanner's cut-tier word bans are removed.
 - **Co-authored-by trailers:** the push helper and the CI commit-identity check rejected every `Co-authored-by` trailer, so a merged outside contribution could not credit its author. A trailer now passes when it is in `Name <email>` form and names no AI tool or bot, and one rule in `check-commit-identity.mjs` serves both checks. `Generated with` lines stay rejected, and author, committer and signing requirements are unchanged (#4807).
 

@@ -2,13 +2,15 @@ import { assertStartupRuleDelivery } from '../helpers/rule-delivery-context.js';
 /**
  * Practical end-to-end coverage for `aiwg use --provider grok-build`.
  * Project deploy, $GROK_HOME user mirroring, registry record, and receipts.
- * Reviewed project removal is covered here; live `grok inspect` verification
- * remains separate from this deterministic absent-binary integration path.
+ * Reviewed project removal (including the use → remove round trip) is covered
+ * here; live `grok inspect` runs in grok-build-live-inspect.test.ts when a
+ * real binary is available.
  *
  * @issue #2575
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync, symlinkSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -300,5 +302,84 @@ describe('aiwg use grok-build e2e (#2575)', () => {
     expect(readFileSync(path.join(project, '.grok', 'config.toml'), 'utf8')).toBe(operatorConfig);
     expect(existsSync(path.join(project, 'AGENTS.md'))).toBe(true);
     expect(JSON.parse(readFileSync(path.join(project, '.aiwg', 'aiwg.config'), 'utf8')).installed?.all).toBeUndefined();
+  }, 180_000);
+
+  it('round-trips use → remove: AIWG Grok artifacts leave, operator files stay byte-identical (#2577)', () => {
+    const home = isolated('aiwg-grok-roundtrip-home-');
+    const project = isolated('aiwg-grok-roundtrip-project-');
+    const grokHome = path.join(home, 'grok-home');
+    const operatorFiles: Record<string, string> = {
+      'README.md': '# Operator readme\n',
+      '.grok/config.toml': '[mcp_servers.operator]\ncommand = "operator-tool"\n',
+      '.grok/skills/operator/SKILL.md': '# Operator-owned project skill\n',
+      '.grok/rules/operator-rule.md': '# Operator-owned rule\n',
+      '.grok/agents/operator-agent.md': '---\nname: operator-agent\ndescription: Operator agent\n---\nOperator body.\n',
+    };
+    for (const [relative, content] of Object.entries(operatorFiles)) {
+      mkdirSync(path.dirname(path.join(project, relative)), { recursive: true });
+      writeFileSync(path.join(project, relative), content);
+    }
+    mkdirSync(path.join(home, '.aiwg'), { recursive: true });
+    writeFileSync(path.join(home, '.aiwg', 'channel.json'), JSON.stringify({ channel: 'edge', edgePath: REPO_ROOT, devMode: true }));
+    const env = {
+      HOME: home,
+      USERPROFILE: home,
+      XDG_CACHE_HOME: path.join(home, '.cache'),
+      XDG_CONFIG_HOME: path.join(home, '.config'),
+      XDG_DATA_HOME: path.join(home, '.local', 'share'),
+      AIWG_USER_REGISTRY_PATH: path.join(home, '.aiwg', 'installed.json'),
+      AIWG_TEST_PROJECT_ROOT: project,
+      GROK_HOME: grokHome,
+      PATH: path.dirname(process.execPath),
+    };
+    const snapshot = () => {
+      const files = new Map<string, string>();
+      const walk = (dir: string) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else files.set(path.relative(project, full).split(path.sep).join('/'),
+            createHash('sha256').update(readFileSync(full)).digest('hex'));
+        }
+      };
+      walk(project);
+      return files;
+    };
+    const before = snapshot();
+
+    const use = runUse(['use', 'all', '--provider', 'grok-build', '--scope', 'project', '--json'], env, project);
+    expect(use.status, use.stderr || use.stdout).toBe(0);
+    const deployed = snapshot();
+    const emittedRules = [...deployed.keys()].filter(file => file.startsWith('.grok/rules/') && !before.has(file));
+    expect(emittedRules, 'grok-build emits native rules').toContain('.grok/rules/.aiwg-manifest.json');
+    expect(emittedRules.filter(file => file.endsWith('.md')).length).toBeGreaterThan(1);
+    expect(deployed.has('.grok-build/RULES-BOUND.md')).toBe(true);
+    expect([...deployed.keys()].some(file => /^\.grok\/skills\/aiwg-[^/]+\/SKILL\.md$/.test(file))).toBe(true);
+
+    // An operator edit to an emitted rule is preserved and blocks a clean removal.
+    const editedRule = emittedRules.find(file => file.endsWith('.md') && !file.endsWith('RULES-INDEX.md'))!;
+    const editedPath = path.join(project, editedRule);
+    const originalRule = readFileSync(editedPath, 'utf8');
+    writeFileSync(editedPath, `${originalRule}\nOperator rule edit.\n`);
+    const blocked = runRemoval(['remove', 'grok-build', '--provider', 'grok-build', '--dry-run'], env, project);
+    expect(blocked.status).toBe(1);
+    expect(blocked.stdout + blocked.stderr).toContain(`Preserved modified or unverifiable: ${editedRule.split('/').join(path.sep)}`);
+    writeFileSync(editedPath, originalRule);
+
+    const removal = runRemoval(['remove', 'grok-build', '--provider', 'grok-build'], env, project);
+    expect(removal.status, removal.stderr || removal.stdout).toBe(0);
+    const after = snapshot();
+
+    // Operator-owned files are byte-identical.
+    for (const [file, digest] of before) expect(after.get(file), file).toBe(digest);
+    // Every other surviving file is a documented shared-context or AIWG state file.
+    const sharedContext = new Set(['AGENTS.md', 'AIWG.md', 'WORKSPACE.md', '.gitignore']);
+    const residual = [...after.keys()].filter(file => !before.has(file)
+      && !sharedContext.has(file) && !file.startsWith('.aiwg/'));
+    expect(residual, 'no Grok Build provider residue after reviewed removal').toEqual([]);
+    expect(existsSync(path.join(project, '.grok-build'))).toBe(false);
+    expect(existsSync(path.join(project, '.grok', 'rules', '.aiwg-manifest.json'))).toBe(false);
+    // Project scope never writes the user-level Grok home.
+    expect(existsSync(grokHome) ? readdirSync(grokHome) : []).toEqual([]);
   }, 180_000);
 });
