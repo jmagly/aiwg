@@ -46,6 +46,11 @@ describe("Fortemi consolidated dataset tool binding", () => {
     await expect(client.execute(request, `sha256:${"0".repeat(64)}`)).rejects.toThrow("CONFORMANCE_FORTEMI_PLAN_NOT_APPROVED");
     expect(actions(callTool)).not.toContain("execute");
     expect(await client.execute(request, receipt.requestDigest)).toEqual(receipt);
+    const corrupted = { ...receipt, receiptDigest: `sha256:${"0".repeat(64)}` };
+    const corruptTransport = stub({ execute: { state: receipt.state, verification: receipt.verification, receipt: corrupted } });
+    await expect(new FortemiDatasetExecutionClient({ callTool: corruptTransport }).execute(request, receipt.requestDigest))
+      .rejects.toThrow("CONFORMANCE_FORTEMI_RECEIPT_INVALID:RECEIPT_DIGEST_MISMATCH");
+    expect(actions(corruptTransport)).toEqual(["capabilities", "preview", "execute"]);
   });
 
   it("rejects legacy validation revisions before preview or execution", async () => {
