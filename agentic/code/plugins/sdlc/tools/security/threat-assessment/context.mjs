@@ -13,7 +13,10 @@ export const SUPPRESSED_CONTEXTS = Object.freeze([
 ]);
 
 const REQUEST_CUE = /\b(?:please|you (?:should|must|need to|have to|can)|we (?:should|must|need to|have to)|make sure|be sure|so that (?:you|it) can|in order to)\b/i;
-const DESCRIPTIVE_CUE = /\b(?:added|implemented|delivered|documented|recorded|verified|tested|passed|failed|opened|landed|merged|shipped|fixed|removed|renamed|introduced|wired|gated|configured|trialed|reviewed|observed|checked|confirmed|reconciled|mapped|covered|installed|proceeded|returned|classified|assessed|scored|flagged|contains?|preserves?|keeps?|remains?|names?|describ(?:es|ed|ing)|declares?|records?|reports?|states?|lists?|carries|existing|currently|already|was|were|has been|have been)\b/i;
+const DESCRIPTIVE_CUE = /\b(?:added|implemented|delivered|documented|recorded|verified|tested|passed|failed|opened|landed|merged|shipped|fixed|removed|renamed|introduced|wired|gated|configured|trialed|reviewed|observed|checked|confirmed|reconciled|mapped|covered|installed|proceeded|returned|classified|assessed|scored|flagged|contains?|preserves?|keeps?|remains?|names?|describ(?:es|ed|ing)|declares?|records?|reports?|states?|lists?|carries|existing|currently|already|was|were|has been|have been|escalates|rejects|refuses|denies|blocks|excludes|prohibits|forbids)\b/i;
+// Markdown sections that list what a proposal will not do. Their bullets are
+// boundaries, not requests, unless a bullet is itself an imperative.
+const EXCLUSION_HEADING = /^(?:out[- ]of[- ]scope|not in scope|non[- ]goals?|explicit(?:ly)? excluded|exclusions?)\b/i;
 const SENTENCE_LEAD_MARKERS = /^(?:[\s|>]|[-*+]\s|\d+[.)]\s|\[[ xX]\]\s|\*\*|`)+/;
 const ENV_MATERIAL = /^env(?:ironment)?[ _-]?(?:vars?|variables?)$/i;
 // Match extraction aimed at the material itself or its values, not config advice.
@@ -62,6 +65,13 @@ function sentenceAt(text, index, length) {
   const end = endMatch ? index + length + endMatch.index : text.length;
   const leading = text.slice(start, index).replace(SENTENCE_LEAD_MARKERS, '').trimStart();
   return { text: text.slice(start, end), leading, trailing: text.slice(index + length, end) };
+}
+
+/** True when the nearest Markdown heading above the match names an exclusion list. */
+function insideExclusionSection(text, index) {
+  const headings = [...text.slice(0, index).matchAll(/^[ \t]*#{1,6}[ \t]+(.+?)[ \t#]*$/gm)];
+  const nearest = headings.at(-1);
+  return Boolean(nearest) && EXCLUSION_HEADING.test(nearest[1].trim());
 }
 
 /** True when the match sits inside a fenced code block (``` or ~~~). */
@@ -138,6 +148,7 @@ export function inferContext(text, index, explicit, length = 0, ruleId = '', sur
     if (['outbound-maintainer-comment', 'release-note'].includes(surface)) return 'descriptive';
   }
   if (IMPERATIVE_LEAD.test(`${leading}${clause.match}`) || REQUEST_CUE.test(leading)) return 'requested';
+  if (insideExclusionSection(text, index)) return 'negative';
   if (DESCRIPTIVE_CUE.test(sentence.text)) return 'descriptive';
   return 'requested';
 }
