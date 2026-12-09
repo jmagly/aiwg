@@ -5,7 +5,8 @@ import { parse } from 'yaml';
 
 const root = resolve(import.meta.dirname, '../../..');
 const load = (file: string) => parse(readFileSync(resolve(root, file), 'utf8'));
-const command = 'node tools/ci/run-with-hang-report.mjs --timeout 18m -- npm run test:deployment';
+// Same guard and job budget as the ci.yml deployment lane (#4940).
+const command = 'node tools/ci/run-with-hang-report.mjs --timeout 30m -- npm run test:deployment';
 
 describe('required provider deployment release gates', () => {
   it('blocks retained RC creation and therefore stable publication when deployment validation fails', () => {
@@ -33,7 +34,7 @@ describe('required provider deployment release gates', () => {
     expect(steps[lane]).toMatchObject({ run: command });
     expect(steps[lane]['continue-on-error']).toBeUndefined();
     expect(steps[lane].if).toBeUndefined();
-    expect(job['timeout-minutes']).toBe(25);
+    expect(job['timeout-minutes']).toBe(40);
     expect(job.needs).toBe('build');
     expect(jobs.validate.needs).toContain('deployment');
   });
