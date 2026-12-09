@@ -62,7 +62,7 @@ function runAiwg(args: string[], env: NodeJS.ProcessEnv, cwd: string) {
   const routerUrl = pathToFileURL(path.join(REPO_ROOT, 'src/cli/router.ts')).href;
   const runner = `import { run } from ${JSON.stringify(routerUrl)}; await run(process.argv.slice(1), { cwd: process.env.AIWG_TEST_PROJECT_ROOT }); process.exit(typeof process.exitCode === 'number' ? process.exitCode : 0);`;
   const result = spawnSync(process.execPath, ['--import', pathToFileURL(require.resolve('tsx')).href, '--eval', runner, ...args], {
-    cwd, env, encoding: 'utf8', timeout: 180_000,
+    cwd, env, encoding: 'utf8', timeout: 360_000,
   });
   let json: Record<string, unknown> = {};
   try { json = result.stdout ? JSON.parse(result.stdout) : {}; } catch { json = { raw: result.stdout }; }
@@ -106,7 +106,8 @@ describe.skipIf(!GROK)('live grok inspect after aiwg use --provider grok-build (
     if (!trusted) skip(`grok at ${grok} could not record headless folder trust in a disposable HOME`);
     expect(readFileSync(path.join(grokHome, 'trusted_folders.toml'), 'utf8')).toContain(project);
 
-    const use = runAiwg(['use', 'all', '--provider', 'grok-build', '--scope', 'project', '--json'], env, project);
+    // --copy compiles native agents so inspect also covers .grok/agents.
+    const use = runAiwg(['use', 'all', '--provider', 'grok-build', '--scope', 'project', '--copy', '--json'], env, project);
     expect(use.status, use.stderr || use.stdout).toBe(0);
     const provider = (use.json.providers as Array<{ provider: string; verificationLevel?: string; findings: Array<{ id: string; severity: string }> }>)
       .find(entry => entry.provider === 'grok-build');
@@ -123,6 +124,11 @@ describe.skipIf(!GROK)('live grok inspect after aiwg use --provider grok-build (
     const rules = managed(path.join(project, '.grok', 'rules'));
     expect(rules.length).toBeGreaterThan(1);
     for (const rule of rules) expect(instructions, rule).toContain(path.join('.grok', 'rules', rule));
+    const agents = managed(path.join(project, '.grok', 'agents'));
+    expect(agents.length).toBeGreaterThan(0);
+    const projectAgents = new Set((report.agents ?? []).filter(agent => agent.source?.type === 'project')
+      .map(agent => path.basename(agent.source?.path ?? '')));
+    for (const agent of agents) expect(projectAgents.has(agent), agent).toBe(true);
     const projectSkills = new Set((report.skills ?? []).filter(skill => skill.source?.type === 'project').map(skill => skill.name));
     const skillsDir = path.join(project, '.grok', 'skills');
     const deployedSkills = existsSync(skillsDir)
@@ -136,8 +142,9 @@ describe.skipIf(!GROK)('live grok inspect after aiwg use --provider grok-build (
     const afterRemoval = inspect(grok, [], env, project);
     expect((afterRemoval.projectInstructions ?? []).filter(entry => entry.fileType === 'rules')).toEqual([]);
     expect((afterRemoval.skills ?? []).filter(skill => skill.source?.type === 'project')).toEqual([]);
+    expect((afterRemoval.agents ?? []).filter(agent => agent.source?.type === 'project')).toEqual([]);
     expect(readFileSync(path.join(project, 'README.md'), 'utf8')).toBe('# Operator readme\n');
-  }, 300_000);
+  }, 420_000);
 });
 
 describe.skipIf(Boolean(GROK))('live grok inspect (binary absent)', () => {

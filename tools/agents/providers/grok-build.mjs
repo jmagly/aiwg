@@ -288,17 +288,34 @@ export function uninstall(target, opts = {}) {
   const manifestSurfaces = [
     { dir: path.join(native, 'agents'), label: 'agent', accepts: record => record?.source === 'bundled' },
     { dir: path.join(native, 'rules'), label: 'rule', accepts: record => ['rule', 'rule-index'].includes(record?.kind) },
-    { dir: path.join(root, '.grok-build'), label: 'bound-rules', accepts: record => record?.kind === 'generated' },
+    { dir: path.join(root, '.grok-build'), label: 'bound-rules', accepts: (record, name) => name === 'RULES-BOUND.md' && record?.kind === 'generated' },
   ];
+  const isRealDirectory = dir => {
+    const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
+    return Boolean(stat?.isDirectory()) && !stat.isSymbolicLink();
+  };
   for (const surface of manifestSurfaces) {
     const manifestPath = path.join(surface.dir, '.aiwg-manifest.json');
     if (!fs.existsSync(manifestPath)) continue;
     if (fs.lstatSync(surface.dir).isSymbolicLink() || fs.lstatSync(manifestPath).isSymbolicLink()) {
       throw new Error(`Refusing symlinked Grok Build ${surface.label} manifest`);
     }
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    manifests.set(surface.dir, { manifest, manifestPath });
-    for (const [name, record] of Object.entries(manifest.managed ?? {})) {
+    // A corrupt or non-regular receipt makes only this surface unverifiable;
+    // independently verified skills and other surfaces are still removable.
+    let manifest;
+    try {
+      if (!fs.lstatSync(manifestPath).isFile()) throw new Error('not a regular file');
+      manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)
+        || (manifest.managed !== undefined && (typeof manifest.managed !== 'object' || manifest.managed === null || Array.isArray(manifest.managed)))) {
+        throw new Error('invalid receipt shape');
+      }
+    } catch {
+      skipped.push(path.relative(root, manifestPath)); continue;
+    }
+    manifest.managed ??= {};
+    manifests.set(surface.dir, { manifest, manifestPath, realDir: fs.realpathSync(surface.dir) });
+    for (const [name, record] of Object.entries(manifest.managed)) {
       if (path.basename(name) !== name || !name.endsWith('.md')) continue;
       const file = path.join(surface.dir, name);
       const relative = path.relative(root, file);
@@ -306,7 +323,7 @@ export function uninstall(target, opts = {}) {
         skipped.push(relative); continue;
       }
       const digest = `sha256:${createHash('sha256').update(fs.readFileSync(file)).digest('hex')}`;
-      if (surface.accepts(record) && record.hash === digest) planned.push(relative);
+      if (surface.accepts(record, name) && record.hash === digest) planned.push(relative);
       else skipped.push(relative);
     }
   }
@@ -325,7 +342,12 @@ export function uninstall(target, opts = {}) {
         const name = path.basename(file);
         const tracked = manifests.get(path.dirname(file));
         const record = tracked?.manifest.managed?.[name];
-        const digest = fs.existsSync(file) && !fs.lstatSync(file).isSymbolicLink()
+        // Re-verify the parent right before mutating: it must still be the same
+        // real directory planned above, not a symlink swapped in since.
+        if (!tracked || !isRealDirectory(path.dirname(file)) || fs.realpathSync(path.dirname(file)) !== tracked.realDir) {
+          skipped.push(relative); continue;
+        }
+        const digest = fs.existsSync(file) && !fs.lstatSync(file).isSymbolicLink() && fs.lstatSync(file).isFile()
           ? `sha256:${createHash('sha256').update(fs.readFileSync(file)).digest('hex')}` : '';
         if (!record || digest !== record.hash) { skipped.push(relative); continue; }
         fs.unlinkSync(file);
@@ -336,6 +358,8 @@ export function uninstall(target, opts = {}) {
     }
     for (const [dir, tracked] of manifests) {
       if (!tracked.changed) continue;
+      if (!isRealDirectory(dir) || fs.realpathSync(dir) !== tracked.realDir
+        || fs.lstatSync(tracked.manifestPath).isSymbolicLink()) continue;
       if (Object.keys(tracked.manifest.managed).length === 0) {
         fs.unlinkSync(tracked.manifestPath);
         // Drop the directory only when AIWG emptied it; operator files keep it.

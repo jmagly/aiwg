@@ -1376,15 +1376,31 @@ export function renderUseDeploymentResult(
  * malformed receipts yield no expectations rather than a false failure.
  */
 export async function grokManagedInspectExpectations(projectRoot: string): Promise<{ rulePaths: string[]; agentNames: string[] }> {
-  const { existsSync: exists, lstatSync, readFileSync } = await import('node:fs');
+  const { lstatSync, readFileSync } = await import('node:fs');
+  const { createHash } = await import('node:crypto');
+  const realDirectory = (dir: string) => {
+    const stat = lstatSync(dir, { throwIfNoEntry: false });
+    return Boolean(stat?.isDirectory()) && !stat!.isSymbolicLink();
+  };
+  const regularFile = (file: string) => {
+    const stat = lstatSync(file, { throwIfNoEntry: false });
+    return Boolean(stat?.isFile()) && !stat!.isSymbolicLink();
+  };
   const managedNames = (dir: string, accepts: (record: Record<string, unknown>) => boolean): string[] => {
     const manifest = path.join(dir, '.aiwg-manifest.json');
     try {
-      if (!exists(manifest) || lstatSync(dir).isSymbolicLink() || lstatSync(manifest).isSymbolicLink()) return [];
+      // Every component AIWG owns must be a real directory or regular file;
+      // a symlinked .grok, a FIFO, or a replaced payload yields no expectation.
+      if (!realDirectory(path.dirname(dir)) || !realDirectory(dir) || !regularFile(manifest)) return [];
       const parsed = JSON.parse(readFileSync(manifest, 'utf8')) as { managed?: Record<string, Record<string, unknown>> };
       return Object.entries(parsed.managed ?? {})
-        .filter(([name, record]) => path.basename(name) === name && name.endsWith('.md') && accepts(record ?? {})
-          && exists(path.join(dir, name)))
+        .filter(([name, record]) => {
+          if (path.basename(name) !== name || !name.endsWith('.md') || !accepts(record ?? {})) return false;
+          const file = path.join(dir, name);
+          if (!regularFile(file)) return false;
+          // Only unchanged AIWG bytes are required discoveries.
+          return record?.hash === `sha256:${createHash('sha256').update(readFileSync(file)).digest('hex')}`;
+        })
         .map(([name]) => name)
         .sort();
     } catch {

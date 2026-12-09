@@ -5,7 +5,7 @@
  * @issue #2577
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -86,9 +86,40 @@ describe('grok-build uninstall: native rules and bound-rules index', () => {
     expect(report.skipped).toContain(join('.grok', 'rules', 'kept-rule.md'));
     expect(existsSync(join(rules, 'kept-rule.md'))).toBe(true);
   });
+
+  it('only removes RULES-BOUND.md from .grok-build, even for other generated receipts', () => {
+    const { root, bound } = fixture();
+    writeFileSync(join(bound, 'OTHER.md'), '# Other\n');
+    const manifest = JSON.parse(readFileSync(join(bound, '.aiwg-manifest.json'), 'utf8'));
+    manifest.managed['OTHER.md'] = { hash: digest('# Other\n'), kind: 'generated' };
+    writeFileSync(join(bound, '.aiwg-manifest.json'), JSON.stringify(manifest));
+    const report = uninstall(root, { srcRoot: REPO_ROOT });
+    expect(report.skipped).toContain(join('.grok-build', 'OTHER.md'));
+    expect(existsSync(join(bound, 'OTHER.md'))).toBe(true);
+    expect(existsSync(join(bound, 'RULES-BOUND.md'))).toBe(false);
+  });
+
+  it('treats a corrupt rules receipt as unverifiable without blocking agent removal', () => {
+    const { root, rules, agents } = fixture();
+    writeFileSync(join(rules, '.aiwg-manifest.json'), '{not json');
+    const report = uninstall(root, { srcRoot: REPO_ROOT });
+    expect(report.skipped).toContain(join('.grok', 'rules', '.aiwg-manifest.json'));
+    expect(existsSync(join(rules, 'kept-rule.md'))).toBe(true);
+    expect(existsSync(join(agents, 'aiwg-agent.md'))).toBe(false);
+  });
 });
 
 describe('grokManagedInspectExpectations', () => {
+  it('does not require edited rules or anything under a symlinked .grok', async () => {
+    const { root, rules } = fixture();
+    writeFileSync(join(rules, 'edited-rule.md'), '# AIWG rule two\nOperator edit.\n');
+    expect((await grokManagedInspectExpectations(root)).rulePaths).not.toContain(join('.grok', 'rules', 'edited-rule.md'));
+    const linked = mkdtempSync(join(tmpdir(), 'aiwg-grok-linked-'));
+    roots.push(linked);
+    symlinkSync(join(root, '.grok'), join(linked, '.grok'), 'dir');
+    expect(await grokManagedInspectExpectations(linked)).toEqual({ rulePaths: [], agentNames: [] });
+  });
+
   it('derives rule paths and frontmatter agent names from receipts only', async () => {
     const { root } = fixture();
     const expected = await grokManagedInspectExpectations(root);
