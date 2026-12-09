@@ -4,12 +4,16 @@ import { z } from 'zod';
 import { evaluationManifestSchema, preregistrationSchema, stimulusSchema } from '../../src/writing/voice-evaluation.js';
 import { evaluationStudySchema, evaluationBlindSchema, evaluationCalibrationSchema } from '../../src/writing/voice-evaluation-records.js';
 import { evaluationReportSchema, evaluationCalibrationResultSchema } from '../../src/writing/voice-evaluation-report-schema.js';
-const schemas = { report: evaluationReportSchema, result: evaluationCalibrationResultSchema, manifest: evaluationManifestSchema, preregistration: preregistrationSchema, stimulus: stimulusSchema, study: evaluationStudySchema, blind: evaluationBlindSchema, calibration: evaluationCalibrationSchema };
+import { evaluationSnapshotSchema, evaluationCurrentSchema, evaluationFreshnessSchema } from '../../src/writing/voice-evaluation-freshness.js';
+const schemas = { snapshot: evaluationSnapshotSchema, current: evaluationCurrentSchema, freshness: evaluationFreshnessSchema, report: evaluationReportSchema, result: evaluationCalibrationResultSchema, manifest: evaluationManifestSchema, preregistration: preregistrationSchema, stimulus: stimulusSchema, study: evaluationStudySchema, blind: evaluationBlindSchema, calibration: evaluationCalibrationSchema };
 const uri = (name: string) => `https://aiwg.io/schemas/writing/voice-evaluation-${name}.v1.schema.json`;
 for (const [name, schema] of Object.entries(schemas)) {
   const value = z.toJSONSchema(schema) as Record<string, any>;
   value.$id = uri(name);
   if (name === 'study') for (const field of ['manifest', 'preregistration']) value.properties[field] = { $ref: uri(field) };
+  if (name === 'snapshot') value.properties.stimulusIds.uniqueItems = true;
+  if (name === 'study') value.properties.snapshots.items = { $ref: uri('snapshot') };
+  if (name === 'report') value.properties.reevaluation = { $ref: uri('freshness') };
   if (name === 'study') value.properties.stimuli.items = { $ref: uri('stimulus') };
   if (name === 'blind') value.properties.privateKeyMap.items.properties.items.items.properties.stimulus = { $ref: uri('stimulus') };
   if (name === 'report') value.properties.calibration = { anyOf: [{ $ref: uri('result') }, { type: 'null' }] };

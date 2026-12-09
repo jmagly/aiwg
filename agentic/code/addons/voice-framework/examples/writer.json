@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "smoke-writer",
+  "version": "1.0.0",
+  "name": "Synthetic smoke writer",
+  "provenance": {
+    "source": "Synthetic example, not an enrolled author",
+    "license": "CC0-1.0"
+  },
+  "samples": [],
+  "preferences": [
+    {
+      "id": "direct",
+      "key": "directness",
+      "value": "direct",
+      "origin": "explicit",
+      "confidence": "high"
+    }
+  ]
+}

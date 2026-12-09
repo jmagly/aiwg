@@ -1,0 +1,30 @@
+{
+  "sliceId": "synthetic-article",
+  "authorId": "author-a",
+  "channel": "article",
+  "consumer": "local-api",
+  "language": "en",
+  "stimulusIds": [
+    "a-test-family-a-r0v0e0",
+    "a-test-family-a-r0v0e1",
+    "a-test-family-a-r0v1e0",
+    "a-test-family-a-r0v1e1",
+    "a-test-family-a-r1v0e0",
+    "a-test-family-a-r1v0e1",
+    "a-test-family-a-r1v1e0",
+    "a-test-family-a-r1v1e1",
+    "a-test-minimal-editing"
+  ],
+  "model": {
+    "id": "family-a",
+    "sha256": "not-a-digest"
+  },
+  "profile": {
+    "id": "synthetic-writer",
+    "sha256": "fa1300adea006eb9da2e5f051c0509ac70dda01fdcecbdc537c05c774216ed8e"
+  },
+  "template": {
+    "id": "synthetic-template",
+    "sha256": "e87b8b915fc1917db35a25da9bc88d4d09bebf25018772da17a34d6e63838fc8"
+  }
+}

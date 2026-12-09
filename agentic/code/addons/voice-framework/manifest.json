@@ -21,7 +21,9 @@
     "writing-briefs",
     "writer-profiles",
     "channel-packs",
-    "writing-receipts"
+    "writing-receipts",
+    "opt-in-rollout",
+    "evaluation-freshness"
   ],
   "entry": {
     "rules": "rules/",

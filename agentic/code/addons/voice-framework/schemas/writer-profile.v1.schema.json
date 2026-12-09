@@ -73,8 +73,8 @@
       "allOf": [
         {
           "if": {"properties": {"partition": {"const": "holdout"}}, "required": ["partition"]},
-          "then": {"required": ["topic", "holdoutGroup"]},
-          "else": {"not": {"required": ["holdoutGroup"]}}
+          "then": {"properties": {"topic": true, "holdoutGroup": true}, "required": ["topic", "holdoutGroup"]},
+          "else": {"not": {"properties": {"holdoutGroup": true}, "required": ["holdoutGroup"]}}
         }
       ]
     },
@@ -185,7 +185,7 @@
         },
         {
           "if": {"properties": {"origin": {"const": "inferred"}}},
-          "then": {"required": ["evidence"], "properties": {"evidence": {"minItems": 1}}, "not": {"required": ["statement"]}}
+          "then": {"required": ["evidence"], "properties": {"evidence": {"type": "array", "minItems": 1}}, "not": {"properties": {"statement": true}, "required": ["statement"]}}
         }
       ]
     },
@@ -218,8 +218,8 @@
       "allOf": [
         {
           "if": {"properties": {"action": {"const": "set"}}},
-          "then": {"required": ["value"]},
-          "else": {"not": {"required": ["value"]}}
+          "then": {"properties": {"value": true}, "required": ["value"]},
+          "else": {"not": {"properties": {"value": true}, "required": ["value"]}}
         },
         {
           "if": {"properties": {"key": {"const": "dialect"}, "action": {"const": "set"}}},

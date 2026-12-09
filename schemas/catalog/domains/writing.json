@@ -468,6 +468,112 @@
       "publication": {
         "public": true
       }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-current",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-current.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-current.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/evaluation-current.v1.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/evaluation-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-freshness",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-freshness.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-freshness.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [],
+        "invalid": [
+          "test/fixtures/writing/evaluation-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "writing.voice-evaluation-snapshot",
+      "id": "https://aiwg.io/schemas/writing/voice-evaluation-snapshot.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/writing/voice-evaluation-snapshot.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "writing-evaluation",
+          "boundary": "Offline study records and advisory diagnostics; human evidence not established."
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/writing/evaluation-snapshot.v1.json"
+        ],
+        "invalid": [
+          "test/fixtures/writing/evaluation-snapshot-invalid.v1.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
     }
   ]
 }

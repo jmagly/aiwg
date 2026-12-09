@@ -30,6 +30,7 @@
         "additionalProperties": false
       }
     },
+    "snapshots": {"type":"array","items":{"$ref":"https://aiwg.io/schemas/writing/voice-evaluation-snapshot.v1.schema.json"}},
     "stimuli": {"type":"array","items":{"$ref":"https://aiwg.io/schemas/writing/voice-evaluation-stimulus.v1.schema.json"}},
     "ratings": {
       "type": "array",

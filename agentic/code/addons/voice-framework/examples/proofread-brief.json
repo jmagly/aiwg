@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "smoke-brief",
+  "operation": "proofread-only",
+  "reader": {
+    "task": "Assess the preview",
+    "audience": "operators",
+    "requirements": []
+  },
+  "intendedAction": "Try the preview.",
+  "exclusions": [],
+  "inputs": [
+    {
+      "id": "draft",
+      "kind": "existing-draft",
+      "text": "The adpater is experimental. Try the preview.",
+      "sha256": "bb1158bc425ae7ed4ba11456dda6699094ed7c221fa3918585a42b03b36e12dc",
+      "provenance": {
+        "source": "Synthetic smoke fixture",
+        "version": "1"
+      },
+      "authorApproved": true
+    }
+  ],
+  "propositions": [
+    {
+      "id": "preview",
+      "text": "is experimental",
+      "evidenceStrength": "experimental",
+      "qualifiers": [
+        "experimental"
+      ],
+      "evidence": [
+        {
+          "inputId": "draft",
+          "start": 12,
+          "end": 27
+        }
+      ]
+    }
+  ],
+  "limitations": [],
+  "authorClaims": [],
+  "sourceInputId": "draft",
+  "permissions": {
+    "rephrase": false,
+    "reorder": false,
+    "addContent": false,
+    "corrections": [
+      {
+        "id": "typo-1",
+        "start": 4,
+        "end": 11,
+        "expected": "adpater",
+        "replacement": "adapter",
+        "reason": "Authorized synthetic typo correction",
+        "authorAuthorized": true
+      }
+    ]
+  }
+}

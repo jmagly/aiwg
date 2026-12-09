@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { integer } from '../schema/zod-validation.mjs';
 import { EVALUATION_DIMENSIONS, evaluationManifestSchema } from './voice-evaluation.js';
 import { evaluationControlScoreSchema } from './voice-evaluation-metrics.js';
+import { evaluationFreshnessSchema } from './voice-evaluation-freshness.js';
 const count = integer().nonnegative();
 const nullable = z.number().finite().nullable();
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -24,6 +25,7 @@ export const evaluationCalibrationResultSchema = z.strictObject({
 export const evaluationReportSchema = z.strictObject({
   schemaVersion: z.literal(1), status: z.literal('advisory'),
   design: z.strictObject({ designComplete: z.boolean(), gaps: z.array(z.string()), humanEvaluation: z.literal('not-established'), qualityVerdict: z.literal('not-established') }),
+  reevaluation: evaluationFreshnessSchema.optional(),
   selectorAblations: z.strictObject({ complete: z.boolean(), gaps: z.array(z.string()) }),
   controls: z.array(z.strictObject({ metricVersion: z.string(), observations: z.array(evaluationControlScoreSchema), sameAuthorDifferentTopic: nullable, differentAuthorSameTopic: nullable, authorMinusTopic: nullable, topicLeakageSignal: z.boolean().nullable(), missing: count, publicationGate: z.literal(false) })),
   diversity: z.strictObject({ metricVersion: z.literal('surface-style-v1'), comparisons: count, strata: z.array(stratum.extend({ observations: count })), calibration: z.literal('not-established'), authorshipCertification: z.literal(false), publicationGate: z.literal(false) }),

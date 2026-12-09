@@ -1,5 +1,7 @@
 # Troubleshoot output modes
 
+“Show why my selected voice had no effect, then restore only the settings I changed.”
+
 ## The selected mode has no visible effect
 
 Run:
@@ -92,3 +94,48 @@ aiwg output-mode status
 ```
 
 The final status should report `Effective output mode: unaltered` and `No transformations active.`
+
+## Restore a prior profile without losing unrelated settings
+
+“Temporarily try this voice, then restore my previous writer and keep my channel.”
+
+Record `aiwg output-mode status` before changing selections. Disable a conflicting
+voice explicitly before enabling another. To roll back, disable only the temporary
+voice in the scope you changed, then re-enable the prior ID in its original scope.
+`clear` removes every selection in that scope; use it only when that is intended.
+Invocation selections expire with the call. Clearing settings does not undo saved
+text edits, accepted learning or migrations; use their separate undo receipts.
+The [packaged smoke](quickstart.md#run-the-packaged-examples) verifies no-op rollback.
+
+## Proofreading rewrote more than the authorized span
+
+“Apply only typo-1 and preserve everything else.”
+
+Use a `proofread-only` brief and `aiwg writing proofread --brief proofread-brief.json
+--profile smoke-writer --correction typo-1 --output reviewed.txt` from the quickstart.
+No `--correction` selects all listed author-authorized corrections. A voice rewrite
+requires a separate operation and final review. The command never runs a model.
+
+## `voice-apply` will not run, or MCP did not rewrite text
+
+`voice-apply` is an instructional skill, without a `run skill` entrypoint. Inspect it
+at `$AIWG_ROOT/agentic/code/addons/voice-framework/skills/voice-apply/SKILL.md`
+as shown in the quickstart. Its Python loader only exports profiles. MCP writer
+resources only return scoped metadata or shared profiles. Neither is a generation
+adapter. Use an explicit participating callback or prompt handoff; see the
+[consumer limits](rollout.md). JSON/tool/protocol output remains unchanged.
+
+## Evaluation evidence became stale
+
+“Which author/channel/model slices need re-evaluation after this template change?”
+
+```sh
+aiwg writing evaluate --input study.json --current current.json --json
+```
+
+The report's `reevaluation.slices` names affected slices and model/profile/template
+change or missing-identity reasons. `reevaluation.gaps` reports unpinned stimuli;
+legacy records have `evaluation-snapshots-not-supplied`. Missing current pins never
+mean fresh evidence. This read-only check remains advisory, even for stale slices;
+there is no fail-on target. Follow the [snapshot contract](independent-evaluation.md#change-trigger)
+and collect new evidence before widening coverage. A current hash is not a quality verdict.

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "models": [
+    {
+      "id": "family-a",
+      "sha256": "7fd529c0ca01b0ae08a309fbffacffccec2369df253863b8c58ebb8010e5f07f"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "synthetic-writer",
+      "sha256": "fa1300adea006eb9da2e5f051c0509ac70dda01fdcecbdc537c05c774216ed8e"
+    }
+  ],
+  "templates": [
+    {
+      "id": "synthetic-template",
+      "sha256": "e87b8b915fc1917db35a25da9bc88d4d09bebf25018772da17a34d6e63838fc8"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "id": "smoke-brief",
+  "operation": "edit-existing",
+  "reader": {
+    "task": "Assess the preview",
+    "audience": "operators",
+    "requirements": []
+  },
+  "intendedAction": "Try the preview.",
+  "exclusions": [],
+  "inputs": [
+    {
+      "id": "draft",
+      "kind": "existing-draft",
+      "text": "The adapter is experimental. Use the preview.",
+      "sha256": "07db1aa5753246a9adead9306a95d5d740f0c4055086a861feb1c0234b895aac",
+      "provenance": {
+        "source": "Synthetic smoke fixture",
+        "version": "1"
+      },
+      "authorApproved": true
+    }
+  ],
+  "propositions": [
+    {
+      "id": "preview",
+      "text": "The adapter is experimental. Use the preview.",
+      "evidenceStrength": "experimental",
+      "qualifiers": [
+        "experimental"
+      ],
+      "evidence": [
+        {
+          "inputId": "draft",
+          "start": 0,
+          "end": 45
+        }
+      ]
+    }
+  ],
+  "limitations": [],
+  "authorClaims": [],
+  "sourceInputId": "draft",
+  "permissions": {
+    "rephrase": true,
+    "reorder": false,
+    "addContent": false,
+    "corrections": []
+  }
+}

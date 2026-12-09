@@ -6,6 +6,8 @@ import { evaluationReportSchema } from './voice-evaluation-report-schema.js';
 import { measureEvaluationControls, measureVoiceDiversity } from './voice-evaluation-metrics.js';
 import { scoreVoiceCalibration } from './voice-evaluation-review.js';
 
+import { assessEvaluationFreshness } from './voice-evaluation-freshness.js';
+
 function selectorEvidence(study: EvaluationStudy) {
   const evidence = study.selectorAblations ?? []; const gaps: string[] = [];
   if (!evidence.length) return { complete: false, gaps: ['selector-ablation-evidence-not-supplied'] };
@@ -28,12 +30,13 @@ function selectorEvidence(study: EvaluationStudy) {
   return { complete: !gaps.length, gaps };
 }
 /** Offline analysis of caller-supplied study data; never collects model outputs or human judgments. */
-export function analyzeVoiceEvaluation(input: unknown, calibration?: unknown) {
+export function analyzeVoiceEvaluation(input: unknown, calibration?: unknown, current?: unknown) {
   const study = evaluationStudySchema.parse(input); const { manifest, stimuli, ratings, assignments, bootstrap } = study;
   const design = evaluationDesignReadiness(manifest, study.preregistration, stimuli);
   const bots = new Set(manifest.judges.map(j => j.id));
   if ([...ratings, ...assignments].some(r => bots.has(r.judgeId))) throw new Error('Study outcomes require human judges; score model diagnostics through calibration');
   return evaluationReportSchema.parse({ schemaVersion: 1, status: 'advisory', design, selectorAblations: selectorEvidence(study),
+    reevaluation: assessEvaluationFreshness(study, current),
     controls: measureEvaluationControls(manifest), diversity: measureVoiceDiversity(manifest, stimuli, bootstrap),
     humanSummaries: summarizeEvaluationRatings(ratings, { manifest, stimuli, assignments }),
     humanStrata: summarizeEvaluationByStratum(manifest, stimuli, ratings, { ...bootstrap, assignments }),
@@ -49,7 +52,7 @@ export async function voiceEvaluationReport(cwd: string, args: string[]): Promis
   const flags: Record<string, string | boolean> = {};
   for (let i = 0; i < args.length; i++) {
     const key = args[i];
-    if (!['--input', '--calibration', '--json'].includes(key) || flags[key] !== undefined) throw new Error('Invalid or duplicate evaluation option');
+    if (!['--input', '--calibration', '--current', '--json'].includes(key) || flags[key] !== undefined) throw new Error('Invalid or duplicate evaluation option');
     if (key === '--json') flags[key] = true;
     else { const value = args[++i]; if (!value || value.startsWith('-')) throw new Error('Evaluation option requires a file'); flags[key] = value; }
   }
@@ -57,9 +60,11 @@ export async function voiceEvaluationReport(cwd: string, args: string[]): Promis
   const load = async (file: string | boolean) => JSON.parse(await readFile(path.resolve(cwd, String(file)), 'utf8')) as unknown;
   const study = await load(flags['--input']);
   const calibration = flags['--calibration'] ? await load(flags['--calibration']) : undefined;
-  const report = analyzeVoiceEvaluation(study, calibration);
+  const current = flags['--current'] ? await load(flags['--current']) : undefined;
+  const report = analyzeVoiceEvaluation(study, calibration, current);
   if (flags['--json']) return JSON.stringify(report, null, 2);
   return [`Voice evaluation: advisory`, `Design complete: ${report.design.designComplete}; gaps: ${report.design.gaps.length}`,
     `Selector ablations complete: ${report.selectorAblations.complete}`, `Comparable diversity pairs: ${report.diversity.comparisons}`,
+    `Re-evaluation: ${report.reevaluation?.slices.filter(s => s.stale).length ?? 0} stale declared slices; gaps: ${report.reevaluation?.gaps.length ?? 0}`,
     `Calibration: ${report.calibration?.status ?? 'not-supplied'}`, 'Human quality: not-established. No publication gate or authorship certification.'].join('\n');
 }

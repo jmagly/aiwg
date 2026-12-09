@@ -653,7 +653,9 @@
     "architecture/adr-claude-desktop-surface",
     "development/gate-authoring-example",
     "addons/voice-framework/independent-evaluation",
-    "addons/voice-framework/consumer-coverage"
+    "addons/voice-framework/consumer-coverage",
+    "addons/voice-framework/evidence-index",
+    "addons/voice-framework/rollout"
   ],
   "sections": [
     {
@@ -5012,6 +5014,20 @@
       "title": "Consumer Coverage",
       "summary": "“Turn this article into one Discord announcement and an email using the same",
       "file": "addons/voice-framework/consumer-coverage.md",
+      "parent": "addons/voice-framework"
+    },
+    {
+      "id": "addons/voice-framework/evidence-index",
+      "title": "Evidence Index",
+      "summary": "“Show the implementation and checks behind each voice child, including unresolved",
+      "file": "addons/voice-framework/evidence-index.md",
+      "parent": "addons/voice-framework"
+    },
+    {
+      "id": "addons/voice-framework/rollout",
+      "title": "Rollout",
+      "summary": "“Use my approved writer profile for this article, social post, email, engineering",
+      "file": "addons/voice-framework/rollout.md",
       "parent": "addons/voice-framework"
     }
   ],

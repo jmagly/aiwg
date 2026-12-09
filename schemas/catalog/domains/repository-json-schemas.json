@@ -3010,6 +3010,66 @@
         "mode": "unknown"
       },
       "consumers": []
+    },
+    {
+      "logicalName": "agentic.code.addons.voice.framework.schemas.channel.rollout",
+      "id": "https://aiwg.io/schemas/voice-framework/channel-rollout.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "bundle-voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "agentic/code/addons/voice-framework/schemas/channel-rollout.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": []
+    },
+    {
+      "logicalName": "agentic.code.addons.voice.framework.schemas.writer.profile",
+      "id": "https://aiwg.dev/schemas/writer-profile.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "http://json-schema.org/draft-07/schema#",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "bundle-voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "agentic/code/addons/voice-framework/schemas/writer-profile.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": []
+    },
+    {
+      "logicalName": "agentic.code.addons.voice.framework.schemas.writer.voice.mapping",
+      "id": "https://aiwg.dev/schemas/writer-voice-mapping.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "http://json-schema.org/draft-07/schema#",
+      "lifecycle": "active",
+      "stability": "preview",
+      "owner": {
+        "id": "bundle-voice-framework"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "agentic/code/addons/voice-framework/schemas/writer-voice-mapping.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": []
     }
   ]
 }

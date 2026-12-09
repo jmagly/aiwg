@@ -89,7 +89,7 @@ The study custodian still needs to supply: consented development/final authors a
 
 ```sh
 aiwg writing evaluate --input study.json --json
-aiwg writing evaluate --input study.json --calibration calibration.json --json
+aiwg writing evaluate --input study.json --calibration calibration.json --current current.json --json
 ```
 
 `--input` requires a `voice-evaluation-study.v1.schema.json` record containing
@@ -97,7 +97,7 @@ aiwg writing evaluate --input study.json --calibration calibration.json --json
 roster and `bootstrap: { seed, iterations, confidence }`. Register assignments even
 when no ratings have returned. `--calibration` optionally supplies the independent
 calibration record. `--json` prints the full versioned report; the default prints
-a concise summary. Global `--dry-run` has identical read-only behavior. Invalid
+a concise summary. `--current` compares declared model/profile/template pins and reports stale slices; see the [snapshot contract](../addons/voice-framework/independent-evaluation.md#change-trigger). Global `--dry-run` has identical read-only behavior. Invalid
 records/I/O fail; advisory findings, missing data and incomplete design return
 success. There is no fail-on flag or authorship certificate. Errors omit prose.
 

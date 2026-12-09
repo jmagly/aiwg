@@ -1,6 +1,15 @@
 # Natural voice qualification and rollout
 
+“Show which author/channel/model slices have evidence, which remain limited, and how to roll back.”
+
 Status: opt-in implementation and evaluation preparation. This document does not mark #2304, its dependencies or the overall natural voice program complete. No preregistered human evaluation, author-rated quality improvement, calibrated acceptance threshold or broad default rollout is established by the checked-in deterministic fixtures. Do not describe a passing profile registry suite as qualification of the writing system.
+
+The [child evidence index](../addons/voice-framework/evidence-index.md) links #2293–#2303
+and #4871–#4875 directly to implementation and deterministic tests. The
+[90-slice rollout ledger](../addons/voice-framework/rollout.md) keeps all five channels
+opt-in or limited across 18 consumer families. Run the [packaged smoke recipe](../addons/voice-framework/quickstart.md)
+for actual CLI proofreading, fixture callback transformation/final checks, MCP resources
+and rollback. Live model cost/latency and human outcomes remain unmeasured.
 
 ## Evidence and implementation map
 
@@ -44,6 +53,8 @@ The release maintainer should attach actual packaged smoke artifacts to this rec
 ## Rollback and reevaluation
 
 Use the [workflow recipes](../../agentic/code/addons/voice-framework/docs/writing-workflows.md) to inspect invocation/session/project selection and disable unwanted settings. Verify the empty-stack path retains exact bytes. Review undo returns the original source; learned-preference undo and migration rollback require their matching revision/hash artifacts. Never overwrite intervening profile changes. Keep publication approval, destination policy, idempotency and external publisher controls in their existing owner.
+
+Use `aiwg writing evaluate --input study.json --current current.json --json` to report stale declared model/profile/template slices. Missing pins remain gaps; freshness is advisory and does not qualify quality.
 
 Re-run affected engineering and evaluation slices after changes to profile evidence/preferences, sample revocation, selectors/duplicate configuration, model/provider snapshots, prompts/channel templates, tokenizer/budget accounting, validators, diagnostic rules or consumer adapters. A change in any of these can invalidate earlier qualification even when the API is unchanged.
 
