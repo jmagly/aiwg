@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+## [2026.12.2] - 2026-12-08
+
+A voice and writing release, plus a large batch of fixes from the full-repo test audit. The voice and writing tools gain claim checks, batch and structure checks, writer-profile holdouts, evaluation tooling and channel packs. Voice stays opt-in, and publication controls do not change. The audit fixes cover the daemon, the effect and decision ledgers, framework migration, the research corpus tools and the integrity scan.
+
 ### Added
 
 - **Voice and writing (epic #2292):**
@@ -21,10 +25,64 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 ### Fixed
 
 - **Voice schemas:** the writer-profile schema now compiles under strict JSON Schema validation, and the writer-profile, writer-to-voice mapping, channel rollout and evaluation freshness, snapshot and current-state schemas are registered in the schema catalog (#2304).
+- **Daemon and server:**
+  - Memory metadata (`name`, `description`) now gets the same forbidden-pattern check as memory content. An IPC line of `null` gets a JSON-RPC error instead of an unhandled rejection, and the provider watcher does no work after `stop()` (#4857, #4903).
+  - `POST /api/submit` with a malformed JSON body now returns the server's error response instead of leaving the request hanging (#4866, #4900).
+  - The sandbox transport builds its task manifest with js-yaml, so command arguments containing quotes or newlines can no longer break the manifest or inject keys. Stopping the REPL chat clears its queue, so queued messages no longer run after stop (#4860, #4898).
+  - The executor registry now loads Ajv and ajv-formats through package resolution and rejects every message when its validators fail to load, instead of accepting all of them (#4854, #4877).
+  - Executor mission events now apply only to missions owned by the authenticated sending executor. Events for another executor's mission are rejected and reported (#4858, #4878).
+- **Ledger and audit integrity:**
+  - Appending to an effect ledger now verifies the writer's segment head (record hash and signature) and refuses with an integrity error if it fails, instead of chaining a new signed record onto a tampered entry (#4870, #4902).
+  - `prune()` on the operator-decision log rehashed every retained record without checking the existing chain, so an edited record was rehashed into a chain that verified again. It now verifies the chain first and refuses, naming the failing index and reason, before writing anything (#4852, #4861).
+  - Fixes from the cohort 08 audit of the decision engine (#4845, #4848): invalid holdout date-times in issue triage are rejected instead of passing; the live ledger record stream opens files through the same private-file, no-symlink check as writes; qualification artifact paths resolve every parent with `realpath`, so a directory symlink cannot escape the artifact root; and the result-cache key keeps an own JSON `__proto__` key.
+  - Authorization expiry: a malformed or empty `expires_at` was treated as "never expires" by the evaluator and grant listings. Every expiry comparison in the policy code now treats an unparseable timestamp as expired (#4788).
+  - `lint:audit-signatures` now exits 2 when `npm audit signatures --json` returns output without `invalid` and `missing` arrays, instead of passing with nothing verified (#4859, #4879).
+- **Artifacts and models:**
+  - The view store now applies its name check to result and metadata paths as well as definitions, so `getResult`, `putResult` and `readMeta` refuse names such as `../../escaped` (#4867, #4901).
+  - Index enrichment sidecars got collision-free, reversible IDs. Before, `src/a.ts` and `src__a.ts` shared one sidecar. Sidecar names are now `v2~` plus percent encoding. Old-style sidecars are ignored as cache misses; regenerate or drop them with `aiwg index enrich --reset` (#4851, #4856).
+  - Model discovery redacts a provider error message before storing it in the discovery cache (#4853, #4876).
+- **Framework migration, plugins and workspace:**
+  - Migration now honors its conflict strategy. The default `skip` was reported but only applied when passed explicitly, so existing destinations were overwritten. `skip`, `overwrite` and `keep-newest` now apply to every resource, and migrated files keep their original timestamps. `PluginStatus.getSummary` now reports real disk usage (#4786).
+  - `migrate()` created its lock before validating, then reported that lock as another migration. Validation now runs first and the lock is created exclusively, so another migration's lock is never overwritten, even with `--force` (#4847, #4849).
+  - Migration rollback (`rollbackOnError`) restores the backup and removes only this migration's new copies, and error-severity problems now fail the result. The framework config cache key includes `includeLocal` and `respectMergeStrategy`, so a base load no longer masks a later `includeLocal: true` load. The framework isolator rejects traversal, absolute paths, backslashes and NUL, so `codex/../claude/...` is denied for codex (#4846, #4850).
+  - The migration report listed every directory entry, including files such as `registry.json`, as installed frameworks. It now lists only framework directories (#4804).
+  - The plugin registry now rejects an `install-date` that does not parse, as the ISO 8601 contract says (#4792).
+  - A repo-access child path such as `..cache/file.ts` is no longer denied. Only `..` and `../` segments are rejected (#4847, #4849).
+  - Claude refresh now removes the obsolete `.claude/commands/steward.md` wrapper and its manifest entry, so projects no longer define a `/steward` command next to Claude Code's built-in one. Operator edits and copy-mode files are kept, and a dry run reports the planned removal (GitHub #450, #4806).
+  - Only the leading frontmatter of a `SKILL.md` establishes skill namespace ownership. A user skill whose body showed an example `namespace: aiwg` line was treated as AIWG-owned (#4780).
+- **Research corpus tools:**
+  - A new REF is never given an identifier already issued. The acquisition service reserved the next REF by scanning for files that its own naming scheme never produced, so every acquisition in a directory got REF-001. It now reserves the REF with an atomically created `REF-NNN` directory, names files `REF-NNN-<slug>.pdf`, and keeps reservations after a failed download. `exportReproducibilityPackage` returns the `.txt` summary it writes instead of a `.zip` path that did not exist (#4803).
+  - A derived entity now keeps its acquisition source in lineage queries, and a recorded activity uses one ID instead of two (#4814).
+  - Bibliography resolving reads whole natbib titles (wrapped titles, `v1.5`, inline math), complete brace groups and `\natexlab` years, and strips BibTeX case-protection braces, so `{M}3-Embedding` becomes `M3-Embedding` (#4796, #4799, #4802, #4808).
+  - One REF vocabulary now serves the guide and the frontmatter lint. The lint rejected documented values (`placeholder`, `pending-acquisition`, `acquisition-deficit`, `dataset`, `software-repository`). The lint rule's `enum` list is now canonical, and a test checks the guide table against it (#4773, #4778).
+  - **Integrity scan false positives:** `integrity-scan` flagged subject prose in research corpora. It no longer reads `AI-generated` or `LLM-generated` as a disclosure unless the document is disclosing about itself, and `ai-disclosure` no longer matches bare model names or attribution fields. It also ignores quoted refusal strings and cited titles, negated claims, placeholder terms used as table labels, Roman-numeral citation volumes and `TEMPLATE-*` files. Placeholders that are real (a `TBD` inside a fenced BibTeX block or a `> TBD` callout) still fire. Findings now carry the matched text, and `--details` and `--json` show which lines scored for a review-level REF (#4797, #4798, #4801, #4802, #4808, #4810, #4811, #4813, #4819, #4820).
+- **Workers, rules and security tooling:**
+  - The `/proc` marker scan in external Ralph recovery skips a process that exits mid-scan instead of reporting "readable Linux /proc process inventory" missing, which had refused a retry under load (#4825, #4829).
+  - A worker that fails to spawn before output capture attaches no longer leaves capture waiting forever (#4779, #4782).
+  - Codex output keeps multibyte characters that are split across stream chunks (#4816). `rule-probe` refuses an `--output` that is a symlink into the fixture project, and compares real paths for containment (#4817).
+  - `security-report` reads "disclosure window is N days" embargoes. A stated 14-day window had fallen back to the 90-day default (#4823).
+- **Mission inventory:** the `lint:mission-inventory` drift on main after #4877 and #4878 is resolved; two entries swapped places with unchanged classifications (#4897).
+- **Testing tools:** `CorpusBuilder.validate()` and `export()` return `{ valid: false, errors }` for an item whose object ground truth is `null`, instead of throwing `TypeError` (#4865, #4899).
+
+### Security
+
+- Lock files and dependencies: minimatch moves to 11.0.10 in the root and VS Code extension lock files, which closes the low-severity advisory GHSA-3924-r96c-gp9w left open in 2026.12.1. The root and CLI package move from glob 14 to 15; AIWG imports only `glob()` and `globSync()`, and their options are unchanged. The VS Code extension stays on glob 13.0.7 because its mocha still requires glob 13 (#4840).
+- Dependabot updates that cleared the 7-day release-age gate: ws 8.23.1 and terser 5.51.4 in the root and affected packages, cookie 0.18.3 in the Cockpit desktop `Cargo.lock`, cross-spawn 7.1.1 in both Flue examples, and minimatch 11.0.9 with glob 13.0.7 in the VS Code extension. Reviewed Socket capability entries cover the glob and ws versions that blocked the 2026.12.1 post-publish audit (#4775).
 
 ### Changed
 
 - **Writing pattern guidance (#4874):** the static AI-tell lists are replaced by a dated frequency audit (reviewed 2026-12-08, next review 2027-03-08), and every retained item cites its evidence or is marked house style. Word-list hits are capped at advisory tiers in `aiwg writing --cross` and `ai-pattern-detection`. No punctuation-only rules remain, and the Python scanner's cut-tier word bans are removed.
+- **Co-authored-by trailers:** the push helper and the CI commit-identity check rejected every `Co-authored-by` trailer, so a merged outside contribution could not credit its author. A trailer now passes when it is in `Name <email>` form and names no AI tool or bot, and one rule in `check-commit-identity.mjs` serves both checks. `Generated with` lines stay rejected, and author, committer and signing requirements are unchanged (#4807).
+
+### Tests
+
+- Full-repo test audit, cohort 01 (#2318): 4 batches (3 to 6) replace tests that accepted recorded mutations of the code they test.
+- Full-repo test audit, cohort 02 (#2319): 7 batches (3 to 9).
+- Full-repo test audit, cohort 03 (#2320): 8 batches (3 to 10).
+- Full-repo test audit, cohort 04 (#2321): 7 batches (3 to 9).
+- Full-repo test audit, cohort 06 (#2323): 6 batches (3 to 8).
+- Full-repo test audit, cohorts 05 and 08 (#2322, #2325): 35 pull requests, batches 41 to 74 plus a separate pass over the `security-engineering` tests, which closes the in-scope files outside `test/unit`. Batch 49 includes the cohort 05 reconciliation pass: every audit-05 executable test has a ledger disposition. The bugs these tests found are under Fixed.
+- Doctor and models tests: the worker CLI fixture now writes its own offline fake npm and sets `AIWG_PACKAGE_MANAGER_EXECUTABLE`, so seven doctor and models test files no longer fail when vitest runs under a hardened Node with no npm beside it (#4774, #4784).
 
 ## [2026.12.1] - 2026-12-05
 

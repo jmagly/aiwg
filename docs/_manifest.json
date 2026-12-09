@@ -204,6 +204,7 @@
     "references/REF-003-agentic-development-antipatterns",
     "references/REF-066-mcp-specification-2025",
     "releases",
+    "releases/v2026.12.2-announcement",
     "releases/v2026.12.1-announcement",
     "releases/v2026.12.0-announcement",
     "releases/v2026.11.11-announcement",
@@ -1800,6 +1801,13 @@
       "title": "Releases",
       "summary": "Release notes and changelog",
       "collapsed": true
+    },
+    {
+      "id": "releases/v2026.12.2-announcement",
+      "title": "v2026.12.2 — Checks That Keep Your Writing Honest",
+      "summary": "Voice and writing checks: claim ledgers, batch sameness, structure warnings, writer-profile holdouts and channel packs, plus fixes from the test audit.",
+      "file": "releases/v2026.12.2-announcement.md",
+      "parent": "releases"
     },
     {
       "id": "releases/v2026.12.1-announcement",
