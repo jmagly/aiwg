@@ -77,22 +77,22 @@ export const deploymentFiles = [
 // Reproduce each file alone: nice -n 19 npm run test:deployment -- <file>.
 export const deploymentShards = [
   [
-    'test/integration/remove-deployment.test.ts',
-    'test/integration/bundle-reconciliation-codex-cli.test.ts',
-    'test/integration/ux-complete-deployment.test.ts',
-    'test/integration/guided-setup-walkthrough.test.ts',
-  ],
-  [
     'test/integration/flue-deployment.test.ts',
-    'test/integration/use-all-deployment.test.ts',
     'test/integration/devin-legacy-migration.test.ts',
-    'test/integration/hermes-deployment.test.ts',
+    'test/integration/ux-complete-deployment.test.ts',
   ],
   [
-    'test/integration/bundle-reconciliation-cli.test.ts',
+    'test/integration/remove-deployment.test.ts',
     'test/integration/refresh-managed-deployment.test.ts',
+    'test/integration/bundle-reconciliation-codex-cli.test.ts',
+  ],
+  [
+    'test/integration/use-all-deployment.test.ts',
+    'test/integration/bundle-reconciliation-cli.test.ts',
     'test/integration/harness-bootstrap-audit.test.ts',
+    'test/integration/guided-setup-walkthrough.test.ts',
     'test/integration/sdlc-ux-complement-deployment.test.ts',
+    'test/integration/hermes-deployment.test.ts',
   ],
 ];
 // Exhaustive provider deployment matrices run before releases, while focused

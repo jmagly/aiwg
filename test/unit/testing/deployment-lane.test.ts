@@ -82,28 +82,33 @@ describe('required provider deployment lane', () => {
     }
   });
 
-  it('packs longest-first using CI runs 121250/121405 with 18-minute headroom (#4597)', () => {
+  it('packs longest-first using v2026.12.1 build-plugins run 127582 with 18-minute headroom (#4597)', () => {
     const measuredMs: Record<string, number> = {
-      'bundle-reconciliation-cli': 239270,
-      'bundle-reconciliation-codex-cli': 150562,
-      'devin-legacy-migration': 116543,
-      'flue-deployment': 288120,
-      'guided-setup-walkthrough': 71344,
-      'harness-bootstrap-audit': 123360,
-      'hermes-deployment': 8733,
-      'refresh-managed-deployment': 190944,
-      'remove-deployment': 307818,
-      'sdlc-ux-complement-deployment': 18574,
-      'use-all-deployment': 151374,
-      'ux-complete-deployment': 83203,
+      'bundle-reconciliation-cli': 247707,
+      'bundle-reconciliation-codex-cli': 175213,
+      'devin-legacy-migration': 226102,
+      'flue-deployment': 467064,
+      'guided-setup-walkthrough': 73221,
+      'harness-bootstrap-audit': 158180,
+      'hermes-deployment': 11127,
+      'refresh-managed-deployment': 229105,
+      'remove-deployment': 388820,
+      'sdlc-ux-complement-deployment': 25602,
+      'use-all-deployment': 288292,
+      'ux-complete-deployment': 107045,
     };
     const measuredFiles = Object.entries(measuredMs)
       .map(([name, ms]) => ({ file: `test/integration/${name}.test.ts`, ms }));
     expect(measuredFiles.map(({ file }) => file).sort()).toEqual([...deploymentFiles].sort());
     const packed = Array.from({ length: 3 }, () => ({ files: [] as string[], ms: 0 }));
+    // The two provider reconciliation suites never share a shard (#4063).
+    const apart = ['bundle-reconciliation-cli', 'bundle-reconciliation-codex-cli']
+      .map(name => `test/integration/${name}.test.ts`);
     for (const { file, ms } of measuredFiles.sort((a, b) => b.ms - a.ms)) {
+      const allowed = packed.filter(shard => !apart.includes(file)
+        || !shard.files.some(other => apart.includes(other)));
       // Prefer the first shard on ties, matching stable longest-first packing.
-      const lightest = packed.reduce((a, b) => a.ms <= b.ms ? a : b);
+      const lightest = allowed.reduce((a, b) => a.ms <= b.ms ? a : b);
       lightest.files.push(file);
       lightest.ms += ms;
     }
