@@ -145,6 +145,16 @@ it.each(['registration', 'script'])('does not advise without the installed %s', 
     .not.toContainEqual(expect.objectContaining({ code: 'codex-prompt-discovery-trust' }));
 });
 
+it.each([false, undefined])('does not claim an operator hook as managed when its marker is %s', async managed => {
+  const registration = path.join(project, '.codex/hooks.json');
+  const doc = JSON.parse(await readFile(registration, 'utf8'));
+  doc.hooks.UserPromptSubmit[0].hooks[0]._aiwg_managed = managed;
+  await writeFile(registration, JSON.stringify(doc));
+  expect(await codexTrust.readCodexHookTrust(project)).toBeNull();
+  expect(await diagnoseWorkspaceContext(project))
+    .not.toContainEqual(expect.objectContaining({ code: 'codex-prompt-discovery-trust' }));
+});
+
 it.each(['unaccepted', 'accepted', 'absent'].flatMap(state => [false, true].map(json => ({ state, json }))))
 ('prints one short Hermes deploy next step only when needed (%j)', async ({ state, json }) => {
   const home = path.join(root, 'hermes-home');
