@@ -50,7 +50,21 @@ compatibility content, repeatability, symlink refusal, exact preimages after
 staged compilation failure, and canary-free logs/ownership receipts. It does
 not install upstream software or execute PowerShell, WSL or a provider model.
 The existing `test/integration/grok-build-use.test.ts` covers CLI use/removal
-and registry receipts. Real host lifecycle and live inspect remain deferred.
+and registry receipts. Real Windows/WSL host lifecycle remains deferred.
+
+Live inspect (Linux, 1.0.92, 2026-12-08): a real `@xai-official/grok@1.0.92`
+binary in a disposable HOME and project, with folder trust recorded by
+`grok --trust inspect` in that HOME only, ran `aiwg use all --provider
+grok-build --scope project` and reported `grok-inspect-ok` with
+`verificationLevel: native-inspection`. The independent `grok inspect --json`
+report listed `AGENTS.md`, every receipt-tracked `.grok/rules/*.md` file
+(`fileType: rules`) and every `.grok/skills/*` skill as `source.type: project`.
+A `--copy` deploy additionally listed all 226 compiled `.grok/agents/*.md`
+agents by frontmatter name. `aiwg remove grok-build --provider grok-build`
+then left no project rules or skills in a fresh inspect. No login, model call
+or credential was involved. Reproduce with
+`AIWG_GROK_BUILD_BIN=/abs/path/to/grok npx vitest run --config config/vitest.config.js test/integration/grok-build-live-inspect.test.ts`;
+the test skips when no binary is resolvable.
 
 After installing a reviewed released binary, record `grok --version`. Use the
 [quickstart](../integrations/grok-build-quickstart.md) for connect/deploy/verify:

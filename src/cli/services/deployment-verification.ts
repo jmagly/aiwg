@@ -723,11 +723,21 @@ export async function verifyProviderDeployment(
       } catch {
         // best-effort expected set
       }
+      // Receipt-tracked rules and agents are AIWG-emitted; live 1.0.92 inspect
+      // lists rules under projectInstructions (fileType "rules") and project
+      // agents by frontmatter name, so verify them alongside skills (#2577).
+      const managed = await grokManagedInspectExpectations(options.projectRoot);
+      const ruleInstructionPaths = managed.rulePaths.map((relative) =>
+        options.requireNativeInspection ? path.join(options.projectRoot, relative) : relative);
       const inspect = runGrokInspect({
         cwd: options.projectRoot,
         expected: {
-          instructionPaths: options.requireNativeInspection ? [path.join(options.projectRoot, 'AGENTS.md')] : ['AGENTS.md'],
+          instructionPaths: [
+            options.requireNativeInspection ? path.join(options.projectRoot, 'AGENTS.md') : 'AGENTS.md',
+            ...(options.requireNativeInspection ? ruleInstructionPaths : ruleInstructionPaths.slice(0, 32)),
+          ],
           skillNames: options.requireNativeInspection ? expectedSkillNames : expectedSkillNames.slice(0, 32),
+          agentNames: options.requireNativeInspection ? managed.agentNames : managed.agentNames.slice(0, 32),
         },
       });
       if (inspect.status === 'absent') {
@@ -1357,4 +1367,43 @@ export function renderUseDeploymentResult(
   }
 
   return lines.join('\n');
+}
+
+/**
+ * Expected Grok Build inspect entries derived from AIWG ownership receipts.
+ * Only receipt-listed `.md` entries that still exist are considered; operator
+ * files carry no receipt and are never required. Best effort: unreadable or
+ * malformed receipts yield no expectations rather than a false failure.
+ */
+export async function grokManagedInspectExpectations(projectRoot: string): Promise<{ rulePaths: string[]; agentNames: string[] }> {
+  const { existsSync: exists, lstatSync, readFileSync } = await import('node:fs');
+  const managedNames = (dir: string, accepts: (record: Record<string, unknown>) => boolean): string[] => {
+    const manifest = path.join(dir, '.aiwg-manifest.json');
+    try {
+      if (!exists(manifest) || lstatSync(dir).isSymbolicLink() || lstatSync(manifest).isSymbolicLink()) return [];
+      const parsed = JSON.parse(readFileSync(manifest, 'utf8')) as { managed?: Record<string, Record<string, unknown>> };
+      return Object.entries(parsed.managed ?? {})
+        .filter(([name, record]) => path.basename(name) === name && name.endsWith('.md') && accepts(record ?? {})
+          && exists(path.join(dir, name)))
+        .map(([name]) => name)
+        .sort();
+    } catch {
+      return [];
+    }
+  };
+  const rulesDir = path.resolve(projectRoot, '.grok', 'rules');
+  const agentsDir = path.resolve(projectRoot, '.grok', 'agents');
+  const rulePaths = managedNames(rulesDir, (record) => record.kind === 'rule' || record.kind === 'rule-index')
+    .map((name) => path.join('.grok', 'rules', name));
+  const agentNames = managedNames(agentsDir, (record) => record.source === 'bundled').map((name) => {
+    try {
+      const content = readFileSync(path.join(agentsDir, name), 'utf8');
+      const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content)?.[1] ?? '';
+      const match = /^name:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(frontmatter);
+      return match?.[1]?.trim() || name.replace(/\.md$/, '');
+    } catch {
+      return name.replace(/\.md$/, '');
+    }
+  });
+  return { rulePaths, agentNames };
 }

@@ -237,7 +237,10 @@ function removableSkill(skill, sources) {
   return sources.some(source => matchesSkillSource(source, skill));
 }
 
-/** Remove only unchanged AIWG Grok artifacts; shared context files stay intact. */
+/**
+ * Remove only unchanged AIWG Grok artifacts (skills, agents, native rules and
+ * the generated bound-rules index); shared context files stay intact.
+ */
 export function uninstall(target, opts = {}) {
   const root = path.resolve(target);
   const native = path.join(root, '.grok');
@@ -278,23 +281,32 @@ export function uninstall(target, opts = {}) {
       } else skipped.push(relative);
     }
   }
-  const agentsDir = path.join(native, 'agents');
-  const manifestPath = path.join(agentsDir, '.aiwg-manifest.json');
-  let manifest;
-  if (fs.existsSync(manifestPath)) {
-    if (fs.lstatSync(agentsDir).isSymbolicLink() || fs.lstatSync(manifestPath).isSymbolicLink()) {
-      throw new Error('Refusing symlinked Grok Build agent manifest');
+  // Receipt-tracked flat directories: native agents, native rules, and the
+  // generated bound-rules index. Only entries whose bytes still match the
+  // recorded digest are removable; operator files carry no receipt.
+  const manifests = new Map();
+  const manifestSurfaces = [
+    { dir: path.join(native, 'agents'), label: 'agent', accepts: record => record?.source === 'bundled' },
+    { dir: path.join(native, 'rules'), label: 'rule', accepts: record => ['rule', 'rule-index'].includes(record?.kind) },
+    { dir: path.join(root, '.grok-build'), label: 'bound-rules', accepts: record => record?.kind === 'generated' },
+  ];
+  for (const surface of manifestSurfaces) {
+    const manifestPath = path.join(surface.dir, '.aiwg-manifest.json');
+    if (!fs.existsSync(manifestPath)) continue;
+    if (fs.lstatSync(surface.dir).isSymbolicLink() || fs.lstatSync(manifestPath).isSymbolicLink()) {
+      throw new Error(`Refusing symlinked Grok Build ${surface.label} manifest`);
     }
-    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    manifests.set(surface.dir, { manifest, manifestPath });
     for (const [name, record] of Object.entries(manifest.managed ?? {})) {
       if (path.basename(name) !== name || !name.endsWith('.md')) continue;
-      const file = path.join(agentsDir, name);
+      const file = path.join(surface.dir, name);
       const relative = path.relative(root, file);
       if (!fs.existsSync(file) || fs.lstatSync(file).isSymbolicLink() || !fs.lstatSync(file).isFile()) {
         skipped.push(relative); continue;
       }
       const digest = `sha256:${createHash('sha256').update(fs.readFileSync(file)).digest('hex')}`;
-      if (record?.source === 'bundled' && record.hash === digest) planned.push(relative);
+      if (surface.accepts(record) && record.hash === digest) planned.push(relative);
       else skipped.push(relative);
     }
   }
@@ -311,21 +323,27 @@ export function uninstall(target, opts = {}) {
         fs.rmSync(file, { recursive: true });
       } else {
         const name = path.basename(file);
-        const record = manifest?.managed?.[name];
+        const tracked = manifests.get(path.dirname(file));
+        const record = tracked?.manifest.managed?.[name];
         const digest = fs.existsSync(file) && !fs.lstatSync(file).isSymbolicLink()
           ? `sha256:${createHash('sha256').update(fs.readFileSync(file)).digest('hex')}` : '';
         if (!record || digest !== record.hash) { skipped.push(relative); continue; }
         fs.unlinkSync(file);
-        delete manifest.managed[name];
+        delete tracked.manifest.managed[name];
+        tracked.changed = true;
       }
       removed.push(relative);
     }
-    if (manifest && removed.some(relative => relative.startsWith(`.grok${path.sep}agents${path.sep}`))) {
-      if (Object.keys(manifest.managed).length === 0) fs.unlinkSync(manifestPath);
-      else {
-        const temporary = `${manifestPath}.${randomUUID()}.tmp`;
-        fs.writeFileSync(temporary, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
-        fs.renameSync(temporary, manifestPath);
+    for (const [dir, tracked] of manifests) {
+      if (!tracked.changed) continue;
+      if (Object.keys(tracked.manifest.managed).length === 0) {
+        fs.unlinkSync(tracked.manifestPath);
+        // Drop the directory only when AIWG emptied it; operator files keep it.
+        if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+      } else {
+        const temporary = `${tracked.manifestPath}.${randomUUID()}.tmp`;
+        fs.writeFileSync(temporary, `${JSON.stringify(tracked.manifest, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+        fs.renameSync(temporary, tracked.manifestPath);
       }
     }
   }
