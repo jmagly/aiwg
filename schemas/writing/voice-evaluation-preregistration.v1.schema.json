@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type":"number","const":1},
+    "id": {"type":"string","minLength":1,"maxLength":120},
+    "manifestSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "pilot": {
+      "type": "object",
+      "properties": {
+        "artifactSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+        "completedAt": {"type":"string","format":"date-time"},
+        "authorIds": {"minItems":1,"type":"array","items":{"type":"string","minLength":1,"maxLength":120}},
+        "findings": {"type":"string","minLength":1}
+      },
+      "required": ["artifactSha256","completedAt","authorIds","findings"],
+      "additionalProperties": false
+    },
+    "registeredAt": {"type":"string","format":"date-time"},
+    "finalDataNotAccessed": {"type":"boolean","const":true},
+    "plannedAuthors": {"type":"integer","minimum":2},
+    "sampleSizeJustification": {"type":"string","minLength":1},
+    "thresholds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "factual-fidelity",
+              "author-authenticity",
+              "reader-suitability",
+              "effort",
+              "within-author-preservation",
+              "between-author-diversity"
+            ]
+          },
+          "value": {"type":"number"},
+          "direction": {"type":"string","enum":["at-least","at-most"]},
+          "justification": {"type":"string","minLength":1}
+        },
+        "required": ["dimension","value","direction","justification"],
+        "additionalProperties": false
+      }
+    },
+    "primaryOutcomes": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "factual-fidelity",
+          "author-authenticity",
+          "reader-suitability",
+          "effort",
+          "within-author-preservation",
+          "between-author-diversity"
+        ]
+      }
+    },
+    "analysisPlan": {"type":"string","minLength":1},
+    "selectorPoliciesSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "budget": {
+      "type": "object",
+      "properties": {
+        "limit": {"type":"integer","exclusiveMinimum":0},
+        "tokenizerId": {"type":"string","minLength":1},
+        "tokenizerVersion": {"type":"string","minLength":1}
+      },
+      "required": ["limit","tokenizerId","tokenizerVersion"],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "manifestSha256",
+    "pilot",
+    "registeredAt",
+    "finalDataNotAccessed",
+    "plannedAuthors",
+    "sampleSizeJustification",
+    "thresholds",
+    "primaryOutcomes",
+    "analysisPlan",
+    "selectorPoliciesSha256",
+    "budget"
+  ],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-preregistration.v1.schema.json"
+}

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type":"number","const":1},
+    "seed": {"type":"string","minLength":1},
+    "maxLengthRatio": {"type":"number","minimum":1},
+    "lengthPolicy": {"type":"string","enum":["flag","drop"]},
+    "packets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "packetId": {"type":"string","minLength":1,"maxLength":120},
+          "role": {"type":"string","enum":["author","reader"]},
+          "length": {
+            "type": "object",
+            "properties": {
+              "words": {"minItems":2,"maxItems":2,"type":"array","items":{"type":"integer","minimum":0}},
+              "ratio": {"type":"number","minimum":0},
+              "matched": {"type":"boolean"}
+            },
+            "required": ["words","ratio","matched"],
+            "additionalProperties": false
+          },
+          "items": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"label":{"type":"string","enum":["option-1","option-2"]},"text":{"type":"string","minLength":1}},
+              "required": ["label","text"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["packetId","role","length","items"],
+        "additionalProperties": false
+      }
+    },
+    "privateKeyMap": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "packetId": {"type":"string","minLength":1,"maxLength":120},
+          "judgeId": {"type":"string","minLength":1,"maxLength":120},
+          "role": {"type":"string","enum":["author","reader"]},
+          "items": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {"type":"string","enum":["option-1","option-2"]},
+                "stimulus": {"$ref":"https://aiwg.io/schemas/writing/voice-evaluation-stimulus.v1.schema.json"}
+              },
+              "required": ["label","stimulus"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["packetId","judgeId","role","items"],
+        "additionalProperties": false
+      }
+    },
+    "privateKeySha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "excluded": {"type":"array","items":{"type":"string","minLength":1,"maxLength":120}},
+    "balance": {"type":"string","minLength":1}
+  },
+  "required": [
+    "schemaVersion",
+    "seed",
+    "maxLengthRatio",
+    "lengthPolicy",
+    "packets",
+    "privateKeyMap",
+    "privateKeySha256",
+    "excluded",
+    "balance"
+  ],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-blind.v1.schema.json"
+}

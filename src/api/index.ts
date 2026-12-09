@@ -59,12 +59,20 @@ export {
 
 export * from '../writing/writer-profile.js';
 export * from '../writing/writer-profile-store.js';
+export * from '../writing/writer-holdouts.js';
+export * from '../writing/writer-voice-mapping.js';
 export * from '../writing/writer-profile-legacy.js';
 export * from '../writing/exemplar-selection.js';
 export * from '../writing/writing-brief.js';
 export * from '../writing/fidelity.js';
 export * from '../writing/voice-revision.js';
+export * from '../writing/claim-ledger.js';
 export * from '../writing/voice-evaluation.js';
+export * from '../writing/voice-evaluation-records.js';
+export * from '../writing/voice-evaluation-metrics.js';
+export * from '../writing/voice-evaluation-review.js';
+export * from '../writing/voice-evaluation-report.js';
+export * from '../writing/voice-evaluation-report-schema.js';
 export * from '../writing/writing-consumer.js';
 export * from '../writing/writing-channels.js';
 export * from '../writing/writing-receipt.js';

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "release-report",
+  "allowedNumbers": [
+    "2026"
+  ],
+  "claims": [
+    {
+      "id": "adapter",
+      "text": "Adapter v2.4.1 may increase capacity to at least 47 jobs in preview.",
+      "anchors": [
+        "Adapter"
+      ],
+      "values": [
+        "v2.4.1",
+        "47 jobs"
+      ],
+      "qualifiers": [
+        [
+          "in preview",
+          "during preview"
+        ]
+      ],
+      "comparator": "gte",
+      "direction": "increase",
+      "hedge": {
+        "text": "may",
+        "words": [
+          "may",
+          "might"
+        ]
+      },
+      "source": {
+        "path": "release-notes.md",
+        "locator": "Capacity benchmark"
+      }
+    },
+    {
+      "id": "recovery",
+      "text": "Recovery replays only dependents on resume.",
+      "anchors": [
+        "Recovery"
+      ],
+      "values": [],
+      "qualifiers": [
+        "on resume"
+      ],
+      "comparator": "only",
+      "source": {
+        "url": "https://example.invalid/spec",
+        "locator": "Recovery"
+      }
+    }
+  ]
+}

@@ -76,13 +76,13 @@ describe('structural editing guidance (#4141)', () => {
   it('uses the existing dated rotating lexical catalogue rather than a second word list', () => {
     const cataloguePath = `${writing}/skills/ai-pattern-detection/references/current-patterns.json`;
     const catalogue = JSON.parse(read(cataloguePath));
-    expect(catalogue.reviewed).toBe('2026-11-12');
-    expect(catalogue.nextReview).toBe('2027-02-12');
-    expect(new Date(catalogue.nextReview).getTime() - new Date(catalogue.reviewed).getTime()).toBe(92 * 86400000);
+    expect(catalogue.reviewed).toBe('2026-12-08');
+    expect(catalogue.nextReview).toBe('2027-03-08');
+    expect(new Date(catalogue.nextReview).getTime() - new Date(catalogue.reviewed).getTime()).toBe(90 * 86400000);
     for (const text of [common, review]) {
       expect(text).toContain('current-patterns.json');
       expect(text).toMatch(/quarterly/i);
-      expect(text).toContain('2027-02-12');
+      expect(text).toContain('2027-03-08');
       expect(text).not.toContain('### Corporate/Marketing Speak');
     }
   });

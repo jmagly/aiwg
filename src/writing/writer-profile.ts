@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { integer } from '../schema/zod-validation.mjs';
 import { redactText } from '../governance/redaction.js';
 import { validateLegacyWriterProfile } from './writer-profile-legacy.js';
+import { writerHoldoutGroupSchema, writerTopicSchema, validateWriterHoldouts, isDevelopmentWriterSample } from './writer-holdouts.js';
 import type { OutputModeProfile } from '../output-modes/types.js';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -29,6 +30,7 @@ const preferenceKey = z.enum(Object.keys(writerPreferenceValues) as [WriterPrefe
 const preference = z.strictObject({
   id, key: preferenceKey, value: z.string(), origin: z.enum(['explicit', 'inferred']),
   confidence: z.enum(['low', 'moderate', 'high']), evidence: z.array(evidence).prefault([]),
+  statement: z.strictObject({ source: z.string().min(1).max(2000), sha256: z.string().regex(/^[a-f0-9]{64}$/) }).optional(),
   task: z.string().max(120).optional(), status: z.enum(['accepted', 'rejected']).default('accepted'),
 });
 const override = z.strictObject({ key: preferenceKey, action: z.enum(['set', 'reject', 'reset']), value: z.string().optional(), task: z.string().max(120).optional() });
@@ -37,6 +39,7 @@ const sample = z.strictObject({
   status: z.enum(['active', 'revoked']), provenance,
   rights: z.strictObject({ useForVoice: z.boolean(), shareText: z.boolean() }),
   sensitivity: z.enum(['public', 'private', 'secret']),
+  partition: z.enum(['development', 'holdout']).optional(), topic: writerTopicSchema.optional(), holdoutGroup: id.optional(),
 });
 export const legacyProfileAttachmentSchema = z.strictObject({
   format: z.enum(['yaml', 'json']),
@@ -46,13 +49,14 @@ export const legacyProfileAttachmentSchema = z.strictObject({
 
 export const writerProfileSchema = z.strictObject({
   schemaVersion: z.literal(1), revision: integer().positive().default(1), metadataSharingApproved: z.boolean().default(false), id: z.string().regex(/^[a-z0-9][a-z0-9.-]{0,79}$/).refine(v => !v.includes('..')), version: z.string().regex(/^\d+\.\d+\.\d+$/), name: z.string().min(1).max(200), provenance,
-  samples: z.array(sample), preferences: z.array(preference), overrides: z.array(override).prefault([]),
+  samples: z.array(sample), holdoutGroups: z.array(writerHoldoutGroupSchema).optional(), preferences: z.array(preference), overrides: z.array(override).prefault([]),
   counterexamples: z.array(evidence).prefault([]), legacy: legacyProfileAttachmentSchema.optional(),
   cacheEpoch: integer().nonnegative().default(0),
 }).superRefine((p, ctx) => {
   const problem = (message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, message });
   if (new Set(p.samples.map(s => s.id)).size !== p.samples.length) problem('Duplicate sample IDs');
   if (new Set(p.preferences.map(s => s.id)).size !== p.preferences.length) problem('Duplicate preference IDs');
+  try { validateWriterHoldouts(p); } catch { problem('Invalid writer holdout partition'); }
   const samples = new Map(p.samples.map(s => [s.id, s]));
   for (const s of p.samples) {
     if (s.text !== undefined && hash(s.text) !== s.sha256) problem('Sample integrity mismatch');
@@ -61,7 +65,7 @@ export const writerProfileSchema = z.strictObject({
   }
   const checkEvidence = (e: z.infer<typeof evidence>) => {
     const s = samples.get(e.sampleId);
-    if (!s || !s.approved || !s.rights.useForVoice || s.status !== 'active' || s.sensitivity === 'secret' || s.text === undefined || e.start >= e.end || e.end > s.text.length) problem('Evidence must reference an approved usable sample span');
+    if (!s || !isDevelopmentWriterSample(p, s) || !s.approved || !s.rights.useForVoice || s.status !== 'active' || s.sensitivity === 'secret' || s.text === undefined || e.start >= e.end || e.end > s.text.length) problem('Evidence must reference an approved usable sample span');
     if (s?.text) {
       // Do not allow a span boundary to split a surrogate pair.
       for (const offset of [e.start, e.end]) if (offset > 0 && offset < s.text.length && /[\uD800-\uDBFF]/.test(s.text[offset - 1]) && /[\uDC00-\uDFFF]/.test(s.text[offset])) problem('Evidence splits a Unicode code point');
@@ -69,6 +73,7 @@ export const writerProfileSchema = z.strictObject({
   };
   for (const pref of p.preferences) {
     if (!(writerPreferenceValues[pref.key] as readonly string[]).includes(pref.value)) problem('Unsupported expression value');
+    if (pref.origin === 'inferred' && pref.statement !== undefined) problem('Inferred preferences cannot claim author statements');
     if (pref.origin === 'inferred' && !pref.evidence.length) problem('Inferred preference requires evidence');
     pref.evidence.forEach(checkEvidence);
   }
@@ -92,7 +97,8 @@ export function parseWriterProfile(input: unknown): WriterProfile {
   return parsed.data;
 }
 
-export function compileWriterProfile(input: WriterProfile, options: { task?: string } = {}): { profile: OutputModeProfile; fallback: boolean; diagnostics: string[] } {
+/** Shared expression resolution for both output modes and numeric voice profiles. */
+export function resolveWriterPreferences(input: WriterProfile, options: { task?: string } = {}) {
   const p = parseWriterProfile(input);
   const settings: Partial<Record<WriterPreferenceKey, string>> = {};
   const diagnostics: string[] = [];
@@ -115,6 +121,12 @@ export function compileWriterProfile(input: WriterProfile, options: { task?: str
   }
   const fallback = Object.keys(settings).length === 0;
   if (fallback) diagnostics.push('No unambiguous supported preferences; explicit generic fallback.');
+  return { settings, fallback, diagnostics };
+}
+
+export function compileWriterProfile(input: WriterProfile, options: { task?: string } = {}): { profile: OutputModeProfile; fallback: boolean; diagnostics: string[] } {
+  const p = parseWriterProfile(input);
+  const { settings, fallback, diagnostics } = resolveWriterPreferences(p, options);
   const instructions = [
     'Preserve facts, citations, author intent, uncertainty and protected literals. Expression settings do not change evidence confidence.',
     'Do not invent personal identity, experiences or signature phrases. Apply these advisory expression settings only where the task permits.',
@@ -152,11 +164,12 @@ export function revokeWriterSample(input: WriterProfile, sampleId: string): Writ
 export function exportWriterProfile(input: WriterProfile, mode: 'private' | 'shared' = 'shared'): WriterProfile {
   const p = parseWriterProfile(input);
   if (mode === 'private') return p;
-  const metadata = { id: p.id, name: p.name, provenance: p.provenance, samples: p.samples.map(s => ({ id: s.id, provenance: s.provenance })), preferences: p.preferences.map(v => ({ id: v.id, task: v.task })), overrides: p.overrides };
+  for (const preference of p.preferences) delete preference.statement;
+  const metadata = { id: p.id, name: p.name, provenance: p.provenance, holdoutGroups: p.holdoutGroups, samples: p.samples.map(s => ({ id: s.id, topic: s.topic, provenance: s.provenance })), preferences: p.preferences.map(v => ({ id: v.id, task: v.task })), overrides: p.overrides };
   if (redactText(JSON.stringify(metadata)).sensitivity === 'sensitive') p.metadataSharingApproved = false;
   const removed = new Set<string>();
   for (const s of p.samples) {
-    const allowed = s.status === 'active' && s.approved && s.sensitivity === 'public' && s.rights.shareText && (s.text === undefined || redactText(s.text).sensitivity === 'none');
+    const allowed = isDevelopmentWriterSample(p, s) && s.status === 'active' && s.approved && s.sensitivity === 'public' && s.rights.shareText && (s.text === undefined || redactText(s.text).sensitivity === 'none');
     if (!allowed) { delete s.text; removed.add(s.id); }
     if (!p.metadataSharingApproved) s.provenance.source = '[redacted]';
   }
@@ -167,7 +180,17 @@ export function exportWriterProfile(input: WriterProfile, mode: 'private' | 'sha
     delete p.legacy;
     if (!p.metadataSharingApproved) {
       p.id = 'shared-profile'; p.name = 'Shared writer profile'; p.provenance = { source: '[redacted]', license: '[redacted]' };
-      const ids = new Map(p.samples.map((s, i) => [s.id, `sample-${i + 1}`]));
+      const ids = new Map([...new Set([...p.samples.map(s => s.id), ...(p.holdoutGroups ?? []).flatMap(g => g.samples.map(s => s.sampleId))])].map((id, i) => [id, `sample-${i + 1}`]));
+      const groupIds = new Map((p.holdoutGroups ?? []).map((g, i) => [g.id, `holdout-${i + 1}`]));
+      const topics = new Map((p.holdoutGroups ?? []).map((g, i) => [g.topic.normalize('NFKC').trim().toLowerCase(), `reserved-topic-${i + 1}`]));
+      for (const g of p.holdoutGroups ?? []) {
+        g.id = groupIds.get(g.id)!; g.topic = topics.get(g.topic.normalize('NFKC').trim().toLowerCase())!;
+        g.samples.forEach(s => { s.sampleId = ids.get(s.sampleId)!; });
+      }
+      for (const s of p.samples) {
+        if (s.holdoutGroup) s.holdoutGroup = groupIds.get(s.holdoutGroup)!;
+        if (s.topic) s.topic = topics.get(s.topic.normalize('NFKC').trim().toLowerCase()) ?? 'development-topic';
+      }
       for (const s of p.samples) { s.id = ids.get(s.id)!; s.provenance = { source: '[redacted]', license: '[redacted]' }; }
       p.preferences = p.preferences.filter(v => v.task === undefined);
       p.overrides = p.overrides.filter(v => v.task === undefined);

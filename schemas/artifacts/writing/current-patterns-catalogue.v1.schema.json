@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/writing/current-patterns-catalogue.v1.schema.json",
+  "title": "Writing pattern catalogue with dated lexical audit and evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "reviewed",
+    "nextReview",
+    "note",
+    "rules",
+    "structuralRules",
+    "antonyms",
+    "lexicon",
+    "triadPattern"
+  ],
+  "properties": {
+    "reviewed": {
+      "type": "string",
+      "format": "date"
+    },
+    "nextReview": {
+      "type": "string",
+      "format": "date"
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "tier",
+          "pattern",
+          "message",
+          "fix",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tier": {
+            "enum": [
+              "cut",
+              "check",
+              "watch"
+            ]
+          },
+          "pattern": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fix": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      }
+    },
+    "structuralRules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "tier",
+          "scope",
+          "trigger",
+          "fix",
+          "evidence"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tier": {
+            "enum": [
+              "cut",
+              "check",
+              "watch"
+            ]
+          },
+          "scope": {
+            "enum": [
+              "file",
+              "cross"
+            ]
+          },
+          "trigger": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fix": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      }
+    },
+    "antonyms": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "lexicon": {
+      "$ref": "lexical-frequency-audit.v1.schema.json"
+    },
+    "triadPattern": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(REF-[0-9]+|house style)$"
+      }
+    }
+  }
+}

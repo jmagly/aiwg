@@ -51,6 +51,26 @@ describe('writing CLI canonical proofread consumer', () => {
     expect(await run(['--cross', cwd])).toMatchObject({ exitCode: 1, message: 'Campaign exceeds 200 documents; split it into smaller campaign sets.' });
     expect((await writingHandler.help({ cwd, frameworkRoot: cwd, args: [], rawArgs: [], dryRun: false })).message).toContain('writing --cross');
   });
+  it('reports batch scores and optional arcs without gating or changing files', async () => {
+    const cwd = await mkdtemp(path.join(tmpdir(), 'writing-sameness-cli-')); roots.push(cwd);
+    const source = 'Mira felt happy and safe. A storm left her lost and afraid. She failed and felt sad. A friend brought hope. Mira recovered and won.';
+    for (const id of ['a', 'b', 'c']) await writeFile(path.join(cwd, `${id}.md`), source);
+    const run = (args: string[]) => writingHandler.execute({ cwd, frameworkRoot: cwd, args, rawArgs: ['writing', ...args], dryRun: true });
+    const result = await run(['--cross', '--arcs', '--json', cwd]);
+    expect(result.exitCode).toBe(0);
+    const reports = JSON.parse(result.message!);
+    expect(Object.keys(reports)).toHaveLength(3);
+    expect(reports[path.join(cwd, 'a.md')]).toMatchObject({
+      batchSameness: { advisory: true, flagged: true, pairs: 3 },
+      documentSameness: { arcTag: { type: 'man-in-a-hole' } },
+      arcSummary: { flagged: true, dominantArc: 'man-in-a-hole' },
+    });
+    expect((await run(['--cross', '--arcs', cwd])).message).toContain('dominant-arc man-in-a-hole');
+    expect((await run(['--cross', cwd])).message).not.toContain('narrative arcs');
+    expect((await run(['--cross', '--fail-on', 'batch-sameness', cwd])).exitCode).toBe(1);
+    for (const id of ['a', 'b', 'c']) expect(await readFile(path.join(cwd, `${id}.md`), 'utf8')).toBe(source);
+    expect((await writingHandler.help({ cwd, frameworkRoot: cwd, args: [], rawArgs: [], dryRun: false })).message).toContain('[--arcs]');
+  });
   it('applies an authorized correction, writes canonical output/receipt and exports explicitly', async () => {
     const { cwd, text, file, run } = await setup();
     await mkdir(path.join(cwd, 'canonical'));

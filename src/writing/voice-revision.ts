@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { assessWritingFidelity, type FidelityOutcome, type FidelityAssessment } from './fidelity.js';
 import { parseWritingBrief, type WritingBrief } from './writing-brief.js';
 import { parseWriterProfile, type WriterOverride, type WriterProfile } from './writer-profile.js';
+import { checkClaimLedger, parseClaimLedger, type ClaimLedger, type ClaimMetrics } from './claim-ledger.js';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 export interface RevisionEdit { id: string; start: number; end: number; expected: string; replacement: string; reason: string }
@@ -46,8 +47,9 @@ export function undoRevisionReview(review: RevisionReview): string {
 
 export interface RevisionUsage { tokens: number; costUsd?: number; model: string; provider: string }
 export interface RevisionCallResult<T> { value: T; usage?: RevisionUsage }
-export interface RevisionCallContext { original: string; current: string; strength: RevisionStrength; signal: AbortSignal; maxTokens: number; brief?: WritingBrief }
+export interface RevisionCallContext { original: string; current: string; strength: RevisionStrength; signal: AbortSignal; maxTokens: number; brief?: WritingBrief; claimLedger?: ClaimLedger }
 export interface VoiceRevisionOptions {
+  claimLedger?: ClaimLedger;
   strength: RevisionStrength; brief?: WritingBrief; maxPasses?: number; tokenBudget: number; timeBudgetMs: number; perCallTokenReservation: number; signal?: AbortSignal;
   critique?: (context: RevisionCallContext) => Promise<RevisionCallResult<RevisionCritique[]>> | RevisionCallResult<RevisionCritique[]>;
   revise?: (context: RevisionCallContext & { critique: RevisionCritique[] }) => Promise<RevisionCallResult<{ candidate: string; edits: RevisionEdit[] }>> | RevisionCallResult<{ candidate: string; edits: RevisionEdit[] }>;
@@ -55,12 +57,14 @@ export interface VoiceRevisionOptions {
   reviewCandidate?: (context: RevisionCallContext & { candidate: string }) => Promise<RevisionCallResult<{ fidelity: FidelityOutcome; preference: 'better' | 'same' | 'worse'; rationale: string }>> | RevisionCallResult<{ fidelity: FidelityOutcome; preference: 'better' | 'same' | 'worse'; rationale: string }>;
 }
 export interface RevisionCandidate {
+  claimMetrics?: ClaimMetrics;
   id: string; parentHash: string; content: string; contentHash: string; edits: RevisionEdit[]; critique: RevisionCritique[];
   fidelity: FidelityOutcome; fidelityAssessment?: FidelityAssessment; review?: { fidelity: FidelityOutcome; preference: 'better' | 'same' | 'worse'; rationale: string }; preference: 'better' | 'same' | 'worse' | 'unreviewed'; retained: boolean;
 }
 export interface VoiceRevisionResult {
   original: string; originalHash: string; receivedProposals: Array<{ parentHash: string; payload: unknown }>; candidates: RevisionCandidate[]; best: string; bestHash: string;
   receipt: { strength: RevisionStrength; passes: number; stopReason: string; elapsedMs: number; tokenBudget: number; chargedTokens: number; reportedTokens: number; reservedTokens: number; reportedCostUsd: number | null; costsComplete: boolean;
+    claimMetrics?: ClaimMetrics;
     calls: Array<{ phase: string; measurement: 'reported' | 'reserved-upper-bound'; chargedTokens: number; usage?: RevisionUsage }>;
     authorAcceptance: 'not-requested'; qualityClaim: 'not-qualified'; };
 }
@@ -69,12 +73,14 @@ class RevisionStop extends Error { constructor(public readonly reason: string) {
 /** Bounded automatic assistance; artifacts survive cancellation and no judge is required for human review. */
 export async function runVoiceRevision(original: string, input: VoiceRevisionOptions): Promise<VoiceRevisionResult> {
   const options = { ...input, ...(input.brief ? { brief: parseWritingBrief(input.brief) } : {}) };
+  const ledger = input.claimLedger ? parseClaimLedger(input.claimLedger) : undefined;
   const maxPasses = options.maxPasses ?? 2;
   if (!['preserve', 'light', 'substantive'].includes(options.strength) || !Number.isSafeInteger(maxPasses) || maxPasses < 0 || maxPasses > 100 || !Number.isSafeInteger(options.tokenBudget) || options.tokenBudget < 0 || !Number.isSafeInteger(options.perCallTokenReservation) || options.perCallTokenReservation < 1 || !Number.isFinite(options.timeBudgetMs) || options.timeBudgetMs <= 0) throw new Error('Invalid revision limits');
   const started = performance.now();
   const result: VoiceRevisionResult = { original, originalHash: hash(original), receivedProposals: [], candidates: [], best: original, bestHash: hash(original), receipt: {
     strength: options.strength, passes: 0, stopReason: 'pass-limit', elapsedMs: 0, tokenBudget: options.tokenBudget, chargedTokens: 0, reportedTokens: 0, reservedTokens: 0, reportedCostUsd: null, costsComplete: true, calls: [], authorAcceptance: 'not-requested', qualityClaim: 'not-qualified',
   } };
+  if (ledger) result.receipt.claimMetrics = checkClaimLedger(ledger, original, original).metrics;
   const remainingTime = () => options.timeBudgetMs - (performance.now() - started);
   const call = async <T>(phase: string, action: (context: RevisionCallContext) => Promise<RevisionCallResult<T>> | RevisionCallResult<T>): Promise<T> => {
     if (options.signal?.aborted) throw new RevisionStop('cancelled');
@@ -86,6 +92,7 @@ export async function runVoiceRevision(original: string, input: VoiceRevisionOpt
     const controller = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined; let abort: (() => void) | undefined;
     try {
       const context: RevisionCallContext = { original, current: result.best, strength: options.strength, signal: controller.signal, maxTokens: reservation, ...(options.brief ? { brief: structuredClone(options.brief) } : {}) };
+      if (ledger) context.claimLedger = structuredClone(ledger);
       const response = await Promise.race([Promise.resolve().then(() => action(context)), new Promise<never>((_, reject) => {
         timer = setTimeout(() => { controller.abort(); reject(new RevisionStop('time-budget')); }, Math.max(1, remainingTime()));
         abort = () => { controller.abort(); reject(new RevisionStop('cancelled')); }; options.signal?.addEventListener('abort', abort, { once: true });
@@ -120,6 +127,7 @@ export async function runVoiceRevision(original: string, input: VoiceRevisionOpt
       result.receipt.passes++;
       const candidate: RevisionCandidate = { id: `candidate-${pass + 1}`, parentHash: result.bestHash, content: proposal.candidate, contentHash: hash(proposal.candidate), edits: review.edits, critique: structuredClone(critique), fidelity: 'uncertain', preference: 'unreviewed', retained: false };
       result.candidates.push(candidate);
+      if (ledger) candidate.claimMetrics = checkClaimLedger(ledger, proposal.candidate, original).metrics;
       if (options.strength === 'light' && review.edits.some(e => /\r|\n/.test(e.expected + e.replacement) || !critique.some(c => c.start <= e.start && c.end >= e.end))) throw new RevisionStop('strength-limit');
       const assessment = assessWritingFidelity(original, proposal.candidate, options.brief);
       candidate.fidelity = assessment.outcome; candidate.fidelityAssessment = assessment;
@@ -133,6 +141,7 @@ export async function runVoiceRevision(original: string, input: VoiceRevisionOpt
       if (judged.preference !== 'better') throw new RevisionStop(judged.preference === 'same' ? 'no-improvement' : 'worse-candidate');
       for (const previous of result.candidates) previous.retained = false;
       candidate.retained = true; result.best = candidate.content; result.bestHash = candidate.contentHash;
+      if (candidate.claimMetrics) result.receipt.claimMetrics = structuredClone(candidate.claimMetrics);
     }
   } catch (error) { result.receipt.stopReason = error instanceof RevisionStop ? error.reason : 'callback-or-validation-error'; }
   result.receipt.elapsedMs = performance.now() - started;

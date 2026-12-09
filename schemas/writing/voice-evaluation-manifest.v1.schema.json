@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type":"number","const":1},
+    "id": {"type":"string","minLength":1,"maxLength":120},
+    "developmentAuthorIds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":120}},
+    "finalAuthorIds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":120}},
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","minLength":1,"maxLength":120},
+          "authorId": {"type":"string","minLength":1,"maxLength":120},
+          "topic": {"type":"string","minLength":1},
+          "split": {"type":"string","enum":["development","enrollment","heldout"]},
+          "text": {"type":"string","minLength":1},
+          "sha256": {"type":"string","pattern":"^[a-f0-9]{64}$"}
+        },
+        "required": ["id","authorId","topic","split","text","sha256"],
+        "additionalProperties": false
+      }
+    },
+    "duplicatePolicy": {
+      "type": "object",
+      "properties": {
+        "metric": {"type":"string","const":"normalized-word-trigram-jaccard-v1"},
+        "threshold": {"type":"number","exclusiveMinimum":0,"maximum":1},
+        "justification": {"type":"string","minLength":1}
+      },
+      "required": ["metric","threshold","justification"],
+      "additionalProperties": false
+    },
+    "controls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {"type":"string","enum":["same-author-different-topic","different-author-same-topic"]},
+          "leftDocumentId": {"type":"string","minLength":1,"maxLength":120},
+          "rightDocumentId": {"type":"string","minLength":1,"maxLength":120}
+        },
+        "required": ["kind","leftDocumentId","rightDocumentId"],
+        "additionalProperties": false
+      }
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","minLength":1,"maxLength":120},
+          "family": {"type":"string","minLength":1},
+          "provider": {"type":"string","minLength":1},
+          "snapshot": {"type":"string","minLength":1},
+          "decoding": {
+            "type": "object",
+            "propertyNames": {"type":"string"},
+            "additionalProperties": {"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"}]}
+          },
+          "promptSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"}
+        },
+        "required": ["id","family","provider","snapshot","decoding","promptSha256"],
+        "additionalProperties": false
+      }
+    },
+    "extractionModelIds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":120}},
+    "judges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","minLength":1,"maxLength":120},
+          "modelId": {"type":"string","minLength":1,"maxLength":120},
+          "role": {"default":"reader","type":"string","const":"reader"},
+          "independentCalibrationSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+          "selfPreferenceAuditSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"}
+        },
+        "required": ["id","modelId","role","independentCalibrationSha256","selfPreferenceAuditSha256"],
+        "additionalProperties": false
+      }
+    },
+    "humanJudges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","minLength":1,"maxLength":120},
+          "role": {"type":"string","enum":["author","reader"]},
+          "authorId": {"type":"string","minLength":1,"maxLength":120}
+        },
+        "required": ["id","role"],
+        "additionalProperties": false
+      }
+    },
+    "voluntaryStrata": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "authorId": {"type":"string","minLength":1,"maxLength":120},
+          "suppliedByAuthor": {"type":"boolean","const":true},
+          "language": {"type":"string","minLength":1},
+          "proficiency": {"type":"string","minLength":1}
+        },
+        "required": ["authorId","suppliedByAuthor"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "developmentAuthorIds",
+    "finalAuthorIds",
+    "documents",
+    "duplicatePolicy",
+    "controls",
+    "models",
+    "extractionModelIds",
+    "judges",
+    "humanJudges",
+    "voluntaryStrata"
+  ],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-manifest.v1.schema.json"
+}

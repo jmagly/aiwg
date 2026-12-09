@@ -1,5 +1,17 @@
 # Blog Post Template
 
+“Adapt these approved facts for article using the same author profile; retain
+technical terms and support caveats beside the action.”
+
+Use the common `applyWritingChannel` contract with a parsed brief and
+`writer-<id>` independently of the `article` structure pack. Export instructions
+for a nonparticipating consumer and review the final prose explicitly. Keep
+campaign instructions, approvals and metrics outside the publishable prose field.
+Do not fill a hook, contrast, quiz, signature or closing merely to complete this
+form. Preserve necessary detail and uncertainty even when a target length is short.
+See `$AIWG_ROOT/docs/voice/channels.md` for API constraints and supported fallbacks.
+
+
 ---
 
 **Metadata**:
@@ -148,7 +160,7 @@ This template provides a structured approach to creating SEO-optimized blog post
 **H1: `[Post Title - should match SEO title or be close variation]`**
 
 **Introduction (100-150 words)**:
-- Hook: `[Compelling opening - question, stat, story, or bold claim]`
+- Hook: `[Lead with the useful supported fact or reader task; no required rhetorical quiz]`
 - Problem Statement: `[Why this topic matters to the reader]`
 - Value Proposition: `[What the reader will learn/gain]`
 - Transition: `[Bridge to main content]`
@@ -249,7 +261,7 @@ This template provides a structured approach to creating SEO-optimized blog post
 
 ---
 
-**Conclusion**:
+**Ending (optional)**:
 
 `[End when the reader task is answered. Add a next action if useful; no fixed-length recap is required.]`
 
@@ -266,7 +278,7 @@ This template provides a structured approach to creating SEO-optimized blog post
 - [ ] **Voice & Tone**: Aligns with BRD-002 (Voice & Tone Guide)
 - [ ] **Messaging**: Reinforces key messages from STR-002 (Messaging Matrix)
 - [ ] **Grammar**: Passes grammar/spelling check (Grammarly, Hemingway, etc.)
-- [ ] **Readability**: Flesch Reading Ease score 60+ (or appropriate for audience)
+- [ ] **Clarity**: Reader can follow the action and caveats; readability formulas are advisory
 
 ### SEO Optimization
 

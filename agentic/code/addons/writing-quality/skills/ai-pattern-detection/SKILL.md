@@ -9,6 +9,9 @@ platforms: [all]
 
 # AI Pattern Detection Skill
 
+> “Review this draft for visible actors and claim–evidence links. Keep precise
+> terms; compare recurring vocabulary with accepted writing in this genre.”
+
 ## Purpose
 
 Review phrase patterns and suggest edits that fit the author’s intent and audience. This skill does not detect authorship or certify naturalness.
@@ -25,15 +28,21 @@ These are editorial preferences, not evidence of human or AI authorship. Apply o
 
 ## Detection Categories
 
-### Legacy High-Priority Patterns (Review in Context)
+### Dated frequency audit
 
-These phrases can be uninformative in some contexts; none identifies content as AI-generated:
+Reviewed 2026-12-08; next quarterly review 2027-03-08. Use the existing
+`references/current-patterns.json` lexicon as candidate vocabulary for comparison
+with a genre baseline. REF-6100 and REF-6101 motivate measurement; REF-6112
+explains why static tell lists decay. Record dates, provenance, word totals and
+normalized frequencies for recent and accepted same-genre prose. Retire stale
+candidates, record a dated rationale, add fixtures and synchronize runtime copies.
+No measured baseline or automatic refresh is bundled. The JSON contract is
+`$AIWG_ROOT/schemas/artifacts/writing/lexical-frequency-audit.v1.schema.json`.
 
-1. **Corporate Buzzwords**: "seamlessly integrates", "cutting-edge", "revolutionary", "next-generation", "comprehensive solution"
-2. **Vague Intensifiers**: "dramatically improves", "significantly enhances", "vastly superior"
-3. **Formulaic Transitions**: "Moreover,", "Furthermore,", "Additionally,", "In conclusion,"
-4. **Performative Language**: "aims to provide", "strives to achieve", "designed to enhance"
-5. **Academic Passive**: "It has been observed that...", "It can be argued that..."
+Lexical hits are always advisory and capped at `check`; spectral-only clusters
+use `watch`. Loaders reject `cut`. The campaign command remains successful when
+these findings appear; they are never a default fail-on target. Legacy literal
+phrase prompts in contextual diagnostics remain advisory for compatibility.
 
 ### Current Local Patterns
 
@@ -73,10 +82,13 @@ a conditional consequence. Mere colon frequency and neighboring
 findings never suffice. Lists, definitions, digits/citations, code and quotation
 introductions are excluded. Ambiguous technical introductions remain unflagged.
 
+> "Review these campaign drafts for sameness, keep the required notice, and tag narrative arcs for variety."
+
 Use one campaign set for cross-document comparison:
 
 ```bash
 aiwg writing --cross --json linkedin.md telegram.md x-thread.md
+aiwg writing --cross --json --arcs narratives/
 python3 -I scripts/pattern_scanner.py --cross campaign/
 python3 -I scripts/pattern_scanner.py --cross --report campaign/
 ```
@@ -89,6 +101,17 @@ by at least three documents (check), and three-word opening/closing skeletons
 shared by at least three documents (check). Numbers and versions normalize only
 for skeletons; phrase runs exclude sentences already reported as repeated.
 Every affected occurrence is reported, with related document locations.
+
+The TypeScript CLI adds advisory batch sameness (equal 5–12 sentence prefixes,
+opening words, function-word skeletons and bounded lexical overlap), with mean
+Jaccard scores across eligible pairs. `--arcs` adds English lexical heuristic
+arc tags; at least three known tags with 70% sharing an arc triggers a review
+flag. Unknowns remain visible. Neither signal changes the exit status.
+`<!-- voice:allow-repeat -->` on its own line exempts the next nonblank prose
+line from campaign comparison, for one distinct line per campaign. Additional
+declarations are reported and remain checked. Python retains its existing rules.
+See [writing workflows]($AIWG_ROOT/docs/addons/voice-framework/writing-workflows.md)
+for sampling boundaries, JSON additions, schema and heuristic limitations.
 
 The APIs are `diagnoseWritingBatch(documents, { cross: true })` and
 `engine.validateBatch(files, context, { cross: true })`. IDs must be unique;
@@ -118,24 +141,39 @@ The reproduction produces all six requested categories across Python,
 validation and contextual diagnostics, with the comma pair reported as
 `antithesis-pair` and the aside as `labelled-significance`.
 
-### Contextual Patterns (Check Frequency)
+### Advisory Structure Review
 
-Review frequency in the document and language; there is no universal acceptable ratio for these words:
-- manifest, revolutionary, next-generation
-- robust, scalable, comprehensive
-- synergy, leverage, utilize
+> "Review the nesting, signposts and paragraph links in this draft, and check
+> whether the answer arrives in the opening. Preserve the content and qualifiers."
 
-## Replacement Guidelines
+Use `aiwg writing --structure [--json] <file-or-dir>...`, optionally with `--cross`,
+or `diagnoseWriting(content, { structure: true })`. These opt-in English checks
+are advisory watch-tier findings: `deep-nesting`, `long-unsigned`,
+`paragraph-link-gap` and `answer-not-front-loaded`. The answer-first proxy is
+explicitly low confidence. Structure-only review makes no model calls and never
+writes the draft; findings return success. There is no readability-formula score,
+legacy score deduction or fail-on target. Disabled rules and reasoned span
+exceptions apply; overrides cannot promote these warnings into requirements.
 
-| Instead of | Use |
-|-----------|-----|
-| "plays a crucial role" | "handles" / "manages" / "does" |
-| "seamlessly integrates" | "works with" / "connects to" |
-| "cutting-edge" | "new" / "recent" / specific tech name |
-| "Moreover," | [just start the next sentence] |
-| "comprehensive solution" | [specific description of what it does] |
-| "dramatically improves" | [specific metric: "reduces latency by 40%"] |
-| "robust" | "handles X requests/second" / "99.9% uptime" |
+Review false positives: parallel qualifications can resemble nested clauses;
+letters and essays may need no headings; synonyms and concatenated posts can
+look unlinked; a narrative opening or paraphrased answer can look delayed.
+Never shorten away meaning to clear a warning. The Python compatibility scanner
+does not implement these new checks; use the existing TypeScript CLI/API.
+See `$AIWG_ROOT/docs/voice/structure-warnings.md` for every threshold, protected
+context, false-positive note, CLI flag and schema boundary.
+
+### Editing rationale and evidence
+
+Prefer visible actors, specific actions and claim–evidence links (REF-6312,
+REF-6127). Read the [shared retained patterns](../../patterns/common-ai-tells.md)
+for the REF or house-style rationale and exceptions for each item. Do not
+automatically replace vocabulary or plain transitions with synonyms.
+Punctuation choices depend on meaning and style, not model attribution
+(REF-6309, REF-6311). No punctuation-only rule exists; colon reveals concern
+withheld information and stay at watch tier. Detectors and humanizers are not
+quality tools (REF-6300, REF-6313, REF-6334, REF-6338). Never manufacture typos,
+experiences or banter. See [evidence notes](references/evidence.md).
 
 ## Editorial Features to Consider
 

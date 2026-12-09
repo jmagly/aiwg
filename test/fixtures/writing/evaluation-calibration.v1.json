@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-09-05T12:00:00Z",
+  "collectionStartedAt": "2026-09-04T12:00:00Z",
+  "manifestSha256": "b943ebaa43a3c9d6bbe1e34f7b13731573d9137d288b9e211a461a9c27b14761",
+  "evidencePacketSha256": "bc3d75e74856e2c1543187008c7727c292e97465580363c414e5f4960f1976ba",
+  "humanPacketSha256": "bc3d75e74856e2c1543187008c7727c292e97465580363c414e5f4960f1976ba",
+  "judgePacketSha256": "bc3d75e74856e2c1543187008c7727c292e97465580363c414e5f4960f1976ba",
+  "humanReferenceSha256": "7de68acf812c9c97f9ad25781cad5f3284ab7f96c66e823244e0c5d21008b19e",
+  "independentOfFinalData": true,
+  "rubric": {
+    "version": "synthetic-v1",
+    "sha256": "9fcd3fe72a0f7851c89c22564f4fbf2152450593843af32e0ac5f7f604bb6e50",
+    "dimension": "reader-suitability"
+  },
+  "judgeId": "judge",
+  "blind": {
+    "schemaVersion": 1,
+    "seed": "fixture",
+    "maxLengthRatio": 3,
+    "lengthPolicy": "flag",
+    "packets": [
+      {
+        "packetId": "374f0d449ed47075c37ca296",
+        "role": "reader",
+        "length": {"words":[8,6],"ratio":1.3333333333333333,"matched":true},
+        "items": [
+          {"label":"option-1","text":"The train stopped outside a village after midnight."},
+          {"label":"option-2","text":"Wait! Why? Go now. Stop. Watch."}
+        ]
+      },
+      {
+        "packetId": "98a1ee6ad9a93be0ff162ac9",
+        "role": "reader",
+        "length": {"words":[6,8],"ratio":1.3333333333333333,"matched":true},
+        "items": [
+          {"label":"option-1","text":"Wait! Why? Go now. Stop. Watch."},
+          {"label":"option-2","text":"The train stopped outside a village after midnight."}
+        ]
+      },
+      {
+        "packetId": "d7508d7c9ed580dc6c658ef1",
+        "role": "reader",
+        "length": {"words":[6,8],"ratio":1.3333333333333333,"matched":true},
+        "items": [
+          {"label":"option-1","text":"Wait! Why? Go now. Stop. Watch."},
+          {"label":"option-2","text":"The train stopped outside a village after midnight."}
+        ]
+      },
+      {
+        "packetId": "0333564022b8d383bba28e48",
+        "role": "reader",
+        "length": {"words":[8,6],"ratio":1.3333333333333333,"matched":true},
+        "items": [
+          {"label":"option-1","text":"The train stopped outside a village after midnight."},
+          {"label":"option-2","text":"Wait! Why? Go now. Stop. Watch."}
+        ]
+      }
+    ],
+    "privateKeyMap": [
+      {
+        "packetId": "374f0d449ed47075c37ca296",
+        "judgeId": "reader-1",
+        "role": "reader",
+        "items": [
+          {
+            "label": "option-1",
+            "stimulus": {
+              "id": "a-test-family-a-r0v0e0",
+              "taskId": "a-test",
+              "authorId": "author-a",
+              "heldoutDocumentId": "a-test",
+              "text": "The train stopped outside a village after midnight.",
+              "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d",
+              "budgetUsed": 500,
+              "tokenizerId": "synthetic",
+              "tokenizerVersion": "1",
+              "conditionId": "r0v0e0",
+              "workflow": "notes-plus-author-edits",
+              "modelId": "family-a",
+              "genre": "article",
+              "lengthBand": "short",
+              "editingStrength": "light"
+            }
+          },
+          {
+            "label": "option-2",
+            "stimulus": {
+              "id": "a-test-family-b-r0v0e0",
+              "taskId": "a-test",
+              "authorId": "author-a",
+              "heldoutDocumentId": "a-test",
+              "text": "Wait! Why? Go now. Stop. Watch.",
+              "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e",
+              "budgetUsed": 500,
+              "tokenizerId": "synthetic",
+              "tokenizerVersion": "1",
+              "conditionId": "r0v0e0",
+              "workflow": "notes-plus-author-edits",
+              "modelId": "family-b",
+              "genre": "article",
+              "lengthBand": "short",
+              "editingStrength": "light"
+            }
+          }
+        ]
+      },
+      {
+        "packetId": "98a1ee6ad9a93be0ff162ac9",
+        "judgeId": "reader-2",
+        "role": "reader",
+        "items": [
+          {
+            "label": "option-1",
+            "stimulus": {
+              "id": "a-test-family-b-r0v0e0",
+              "taskId": "a-test",
+              "authorId": "author-a",
+              "heldoutDocumentId": "a-test",
+              "text": "Wait! Why? Go now. Stop. Watch.",
+              "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e",
+              "budgetUsed": 500,
+              "tokenizerId": "synthetic",
+              "tokenizerVersion": "1",
+              "conditionId": "r0v0e0",
+              "workflow": "notes-plus-author-edits",
+              "modelId": "family-b",
+              "genre": "article",
+              "lengthBand": "short",
+              "editingStrength": "light"
+            }
+          },
+          {
+            "label": "option-2",
+            "stimulus": {
+              "id": "a-test-family-a-r0v0e0",
+              "taskId": "a-test",
+              "authorId": "author-a",
+              "heldoutDocumentId": "a-test",
+              "text": "The train stopped outside a village after midnight.",
+              "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d",
+              "budgetUsed": 500,
+              "tokenizerId": "synthetic",
+              "tokenizerVersion": "1",
+              "conditionId": "r0v0e0",
+              "workflow": "notes-plus-author-edits",
+              "modelId": "family-a",
+              "genre": "article",
+              "lengthBand": "short",
+              "editingStrength": "light"
+            }
+          }
+        ]
+      },
+      {
+        "packetId": "d7508d7c9ed580dc6c658ef1",
+        "judgeId": "reader-3",
+        "role": "reader",
+        "items": [
+          {
+            "label": "option-1",
+            "stimulus": {
+              "id": "a-test-family-b-r0v0e0",
+              "taskId": "a-test",
+              "authorId": "author-a",
+              "heldoutDocumentId": "a-test",
+              "text": "Wait! Why? Go now. Stop. Watch.",
+              "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e",
+              "budgetUsed": 500,
+              "tokenizerId": "synthetic",
+              "tokenizerVersion": "1",
+              "conditionId": "r0v0e0",
+              "workflow": "notes-plus-author-edits",
+              "modelId": "family-b",
+              "genre": "article",
+              "lengthBand": "short",
+              "editingStrength": "light"
+            }
+          },
+          {
+            "label": "option-2",
+            "stimulus": {
+              "id": "a-test-family-a-r0v0e0",
+              "taskId": "a-test",
+              "authorId": "author-a",
+              "heldoutDocumentId": "a-test",
+              "text": "The train stopped outside a village after midnight.",
+              "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d",
+              "budgetUsed": 500,
+              "tokenizerId": "synthetic",
+              "tokenizerVersion": "1",
+              "conditionId": "r0v0e0",
+              "workflow": "notes-plus-author-edits",
+              "modelId": "family-a",
+              "genre": "article",
+              "lengthBand": "short",
+              "editingStrength": "light"
+            }
+          }
+        ]
+      },
+      {
+        "packetId": "0333564022b8d383bba28e48",
+        "judgeId": "reader-0",
+        "role": "reader",
+        "items": [
+          {
+            "label": "option-1",
+            "stimulus": {
+              "id": "a-test-family-a-r0v0e0",
+              "taskId": "a-test",
+              "authorId": "author-a",
+              "heldoutDocumentId": "a-test",
+              "text": "The train stopped outside a village after midnight.",
+              "sha256": "e6f7c5f5498e488bbe54ba6553aca21e7cd52bbab76f9482f5f21baf6399208d",
+              "budgetUsed": 500,
+              "tokenizerId": "synthetic",
+              "tokenizerVersion": "1",
+              "conditionId": "r0v0e0",
+              "workflow": "notes-plus-author-edits",
+              "modelId": "family-a",
+              "genre": "article",
+              "lengthBand": "short",
+              "editingStrength": "light"
+            }
+          },
+          {
+            "label": "option-2",
+            "stimulus": {
+              "id": "a-test-family-b-r0v0e0",
+              "taskId": "a-test",
+              "authorId": "author-a",
+              "heldoutDocumentId": "a-test",
+              "text": "Wait! Why? Go now. Stop. Watch.",
+              "sha256": "ba5fc9fb3f2a14c2c5167ca356f190682e1883f1dd771b9f2b49ad217c95949e",
+              "budgetUsed": 500,
+              "tokenizerId": "synthetic",
+              "tokenizerVersion": "1",
+              "conditionId": "r0v0e0",
+              "workflow": "notes-plus-author-edits",
+              "modelId": "family-b",
+              "genre": "article",
+              "lengthBand": "short",
+              "editingStrength": "light"
+            }
+          }
+        ]
+      }
+    ],
+    "privateKeySha256": "8404f76bf048fff428d27770610afacd95ed7fafc9296ae67a62f6a3ce95bef8",
+    "excluded": [],
+    "balance": "Rotations/reversal by role; complete 2N blocks balance positions and reversal, incomplete blocks may be imbalanced. Text itself may reveal authorship or condition."
+  },
+  "humanLabels": [
+    {"packetId":"374f0d449ed47075c37ca296","choice":"option-1"},
+    {"packetId":"98a1ee6ad9a93be0ff162ac9","choice":"option-1"},
+    {"packetId":"d7508d7c9ed580dc6c658ef1","choice":"option-1"},
+    {"packetId":"0333564022b8d383bba28e48","choice":"option-1"}
+  ],
+  "judgeLabels": [
+    {"packetId":"374f0d449ed47075c37ca296","choice":"option-1"},
+    {"packetId":"98a1ee6ad9a93be0ff162ac9","choice":"option-1"},
+    {"packetId":"d7508d7c9ed580dc6c658ef1","choice":"option-1"},
+    {"packetId":"0333564022b8d383bba28e48","choice":"option-1"}
+  ],
+  "threshold": null,
+  "bootstrap": {"seed":"fixture","iterations":200,"confidence":0.95}
+}

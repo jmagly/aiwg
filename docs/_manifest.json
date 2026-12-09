@@ -651,7 +651,9 @@
     "frameworks/ops-complete/agent-runner-host-plan",
     "providers/claude-desktop",
     "architecture/adr-claude-desktop-surface",
-    "development/gate-authoring-example"
+    "development/gate-authoring-example",
+    "addons/voice-framework/independent-evaluation",
+    "addons/voice-framework/consumer-coverage"
   ],
   "sections": [
     {
@@ -4997,6 +4999,20 @@
       "summary": "Claude provider identity, shared deployment receipts and runtime evidence boundaries",
       "file": "architecture/adr-claude-desktop-surface.md",
       "parent": "reference"
+    },
+    {
+      "id": "addons/voice-framework/independent-evaluation",
+      "title": "Independent Evaluation",
+      "summary": "> \"Prepare blind comparisons of these consented authors' drafts, keep authors and readers separate, ",
+      "file": "addons/voice-framework/independent-evaluation.md",
+      "parent": "addons/voice-framework"
+    },
+    {
+      "id": "addons/voice-framework/consumer-coverage",
+      "title": "Consumer Coverage",
+      "summary": "“Turn this article into one Discord announcement and an email using the same",
+      "file": "addons/voice-framework/consumer-coverage.md",
+      "parent": "addons/voice-framework"
     }
   ],
   "pages": [

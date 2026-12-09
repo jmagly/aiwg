@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { integer, dateTime } from '../schema/zod-validation.mjs';
 
+import { assertWriterDocumentsAllowed } from './writer-holdouts.js';
+import { parseWriterProfile, type WriterProfile } from './writer-profile.js';
+
 const id = z.string().min(1).max(120);
 const nonempty = z.string().min(1);
 const sha = z.string().regex(/^[a-f0-9]{64}$/);
@@ -38,8 +41,12 @@ function nearDuplicate(left: string, right: string, threshold: number): boolean 
   return intersection / (a.size + b.size - intersection) >= threshold;
 }
 /** Reject contaminated manifests before fitting. Checks supplied texts, not undisclosed data or semantic paraphrases. */
-export function parseEvaluationManifest(value: unknown): EvaluationManifest {
+export function parseEvaluationManifest(value: unknown, options: { writerProfiles?: WriterProfile[] } = {}): EvaluationManifest {
   const m = evaluationManifestSchema.parse(value);
+  for (const input of options.writerProfiles ?? []) {
+    const profile = parseWriterProfile(input);
+    assertWriterDocumentsAllowed(profile, m.documents.map(d => d.authorId === profile.id ? d : { id: '', sha256: d.sha256 }));
+  }
   for (const ids of [m.developmentAuthorIds, m.finalAuthorIds, m.documents.map(d => d.id), m.models.map(v => v.id), [...m.judges, ...m.humanJudges].map(v => v.id), m.extractionModelIds, m.voluntaryStrata.map(v => v.authorId)]) if (!unique(ids)) throw new Error('Duplicate evaluation identifiers');
   if (m.developmentAuthorIds.some(a => m.finalAuthorIds.includes(a))) throw new Error('Development and final authors overlap');
   for (const d of m.documents) {
@@ -62,12 +69,18 @@ export function parseEvaluationManifest(value: unknown): EvaluationManifest {
     const selected = models.get(judge.modelId);
     if (!selected || extractionFamilies.has(selected.family) || m.extractionModelIds.some(id => { const extraction = models.get(id)!; return extraction.provider === selected.provider && extraction.snapshot === selected.snapshot; })) throw new Error('Judge must be independent of extraction model family');
   }
+  const familiesBySnapshot = new Map<string, string>();
+  for (const model of m.models) {
+    const key = JSON.stringify([model.provider, model.snapshot]);
+    if (familiesBySnapshot.has(key) && familiesBySnapshot.get(key) !== model.family) throw new Error('Conflicting model family labels for one provider snapshot');
+    familiesBySnapshot.set(key, model.family);
+  }
   if (m.humanJudges.some(j => j.role === 'author' && (!j.authorId || !m.finalAuthorIds.includes(j.authorId)))) throw new Error('Author judges require a known final author');
   if (m.voluntaryStrata.some(v => ![...m.developmentAuthorIds, ...m.finalAuthorIds].includes(v.authorId))) throw new Error('Unknown voluntary stratum author');
   return m;
 }
 
-const preregistrationSchema = z.strictObject({
+export const preregistrationSchema = z.strictObject({
   schemaVersion: z.literal(1), id, manifestSha256: sha,
   pilot: z.strictObject({ artifactSha256: sha, completedAt: dateTime(), authorIds: z.array(id).min(1), findings: nonempty }),
   registeredAt: dateTime(), finalDataNotAccessed: z.literal(true),
@@ -87,7 +100,7 @@ export function preregisterEvaluation(manifest: EvaluationManifest, value: unkno
   return p;
 }
 
-const stimulusSchema = z.strictObject({ id, taskId: id, authorId: id, heldoutDocumentId: id, text: nonempty, sha256: sha, budgetUsed: integer().nonnegative(), tokenizerId: nonempty, tokenizerVersion: nonempty, conditionId: z.enum(['r0v0e0', 'r0v0e1', 'r0v1e0', 'r0v1e1', 'r1v0e0', 'r1v0e1', 'r1v1e0', 'r1v1e1']), workflow: z.enum(EVALUATION_WORKFLOWS), modelId: id.nullable(), genre: nonempty, lengthBand: nonempty, editingStrength: nonempty });
+export const stimulusSchema = z.strictObject({ id, taskId: id, authorId: id, heldoutDocumentId: id, text: nonempty, sha256: sha, budgetUsed: integer().nonnegative(), tokenizerId: nonempty, tokenizerVersion: nonempty, conditionId: z.enum(['r0v0e0', 'r0v0e1', 'r0v1e0', 'r0v1e1', 'r1v0e0', 'r1v0e1', 'r1v1e0', 'r1v1e1']), workflow: z.enum(EVALUATION_WORKFLOWS), modelId: id.nullable(), genre: nonempty, lengthBand: nonempty, editingStrength: nonempty });
 export type EvaluationStimulus = z.infer<typeof stimulusSchema>;
 export interface BlindEvaluationPacket { packetId: string; role: 'author' | 'reader'; items: Array<{ label: string; text: string }> }
 export interface EvaluationPrivateKey { packetId: string; judgeId: string; role: 'author' | 'reader'; items: Array<{ label: string; stimulus: EvaluationStimulus }> }
@@ -114,7 +127,7 @@ export function createBlindEvaluationPackets(stimuliInput: EvaluationStimulus[],
   return { packets, privateKeyMap, balance: 'Rotations/reversal by role; complete 2N blocks balance positions and reversal, incomplete blocks may be imbalanced. Text itself may reveal authorship or condition.' };
 }
 
-function validateManifestStimuli(m: EvaluationManifest, input: EvaluationStimulus[]): EvaluationStimulus[] {
+export function validateEvaluationStimuli(m: EvaluationManifest, input: EvaluationStimulus[]): EvaluationStimulus[] {
   const stimuli = z.array(stimulusSchema).parse(input); const models = new Map(m.models.map(v => [v.id, v]));
   if (!unique(stimuli.map(s => s.id))) throw new Error('Duplicate stimulus IDs');
   if (stimuli.some(s => !m.finalAuthorIds.includes(s.authorId) || s.modelId !== null && !models.has(s.modelId))) throw new Error('Unknown final author or model');
@@ -135,7 +148,7 @@ function ingestRatings(ratings: EvaluationRating[], context?: EvaluationRatingCo
   if (!unique(parsed.map(r => JSON.stringify([r.stimulusId, r.judgeId, r.role, r.dimension])))) throw new Error('Duplicate rating observations');
   if (parsed.some(r => r.value === null && (!r.missingReason || r.tie) || r.value !== null && r.missingReason !== undefined)) throw new Error('Missing ratings require a reason and cannot also be a tie');
   if (!context) return parsed;
-  const m = parseEvaluationManifest(context.manifest); const stimuli = validateManifestStimuli(m, context.stimuli);
+  const m = parseEvaluationManifest(context.manifest); const stimuli = validateEvaluationStimuli(m, context.stimuli);
   const judges = new Map([...m.judges, ...m.humanJudges].map(j => [j.id, j]));
   const key = (r: EvaluationRatingAssignment) => JSON.stringify([r.stimulusId, r.judgeId, r.role, r.dimension]);
   const validate = (r: EvaluationRatingAssignment) => {
@@ -196,7 +209,7 @@ export function reportMetricDisagreement(rows: Array<{ itemId: string; human: 'p
 
 /** Qualification is a design completeness check, not a quality verdict or evidence that humans participated. */
 export function evaluationDesignReadiness(manifest: EvaluationManifest, preregistration: EvaluationPreregistration, stimuliInput: EvaluationStimulus[]) {
-  const m = parseEvaluationManifest(manifest); const p = preregisterEvaluation(m, preregistration); const stimuli = validateManifestStimuli(m, stimuliInput);
+  const m = parseEvaluationManifest(manifest); const p = preregisterEvaluation(m, preregistration); const stimuli = validateEvaluationStimuli(m, stimuliInput);
   const gaps: string[] = []; const models = new Map(m.models.map(v => [v.id, v]));
   for (const s of stimuli) if (s.budgetUsed > p.budget.limit || s.tokenizerId !== p.budget.tokenizerId || s.tokenizerVersion !== p.budget.tokenizerVersion) throw new Error('Stimulus violates frozen budget/tokenizer');
   if (new Set(stimuli.filter(s => s.modelId !== null).map(s => models.get(s.modelId!)!.family)).size < 2) gaps.push('at-least-two-model-families');
@@ -215,7 +228,7 @@ export function evaluationDesignReadiness(manifest: EvaluationManifest, preregis
 /** Descriptive subgroup estimates only; sparse cells return no interval. No inferred demographic strata. */
 export function summarizeEvaluationByStratum(manifest: EvaluationManifest, stimuli: EvaluationStimulus[], ratings: EvaluationRating[], options: { seed: string; iterations: number; confidence: number; assignments?: EvaluationRatingAssignment[] }) {
   const m = parseEvaluationManifest(manifest);
-  const parsed = validateManifestStimuli(m, stimuli);
+  const parsed = validateEvaluationStimuli(m, stimuli);
   const ingested = ingestRatings(ratings, { manifest: m, stimuli: parsed, assignments: options.assignments });
   const judgeKind = !ingested.length ? 'unknown' : m.judges.some(j => j.id === ingested[0].judgeId) ? 'model' : 'human';
   const groups = new Map<string, Array<{ authorId: string; value: number | null }>>();

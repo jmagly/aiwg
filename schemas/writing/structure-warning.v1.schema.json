@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/writing/structure-warning.v1.schema.json",
+  "title": "Advisory structure diagnostic in a contextual writing report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "ruleId", "start", "end", "text", "context", "explanation", "suggestion", "authority", "confidence", "resolution", "tier"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "ruleId": { "enum": ["deep-nesting", "long-unsigned", "paragraph-link-gap", "answer-not-front-loaded"] },
+    "start": { "type": "integer", "minimum": 0 },
+    "end": { "type": "integer", "minimum": 1 },
+    "text": { "type": "string", "minLength": 1 },
+    "context": { "const": "prose" },
+    "explanation": { "type": "string", "minLength": 1 },
+    "suggestion": { "type": "string", "minLength": 1 },
+    "authority": { "const": "advisory" },
+    "tier": { "const": "watch" },
+    "confidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "calibrated"],
+      "properties": {
+        "kind": { "const": "heuristic" },
+        "calibrated": { "const": false },
+        "level": { "const": "low" }
+      }
+    },
+    "resolution": { "enum": ["review", "retained"] },
+    "reason": { "type": "string", "minLength": 1 }
+  },
+  "allOf": [{
+    "if": { "properties": { "ruleId": { "const": "answer-not-front-loaded" } }, "required": ["ruleId"] },
+    "then": { "properties": { "confidence": { "type": "object", "properties": { "level": { "const": "low" } }, "required": ["level"] } } }
+  }, {
+    "if": { "properties": { "resolution": { "const": "retained" } }, "required": ["resolution"] },
+    "then": { "properties": { "reason": { "type": "string", "minLength": 1 } }, "required": ["reason"] }
+  }]
+}

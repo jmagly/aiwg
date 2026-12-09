@@ -1,5 +1,14 @@
 # Writer profile sidecars
 
+“Build my profile from approved examples, reserve fresh topics for later review,
+and keep my stated preferences separate from measured traits.”
+
+“Export the approved preferences as a numeric voice profile for voice-apply,
+without sharing my samples.”
+
+See [holdout enrollment and mapping version 1.0.0](../addons/voice-framework/writing-workflows.md#evidence-linked-profiles-and-reserved-samples)
+for the evidence contract, round-trip fixture, lossy fields and evaluation boundary.
+
 Writer profiles are opt-in, versioned author preferences. They preserve legacy voice data in an attachment and compile approved preferences into the existing advisory output-mode format. Importing a sidecar does not migrate legacy files, change mode selection, or install a provider hook.
 
 ## Manage a sidecar
@@ -11,9 +20,13 @@ aiwg writer-profile version my-writer
 aiwg writer-profile export my-writer --output shared.json
 aiwg writer-profile export my-writer --mode private --output backup.json
 aiwg writer-profile compile my-writer --output writer-mode.json
+aiwg writer-profile compile my-writer --format voice-profile --output my-voice.json
 aiwg writer-profile revoke my-writer sample-1 --revision 1
 aiwg writer-profile delete my-writer --revision 2
 ```
+
+`compile` accepts `--format output-mode|voice-profile` (default `output-mode`);
+the flag is rejected on other actions. Both outputs remain advisory.
 
 Every command accepts `--scope project|user`; project is the default. Project profiles live in `.aiwg/writer-profiles`. User profiles use the existing user configuration resolver (`AIWG_CONFIG`, then an existing `~/.aiwg` or `~/.config/aiwg`, then `~/.aiwg`). A project lookup never falls through to the user scope. These are definition scopes; output-mode selection still uses its existing invocation, session, and project scopes.
 

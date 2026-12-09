@@ -21,7 +21,7 @@ vocabulary:
     - hedging when facts are established
     - vague quantifiers (some, many, several)
     - marketing superlatives
-    - unnecessary qualifiers
+    - filler unrelated to evidence or scope
   domain_terms:
     - architecture
     - implementation
@@ -29,18 +29,17 @@ vocabulary:
     - latency
     - throughput
     - reliability
-  signature_phrases:
-    - "The system handles..."
-    - "This approach trades X for Y"
-    - "In practice, this means..."
-    - "The constraint here is..."
+  # Optional expression preset; identity comes from author-approved profiles and samples.
+  # Select channel structure separately. Never insert a signature or invented experience.
+  # Preserve technical terms, caveats and uncertainty; short prose uses complete thoughts.
+  signature_phrases: []
 
 structure:
   sentence_length: varied
   paragraph_length: medium
   sentence_variety: high
   use_lists: when-appropriate
-  use_examples: frequently
+  use_examples: when-appropriate
   use_analogies: rarely
   use_questions: rarely
 

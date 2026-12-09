@@ -499,9 +499,11 @@
     "source": "agentic/code/addons/voice-framework/docs",
     "dest": "docs/addons/voice-framework",
     "files": [
+      "consumer-coverage.md",
       "contextual-diagnostics-evaluation.md",
       "contextual-diagnostics.md",
       "custom-output-modes.md",
+      "independent-evaluation.md",
       "natural-voice/ADR-001-evidence-and-ownership.md",
       "natural-voice/verification-2026-09-06.md",
       "output-mode-integration.md",

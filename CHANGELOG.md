@@ -7,6 +7,20 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+### Added
+
+- **Voice and writing (epic #2292):**
+  - **Claim ledgers.** `aiwg writing check --ledger <ledger.json> <copy.md>` checks that finished copy keeps each claim's numbers, versions, comparators and qualifiers, flags numbers missing from the ledger, and flags hedged claims written as definite. Findings are advisory; `--strict` opts into exit 2. Bounded voice revision now reports claim preservation next to support, so deleting content can't raise both (#4873).
+  - **Batch sameness.** `aiwg writing --cross` reports shared openings, sentence skeletons and word overlap across a campaign, controlled for length. One line marked `<!-- voice:allow-repeat -->` is exempt per campaign; extra marked lines are reported. `--arcs` adds heuristic narrative-arc tags and flags a batch where one arc dominates (#4872).
+  - **Structure warnings.** `aiwg writing --structure` flags deep nesting, long pieces with no headings or previewed points, paragraphs with no link to the previous one, and (low confidence) an answer that isn't in the opening. Warnings never change scores and can't be a fail-on target. There is no readability-formula score (#4875).
+  - **Writer-profile holdouts and mapping.** Writer profiles can reserve sample groups by topic. Reserved samples never enter profile development, exemplar selection or evaluation, and relabeling them is refused. Stated and inferred preferences are stored separately with evidence links. `aiwg writer-profile compile --format voice-profile` exports the approved style to the numeric voice profile through a documented, versioned mapping that lists what doesn't carry over (#4871).
+  - **Evaluation tooling.** `aiwg writing evaluate` reads study records and reports blind, length-matched pair preparation, author-clustered diversity, topic-leakage controls, and agreement, position and self-preference diagnostics. It is research tooling: reports never gate publication or certify authorship, and no human or model-family study has been run yet (#2302).
+  - **Channel packs.** Article, social, email, engineering and conversation outputs share one fact brief. A support limitation appears once, beside the relevant action. Telegram and Discord keep the call to action inside the announcement. Length limits never silently drop a caveat. Voice presets and marketing templates no longer force signature phrases or rhetorical formulas. A coverage matrix lists every writing consumer with its supported path or fallback (#2301).
+
+### Changed
+
+- **Writing pattern guidance (#4874):** the static AI-tell lists are replaced by a dated frequency audit (reviewed 2026-12-08, next review 2027-03-08), and every retained item cites its evidence or is marked house style. Word-list hits are capped at advisory tiers in `aiwg writing --cross` and `ai-pattern-detection`. No punctuation-only rules remain, and the Python scanner's cut-tier word bans are removed.
+
 ## [2026.12.1] - 2026-12-05
 
 A fix release. Most fixes come from the full-repo test audit, which replaces tests that accepted wrong behaviour and fixes the production bugs those tests had hidden.

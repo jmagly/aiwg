@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "status": "advisory",
+  "judge": {"id":"judge","family":"judge","provider":"synthetic","snapshot":"fixture-v1-judge","decoding":{"temperature":0},"promptSha256":"721967fb7fd9f346d20833536b34a1c1a903dbdb2f6842f4a4614f9b3a802491"},
+  "rubric": {"version":"synthetic-v1","sha256":"9fcd3fe72a0f7851c89c22564f4fbf2152450593843af32e0ac5f7f604bb6e50","dimension":"reader-suitability"},
+  "evidencePacketSha256": "bc3d75e74856e2c1543187008c7727c292e97465580363c414e5f4960f1976ba",
+  "humanReferenceSha256": "7de68acf812c9c97f9ad25781cad5f3284ab7f96c66e823244e0c5d21008b19e",
+  "groups": [{"role":"author","length":"all","paired":0,"uniqueComparisons":0,"missing":0,"ties":0,"agreement":null,"kappa":null,"disagreementIds":[],"uncertainty":{"estimate":null,"interval":null,"authors":0,"excludedAuthors":0,"method":"author-cluster-percentile"}},{"role":"author","length":"matched","paired":0,"uniqueComparisons":0,"missing":0,"ties":0,"agreement":null,"kappa":null,"disagreementIds":[],"uncertainty":{"estimate":null,"interval":null,"authors":0,"excludedAuthors":0,"method":"author-cluster-percentile"}},{"role":"author","length":"unmatched","paired":0,"uniqueComparisons":0,"missing":0,"ties":0,"agreement":null,"kappa":null,"disagreementIds":[],"uncertainty":{"estimate":null,"interval":null,"authors":0,"excludedAuthors":0,"method":"author-cluster-percentile"}},{"role":"reader","length":"all","paired":4,"uniqueComparisons":1,"missing":0,"ties":0,"agreement":1,"kappa":null,"disagreementIds":[],"uncertainty":{"estimate":1,"interval":null,"authors":1,"excludedAuthors":0,"method":"author-cluster-percentile"}},{"role":"reader","length":"matched","paired":4,"uniqueComparisons":1,"missing":0,"ties":0,"agreement":1,"kappa":null,"disagreementIds":[],"uncertainty":{"estimate":1,"interval":null,"authors":1,"excludedAuthors":0,"method":"author-cluster-percentile"}},{"role":"reader","length":"unmatched","paired":0,"uniqueComparisons":0,"missing":0,"ties":0,"agreement":null,"kappa":null,"disagreementIds":[],"uncertainty":{"estimate":null,"interval":null,"authors":0,"excludedAuthors":0,"method":"author-cluster-percentile"}}],
+  "positionBias": {"humanPicksFirstRate":1,"judgePicksFirstRate":1},
+  "orderSwaps": {"comparisons":4,"humanInconsistent":4,"judgeInconsistent":4},
+  "selfPreference": {"eligible":0,"judgeOwnFamilyRate":null,"humanOwnFamilyRate":null,"excess":null},
+  "humanQualityValidated": false,
+  "publicationGate": false,
+  "authorshipCertification": false
+}

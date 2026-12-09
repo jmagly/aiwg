@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type":"number","const":1},
+    "status": {"type":"string","const":"advisory"},
+    "design": {
+      "type": "object",
+      "properties": {
+        "designComplete": {"type":"boolean"},
+        "gaps": {"type":"array","items":{"type":"string"}},
+        "humanEvaluation": {"type":"string","const":"not-established"},
+        "qualityVerdict": {"type":"string","const":"not-established"}
+      },
+      "required": ["designComplete","gaps","humanEvaluation","qualityVerdict"],
+      "additionalProperties": false
+    },
+    "selectorAblations": {
+      "type": "object",
+      "properties": {"complete":{"type":"boolean"},"gaps":{"type":"array","items":{"type":"string"}}},
+      "required": ["complete","gaps"],
+      "additionalProperties": false
+    },
+    "controls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "metricVersion": {"type":"string"},
+          "observations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {"type":"string","enum":["same-author-different-topic","different-author-same-topic"]},
+                "leftDocumentId": {"type":"string","minLength":1},
+                "rightDocumentId": {"type":"string","minLength":1},
+                "similarity": {"anyOf":[{"type":"number","minimum":0,"maximum":1},{"type":"null"}]}
+              },
+              "required": ["kind","leftDocumentId","rightDocumentId","similarity"],
+              "additionalProperties": false
+            }
+          },
+          "sameAuthorDifferentTopic": {"type":["number","null"]},
+          "differentAuthorSameTopic": {"type":["number","null"]},
+          "authorMinusTopic": {"type":["number","null"]},
+          "topicLeakageSignal": {"type":["boolean","null"]},
+          "missing": {"type":"integer","minimum":0},
+          "publicationGate": {"type":"boolean","const":false}
+        },
+        "required": [
+          "metricVersion",
+          "observations",
+          "sameAuthorDifferentTopic",
+          "differentAuthorSameTopic",
+          "authorMinusTopic",
+          "topicLeakageSignal",
+          "missing",
+          "publicationGate"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "diversity": {
+      "type": "object",
+      "properties": {
+        "metricVersion": {"type":"string","const":"surface-style-v1"},
+        "comparisons": {"type":"integer","minimum":0},
+        "strata": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "axis": {"type":"string"},
+              "value": {"type":"string"},
+              "dimension": {"type":"string"},
+              "missing": {"type":"integer","minimum":0},
+              "estimate": {"type":["number","null"]},
+              "interval": {"anyOf":[{"minItems":2,"maxItems":2,"type":"array","items":{"type":"number"}},{"type":"null"}]},
+              "authors": {"type":"integer","minimum":0},
+              "excludedAuthors": {"type":"integer","minimum":0},
+              "method": {"type":"string","const":"author-cluster-percentile"},
+              "observations": {"type":"integer","minimum":0}
+            },
+            "required": [
+              "axis",
+              "value",
+              "dimension",
+              "missing",
+              "estimate",
+              "interval",
+              "authors",
+              "excludedAuthors",
+              "method",
+              "observations"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "calibration": {"type":"string","const":"not-established"},
+        "authorshipCertification": {"type":"boolean","const":false},
+        "publicationGate": {"type":"boolean","const":false}
+      },
+      "required": ["metricVersion","comparisons","strata","calibration","authorshipCertification","publicationGate"],
+      "additionalProperties": false
+    },
+    "humanSummaries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {"type":"string","enum":["author","reader"]},
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "factual-fidelity",
+              "author-authenticity",
+              "reader-suitability",
+              "effort",
+              "within-author-preservation",
+              "between-author-diversity"
+            ]
+          },
+          "judgeKind": {"type":"string","enum":["unknown","human","model"]},
+          "missingnessCompleteness": {"type":"string","enum":["unknown","declared-assignments"]},
+          "observed": {"type":"integer","minimum":0},
+          "missing": {"type":"integer","minimum":0},
+          "ties": {"type":"integer","minimum":0},
+          "mean": {"type":["number","null"]}
+        },
+        "required": ["role","dimension","judgeKind","missingnessCompleteness","observed","missing","ties","mean"],
+        "additionalProperties": false
+      }
+    },
+    "humanStrata": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "axis": {"type":"string"},
+          "value": {"type":"string"},
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "factual-fidelity",
+              "author-authenticity",
+              "reader-suitability",
+              "effort",
+              "within-author-preservation",
+              "between-author-diversity"
+            ]
+          },
+          "missing": {"type":"integer","minimum":0},
+          "estimate": {"type":["number","null"]},
+          "interval": {"anyOf":[{"minItems":2,"maxItems":2,"type":"array","items":{"type":"number"}},{"type":"null"}]},
+          "authors": {"type":"integer","minimum":0},
+          "excludedAuthors": {"type":"integer","minimum":0},
+          "method": {"type":"string","const":"author-cluster-percentile"},
+          "role": {"type":"string","enum":["author","reader"]},
+          "judgeKind": {"type":"string","enum":["unknown","human","model"]},
+          "missingnessCompleteness": {"type":"string","enum":["unknown","declared-assignments"]}
+        },
+        "required": [
+          "axis",
+          "value",
+          "dimension",
+          "missing",
+          "estimate",
+          "interval",
+          "authors",
+          "excludedAuthors",
+          "method",
+          "role",
+          "judgeKind",
+          "missingnessCompleteness"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "calibration": {"anyOf":[{"$ref":"https://aiwg.io/schemas/writing/voice-evaluation-result.v1.schema.json"},{"type":"null"}]},
+    "limitations": {"type":"array","items":{"type":"string"}},
+    "publicationGate": {"type":"boolean","const":false},
+    "authorshipCertification": {"type":"boolean","const":false}
+  },
+  "required": [
+    "schemaVersion",
+    "status",
+    "design",
+    "selectorAblations",
+    "controls",
+    "diversity",
+    "humanSummaries",
+    "humanStrata",
+    "calibration",
+    "limitations",
+    "publicationGate",
+    "authorshipCertification"
+  ],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-report.v1.schema.json"
+}

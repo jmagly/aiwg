@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type":"number","const":1},
+    "createdAt": {"type":"string","format":"date-time"},
+    "collectionStartedAt": {"type":"string","format":"date-time"},
+    "manifestSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "evidencePacketSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "humanReferenceSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "humanPacketSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "judgePacketSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "independentOfFinalData": {"type":"boolean","const":true},
+    "rubric": {
+      "type": "object",
+      "properties": {
+        "version": {"type":"string","minLength":1},
+        "sha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+        "dimension": {
+          "type": "string",
+          "enum": [
+            "factual-fidelity",
+            "author-authenticity",
+            "reader-suitability",
+            "effort",
+            "within-author-preservation",
+            "between-author-diversity"
+          ]
+        }
+      },
+      "required": ["version","sha256","dimension"],
+      "additionalProperties": false
+    },
+    "judgeId": {"type":"string","minLength":1,"maxLength":120},
+    "blind": {"$ref":"https://aiwg.io/schemas/writing/voice-evaluation-blind.v1.schema.json"},
+    "humanLabels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "packetId": {"type":"string","minLength":1,"maxLength":120},
+          "choice": {"anyOf":[{"type":"string","enum":["option-1","option-2","tie"]},{"type":"null"}]},
+          "missingReason": {"type":"string","minLength":1}
+        },
+        "required": ["packetId","choice"],
+        "additionalProperties": false
+      }
+    },
+    "judgeLabels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "packetId": {"type":"string","minLength":1,"maxLength":120},
+          "choice": {"anyOf":[{"type":"string","enum":["option-1","option-2","tie"]},{"type":"null"}]},
+          "missingReason": {"type":"string","minLength":1}
+        },
+        "required": ["packetId","choice"],
+        "additionalProperties": false
+      }
+    },
+    "threshold": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "registeredAt": {"type":"string","format":"date-time"},
+            "pilotSha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+            "pilotCompletedAt": {"type":"string","format":"date-time"},
+            "minPairs": {"type":"integer","exclusiveMinimum":0},
+            "minAgreement": {"type":"number","minimum":0,"maximum":1},
+            "minKappa": {"type":"number","minimum":-1,"maximum":1}
+          },
+          "required": ["registeredAt","pilotSha256","pilotCompletedAt","minPairs","minAgreement","minKappa"],
+          "additionalProperties": false
+        },
+        {"type":"null"}
+      ]
+    },
+    "bootstrap": {
+      "type": "object",
+      "properties": {
+        "seed": {"type":"string","minLength":1},
+        "iterations": {"type":"integer","minimum":2},
+        "confidence": {"type":"number","exclusiveMinimum":0,"exclusiveMaximum":1}
+      },
+      "required": ["seed","iterations","confidence"],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "createdAt",
+    "collectionStartedAt",
+    "manifestSha256",
+    "evidencePacketSha256",
+    "humanReferenceSha256",
+    "humanPacketSha256",
+    "judgePacketSha256",
+    "independentOfFinalData",
+    "rubric",
+    "judgeId",
+    "blind",
+    "humanLabels",
+    "judgeLabels",
+    "threshold",
+    "bootstrap"
+  ],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-calibration.v1.schema.json"
+}

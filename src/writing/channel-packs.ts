@@ -11,3 +11,17 @@ export function getWritingChannelPack(channel: WritingChannel): WritingChannelPa
   if (!Object.hasOwn(instructions, channel)) throw new Error('Unknown writing channel');
   return { version: 1, channel, instructions: instructions[channel], status: 'advisory' };
 }
+
+/** Explicit caller constraints. Guidance remains advisory; limits never truncate prose. */
+export interface ChannelConstraints {
+  /** Caller-supplied positive Unicode code-point budget, including Markdown syntax. */
+  maxCharacters?: number;
+  destination?: 'telegram' | 'discord' | 'other';
+  /** Exact nonempty CTA; required once inside a Telegram/Discord announcement. */
+  cta?: string;
+  requiredLiterals?: string[];
+  forbiddenLiterals?: string[];
+  onFailure?: 'unaltered' | 'fail';
+  /** Each exact action and caveat must occur once in the same paragraph. */
+  limitationPlacements?: Array<{ action: string; limitation: string }>;
+}

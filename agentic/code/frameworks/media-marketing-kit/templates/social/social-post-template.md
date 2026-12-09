@@ -1,5 +1,17 @@
 # Social Media Post Template
 
+“Adapt these approved facts for social using the same author profile; retain
+technical terms and support caveats beside the action.”
+
+Use the common `applyWritingChannel` contract with a parsed brief and
+`writer-<id>` independently of the `social` structure pack. Export instructions
+for a nonparticipating consumer and review the final prose explicitly. Keep
+campaign instructions, approvals and metrics outside the publishable prose field.
+Do not fill a hook, contrast, quiz, signature or closing merely to complete this
+form. Preserve necessary detail and uncertainty even when a target length is short.
+See `$AIWG_ROOT/docs/voice/channels.md` for API constraints and supported fallbacks.
+
+
 **Card ID**: `SOC-{PROJECT}-{NNNN}`
 **Version**: 1.0
 **Status**: Draft | Scheduled | Published | Archived

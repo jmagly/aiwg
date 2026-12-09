@@ -5,17 +5,9 @@ import type { ResolvedOutputMode } from '../output-modes/types.js';
 import { getWritingChannelPack, type WritingChannel, type WritingChannelPack } from './channel-packs.js';
 export { getWritingChannelPack, type WritingChannel, type WritingChannelPack } from './channel-packs.js';
 
-export interface ChannelConstraints {
-  /** Caller supplies the destination limit. Unicode code points, not platform-weighted characters. */
-  maxCharacters?: number;
-  destination?: 'telegram' | 'discord' | 'other';
-  /** Exact, nonempty CTA, required once for Telegram and Discord. */
-  cta?: string;
-  /** Exact task-specific terms, caveats, links or advisory qualifications to retain. */
-  requiredLiterals?: string[];
-  forbiddenLiterals?: string[];
-  onFailure?: 'unaltered' | 'fail';
-}
+import { checkChannelConstraints as check, parseChannelConstraints, channelProtectedLiterals } from './channel-contract.js';
+import type { ChannelConstraints } from './channel-packs.js';
+export type { ChannelConstraints } from './channel-packs.js';
 export interface WritingChannelRequest extends Omit<WritingConsumerRequest, 'runtime'> {
   channel: WritingChannel;
   brief: WritingBrief;
@@ -30,32 +22,17 @@ export interface WritingChannelResult extends WritingConsumerResult {
   posts: string[];
   receipt: { packVersion: 1; briefDigest: string; execution: 'supplied-callback' | 'instruction-export'; qualityEvaluation: 'not-performed' };
 }
-function check(text: string, c: ChannelConstraints): WritingChannelResult['channelCheck'] {
-  const issues: string[] = [];
-  const characters = [...text].length;
-  if (c.maxCharacters !== undefined && characters > c.maxCharacters) issues.push('character-limit');
-  if (c.cta && text.split(c.cta).length !== 2) issues.push('cta-must-occur-once');
-  if (c.requiredLiterals?.some(value => !text.includes(value))) issues.push('required-literal');
-  if (c.forbiddenLiterals?.some(value => text.includes(value))) issues.push('forbidden-literal');
-  return { valid: issues.length === 0, issues, characters, unit: 'unicode-code-points' };
-}
 /** Opt-in local consumer adapter. Packs are advisory; callbacks receive samples/briefs as data. */
 export async function applyWritingChannel(input: string, request: WritingChannelRequest): Promise<WritingChannelResult> {
   const pack = getWritingChannelPack(request.channel);
   const brief = parseWritingBrief(request.brief);
-  const constraints: ChannelConstraints = structuredClone(request.constraints ?? {});
-  if (constraints.maxCharacters !== undefined && (!Number.isSafeInteger(constraints.maxCharacters) || constraints.maxCharacters < 1)) throw new Error('Invalid channel character budget');
-  if (constraints.destination !== undefined && !['telegram', 'discord', 'other'].includes(constraints.destination)) throw new Error('Unknown channel destination');
-  if (constraints.onFailure !== undefined && !['fail', 'unaltered'].includes(constraints.onFailure)) throw new Error('Unknown channel failure policy');
-  for (const values of [constraints.requiredLiterals ?? [], constraints.forbiddenLiterals ?? [], constraints.cta === undefined ? [] : [constraints.cta]]) {
-    if (!Array.isArray(values) || values.some(value => typeof value !== 'string' || !value.trim())) throw new Error('Channel literals must be nonempty strings');
-  }
-  if (['telegram', 'discord'].includes(constraints.destination ?? '') && (pack.channel !== 'social' || !constraints.cta)) throw new Error('Chat announcements require the social pack and one explicit CTA');
+  const constraints = parseChannelConstraints(request.constraints ?? {});
+  if (['telegram', 'discord'].includes(constraints.destination ?? '') && pack.channel !== 'social') throw new Error('Chat announcements require the social pack and one explicit CTA');
   const { transform, runtime, ...consumer } = request;
   if (runtime?.protectedLiterals !== undefined && !Array.isArray(runtime.protectedLiterals)) throw new Error('Protected literals must be an array.');
   const consumerResult = await applyWritingConsumer(input, { ...consumer, task: pack.channel, invocationModes: [...(consumer.invocationModes ?? []), `channel-${pack.channel}`], ...(transform ? { runtime: {
     ...runtime, fidelity: { brief }, requireFinalValidator: true,
-    protectedLiterals: [...(runtime?.protectedLiterals ?? []), ...(constraints.requiredLiterals ?? []), ...(constraints.cta ? [constraints.cta] : [])],
+    protectedLiterals: [...(runtime?.protectedLiterals ?? []), ...channelProtectedLiterals(constraints)],
     transform: (text: string, mode: ResolvedOutputMode) => transform(text, mode, { pack: structuredClone(pack), brief: structuredClone(brief) }),
   } } : {}) });
   let channelCheck = check(consumerResult.content, constraints);

@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { CommandHandler, HandlerContext, HandlerResult } from './types.js';
 import { WriterProfileStore } from '../../writing/writer-profile-store.js';
+import { mapWriterProfileToVoice } from '../../writing/writer-voice-mapping.js';
 import { compileWriterProfile, exportWriterProfile, inspectWriterProfile, revokeWriterSample } from '../../writing/writer-profile.js';
 
 function argumentsFor(args: string[]) {
@@ -10,7 +11,7 @@ function argumentsFor(args: string[]) {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (!arg.startsWith('--')) { positional.push(arg); continue; }
-    if (!['--scope', '--output', '--revision', '--mode'].includes(arg) || flags[arg] !== undefined) throw new Error('Unknown or duplicate writer-profile option');
+    if (!['--scope', '--output', '--revision', '--mode', '--format'].includes(arg) || flags[arg] !== undefined) throw new Error('Unknown or duplicate writer-profile option');
     const value = args[++i];
     if (!value || value.startsWith('--')) throw new Error('Missing writer-profile option value');
     flags[arg] = value;
@@ -22,6 +23,7 @@ function argumentsFor(args: string[]) {
 
 async function execute(ctx: HandlerContext): Promise<HandlerResult> {
   const { positional: [action, id, extra, ...rest], flags, scope } = argumentsFor(ctx.args);
+  if (flags['--format'] !== undefined && action !== 'compile') throw new Error('--format requires compile');
   if (rest.length) throw new Error('Too many writer-profile arguments');
   const store = new WriterProfileStore({ cwd: ctx.cwd, scope });
   let result: unknown;
@@ -53,7 +55,9 @@ async function execute(ctx: HandlerContext): Promise<HandlerResult> {
     const profile = await store.read(id);
     let output: unknown;
     if (action === 'compile') {
-      const compiled = compileWriterProfile(profile);
+      const format = flags['--format'] ?? 'output-mode';
+      if (!['output-mode', 'voice-profile'].includes(format)) throw new Error('Invalid compile format');
+      const compiled = format === 'voice-profile' ? mapWriterProfileToVoice(profile) : compileWriterProfile(profile);
       output = compiled.profile;
       result = { written: true, fallback: compiled.fallback, diagnostics: compiled.diagnostics, activated: false };
     } else {
@@ -74,7 +78,7 @@ export const writerProfileHandler: CommandHandler = {
     'aiwg writer-profile import <sidecar.json> --revision 0 [--scope project|user]',
     'aiwg writer-profile import <updated.json> --revision <current> [--scope project|user]',
     'aiwg writer-profile export <id> --output <new-file> [--mode shared|private] [--scope project|user]',
-    'aiwg writer-profile compile <id> --output <new-file> [--scope project|user]',
+    'aiwg writer-profile compile <id> --output <new-file> [--format output-mode|voice-profile] [--scope project|user]',
     'aiwg writer-profile revoke <id> <sample-id> --revision <current> [--scope project|user]',
     'aiwg writer-profile delete <id> --revision <current> [--scope project|user]',
     'Import and compile do not select an output mode. Export destinations must not exist.',

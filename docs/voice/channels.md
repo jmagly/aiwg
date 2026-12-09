@@ -1,5 +1,13 @@
 # Writing channel packs
 
+“Adapt this approved article into one Telegram announcement and an email. Keep
+my author profile, the technical terms, and the support caveat beside the preview
+command. If the caveat cannot fit, return the draft for review.”
+
+“Explain this API in complete sentences. Keep ISO/IEC guidance advisory and keep
+my punctuation preferences when changing from an article to an engineering note.”
+
+
 `applyWritingChannel` is an opt-in wrapper around `applyWritingConsumer`. It resolves the same project, session and invocation output modes, including stored `writer-<id>` profiles, and selects the built-in `channel-<channel>` structure mode. Conflicting structure modes fail under the existing resolver contract. A parsed shared brief preserves claim evidence and permissions across article, social, email, engineering and conversation targets. The channel is passed as the writer-profile task scope, so accepted preferences and overrides for `article`, `social`, `email`, `engineering` or `conversation` apply only to that channel. Channel selection takes precedence over a generic consumer `task` value; it does not persist profile changes. Packs change expression guidance, never evidence confidence. They are advisory, including engineering guidance; they make no standards certification claim.
 
 Supply `channel`, `brief`, the ordinary consumer request, optional constraints and a `transform(content, mode, {pack, brief})` callback. The callback receives each resolved mode through the existing runtime, including protected-literal placeholders; preserve those placeholders. Explicit `constraints.requiredLiterals` and `constraints.cta` are included in that protection, together with any caller `runtime.protectedLiterals`. A complete CTA is therefore hidden as one protected span, including nested inline code or identifiers. Only occurrences already in the input are protected; absent required text is not fabricated. Final channel checks still apply after restoration, including the one-CTA rule. Samples and brief text are data. A changed candidate requires the runtime fidelity checks and an explicit passing `runtime.validateFinal` reviewer. An uncertain or failing reviewer retains the original. This API neither supplies a model nor verifies reviewer independence or factual truth. With no callback, it exports instructions and claims no provider interception. Structured outputs remain unchanged; callers must explicitly select a prose field first.
@@ -16,33 +24,65 @@ Telegram/Discord require the social pack and a nonempty exact `cta`, occurring e
 | Engineering | Technical terms, commands, advisory qualifications and uncertainty retained |
 | Conversation | Direct complete thoughts; no first-paragraph truncation or forced fragments |
 
+## Explicit action and caveat placement
+
+`constraints.limitationPlacements` accepts `{ action, limitation }` pairs. Both
+exact nonempty literals must occur once in the output and in the same paragraph
+(blank lines delimit paragraphs; soft line breaks do not). Each pair is protected
+during callbacks along with required literals and the CTA. This detects omitted,
+repeated and detached support text; it does not prove semantic relevance or count
+paraphrased duplicates. Map every necessary caveat explicitly and review meaning.
+Unknown constraint fields and malformed constraints are rejected before execution.
+The exchange schema is `schemas/artifacts/writing/channel-constraints.v1.schema.json`.
+
+```typescript
+import { applyWritingChannel } from 'aiwg';
+
+const result = await applyWritingChannel(article, {
+  cwd, frameworkRoot, provider: 'caller', consumer: 'local-announcement',
+  format: 'prose', invocationModes: ['writer-project-author'],
+  channel: 'social', brief,
+  constraints: {
+    destination: 'discord', cta: 'Share the workflow to test.',
+    maxCharacters: destinationBudget,
+    limitationPlacements: [{
+      action: 'Run `preview --dry-run`.',
+      limitation: 'Support is experimental; authenticated execution remains unqualified.',
+    }],
+    forbiddenLiterals: ['The campaign should'],
+  },
+  transform, runtime: { validateFinal },
+});
+// Inspect channelCheck, state.fallback and existing approval before handoff.
+// Without transform: explicit instruction export, not a model invocation.
+```
+
+`destinationBudget` is supplied by the caller, not a bundled platform limit.
+`validateFinal` must perform the caller's actual final review; a stub passing
+reviewer is appropriate only in mechanical tests. `onFailure: 'fail'` is an opt-in
+constraint failure policy, never a default gate on advisory writing diagnostics.
+
 ## Consumer coverage
 
-This matrix covers every row in `.aiwg/working/voice-2292/consumer-audit.md` at the audited source revisions. It is not a claim that every repository or provider consumer has been discovered or intercepted. An instruction handoff requires the consumer/operator to apply and review it; importing a module alone does not activate it.
+The [canonical coverage matrix](../addons/voice-framework/consumer-coverage.md)
+lists tracked writing, marketing, provider-launch and Concierge consumers, plus
+explicit adapters/fallbacks for project-local provider-marketing, neuroframing and
+social-publisher. It separates implementation, deterministic validation and
+remaining limitations. Keep strategy, approvals and internal review instructions
+outside the publishable prose field. An incompatible two-record chat publisher
+requires an explicit local adapter or manual handoff.
 
-| Audited consumer and paths | Implemented route / validation | Remaining limitation |
-| --- | --- | --- |
-| Voice application: `voice-framework/skills/voice-apply/SKILL.md` | Shared profile and channel instruction export; API available to participating callers | Prompt execution is not automatic provider interception |
-| Analysis/create/blend: `voice-framework/skills/{voice-analyze,voice-create,voice-blend}`, Python scripts, `voices/templates/*.yaml` | Explicit legacy attachment import preserves original format; writer sidecar compilation is separate | Legacy analysis is not evidence of author identity; channel guidance requires handoff |
-| Writing validation: `src/writing/{validation-engine,pattern-library,validation-rules,patterns}`, writing-quality agent, AI-pattern skill/Python | Contextual diagnostic API and labeled fixture evaluation | Older prompt/Python consumers require explicit diagnostic handoff; pattern scores do not qualify human voice |
-| Other writing transformations: `src/writing/{prompt-optimizer,prompt-templates,content-diversifier,example-generator,voice-analyzer,voice-calibration}.ts` | Explicit instruction-export fallback | No automatic channel wiring or generated-example quality claim |
-| Articles: marketing `agents/{content-writer,copywriter}.md`, `templates/content/blog-post-template.md` | Updated shared-brief handoff and optional ending; article API tested | Prompt/template guidance alone is not runtime validation |
-| Social: `agents/social-media-specialist.md`, `skills/social-strategy/SKILL.md`, `templates/social/social-post-template.md` | Social API checks one-post CTA, literal preservation and explicit budget; agent/template updated | Strategy skill remains instruction handoff; platform-specific limits must be supplied/validated |
-| Email: `agents/email-marketer.md`, `skills/email-campaign/SKILL.md`, `templates/email/{email-campaign-template,transactional-email-template,nurture-sequence-template,email-template-spec}.md` | Email API and updated agent handoff | Campaign skill/templates are explicit instruction fallback; no mail sending integration |
-| Brand: `templates/brand/{voice-tone-guide-template,brand-guidelines-template}.md` | Explicit handoff separates controlled brand requirements from author preferences | Brand documents are not inferred writer identity; no automatic import |
-| PR/provider launch: `skills/pr-launch/SKILL.md`; Strategy `provider-marketing/{references/provider-launch-contract.md,flows/provider-launch.playbook.yaml,agents/provider-channel-editor.md,agents/provider-launch-orchestrator.md}` | Upstream PR skill handoff updated; documented adapter below | External Strategy files unchanged; publication qualification and approval remain external |
-| Neuroframing: Strategy `neuroframing-voice-theme-adapter`, `neuroframing-{blog-post,social-thread,outbound-sequence,campaign-packet,content-system}` skills | Explicit instruction adapter separates rhetorical technique, writer preferences and supported claims | No copied implementation or automatic integration |
-| Social publication: Strategy `prepare-social-dataset`, `publish-social-{post,thread}`, `references/post-record-contract.md` | Manual/instruction handoff only | Existing two-record announcement+engagement contract conflicts with this one-post requirement. Unsupported until external adapter changes; never claim this API repairs that publisher |
-| Concierge: `tools/daemon/concierge/response-translator.mjs`, daemon `concierge.behavior.md`, `agents/concierge.md`, `behaviors/concierge/BEHAVIOR.md` | Opt-in conversation API or explicit instruction export | Legacy first-paragraph truncation and “Never hedge” behavior are not fixed here; raw-output bypass/participating consumer required |
-| Provider launch runtime: `src/cli/handlers/run.ts`, `src/output-modes/runtime.ts` | Shared resolver/runtime and explicit `applyWritingConsumer` callback, tested by consumer suite | Environment selection/export is not evidence a provider applied instructions; caller labels are not verified execution identity |
-
-External Strategy adapters should map verified claims and limitations to the shared brief, retain campaign intent separately, attach legacy voice profiles explicitly, and call final validation on channel output. Preserve publisher approval, idempotency and checksum contracts. No external strategy code was copied or modified. Resolving the incompatible two-record publisher contract is a separate change in that repository.
+Legacy YAML presets keep their existing schema and numeric register controls;
+they no longer provide signature phrases to insert. Select a stored writer
+profile for identity and a channel pack for structure. Presets are not validated
+author profiles. Necessary qualifications, uncertainty and technical terms take
+precedence over a nominal length target; endings and greetings remain optional.
 
 ## Pilot and validation scope
 
 `test/fixtures/writing/channel-pilots.v1.json` pins OMP and Antigravity article hashes and exact source-excerpt hashes. The proposed chat edits replace a rhetorical quiz and internal campaign review language, retain experimental/support limits beside the preview action, and include the CTA once. They are developer-proposed excerpts awaiting author review, not author-approved outputs, full article rewrites, republished campaigns or live model runs. Source URLs and commands in these drafts describe pinned historical evidence, not freshly verified provider behavior.
 
-Run `npx vitest run test/unit/writing/writing-channels.test.ts`. Tests exercise a deterministic article-to-social-to-email formatting chain and all five channels with two explicitly configured profiles and one shared brief, exact byte preservation without a callback, structured-output bypass, missing final reviewer, character-budget failure, same-post CTA, Unicode counting, Markdown link restoration and technical/advisory literal retention. The pilot checks verify hashes and declared constraints. Deterministic callbacks demonstrate delivery and constraint behavior; they do not evaluate stylistic quality, author recognition or a model-generated article-to-social-to-email chain. Real author-reviewed channel outputs and platform publication integration remain required for those acceptance criteria.
+Run `npx vitest run --config config/vitest.config.js test/unit/writing/`. The ten synthetic Markdown fixtures in `test/fixtures/writing/channels/` exercise two explicit punctuation profiles across all five channels. They preserve one parsed fact brief, the same technical qualifications, Markdown link and preview caveat. Constraint fixtures include schema/runtime positive and negative cases, and pilot checks cover exact caveat multiplicity and placement. Tests also exercise a deterministic article-to-social-to-email formatting chain and all five channels with two explicitly configured profiles and one shared brief, exact byte preservation without a callback, structured-output bypass, missing final reviewer, character-budget failure, same-post CTA, Unicode counting, Markdown link restoration and technical/advisory literal retention. The pilot checks verify hashes and declared constraints. Deterministic callbacks demonstrate delivery and constraint behavior; they do not evaluate stylistic quality, author recognition or a model-generated article-to-social-to-email chain. Real author-reviewed channel outputs and platform publication integration remain required for those acceptance criteria.
 
 The [paired Qwen/GPT-OSS development run](evidence/channel-model-comparison-2026-09-07.md) exercised twenty matching prompts and the same runtime. Neither model had a joint fidelity/cadence/mode pass. Those failures limit qualification; the channel APIs and deterministic constraints are not proof of natural writing quality.
 

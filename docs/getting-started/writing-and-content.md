@@ -3,7 +3,7 @@
 > **First time using AIWG?** Begin with [Install, Connect, and Verify](install-connect-verify.md). This guide assumes
 AIWG is connected to the target project and your provider session can read the deployed context.
 
-You want the AI to write the way you write — not in that recognizable AI voice that sounds the same as everything else.
+Start with the reader’s task and the facts you want to communicate. Use a voice profile to express them consistently.
 
 AIWG's voice framework lets you define or select a writing style, then apply it consistently across everything the AI generates: documentation, blog posts, proposals, READMEs, emails, technical explainers, whatever.
 
@@ -19,7 +19,7 @@ Write a README for this project in a clear, direct, technical tone
 ```
 
 ```
-Rewrite this section so it sounds less like an AI wrote it
+Review this section for visible actors and claim–evidence links. Preserve precise terminology.
 ```
 
 ```
@@ -83,6 +83,16 @@ The profile gets saved in `agentic/code/addons/voice-framework/voices/` and is a
 
 ---
 
+## Checking structure without losing meaning
+
+> "Review this draft for nested clauses, missing signposts, disconnected
+> paragraphs and a delayed answer. Preserve all facts and qualifications."
+
+The structure review gives advisory suggestions, with an explicit low-confidence
+label for answer placement. See [structure warnings](../voice/structure-warnings.md)
+for examples, false positives and the `aiwg writing --structure` reference.
+There is no readability-formula score or publication gate.
+
 ## Checking your content
 
 After writing, run the validation:
@@ -91,9 +101,57 @@ After writing, run the validation:
 /writing-validator path/to/content.md
 ```
 
-This checks phrase patterns, passive voice, hedging and structure for editorial review. A match can be appropriate in context, including necessary uncertainty, quotations and technical terms.
+This reviews phrase patterns and structure as editing aids. Keep precise passive
+constructions, necessary uncertainty, quotations and technical terms when useful.
+Punctuation alone never triggers a rule. Detectors and humanizers do not measure
+writing quality (REF-6300, REF-6313, REF-6334, REF-6338).
+
+For vocabulary review, ask:
+
+> “Compare recurring words in these drafts with accepted writing in the same
+> genre. Show the frequencies and retain words that name the subject precisely.”
+
+The shared frequency audit was reviewed 2026-12-08; next quarterly review is
+2027-03-08. Published marker lists decay (REF-6112), vocabulary shifts need a
+genre baseline (REF-6100, REF-6101), and punctuation habits change across models
+(REF-6309, REF-6311). The bundled list supplies candidate clusters; it does not
+claim a measured corpus comparison. At refresh, record sample provenance and
+normalized rates, retire stale candidates and update dates and fixtures.
+Lexical findings stay advisory, `check` at most (`watch` for spectral-only hits),
+and never become a default fail-on target. Keep actors visible and link claims
+to supplied evidence (REF-6312, REF-6127); never insert typos or staged banter.
+See the [shared audit procedure and retained patterns](../../agentic/code/addons/writing-quality/patterns/common-ai-tells.md)
+and [research references](../../agentic/code/addons/writing-quality/skills/ai-pattern-detection/references/evidence.md).
+
+CLI reference for reviewing one campaign, without changing files:
+
+```bash
+aiwg writing --cross --json campaign/
+```
+
+Omit `--json` for a readable report. Lexical findings leave this command’s exit
+status successful. Existing contextual single-word prompts remain advisory for
+compatibility; a match does not establish authorship.
 
 The numeric `score`, `authenticityScore` and `aiPatternScore` fields are deprecated legacy heuristics, not evidence or probabilities of human authorship. The CLI retains threshold options and exit codes for compatibility; those are legacy diagnostics, not publication gates. Review the findings and retain useful wording rather than aim for zero highlights.
+
+---
+
+## Comparing a batch
+
+> "Compare these drafts for repeated openings and vocabulary. Keep the shared fix notice, and tell me whether all the narratives follow the same arc."
+
+Ask your assistant to review one campaign at a time. The length-controlled
+sameness report compares equal prose prefixes across document pairs and stays
+advisory. Place `<!-- voice:allow-repeat -->` on its own line before a required
+shared prose line; one distinct line is exempt per campaign, and extra declared
+lines are reported.
+
+For direct CLI use, run `aiwg writing --cross campaign/`; add `--json` for
+structured results and `--arcs` for opt-in English heuristic narrative tags and
+a dominant-arc review flag. These signals never gate publication. See
+[writing workflows](../addons/voice-framework/writing-workflows.md) for sampling,
+thresholds, the JSON schema and limitations.
 
 ---
 

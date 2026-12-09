@@ -1,5 +1,7 @@
 # Bounded revision and author review
 
+> "Suggest a bounded revision, preserve the original, and show which locked claims survive alongside support."
+
 `src/writing/voice-revision.ts` keeps the original, received proposal payloads, located edits, validated candidates and best retained text separate from the operational receipt. Human editing and acceptance are supported workflows. There is no authenticity score, detector gate or claim that repeated model critique establishes personal voice quality.
 
 ## Human comparison without a judge
@@ -11,6 +13,8 @@
 These are data APIs. The caller supplies the human action and is responsible for presenting the actual edits before acceptance; an actor string is not independent authentication or biological authorship certification. Generated suggestions can be accepted as edits, but remain labeled generated and cannot automatically become learned profile preferences.
 
 ## Automatic assistance
+
+For claim-locked writing, supply `claimLedger` to `runVoiceRevision`. Callbacks receive detached locks before drafting; candidates and the retained-best receipt report `claimMetrics.support` alongside `claimMetrics.preservation`. The original used-claim denominator stays fixed across passes so deletion reduces preservation. Empty denominators produce `null`. These literal metrics are advisory, with no new default retention gate. See [claim ledgers](claim-ledgers.md) for the schema, CLI flags and interpretation.
 
 `runVoiceRevision(original, options)` supports optional `critique`, `revise` and independent `reviewCandidate` callbacks. Each receives a source snapshot, current best text, editing strength, cancellation signal, token allowance and optional parsed writing brief. Revision returns a candidate plus exact located edits; the engine verifies that applying those edits reproduces the candidate. Received payloads remain in `receivedProposals` even when that verification fails. Malformed/unvalidated payloads are artifacts for review, never retained prose.
 

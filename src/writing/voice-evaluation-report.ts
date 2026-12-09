@@ -1,0 +1,65 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { evaluationDesignReadiness, summarizeEvaluationRatings, summarizeEvaluationByStratum } from './voice-evaluation.js';
+import { evaluationStudySchema, type EvaluationStudy } from './voice-evaluation-records.js';
+import { evaluationReportSchema } from './voice-evaluation-report-schema.js';
+import { measureEvaluationControls, measureVoiceDiversity } from './voice-evaluation-metrics.js';
+import { scoreVoiceCalibration } from './voice-evaluation-review.js';
+
+function selectorEvidence(study: EvaluationStudy) {
+  const evidence = study.selectorAblations ?? []; const gaps: string[] = [];
+  if (!evidence.length) return { complete: false, gaps: ['selector-ablation-evidence-not-supplied'] };
+  const p = study.preregistration; const identities = new Set<string>();
+  for (const row of evidence) {
+    if (!study.manifest.developmentAuthorIds.includes(row.authorId)) throw new Error('Selector tuning requires development authors');
+    if (row.selectorPoliciesSha256 !== p.selectorPoliciesSha256) throw new Error('Selector policy hash mismatch');
+    if (row.budget.limit !== p.budget.limit || row.budget.used > row.budget.limit || row.budget.tokenizerId !== p.budget.tokenizerId || row.budget.tokenizerVersion !== p.budget.tokenizerVersion) throw new Error('Selector ablations require equal frozen budget/tokenizer limits');
+    const key = JSON.stringify([row.authorId, row.sampleCount, row.strategy]);
+    if (identities.has(key)) throw new Error('Duplicate selector ablation cell');
+    identities.add(key);
+  }
+  for (const author of [...new Set(evidence.map(r => r.authorId))]) {
+    const counts = [...new Set(evidence.filter(r => r.authorId === author).map(r => r.sampleCount))];
+    if (counts.length < 2) gaps.push(`sample-counts:${author}`);
+    for (const count of counts) for (const strategy of ['random', 'style-varied', 'length-matched', 'topic-matched']) {
+      if (!identities.has(JSON.stringify([author, count, strategy]))) gaps.push(`selector:${author}:${count}:${strategy}`);
+    }
+  }
+  return { complete: !gaps.length, gaps };
+}
+/** Offline analysis of caller-supplied study data; never collects model outputs or human judgments. */
+export function analyzeVoiceEvaluation(input: unknown, calibration?: unknown) {
+  const study = evaluationStudySchema.parse(input); const { manifest, stimuli, ratings, assignments, bootstrap } = study;
+  const design = evaluationDesignReadiness(manifest, study.preregistration, stimuli);
+  const bots = new Set(manifest.judges.map(j => j.id));
+  if ([...ratings, ...assignments].some(r => bots.has(r.judgeId))) throw new Error('Study outcomes require human judges; score model diagnostics through calibration');
+  return evaluationReportSchema.parse({ schemaVersion: 1, status: 'advisory', design, selectorAblations: selectorEvidence(study),
+    controls: measureEvaluationControls(manifest), diversity: measureVoiceDiversity(manifest, stimuli, bootstrap),
+    humanSummaries: summarizeEvaluationRatings(ratings, { manifest, stimuli, assignments }),
+    humanStrata: summarizeEvaluationByStratum(manifest, stimuli, ratings, { ...bootstrap, assignments }),
+    calibration: calibration === undefined ? null : scoreVoiceCalibration(manifest, calibration),
+    limitations: ['Caller declarations and hashes do not authenticate human participation, consent or independence.',
+      'Surface metrics are uncalibrated research diagnostics; lexical controls are topic-sensitive by design.',
+      'Marginal strata pool other factors. Sparse cells and unknown language/proficiency remain unresolved.',
+      'No human-rated quality, power, semantic independence or universal naturalness is established.'],
+    publicationGate: false, authorshipCertification: false });
+}
+
+export async function voiceEvaluationReport(cwd: string, args: string[]): Promise<string> {
+  const flags: Record<string, string | boolean> = {};
+  for (let i = 0; i < args.length; i++) {
+    const key = args[i];
+    if (!['--input', '--calibration', '--json'].includes(key) || flags[key] !== undefined) throw new Error('Invalid or duplicate evaluation option');
+    if (key === '--json') flags[key] = true;
+    else { const value = args[++i]; if (!value || value.startsWith('-')) throw new Error('Evaluation option requires a file'); flags[key] = value; }
+  }
+  if (!flags['--input']) throw new Error('--input is required');
+  const load = async (file: string | boolean) => JSON.parse(await readFile(path.resolve(cwd, String(file)), 'utf8')) as unknown;
+  const study = await load(flags['--input']);
+  const calibration = flags['--calibration'] ? await load(flags['--calibration']) : undefined;
+  const report = analyzeVoiceEvaluation(study, calibration);
+  if (flags['--json']) return JSON.stringify(report, null, 2);
+  return [`Voice evaluation: advisory`, `Design complete: ${report.design.designComplete}; gaps: ${report.design.gaps.length}`,
+    `Selector ablations complete: ${report.selectorAblations.complete}`, `Comparable diversity pairs: ${report.diversity.comparisons}`,
+    `Calibration: ${report.calibration?.status ?? 'not-supplied'}`, 'Human quality: not-established. No publication gate or authorship certification.'].join('\n');
+}

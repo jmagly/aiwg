@@ -2,7 +2,7 @@
 """
 Voice Profile Loader
 
-Load and validate voice profiles from YAML files.
+Load and validate voice profiles from YAML or JSON files.
 
 Usage:
     python voice_loader.py --profile <name>
@@ -95,9 +95,11 @@ def find_voice_profile(name: str) -> Optional[Path]:
         # Project-local
         Path.cwd() / '.aiwg' / 'voices' / f'{name}.yaml',
         Path.cwd() / '.aiwg' / 'voices' / f'{name}.yml',
+        Path.cwd() / '.aiwg' / 'voices' / f'{name}.json',
         # User config
         Path.home() / '.config' / 'aiwg' / 'voices' / f'{name}.yaml',
         Path.home() / '.config' / 'aiwg' / 'voices' / f'{name}.yml',
+        Path.home() / '.config' / 'aiwg' / 'voices' / f'{name}.json',
     ]
 
     # Add built-in templates location (relative to this script)
@@ -106,6 +108,7 @@ def find_voice_profile(name: str) -> Optional[Path]:
     locations.extend([
         script_dir / 'voices' / 'templates' / f'{name}.yaml',
         script_dir / 'voices' / 'templates' / f'{name}.yml',
+        script_dir / 'voices' / 'templates' / f'{name}.json',
     ])
 
     for loc in locations:
@@ -128,18 +131,13 @@ def list_available_profiles() -> list:
 
     for loc in locations:
         if loc.exists():
-            for f in loc.glob('*.yaml'):
-                profiles.append({
-                    'name': f.stem,
-                    'path': str(f),
-                    'location': 'project' if '.aiwg' in str(f) else 'user' if '.config' in str(f) else 'built-in'
-                })
-            for f in loc.glob('*.yml'):
-                profiles.append({
-                    'name': f.stem,
-                    'path': str(f),
-                    'location': 'project' if '.aiwg' in str(f) else 'user' if '.config' in str(f) else 'built-in'
-                })
+            for suffix in ('*.yaml', '*.yml', '*.json'):
+                for f in loc.glob(suffix):
+                    profiles.append({
+                        'name': f.stem,
+                        'path': str(f),
+                        'location': 'project' if '.aiwg' in str(f) else 'user' if '.config' in str(f) else 'built-in'
+                    })
 
     # Deduplicate by name (project overrides user overrides built-in)
     seen = {}
@@ -159,7 +157,9 @@ def load_profile(name: str) -> dict:
 
     content = path.read_text()
 
-    if HAS_YAML:
+    if path.suffix == '.json':
+        profile = json.loads(content)
+    elif HAS_YAML:
         profile = yaml.safe_load(content)
     else:
         profile = parse_simple_yaml(content)

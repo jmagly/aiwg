@@ -23,21 +23,19 @@ vocabulary:
     - overly academic language
     - passive constructions
   domain_terms: []
-  signature_phrases:
-    - "Think of it like..."
-    - "Here's what's actually happening:"
-    - "The key thing to remember is..."
-    - "Don't worry if this seems confusing at first"
-    - "Let's break this down"
+  # Optional expression preset; identity comes from author-approved profiles and samples.
+  # Select channel structure separately. Never insert a signature or invented experience.
+  # Preserve technical terms, caveats and uncertainty; short prose uses complete thoughts.
+  signature_phrases: []
 
 structure:
   sentence_length: short
   paragraph_length: short
   sentence_variety: medium
   use_lists: frequently
-  use_examples: frequently
-  use_analogies: frequently
-  use_questions: frequently
+  use_examples: when-appropriate
+  use_analogies: when-appropriate
+  use_questions: when-appropriate
 
 perspective:
   person: second
@@ -58,7 +56,7 @@ authenticity:
   acknowledges_uncertainty: true
   shows_tradeoffs: false
   uses_specific_numbers: false
-  references_constraints: false
+  references_constraints: true
   expresses_opinions: false
 
 examples:

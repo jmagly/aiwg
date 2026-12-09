@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {"type":"string","minLength":1,"maxLength":120},
+    "taskId": {"type":"string","minLength":1,"maxLength":120},
+    "authorId": {"type":"string","minLength":1,"maxLength":120},
+    "heldoutDocumentId": {"type":"string","minLength":1,"maxLength":120},
+    "text": {"type":"string","minLength":1},
+    "sha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "budgetUsed": {"type":"integer","minimum":0},
+    "tokenizerId": {"type":"string","minLength":1},
+    "tokenizerVersion": {"type":"string","minLength":1},
+    "conditionId": {"type":"string","enum":["r0v0e0","r0v0e1","r0v1e0","r0v1e1","r1v0e0","r1v0e1","r1v1e0","r1v1e1"]},
+    "workflow": {
+      "type": "string",
+      "enum": ["unassisted","minimal-editing","notes-plus-author-edits","notes-plus-exemplars-plus-author-edits"]
+    },
+    "modelId": {"anyOf":[{"type":"string","minLength":1,"maxLength":120},{"type":"null"}]},
+    "genre": {"type":"string","minLength":1},
+    "lengthBand": {"type":"string","minLength":1},
+    "editingStrength": {"type":"string","minLength":1}
+  },
+  "required": [
+    "id",
+    "taskId",
+    "authorId",
+    "heldoutDocumentId",
+    "text",
+    "sha256",
+    "budgetUsed",
+    "tokenizerId",
+    "tokenizerVersion",
+    "conditionId",
+    "workflow",
+    "modelId",
+    "genre",
+    "lengthBand",
+    "editingStrength"
+  ],
+  "additionalProperties": false,
+  "$id": "https://aiwg.io/schemas/writing/voice-evaluation-stimulus.v1.schema.json"
+}

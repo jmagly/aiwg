@@ -1,0 +1,19 @@
+{
+  "positive": [
+    {},
+    { "destination": "telegram", "cta": "Try the preview.", "maxCharacters": 500 },
+    { "destination": "discord", "cta": "Try the preview.", "limitationPlacements": [{ "action": "Preview", "limitation": "Experimental support." }] }
+  ],
+  "negative": [
+    { "destination": "discord" },
+    { "maxCharacters": 0 },
+    { "maxCharacters": 1.5 },
+    { "cta": "  " },
+    { "requiredLiterals": [""] },
+    { "forbiddenLiterals": "review" },
+    { "limitationPlacements": [{ "action": "Preview" }] },
+    { "limitationPlacements": [{ "action": "Preview", "limitation": " " }] },
+    { "limitationPlacements": [{ "action": "Preview", "limitation": "Experimental", "rewrite": true }] },
+    { "truncate": true }
+  ]
+}
