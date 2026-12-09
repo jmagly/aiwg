@@ -7,7 +7,9 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
-## [2026.12.2] - 2026-12-08
+## [2026.12.3] - 2026-12-09
+
+This release carries everything prepared for 2026.12.2, which was tagged but never published to npm: its publish stopped in pre-publish validation on a stale contract test. Install 2026.12.3; there is no 2026.12.2 package.
 
 A voice and writing release, plus a large batch of fixes from the full-repo test audit. The voice and writing tools gain claim checks, batch and structure checks, writer-profile holdouts, evaluation tooling and channel packs. Voice stays opt-in, and publication controls do not change. The audit fixes cover the daemon, the effect and decision ledgers, framework migration, the research corpus tools and the integrity scan.
 
@@ -76,6 +78,7 @@ A voice and writing release, plus a large batch of fixes from the full-repo test
 
 ### Tests
 
+- Sandbox transport contract test: it now parses the task manifest and checks the prompt by value. It still expected the hand-quoted YAML that the js-yaml manifest fix (#4898) replaced, which stopped the 2026.12.2 publish (#4926).
 - Full-repo test audit, cohort 01 (#2318): 4 batches (3 to 6) replace tests that accepted recorded mutations of the code they test.
 - Full-repo test audit, cohort 02 (#2319): 7 batches (3 to 9).
 - Full-repo test audit, cohort 03 (#2320): 8 batches (3 to 10).
