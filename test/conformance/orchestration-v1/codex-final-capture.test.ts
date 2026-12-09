@@ -72,6 +72,22 @@ describe('T-OG-15 Codex worker final versus last-message capture (partial)', () 
     const claims = await f.owner.parseWorkerFinal(bytes, { format: 'json',
       observation: { transport: 'shell', status: 'completed', termination: 'confirmed', exitCode: 0 } });
     expect(claims.status).toBe('completed');
+    expect(claims).toEqual({ version: 1, status: 'completed', summary: 'Synthetic completed work',
+      claims: [], artifacts: [], checks: [], limitations: [] });
+    // Keep the claims valid while changing one host observation at a time.
+    // Malformed output would fail before reaching the terminal evidence gate.
+    const observation = { transport: 'shell', status: 'completed', termination: 'confirmed', exitCode: 0 };
+    for (const invalidObservation of [
+      { ...observation, termination: 'uncertain' },
+      { ...observation, status: 'failed' },
+      { ...observation, exitCode: 1 },
+      { ...observation, isError: true },
+    ]) {
+      await expect(f.owner.parseWorkerFinal(bytes, { format: 'json', observation: invalidObservation }))
+        .rejects.toMatchObject({ code: 'OG_CONTRACT_INVALID' });
+    }
+    await expect(f.owner.parseWorkerFinal(bytes, { format: 'json', observation: { ...observation, transport: 'mcp' } }))
+      .rejects.toThrow('Worker transport observation mismatch');
     const evidence = JSON.parse(await readFile(path.join(f.runDir, 'final-evidence.json'), 'utf8'));
     expect(evidence).toMatchObject({ path: f.final, source: 'worker-output', terminalSuccess: true,
       digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}` });
