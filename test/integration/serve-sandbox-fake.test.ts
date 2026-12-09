@@ -11,6 +11,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { randomUUID } from 'node:crypto';
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — .mjs without bundled types
@@ -76,7 +77,8 @@ describe('aiwg serve end-to-end against fake sandbox', () => {
   });
 
   it('accepts an executor registration POST and issues a bearer token', async () => {
-    const executorId = `fake-exec-${Date.now()}`;
+    // executor_id is a UUID in schemas/executor-v1.json.
+    const executorId = randomUUID();
     const resp = await fetch(`${serve.url}/api/v1/executors/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -107,7 +109,8 @@ describe('aiwg serve end-to-end against fake sandbox', () => {
 
   it('lists registered executors after register', async () => {
     // Register one for this test
-    const executorId = `list-test-exec-${Date.now()}`;
+    // executor_id is a UUID in schemas/executor-v1.json.
+    const executorId = randomUUID();
     await fetch(`${serve.url}/api/v1/executors/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -135,8 +138,10 @@ describe('aiwg serve end-to-end against fake sandbox', () => {
       body: JSON.stringify({
         mission_id: `m-${Date.now()}`,
         objective: 'will not run',
+        completion: 'never dispatched',
         long_running: false,
-        executor_filter: { agent_id: 'nonexistent-agent-12345' },
+        // A capability no registered executor advertises, so the filter matches nothing.
+        executor_filter: { capabilities: ['runtime:custom:nonexistent-runtime'] },
       }),
     });
     // Should be 503 (no_executor_available) or 404 (filter fails)
@@ -463,6 +468,7 @@ describe('aiwg serve — A2A mission approval correlation', () => {
     const dispatch = async (index: number) => {
       const response = await post('/api/v1/sessions/approval-fixture/dispatch', {
         mission_id: `approval-mission-${index}`, a2a_instance_id: `instance-${index}`, objective: 'Provider-free approval routing fixture',
+        completion: 'approval reply recorded',
         executor_filter: { executor_id: executorId },
       });
       expect(response.status).toBe(202);
@@ -478,6 +484,7 @@ describe('aiwg serve — A2A mission approval correlation', () => {
     expect((await answer(0, promptIds[0])).status).toBe(200);
     const replay = await post('/api/v1/sessions/approval-fixture/dispatch', {
       mission_id: 'approval-mission-0', a2a_instance_id: 'instance-0', objective: 'Provider-free approval routing fixture',
+      completion: 'approval reply recorded',
       executor_filter: { executor_id: executorId },
     });
     expect(replay.status).toBe(202);
