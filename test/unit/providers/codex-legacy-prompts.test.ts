@@ -92,8 +92,15 @@ it('does not adopt matching bytes under another provider or outside the Codex pr
 });
 
 it('leaves legacy receipts absent during a dry run', async () => {
+  const dataset = fixtures['aiwg-dataset.md'];
+  write(path.join(source, 'agentic/code/addons', dataset.owner, 'commands/dataset.md'), dataset.source + '\nPending update.\n');
+  write(path.join(source, 'commands/fresh.md'), 'New prompt that must remain a preview');
+  const names = fs.readdirSync(prompts).sort();
+  const before = new Map(names.map(name => [name, fs.readFileSync(path.join(prompts, name))]));
   await deploy(true);
   expect(fs.existsSync(path.join(prompts, '.aiwg-manifest.json'))).toBe(false);
+  expect(fs.readdirSync(prompts).sort()).toEqual(names);
+  for (const [name, bytes] of before) expect(fs.readFileSync(path.join(prompts, name)), name).toEqual(bytes);
 });
 
 it.each([(home: string) => home, (home: string) => path.join(home, '.codex'), (home: string) => path.join(home, '.codex/prompts')])(
