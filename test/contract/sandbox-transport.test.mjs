@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { load } from 'js-yaml';
 import { SandboxTransport } from '../../tools/daemon/sandbox-transport.mjs';
 import { SandboxRegistry } from '../../src/serve/sandbox-registry.ts';
 
@@ -77,9 +78,10 @@ describe('SandboxTransport recorded REST contract', () => {
     expect(commandId).toBe(submit.response.body.task_id);
     expect(calls[0].method).toBe('POST');
     expect(calls[0].path).toBe('/api/v1/tasks');
-    expect(calls[0].body.manifest_yaml).toContain('kind: Task');
-    expect(calls[0].body.manifest_yaml).toContain('aiwg_transport: pty');
-    expect(calls[0].body.manifest_yaml).toContain('prompt: "echo aiwg-contract"');
+    const manifest = load(calls[0].body.manifest_yaml);
+    expect(manifest.kind).toBe('Task');
+    expect(manifest.metadata.labels.aiwg_transport).toBe('pty');
+    expect(manifest.claude.prompt).toBe('echo aiwg-contract');
   });
 
   it('polls logs and status using the recorded task endpoints', async () => {
