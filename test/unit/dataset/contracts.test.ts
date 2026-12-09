@@ -99,5 +99,13 @@ describe('dataset intelligence contracts (#2234)', () => {
     expect(validateCheckpointAncestry(checkpoint, prior)).toEqual([])
     expect(validateCheckpointAncestry(checkpoint).map((item) => item.code)).toContain('DATASET_CHECKPOINT_ANCESTRY_MISSING')
     expect(validateCheckpointAncestry(checkpoint, { ...prior, committed: false, outcome: 'failed' })).toHaveLength(1)
+    expect(validateCheckpointAncestry(checkpoint, {
+      ...prior,
+      planDigest: { algorithm: 'sha256', value: '0'.repeat(64) },
+    })).toEqual([{
+      code: 'DATASET_CHECKPOINT_PLAN_MISMATCH',
+      message: 'checkpoint and prior receipt plan digests differ',
+      path: '/planDigest',
+    }])
   })
 })

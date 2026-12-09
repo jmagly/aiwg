@@ -121,6 +121,15 @@ describe("dataset orchestration (#2236)", () => {
     expect((await service.query(`artifact:${plan.id}`)).data).toMatchObject({
       records: expect.any(Array),
     });
+    expect((await service.query(`artifact:${plan.id}`)).data).toEqual({
+      artifactId: `artifact:${plan.id}`,
+      records: [
+        { id: "one", value: 1 },
+        { id: "two", value: 2 },
+        { id: "two", value: 3 },
+        { id: "deleted", tombstone: true },
+      ],
+    });
     expect((await service.lineage(state.runId)).data).toMatchObject({
       sourceRevisionId: "revision:test",
     });

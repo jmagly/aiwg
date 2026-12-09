@@ -47,6 +47,7 @@ describe('add-rule-enforcement-frontmatter migration', () => {
   it('is idempotent — a file that already has enforcement is unchanged', () => {
     const src = '---\nenforcement: high\n---\n\n# T\n';
     expect(withEnforcement(src, 'a/rules/t.md').changed).toBe(false);
+    expect(withEnforcement(src, 'a/rules/t.md').content).toBe(src);
   });
 
   it('writes a self-describing body marker when correcting a triaged rule', () => {

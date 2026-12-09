@@ -115,7 +115,9 @@ describe('dataset source adapter SDK (#2240)', () => {
 
     const directory = await mkdtemp(resolve(tmpdir(), 'aiwg-adapter-')); temporary.push(directory)
     await writeFile(resolve(directory, 'safe.txt'), 'safe')
-    await symlink('/etc/passwd', resolve(directory, 'escape-link'))
+    const special = await file.check(request('directory-as-file', { path: '.' }, { offline: true, allowedRoot: directory }))
+    expect(special).toMatchObject({ ok: false, diagnostics: [{ code: 'ADAPTER_SPECIAL_FILE' }] })
+    await symlink(resolve(directory, 'safe.txt'), resolve(directory, 'escape-link'))
     const unsafe = await events(new DirectoryAdapter(), request('symlink', { path: '.', recursive: true }, { offline: true, allowedRoot: directory }))
     expect(unsafe.at(-1)).toMatchObject({ kind: 'diagnostic', diagnostic: { code: 'ADAPTER_UNSAFE_SYMLINK' } })
 
