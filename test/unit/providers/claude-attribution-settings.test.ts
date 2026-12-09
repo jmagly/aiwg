@@ -40,7 +40,8 @@ describe('Claude provider attribution settings', () => {
   });
   it('merges project and existing user settings with a backup and warning', async () => {
     await mkdir(path.join(home, '.claude'));
-    await writeFile(path.join(home, '.claude/settings.json'), JSON.stringify({ attribution: { pr: 'Operator PR' }, other: true }));
+    const original = JSON.stringify({ attribution: { pr: 'Operator PR' }, other: true }, null, '\t') + '\n';
+    await writeFile(path.join(home, '.claude/settings.json'), original);
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await deploy();
     expect((await settings(project)).attribution).toEqual(defaults);
@@ -51,7 +52,9 @@ describe('Claude provider attribution settings', () => {
     expect(Object.values(hooks).flat().flatMap((group: any) => group.hooks)
       .every((hook: any) => hook._aiwg_managed === true && hook.command.startsWith('node -e '))).toBe(true);
     expect(warning).toHaveBeenCalledWith(expect.stringContaining('Preserved operator attribution.pr'));
-    expect((await readdir(path.join(home, '.claude'))).filter(name => name.includes('.bak.'))).toHaveLength(1);
+    const backups = (await readdir(path.join(home, '.claude'))).filter(name => name.includes('.bak.'));
+    expect(backups).toHaveLength(1);
+    expect(await readFile(path.join(home, '.claude', backups[0]), 'utf8')).toBe(original);
   });
   it('honors the parsed opt-out for project and user scopes', async () => {
     const opts = parseArgs(['--no-hooks', '--no-attribution', '--scope', 'user']);

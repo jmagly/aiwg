@@ -67,7 +67,9 @@ it('generates idempotent preview and four isolated tasks with explicit opt-in an
     runtimeArgs: ['run', 'dev'], port: 4321, cwd: root, autoPort: true, _aiwg_managed: true, _aiwg_id: LAUNCH_ID }] });
   for (const task of desktopTasks(root)) {
     expect(task.file.startsWith(override)).toBe(true);
-    expect(await readFile(task.file, 'utf8')).toBe(task.content);
+    const content = await readFile(task.file, 'utf8');
+    expect(content).toBe(task.content);
+    expect(content).toContain(`Project folder: ${JSON.stringify(root)}\n`);
   }
   expect(existsSync(path.join(home, '.claude'))).toBe(false);
   expect((await deployClaudeDesktop(root))?.writtenFiles).toEqual([]);
