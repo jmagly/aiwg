@@ -98,6 +98,15 @@ describe('HeldoutFrozen public evaluator boundary (#3730, #2319 slice)', () => {
     expect(() => evaluateGatesFromHeldoutFrozen(input)).toThrow('first-access digest');
   });
 
+  it('ignores a caller-minted holdout seal even when the binding pin is correct', () => {
+    const input = fixture();
+    const report = evaluateGatesFromHeldoutFrozen(input);
+    const forged = sealGateHoldout({ frozenDigest: heldoutDigest(input.binding),
+      firstAccessedAt: '2026-09-02T02:00:00.000Z' });
+    expect(evaluateGatesFromHeldoutFrozen({ ...input, ...{ holdout: forged } })).toEqual(report);
+    expect(report.holdout.firstAccessedAt).toBe(FIRST_ACCESS);
+  });
+
   it('refuses an independently pinned access record for a different analysis and binding', () => {
     const input = fixture();
     input.access.analysisDigest = heldoutDigest({ gateBinding: makeBinding({ spec: { ceiling: 'HOLD' } }) });

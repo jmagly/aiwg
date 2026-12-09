@@ -134,6 +134,18 @@ it('executes verified bytes with trace arguments and rejects redirected scripts'
   await fs.rename(script, path.join(root, 'outside.cjs'));
   await fs.symlink(path.join(root, 'outside.cjs'), script);
   expect(run().status).not.toBe(0);
+  await fs.rm(script);
+  const linkedDirectory = path.join(root, 'redirected');
+  await fs.mkdir(linkedDirectory);
+  const nestedScript = path.join(linkedDirectory, 'trace.cjs');
+  await fs.writeFile(nestedScript, bytes);
+  const nestedCommand = verifiedHookCommand(root, 'redirected/trace.cjs', bytes, ['start'], 'user');
+  await fs.rename(linkedDirectory, path.join(root, 'outside-directory'));
+  await fs.symlink(path.join(root, 'outside-directory'), linkedDirectory, 'dir');
+  const redirected = spawnSync(nestedCommand, { shell: true, timeout: 30_000, cwd: os.tmpdir(), encoding: 'utf8' });
+  expect(redirected.status).not.toBe(0);
+  expect(redirected.stderr).toContain('Unsafe AIWG hook path');
+  expect(redirected.stdout).toBe('');
 });
 
 

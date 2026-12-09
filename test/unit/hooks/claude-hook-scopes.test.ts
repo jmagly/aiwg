@@ -82,11 +82,16 @@ it('warns if any registered user prompt hook is still non-deferring', async () =
 it('keeps user discovery for operator-only or malformed project settings', async () => {
   await installAiwgHooks({ frameworkRoot, projectPath: home, scope: 'user' });
   await fs.mkdir(path.join(project, '.claude'));
-  for (const value of ['{', JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [{
+  for (const value of ['{', ...['', '   '].map(command => JSON.stringify({ hooks: {
+    UserPromptSubmit: [{ hooks: [{ type: 'command', command, _aiwg_managed: true,
+      _aiwg_id: 'aiwg-prompt-discovery' }] }],
+  } })), JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [{
     type: 'command', command: 'echo operator',
   }] }] } })]) {
     await fs.writeFile(path.join(project, '.claude/settings.json'), value);
-    expect(JSON.parse(run(await command(home))).hookSpecificOutput.additionalContext).toContain('aiwg discover');
+    const output = run(await command(home));
+    expect(output).not.toBe('');
+    expect(JSON.parse(output).hookSpecificOutput.additionalContext).toContain('aiwg discover');
   }
   expect(JSON.parse(run(await command(home), home, home)).hookSpecificOutput.additionalContext).toContain('aiwg discover');
 });
