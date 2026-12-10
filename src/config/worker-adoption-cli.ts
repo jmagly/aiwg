@@ -9,13 +9,13 @@ export async function handleWorkerAdoptionArgs(args: string[], cwd: string, owne
     const equals = arg.startsWith('--') ? arg.indexOf('=') : -1;
     return equals > 0 ? [arg.slice(0, equals), arg.slice(equals + 1)] : [arg];
   });
-  if (!args.some(arg => ['--propose', '--apply', '--authorize', '--standing-authorization', '--parallelism', '--worker-selection', '--recover'].includes(arg))) return false;
+  if (!args.some(arg => ['--propose', '--apply', '--authorize', '--grant', '--standing-authorization', '--parallelism', '--worker-selection', '--recover'].includes(arg))) return false;
   if (dryRun) throw new Error('Reviewed maintenance cannot write in dry-run mode; use --propose explicitly to create a review');
   if (!['set', 'set-default'].includes(args[0]) || (owner === 'config' && args[0] !== 'set')) throw new Error('Reviewed adoption flags are supported only on existing config/models setters; refresh cannot authorize or apply preferences');
   const { applyWorkerAdoption, proposeWorkerAdoption, recoverWorkerAdoption } = await import('./worker-adoption.js');
   const flags = new Map<string, string>();
   const positionals: string[] = [];
-  const values = new Set(['--target', '--propose', '--apply', '--authorize', '--standing-authorization', '--parallelism', '--worker-selection']);
+  const values = new Set(['--target', '--propose', '--apply', '--authorize', '--grant', '--standing-authorization', '--parallelism', '--worker-selection']);
   for (let i = 1; i < args.length; i++) {
     const arg = args[i];
     if (values.has(arg)) {
@@ -29,22 +29,23 @@ export async function handleWorkerAdoptionArgs(args: string[], cwd: string, owne
   const readJson = async (file: string): Promise<any> => JSON.parse(await readFile(resolve(cwd, file), 'utf8'));
   if (args.includes('--recover')) {
     if (flags.has('--apply') || flags.has('--propose') || flags.has('--parallelism') || flags.has('--worker-selection') || positionals.length) throw new Error('Recovery accepts only authorization flags');
-    if (flags.has('--authorize') === flags.has('--standing-authorization')) throw new Error('Recovery requires exactly one authorization');
-    const authority: AdoptionAuthority = flags.has('--authorize') ? { digest: flags.get('--authorize')! } : await readJson(flags.get('--standing-authorization')!);
+    if (['--authorize', '--grant', '--standing-authorization'].filter(f => flags.has(f)).length > 1) throw new Error('Recovery requires exactly one authorization');
+    const authority: AdoptionAuthority | undefined = flags.has('--grant') ? { grantId: flags.get('--grant')! } : flags.has('--authorize') ? { digest: flags.get('--authorize')! } : flags.has('--standing-authorization') ? await readJson(flags.get('--standing-authorization')!) : undefined;
+    if (!authority) throw new Error('administrative-grant-missing');
     await recoverWorkerAdoption(project, authority, { signal });
     console.log('Previous validated policy pair restored; guidance regenerated.');
     return true;
   }
   if (flags.has('--apply')) {
     if (flags.has('--propose') || flags.has('--parallelism') || flags.has('--worker-selection') || positionals.length) throw new Error('Apply accepts only a reviewed proposal and authorization');
-    if (flags.has('--authorize') === flags.has('--standing-authorization')) throw new Error('Supply exactly one of --authorize DIGEST or --standing-authorization FILE');
+    if (['--authorize', '--grant', '--standing-authorization'].filter(f => flags.has(f)).length > 1) throw new Error('Supply one authorization selector: --grant ID, --authorize DIGEST or --standing-authorization FILE');
     const proposal = await readJson(flags.get('--apply')!) as WorkerProposal;
-    const authority: AdoptionAuthority = flags.has('--authorize') ? { digest: flags.get('--authorize')! } : await readJson(flags.get('--standing-authorization')!);
+    const authority: AdoptionAuthority | undefined = flags.has('--grant') ? { grantId: flags.get('--grant')! } : flags.has('--authorize') ? { digest: flags.get('--authorize')! } : flags.has('--standing-authorization') ? await readJson(flags.get('--standing-authorization')!) : undefined;
     await applyWorkerAdoption(project, proposal, authority, { signal });
     console.log(JSON.stringify({ applied: proposal.digest, revision: proposal.after.parallelism?.worker_mode === 'managed' ? proposal.baseRevision + 1 : null }));
     return true;
   }
-  if (!flags.has('--propose') || flags.has('--authorize') || flags.has('--standing-authorization')) throw new Error('Use --propose FILE to review first, then --apply FILE with separate authorization');
+  if (!flags.has('--propose') || flags.has('--grant') || flags.has('--authorize') || flags.has('--standing-authorization')) throw new Error('Use --propose FILE to review first, then --apply FILE with separate authorization');
   const changes: Partial<WorkerPair> = {};
   if (flags.has('--parallelism')) changes.parallelism = await readJson(flags.get('--parallelism')!);
   if (flags.has('--worker-selection')) changes.workerSelection = await readJson(flags.get('--worker-selection')!);

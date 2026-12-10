@@ -7,10 +7,12 @@ import { effectSession, openLedger } from '../effects/host.js';
 import { payloadDigest } from '../effects/identity.js';
 import { recordAuthorizationGrant } from '../effects/authorization-store.js';
 import { loadHitlLayers } from './hitl-config.js';
+import { prepareAdministrativeGrant } from './authorization-admin-capture.js';
 import { hitlPolicyVersion } from './hitl.js';
 
 export interface GrantProposal {
   categories: string[]; targets: string[]; environments: string[]; resources: string[]; verbs: string[];
+  tier?: 'standard' | 'administrative'; actionDigest?: string; delegationRef?: string;
   maxImpact: 'low' | 'medium'; expiresAt: string; maxUses?: number;
 }
 export interface ConfirmationIdentity { id: string; sessionId: string }
@@ -23,7 +25,7 @@ export async function prepareAuthorizationGrant(projectDir: string, proposal: Gr
   for (const layer of loaded.layers) {
     if (isAbsolute(layer.source)) workspaces.add(await realpath(dirname(dirname(layer.source))));
   }
-  const grant: unknown = {
+  let grant: unknown = {
     apiVersion: 'authorization-grant.aiwg.io/v1', grantId: `grant-${randomUUID()}`,
     scope: { categories: [...proposal.categories], targets: [...new Set([...proposal.targets, ...[...workspaces].map(path => `workspace:${path}`)])],
       environments: [...proposal.environments], resources: [...proposal.resources], verbs: [...proposal.verbs] },
@@ -37,8 +39,15 @@ export async function prepareAuthorizationGrant(projectDir: string, proposal: Gr
   };
   // Validate before asking, including prohibited classes and medium-impact expiry bounds.
   assertAuthorizationGrant(grant);
+  if (proposal.tier === 'administrative') {
+    grant = await prepareAdministrativeGrant(projectDir, grant, proposal, loaded.layers);
+    assertAuthorizationGrant(grant);
+  } else if (proposal.actionDigest || proposal.delegationRef || proposal.categories.some(c => c.startsWith('admin.'))) {
+    throw new Error('Administrative scope requires the administrative tier');
+  }
   const list = (values: string[]) => values.map(value => JSON.stringify(value)).join(', ');
   const question = [
+    ...(grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? [`Administrative action digest: ${grant.actionDigest}. Delegation: ${grant.delegationRef}.`] : []),
     'Allow AIWG to perform the following actions automatically in the future?',
     `Action categories: ${list(grant.scope.categories)}. Allowed verbs: ${list(grant.scope.verbs)}.`,
     `Only these targets (including workspace bindings): ${list(grant.scope.targets)}.`,
@@ -46,7 +55,7 @@ export async function prepareAuthorizationGrant(projectDir: string, proposal: Gr
     `Actions must be reversible with at most ${grant.constraints.maxImpact} impact.`,
     'Secrets, destructive actions, production and policy overrides are excluded.',
     grant.expiresAt === 'until-revoked' ? 'Duration: until revoked.' : `Expires at ${JSON.stringify(grant.expiresAt)}.`,
-    grant.constraints.maxUses === undefined ? 'No use-count limit.' : `At most ${grant.constraints.maxUses} uses.`,
+    grant.constraints.maxUses === undefined ? (proposal.tier === 'administrative' ? 'Single use per action digest.' : 'No use-count limit.') : `At most ${grant.constraints.maxUses} uses.`,
     'Confirm to save this scope as a signed authorization grant, or decline to save nothing.',
   ].join('\n');
   grant.questionDigest = payloadDigest(question);

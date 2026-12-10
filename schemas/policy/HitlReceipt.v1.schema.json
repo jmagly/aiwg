@@ -226,6 +226,32 @@
     },
     "decisionEffect": {
       "$ref": "../effects/EffectDecisionReconcile.v1.schema.json#/$defs/binding"
+    },
+    "authorizationGrants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "grantId",
+          "effectId",
+          "recordHash"
+        ],
+        "properties": {
+          "grantId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+          },
+          "effectId": {
+            "$ref": "../effects/EffectRecord.v1.schema.json#/$defs/effectId"
+          },
+          "recordHash": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          }
+        }
+      }
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

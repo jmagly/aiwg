@@ -8,6 +8,7 @@ import { fileDigestVerifier } from '../effects/verifiers/file.js';
 import { runVerifier } from '../effects/verifiers/registry.js';
 import { hitlDigest, resolveHitlAuthorization, validHitlAction } from './hitl.js';
 import type { HitlContext, HitlResolution } from './hitl-types.js';
+import { loadHitlLayers } from './hitl-config.js';
 import { readHitlReceipt } from './hitl-validation.js';
 import { ensureLedgerDirectories, withLedgerLock } from '../effects/store.js';
 import { recordDurableUse, refreshDurableAuthorization } from './hitl-durable-store.js';
@@ -24,6 +25,9 @@ export async function consumeHitlAuthorization(ledger: EffectLedger, action: unk
 
 async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown, context: HitlContext,
   reference: HitlReceiptRef): Promise<HitlResolution> {
+  if (validHitlAction(action) && action.category.startsWith('admin.')) {
+    context = { ...context, now: ledger.now(), layers: (await loadHitlLayers(ledger.projectDir)).layers };
+  }
   context = await refreshDurableAuthorization(ledger, context);
   const resolution = resolveHitlAuthorization(action, context);
   const refuse = (reason: string): HitlResolution => ({ ...resolution, decision: 'escalate', reason });
@@ -42,7 +46,7 @@ async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown
   if (payloadDigest(bytes) !== intent.payloadDigest) return refuse('approval-unverified');
   let receipt;
   try { receipt = readHitlReceipt(JSON.parse(bytes)); } catch { return refuse('approval-invalid-receipt'); }
-  if (receipt.tier !== 'standard') return refuse('authorization-tier-unavailable');
+  if (receipt.tier === 'break-glass') return refuse('authorization-tier-unavailable');
   if (receipt.kind !== 'hitl-authorization' || receipt.decision !== 'auto-authorized') return refuse('approval-not-authorized');
   if (action.category === 'repo.edit' && (!receipt.action?.actorDigest || !receipt.action?.inputDigest || !receipt.expiresAt)) {
     return refuse('approval-missing-bindings');
@@ -58,8 +62,10 @@ async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown
   if (receipt.policyVersion !== resolution.policyVersion || receipt.sessionGrantDigest !== hitlDigest(context.sessionAuthorization ?? null)) {
     return refuse('stale-policy-version');
   }
+  if (receipt.tier !== (resolution.tier ?? 'standard')) return refuse('approval-tier-mismatch');
+  if (JSON.stringify(receipt.authorizationGrants) !== JSON.stringify(resolution.authorizationGrants)) return refuse('approval-grant-mismatch');
   if (receipt.provenance !== resolution.provenance
     || JSON.stringify(receipt.authorizationGrant) !== JSON.stringify(resolution.authorizationGrant)) return refuse('approval-grant-mismatch');
-  if (resolution.provenance === 'durable-user') await recordDurableUse(ledger, resolution, reference.effectId);
+  if (resolution.provenance === 'durable-user') await recordDurableUse(ledger, resolution, reference.effectId, resolution.tier === 'administrative' ? action.inputDigest : undefined);
   return resolution;
 }

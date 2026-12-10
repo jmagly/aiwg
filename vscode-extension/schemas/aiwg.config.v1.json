@@ -2067,7 +2067,7 @@
         }
       }
     },
-    "HitlTierCeiling": {"type": "object", "additionalProperties": false, "required": ["categories", "maxLifetimeSeconds", "threshold"], "properties": {"categories": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"}, "minItems": 1, "uniqueItems": true}, "maxLifetimeSeconds": {"type": "integer", "minimum": 1}, "threshold": {"type": "integer", "minimum": 1}}},
+    "HitlTierCeiling": {"type": "object", "additionalProperties": false, "required": ["categories", "maxLifetimeSeconds", "threshold"], "properties": {"categories": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"}, "minItems": 1, "uniqueItems": true}, "maxLifetimeSeconds": {"type": "integer", "minimum": 1}, "threshold": {"type": "integer", "minimum": 1}, "maxUses": {"type": "integer", "minimum": 1}}},
     "Authorization": {
       "type": "object",
       "additionalProperties": false,

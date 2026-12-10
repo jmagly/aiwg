@@ -221,6 +221,10 @@
         "threshold": {
           "type": "integer",
           "minimum": 1
+        },
+        "maxUses": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }

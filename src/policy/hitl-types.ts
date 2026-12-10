@@ -13,6 +13,8 @@ export interface HitlContext {
   now: string;
   layers: HitlLayer[];
   expectedPolicyVersion?: string;
+  /** Restrict the selected primary grant for scripted admin consumers. */
+  grantId?: string;
   platform?: 'deny' | 'escalate';
   /** Populated only by the host from a direct user instruction, never action-file data. */
   sessionAuthorization?: { source: 'session-user'; profile: HitlProfile };
@@ -26,6 +28,8 @@ export interface HitlResolution {
   policyVersion: string;
   matchedProfile: string | null;
   provenance: 'platform' | 'explicit-deny' | 'session-user' | 'durable-user' | 'project-policy' | 'default';
+  tier?: 'standard' | 'administrative';
+  authorizationGrants?: Array<{ grantId: string; effectId: string; recordHash: string }>;
   authorizationGrant?: { grantId: string; effectId: string; recordHash: string };
   nearestGrant?: { grantId: string; fields: string[] };
   /** Earliest expiration of the effective grant, fixed when the receipt is issued. */

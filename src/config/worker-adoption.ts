@@ -1,7 +1,8 @@
+import { requireAdministrativeAction } from '../policy/admin-action.js';
 import { normalizeAiwgConfigCandidate } from './config-normalization.js';
 // Reviews and atomically activates the existing worker policy pair with full-copy recovery.
 import { readFile, rm, access } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { ConfigLoader } from '../models/config-loader.js';
 import { validateUserProjectModelConfig } from '../models/provider-policy.js';
 import type { UserProjectConfig } from '../models/types.js';
@@ -19,7 +20,7 @@ export interface WorkerProposal {
   after: WorkerPair;
   digest: string;
 }
-export type AdoptionAuthority = { digest: string } | { project: string; revision: number; fields: string[] };
+export type AdoptionAuthority = { grantId: string } | { digest: string } | { project: string; revision: number; fields: string[] };
 export interface AdoptionOptions {
   aiwgHome?: string;
   signal?: AbortSignal;
@@ -116,12 +117,25 @@ function changedFields(before: any, after: any, pointer = ''): string[] {
 function authorize(proposal: WorkerProposal, authority?: AdoptionAuthority) {
   const { digest, ...body } = proposal;
   if (workerConfigDigest(body) !== digest) throw new Error('Proposal digest mismatch; review again');
-  if (authority && 'digest' in authority && authority.digest === digest) return;
+  if (authority && 'grantId' in authority) return;
+  if (authority && 'digest' in authority) {
+    if (authority.digest !== digest) throw new Error('Administrative authorization escalates: administrative-digest-mismatch');
+    return;
+  }
   if (authority && 'fields' in authority && authority.project === proposal.project && authority.revision === proposal.baseRevision
     && Array.isArray(authority.fields) && authority.fields.length && authority.fields.every(field => typeof field === 'string' && /^\/(parallelism|workerSelection)(\/[^/]+)*$/.test(field) && field !== '/parallelism/activation' && !field.startsWith('/parallelism/activation/'))
     && changedFields(proposal.before, proposal.after).every(field => authority.fields.some(scope => field === scope || field.startsWith(`${scope}/`)))) return;
-  throw new Error('Worker adoption requires the exact proposal digest or standing authorization for every changed field and base revision');
+  throw new Error('administrative-grant-missing: Worker adoption requires the exact proposal digest or standing authorization for every changed field and base revision');
 }
+
+function administrativeResources(project: string, inputs: Input[]): string[] {
+  return [...new Set([inputs[0], inputs[1], ...inputs.slice(4)].map(input => {
+    const path = relative(resolve(project), resolve(input.file)).split('\\').join('/');
+    if (path === '..' || path.startsWith('../') || isAbsolute(path)) throw new Error('administrative-resource-outside-project');
+    return path;
+  }))].sort();
+}
+
 function validateRetainedCopies(inputs: Input[]) {
   const canonical = [inputs[0], ...inputs.slice(4)].find(input => input.bytes !== null);
   for (const copy of inputs.slice(4)) {
@@ -154,6 +168,7 @@ export async function applyWorkerAdoption(project: string, proposal: WorkerPropo
   if (proposal.after.parallelism?.activation !== undefined || workerConfigDigest(Object.keys(proposal.after).sort()) !== workerConfigDigest(['parallelism', 'workerSelection'])) throw new Error('Proposal exceeds the worker policy pair');
   // Reject staleness before writing even the lock or recovery record.
   await recheck(proposal, options);
+  const resources = administrativeResources(project, proposal.inputs);
   const lock = await acquireWorkerWriteLock(project, true, proposal.digest);
   const write = (file: string, content: string) => atomicConfigWrite(file, content, lock.assertOwned);
   let keepBlocked = false;
@@ -169,6 +184,8 @@ export async function applyWorkerAdoption(project: string, proposal: WorkerPropo
       const next = await adoptedCandidate(proposal, options);
       const { digests, configBytes, modelsBytes } = next;
       const configCopies = [inputs[0], ...inputs.slice(4)];
+      await requireAdministrativeAction(project, 'admin.config.apply', proposal.digest, resources,
+        authority && ('grantId' in authority || 'digest' in authority) ? authority : {});
       // Keep the validated bytes durably before the first participating write.
       await write(join(lock.path, 'recovery.json'), JSON.stringify({ proposal, inputs }, null, 2));
       await options.checkpoint?.('blocked');
@@ -245,6 +262,11 @@ export async function recoverWorkerAdoption(project: string, authority: Adoption
     await runWorkerMaintenance(async () => {
       lock.assertOwned();
       const record = await capture(join(lock.path, 'recovery.json'));
+      const recoveryDigest = record.bytes === null
+        ? json(await capture(join(lock.path, 'owner.json')))?.proposalDigest : json(record).proposal?.digest;
+      const recoveryInputs: Input[] = record.bytes === null ? await inventory(project, options) : json(record).proposal.inputs;
+      await requireAdministrativeAction(project, 'admin.config.recover', recoveryDigest, administrativeResources(project, recoveryInputs),
+        'grantId' in authority || 'digest' in authority ? authority : {});
       if (record.bytes === null) {
         // Publication precedes recovery.json, and recovery.json precedes every pair write.
         // A missing record therefore needs validation, never speculative restoration.

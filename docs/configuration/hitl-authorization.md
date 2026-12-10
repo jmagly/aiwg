@@ -412,8 +412,10 @@ claimed. The corpus was unavailable during implementation.
 V2 grants bind their signer to the existing artifact trust root. Root and delegated
 roles carry `authorizationScope: {tiers, categories, repos, environments, resources}`.
 Delegations must narrow their parent; a standard-only delegation cannot sign an
-administrative grant. Administrative and break-glass grants continue to escalate
-with `authorization-tier-unavailable`. See [the grant contract](../contracts/authorization-grant.v1.md#principal-delegation-and-key-revocation-4931)
+administrative grant. Administrative grants can authorize exact `admin.*` actions
+under their policy ceilings; [signed administrative authorization](../cli/administrative-authorization.md)
+describes config/model adoption and the remaining consumer boundaries. Break-glass
+continues to escalate. See [the grant contract](../contracts/authorization-grant.v1.md#principal-delegation-and-key-revocation-4931)
 for scope syntax, signing-time validity and compromise intervals.
 
 Place the current signed root at `security/artifact-trust-root.json` under the
@@ -440,3 +442,5 @@ keys or new human approvals. All inputs have flags; missing values, duplicate
 flags and positional inputs are errors in headless runs. A crash during the two
 file replacements leaves a digest mismatch and fails closed; recover the matching
 root/state pair through the existing trust lifecycle before issuing V2 grants.
+
+Administrative config adoption uses [signed administrative grants](../cli/administrative-authorization.md), with exact input digests, finite lifetime ceilings and native confirmation.

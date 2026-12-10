@@ -7,6 +7,8 @@ import { buildChoiceSchema, clientSupportsFormElicitation, elicitWithRequestId }
 const descriptors = z.array(z.string().min(1).max(256)).min(1).max(64);
 const proposalSchema = z.strictObject({
   categories: descriptors, targets: descriptors, environments: descriptors, resources: descriptors, verbs: descriptors,
+  tier: z.enum(['standard', 'administrative']).optional(),
+  actionDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(), delegationRef: z.string().min(1).max(256).optional(),
   maxImpact: z.enum(['low', 'medium']), expiresAt: z.string(), maxUses: z.number().int().positive().safe().optional(),
 });
 const reply = (value, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(value) }], ...(isError ? { isError } : {}) });

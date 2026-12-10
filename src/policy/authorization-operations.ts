@@ -71,7 +71,9 @@ export async function explainAuthorization(projectDir: string, input: unknown) {
   const resolution = resolveHitlAuthorization(action, context);
   const matched = validHitlAction(action) && !snapshot.failures.length
     ? matchDurableAuthorization(action, snapshot, Date.parse(context.now), glob) : {};
-  return { ...resolution, matchingGrant: matched.match ?? null, nearestGrant: matched.nearest ?? null,
+  const adminMatch = resolution.tier === 'administrative'
+    ? snapshot.grants.find(entry => entry.effectId === resolution.authorizationGrant?.effectId) : undefined;
+  return { ...resolution, matchingGrant: adminMatch ?? matched.match ?? null, nearestGrant: validHitlAction(action) && action.category.startsWith('admin.') ? resolution.nearestGrant ?? null : matched.nearest ?? null,
     safetyClassForcesEscalation: validHitlAction(action) && (unsafeDurableAction(action)
       || resolution.reason === 'safety-category-requires-explicit-review'), failures: snapshot.failures };
 }

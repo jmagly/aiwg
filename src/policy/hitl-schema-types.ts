@@ -142,16 +142,19 @@ export type HitlPolicy = {
       "categories": Array<string>;
       "maxLifetimeSeconds": number;
       "threshold": number;
+      "maxUses"?: number;
     };
     "administrative"?: {
       "categories": Array<string>;
       "maxLifetimeSeconds": number;
       "threshold": number;
+      "maxUses"?: number;
     };
     "break-glass"?: {
       "categories": Array<string>;
       "maxLifetimeSeconds": number;
       "threshold": number;
+      "maxUses"?: number;
     };
   };
 };
@@ -177,6 +180,7 @@ export type HitlTierCeiling = {
   "categories": Array<string>;
   "maxLifetimeSeconds": number;
   "threshold": number;
+  "maxUses"?: number;
 };
 
 export type HitlAction = {
@@ -232,4 +236,9 @@ export type HitlReceipt = {
     "policyDigest": string;
   }>;
   "decisionEffect"?: DecisionEffectBinding;
+  "authorizationGrants"?: Array<{
+    "grantId": string;
+    "effectId": string;
+    "recordHash": string;
+  }>;
 };

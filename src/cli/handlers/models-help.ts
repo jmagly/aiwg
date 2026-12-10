@@ -20,7 +20,7 @@ Artifact selectors and options:
   --model <id>                  Explicit Grok Build model for artifact resolve
   --target <directory>         Artifact/project root (default: current directory)
   --propose <file>             Review pair edits (--parallelism/--worker-selection JSON files)
-  --apply <file>               Apply with --authorize DIGEST or --standing-authorization FILE
+  --apply <file>               Apply with --grant ID or --authorize DIGEST (signed administrative grant required)
   --recover                    Restore retained pair with the original authorization
   --scope project|user         set-default destination (default: project)
   --dry-run                    Preview mutations without writing
