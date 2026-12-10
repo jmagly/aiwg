@@ -9,6 +9,8 @@ export interface WorkerCommandRequest {
   brief: string;
   workdir: string;
   final_output: string;
+  authorizationBundle?: string;
+  authorizationTrustRoot?: string;
   transport?: 'shell' | 'mcp';
   format?: 'shell' | 'json';
   ceilings?: WorkerResolutionCeilings;
@@ -35,6 +37,7 @@ export class WorkerRequestArgumentError extends WorkerPolicyError {
 /** Reject unsupported syntax before discovery or any path reads. */
 export function parseWorkerCommandArgs(args: string[]): WorkerCommandRequest {
   const names: Record<string, string> = { role: 'role', task: 'task', group: 'group', brief: 'brief',
+    'authorization-bundle': 'authorizationBundle', 'authorization-trust-root': 'authorizationTrustRoot',
     workdir: 'workdir', 'final-output': 'final_output', transport: 'transport', format: 'format',
     'max-attempts': 'maxAttempts', 'timeout-ms': 'wallSeconds', 'max-output-tokens': 'tokens', 'max-usd': 'costUsd' };
   const result: Record<string, string> = {};

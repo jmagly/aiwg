@@ -126,3 +126,7 @@ export { assertDecisionEffectBinding, decisionEffectId, type DecisionEffectBindi
 export { reconcileDecisions, decisionReconciliationText, type DecisionReconciliation } from './decision-reconcile.js';
 
 export { effectKeyRevokedAt, type EffectKeyRevocation } from './key-revocation.js';
+export { exportAuthorizationBundle, verifyAuthorizationBundle, authorizationBundleTrust,
+  type AuthorizationBundle } from './authorization-bundle.js';
+export type { AuthorizationBundleResult } from './authorization-bundle-verifier.js';
+export { verifyCheckpointInclusion, type CheckpointInclusion } from './checkpoint-inclusion.js';

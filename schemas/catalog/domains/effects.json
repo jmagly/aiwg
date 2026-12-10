@@ -266,6 +266,43 @@
       }
     },
     {
+      "logicalName": "effects.authorization-bundle",
+      "id": "https://aiwg.io/schemas/effects/AuthorizationBundle.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/effects/AuthorizationBundle.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "schemas.effects.authorizationbundle.v1",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/effects/authorization-bundle-verifier.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/effects/valid/bundle.complete.json"
+        ],
+        "invalid": [
+          "test/fixtures/effects/invalid/bundle.missing-checkpoint.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
       "logicalName": "effects.authorization-grant-v2",
       "id": "https://aiwg.io/schemas/authorization-grant.aiwg.io/v2",
       "version": "2.0.0",

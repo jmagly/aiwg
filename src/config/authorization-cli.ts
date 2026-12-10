@@ -23,6 +23,8 @@ export const authorizationUsage = `aiwg config authorization (also aiwg steward 
   show <grantId> | search "<text>" [--target DIRECTORY]
   explain --action-file FILE [--target DIRECTORY]
   revoke <grantId> [--target DIRECTORY]
+  export (--grant ID | --receipt SHA256) [--target DIRECTORY]
+  verify --bundle FILE [--at TIME] [--trust-root FILE] [--target DIRECTORY]
   verify [--target DIRECTORY]
   principals [--target DIRECTORY]
   delegate --next-root-file FILE --delegation-ref ID [--target DIRECTORY]
@@ -88,6 +90,8 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
   if (['show', 'search', 'revoke'].includes(operation) && rest[0] && !rest[0].startsWith('--')) operand = rest.shift();
   const flags: Record<string, string> = {};
   const allowed = ['--target',
+    ...(operation === 'export' ? ['--grant', '--receipt'] : []),
+    ...(operation === 'verify' ? ['--bundle', '--at', '--trust-root'] : []),
     ...(['delegate', 'revoke-key'].includes(operation) ? ['--next-root-file', operation === 'delegate' ? '--delegation-ref' : '--key-id'] : []), ...(operation === 'enable' ? ['--policy-file'] : []),
     ...(['preview', 'receipt', 'check', 'explain'].includes(operation) ? ['--action-file'] : []),
     ...(['receipt', 'check'].includes(operation) ? ['--effect-file'] : []),
@@ -101,6 +105,11 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
     flags[rest[i]] = rest[i + 1]; i++;
   }
   const target = resolve(getProjectDir({ cwd }, rest));
+  if (operation === 'export' || operation === 'verify' && flags['--bundle']) {
+    const { authorizationBundleCli } = await import('./authorization-bundle-cli.js');
+    await authorizationBundleCli(operation, flags, target, cwd); return;
+  }
+  if (operation === 'verify' && (flags['--at'] || flags['--trust-root'])) throw usageError('--bundle is required');
   if (operation === 'principals' || operation === 'delegate' || operation === 'revoke-key') {
     if (operation === 'principals') console.log(JSON.stringify(await authorizationPrincipals(target), null, 2));
     else {

@@ -111,7 +111,10 @@ export class WorkerCaptureOwner {
         value.captureDirectory = this.directory;
         this.invocationRecord = value;
       }
-      if (name === 'exit.json') this.result = value;
+      if (name === 'exit.json') {
+        if (this.invocationRecord?.authorizationBundleDigest) value.authorizationBundleDigest = this.invocationRecord.authorizationBundleDigest;
+        this.result = value;
+      }
       return writeRecord(runDir, name, value, inspect);
     };
   }

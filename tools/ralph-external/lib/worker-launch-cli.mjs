@@ -34,6 +34,7 @@ export function parseWorkerLaunchArgs(args) {
     if (flag === '--allow-degraded-worker') { result.allowDegraded = true; continue; }
     // A run directory declares a retry; its launcher ID is derived before validation.
     const key = { '--invocation': 'invocationPath', '--run-dir': 'runDir',
+      '--authorization-bundle': 'authorizationBundle', '--authorization-trust-root': 'authorizationTrustRoot',
       '--retry-of': '__retryOfInvocationId', '--retry-of-run-dir': '__retryOfRunDir' }[flag];
     if (!key) throw new Error(`Unsupported worker launch option: ${flag}. Worker launch already emits JSON; for JSON status use aiwg ralph-external --status --workers --run-dir DIR --json separately. Run the resolved command unchanged.`);
     const value = args[++i];
@@ -46,7 +47,7 @@ export function parseWorkerLaunchArgs(args) {
     throw new Error('Usage: ralph-external --launch-worker --invocation FILE --run-dir DIR [--allow-degraded-worker] [--check-descendants] [--retry-of-run-dir DIR [--retry-of ID] [--retry-correction]]');
   }
   // #3857: reject relative paths here, naming the flag, before any launch work.
-  for (const [flag, value] of [['--invocation', result.invocationPath], ['--run-dir', result.runDir], ['--retry-of-run-dir', retryOfRunDir]]) {
+  for (const [flag, value] of [['--authorization-bundle', result.authorizationBundle], ['--authorization-trust-root', result.authorizationTrustRoot], ['--invocation', result.invocationPath], ['--run-dir', result.runDir], ['--retry-of-run-dir', retryOfRunDir]]) {
     if (value !== undefined && !isAbsolute(value)) {
       throw new Error(`${flag} must be an absolute path; relative paths are not resolved against cwd.`);
     }
