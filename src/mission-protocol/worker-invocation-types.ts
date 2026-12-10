@@ -3,6 +3,7 @@ import type { WORKER_CONTRACT_REVISION, WorkerTuple, WorkerLimits, WorkerEffecti
 
 export interface WorkerResolvedInvocation {
   version: typeof WORKER_CONTRACT_REVISION;
+  authorization?: import('../serve/worker-authorization.js').WorkerAuthorization;
   invocationId?: string;
   mode: 'direct' | 'managed';
   isolation?: 'systemd-unit' | 'native-sandbox';

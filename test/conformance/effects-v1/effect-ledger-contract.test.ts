@@ -31,6 +31,7 @@ const listDir = (kind: 'valid' | 'invalid') => readdirSync(path.join(rootDir, fi
 
 const ARTIFACTS: Record<string, string> = {
   'decision-reconcile.': 'effects.decision-reconcile',
+  'bundle.': 'effects.authorization-bundle',
   'record.': 'effects.record',
   'grant.': 'effects.authorization-grant',
   'key-revocation.': 'effects.key-revocation',
@@ -67,6 +68,7 @@ describe('effect ledger v1 schema catalog', () => {
     expect(read('schemas/catalog/catalog.json').domains).toContain('domains/effects.json');
     expect(manifest.artifacts.map((entry: any) => entry.logicalName).sort()).toEqual(Object.values(ARTIFACTS).sort());
     expect(readdirSync(path.join(rootDir, 'schemas/effects')).sort()).toEqual([
+      'AuthorizationBundle.v1.schema.json',
       'AuthorizationGrant.v1.schema.json', 'AuthorizationGrant.v2.schema.json', 'EffectCheckpoint.v1.schema.json', 'EffectDecisionReconcile.v1.schema.json', 'EffectKeyRevocation.v1.schema.json', 'EffectKeyring.v1.schema.json', 'EffectRecord.v1.schema.json', 'EffectVerifierResult.v1.schema.json',
     ]);
   });

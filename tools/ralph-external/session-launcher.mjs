@@ -276,6 +276,7 @@ function checkDispatchGuard(dispatchGuard) {
   }
 }
 
+import { validateWorkerLaunchAuthorization, workerAuthorizationEvidence } from './lib/worker-authorization.mjs';
 import { materializeWorkerArtifacts, WorkerArtifactLifecycle } from './lib/worker-artifacts.mjs';
 export { materializeWorkerArtifacts } from './lib/worker-artifacts.mjs';
 
@@ -355,7 +356,11 @@ async function launchOneWorker(owner, options) {
   const { inspectWorkerPath: inspect, revalidateWorkerInvocationPlan: validatePlan } = await importImpl(import.meta.url, 'serve/worker-invocation.js');
   // Forward the saved-plan path: invocation identity is verified against it (#2905).
   const validate = async (plan, snapshot, drivers, now, planPath = options.invocationPath) => {
-    const validateAt = (p, s, d, n) => validatePlan(p, s, d, n, planPath);
+    const validateAt = async (p, s, d, n) => {
+      const invocation = await validatePlan(p, s, d, n, planPath);
+      await validateWorkerLaunchAuthorization(options, invocation, n);
+      return invocation;
+    };
     if (plan.mode !== 'managed' || !options.managedAdmission) return validateAt(plan, snapshot, drivers, now);
     const checked = await validateManagedAttempt(options, plan, { snapshot, drivers }, now, validateAt,
       attempt => publishWorkerRecord(dirname(options.invocationPath), `${basename(options.invocationPath)}.attempt.json`, attempt, inspect));
@@ -687,6 +692,7 @@ async function launchOneWorker(owner, options) {
       ...workerRetryRecordFields(options.retryEvidence),
       requestId: invocationId, taskDigest, role: saved.request.role,
       ...(options.managedAdmission ? { attempt: options.attempt } : {}),
+      ...workerAuthorizationEvidence(options, invocation),
       selected: invocation.selected, planDigest: qualificationDigest(saved), invocationDigest: qualificationDigest(invocation),
       policyDigest: invocation.policyDigest, catalogDigest: invocation.catalogDigest, profileDigest: invocation.profileDigest,
       expiresAt: invocation.expiresAt, argv: displayArgv, commandDisplay: displayArgv.map(token => JSON.stringify(token)).join(' '),
@@ -1587,6 +1593,7 @@ async function launchOneWorkerBaseline(owner, options, ctx) {
       previousAttemptId: verifiedPreviousAttemptId ?? null, requestId: options.managedAdmission?.requestId ?? invocationId, taskDigest: options.retryEvidence?.taskDigest ?? qualificationDigest(saved.request), role: saved.request.role,
       ...workerRetryRecordFields(options.retryEvidence),
       ...(options.managedAdmission ? { attempt: options.attempt } : {}),
+      ...workerAuthorizationEvidence(options, invocation),
       selected: invocation.selected, planDigest: qualificationDigest(saved), invocationDigest: qualificationDigest(invocation),
       policyDigest: invocation.policyDigest, catalogDigest: invocation.catalogDigest, profileDigest: invocation.profileDigest,
       expiresAt: invocation.expiresAt, argv: displayArgv, commandDisplay: displayArgv.map(token => JSON.stringify(token)).join(' '),

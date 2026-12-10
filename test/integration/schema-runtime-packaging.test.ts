@@ -69,7 +69,7 @@ afterAll(() => {
 });
 
 describe('packed schema runtime (#4685)', () => {
-  it('ships and compiles the effect revocation authority in the lightweight CLI', async () => {
+  it('ships offline authorization proof and revocation authorities plus worker guards in the lightweight CLI', async () => {
     const stage = join(scratch, 'lightweight');
     await buildCliPackage({ outputDir: stage });
     symlinkSync(join(repo, 'node_modules'), join(stage, 'node_modules'), 'dir');
@@ -82,6 +82,14 @@ describe('packed schema runtime (#4685)', () => {
         scope: { assetTypes: ['authorization-grant'], namespaces: ['example/repo'], channels: ['standard'] }
       }));
       assert(!isEffectSchemaValid('keyRevocation', {}));
+      assert(!isEffectSchemaValid('authorizationBundle', {}));
+      const { verifyAuthorizationBundle } = await import(${JSON.stringify(pathToFileURL(join(stage, 'dist/src/effects/authorization-bundle-verifier.js')).href)});
+      const bundle = ${readFileSync(join(repo, 'test/fixtures/effects/valid/bundle.complete.json'), 'utf8')};
+      assert.equal(verifyAuthorizationBundle(bundle, bundle.trustRoot, '2026-09-24T10:00:02Z').exitCode, 0);
+      const { workerAuthorizationEvidence } = await import(${JSON.stringify(pathToFileURL(join(stage, 'tools/ralph-external/lib/worker-authorization.mjs')).href)});
+      assert.deepEqual(workerAuthorizationEvidence({}, {}), {});
+      const { reserveShellWorkerCapture } = await import(${JSON.stringify(pathToFileURL(join(stage, 'tools/ralph-external/lib/worker-shell-capture.mjs')).href)});
+      assert.equal(typeof reserveShellWorkerCapture, 'function');
     `]);
     expect(result.status, result.stderr).toBe(0);
   });

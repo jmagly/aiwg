@@ -1,0 +1,188 @@
+{
+  "schemaVersion": "aiwg.authorization-bundle.v1",
+  "trustRoot": {
+    "mediaType": "application/vnd.aiwg.artifact-trust-root.v1+json",
+    "signed": {
+      "schemaVersion": "aiwg.artifact-trust-root.v1",
+      "version": 1,
+      "issuedAt": "2026-01-01T00:00:00Z",
+      "expiresAt": "2028-01-01T00:00:00Z",
+      "identities": [
+        {
+          "id": "root",
+          "independenceGroup": "root",
+          "kind": "public-key",
+          "algorithm": "ed25519",
+          "publicKey": "MCowBQYDK2VwAyEA1FBDoums9CIbLvmsGflpI1cdaAJjOob7MYWCvzdSzOw="
+        },
+        {
+          "id": "operator@example.test",
+          "independenceGroup": "operator",
+          "kind": "public-key",
+          "algorithm": "ed25519",
+          "publicKey": "MCowBQYDK2VwAyEARAwW5QnFDFaIbBw5kYHWX9aHdmjfaSU2EJPQQkZFy1g="
+        }
+      ],
+      "sigstoreProfiles": [],
+      "root": {
+        "keyIds": [
+          "root"
+        ],
+        "threshold": 1,
+        "scope": {
+          "assetTypes": [
+            "*"
+          ],
+          "namespaces": [
+            "*"
+          ],
+          "channels": [
+            "*"
+          ]
+        },
+        "authorizationScope": {
+          "tiers": [
+            "standard"
+          ],
+          "categories": [
+            "*"
+          ],
+          "repos": [
+            "*"
+          ],
+          "environments": [
+            "*"
+          ],
+          "resources": [
+            "*"
+          ]
+        }
+      },
+      "delegations": [
+        {
+          "id": "operator-standard",
+          "parent": "root",
+          "keyIds": [
+            "operator@example.test"
+          ],
+          "threshold": 1,
+          "scope": {
+            "assetTypes": [
+              "*"
+            ],
+            "namespaces": [
+              "*"
+            ],
+            "channels": [
+              "*"
+            ]
+          },
+          "authorizationScope": {
+            "tiers": [
+              "standard"
+            ],
+            "categories": [
+              "*"
+            ],
+            "repos": [
+              "*"
+            ],
+            "environments": [
+              "*"
+            ],
+            "resources": [
+              "*"
+            ]
+          },
+          "notBefore": "2026-01-01T00:00:00Z",
+          "expiresAt": "2027-01-01T00:00:00Z"
+        }
+      ],
+      "revocations": [],
+      "policy": {
+        "name": "synthetic",
+        "requireMaterialDigests": false,
+        "maxFreezeSeconds": 86400,
+        "allowPolicyExempt": []
+      }
+    },
+    "signatures": [
+      {
+        "identityId": "root",
+        "sig": "wCf8Qb7RSC6I8YgdpgJE4cKAc1CTckQF+XY3PoWvvYnva2qdiyMBIrc/YxiAqqC8Md6+xwYESMdvcCCmPu6IDg=="
+      }
+    ]
+  },
+  "rootVersion": 1,
+  "keyring": {
+    "schemaVersion": "aiwg.effect.keyring.v1",
+    "scope": {
+      "tenant": "local",
+      "project": "example/repo",
+      "subsystem": "delivery"
+    },
+    "keys": [
+      {
+        "keyid": "sha256:da0da5c9fb5adfb7e7d995a156d814adcbeb025bef9cdf6fcac8405fd13ff53e",
+        "algorithm": "ed25519",
+        "publicKey": "MCowBQYDK2VwAyEARAwW5QnFDFaIbBw5kYHWX9aHdmjfaSU2EJPQQkZFy1g=",
+        "validFrom": "2026-01-01T00:00:00Z",
+        "status": "active"
+      }
+    ],
+    "rotations": []
+  },
+  "checkpoint": {
+    "schemaVersion": "aiwg.effect.checkpoint.v1",
+    "scope": {
+      "tenant": "local",
+      "project": "example/repo",
+      "subsystem": "delivery"
+    },
+    "sequence": 0,
+    "createdAt": "2026-09-24T10:00:01Z",
+    "writers": [
+      {
+        "writer": "writer-a",
+        "segment": "segments/writer-a.jsonl",
+        "count": 1,
+        "headHash": "sha256:d32509ae3766cb9ebb3e46472f34dbadbf96d3af836fc0204820108ba0f9283b"
+      }
+    ],
+    "root": "sha256:868208172ae1443c6527f56da354f946801d7495d3a34e1068319e29d0f420dd",
+    "keyringDigest": "sha256:0140cb9c063d412323246ec40f82157cd49aea4201610ad7bdf5bab43e9609e8",
+    "previousCheckpoint": null,
+    "signatures": [
+      {
+        "keyid": "sha256:da0da5c9fb5adfb7e7d995a156d814adcbeb025bef9cdf6fcac8405fd13ff53e",
+        "sig": "Wa0Q8aMnrlogs8bHvnf8FOqwWEdCZJ+W6/xUJaWzsz0yULwTjPQvljZWphYpTKjpF8BTRcvaO3vddXpITF3DBA=="
+      }
+    ]
+  },
+  "inclusion": {
+    "segments": [
+      {
+        "writer": "writer-a",
+        "lines": [
+          {
+            "schemaVersion": "aiwg.effect.segment-line.v1",
+            "writer": "writer-a",
+            "seq": 0,
+            "recordHash": "sha256:d32509ae3766cb9ebb3e46472f34dbadbf96d3af836fc0204820108ba0f9283b",
+            "envelope": {
+              "payloadType": "application/vnd.in-toto+json",
+              "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXV0aG9yaXphdGlvbkdyYW50Ijp7ImFwaVZlcnNpb24iOiJhdXRob3JpemF0aW9uLWdyYW50LmFpd2cuaW8vdjIiLCJjb25zdHJhaW50cyI6eyJjb25kaXRpb25zIjpbIk9ubHkgaW4gd29ya3NwYWNlIGV4YW1wbGUiXSwiZXhjbHVzaW9ucyI6WyJzZWNyZXRzIiwiZGVzdHJ1Y3RpdmUiLCJwcm9kdWN0aW9uIiwicG9saWN5LW92ZXJyaWRlIl0sIm1heEltcGFjdCI6ImxvdyIsIm1heFVzZXMiOjUsInJldmVyc2libGUiOnRydWV9LCJjcmVhdGVkQXQiOiIyMDI2LTA5LTI0VDEwOjAwOjAwLjAwMFoiLCJkZWxlZ2F0aW9uUmVmIjoib3BlcmF0b3Itc3RhbmRhcmQiLCJleHBpcmVzQXQiOiIyMDI2LTA5LTI1VDEwOjAwOjAwLjAwMFoiLCJncmFudElkIjoiZ3JhbnQtaXNzdWUtZmlsaW5nIiwiZ3JhbnRlZEJ5Ijp7ImF1dGhlbnRpY2F0aW9uUmVmIjoibG9jYWwtbG9naW46b3BlcmF0b3IiLCJpZCI6Im9wZXJhdG9yQGV4YW1wbGUudGVzdCIsImlzc3VlciI6InRlc3QtaG9zdCIsImtpbmQiOiJodW1hbiJ9LCJrZXlJZCI6InNoYTI1NjpkYTBkYTVjOWZiNWFkZmI3ZTdkOTk1YTE1NmQ4MTRhZGNiZWIwMjViZWY5Y2RmNmZjYWM4NDA1ZmQxM2ZmNTNlIiwicG9saWN5VmVyc2lvbiI6InBvbGljeS0xIiwicHJvdmVuYW5jZSI6eyJuYXRpdmVFdmVudFJlZiI6InF1ZXN0aW9uOjEiLCJwcm92aWRlciI6InRlc3QiLCJzZXNzaW9uSWQiOiJzZXNzaW9uLTEiLCJ1c2VyVHVybkRpZ2VzdCI6InNoYTI1NjphYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIn0sInF1ZXN0aW9uRGlnZXN0Ijoic2hhMjU2OmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIiLCJyZXZvY2F0aW9uIjp7InN0YXRlIjoiYWN0aXZlIn0sInNjb3BlIjp7ImNhdGVnb3JpZXMiOlsidHJhY2tlci53cml0ZSJdLCJlbnZpcm9ubWVudHMiOlsiZGV2ZWxvcG1lbnQiXSwicmVzb3VyY2VzIjpbImlzc3Vlcy8qKiJdLCJ0YXJnZXRzIjpbInJlcG86ZXhhbXBsZS9yZXBvIiwidHJhY2tlcjpsb2NhbCJdLCJ2ZXJicyI6WyJjcmVhdGUiXX0sInNpZ25lciI6eyJrZXlJZCI6InNoYTI1NjpkYTBkYTVjOWZiNWFkZmI3ZTdkOTk1YTE1NmQ4MTRhZGNiZWIwMjViZWY5Y2RmNmZjYWM4NDA1ZmQxM2ZmNTNlIiwicHJpbmNpcGFsIjoib3BlcmF0b3JAZXhhbXBsZS50ZXN0In0sInRpZXIiOiJzdGFuZGFyZCJ9LCJjb250ZXh0Ijp7ImdyYW50SWQiOiJncmFudC1pc3N1ZS1maWxpbmcifSwiZWZmZWN0SWQiOiJlZmYxX2Nva3FnZWU3MnNnYmFkc2hmdmEzZzJrZmlpbDN4NmRwZ21janB6eXloMnRsYWhuZWgzNXEiLCJpZERlcml2YXRpb24iOiJhaXdnLmVmZmVjdC92MSIsImtpbmQiOiJ4LmFpd2cuYXV0aG9yaXphdGlvbi1ncmFudCIsImxpbmtzIjp7fSwicGF5bG9hZERpZ2VzdCI6InNoYTI1NjpjMWJhN2RhMDYxOTg5MGY4OGY3YWY2OThmZWM2NTQyZjIxNjhjYjNhMTdlODc1YjczYzEyNzZlNWJiNGMzNzc3IiwicGhhc2UiOiJpbnRlbnQiLCJwcmV2IjpudWxsLCJyZWNvcmRlZEF0IjoiMjAyNi0wOS0yNFQxMDowMDowMC4wMDBaIiwic2NoZW1hVmVyc2lvbiI6ImFpd2cuZWZmZWN0LnJlY29yZC52MSIsInNjb3BlIjp7InByb2plY3QiOiJleGFtcGxlL3JlcG8iLCJzdWJzeXN0ZW0iOiJkZWxpdmVyeSIsInRlbmFudCI6ImxvY2FsIn0sInNlcSI6MCwidGFyZ2V0IjoieC1hdXRob3JpemF0aW9uLWdyYW50OmdyYW50LWlzc3VlLWZpbGluZyIsIndyaXRlciI6IndyaXRlci1hIn0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL2Fpd2cuaW8vYXR0ZXN0YXRpb25zL2VmZmVjdC92MSIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiI5Mjg4YzcyZDdlYWE1Y2VhZWJjNDdiYmFhNzA1YTZlZmIyYjZkNWViNDc5ZTc5OWNhNWVjODY0YTcwZjMxZjdkIn0sIm5hbWUiOiJ4LWF1dGhvcml6YXRpb24tZ3JhbnQ6Z3JhbnQtaXNzdWUtZmlsaW5nIn1dfQ==",
+              "signatures": [
+                {
+                  "keyid": "sha256:da0da5c9fb5adfb7e7d995a156d814adcbeb025bef9cdf6fcac8405fd13ff53e",
+                  "sig": "IqgW0Sfy26LFV7crJ/TxaHMpcW5nGQjmZo8h25djYnEDwlKJsowwaGGBlTCNlQuQdeAR+HGWbvWSUOOfyBCTBA=="
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "grantRecordHash": "sha256:d32509ae3766cb9ebb3e46472f34dbadbf96d3af836fc0204820108ba0f9283b"
+}

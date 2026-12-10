@@ -32,6 +32,7 @@ const fixtureDir = 'test/fixtures/effects';
 const read = (file: string) => JSON.parse(readFileSync(join(fixtureDir, file), 'utf8'));
 const scope = { tenant: 'local', project: 'example/repo', subsystem: 'delivery' as const };
 const schemaFor = (name: string): EffectSchemaName => name.startsWith('record.') ? 'record'
+  : name.startsWith('bundle.') ? 'authorizationBundle'
   : name.startsWith('decision-reconcile.') ? 'decisionReconcile'
   : name.startsWith('grant.') ? 'authorizationGrant'
   : name.startsWith('key-revocation.') ? 'keyRevocation'

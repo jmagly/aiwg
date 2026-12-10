@@ -84,6 +84,8 @@
     "tools/ralph-external/lib/worker-delivery-record.mjs",
     "tools/ralph-external/lib/mcp-worker-launch.mjs",
     "tools/ralph-external/lib/worker-capture.mjs",
+    "tools/ralph-external/lib/worker-authorization.mjs",
+    "tools/ralph-external/lib/worker-shell-capture.mjs",
     "tools/ralph-external/lib/worker-quota-capture.mjs",
     "tools/ralph-external/lib/worker-launch-cli.mjs",
     "tools/ralph-external/lib/worker-run-directory-refusal.mjs",

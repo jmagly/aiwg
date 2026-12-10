@@ -1,5 +1,6 @@
 /** Validate and render a prepared invocation against trusted installation controls. */
 import path from 'node:path';
+import { checkWorkerAuthorization } from './worker-authorization.js';
 import { findPackageRoot } from '../cli/find-package-root.js';
 import { workerOutputPaths } from './worker-invocation-paths.js';
 import { directWorkerEnvironment } from '../config/worker-attribution.mjs';
@@ -90,6 +91,7 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
   if (!Number.isFinite(qualification.now) || Date.parse(result.expiresAt) <= qualification.now) {
     throw new Error('Worker invocation is expired or has no validation clock');
   }
+  await checkWorkerAuthorization({}, result.authorization, new Date(qualification.now).toISOString());
   if (qualification.adapter.id !== qualification.adapterId) {
     throw new Error('Worker invocation adapter identity mismatch');
   }
@@ -195,13 +197,13 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
       const needsPrompt = result.stdin !== 'closed' || result.argv.includes(result.briefPath);
       const binding = { quotaScope: qualification.quotaScope, request: { role: qualification.role, task: qualification.task ?? null,
         group: result.selected.group, workdir: result.cwd },
-        invocation: { cwd: result.cwd, briefPath: result.briefPath, briefDigest: result.briefDigest, stdin: result.stdin, selected: result.selected },
+        invocation: { ...(result.authorization ? { authorization: result.authorization } : {}), cwd: result.cwd, briefPath: result.briefPath, briefDigest: result.briefDigest, stdin: result.stdin, selected: result.selected },
         paths: { ...workerOutputPaths(result), ...(needsPrompt ? { workerBrief: promptPath } : {}) } };
       // Reserve every output before shell redirection or vendor-owned final writes.
       // Noclobber also protects stream files created between reservation and exec.
       const stage = needsPrompt ? [process.execPath, promptRuntime, '--stage', root, result.briefPath, result.briefDigest ?? '', result.finalPath].map(quote).join(' ') + ' && ' : '';
       const capture = [process.execPath, guard, JSON.stringify(binding)].map(quote).join(' ');
-      const complete = qualification.quotaScope || qualification.scopeEnabled ? `; aiwg_worker_exit=$?; ${capture} --complete "$aiwg_worker_exit"` : '';
+      const complete = qualification.quotaScope || qualification.scopeEnabled || result.authorization ? `; aiwg_worker_exit=$?; ${capture} --complete "$aiwg_worker_exit"` : '';
       result.shellCommand = `${capture} && ${stage}(set -C; ${result.shellCommand}${complete})`;
     }
   } else {

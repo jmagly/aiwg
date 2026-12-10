@@ -1,3 +1,4 @@
+import { checkWorkerAuthorization } from './worker-authorization.js';
 import { readWorkerScope } from './worker-scope.mjs';
 import { workerPlanDriftInputs } from './worker-plan-drift.js';
 import { WorkerRequestArgumentError, type WorkerCommandRequest } from './worker-command-request.js';
@@ -204,6 +205,9 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
     for (const key of ['brief', 'workdir', 'final_output'] as const) {
       if (!path.isAbsolute(request[key])) throw new WorkerRequestArgumentError(key);
     }
+    pointer = '/request/authorizationBundle';
+    const authorization = await checkWorkerAuthorization(request, undefined, now);
+    pointer = '/request/brief';
     const bytes = await readBrief(request.brief);
     const scope = bytes ? readWorkerScope(bytes) : null; // Validate before rendering any launch.
     const briefDigest = bytes === null ? null : bytesDigest(bytes);
@@ -344,7 +348,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
     if (effectiveHealth.hardTimeoutSeconds === limits.wallSeconds) effectiveHealth.origins?.hardTimeoutSeconds.push(
       ...(plan.origins?.['/ceilings/wallSeconds'] ?? []).map(origin => origin.pointer));
     if (workerConfigDigest(driver.qualification) !== qualificationDigest) throw new WorkerPolicyError('OG_PIN_MISMATCH', 'Installation profile digest changed during resolution');
-    const invocation: WorkerResolvedInvocation = { version: 1, mode: managedIntent ? 'managed' : 'direct', transport: tuple.transport, selected,
+    const invocation: WorkerResolvedInvocation = { ...(authorization ? { authorization } : {}), version: 1, mode: managedIntent ? 'managed' : 'direct', transport: tuple.transport, selected,
       isolation: tuple.permissions.launchMode ?? 'systemd-unit',
       policyDigest, catalogDigest: plan.digests.catalogDigest, profileDigest: plan.digests.profileDigest,
       expiresAt, cwd: request.workdir, briefPath: request.brief, stdoutPath, stderrPath, finalPath,

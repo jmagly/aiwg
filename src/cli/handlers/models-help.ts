@@ -41,6 +41,8 @@ Direct worker resolution (plans an invocation; does not launch it):
   --brief                      Absolute path to the task brief
   --workdir                    Absolute path to the worker tree
   --final-output               Absolute path for the final result
+  --authorization-bundle       Absolute path to an offline authorization proof bundle
+  --authorization-trust-root   Absolute path to the independently pinned trust root
   --transport                  Must match group execution transport (default: shell)
   --format                     JSON plan or POSIX shell command (default: json)
   --json                       Alias for --format json

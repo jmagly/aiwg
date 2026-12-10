@@ -13,6 +13,8 @@ import { publishWorkerRecord, stableTaskChainDigest } from '../session-launcher.
 
 export async function reserveShellWorkerCapture({ request, invocation, paths }) {
   const { inspectWorkerPath: inspect } = await importImpl(import.meta.url, 'serve/worker-invocation-paths.js');
+  const { checkWorkerAuthorization } = await importImpl(import.meta.url, 'serve/worker-authorization.js');
+  await checkWorkerAuthorization({}, invocation.authorization);
   const cwd = await realpath(invocation.cwd);
   const key = createHash('sha256').update(JSON.stringify([request.role, request.task, cwd])).digest('hex');
   const captureRoot = dirname(paths.final), runDir = join(captureRoot, `.shell-${key}`);
@@ -36,7 +38,7 @@ export async function reserveShellWorkerCapture({ request, invocation, paths }) 
   await withWorkerPath(runDir, target => mkdir(target, { mode: 0o700 }));
   const invocationId = randomUUID();
   await publishWorkerRecord(runDir, 'invocation.json', { origin: 'shell-handoff', invocationId,
-    ...(scope ? { scope } : {}), cwd, selected: invocation.selected, prompt: { path: invocation.briefPath, digest: invocation.briefDigest },
+    ...(scope ? { scope } : {}), ...(invocation.authorization ? { authorizationBundleDigest: invocation.authorization.bundleDigest } : {}), cwd, selected: invocation.selected, prompt: { path: invocation.briefPath, digest: invocation.briefDigest },
     taskBindingDigest: await stableTaskChainDigest(request, invocation.briefDigest), paths }, inspect);
   const owner = new WorkerCaptureOwner({ runDir, paths, captures: {}, inspect, invocationId });
   for (const filename of Object.values(paths)) await owner.reserveOutput(filename);
@@ -52,8 +54,9 @@ export async function completeShellWorkerCapture({ request, invocation, paths, q
     const runDir = join(dirname(paths.final), `.shell-${key}`);
     const record = JSON.parse((await boundedPrivateRead(join(runDir, 'invocation.json'), 1048576, inspect)).toString('utf8'));
     verdict = await workerScopeVerdict(record.scope, cwd);
-    if (record.scope) await publishWorkerRecord(runDir, 'final-evidence.json', {
+    if (record.scope || record.authorizationBundleDigest) await publishWorkerRecord(runDir, 'final-evidence.json', {
       origin: 'shell-handoff', invocationId: record.invocationId, verified: false, ...verdict,
+      ...(record.authorizationBundleDigest ? { authorizationBundleDigest: record.authorizationBundleDigest } : {}),
     }, inspect);
   }
   const observed = await observeWorkerQuotaCapture({ invocation, paths, quotaScope, exitCode, inspect });

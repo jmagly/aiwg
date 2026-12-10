@@ -9,13 +9,21 @@ import { integrityError, usageError } from './errors.js';
 import type { AuthorizationGrant } from './authorization-grant.js';
 import type { EffectLedger } from './ledger.js';
 
-export async function readAuthorizationTrust(projectDir: string, now: string): Promise<ArtifactTrustRoot> {
+/** Load the existing digest/version pin; bundle verification classifies root time windows itself. */
+export async function readPinnedAuthorizationTrust(projectDir: string, now: string): Promise<ArtifactTrustRoot> {
   const root = await readFile(projectAiwgPath(projectDir, 'security', 'artifact-trust-root.json'));
   const state = parseTrustState(await readFile(projectAiwgPath(projectDir, 'security', 'artifact-trust-state.json')));
   const parsed = parseTrustRoot(root);
   if (sha256(root) !== state.rootSha256 || parsed.signed.version !== state.rootVersion
-    || Date.parse(now) < Date.parse(state.trustedTime) || Date.parse(now) > Date.parse(parsed.signed.expiresAt)
-    || Date.parse(now) < Date.parse(parsed.signed.issuedAt)) throw integrityError('authorization-trust-state');
+    || Date.parse(now) < Date.parse(state.trustedTime)) throw integrityError('authorization-trust-state');
+  return parsed;
+}
+
+export async function readAuthorizationTrust(projectDir: string, now: string): Promise<ArtifactTrustRoot> {
+  const parsed = await readPinnedAuthorizationTrust(projectDir, now);
+  if (Date.parse(now) > Date.parse(parsed.signed.expiresAt) || Date.parse(now) < Date.parse(parsed.signed.issuedAt)) {
+    throw integrityError('authorization-trust-state');
+  }
   return parsed;
 }
 
