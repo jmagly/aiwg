@@ -2564,6 +2564,29 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "authorization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bundlePath",
+            "trustRootPath",
+            "bundleDigest"
+          ],
+          "properties": {
+            "bundlePath": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "trustRootPath": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "bundleDigest": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            }
+          }
+        },
         "invocationId": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]{0,51}(?![\\s\\S])"

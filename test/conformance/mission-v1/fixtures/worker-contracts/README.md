@@ -906,3 +906,9 @@ fields extend the existing CLI definition. The parallelism fragment and manifest
 digest are amended together; strict owner equality remains enforced. Offline
 fixtures cover validation, rendering, approval drift and flake-only probing; real
 project test equivalence remains a conductor verification obligation.
+
+#4935 disposition: the optional `authorization` object on
+`workerResolvedInvocation` (bundle digest and trust-root pin for the worker
+launch gate) is an additive extension. The mission-definitions patch, its
+manifest digest and `schemas/mission-protocol/schema-baseline-v1.json` are
+amended together; `lint:mission-contract` classifies it as additive.
