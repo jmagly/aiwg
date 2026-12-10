@@ -1,0 +1,53 @@
+{
+  "version": "1",
+  "enabled": true,
+  "reviewedAt": "2026-10-27T00:00:00Z",
+  "maxAgeSeconds": 86400,
+  "expiresAt": "2026-10-28T00:00:00Z",
+  "deny": [],
+  "requireReview": [],
+  "profiles": {
+    "testnet": {
+      "categories": [
+        "repo.edit",
+        "test.run"
+      ],
+      "repos": [
+        "example/testnet"
+      ],
+      "environments": [
+        "testnet"
+      ],
+      "resources": [
+        "src/**",
+        "test/**"
+      ],
+      "reversible": true,
+      "maxImpact": "low",
+      "expiresAt": "2026-10-28T00:00:00Z"
+    }
+  },
+  "tiers": {
+    "standard": {
+      "categories": [
+        "repo.edit"
+      ],
+      "maxLifetimeSeconds": 3600,
+      "threshold": 1
+    },
+    "administrative": {
+      "categories": [
+        "repo.edit"
+      ],
+      "maxLifetimeSeconds": 3600,
+      "threshold": 2
+    },
+    "break-glass": {
+      "categories": [
+        "repo.edit"
+      ],
+      "maxLifetimeSeconds": 3600,
+      "threshold": 2
+    }
+  }
+}

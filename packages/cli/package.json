@@ -39,6 +39,8 @@
     "agentic/code/addons/composition-engine/schemas/flow-graph.schema.json",
     "schemas/security/",
     "schemas/decision/",
+    "schemas/effects/",
+    "schemas/policy/",
     "schemas/dataset/",
     "schemas/mission-v1.schema.json",
     "schemas/models/",

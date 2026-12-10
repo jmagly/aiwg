@@ -258,7 +258,10 @@
           ]
         },
         "recordedAt": { "$ref": "#/$defs/timestamp" },
-        "authorizationGrant": { "$ref": "https://aiwg.io/schemas/authorization-grant.aiwg.io/v1" },
+        "authorizationGrant": { "oneOf": [
+          { "$ref": "https://aiwg.io/schemas/authorization-grant.aiwg.io/v1" },
+          { "$ref": "https://aiwg.io/schemas/authorization-grant.aiwg.io/v2" }
+        ] },
         "verification": { "$ref": "#/$defs/verification" },
         "failure": { "$ref": "#/$defs/failure" },
         "tombstone": { "$ref": "#/$defs/tombstone" },

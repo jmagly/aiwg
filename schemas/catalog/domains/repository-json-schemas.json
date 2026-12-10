@@ -2368,6 +2368,123 @@
       "consumers": []
     },
     {
+      "logicalName": "schemas.policy.hitlactiondescriptor.v1",
+      "id": "https://aiwg.io/schemas/policy/HitlActionDescriptor.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "stable",
+      "owner": {
+        "id": "schema-policy"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/policy/HitlActionDescriptor.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "schemas.policy.hitlactiondescriptor.v1",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/policy/hitl.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/policy/valid/hitl-action.edit.json"
+        ],
+        "invalid": [
+          "test/fixtures/policy/invalid/hitl-action.absolute.json",
+          "test/fixtures/policy/invalid/hitl-action.backslash.json",
+          "test/fixtures/policy/invalid/hitl-action.dot-segment.json",
+          "test/fixtures/policy/invalid/hitl-action.empty-segment.json",
+          "test/fixtures/policy/invalid/hitl-action.glob.json",
+          "test/fixtures/policy/invalid/hitl-action.missing-actor.json",
+          "test/fixtures/policy/invalid/hitl-action.nested-parent.json",
+          "test/fixtures/policy/invalid/hitl-action.parent.json",
+          "test/fixtures/policy/invalid/hitl-action.trailing-slash.json"
+        ]
+      }
+    },
+    {
+      "logicalName": "schemas.policy.hitlpolicy.v1",
+      "id": "https://aiwg.io/schemas/policy/HitlPolicy.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "stable",
+      "owner": {
+        "id": "schema-policy"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/policy/HitlPolicy.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "schemas.policy.hitlpolicy.v1",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/policy/hitl-validation.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/policy/valid/hitl-policy.legacy.json",
+          "test/fixtures/policy/valid/hitl-policy.tiers.json"
+        ],
+        "invalid": [
+          "test/fixtures/policy/invalid/hitl-policy.categories.json",
+          "test/fixtures/policy/invalid/hitl-policy.maxLifetimeSeconds.json",
+          "test/fixtures/policy/invalid/hitl-policy.threshold.json",
+          "test/fixtures/policy/invalid/hitl-policy.unknown-tier.json"
+        ]
+      }
+    },
+    {
+      "logicalName": "schemas.policy.hitlreceipt.v1",
+      "id": "https://aiwg.io/schemas/policy/HitlReceipt.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "stable",
+      "owner": {
+        "id": "schema-policy"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/policy/HitlReceipt.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "schemas.policy.hitlreceipt.v1",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/policy/hitl-consume.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/policy/valid/hitl-receipt.legacy.json",
+          "test/fixtures/policy/valid/hitl-receipt.standard.json"
+        ],
+        "invalid": [
+          "test/fixtures/policy/invalid/hitl-receipt.invalid-digest.json",
+          "test/fixtures/policy/invalid/hitl-receipt.invalid-tier.json",
+          "test/fixtures/policy/invalid/hitl-receipt.raw-scope.json"
+        ]
+      }
+    },
+    {
       "logicalName": "schemas.providers.aiwg.provider.transformation.evidence.state.v1",
       "id": "https://aiwg.io/schemas/providers/aiwg-provider-transformation-evidence-state.v1.schema.json",
       "version": "1.0.0",

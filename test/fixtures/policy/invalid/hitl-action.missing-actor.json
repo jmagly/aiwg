@@ -1,0 +1,11 @@
+{
+  "category": "repo.edit",
+  "repo": "example/testnet",
+  "environment": "testnet",
+  "resources": [
+    "src/index.ts"
+  ],
+  "reversible": true,
+  "impact": "low",
+  "inputDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

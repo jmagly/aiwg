@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/policy/HitlPolicy.v1.schema.json",
+  "title": "HITL policy v1",
+  "$ref": "#/definitions/HitlPolicy",
+  "definitions": {
+    "HitlPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "enabled",
+        "reviewedAt",
+        "maxAgeSeconds",
+        "expiresAt",
+        "profiles",
+        "deny",
+        "requireReview"
+      ],
+      "properties": {
+        "version": {
+          "const": "1"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "maxAgeSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2592000
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "profiles": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/HitlProfile"
+          }
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HitlSelector"
+          }
+        },
+        "requireReview": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/HitlSelector"
+          }
+        },
+        "tiers": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "standard": {
+              "$ref": "#/definitions/HitlTierCeiling"
+            },
+            "administrative": {
+              "$ref": "#/definitions/HitlTierCeiling"
+            },
+            "break-glass": {
+              "$ref": "#/definitions/HitlTierCeiling"
+            }
+          }
+        }
+      }
+    },
+    "HitlProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "categories",
+        "repos",
+        "environments",
+        "resources",
+        "reversible",
+        "maxImpact",
+        "expiresAt"
+      ],
+      "properties": {
+        "categories": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "repo.read",
+              "repo.edit",
+              "docs.edit",
+              "test.run",
+              "testnet.configure"
+            ]
+          }
+        },
+        "repos": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+          }
+        },
+        "environments": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "local",
+              "development",
+              "test",
+              "testnet"
+            ]
+          }
+        },
+        "resources": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?![A-Za-z]:)(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*[\\\\\\x00-\\x20]).+$"
+          }
+        },
+        "reversible": {
+          "const": true
+        },
+        "maxImpact": {
+          "enum": [
+            "low",
+            "medium"
+          ]
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "HitlSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "categories": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+          }
+        },
+        "repos": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+          }
+        },
+        "environments": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+          }
+        },
+        "resources": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?![A-Za-z]:)(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*[\\\\\\x00-\\x20]).+$"
+          }
+        }
+      }
+    },
+    "HitlTierCeiling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "categories",
+        "maxLifetimeSeconds",
+        "threshold"
+      ],
+      "properties": {
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "maxLifetimeSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "threshold": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

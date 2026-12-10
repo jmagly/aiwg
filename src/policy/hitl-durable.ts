@@ -1,5 +1,5 @@
 // Matches verified durable grants deterministically without trusting descriptor-supplied authority.
-import { assertAuthorizationGrant } from '../effects/authorization-grant.js';
+import { assertAuthorizationGrant, authorizationGrantRecord } from '../effects/authorization-grant.js';
 import type { AuthorizationGrantRead, StoredAuthorizationGrant } from '../effects/authorization-store.js';
 import type { HitlAction, HitlResolution } from './hitl-types.js';
 
@@ -27,14 +27,16 @@ export function matchDurableAuthorization(action: HitlAction, snapshot: DurableA
   const candidates = snapshot.grants.map(entry => {
     const { grant: g } = entry;
     const fields: string[] = [];
-    try { assertAuthorizationGrant(g); } catch { return { entry, fields: ['invalid-grant'] }; }
+    try { assertAuthorizationGrant(authorizationGrantRecord(g)); } catch { return { entry, fields: ['invalid-grant'] }; }
+    // Tier schemas do not confer privileged execution authority in #4930.
+    if (g.apiVersion === 'authorization-grant.aiwg.io/v2' && g.tier !== 'standard') fields.push('tier');
     const { targets } = g.scope;
     if (!g.scope.categories.includes(action.category)) fields.push('category');
     if (!targets.includes(action.target ?? `repo:${action.repo}`)) fields.push('target');
     if (!targets.includes(`repo:${action.repo}`)) fields.push('repo');
     // A bare repo name cannot authorize another checkout or workspace with that same repo identity.
     if (!snapshot.workspaces.length || snapshot.workspaces.some(path => !targets.includes(`workspace:${path}`))) fields.push('workspace');
-    if (!g.scope.environments.includes(action.environment)) fields.push('environment');
+    if (!g.scope.environments.some(environment => environment === action.environment)) fields.push('environment');
     if (!action.resources.every(path => g.scope.resources.some(pattern => glob(pattern, path)))) fields.push('resources');
     if (!g.scope.verbs.includes(action.verb ?? action.category.split('.').at(-1)!)) fields.push('verb');
     if (!action.reversible) fields.push('reversible');

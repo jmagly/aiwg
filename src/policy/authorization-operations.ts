@@ -6,7 +6,7 @@ import { inspectAuthorizationIndex, readAuthorizationGrants, recordAuthorization
   type StoredAuthorizationGrant } from '../effects/authorization-store.js';
 import { integrityError, usageError } from '../effects/errors.js';
 import { readAllSegments } from '../effects/reader.js';
-import { AUTHORIZATION_GRANT_KIND } from '../effects/authorization-grant.js';
+import { AUTHORIZATION_GRANT_KIND, authorizationGrantRecord } from '../effects/authorization-grant.js';
 import { loadHitlLayers } from './hitl-config.js';
 import { canonicalHitlAction } from './hitl-check.js';
 import { refreshDurableAuthorization } from './hitl-durable-store.js';
@@ -82,7 +82,7 @@ export async function revokeAuthorizationGrant(projectDir: string, grantId: stri
   if (original.status === 'revoked') return { revokes: grantId, alreadyRevoked: true };
   const now = new Date().toISOString();
   const event = { operation: 'revoke', grantId, at: now, id: randomUUID() };
-  const grant = { ...original.grant, grantId: `revocation-${event.id}`, revokes: grantId,
+  const grant = { ...authorizationGrantRecord(original.grant), grantId: `revocation-${event.id}`, revokes: grantId,
     createdAt: now, expiresAt: 'until-revoked', constraints: { ...original.grant.constraints, maxImpact: 'low' as const },
     revocation: { state: 'revoked' as const, revokedAt: now, decisionEventId: hitlDigest(event) } };
   delete grant.supersedes;

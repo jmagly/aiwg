@@ -1,5 +1,5 @@
 // Builds deterministic synthetic human grants and negative schema fixtures.
-import type { AuthorizationGrant } from '../../../src/effects/authorization-grant.js';
+import type { AuthorizationGrant, AuthorizationGrantV2 } from '../../../src/effects/authorization-grant.js';
 
 export function grantFixture(): AuthorizationGrant {
   return {
@@ -28,5 +28,27 @@ export function buildGrantFixtures(): Map<string, unknown> {
   put(false, 'high-impact', grant => { grant.constraints.maxImpact = 'high'; });
   put(false, 'unbounded-medium', grant => { grant.constraints.maxImpact = 'medium'; grant.expiresAt = 'until-revoked'; });
   put(false, 'missing-question', grant => { delete grant.questionDigest; });
+  const v2 = (tier: AuthorizationGrantV2['tier']): AuthorizationGrantV2 => ({
+    ...grantFixture(), apiVersion: 'authorization-grant.aiwg.io/v2', tier,
+    signer: { keyId: 'key-1', principal: 'operator@example.test' },
+    ...(tier !== 'standard' ? { actionDigest: `sha256:${'c'.repeat(64)}` } : {}),
+    ...(tier === 'break-glass' ? { reason: 'Synthetic emergency review', reviewRequiredBy: '2026-09-25T10:00:00Z' } : {}),
+  });
+  for (const tier of ['standard', 'administrative', 'break-glass'] as const) {
+    fixtures.set(`valid/grant-v2.${tier}.json`, v2(tier));
+  }
+  const invalidV2 = (tier: AuthorizationGrantV2['tier'], name: string, mutate: (grant: any) => void) => {
+    const grant = v2(tier); mutate(grant);
+    fixtures.set(`invalid/grant-v2.${tier}.${name}.json`, grant);
+  };
+  invalidV2('standard', 'invalid-tier', grant => { grant.tier = 'root'; });
+  for (const tier of ['administrative', 'break-glass'] as const) {
+    invalidV2(tier, 'missing-action-digest', grant => { delete grant.actionDigest; });
+  }
+  invalidV2('break-glass', 'bad-action-digest', grant => { grant.actionDigest = 'sha256:bad'; });
+  invalidV2('break-glass', 'blank-reason', grant => { grant.reason = '  '; });
+  for (const [name, field] of [['missing-reason', 'reason'], ['missing-review', 'reviewRequiredBy'], ['missing-signer', 'signer']]) {
+    invalidV2('break-glass', name, grant => { delete grant[field]; });
+  }
   return fixtures;
 }

@@ -170,12 +170,11 @@ describe('external loop dispatch resilience', () => {
     for (const file of ['agentic/code/providers/model-capabilities.v1.json',
       'agentic/code/providers/model-catalog.v1.json',
       'agentic/code/frameworks/sdlc-complete/config/models-v2.json',
-      'schemas/models/provider-model-capabilities.v1.schema.json',
-      'schemas/models/model-catalog.v1.schema.json',
+      ...manifest.files.filter(file => file.startsWith('schemas/')),
       'vscode-extension/schemas/aiwg.config.v1.json']) {
       expect(isCliPackageFile(file, manifest.files), file).toBe(true);
       mkdirSync(dirname(join(packed, file)), { recursive: true });
-      copyFileSync(join(source, file), join(packed, file));
+      cpSync(join(source, file), join(packed, file), { recursive: true });
     }
     symlinkSync(join(source, 'node_modules'), join(packed, 'node_modules'), 'dir');
     expect(existsSync(join(packed, 'src'))).toBe(false);

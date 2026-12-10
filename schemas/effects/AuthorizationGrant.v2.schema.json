@@ -1,0 +1,361 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/authorization-grant.aiwg.io/v2",
+  "title": "Authorization grant v2",
+  "description": "Tiered human grant. Signer metadata is descriptive in this slice; privileged tiers cannot authorize execution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "grantId",
+    "scope",
+    "constraints",
+    "grantedBy",
+    "provenance",
+    "questionDigest",
+    "policyVersion",
+    "createdAt",
+    "expiresAt",
+    "revocation",
+    "tier",
+    "signer"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "authorization-grant.aiwg.io/v2"
+    },
+    "grantId": {
+      "$ref": "#/$defs/identifier"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "categories",
+        "targets",
+        "environments",
+        "resources",
+        "verbs"
+      ],
+      "properties": {
+        "categories": {
+          "$ref": "#/$defs/descriptors"
+        },
+        "targets": {
+          "$ref": "#/$defs/descriptors"
+        },
+        "environments": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "local",
+              "development",
+              "test",
+              "testnet",
+              "staging"
+            ]
+          }
+        },
+        "resources": {
+          "$ref": "#/$defs/descriptors"
+        },
+        "verbs": {
+          "$ref": "#/$defs/descriptors"
+        }
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reversible",
+        "maxImpact",
+        "exclusions",
+        "conditions"
+      ],
+      "properties": {
+        "reversible": {
+          "const": true
+        },
+        "maxImpact": {
+          "enum": [
+            "low",
+            "medium"
+          ]
+        },
+        "exclusions": {
+          "const": [
+            "secrets",
+            "destructive",
+            "production",
+            "policy-override"
+          ]
+        },
+        "maxUses": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "conditions": {
+          "$ref": "#/$defs/descriptorsOrEmpty"
+        }
+      }
+    },
+    "grantedBy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "issuer",
+        "authenticationRef"
+      ],
+      "properties": {
+        "kind": {
+          "const": "human"
+        },
+        "id": {
+          "$ref": "#/$defs/descriptor"
+        },
+        "issuer": {
+          "$ref": "#/$defs/identifier"
+        },
+        "authenticationRef": {
+          "$ref": "#/$defs/descriptor"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "sessionId",
+        "userTurnDigest"
+      ],
+      "properties": {
+        "provider": {
+          "$ref": "#/$defs/identifier"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "userTurnDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "nativeEventRef": {
+          "$ref": "#/$defs/descriptor"
+        }
+      }
+    },
+    "questionDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "policyVersion": {
+      "$ref": "#/$defs/identifier"
+    },
+    "createdAt": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "expiresAt": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/timestamp"
+        },
+        {
+          "const": "until-revoked"
+        }
+      ]
+    },
+    "revocation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state"
+          ],
+          "properties": {
+            "state": {
+              "const": "active"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "revokedAt",
+            "decisionEventId"
+          ],
+          "properties": {
+            "state": {
+              "const": "revoked"
+            },
+            "revokedAt": {
+              "$ref": "#/$defs/timestamp"
+            },
+            "decisionEventId": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        }
+      ]
+    },
+    "supersedes": {
+      "$ref": "#/$defs/identifier"
+    },
+    "revokes": {
+      "$ref": "#/$defs/identifier"
+    },
+    "tier": {
+      "enum": [
+        "standard",
+        "administrative",
+        "break-glass"
+      ]
+    },
+    "signer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "keyId",
+        "principal"
+      ],
+      "properties": {
+        "keyId": {
+          "$ref": "#/$defs/identifier"
+        },
+        "principal": {
+          "$ref": "#/$defs/descriptor"
+        },
+        "delegationRef": {
+          "$ref": "#/$defs/descriptor"
+        }
+      }
+    },
+    "actionDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "reason": {
+      "$ref": "#/$defs/descriptor"
+    },
+    "reviewRequiredBy": {
+      "$ref": "#/$defs/timestamp"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "expiresAt": {
+            "const": "until-revoked"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "constraints": {
+            "type": "object",
+            "properties": {
+              "maxImpact": {
+                "const": "low"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,255}$"
+    },
+    "descriptor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "\\S"
+    },
+    "descriptors": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/descriptor"
+      }
+    },
+    "descriptorsOrEmpty": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/descriptor"
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "tier": {
+          "const": "standard"
+        }
+      },
+      "required": [
+        "tier"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "tier": {
+          "const": "administrative"
+        },
+        "actionDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "tier",
+        "actionDigest"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "tier": {
+          "const": "break-glass"
+        },
+        "actionDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "reason": {
+          "$ref": "#/$defs/descriptor"
+        },
+        "reviewRequiredBy": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "required": [
+        "tier",
+        "actionDigest",
+        "reason",
+        "reviewRequiredBy"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "category": "repo.edit",
+  "repo": "example/testnet",
+  "environment": "testnet",
+  "resources": [
+    "src/*"
+  ],
+  "reversible": true,
+  "impact": "low",
+  "actor": "pi:synthetic-user",
+  "inputDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

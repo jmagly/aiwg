@@ -1,0 +1,235 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "evaluatedAtDigest",
+    "sessionGrantDigest",
+    "decision",
+    "reason",
+    "policyVersion",
+    "matchedProfile",
+    "provenance",
+    "action",
+    "scope",
+    "origins"
+  ],
+  "properties": {
+    "kind": {
+      "const": "hitl-authorization"
+    },
+    "tier": {
+      "enum": [
+        "standard",
+        "administrative",
+        "break-glass"
+      ]
+    },
+    "evaluatedAtDigest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "sessionGrantDigest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "decision": {
+      "enum": [
+        "auto-authorized",
+        "escalate",
+        "deny"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "policyVersion": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "matchedProfile": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "provenance": {
+      "enum": [
+        "platform",
+        "explicit-deny",
+        "session-user",
+        "durable-user",
+        "project-policy",
+        "default"
+      ]
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "authorizationGrant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grantId",
+        "effectId",
+        "recordHash"
+      ],
+      "properties": {
+        "grantId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+        },
+        "effectId": {
+          "$ref": "../effects/EffectRecord.v1.schema.json#/$defs/effectId"
+        },
+        "recordHash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        }
+      }
+    },
+    "nearestGrant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grantId",
+        "fields"
+      ],
+      "properties": {
+        "grantId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "descriptorDigest"
+      ],
+      "properties": {
+        "descriptorDigest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "category": {
+          "enum": [
+            "repo.read",
+            "repo.edit",
+            "docs.edit",
+            "test.run",
+            "testnet.configure",
+            "restricted"
+          ]
+        },
+        "categoryDigest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "actorDigest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "inputDigest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "reversible": {
+          "type": "boolean"
+        },
+        "impact": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      }
+    },
+    "scope": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "environmentClass",
+            "repoDigest",
+            "environmentDigest",
+            "resourceDigests"
+          ],
+          "properties": {
+            "environmentClass": {
+              "enum": [
+                "local",
+                "development",
+                "test",
+                "testnet",
+                "restricted"
+              ]
+            },
+            "repoDigest": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "environmentDigest": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "resourceDigests": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^sha256:[a-f0-9]{64}$"
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "origins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceDigest",
+          "policyDigest"
+        ],
+        "properties": {
+          "sourceDigest": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "policyDigest": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "decisionEffect": {
+      "$ref": "../effects/EffectDecisionReconcile.v1.schema.json#/$defs/binding"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/policy/HitlReceipt.v1.schema.json",
+  "title": "HITL receipt v1",
+  "description": "Digest-only receipt. Missing tier on existing v1 receipts reads as standard; verification never rewrites signed bytes."
+}

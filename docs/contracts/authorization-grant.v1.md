@@ -22,6 +22,53 @@ bounded to local, development, test, testnet and staging. These descriptors do n
 classify an actual action: the resolver independently enforces the
 human-authorization rule on host-classified actions.
 
+## Tier schema extension (#4930)
+
+`schemas/effects/AuthorizationGrant.v2.schema.json` adds a required `tier`
+(`standard`, `administrative`, or `break-glass`) and descriptive `signer`
+metadata (`keyId`, `principal`, optional `delegationRef`). Administrative and
+break-glass records require `actionDigest`; break-glass also requires a nonblank
+`reason` and UTC `reviewRequiredBy` later than creation. Existing scope and safety
+bounds remain in place. Signer metadata does not bind a principal to the ledger
+signing key in this slice.
+
+V1 records keep their original schema and signed bytes. After signature and digest
+verification, `readAuthorizationGrants` returns a copy with `grant.tier` set to
+`standard`. `authorizationGrantRecord` recovers the original wire shape from that
+read view. New writes must supply a valid wire record. V1 receipts without `tier`
+also read as `standard`; receipt consumption still verifies the original bytes.
+
+The resolver continues standard grant matching. Administrative and break-glass
+grants cannot supply execution authority: matching escalates with
+`authorization-tier-unavailable`, including when a policy profile would otherwise
+match. Signer binding, role enforcement, administrative execution and emergency
+review workflows belong to #4931–#4935.
+
+The canonical HITL schemas now live in `schemas/policy/`:
+
+- `HitlPolicy.v1.schema.json` preserves existing profiles, selectors and expiry
+  fields, with optional `tiers` keyed by the three tier names. Each ceiling has
+  nonempty `categories`, a positive integer `maxLifetimeSeconds`, and a positive
+  integer `threshold` (the future approval threshold). Each tier is optional;
+  unknown tier names or ceiling fields are rejected.
+- `HitlActionDescriptor.v1.schema.json` validates host action files, including
+  canonical relative resource paths and the actor/input digest required for edits.
+- `HitlReceipt.v1.schema.json` validates emitted decision artifacts, including
+  rejected actions and optional exact-effect bindings. Legacy receipts can omit
+  `tier`; unknown tier values fail validation.
+
+Tier ceilings are configuration modeling and validation only in #4930. They do
+not change standard resolution or enable additional authority. The editor config
+projects the canonical policy definitions; tests reject projection drift. Runtime
+checks use the canonical schemas through the existing effect schema compiler.
+
+TypeScript projections are derived from these schemas with
+`node tools/scripts/build-authorization-types.mjs`; `--check` detects drift.
+Patterns, formats, conditional requirements and numeric bounds are enforced by
+runtime schema validation. Regenerate the catalog with `npm run schema:catalog`.
+Fixtures under `test/fixtures/{effects,policy}/{valid,invalid}/` cover all new
+authorities, and fixed legacy signatures live under `test/fixtures/effects/compatibility/`.
+
 ## Signed storage API
 
 The existing `src/effects/` API exports:

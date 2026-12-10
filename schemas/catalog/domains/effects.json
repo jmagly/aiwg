@@ -264,6 +264,52 @@
       "publication": {
         "public": true
       }
+    },
+    {
+      "logicalName": "effects.authorization-grant-v2",
+      "id": "https://aiwg.io/schemas/authorization-grant.aiwg.io/v2",
+      "version": "2.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/effects/AuthorizationGrant.v2.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "schemas.effects.authorizationgrant.v2",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/effects/authorization-grant.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/effects/valid/grant-v2.administrative.json",
+          "test/fixtures/effects/valid/grant-v2.break-glass.json",
+          "test/fixtures/effects/valid/grant-v2.standard.json"
+        ],
+        "invalid": [
+          "test/fixtures/effects/invalid/grant-v2.administrative.missing-action-digest.json",
+          "test/fixtures/effects/invalid/grant-v2.break-glass.bad-action-digest.json",
+          "test/fixtures/effects/invalid/grant-v2.break-glass.blank-reason.json",
+          "test/fixtures/effects/invalid/grant-v2.break-glass.missing-action-digest.json",
+          "test/fixtures/effects/invalid/grant-v2.break-glass.missing-reason.json",
+          "test/fixtures/effects/invalid/grant-v2.break-glass.missing-review.json",
+          "test/fixtures/effects/invalid/grant-v2.break-glass.missing-signer.json",
+          "test/fixtures/effects/invalid/grant-v2.standard.invalid-tier.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
     }
   ]
 }

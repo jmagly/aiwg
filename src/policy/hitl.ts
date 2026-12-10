@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { HITL_CATEGORIES, HITL_ENVIRONMENTS, type HitlAction, type HitlContext,
   type HitlLayer, type HitlProfile, type HitlResolution, type HitlSelector } from './hitl-types.js';
-import { validateHitlPolicy } from './hitl-validation.js';
+import { validateHitlPolicy, validHitlAction } from './hitl-validation.js';
 import { matchDurableAuthorization, unsafeDurableAction } from './hitl-durable.js';
 export type * from './hitl-types.js';
 
@@ -13,26 +13,7 @@ export function hitlDigest(value: unknown): string {
   return `sha256:${createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex')}`;
 }
 export const hitlPolicyVersion = (layers: HitlLayer[]): string => hitlDigest(layers);
-const identifier = /^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$/;
-const pathValid = (path: string): boolean => path.length > 0 && path.length <= 512 && !path.startsWith('/') && !path.includes(':')
-  && !/[\\\x00-\x20*?\[\]{}!]/.test(path) && path.split('/').every(p => p !== '.' && p !== '..' && p !== '');
-export function validHitlAction(value: unknown): value is HitlAction {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  return actionFieldsValid(value as HitlAction);
-}
-function actionFieldsValid(a: HitlAction): boolean {
-  const keys = ['category', 'repo', 'environment', 'resources', 'reversible', 'impact'];
-  const binding = ['actor', 'inputDigest', 'target', 'verb'];
-  return Object.keys(a).every(k => [...keys, ...binding].includes(k)) && keys.every(k => Object.hasOwn(a, k))
-    && (a.category !== 'repo.edit' || (typeof a.actor === 'string' && typeof a.inputDigest === 'string'))
-    && (a.target === undefined || (typeof a.target === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:/@#=-]{0,255}$/.test(a.target)))
-    && (a.verb === undefined || (typeof a.verb === 'string' && /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(a.verb)))
-    && (a.actor === undefined || (typeof a.actor === 'string' && identifier.test(a.actor)))
-    && (a.inputDigest === undefined || (typeof a.inputDigest === 'string' && /^sha256:[a-f0-9]{64}$/.test(a.inputDigest)))
-    && [a.category, a.repo, a.environment].every(x => typeof x === 'string' && identifier.test(x))
-    && Array.isArray(a.resources) && a.resources.length > 0 && a.resources.every(p => typeof p === 'string' && pathValid(p))
-    && typeof a.reversible === 'boolean' && ['low', 'medium', 'high'].includes(a.impact);
-}
+export { validHitlAction } from './hitl-validation.js';
 /** Deliberately small glob language: * within a segment; ** crosses directories; ? one character. */
 export function glob(pattern: string, path: string): boolean {
   // Memoized matching bounds work by pattern length × path length, without regex backtracking.
@@ -97,6 +78,7 @@ export function resolveHitlAuthorization(action: unknown, context: HitlContext):
   if (context.durableAuthorization) {
     const durable = matchDurableAuthorization(action, context.durableAuthorization, now, glob);
     nearestGrant = durable.nearest;
+    if (nearestGrant?.fields.includes('tier')) return result('escalate', 'authorization-tier-unavailable', 'durable-user');
     // An independent human grant needs no profile, but cannot bypass a governing review/revocation.
     for (const { policy: p } of durable.match ? context.layers : []) {
       if (!p) continue;

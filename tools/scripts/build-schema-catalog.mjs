@@ -34,6 +34,27 @@ function trackedSchemas() {
     .map(path => resolve(root, path));
 }
 
+// Keep new effect versions in the domain used by the ledger's closed resolver.
+// Updating the repository-wide inventory alone leaves EffectRecord's refs unroutable.
+function authorizationDomain() {
+  const filename = resolve(root, 'schemas/catalog/domains/effects.json');
+  const domain = JSON.parse(readFileSync(filename, 'utf8'));
+  const authority = 'schemas/effects/AuthorizationGrant.v2.schema.json';
+  const schema = JSON.parse(readFileSync(resolve(root, authority), 'utf8'));
+  const logicalName = 'effects.authorization-grant-v2';
+  const legacy = domain.artifacts.find(entry => entry.logicalName === 'effects.authorization-grant');
+  const artifacts = domain.artifacts.filter(entry => entry.logicalName !== logicalName);
+  artifacts.push({ ...legacy, logicalName, id: schema.$id, version: '2.0.0',
+    authority: { kind: 'canonical', path: authority }, ...authorizationMetadata(authority) });
+  const rendered = `${JSON.stringify({ ...domain, artifacts }, null, 2)}\n`;
+  if (checkOnly) {
+    if (readFileSync(filename, 'utf8') !== rendered) {
+      console.error(`${repositoryPath(filename)} is stale; run npm run schema:catalog.`);
+      process.exitCode = 1;
+    }
+  } else writeFileSync(filename, rendered);
+}
+
 function repositoryPath(path) {
   return relative(root, path).split(sep).join('/');
 }
@@ -68,6 +89,7 @@ function versionFor(path, schema) {
   return major ? `${major[1]}.0.0` : '1.0.0';
 }
 
+authorizationDomain();
 const records = trackedSchemas().map(path => {
   const repoPath = repositoryPath(path);
   const schema = JSON.parse(readFileSync(path, 'utf8'));
@@ -81,6 +103,26 @@ for (const record of records) {
   const values = byId.get(id) ?? [];
   values.push(record);
   byId.set(id, values);
+}
+
+// New authorization authorities carry their consumers and fixture registrations in
+// the generated inventory; domain catalog JSON is never edited by hand.
+function authorizationMetadata(path) {
+  const specs = {
+    'schemas/effects/AuthorizationGrant.v2.schema.json': ['effects', 'grant-v2.', 'src/effects/authorization-grant.ts'],
+    'schemas/policy/HitlPolicy.v1.schema.json': ['policy', 'hitl-policy.', 'src/policy/hitl-validation.ts'],
+    'schemas/policy/HitlActionDescriptor.v1.schema.json': ['policy', 'hitl-action.', 'src/policy/hitl.ts'],
+    'schemas/policy/HitlReceipt.v1.schema.json': ['policy', 'hitl-receipt.', 'src/policy/hitl-consume.ts'],
+  };
+  const spec = specs[path];
+  if (!spec) return {};
+  const [domain, prefix, consumer] = spec;
+  const fixtures = Object.fromEntries(['valid', 'invalid'].map(kind => {
+    const dir = `test/fixtures/${domain}/${kind}`;
+    return [kind, readdirSync(resolve(root, dir)).filter(name => name.startsWith(prefix) && name.endsWith('.json'))
+      .sort().map(name => `${dir}/${name}`)];
+  }));
+  return { fixtures, consumers: [{ id: logicalName(path), boundary: 'Schema-first authorization validation', path: consumer }] };
 }
 
 const artifacts = [...byId.entries()].map(([id, values]) => {
@@ -99,6 +141,7 @@ const artifacts = [...byId.entries()].map(([id, values]) => {
     authority: { kind: 'canonical', path: canonical.path },
     compatibility: { mode: 'unknown' },
     consumers: [],
+    ...authorizationMetadata(canonical.path),
     ...(projections.length ? { projections } : {}),
   };
 }).sort((a, b) => a.id.localeCompare(b.id));
