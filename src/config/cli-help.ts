@@ -30,6 +30,8 @@ Reviewed worker policy pair (project scope, no prompts):
 
 Global flags:
   --config-dir <path> Override config directory
+  set --project rules.* / authorization.hitl.* accepts --dry-run and
+    --grant ID | --authorize DIGEST when the administrative ceiling is configured.
 
 Examples:
   aiwg config get defaults.provider

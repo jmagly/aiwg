@@ -3,12 +3,13 @@ import { pathToFileURL } from 'node:url';
 import type { CommandHandler, HandlerContext, HandlerResult } from './types.js';
 import { loadRulePinConfigs, selectorKey, validateRulePinCapabilities } from '../../rules/pins.mjs';
 import type { RulePinSelector } from '../../rules/inline-budget.mjs';
+import { parseAdminPlanOptions, administrativeTierConfigured } from '../../policy/admin-plan.js';
 
 const usage = `Usage: aiwg rules pin|unpin [rule...] [--tier critical,high] [--capability id,... | --group name] [--all-tiers] [--all]
        aiwg rules pinned [--capability id] [--json]
        aiwg rules inventory|list [--scope workspace|user|installation|catalog] [--capability id,...] [--activation mode,...] [--tier level,...] [--provider name] [--bodies] [--json]
        aiwg rules group set <name> <capability>... | group list
-Flags: --project (default), --user, --dry-run, --no-deploy, --json, --allow-over-budget
+Flags: --project (default), --user, --dry-run, --no-deploy, --json, --allow-over-budget, --grant ID | --authorize DIGEST
 Pins and group changes validate every input without prompting. --dry-run prints effective rules and per-provider startup bytes.`;
 const valueFlags = new Set(['--tier', '--capability', '--group', '--scope', '--activation', '--provider']);
 const boolFlags = new Set(['--all-tiers', '--all', '--dry-run', '--no-deploy', '--json', '--allow-over-budget', '--user', '--project', '--help', '-h', '--bodies']);
@@ -46,7 +47,8 @@ export const rulesHandler: CommandHandler = {
   async execute(ctx: HandlerContext): Promise<HandlerResult> {
     const json = ctx.args.includes('--json');
     try {
-      const { values, flags, positional, list } = parse(ctx.args);
+      const administrative = parseAdminPlanOptions(ctx.args);
+      const { values, flags, positional, list } = parse(administrative.args);
       if (flags.has('--help') || flags.has('-h') || !positional.length) return { exitCode: 0, message: usage, rawOutput: true };
       const { rulePinState } = await import('../../rules/pin-state.js');
       const { setRuleConfigKey } = await import('../../config/cli.js');
@@ -111,6 +113,10 @@ export const rulesHandler: CommandHandler = {
       if (errors.length) throw new Error(errors.join('\n'));
       const after = rulePinState(ctx.cwd, ctx.frameworkRoot, configs, true);
       const providers = [...new Set([...(configs.project.providers || []), ...Object.values(configs.project.installed || {}).flatMap(entry => Object.keys((entry as { deployedTo?: object }).deployedTo || {}))])];
+      const administrativeEnabled = await administrativeTierConfigured(ctx.cwd);
+      if (administrativeEnabled && !flags.has('--no-deploy') && providers.length) {
+        throw new Error('administrative-rule-projection-plan-unavailable: use --no-deploy; the provider preview does not bind every affected resource and promoted output');
+      }
       const reports: unknown[] = [];
       const failures: string[] = [];
       const plans: Array<{ deploy: (options: object) => Promise<unknown>; options: object }> = [];
@@ -130,18 +136,23 @@ export const rulesHandler: CommandHandler = {
       }
       if (failures.length) throw new Error(failures.join('\n'));
       const dryRun = flags.has('--dry-run') || ctx.dryRun;
+      let authorizationReview: unknown;
+      if (!dryRun || administrativeEnabled) await setRuleConfigKey(ctx.cwd, source, 'rules', JSON.stringify(selected.rules), undefined,
+        { options: { ...administrative.options, dryRun: !!dryRun },
+          preview: result => { authorizationReview = result; } });
       if (!dryRun) {
-        await setRuleConfigKey(ctx.cwd, source, 'rules', JSON.stringify(selected.rules));
         if (!flags.has('--no-deploy')) for (const plan of plans) await quietDeployment(plan.deploy, plan.options);
       }
       const redeploy = 'aiwg refresh --skip-update --force' + (flags.has('--allow-over-budget') ? ' --allow-over-budget' : '');
       const needsRedeploy = flags.has('--no-deploy') || plans.length === 0;
+      const projectionRefusal = administrativeEnabled ? 'administrative-rule-projection-plan-unavailable' : undefined;
       const output = { dry_run: !!dryRun, source, rules: after.rules, warnings: after.warnings, providers: reports,
-        deployed: !dryRun && !needsRedeploy, ...(needsRedeploy ? { redeploy } : {}) };
+        ...(authorizationReview ? { authorization: authorizationReview } : {}),
+        deployed: !dryRun && !needsRedeploy, ...(needsRedeploy ? projectionRefusal ? { projection_refusal: projectionRefusal } : { redeploy } : {}) };
       return { exitCode: 0, message: json ? JSON.stringify(output, null, 2)
         : [dryRun ? 'Rule pin preview (config unchanged)' : 'Rule pins updated', ...after.rules.map(rule => `${rule.name}: kernel (canonical ${rule.canonical_activation})`),
           ...reports.map(report => { const r = report as { provider: string; selected_bytes: number }; return `${r.provider}: ${r.selected_bytes} startup bytes${(report as { exceeded: boolean }).exceeded ? ' (over budget; explicitly allowed)' : ''}`; }),
-          ...after.warnings, ...(needsRedeploy ? [`Redeploy: ${redeploy}`] : [])].join('\n'), rawOutput: true };
+          ...after.warnings, ...(needsRedeploy ? [projectionRefusal ? `Provider projection unavailable: ${projectionRefusal}` : `Redeploy: ${redeploy}`] : [])].join('\n'), rawOutput: true };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return { exitCode: 1, message: json ? JSON.stringify({ error: message }) : message, rawOutput: json };

@@ -11,13 +11,14 @@ import { listAuthorizationGrants, showAuthorizationGrant, searchAuthorizationGra
 import { authorizationPrincipals, updateAuthorizationTrust } from '../policy/authorization-operations.js';
 import { assertDecisionEffectBinding } from '../effects/decision-binding.js';
 import type { HitlPolicy } from '../policy/hitl-types.js';
+import { authorizeConfigWrite } from './administrative-config.js';
 
 export const authorizationUsage = `aiwg config authorization (also aiwg steward authorization)
   inspect | validate [--target DIRECTORY]
   preview --action-file FILE [--target DIRECTORY]
   check --action-file FILE [--effect-file FILE] [--receipt-file FILE --effect-id ID] [--target DIRECTORY]
-  enable --policy-file FILE [--target DIRECTORY]
-  revoke [--profile NAME] [--target DIRECTORY]
+  enable --policy-file FILE [--target DIRECTORY] [--grant ID | --authorize DIGEST] [--dry-run]
+  revoke [--profile NAME] [--target DIRECTORY] [--grant ID | --authorize DIGEST] [--dry-run]
   receipt --action-file FILE [--effect-file FILE] [--target DIRECTORY]
   list [--active|--expired|--revoked] [--target DIRECTORY]
   show <grantId> | search "<text>" [--target DIRECTORY]
@@ -27,8 +28,8 @@ export const authorizationUsage = `aiwg config authorization (also aiwg steward 
   verify --bundle FILE [--at TIME] [--trust-root FILE] [--target DIRECTORY]
   verify [--target DIRECTORY]
   principals [--target DIRECTORY]
-  delegate --next-root-file FILE --delegation-ref ID [--target DIRECTORY]
-  revoke-key --next-root-file FILE --key-id SHA256 [--target DIRECTORY]
+  delegate --next-root-file FILE --delegation-ref ID [--target DIRECTORY] [--grant ID | --authorize DIGEST] [--dry-run]
+  revoke-key --next-root-file FILE --key-id SHA256 [--target DIRECTORY] [--grant ID | --authorize DIGEST] [--dry-run]
 Delegate and revoke-key install an offline-signed next trust root using existing
 root transition thresholds and pinned state. All inputs use flags; no prompts.
 All operations accept --json; operator lookup output is JSON by default.
@@ -90,6 +91,7 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
   if (['show', 'search', 'revoke'].includes(operation) && rest[0] && !rest[0].startsWith('--')) operand = rest.shift();
   const flags: Record<string, string> = {};
   const allowed = ['--target',
+    ...(['enable', 'revoke', 'delegate', 'revoke-key'].includes(operation) ? ['--grant', '--authorize'] : []),
     ...(operation === 'export' ? ['--grant', '--receipt'] : []),
     ...(operation === 'verify' ? ['--bundle', '--at', '--trust-root'] : []),
     ...(['delegate', 'revoke-key'].includes(operation) ? ['--next-root-file', operation === 'delegate' ? '--delegation-ref' : '--key-id'] : []), ...(operation === 'enable' ? ['--policy-file'] : []),
@@ -97,12 +99,17 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
     ...(['receipt', 'check'].includes(operation) ? ['--effect-file'] : []),
     ...(operation === 'check' ? ['--receipt-file', '--effect-id'] : []), ...(operation === 'revoke' ? ['--profile'] : [])];
   for (let i = 0; i < rest.length; i++) {
-    if (['--json', ...(operation === 'list' ? ['--active', '--expired', '--revoked'] : [])].includes(rest[i])) {
+    if (['--json', ...(['enable', 'revoke', 'delegate', 'revoke-key'].includes(operation) ? ['--dry-run'] : []), ...(operation === 'list' ? ['--active', '--expired', '--revoked'] : [])].includes(rest[i])) {
       if (flags[rest[i]]) throw usageError('Invalid authorization option');
       flags[rest[i]] = 'true'; continue;
     }
     if (!allowed.includes(rest[i]) || !rest[i + 1] || rest[i + 1].startsWith('--') || flags[rest[i]]) throw usageError('Invalid authorization option');
     flags[rest[i]] = rest[i + 1]; i++;
+  }
+  if (flags['--grant'] && flags['--authorize']) throw usageError('Supply one authorization selector');
+  const authority = { grantId: flags['--grant'], digest: flags['--authorize'], dryRun: !!flags['--dry-run'] };
+  if (operand && operation === 'revoke' && (authority.grantId || authority.digest || authority.dryRun)) {
+    throw usageError('Administrative policy flags apply to HITL/profile revoke, not grant revocation');
   }
   const target = resolve(getProjectDir({ cwd }, rest));
   if (operation === 'export' || operation === 'verify' && flags['--bundle']) {
@@ -115,7 +122,7 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
     else {
       const refFlag = operation === 'delegate' ? '--delegation-ref' : '--key-id';
       if (!flags['--next-root-file'] || !flags[refFlag]) throw usageError(`--next-root-file and ${refFlag} are required`);
-      console.log(JSON.stringify(await updateAuthorizationTrust(target, operation, resolve(cwd, flags['--next-root-file']), flags[refFlag]), null, 2));
+      console.log(JSON.stringify(await updateAuthorizationTrust(target, operation, resolve(cwd, flags['--next-root-file']), flags[refFlag], authority), null, 2));
     }
     return;
   }
@@ -190,6 +197,8 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
       delete authorization.hitl.profiles[flags['--profile']];
     } else authorization.hitl.enabled = false;
   }
-  await writeAiwgConfig(target, config);
+  let preview = false;
+  await writeAiwgConfig(target, config, async candidate => preview = await authorizeConfigWrite(target, 'authorization.hitl', candidate, { options: authority }));
+  if (preview) return;
   console.log(JSON.stringify({ operation, enabled: authorization.hitl?.enabled ?? false }));
 }

@@ -7,6 +7,8 @@ import { readAuthorizationTrust } from '../effects/authorization-trust.js';
 import { integrityError, usageError } from '../effects/errors.js';
 import { ensureLedgerDirectories, replaceFile, withLedgerLock } from '../effects/store.js';
 import { authorizationReadLedger } from './authorization-operations.js';
+import { administrativeResource, authorizeAdminPlan, captureAdminFile, recheckAdminFiles,
+  type AdminPlanOptions } from './admin-plan.js';
 
 export async function authorizationPrincipals(projectDir: string) {
   const root = await readAuthorizationTrust(projectDir, new Date().toISOString());
@@ -17,7 +19,7 @@ export async function authorizationPrincipals(projectDir: string) {
 
 /** The candidate is signed offline by the root authorities; the CLI never fabricates principal approval. */
 export async function updateAuthorizationTrust(projectDir: string, operation: 'delegate' | 'revoke-key',
-  nextRootFile: string, reference: string) {
+  nextRootFile: string, reference: string, authority: AdminPlanOptions = {}) {
   const ledger = await authorizationReadLedger(projectDir);
   const paths = ledger.paths();
   await ensureLedgerDirectories(paths);
@@ -27,6 +29,7 @@ export async function updateAuthorizationTrust(projectDir: string, operation: 'd
     const currentBytes = await readFile(rootFile);
     const current = parseTrustRoot(currentBytes);
     const state = parseTrustState(await readFile(stateFile));
+    const inputs = await Promise.all([rootFile, stateFile].map(captureAdminFile));
     if (sha256(currentBytes) !== state.rootSha256) throw integrityError('authorization-trust-state');
     const nextBytes = await readFile(nextRootFile);
     const next = parseTrustRoot(nextBytes);
@@ -41,6 +44,20 @@ export async function updateAuthorizationTrust(projectDir: string, operation: 'd
       if (!added) throw usageError('Candidate must add the requested effect key revocation', 'key-revocation-missing');
     }
     const transition = verifyRootTransition(currentBytes, nextBytes, state);
+    const standardChanged = [...current.signed.delegations, ...next.signed.delegations]
+      .some(entry => entry.authorizationScope?.tiers.includes('standard')
+        && canonicalJson(current.signed.delegations.find(prior => prior.id === entry.id) ?? null)
+          !== canonicalJson(next.signed.delegations.find(candidate => candidate.id === entry.id) ?? null));
+    if (standardChanged) {
+      // trustedTime is monotonic execution metadata, not a caller-controlled policy change.
+      const { trustedTime: _trustedTime, ...stateAfter } = transition.state;
+      const plan = { operation, reference, rootBefore: sha256(currentBytes), stateBefore: state,
+        rootAfter: nextBytes.toString('utf8'), stateAfter, trustedTime: 'advance-to-execution-clock' };
+      const checked = await authorizeAdminPlan(projectDir, 'admin.delegation.write', plan,
+        [rootFile, stateFile].map(file => administrativeResource(projectDir, file)), authority);
+      if (authority.dryRun) return { ...checked, plan };
+      await recheckAdminFiles(inputs);
+    } else if (authority.dryRun) return { operation, reference, rootVersion: next.signed.version, dryRun: true };
     // A crash between replacements leaves a digest mismatch and fails closed.
     await replaceFile(dirname(rootFile), rootFile, nextBytes.toString('utf8'));
     await replaceFile(dirname(stateFile), stateFile, `${JSON.stringify(transition.state, null, 2)}\n`);
