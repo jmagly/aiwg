@@ -23,6 +23,7 @@
     "sponsors",
     "task-management-integration",
     "usage-notes",
+    "voice/evidence",
     "yaml-metalanguage"
   ],
   "order": [
@@ -656,7 +657,12 @@
     "addons/voice-framework/independent-evaluation",
     "addons/voice-framework/consumer-coverage",
     "addons/voice-framework/evidence-index",
-    "addons/voice-framework/rollout"
+    "addons/voice-framework/rollout",
+    "voice/writer-profiles",
+    "voice/writing-briefs",
+    "voice/claim-ledgers",
+    "voice/structure-warnings",
+    "voice/channels"
   ],
   "sections": [
     {
@@ -5036,6 +5042,41 @@
       "title": "Rollout",
       "summary": "“Use my approved writer profile for this article, social post, email, engineering",
       "file": "addons/voice-framework/rollout.md",
+      "parent": "addons/voice-framework"
+    },
+    {
+      "id": "voice/writer-profiles",
+      "title": "Writer profile sidecars",
+      "summary": "Save a writer profile for a project or a session and choose when it applies.",
+      "file": "voice/writer-profiles.md",
+      "parent": "addons/voice-framework"
+    },
+    {
+      "id": "voice/writing-briefs",
+      "title": "Structured writing briefs",
+      "summary": "Describe a piece once: audience, purpose, facts and limits.",
+      "file": "voice/writing-briefs.md",
+      "parent": "addons/voice-framework"
+    },
+    {
+      "id": "voice/claim-ledgers",
+      "title": "Lock claims before writing",
+      "summary": "Record the numbers and caveats a draft must keep, then check the draft against them.",
+      "file": "voice/claim-ledgers.md",
+      "parent": "addons/voice-framework"
+    },
+    {
+      "id": "voice/structure-warnings",
+      "title": "Review the structure of a draft",
+      "summary": "Find structural sameness across one draft or a batch of drafts.",
+      "file": "voice/structure-warnings.md",
+      "parent": "addons/voice-framework"
+    },
+    {
+      "id": "voice/channels",
+      "title": "Writing channel packs",
+      "summary": "Plan one brief for articles, social posts, email, engineering notes or conversation.",
+      "file": "voice/channels.md",
       "parent": "addons/voice-framework"
     }
   ],
