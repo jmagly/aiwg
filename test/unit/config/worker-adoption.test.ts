@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyConfig, writeAiwgConfig, readAiwgConfig, workerActivationDigests, workerConfigDigest } from '../../../src/config/aiwg-config.js';
-import { applyWorkerAdoption, proposeWorkerAdoption, recoverWorkerAdoption, type AdoptionOptions } from '../../../src/config/worker-adoption.js';
+import { proposeWorkerAdoption, type AdoptionOptions } from '../../../src/config/worker-adoption.js';
 import { workerDispatchBlocked, workerWriteLock } from '../../../src/config/worker-write.js';
 import { ConfigLoader } from '../../../src/models/config-loader.js';
 import { main } from '../../../src/config/cli.js';
@@ -25,6 +25,9 @@ vi.mock('node:fs/promises', async original => {
   } };
 });
 
+import { applyWorkerAdoption, recoverWorkerAdoption, adminPolicy, approveAdoption } from '../../helpers/admin-adoption.js';
+import { testKeySeedHex } from '../effects/helpers.js';
+
 const roots: string[] = [];
 const regenerate = vi.fn(async () => {});
 async function fixture() {
@@ -35,11 +38,12 @@ async function fixture() {
   const user = join(root, 'user');
   const compatibility = join(root, 'corpus');
   await mkdir(user); await mkdir(compatibility);
+  vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
   vi.stubEnv('AIWG_HOME', join(root, 'install'));
   vi.stubEnv('AIWG_CONFIG', user);
   vi.stubEnv('AIWG_ARTIFACTS_PATH', compatibility);
   await writeFile(builtinFile, JSON.stringify({ version: '2.0', defaults: { provider: 'codex', tier: 'standard' }, tiers: {}, providers: {} }));
-  const config = { ...emptyConfig(), providers: ['codex'], parallelism: { worker_dispatch: true, worker_mode: 'managed' as const } };
+  const config = { ...emptyConfig(), authorization: { version: '1' as const, default_effect: 'deny' as const, resources: {}, permissions: {}, roles: {}, assignments: [], hitl: adminPolicy() }, providers: ['codex'], parallelism: { worker_dispatch: true, worker_mode: 'managed' as const } };
   await writeAiwgConfig(root, config);
   await writeFile(join(root, 'models.json'), JSON.stringify({ defaults: { workerSelection: {} } }));
   const changes = { parallelism: { ...config.parallelism, max_parallel_subagents: 2 }, workerSelection: { guards: { denySelfDelegation: true } } };
@@ -68,7 +72,7 @@ describe('T-OG-13 reviewed worker adoption FR-OG-056', () => {
 
   it('A01 shares reader normalization when activating minimal forward-compatible config', async () => {
     const f = await fixture();
-    const minimal = JSON.stringify({ version: '1', parallelism: f.config.parallelism });
+    const minimal = JSON.stringify({ version: '1', parallelism: f.config.parallelism, authorization: f.config.authorization });
     await writeFile(join(f.root, '.aiwg/aiwg.config'), minimal);
     await writeFile(join(f.compatibility, 'aiwg.config'), minimal);
     const proposal = await proposeWorkerAdoption(f.root, f.changes);
@@ -267,6 +271,7 @@ describe('T-OG-13 reviewed worker adoption FR-OG-056', () => {
     expect((await readAiwgConfig(f.root))?.parallelism?.activation).toBeUndefined();
     const authorityFile = join(f.root, 'authority.json');
     await writeFile(authorityFile, JSON.stringify({ project: f.root, revision: 0, fields: ['/workerSelection/guards/denySelfDelegation'] }));
+    await approveAdoption(f.root, proposal.digest);
     await main(['set', '--project', '--target', f.root, `--apply=${proposalFile}`, ...(kind === 'exact' ? ['--authorize', proposal.digest] : ['--standing-authorization', authorityFile])]);
     expect((await readAiwgConfig(f.root))?.parallelism?.activation?.revision).toBe(1);
     expect(await readFile(join(f.root, 'WORKSPACE.md'), 'utf8')).toContain('AIWG:workspace-context');

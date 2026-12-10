@@ -22,6 +22,8 @@ export interface AuthorizationGrantRead {
   grants: StoredAuthorizationGrant[];
   failures: LedgerVerifyFailure[];
   rejected?: LedgerVerifyFailure[];
+  /** Verified root identity groups for policy approval thresholds. */
+  principalGroups?: Record<string, string>;
 }
 
 /** Fail closed on ledger damage. Expired/revoked grants remain history; matching belongs to #4001. */
@@ -73,7 +75,8 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
   const tombstoned = new Set(segments.flatMap(segment => segment.lines.flatMap(read =>
     read.decoded?.statement.predicate.phase === 'tombstone' ? [read.decoded.statement.predicate.effectId] : [])));
   return { grants: failures.length ? [] : grants.filter(entry => !tombstoned.has(entry.effectId))
-    .sort((a, b) => a.effectId.localeCompare(b.effectId)), failures, ...(rejected.length ? { rejected } : {}) };
+    .sort((a, b) => a.effectId.localeCompare(b.effectId)), failures, ...(rejected.length ? { rejected } : {}),
+    ...(trust ? { principalGroups: Object.fromEntries(trust.signed.identities.map(p => [p.id, p.independenceGroup])) } : {}) };
 }
 
 const indexPath = (ledger: EffectLedger) => join(ledger.paths().root, 'authorization-index.json');

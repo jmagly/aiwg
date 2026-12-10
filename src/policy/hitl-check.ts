@@ -46,19 +46,19 @@ export async function canonicalHitlAction(projectDir: string, input: unknown): P
   // Check both spellings: an alias must not hide a protected resource.
   const paths = [...input.resources, ...resources];
   if (paths.some(secretPath)) action.category = 'secret.access';
-  else if (action.category !== 'repo.read' && paths.some(policyPath)) action.category = 'policy.override';
+  else if (action.category !== 'repo.read' && !action.category.startsWith('admin.') && paths.some(policyPath)) action.category = 'policy.override';
   return action;
 }
 
 /** No receipt, no automatic action. Errors retain the caller's existing review path. */
 export async function checkHitlAuthorization(projectDir: string, input: unknown,
-  options: Partial<Pick<HitlContext, 'now' | 'platform' | 'expectedPolicyVersion' | 'sessionAuthorization'>> & { receipt?: HitlReceiptRef; decisionEffect?: DecisionEffectBinding } = {}): Promise<HitlCheck> {
+  options: Partial<Pick<HitlContext, 'now' | 'platform' | 'expectedPolicyVersion' | 'sessionAuthorization' | 'grantId'>> & { receipt?: HitlReceiptRef; decisionEffect?: DecisionEffectBinding } = {}): Promise<HitlCheck> {
   let context: HitlContext = { ...options, now: options.now ?? new Date().toISOString(), layers: [] };
   try {
     const loaded = await loadHitlLayers(projectDir);
     context = { ...context, layers: loaded.layers };
     const action = await canonicalHitlAction(loaded.projectDir, input);
-    const ledger = openLedger(await effectSession(loaded.projectDir, 'custom', { clock: () => Date.parse(context.now) }));
+    const ledger = openLedger(await effectSession(loaded.projectDir, 'custom', { clock: () => options.now === undefined ? Date.now() : Date.parse(context.now) }));
     context = await refreshDurableAuthorization(ledger, context);
     if (options.receipt) {
       const consumed = await consumeHitlAuthorization(ledger, action, context, options.receipt);

@@ -16,6 +16,9 @@ import { verifyLedger } from '../../../src/effects/verify.js';
 import { recordConfirmedAuthorizationGrant } from '../../../src/policy/authorization-capture.js';
 import * as grantValidation from '../../../src/effects/authorization-grant.js';
 import * as grantStore from '../../../src/effects/authorization-store.js';
+import { adminPolicy } from '../../helpers/admin-adoption.js';
+import { testKeySeedHex } from '../effects/helpers.js';
+import { installAuthorizationRoot, authorizationRoot } from '../../fixtures/effects/authorization-trust.js';
 import { grantFixture } from '../../fixtures/effects/build-grant-fixtures.js';
 
 const tool = 'aiwg_authorization_grant_request';
@@ -64,6 +67,25 @@ afterEach(async () => {
 });
 
 describe('native confirmed authorization grants (#4002)', () => {
+  it.each(['confirm', 'decline', 'unsupported'])('administrative grant capture requires native %s', async mode => {
+    vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+    const cfg = { ...emptyConfig(), authorization: { version: '1', default_effect: 'deny', resources: {}, permissions: {}, roles: {}, assignments: [], hitl: adminPolicy() } };
+    await writeFile(join(dir, '.aiwg/aiwg.config'), JSON.stringify(cfg));
+    const l = await ledger(); await installAuthorizationRoot(dir, authorizationRoot(['administrative']), l.now());
+    if (mode === 'decline') response = { action: 'decline', content: { confirm: 'confirm' } };
+    await connect(mode !== 'unsupported');
+    await call({ tier: 'administrative', actionDigest: digest('exact input'), delegationRef: 'operator-standard',
+      categories: ['admin.config.apply'], targets: [`repo:${l.scope.project}`], environments: ['local'],
+      resources: ['.aiwg/aiwg.config', 'models.json'], verbs: ['apply'], maxImpact: 'medium',
+      expiresAt: new Date(Date.now() + 600_000).toISOString() });
+    const grants = (await stored()).grants;
+    expect(grants).toHaveLength(mode === 'confirm' ? 1 : 0);
+    if (mode === 'confirm') {
+      expect(questions[0].message).toContain(digest('exact input'));
+      expect(grants[0].grant).toMatchObject({ tier: 'administrative', actionDigest: digest('exact input'), signer: { principal: 'operator@example.test' } });
+    }
+  });
+
   it('refuses malformed expiry at confirmation even if grant validation is bypassed', async () => {
     const grant = grantFixture(); grant.expiresAt = 'invalid-date';
     await expect(recordConfirmedAuthorizationGrant(dir, structuredClone(grant), 'request-test', response)).rejects.toThrow();

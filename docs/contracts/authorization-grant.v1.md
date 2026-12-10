@@ -40,29 +40,35 @@ verification, `readAuthorizationGrants` returns a copy with `grant.tier` set to
 read view. New writes must supply a valid wire record. V1 receipts without `tier`
 also read as `standard`; receipt consumption still verifies the original bytes.
 
-The resolver continues standard grant matching. Administrative and break-glass
-grants cannot supply execution authority: matching escalates with
-`authorization-tier-unavailable`, including when a policy profile would otherwise
-match. Administrative execution and emergency review workflows remain deferred to
-#4933/#4934. Signer and delegation enforcement does not enable those tiers.
+Standard grant matching remains unchanged. Administrative grants now authorize
+only exact `admin.*` descriptors whose `inputDigest` equals the grant
+`actionDigest`, subject to administrative delegation, finite policy lifetime,
+threshold and use ceilings. The existing receipt and use ledger enforce those
+bounds. See [signed administrative authorization](../cli/administrative-authorization.md)
+for config/model adoption consumers and their resource boundaries. Break-glass
+execution and emergency review remain deferred to #4934 and continue to escalate.
 
 The canonical HITL schemas now live in `schemas/policy/`:
 
 - `HitlPolicy.v1.schema.json` preserves existing profiles, selectors and expiry
   fields, with optional `tiers` keyed by the three tier names. Each ceiling has
   nonempty `categories`, a positive integer `maxLifetimeSeconds`, and a positive
-  integer `threshold` (the future approval threshold). Each tier is optional;
-  unknown tier names or ceiling fields are rejected.
+  integer `threshold`, with optional positive integer `maxUses`. Administrative
+  thresholds count independent matching approvals; administrative `maxUses`
+  defaults to one per digest. Each tier is optional; unknown tier names or
+  ceiling fields are rejected.
 - `HitlActionDescriptor.v1.schema.json` validates host action files, including
   canonical relative resource paths and the actor/input digest required for edits.
 - `HitlReceipt.v1.schema.json` validates emitted decision artifacts, including
   rejected actions and optional exact-effect bindings. Legacy receipts can omit
-  `tier`; unknown tier values fail validation.
+  `tier`; unknown tier values fail validation. Administrative receipts link the
+  primary grant and all contributing threshold approvals in `authorizationGrants`.
 
-Tier ceilings are configuration modeling and validation only in #4930. They do
-not change standard resolution or enable additional authority. The editor config
-projects the canonical policy definitions; tests reject projection drift. Runtime
-checks use the canonical schemas through the existing effect schema compiler.
+Administrative ceilings are enforced by #4933 matching and consumption. Standard
+resolution retains its earlier behavior, and break-glass execution remains
+unavailable. The editor config projects the canonical policy definitions; tests
+reject projection drift. Runtime checks use the canonical schemas through the
+existing effect schema compiler.
 
 TypeScript projections are derived from these schemas with
 `node tools/scripts/build-authorization-types.mjs`; `--check` detects drift.

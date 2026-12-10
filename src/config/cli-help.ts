@@ -22,6 +22,7 @@ Subcommands:
 
 Reviewed worker policy pair (project scope, no prompts):
   set --project --parallelism FILE --worker-selection FILE --propose FILE
+  set --project --apply FILE --grant GRANT_ID
   set --project --apply FILE --authorize DIGEST
   set --project --apply FILE --standing-authorization FILE
   set --project --recover --authorize DIGEST

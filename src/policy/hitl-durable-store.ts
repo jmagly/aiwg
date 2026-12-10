@@ -16,7 +16,7 @@ export async function refreshDurableAuthorization(ledger: EffectLedger, context:
   for (const layer of context.layers) {
     if (isAbsolute(layer.source)) workspaces.push(await realpath(dirname(dirname(layer.source))));
   }
-  const snapshot: DurableAuthorization = { ...read, workspaces: [...new Set(workspaces)].sort(), uses: {} };
+  const snapshot: DurableAuthorization = { ...read, workspaces: [...new Set(workspaces)].sort(), uses: {}, digestUses: {} };
   if (!read.failures.length) {
     for (const segment of await readAllSegments(ledger.paths())) {
       for (const line of segment.lines) {
@@ -29,6 +29,8 @@ export async function refreshDurableAuthorization(ledger: EffectLedger, context:
         if (p.kind !== AUTHORIZATION_USE_KIND) continue;
         if (p.phase === 'tombstone') snapshot.usageUnavailable = true;
         else if (p.phase === 'intent') {
+          const actionDigest = p.context?.actionDigest;
+          if (typeof actionDigest === 'string') snapshot.digestUses![actionDigest] = (snapshot.digestUses![actionDigest] ?? 0) + 1;
           const grantEffectId = p.context?.grantEffectId;
           if (typeof grantEffectId !== 'string') snapshot.usageUnavailable = true;
           else snapshot.uses[grantEffectId] = (snapshot.uses[grantEffectId] ?? 0) + 1;
@@ -38,16 +40,18 @@ export async function refreshDurableAuthorization(ledger: EffectLedger, context:
     // Verify again after the use scan: a concurrently damaged segment never supplies authority.
     const after = await readAuthorizationGrants(ledger);
     snapshot.failures.push(...after.failures);
-    if (JSON.stringify(read.grants) !== JSON.stringify(after.grants)) snapshot.failures.push({ reason: 'authorization-grants-changed' });
+    if (JSON.stringify(read.grants) !== JSON.stringify(after.grants)
+      || JSON.stringify(read.principalGroups) !== JSON.stringify(after.principalGroups)) snapshot.failures.push({ reason: 'authorization-grants-changed' });
   }
   return { ...context, durableAuthorization: snapshot };
 }
 
 /** Caller holds authorization-index lock, shared with grant recording and other consumers. */
-export async function recordDurableUse(ledger: EffectLedger, resolution: HitlResolution, receiptEffectId: string) {
+export async function recordDurableUse(ledger: EffectLedger, resolution: HitlResolution, receiptEffectId: string, actionDigest?: string) {
   const grant = resolution.authorizationGrant!;
   const context = { grantId: grant.grantId, grantEffectId: grant.effectId, grantRecordHash: grant.recordHash,
-    receiptEffectId, useId: randomUUID() };
+    receiptEffectId, ...(actionDigest ? { actionDigest } : {}),
+    ...(resolution.authorizationGrants ? { approvalDigest: payloadDigest(JSON.stringify(resolution.authorizationGrants)) } : {}), useId: randomUUID() };
   return recordIntent(ledger, { kind: AUTHORIZATION_USE_KIND, target: `x-authorization-use:${grant.grantId}`,
     context, payloadDigest: payloadDigest(JSON.stringify(context)) });
 }

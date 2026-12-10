@@ -9,10 +9,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyConfig, writeAiwgConfig, readAiwgConfig, type AiwgConfig } from '../../../src/config/aiwg-config.js';
-import { applyWorkerAdoption, proposeWorkerAdoption, recoverWorkerAdoption } from '../../../src/config/worker-adoption.js';
+import { proposeWorkerAdoption } from '../../../src/config/worker-adoption.js';
 import { workerDispatchBlocked, workerWriteLock } from '../../../src/config/worker-write.js';
 import { assertWorkerActivationCurrent } from '../../../src/config/worker-activation-gate.js';
 import { ConfigLoader } from '../../../src/models/config-loader.js';
+
+import { applyWorkerAdoption, recoverWorkerAdoption, adminPolicy, approveAdoption } from '../../helpers/admin-adoption.js';
+import { testKeySeedHex } from '../effects/helpers.js';
 
 const roots: string[] = [];
 const children: ChildProcess[] = [];
@@ -21,11 +24,12 @@ const bytes = (files: string[]) => Promise.all(files.map(file => readFile(file, 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'aiwg-adoption-recovery-')); roots.push(root);
   for (const dir of ['install/agentic/code/frameworks/sdlc-complete/config', 'user', 'corpus']) await mkdir(join(root, dir), { recursive: true });
+  vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
   vi.stubEnv('AIWG_HOME', join(root, 'install'));
   vi.stubEnv('AIWG_CONFIG', join(root, 'user'));
   vi.stubEnv('AIWG_ARTIFACTS_PATH', join(root, 'corpus'));
   await writeFile(join(root, 'install/agentic/code/frameworks/sdlc-complete/config/models-v2.json'), JSON.stringify({ version: '2.0', defaults: { provider: 'codex', tier: 'standard' }, tiers: {}, providers: {} }));
-  await writeAiwgConfig(root, { ...emptyConfig(), providers: ['codex'], parallelism: { worker_dispatch: true, worker_mode: 'managed' } });
+  await writeAiwgConfig(root, { ...emptyConfig(), authorization: { version: '1', default_effect: 'deny', resources: {}, permissions: {}, roles: {}, assignments: [], hitl: adminPolicy() }, providers: ['codex'], parallelism: { worker_dispatch: true, worker_mode: 'managed' } });
   await writeFile(join(root, 'models.json'), JSON.stringify({ defaults: { workerSelection: {} } }));
   const proposal = await proposeWorkerAdoption(root, { parallelism: { worker_dispatch: true, worker_mode: 'managed', max_parallel_subagents: 2 } });
   return { root, proposal, authority: { digest: proposal.digest } };
@@ -73,7 +77,7 @@ describe('T-OG-13 #2928 recovery ownership FR-OG-056', () => {
   it('R02 rejects old proposal and standing authority after returning to identical direct bytes', async () => {
     const f = await fixture();
     const direct = { worker_dispatch: true, worker_mode: 'direct' as const, max_parallel_subagents: 2 };
-    await writeAiwgConfig(f.root, { ...emptyConfig(), providers: ['codex'], parallelism: direct });
+    await writeAiwgConfig(f.root, { ...emptyConfig(), authorization: { version: '1', default_effect: 'deny', resources: {}, permissions: {}, roles: {}, assignments: [], hitl: adminPolicy() }, providers: ['codex'], parallelism: direct });
     const original = await proposeWorkerAdoption(f.root, { parallelism: { ...direct, worker_mode: 'managed' } });
     const standing = { project: f.root, revision: original.baseRevision, fields: ['/parallelism/worker_mode'] };
     await applyWorkerAdoption(f.root, original, standing, options);

@@ -5,6 +5,7 @@ import { HITL_CATEGORIES, HITL_ENVIRONMENTS, type HitlAction, type HitlContext,
 import { validateHitlPolicy, validHitlAction } from './hitl-validation.js';
 import { matchDurableAuthorization, unsafeDurableAction } from './hitl-durable.js';
 export type * from './hitl-types.js';
+import { resolveAdministrativeAuthorization } from './hitl-administrative.js';
 
 export function hitlDigest(value: unknown): string {
   const canonical = (v: unknown): unknown => Array.isArray(v) ? v.map(canonical)
@@ -66,6 +67,7 @@ export function resolveHitlAuthorization(action: unknown, context: HitlContext):
   const now = Date.parse(context.now);
   if (!Number.isFinite(now)) return result('escalate', 'invalid-clock', 'default');
   if (context.durableAuthorization?.failures.length) return result('escalate', 'authorization-ledger-invalid', 'default');
+  if (action.category.startsWith('admin.')) return resolveAdministrativeAuthorization(action, context, policyVersion, glob);
   const session = context.sessionAuthorization;
   if (session?.source === 'session-user') {
     const probe = { version: '1', enabled: true, reviewedAt: context.now, maxAgeSeconds: 1,

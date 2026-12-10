@@ -7,6 +7,7 @@ export interface DurableAuthorization extends AuthorizationGrantRead {
   /** Canonical project directory plus governing workspace directories, supplied by the host. */
   workspaces: string[];
   uses: Record<string, number>;
+  digestUses?: Record<string, number>;
   /** Purging a use loses its grant reference; bounded grants then fail closed. */
   usageUnavailable?: boolean;
   historyUnavailable?: boolean;
@@ -28,7 +29,7 @@ export function matchDurableAuthorization(action: HitlAction, snapshot: DurableA
     const { grant: g } = entry;
     const fields: string[] = [];
     try { assertAuthorizationGrant(authorizationGrantRecord(g)); } catch { return { entry, fields: ['invalid-grant'] }; }
-    // Tier schemas do not confer privileged execution authority in #4930.
+    // Standard matching never enables privileged grants; the admin resolver checks its tier separately.
     if (g.apiVersion === 'authorization-grant.aiwg.io/v2' && g.tier !== 'standard') fields.push('tier');
     const { targets } = g.scope;
     if (!g.scope.categories.includes(action.category)) fields.push('category');
