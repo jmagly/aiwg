@@ -3,7 +3,7 @@ import { importImpl } from '../../_resolve-impl.mjs';
 
 export async function validateWorkerLaunchAuthorization(options, invocation, at) {
   const { checkWorkerAuthorization } = await importImpl(import.meta.url, 'serve/worker-authorization.js');
-  const authorization = await checkWorkerAuthorization(options,
+  const authorization = await checkWorkerAuthorization({ ...options, accessRole: invocation.accessRole, cwd: invocation.cwd, briefPath: invocation.briefPath },
     invocation.authorization ?? options.verifiedAuthorization, at);
   if (authorization) options.verifiedAuthorization = authorization;
 }

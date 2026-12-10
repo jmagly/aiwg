@@ -1,5 +1,5 @@
 /**
- * CLI Handler Index
+ * CLI Handler Index (including Mission Control and access roles)
  *
  * Aggregates all extracted command handlers for registry-based routing.
  *
@@ -142,6 +142,7 @@ import { cockpitHandler } from './cockpit.js';
 import { commandLogHandler } from './command-log.js';
 import { skillUsageHandler } from './skill-usage.js';
 import { modelsHandler } from './models.js';
+import { rolesHandler } from './roles.js';
 import { versionsHandler } from './resource-versions.js';
 import { jobHandler } from './job.js';
 import { costReportHandler } from './cost-report.js';
@@ -165,7 +166,6 @@ import type { CommandHandler } from './types.js';
 
 // Re-export individual handlers
 export {
-  // Maintenance
   helpHandler,
   versionHandler,
   authHandler,
@@ -176,7 +176,6 @@ export {
   regenerateHandler,
   workspaceContextHandler,
 
-  // Framework management
   useHandler,
   listHandler,
   removeHandler,
@@ -209,23 +208,20 @@ export {
   gatesHandler,
   installationHandler,
 
-  // Project
   newBundleHandler,
   quickrefHandler,
   newProjectHandler,
   sessionHandler,
   sessionsHandler,
 
-  // Workspace
   statusHandler,
   wizardHandler,
   migrateWorkspaceHandler,
   rollbackWorkspaceHandler,
 
-  // Subcommands
   mcpHandler,
   catalogHandler,
-  modelsHandler,
+  modelsHandler, rolesHandler,
   versionsHandler,
   indexHandler,
   artifactsHandler,
@@ -252,7 +248,6 @@ export {
   agentcardHandler,
   uhpHandler,
 
-  // Agentic Tools (RLM)
   chunkHandler,
   fanoutHandler,
   rlmPrepHandler,
@@ -260,21 +255,18 @@ export {
   rlmStatusCliHandler,
   rlmCacheHandler,
 
-  // Utilities
   prefillCardsHandler,
   contributeStartHandler,
   validateMetadataHandler,
   skillLintHandler,
   cockpitHandler,
 
-  // Plugin
   installPluginHandler,
   uninstallPluginHandler,
   pluginStatusHandler,
   packagePluginHandler,
   packageAllPluginsHandler,
 
-  // Scaffolding
   addAgentHandler,
   addCommandHandler,
   addSkillHandler,
@@ -284,13 +276,11 @@ export {
   scaffoldExtensionHandler,
   scaffoldFrameworkHandler,
 
-  // Daemon
   behaviorHandler,
   daemonHandler,
   daemonInitHandler,
   housekeeperHandler,
 
-  // Ralph
   ralphHandler,
   ralphStatusHandler,
   ralphAbortHandler,
@@ -300,39 +290,28 @@ export {
   ralphMemoryHandler,
   ralphConfigHandler,
 
-  // Mission Control
   mcHandler,
 
-  // SDLC Orchestration
   sdlcAccelerateHandler,
 
-  // Research / Validation
   bestPracticesAuditHandler,
 
-  // Agent Teams
   teamHandler,
 
-  // Steward
   stewardHandler,
 
-  // Serve
   serveHandler,
 
-  // Local Executor (#1181)
   localExecutorHandler,
   localExecutorServeHandler,
 
-  // Sandbox management
   sandboxHandler,
 
-  // Diagnose
   diagnoseHandler,
   executionModeHandler,
 
-  // Repo Access
   repoAccessHandler,
 
-  // Lint
   lintHandler,
 };
 
@@ -364,7 +343,6 @@ export {
  * Used by the registry to build the command routing table.
  */
 export const allHandlers: CommandHandler[] = [
-  // Maintenance (shown first in help)
   helpHandler,
   versionHandler,
   authHandler,
@@ -376,7 +354,6 @@ export const allHandlers: CommandHandler[] = [
   regenerateHandler,
   workspaceContextHandler,
 
-  // Framework management
   useHandler,
   listHandler,
   removeHandler,
@@ -385,7 +362,6 @@ export const allHandlers: CommandHandler[] = [
   packagesHandler,
   marketplaceHandler,
 
-  // Project setup
   newBundleHandler,
   quickrefHandler,
   newProjectHandler,
@@ -413,13 +389,11 @@ export const allHandlers: CommandHandler[] = [
   rulesHandler,
   gatesHandler,
 
-  // Workspace management
   ...workspaceHandlers,
 
-  // Subcommand handlers (MCP, catalog, index, skills)
   mcpHandler,
   catalogHandler,
-  modelsHandler,
+  modelsHandler, rolesHandler,
   versionsHandler,
   indexHandler,
   artifactsHandler,
@@ -434,82 +408,60 @@ export const allHandlers: CommandHandler[] = [
   agentcardHandler,
   uhpHandler,
 
-  // Utilities
   prefillCardsHandler,
   contributeStartHandler,
   validateMetadataHandler,
   skillLintHandler,
   cockpitHandler,
 
-  // Plugin packaging
   installPluginHandler,
   uninstallPluginHandler,
   pluginStatusHandler,
   packagePluginHandler,
   packageAllPluginsHandler,
 
-  // Scaffolding
   ...scaffoldingHandlers,
 
-  // Agent loop
   ...ralphHandlers,
 
-  // Mission Control
   ...mcHandlers,
   ...missionHandlers,
 
-  // Agent Teams
   ...teamHandlers,
 
-  // Steward (capability awareness)
   ...stewardHandlers,
 
-  // SDLC Orchestration
   sdlcAccelerateHandler,
 
-  // Research / Validation
   bestPracticesAuditHandler,
 
-  // Daemon
   ...daemonHandlers,
   ...housekeeperHandlers,
 
-  // Config
   configHandler,
   executionModeHandler,
 
-  // Ops
   opsHandler,
 
-  // Storage (#934)
   storageHandler,
 
-  // Activity Log (#934, #964)
   activityLogHandler,
 
-  // Command invocation log (#1614)
   commandLogHandler,
 
-  // Skill usage telemetry (#1649)
   skillUsageHandler,
 
-  // Knowledge Base (#934, #965)
   kbHandler,
 
-  // Memory subsystem (#934, #966)
   memoryHandler,
 
-  // Reflections subsystem (#934, #967)
   reflectionsHandler,
 
-  // Provenance subsystem (#934, #968)
   provenanceHandler,
 
-  // Research subsystem (#934, #968)
   researchStoreHandler,
   researchQueryHandler,
 
-  // Agentic Tools (RLM support tools)
   chunkHandler,
   fanoutHandler,
   rlmPrepHandler,
@@ -517,120 +469,23 @@ export const allHandlers: CommandHandler[] = [
   rlmStatusCliHandler,
   rlmCacheHandler,
 
-  // Web dashboard
   serveHandler,
 
-  // Local Executor (#1181)
   localExecutorHandler,
   localExecutorServeHandler,
 
-  // Sandbox management (#917)
   ...sandboxHandlers,
 
-  // Diagnose bundle (#925)
   diagnoseHandler,
 
-  // Lint
   lintHandler,
 
-  // Feedback (#885)
   feedbackHandler,
 
-  // Session (#884)
   sessionHandler,
   sessionsHandler,
 
-  // Repo access policy (#1376)
   ...repoAccessHandlers,
 ];
 
-/**
- * Build alias map from all handlers
- *
- * Maps command aliases to canonical handler IDs.
- *
- * @returns Map of alias -> handler ID
- */
-export function buildAliasMap(): Map<string, string> {
-  const aliasMap = new Map<string, string>();
-
-  for (const handler of allHandlers) {
-    // Add canonical ID
-    aliasMap.set(handler.id, handler.id);
-
-    // Add all aliases
-    for (const alias of handler.aliases) {
-      aliasMap.set(alias, handler.id);
-    }
-  }
-
-  return aliasMap;
-}
-
-/**
- * Build handler map for O(1) lookup
- *
- * @returns Map of handler ID -> handler
- */
-export function buildHandlerMap(): Map<string, CommandHandler> {
-  const handlerMap = new Map<string, CommandHandler>();
-
-  for (const handler of allHandlers) {
-    handlerMap.set(handler.id, handler);
-  }
-
-  return handlerMap;
-}
-
-/**
- * Resolve a command to its handler
- *
- * @param command - Raw command from CLI (may be alias)
- * @param aliasMap - Alias map from buildAliasMap()
- * @param handlerMap - Handler map from buildHandlerMap()
- * @returns Handler or undefined if not found
- */
-export function resolveHandler(
-  command: string,
-  aliasMap: Map<string, string>,
-  handlerMap: Map<string, CommandHandler>
-): CommandHandler | undefined {
-  const canonicalId = aliasMap.get(command);
-  if (!canonicalId) return undefined;
-
-  return handlerMap.get(canonicalId);
-}
-
-/**
- * Get handlers grouped by category
- *
- * Used for generating organized help text.
- *
- * @returns Map of category -> handlers
- */
-export function getHandlersByCategory(): Map<string, CommandHandler[]> {
-  const categoryMap = new Map<string, CommandHandler[]>();
-
-  for (const handler of allHandlers) {
-    const category = handler.category;
-    const handlers = categoryMap.get(category) || [];
-    handlers.push(handler);
-    categoryMap.set(category, handlers);
-  }
-
-  return categoryMap;
-}
-
-/**
- * Get total handler count
- */
-export function getHandlerCount(): number {
-  return allHandlers.length;
-}
-
-/**
- * Get total alias count (including canonical IDs)
- */
-export function getAliasCount(): number {
-  return buildAliasMap().size;
-}
+export { buildAliasMap, buildHandlerMap, resolveHandler, getHandlersByCategory, getHandlerCount, getAliasCount } from './handler-registry.js';

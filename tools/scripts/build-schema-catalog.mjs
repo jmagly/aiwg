@@ -41,6 +41,7 @@ function authorizationDomain() {
   const domain = JSON.parse(readFileSync(filename, 'utf8'));
   const specs = [
     ['schemas/effects/AuthorizationBundle.v1.schema.json', 'effects.authorization-bundle', '1.0.0'],
+    ['schemas/policy/RoleBundle.v1.schema.json', 'effects.role-bundle', '1.0.0'],
     ['schemas/effects/AuthorizationGrant.v2.schema.json', 'effects.authorization-grant-v2', '2.0.0'],
     ['schemas/effects/EffectKeyRevocation.v1.schema.json', 'effects.key-revocation', '1.0.0'],
   ];
@@ -115,6 +116,7 @@ for (const record of records) {
 function authorizationMetadata(path) {
   const specs = {
     'schemas/effects/AuthorizationBundle.v1.schema.json': ['effects', 'bundle.', 'src/effects/authorization-bundle-verifier.ts'],
+    'schemas/policy/RoleBundle.v1.schema.json': ['effects', 'role-bundle.', 'src/roles/bundle.ts'],
     'schemas/effects/EffectKeyRevocation.v1.schema.json': ['effects', 'key-revocation.', 'src/effects/key-revocation.ts'],
     'schemas/effects/AuthorizationGrant.v2.schema.json': ['effects', 'grant-v2.', 'src/effects/authorization-grant.ts'],
     'schemas/policy/HitlPolicy.v1.schema.json': ['policy', 'hitl-policy.', 'src/policy/hitl-validation.ts'],

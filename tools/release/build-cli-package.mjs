@@ -106,10 +106,16 @@ export async function buildCliPackage({ outputDir = defaultOutputDir } = {}) {
     await cp(path.join(repoRoot, source), path.join(outputDir, source));
   }
   // Runtime schema authorities follow the package manifest, including directories.
-  for (const source of cli.files.filter(file => file.startsWith('schemas/'))) {
+  for (const source of cli.files.filter(file => file.startsWith('schemas/')
+    && !['schemas/policy/OpsRole.v1.schema.json', 'schemas/policy/WorkflowRole.v1.schema.json'].includes(file))) {
     await mkdir(path.dirname(path.join(outputDir, source)), { recursive: true });
     await cp(path.join(repoRoot, source), path.join(outputDir, source), { recursive: true });
   }
+  // Runtime access roles use the canonical metalanguages without shipping a framework corpus.
+  for (const [kind, source] of [
+    ['OpsRole', 'agentic/code/frameworks/ops-complete/schemas/metalanguage/ops-role.schema.json'],
+    ['WorkflowRole', 'agentic/code/addons/aiwg-utils/workflow/schemas/workflow-role.schema.json'],
+  ]) await cp(path.join(repoRoot, source), path.join(outputDir, 'schemas/policy', `${kind}.v1.schema.json`));
   // The package manifest is the sole tool inventory, including directory entries.
   for (const filename of cliToolFiles(repoRoot, cli.files)) {
     const destination = path.join(outputDir, filename);

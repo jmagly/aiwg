@@ -41,6 +41,8 @@
     "schemas/decision/",
     "schemas/effects/",
     "schemas/policy/",
+    "schemas/policy/OpsRole.v1.schema.json",
+    "schemas/policy/WorkflowRole.v1.schema.json",
     "schemas/dataset/",
     "schemas/mission-v1.schema.json",
     "schemas/models/",

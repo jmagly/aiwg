@@ -1,0 +1,21 @@
+{
+  "apiVersion": "role-bundle.aiwg.io/v1",
+  "roleYaml": "kind: OpsRole\n",
+  "roleDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "workspace": "/synthetic/workspace",
+  "assignment": {
+    "agent": "researcher",
+    "repo": "example/repo",
+    "environment": "local"
+  },
+  "grantId": "synthetic-role-grant",
+  "effectId": "eff1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "recordHash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "signer": {
+    "keyId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "principal": "synthetic-operator",
+    "delegationRef": "standard"
+  },
+  "delegationRef": "standard",
+  "approvedByAgent": true
+}

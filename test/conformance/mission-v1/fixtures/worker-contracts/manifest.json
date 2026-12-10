@@ -50,7 +50,7 @@
       "source": "05-configuration-spec.md ### 5.1 Executable",
       "owner": "schemas/mission-v1.schema.json",
       "target": "$defs",
-      "sha256": "f971f6416fd4fa6af68f36b65859323525f0c6164c133065d215a029d0ce85a3"
+      "sha256": "9f1f962767356e4308ec829abe60b769817e63a0e69eb84042aa885c630884d8"
     }
   ]
 }

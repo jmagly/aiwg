@@ -5,6 +5,7 @@ export interface WorkerResolvedInvocation {
   version: typeof WORKER_CONTRACT_REVISION;
   authorization?: import('../serve/worker-authorization.js').WorkerAuthorization;
   invocationId?: string;
+  accessRole?: import('../roles/worker.js').WorkerAccessRoleBinding;
   mode: 'direct' | 'managed';
   isolation?: 'systemd-unit' | 'native-sandbox';
   transport: 'shell' | 'mcp';

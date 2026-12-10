@@ -4,6 +4,10 @@ import type { WorkerResolutionCeilings } from '../models/worker-plan.js';
 
 export interface WorkerCommandRequest {
   role: string;
+  roleBundle?: string;
+  agent?: string;
+  repo?: string;
+  environment?: 'local' | 'development' | 'test' | 'testnet';
   task: string;
   group: string;
   brief: string;
@@ -38,6 +42,7 @@ export class WorkerRequestArgumentError extends WorkerPolicyError {
 export function parseWorkerCommandArgs(args: string[]): WorkerCommandRequest {
   const names: Record<string, string> = { role: 'role', task: 'task', group: 'group', brief: 'brief',
     'authorization-bundle': 'authorizationBundle', 'authorization-trust-root': 'authorizationTrustRoot',
+    'role-bundle': 'roleBundle', agent: 'agent', repo: 'repo', environment: 'environment',
     workdir: 'workdir', 'final-output': 'final_output', transport: 'transport', format: 'format',
     'max-attempts': 'maxAttempts', 'timeout-ms': 'wallSeconds', 'max-output-tokens': 'tokens', 'max-usd': 'costUsd' };
   const result: Record<string, string> = {};
@@ -71,6 +76,7 @@ export function parseWorkerCommandArgs(args: string[]): WorkerCommandRequest {
   if (!/^[a-z][a-z0-9-]{0,62}$/.test(result.group)) throw new Error('Invalid group');
   if (result.transport && !['shell', 'mcp'].includes(result.transport)) throw new Error('Unsupported transport');
   if (result.format && !['shell', 'json'].includes(result.format)) throw new Error('Unsupported renderer; use POSIX shell or JSON');
+  if (!result.roleBundle && ['agent', 'repo', 'environment'].some(key => result[key])) throw new Error('Role assignment flags require --role-bundle');
   const ceilings: WorkerResolutionCeilings = {};
   for (const key of ['maxAttempts', 'wallSeconds', 'tokens', 'costUsd'] as const) {
     if (result[key] === undefined) continue;

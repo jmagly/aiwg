@@ -1,4 +1,6 @@
 import { checkWorkerAuthorization } from './worker-authorization.js';
+import { loadWorkerAccessRole, roleWorkerPermissions, assertWorkerRoleControls } from '../roles/worker.js';
+import { RoleAuthorizationError } from '../roles/bundle.js';
 import { readWorkerScope } from './worker-scope.mjs';
 import { workerPlanDriftInputs } from './worker-plan-drift.js';
 import { WorkerRequestArgumentError, type WorkerCommandRequest } from './worker-command-request.js';
@@ -167,6 +169,7 @@ export async function revalidateWorkerInvocationPlan(saved: WorkerCommandPlan, s
     throw new Error('A fresh launchable models resolve JSON plan is required');
   }
   assertValidWorkerPayload('workerResolvedInvocation', saved.invocation);
+  await checkWorkerAuthorization(saved.invocation, saved.invocation.authorization, now);
   if (saved.invocation.invocationId) await assertConductorWorkerPlan(saved, invocationPath, drivers);
   const current = await resolveWorkerInvocation(snapshot, saved.request, drivers, now,
     { digests: saved.digests, briefDigest: saved.invocation.briefDigest ?? null, invocationId: saved.invocation.invocationId });
@@ -194,6 +197,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
   let failureCode: WorkerPolicyDiagnostic['code'] = 'OG_CONFIG_REFERENCE';
   let plan: WorkerCommandPlan | undefined;
   try {
+    const accessRole = await loadWorkerAccessRole(request);
     const managedIntent = request.managedIntent;
     if (managedIntent) {
       assertValidWorkerPayload('workerSelectionIntent', managedIntent);
@@ -206,7 +210,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
       if (!path.isAbsolute(request[key])) throw new WorkerRequestArgumentError(key);
     }
     pointer = '/request/authorizationBundle';
-    const authorization = await checkWorkerAuthorization(request, undefined, now);
+    const authorization = await checkWorkerAuthorization({ ...request, cwd: request.workdir, briefPath: request.brief, accessRole: accessRole?.binding }, undefined, now);
     pointer = '/request/brief';
     const bytes = await readBrief(request.brief);
     const scope = bytes ? readWorkerScope(bytes) : null; // Validate before rendering any launch.
@@ -255,6 +259,10 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
     const qualificationDigest = workerConfigDigest(qualification);
     if (qualification.cliVersion !== binding.cliVersion) throw new WorkerPolicyError('OG_PIN_MISMATCH', 'Installation version changed');
     const adapter = qualification.adapter;
+    if (accessRole) {
+      assertWorkerRoleControls(accessRole.role, driver, tuple.profile);
+      tuple.permissions = roleWorkerPermissions(accessRole.role, tuple.permissions, scope);
+    }
     // The driver must be bound to the same registry metadata used by the resolver.
     const { resolveWorkerGroupInstallation } = await import('../config/aiwg-config.js');
     const resolved = resolveWorkerGroupInstallation(snapshot.config.parallelism!, tuple.cli, snapshot.registry);
@@ -349,6 +357,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
       ...(plan.origins?.['/ceilings/wallSeconds'] ?? []).map(origin => origin.pointer));
     if (workerConfigDigest(driver.qualification) !== qualificationDigest) throw new WorkerPolicyError('OG_PIN_MISMATCH', 'Installation profile digest changed during resolution');
     const invocation: WorkerResolvedInvocation = { ...(authorization ? { authorization } : {}), version: 1, mode: managedIntent ? 'managed' : 'direct', transport: tuple.transport, selected,
+      ...(accessRole ? { accessRole: accessRole.binding } : {}),
       isolation: tuple.permissions.launchMode ?? 'systemd-unit',
       policyDigest, catalogDigest: plan.digests.catalogDigest, profileDigest: plan.digests.profileDigest,
       expiresAt, cwd: request.workdir, briefPath: request.brief, stdoutPath, stderrPath, finalPath,
@@ -398,6 +407,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
       await driver.mcpRegistry.assertWorkerQualified(profile.mcp!.serverRef, input);
     }
     if (request.format === 'shell' && prepared.transport === 'shell' && prepared.artifacts?.length) throw new WorkerShellArtifactsError();
+    await checkWorkerAuthorization(prepared, prepared.authorization, now);
     plan.invocation = prepared;
     pointer = '/request/brief';
     const rechecked = await readBrief(request.brief);
@@ -422,6 +432,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
 /** Public diagnostics contain fixed summaries or explicit typed policy and path details. */
 export function workerInvocationDiagnostic(error: unknown, pointer: string,
   fallback: WorkerPolicyDiagnostic['code'] = 'OG_CONFIG_REFERENCE'): WorkerPolicyDiagnostic {
+  if (error instanceof RoleAuthorizationError) return { code: 'OG_POLICY_RELAXATION', pointer: '/request/roleBundle', message: error.message };
   if (error instanceof WorkerContextBootstrapError) return { code: error.code, pointer: '/request/workdir',
     message: `${error.message}${error.workdir ? ` (workdir: ${error.workdir})` : ''} Next: ${error.remedy}.` };
   if (error instanceof WorkerQualificationPolicyError) return { code: error.code, pointer: error.pointer, message: error.message };

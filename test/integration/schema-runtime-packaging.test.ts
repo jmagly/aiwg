@@ -90,6 +90,15 @@ describe('packed schema runtime (#4685)', () => {
       assert.deepEqual(workerAuthorizationEvidence({}, {}), {});
       const { reserveShellWorkerCapture } = await import(${JSON.stringify(pathToFileURL(join(stage, 'tools/ralph-external/lib/worker-shell-capture.mjs')).href)});
       assert.equal(typeof reserveShellWorkerCapture, 'function');
+      assert(!isEffectSchemaValid('roleBundle', {}));
+      const { compileAccessRole } = await import(${JSON.stringify(pathToFileURL(join(stage, 'dist/src/roles/compile.js')).href)});
+      for (const [kind, apiVersion] of [['OpsRole', 'ops.aiwg.io/v1'], ['WorkflowRole', 'workflow.aiwg.io/v1']]) {
+        assert.equal(compileAccessRole(JSON.stringify({ apiVersion, kind, metadata: { name: 'research' }, spec: {
+          description: 'Synthetic packaged role', tools: { allow: ['Read'], deny: ['Write'] },
+          blast_radius_ceiling: 'low', gates: { required_for: ['low'] }, audit: { level: 'minimal' },
+          restrictions: { read_only: true }
+        } })).name, 'research');
+      }
     `]);
     expect(result.status, result.stderr).toBe(0);
   });

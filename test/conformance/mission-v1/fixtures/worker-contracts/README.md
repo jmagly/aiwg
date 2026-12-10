@@ -912,3 +912,9 @@ project test equivalence remains a conductor verification obligation.
 launch gate) is an additive extension. The mission-definitions patch, its
 manifest digest and `schemas/mission-protocol/schema-baseline-v1.json` are
 amended together; `lint:mission-contract` classifies it as additive.
+
+#4932 disposition: the optional `accessRole` object on
+`workerResolvedInvocation` (signed role bundle path, trust-root pin and
+digest, rechecked by the worker authorization gate) is an additive
+extension, amended together with the manifest digest and the mission
+contract baseline.
