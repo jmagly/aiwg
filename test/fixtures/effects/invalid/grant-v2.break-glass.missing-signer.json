@@ -53,6 +53,8 @@
     "state": "active"
   },
   "tier": "break-glass",
+  "keyId": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "delegationRef": "operator-standard",
   "actionDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
   "reason": "Synthetic emergency review",
   "reviewRequiredBy": "2026-09-25T10:00:00Z"

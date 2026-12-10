@@ -2,8 +2,8 @@
   "schemaVersion": "decision-heldout-preregistration/v1",
   "study": "D29",
   "frozenAt": "2026-10-02T00:00:00.000Z",
-  "corpusDigest": "sha256:ecf148eaea5e7da9e65e481698e12b7d3ecbc431ded55e61cb2fb97a5f285dcf",
-  "studyAnalysisDigest": "sha256:607cf30c8086c00b06bde2af10c2dbe505f2c97623a8bb55ca562e8eba619624",
+  "corpusDigest": "sha256:da3158a9c6c272614b40c0aa87b3e1d6047d421b18ef544b234fa085976af6b1",
+  "studyAnalysisDigest": "sha256:4db49d92b695b542dcda8c2b838d8191d725ec45fe88c846e64846f2bc380ef0",
   "scorerDigest": "sha256:fc1a79a7189380a2a4f3c204f19f6fc603f6dffd2c1f8aba0650ba2d129598dd",
   "calibration": {
     "scope": "calibrated",

@@ -10,6 +10,7 @@
  * @see docs/architecture/adr-effect-ledger.md
  */
 
+import { assertGrantSigningAuthority } from './authorization-trust.js';
 import { canonicalJson } from '../security/artifact-trust.js';
 import { gitRefCheckpointSink, type CheckpointSink } from './checkpoint-sinks.js';
 import { conflictError, EffectLedgerError, integrityError, usageError, type EffectExitCode } from './errors.js';
@@ -65,9 +66,7 @@ import {
   type VerificationResult,
 } from './types.js';
 
-// ---------------------------------------------------------------------------
 // Verifier interface (src/effects/verifiers; re-exported for compatibility)
-// ---------------------------------------------------------------------------
 
 export { createVerifierRegistry } from './verifiers/registry.js';
 export type {
@@ -77,9 +76,7 @@ export type {
   EffectVerifierRequest,
 } from './verifiers/types.js';
 
-// ---------------------------------------------------------------------------
 // Ledger handle
-// ---------------------------------------------------------------------------
 
 export interface OpenEffectLedgerOptions {
   projectDir: string;
@@ -231,6 +228,7 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
     await repairPending(paths, ledger.writer, keyring, ledger.scope);
     const head = await segmentHead(paths, ledger.writer, keyring, ledger.scope);
     const predicate = plan.build(head.count, head.hash, recordedAt);
+    await assertGrantSigningAuthority(ledger, predicate.authorizationGrant, key.keyid, recordedAt);
     const line = signSegmentLine(statementFor(predicate), key);
     if (plan.role) {
       const name = indexName(indexKey, ledger.scope, effectIdValue, plan.role);

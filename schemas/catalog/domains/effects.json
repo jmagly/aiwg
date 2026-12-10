@@ -304,7 +304,51 @@
           "test/fixtures/effects/invalid/grant-v2.break-glass.missing-reason.json",
           "test/fixtures/effects/invalid/grant-v2.break-glass.missing-review.json",
           "test/fixtures/effects/invalid/grant-v2.break-glass.missing-signer.json",
-          "test/fixtures/effects/invalid/grant-v2.standard.invalid-tier.json"
+          "test/fixtures/effects/invalid/grant-v2.standard.invalid-tier.json",
+          "test/fixtures/effects/invalid/grant-v2.standard.missing-delegation.json",
+          "test/fixtures/effects/invalid/grant-v2.standard.missing-key-id.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "effects.key-revocation",
+      "id": "https://aiwg.io/schemas/effects/EffectKeyRevocation.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/effects/EffectKeyRevocation.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "schemas.effects.effectkeyrevocation.v1",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/effects/key-revocation.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/effects/valid/key-revocation.compromise.json"
+        ],
+        "invalid": [
+          "test/fixtures/effects/invalid/key-revocation.bad-key-id.json",
+          "test/fixtures/effects/invalid/key-revocation.bad-time.json",
+          "test/fixtures/effects/invalid/key-revocation.blank-reason.json",
+          "test/fixtures/effects/invalid/key-revocation.missing-effective.json",
+          "test/fixtures/effects/invalid/key-revocation.missing-key-id.json",
+          "test/fixtures/effects/invalid/key-revocation.missing-start.json"
         ]
       },
       "publication": {

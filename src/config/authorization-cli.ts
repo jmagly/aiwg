@@ -8,6 +8,7 @@ import { resolveHitlAuthorization } from '../policy/hitl.js';
 import { validateHitlPolicy } from '../policy/hitl-validation.js';
 import { checkHitlAuthorization } from '../policy/hitl-check.js';
 import { listAuthorizationGrants, showAuthorizationGrant, searchAuthorizationGrants, explainAuthorization, revokeAuthorizationGrant, type GrantStatus } from '../policy/authorization-operations.js';
+import { authorizationPrincipals, updateAuthorizationTrust } from '../policy/authorization-operations.js';
 import { assertDecisionEffectBinding } from '../effects/decision-binding.js';
 import type { HitlPolicy } from '../policy/hitl-types.js';
 
@@ -23,6 +24,11 @@ export const authorizationUsage = `aiwg config authorization (also aiwg steward 
   explain --action-file FILE [--target DIRECTORY]
   revoke <grantId> [--target DIRECTORY]
   verify [--target DIRECTORY]
+  principals [--target DIRECTORY]
+  delegate --next-root-file FILE --delegation-ref ID [--target DIRECTORY]
+  revoke-key --next-root-file FILE --key-id SHA256 [--target DIRECTORY]
+Delegate and revoke-key install an offline-signed next trust root using existing
+root transition thresholds and pinned state. All inputs use flags; no prompts.
 All operations accept --json; operator lookup output is JSON by default.
 Search ranks up to 20 matches by token/field overlap, then grant/effect ID.
 Explain is read-only: no receipts, uses, or index repairs.
@@ -81,7 +87,8 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
   let operand: string | undefined;
   if (['show', 'search', 'revoke'].includes(operation) && rest[0] && !rest[0].startsWith('--')) operand = rest.shift();
   const flags: Record<string, string> = {};
-  const allowed = ['--target', ...(operation === 'enable' ? ['--policy-file'] : []),
+  const allowed = ['--target',
+    ...(['delegate', 'revoke-key'].includes(operation) ? ['--next-root-file', operation === 'delegate' ? '--delegation-ref' : '--key-id'] : []), ...(operation === 'enable' ? ['--policy-file'] : []),
     ...(['preview', 'receipt', 'check', 'explain'].includes(operation) ? ['--action-file'] : []),
     ...(['receipt', 'check'].includes(operation) ? ['--effect-file'] : []),
     ...(operation === 'check' ? ['--receipt-file', '--effect-id'] : []), ...(operation === 'revoke' ? ['--profile'] : [])];
@@ -94,6 +101,15 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
     flags[rest[i]] = rest[i + 1]; i++;
   }
   const target = resolve(getProjectDir({ cwd }, rest));
+  if (operation === 'principals' || operation === 'delegate' || operation === 'revoke-key') {
+    if (operation === 'principals') console.log(JSON.stringify(await authorizationPrincipals(target), null, 2));
+    else {
+      const refFlag = operation === 'delegate' ? '--delegation-ref' : '--key-id';
+      if (!flags['--next-root-file'] || !flags[refFlag]) throw usageError(`--next-root-file and ${refFlag} are required`);
+      console.log(JSON.stringify(await updateAuthorizationTrust(target, operation, resolve(cwd, flags['--next-root-file']), flags[refFlag]), null, 2));
+    }
+    return;
+  }
   if (['list', 'show', 'search', 'explain'].includes(operation) || (operation === 'revoke' && operand)) {
     let result: unknown;
     if (operation === 'list') {

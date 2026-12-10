@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/effects/EffectKeyRevocation.v1.schema.json",
+  "title": "Effect key revocation v1",
+  "description": "Trust-root signed key revocation. Compromise intervals invalidate signing times retroactively; records before the interval remain valid.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "keyId",
+    "identityId",
+    "effectiveAt",
+    "scope",
+    "reason"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "aiwg.effect.key-revocation.v1"
+    },
+    "keyId": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "identityId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "effectiveAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "compromisedFrom": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "compromisedUntil": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assetTypes",
+        "namespaces",
+        "channels"
+      ],
+      "properties": {
+        "assetTypes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "namespaces": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "channels": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "\\S"
+    }
+  },
+  "dependentRequired": {
+    "compromisedUntil": [
+      "compromisedFrom"
+    ]
+  }
+}

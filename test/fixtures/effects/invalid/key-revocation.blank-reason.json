@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "aiwg.effect.key-revocation.v1",
+  "keyId": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "identityId": "operator@example.test",
+  "effectiveAt": "2026-09-25T10:00:00Z",
+  "compromisedFrom": "2026-09-24T10:00:00Z",
+  "compromisedUntil": "2026-09-24T11:00:00Z",
+  "scope": {
+    "assetTypes": [
+      "authorization-grant"
+    ],
+    "namespaces": [
+      "example/*"
+    ],
+    "channels": [
+      "*"
+    ]
+  },
+  "reason": " "
+}

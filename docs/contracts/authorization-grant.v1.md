@@ -25,12 +25,14 @@ human-authorization rule on host-classified actions.
 ## Tier schema extension (#4930)
 
 `schemas/effects/AuthorizationGrant.v2.schema.json` adds a required `tier`
-(`standard`, `administrative`, or `break-glass`) and descriptive `signer`
+(`standard`, `administrative`, or `break-glass`) and `signer`
 metadata (`keyId`, `principal`, optional `delegationRef`). Administrative and
 break-glass records require `actionDigest`; break-glass also requires a nonblank
 `reason` and UTC `reviewRequiredBy` later than creation. Existing scope and safety
-bounds remain in place. Signer metadata does not bind a principal to the ledger
-signing key in this slice.
+bounds remain in place. V2 now also requires top-level `keyId` (a SHA-256 public-key
+fingerprint) and `delegationRef`. `signer.principal` names a public-key identity in
+the existing artifact trust root. `signer.keyId` must equal `keyId` and the actual
+ledger signature key; an optional `signer.delegationRef` must equal `delegationRef`.
 
 V1 records keep their original schema and signed bytes. After signature and digest
 verification, `readAuthorizationGrants` returns a copy with `grant.tier` set to
@@ -41,8 +43,8 @@ also read as `standard`; receipt consumption still verifies the original bytes.
 The resolver continues standard grant matching. Administrative and break-glass
 grants cannot supply execution authority: matching escalates with
 `authorization-tier-unavailable`, including when a policy profile would otherwise
-match. Signer binding, role enforcement, administrative execution and emergency
-review workflows belong to #4931–#4935.
+match. Administrative execution and emergency review workflows remain deferred to
+#4933/#4934. Signer and delegation enforcement does not enable those tiers.
 
 The canonical HITL schemas now live in `schemas/policy/`:
 
@@ -68,6 +70,49 @@ Patterns, formats, conditional requirements and numeric bounds are enforced by
 runtime schema validation. Regenerate the catalog with `npm run schema:catalog`.
 Fixtures under `test/fixtures/{effects,policy}/{valid,invalid}/` cover all new
 authorities, and fixed legacy signatures live under `test/fixtures/effects/compatibility/`.
+
+## Principal delegation and key revocation (#4931)
+
+Principals are identities in the existing artifact trust root, not a second user
+store. Root and delegated roles can carry `authorizationScope` with nonempty
+`tiers`, `categories`, `repos`, `environments`, and `resources` arrays. An absent
+scope grants no authorization capability. Child scopes cannot widen any parent
+dimension or validity window. Scope narrowing reuses the existing namespace
+prefix containment check: `*` covers everything, a trailing `*` covers its prefix,
+and other values match exactly. Delegation patterns allow only that language;
+for example `src/*` bounds grant resource globs such as `src/**`.
+
+A V2 grant needs an explicitly named delegation containing its principal, with a
+threshold of one. Multiple-principal approval remains unavailable. Both signing
+and reading check the actual signing key, tier, every repo target, category,
+environment and resource pattern. `notBefore` is inclusive and `expiresAt` is
+exclusive at the ledger record's signing time. An expired delegation cannot issue
+new grants; grants validly signed earlier retain their own expiry bounds.
+
+The existing pinned root lifecycle supplies authority. Under the configured
+artifact root, `security/artifact-trust-root.json` must match
+`security/artifact-trust-state.json`, bootstrapped with an independently supplied
+exact-byte fingerprint. Root updates retain the existing old/new independent
+signature thresholds and monotonic versions. Missing, expired, substituted or
+unavailable trust fails closed for V2. Existing V1 records remain byte-compatible
+and retain their standard behavior without a new trust requirement. When a root
+is configured, its key revocations also apply to V1 ledger signatures without
+rewriting their records.
+
+`EffectKeyRevocation.v1.schema.json` describes entries in the existing root's
+`revocations` array: `schemaVersion: aiwg.effect.key-revocation.v1`, `identityId`,
+`keyId`, `effectiveAt`, optional `compromisedFrom`/`compromisedUntil`, artifact
+`scope`, and a nonblank `reason`. The key fingerprint must match the named
+identity. Use `assetTypes: ["authorization-grant"]`, repo namespaces and tier
+channels to scope a revocation. Once effective, signatures at or after
+`effectiveAt` and signatures inside the inclusive compromise interval are
+unusable. Earlier signatures remain valid. An omitted compromise end is open
+ended. An end requires a start and must follow it. Rotation still uses the
+existing keyring's dual-signed chain; it does not erase historical revocations.
+
+Authority-invalid grants are excluded individually and reported in the read
+result's `rejected` collection. Other valid history remains usable. The verify
+command reports these rejections as exit 6, even after rebuilding its index.
 
 ## Signed storage API
 

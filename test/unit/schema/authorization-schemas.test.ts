@@ -8,6 +8,7 @@ import { loadSchemaCatalog } from '../../../src/schema/index.js';
 const root = resolve(import.meta.dirname, '../../..');
 const read = (path: string) => JSON.parse(readFileSync(resolve(root, path), 'utf8'));
 const authorities: Array<[EffectSchemaName, string, string, string]> = [
+  ['keyRevocation', 'effects', 'key-revocation.', 'schemas/effects/EffectKeyRevocation.v1.schema.json'],
   ['authorizationGrantV2', 'effects', 'grant-v2.', 'schemas/effects/AuthorizationGrant.v2.schema.json'],
   ['hitlPolicy', 'policy', 'hitl-policy.', 'schemas/policy/HitlPolicy.v1.schema.json'],
   ['hitlAction', 'policy', 'hitl-action.', 'schemas/policy/HitlActionDescriptor.v1.schema.json'],
@@ -24,7 +25,7 @@ describe('authorization schema authorities', () => {
       });
     }
   }
-  it('publishes all four authorities with their valid and invalid fixtures', () => {
+  it('publishes all authorization authorities with their valid and invalid fixtures', () => {
     const loaded = loadSchemaCatalog({ rootDir: root });
     expect(loaded.valid, JSON.stringify(loaded.diagnostics)).toBe(true);
     for (const [, , , path] of authorities) {

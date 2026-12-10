@@ -18,6 +18,7 @@ import { fileDigestVerifier } from '../../../src/effects/verifiers/file.js';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { action, context } from '../../fixtures/policy/hitl.js';
+import { installAuthorizationRoot, authorizationRoot } from '../../fixtures/effects/authorization-trust.js';
 import { harness } from '../effects/helpers.js';
 const fixture = (path: string) => readFileSync(new URL(`../../fixtures/${path}`, import.meta.url), 'utf8');
 const grant = (tier: AuthorizationGrantV2['tier']): AuthorizationGrantV2 => JSON.parse(fixture(`effects/valid/grant-v2.${tier}.json`));
@@ -28,6 +29,8 @@ describe('tier compatibility and execution boundary', () => {
     try {
       const ledger = h.ledger();
       const g = grant(tier);
+      g.keyId = g.signer.keyId = (await ledger.signingKey()).keyid;
+      await installAuthorizationRoot(h.dir, authorizationRoot([tier]), ledger.now());
       const stored = await recordAuthorizationGrant(ledger, g);
       const read = await readAuthorizationGrants(ledger);
       expect(read.failures).toEqual([]);

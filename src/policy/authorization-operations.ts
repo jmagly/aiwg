@@ -94,7 +94,7 @@ export async function authorizationHealth(projectDir: string, now = Date.now()) 
   const ledger = await authorizationReadLedger(projectDir);
   const read = await readAuthorizationGrants(ledger);
   const entries = authorizationEntries(read.grants, now);
-  let unverifiable: number | null = 0;
+  let unverifiable: number | null = read.rejected?.length ?? 0;
   if (read.failures.length) {
     const segments = await readAllSegments(ledger.paths());
     // Count untrusted records only; never expose their fields or treat them as authority.
@@ -105,6 +105,8 @@ export async function authorizationHealth(projectDir: string, now = Date.now()) 
   return { active: entries.filter(e => e.status === 'active').length,
     expiringSoon: entries.filter(e => e.status === 'active' && e.grant.expiresAt !== 'until-revoked'
       && Number.isFinite(Date.parse(e.grant.expiresAt)) && Date.parse(e.grant.expiresAt) <= now + AUTHORIZATION_EXPIRING_SOON_MS).length,
-    expiringSoonWindowMs: AUTHORIZATION_EXPIRING_SOON_MS, unverifiable, failures: read.failures,
+    expiringSoonWindowMs: AUTHORIZATION_EXPIRING_SOON_MS, unverifiable, failures: [...read.failures, ...(read.rejected ?? [])],
     index: await inspectAuthorizationIndex(ledger, read) };
 }
+
+export { authorizationPrincipals, updateAuthorizationTrust } from './authorization-trust-operations.js';
