@@ -3,6 +3,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canonicalJson } from '../security/artifact-trust.js';
 import { AUTHORIZATION_GRANT_KIND, assertAuthorizationGrant, authorizationGrantIdentity, readAuthorizationGrant, type ReadAuthorizationGrant } from './authorization-grant.js';
+import { readAuthorizationTrust, readOptionalAuthorizationTrust, grantDelegationFailure } from './authorization-trust.js';
 import { integrityError } from './errors.js';
 import { payloadDigest } from './identity.js';
 import { assertKeyring } from './keyring.js';
@@ -20,6 +21,7 @@ export interface StoredAuthorizationGrant {
 export interface AuthorizationGrantRead {
   grants: StoredAuthorizationGrant[];
   failures: LedgerVerifyFailure[];
+  rejected?: LedgerVerifyFailure[];
 }
 
 /** Fail closed on ledger damage. Expired/revoked grants remain history; matching belongs to #4001. */
@@ -34,7 +36,17 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
   try { assertKeyring(ring, ledger.scope); }
   catch { return { grants: [], failures: [{ reason: 'keyring-invalid' }] }; }
   const grants: StoredAuthorizationGrant[] = [];
+  let trust: Awaited<ReturnType<typeof readAuthorizationTrust>> | undefined;
+  const now = ledger.now();
+  if (segments.some(s => s.lines.some(r => r.decoded?.statement.predicate.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v2'))) {
+    try { trust = await readAuthorizationTrust(ledger.projectDir, now); }
+    catch { return { grants: [], failures: [{ reason: 'authorization-trust-unavailable' }] }; }
+  } else {
+    try { trust = await readOptionalAuthorizationTrust(ledger.projectDir, now); }
+    catch { return { grants: [], failures: [{ reason: 'authorization-trust-unavailable' }] }; }
+  }
   const failures: LedgerVerifyFailure[] = [];
+  const rejected: LedgerVerifyFailure[] = [];
   for (const segment of segments) {
     let previous: string | null = null;
     if (segment.torn) failures.push({ reason: 'segment-torn', writer: segment.writer });
@@ -46,6 +58,13 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
       }
       previous = line.recordHash;
       if (predicate.kind === AUTHORIZATION_GRANT_KIND && predicate.phase === 'intent') {
+        const grant = predicate.authorizationGrant!;
+        if (trust) {
+          const keyId = line.envelope.signatures[0].keyid;
+          // An authority-invalid grant is unusable, but does not erase earlier valid history.
+          const reason = grantDelegationFailure(trust!, grant, keyId, predicate.recordedAt, now);
+          if (reason) { rejected.push({ reason, writer: segment.writer, seq: read.index }); continue; }
+        }
         grants.push({ grant: readAuthorizationGrant(predicate.authorizationGrant!), effectId: predicate.effectId, recordHash: line.recordHash });
       }
     }
@@ -54,7 +73,7 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
   const tombstoned = new Set(segments.flatMap(segment => segment.lines.flatMap(read =>
     read.decoded?.statement.predicate.phase === 'tombstone' ? [read.decoded.statement.predicate.effectId] : [])));
   return { grants: failures.length ? [] : grants.filter(entry => !tombstoned.has(entry.effectId))
-    .sort((a, b) => a.effectId.localeCompare(b.effectId)), failures };
+    .sort((a, b) => a.effectId.localeCompare(b.effectId)), failures, ...(rejected.length ? { rejected } : {}) };
 }
 
 const indexPath = (ledger: EffectLedger) => join(ledger.paths().root, 'authorization-index.json');
@@ -114,7 +133,7 @@ export async function verifyAuthorizationGrants(ledger: EffectLedger) {
       if (stat.isFile()) current = await readFile(indexPath(ledger), 'utf8');
     } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
     const indexChanged = current !== expected || !privateFile;
-    const failures = [...read.failures];
+    const failures = [...read.failures, ...(read.rejected ?? [])];
     if ((!privateFile || current !== null) && indexChanged) failures.push({ reason: 'authorization-index-mismatch' });
     // A missing derived index is safe to rebuild; no grant data is trusted from it.
     if (indexChanged) await replaceFile(paths.root, indexPath(ledger), expected);

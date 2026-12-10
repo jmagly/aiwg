@@ -33,6 +33,7 @@ const ARTIFACTS: Record<string, string> = {
   'decision-reconcile.': 'effects.decision-reconcile',
   'record.': 'effects.record',
   'grant.': 'effects.authorization-grant',
+  'key-revocation.': 'effects.key-revocation',
   'grant-v2.': 'effects.authorization-grant-v2',
   'checkpoint.': 'effects.checkpoint',
   'keyring.': 'effects.keyring',
@@ -66,7 +67,7 @@ describe('effect ledger v1 schema catalog', () => {
     expect(read('schemas/catalog/catalog.json').domains).toContain('domains/effects.json');
     expect(manifest.artifacts.map((entry: any) => entry.logicalName).sort()).toEqual(Object.values(ARTIFACTS).sort());
     expect(readdirSync(path.join(rootDir, 'schemas/effects')).sort()).toEqual([
-      'AuthorizationGrant.v1.schema.json', 'AuthorizationGrant.v2.schema.json', 'EffectCheckpoint.v1.schema.json', 'EffectDecisionReconcile.v1.schema.json', 'EffectKeyring.v1.schema.json', 'EffectRecord.v1.schema.json', 'EffectVerifierResult.v1.schema.json',
+      'AuthorizationGrant.v1.schema.json', 'AuthorizationGrant.v2.schema.json', 'EffectCheckpoint.v1.schema.json', 'EffectDecisionReconcile.v1.schema.json', 'EffectKeyRevocation.v1.schema.json', 'EffectKeyring.v1.schema.json', 'EffectRecord.v1.schema.json', 'EffectVerifierResult.v1.schema.json',
     ]);
   });
 

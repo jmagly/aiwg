@@ -406,3 +406,37 @@ GRADE B; corpus final LOW). Its all-deny control and reported omitted approvals
 motivate checking both obligations. Small selected checkpoints, pinned versions
 and controlled environments limit those observations; no generalization is
 claimed. The corpus was unavailable during implementation.
+
+## Trust-root principals and per-tier delegation
+
+V2 grants bind their signer to the existing artifact trust root. Root and delegated
+roles carry `authorizationScope: {tiers, categories, repos, environments, resources}`.
+Delegations must narrow their parent; a standard-only delegation cannot sign an
+administrative grant. Administrative and break-glass grants continue to escalate
+with `authorization-tier-unavailable`. See [the grant contract](../contracts/authorization-grant.v1.md#principal-delegation-and-key-revocation-4931)
+for scope syntax, signing-time validity and compromise intervals.
+
+Place the current signed root at `security/artifact-trust-root.json` under the
+configured artifact root. Bootstrap its exact bytes with an independently obtained
+fingerprint using `aiwg verify trust bootstrap --root ROOT --fingerprint SHA256
+--state STATE`, where STATE is `security/artifact-trust-state.json` under that
+same artifact root. The ordinary trust bootstrap and transition commands remain
+the lifecycle authority; this adds no separate principal or revocation database.
+
+```bash
+aiwg config authorization principals --target /path/to/project --json
+aiwg config authorization delegate --next-root-file next-root.json --delegation-ref routine --target /path/to/project
+aiwg config authorization revoke-key --next-root-file revoked-root.json --key-id sha256:FULL_PUBLIC_KEY_FINGERPRINT --target /path/to/project
+```
+
+`principals` lists the pinned root's public identities, delegations and revocations.
+For `delegate`, prepare a next-version root adding or changing the named delegation.
+For `revoke-key`, add an `EffectKeyRevocation` entry for that key to the next root's
+existing `revocations` array, including effective time, compromise interval and
+reason. Sign each candidate with the root authorities offline. These commands
+validate the candidate, verify both old and new root thresholds, then install its
+exact bytes and advance the existing pinned state. They do not collect private
+keys or new human approvals. All inputs have flags; missing values, duplicate
+flags and positional inputs are errors in headless runs. A crash during the two
+file replacements leaves a digest mismatch and fails closed; recover the matching
+root/state pair through the existing trust lifecycle before issuing V2 grants.

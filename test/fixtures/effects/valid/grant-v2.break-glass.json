@@ -53,8 +53,10 @@
     "state": "active"
   },
   "tier": "break-glass",
+  "keyId": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "delegationRef": "operator-standard",
   "signer": {
-    "keyId": "key-1",
+    "keyId": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     "principal": "operator@example.test"
   },
   "actionDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",

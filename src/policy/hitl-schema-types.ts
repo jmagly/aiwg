@@ -96,6 +96,8 @@ export type AuthorizationGrantV2 = {
   "actionDigest"?: string;
   "reason"?: string;
   "reviewRequiredBy"?: string;
+  "keyId": string;
+  "delegationRef": string;
 } & ({
   "tier": "standard";
 } | {

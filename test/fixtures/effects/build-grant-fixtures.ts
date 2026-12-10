@@ -30,7 +30,8 @@ export function buildGrantFixtures(): Map<string, unknown> {
   put(false, 'missing-question', grant => { delete grant.questionDigest; });
   const v2 = (tier: AuthorizationGrantV2['tier']): AuthorizationGrantV2 => ({
     ...grantFixture(), apiVersion: 'authorization-grant.aiwg.io/v2', tier,
-    signer: { keyId: 'key-1', principal: 'operator@example.test' },
+    keyId: `sha256:${'d'.repeat(64)}`, delegationRef: 'operator-standard',
+    signer: { keyId: `sha256:${'d'.repeat(64)}`, principal: 'operator@example.test' },
     ...(tier !== 'standard' ? { actionDigest: `sha256:${'c'.repeat(64)}` } : {}),
     ...(tier === 'break-glass' ? { reason: 'Synthetic emergency review', reviewRequiredBy: '2026-09-25T10:00:00Z' } : {}),
   });
@@ -41,6 +42,8 @@ export function buildGrantFixtures(): Map<string, unknown> {
     const grant = v2(tier); mutate(grant);
     fixtures.set(`invalid/grant-v2.${tier}.${name}.json`, grant);
   };
+  invalidV2('standard', 'missing-key-id', grant => { delete grant.keyId; });
+  invalidV2('standard', 'missing-delegation', grant => { delete grant.delegationRef; });
   invalidV2('standard', 'invalid-tier', grant => { grant.tier = 'root'; });
   for (const tier of ['administrative', 'break-glass'] as const) {
     invalidV2(tier, 'missing-action-digest', grant => { delete grant.actionDigest; });

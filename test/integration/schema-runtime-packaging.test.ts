@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTemporaryHome } from '../helpers/temporary-home.mjs';
+import { buildCliPackage } from '../../tools/release/build-cli-package.mjs';
 
 const repo = resolve(import.meta.dirname, '../..');
 let scratch: string;
@@ -68,6 +69,23 @@ afterAll(() => {
 });
 
 describe('packed schema runtime (#4685)', () => {
+  it('ships and compiles the effect revocation authority in the lightweight CLI', async () => {
+    const stage = join(scratch, 'lightweight');
+    await buildCliPackage({ outputDir: stage });
+    symlinkSync(join(repo, 'node_modules'), join(stage, 'node_modules'), 'dir');
+    const result = node(['--input-type=module', '--eval', `
+      import assert from 'node:assert/strict';
+      const { isEffectSchemaValid } = await import(${JSON.stringify(pathToFileURL(join(stage, 'dist/src/effects/schema.js')).href)});
+      assert(isEffectSchemaValid('keyRevocation', {
+        schemaVersion: 'aiwg.effect.key-revocation.v1', keyId: 'sha256:' + 'a'.repeat(64),
+        identityId: 'synthetic', effectiveAt: '2026-12-01T00:00:00Z', reason: 'synthetic',
+        scope: { assetTypes: ['authorization-grant'], namespaces: ['example/repo'], channels: ['standard'] }
+      }));
+      assert(!isEffectSchemaValid('keyRevocation', {}));
+    `]);
+    expect(result.status, result.stderr).toBe(0);
+  });
+
   it.each([false, true])('creates and recovers checkpoint with handoff=%s', handoff => {
     const created = cli('create', ...(handoff ? ['--handoff'] : []), '--name', handoff ? 'handoff' : 'plain');
     expect(created.status, created.stderr).toBe(0);

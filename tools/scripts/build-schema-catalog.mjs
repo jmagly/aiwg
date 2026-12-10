@@ -39,13 +39,17 @@ function trackedSchemas() {
 function authorizationDomain() {
   const filename = resolve(root, 'schemas/catalog/domains/effects.json');
   const domain = JSON.parse(readFileSync(filename, 'utf8'));
-  const authority = 'schemas/effects/AuthorizationGrant.v2.schema.json';
-  const schema = JSON.parse(readFileSync(resolve(root, authority), 'utf8'));
-  const logicalName = 'effects.authorization-grant-v2';
+  const specs = [
+    ['schemas/effects/AuthorizationGrant.v2.schema.json', 'effects.authorization-grant-v2', '2.0.0'],
+    ['schemas/effects/EffectKeyRevocation.v1.schema.json', 'effects.key-revocation', '1.0.0'],
+  ];
   const legacy = domain.artifacts.find(entry => entry.logicalName === 'effects.authorization-grant');
-  const artifacts = domain.artifacts.filter(entry => entry.logicalName !== logicalName);
-  artifacts.push({ ...legacy, logicalName, id: schema.$id, version: '2.0.0',
-    authority: { kind: 'canonical', path: authority }, ...authorizationMetadata(authority) });
+  const artifacts = domain.artifacts.filter(entry => !specs.some(([, name]) => entry.logicalName === name));
+  for (const [authority, logicalName, version] of specs) {
+    const schema = JSON.parse(readFileSync(resolve(root, authority), 'utf8'));
+    artifacts.push({ ...legacy, logicalName, id: schema.$id, version,
+      authority: { kind: 'canonical', path: authority }, ...authorizationMetadata(authority) });
+  }
   const rendered = `${JSON.stringify({ ...domain, artifacts }, null, 2)}\n`;
   if (checkOnly) {
     if (readFileSync(filename, 'utf8') !== rendered) {
@@ -109,6 +113,7 @@ for (const record of records) {
 // the generated inventory; domain catalog JSON is never edited by hand.
 function authorizationMetadata(path) {
   const specs = {
+    'schemas/effects/EffectKeyRevocation.v1.schema.json': ['effects', 'key-revocation.', 'src/effects/key-revocation.ts'],
     'schemas/effects/AuthorizationGrant.v2.schema.json': ['effects', 'grant-v2.', 'src/effects/authorization-grant.ts'],
     'schemas/policy/HitlPolicy.v1.schema.json': ['policy', 'hitl-policy.', 'src/policy/hitl-validation.ts'],
     'schemas/policy/HitlActionDescriptor.v1.schema.json': ['policy', 'hitl-action.', 'src/policy/hitl.ts'],

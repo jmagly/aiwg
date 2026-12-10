@@ -20,6 +20,7 @@ export const EFFECT_SCHEMA_IDS = Object.freeze({
   hitlReceipt: 'https://aiwg.io/schemas/policy/HitlReceipt.v1.schema.json',
   record: 'https://aiwg.io/schemas/effects/EffectRecord.v1.schema.json',
   checkpoint: 'https://aiwg.io/schemas/effects/EffectCheckpoint.v1.schema.json',
+  keyRevocation: 'https://aiwg.io/schemas/effects/EffectKeyRevocation.v1.schema.json',
   keyring: 'https://aiwg.io/schemas/effects/EffectKeyring.v1.schema.json',
   verifierResult: 'https://aiwg.io/schemas/effects/EffectVerifierResult.v1.schema.json',
 } as const);
@@ -36,6 +37,7 @@ const SCHEMA_FILES: Record<EffectSchemaName, string> = {
   hitlReceipt: '../policy/HitlReceipt.v1.schema.json',
   record: 'EffectRecord.v1.schema.json',
   checkpoint: 'EffectCheckpoint.v1.schema.json',
+  keyRevocation: 'EffectKeyRevocation.v1.schema.json',
   keyring: 'EffectKeyring.v1.schema.json',
   verifierResult: 'EffectVerifierResult.v1.schema.json',
 };

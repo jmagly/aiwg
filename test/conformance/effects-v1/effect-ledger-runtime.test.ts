@@ -34,6 +34,7 @@ const scope = { tenant: 'local', project: 'example/repo', subsystem: 'delivery' 
 const schemaFor = (name: string): EffectSchemaName => name.startsWith('record.') ? 'record'
   : name.startsWith('decision-reconcile.') ? 'decisionReconcile'
   : name.startsWith('grant.') ? 'authorizationGrant'
+  : name.startsWith('key-revocation.') ? 'keyRevocation'
   : name.startsWith('grant-v2.') ? 'authorizationGrantV2'
   : name.startsWith('checkpoint.') ? 'checkpoint' : name.startsWith('keyring.') ? 'keyring' : 'verifierResult';
 

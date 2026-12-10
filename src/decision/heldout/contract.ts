@@ -43,6 +43,8 @@ const D29_PUBLIC_DEMO_CORPORA = new Set([
   'sha256:c4a0f5d2a4000091cb435e75a3caca48ae0f4478b03f24a619132ce8bec260de',
   // Generator d29-synthetic/v8 public development corpus (seed d29-study-v8); refused preemptively.
   'sha256:ecf148eaea5e7da9e65e481698e12b7d3ecbc431ded55e61cb2fb97a5f285dcf',
+  // Public v8 corpus after #4931's trust-source refactor; retain historical refusals.
+  'sha256:da3158a9c6c272614b40c0aa87b3e1d6047d421b18ef544b234fa085976af6b1',
 ]);
 const limits = { ...DEFAULT_ENTRY_LIMITS, serializedBytes: 32_000_000, properties: 1_000_000,
   arrayLength: 20000, entries: 2_000_000, memoryBytes: 256_000_000 };

@@ -124,3 +124,5 @@ export type { AuthorizationGrantRead, StoredAuthorizationGrant } from './authori
 
 export { assertDecisionEffectBinding, decisionEffectId, type DecisionEffectBinding } from './decision-binding.js';
 export { reconcileDecisions, decisionReconciliationText, type DecisionReconciliation } from './decision-reconcile.js';
+
+export { effectKeyRevokedAt, type EffectKeyRevocation } from './key-revocation.js';

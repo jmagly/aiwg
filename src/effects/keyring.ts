@@ -158,3 +158,5 @@ export function rotateKeyring(
   assertKeyring(next);
   return next;
 }
+
+export { effectKeyRevokedAt, type EffectKeyRevocation } from './key-revocation.js';

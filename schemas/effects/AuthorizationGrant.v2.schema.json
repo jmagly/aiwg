@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aiwg.io/schemas/authorization-grant.aiwg.io/v2",
   "title": "Authorization grant v2",
-  "description": "Tiered human grant. Signer metadata is descriptive in this slice; privileged tiers cannot authorize execution.",
+  "description": "Tiered human grant bound to a trust-root principal, signing key and delegation. Privileged tiers still require escalation.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,7 +18,9 @@
     "expiresAt",
     "revocation",
     "tier",
-    "signer"
+    "signer",
+    "keyId",
+    "delegationRef"
   ],
   "properties": {
     "apiVersion": {
@@ -244,6 +246,12 @@
     },
     "reviewRequiredBy": {
       "$ref": "#/$defs/timestamp"
+    },
+    "keyId": {
+      "$ref": "#/$defs/digest"
+    },
+    "delegationRef": {
+      "$ref": "#/$defs/identifier"
     }
   },
   "allOf": [
