@@ -19,6 +19,7 @@ import { reviewDigest } from '../../../src/decision/review/validate.js';
 import { buildDecisionFixtures } from './build-decision-fixtures.js';
 import { buildKeyRevocationFixtures } from './build-key-revocation-fixtures.js';
 import { buildBundleFixtures } from './build-bundle-fixtures.js';
+import { buildRoleFixtures } from './build-role-fixtures.js';
 import { buildGrantFixtures } from './build-grant-fixtures.js';
 
 export const FIXTURE_ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -190,6 +191,7 @@ export function buildEffectFixtures(): Map<string, string> {
   const keyB = fixtureKey('b');
   const files = new Map<string, string>();
   const put = (file: string, value: unknown) => files.set(file, `${JSON.stringify(value, null, 2)}\n`);
+  for (const [file, value] of buildRoleFixtures()) put(file, value);
   for (const [file, value] of buildGrantFixtures()) put(file, value);
   for (const [file, value] of buildDecisionFixtures()) put(file, value);
 

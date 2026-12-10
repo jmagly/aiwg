@@ -12,6 +12,8 @@
  */
 
 import type { CommandMetadata, Extension, SkillMetadata } from '../types.js';
+import { modelsCommand, rolesCommand } from './worker-access.js';
+export { modelsCommand, rolesCommand } from './worker-access.js';
 import { daemonCommand, behaviorCommand, daemonInitCommand, housekeeperCommand } from './daemon.js';
 export { daemonCommand, behaviorCommand, daemonInitCommand, housekeeperCommand } from './daemon.js';
 
@@ -402,24 +404,7 @@ export const useCommand: Extension = {
   } satisfies SkillMetadata,
 };
 
-export const modelsCommand: Extension = {
-  id: 'models',
-  type: 'command',
-  name: 'Models',
-  description: 'Audit, resolve, validate, migrate, and safely update model policy',
-  version: '1.0.0',
-  capabilities: ['cli', 'models', 'audit', 'configuration'],
-  keywords: ['models', 'model policy', 'tier', 'audit', 'resolve', 'migrate'],
-  category: 'catalog',
-  platforms: { generic: 'full' },
-  deployment: { pathTemplate: '.{platform}/commands/{id}.md', core: true },
-  metadata: {
-    type: 'command',
-    template: 'utility',
-    argumentHint: '<audit|list|resolve|set-default|set|validate|migrate> [options]',
-    allowedTools: ['Read', 'Write', 'Glob'],
-  } satisfies CommandMetadata,
-};
+
 
 export const jobCommand: Extension = {
   id: 'job',
@@ -3909,6 +3894,7 @@ export const commandDefinitions: Extension[] = [
   // Framework (6)
   useCommand,
   modelsCommand,
+  rolesCommand,
   jobCommand,
   cockpitCommand,
   listCommand,

@@ -1,4 +1,5 @@
 // Captures durable grants exclusively through confirmed native MCP form elicitation.
+import { registerRoleAuthorizationTool } from './role-authorization.mjs';
 import { randomUUID } from 'node:crypto';
 import { access } from 'node:fs/promises';
 import { z } from 'zod';
@@ -24,6 +25,7 @@ async function authorizationApi(module) {
 }
 
 export function registerAuthorizationTools(server, { projectRoot }) {
+  registerRoleAuthorizationTool(server, { projectRoot, authorizationApi, reply });
   const lookupSchema = z.strictObject({
     operation: z.enum(['list', 'search', 'explain']), status: z.enum(['active', 'expired', 'revoked']).optional(),
     query: z.string().min(1).max(4096).optional(), action: z.record(z.string(), z.unknown()).optional(),

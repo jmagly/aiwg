@@ -12,6 +12,7 @@ import { integrityError } from './errors.js';
 
 export const EFFECT_SCHEMA_IDS = Object.freeze({
   authorizationBundle: 'https://aiwg.io/schemas/effects/AuthorizationBundle.v1.schema.json',
+  roleBundle: 'https://aiwg.io/schemas/policy/RoleBundle.v1.schema.json',
   decisionReconcile: 'https://aiwg.io/schemas/effects/EffectDecisionReconcile.v1.schema.json',
   decisionBinding: 'https://aiwg.io/schemas/effects/EffectDecisionReconcile.v1.schema.json#/$defs/binding',
   authorizationGrant: 'https://aiwg.io/schemas/authorization-grant.aiwg.io/v1',
@@ -30,6 +31,7 @@ export type EffectSchemaName = keyof typeof EFFECT_SCHEMA_IDS;
 
 const SCHEMA_FILES: Record<EffectSchemaName, string> = {
   authorizationBundle: 'AuthorizationBundle.v1.schema.json',
+  roleBundle: '../policy/RoleBundle.v1.schema.json',
   decisionReconcile: 'EffectDecisionReconcile.v1.schema.json',
   decisionBinding: 'EffectDecisionReconcile.v1.schema.json',
   authorizationGrant: 'AuthorizationGrant.v1.schema.json',

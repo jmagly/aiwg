@@ -91,7 +91,7 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
   if (!Number.isFinite(qualification.now) || Date.parse(result.expiresAt) <= qualification.now) {
     throw new Error('Worker invocation is expired or has no validation clock');
   }
-  await checkWorkerAuthorization({}, result.authorization, new Date(qualification.now).toISOString());
+  await checkWorkerAuthorization(result, result.authorization, new Date(qualification.now).toISOString());
   if (qualification.adapter.id !== qualification.adapterId) {
     throw new Error('Worker invocation adapter identity mismatch');
   }
@@ -197,7 +197,7 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
       const needsPrompt = result.stdin !== 'closed' || result.argv.includes(result.briefPath);
       const binding = { quotaScope: qualification.quotaScope, request: { role: qualification.role, task: qualification.task ?? null,
         group: result.selected.group, workdir: result.cwd },
-        invocation: { ...(result.authorization ? { authorization: result.authorization } : {}), cwd: result.cwd, briefPath: result.briefPath, briefDigest: result.briefDigest, stdin: result.stdin, selected: result.selected },
+        invocation: { ...(result.accessRole ? { accessRole: result.accessRole } : {}), ...(result.authorization ? { authorization: result.authorization } : {}), cwd: result.cwd, briefPath: result.briefPath, briefDigest: result.briefDigest, stdin: result.stdin, selected: result.selected },
         paths: { ...workerOutputPaths(result), ...(needsPrompt ? { workerBrief: promptPath } : {}) } };
       // Reserve every output before shell redirection or vendor-owned final writes.
       // Noclobber also protects stream files created between reservation and exec.

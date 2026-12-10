@@ -30,6 +30,7 @@ const sha256Hex = (bytes: string | Uint8Array) => createHash('sha256').update(by
 const listDir = (kind: 'valid' | 'invalid') => readdirSync(path.join(rootDir, fixtureDir, kind)).filter(f => f.endsWith('.json')).sort().map(f => `${fixtureDir}/${kind}/${f}`);
 
 const ARTIFACTS: Record<string, string> = {
+  'role-bundle.': 'effects.role-bundle',
   'decision-reconcile.': 'effects.decision-reconcile',
   'bundle.': 'effects.authorization-bundle',
   'record.': 'effects.record',

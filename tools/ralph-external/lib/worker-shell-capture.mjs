@@ -14,7 +14,7 @@ import { publishWorkerRecord, stableTaskChainDigest } from '../session-launcher.
 export async function reserveShellWorkerCapture({ request, invocation, paths }) {
   const { inspectWorkerPath: inspect } = await importImpl(import.meta.url, 'serve/worker-invocation-paths.js');
   const { checkWorkerAuthorization } = await importImpl(import.meta.url, 'serve/worker-authorization.js');
-  await checkWorkerAuthorization({}, invocation.authorization);
+  await checkWorkerAuthorization(invocation, invocation.authorization);
   const cwd = await realpath(invocation.cwd);
   const key = createHash('sha256').update(JSON.stringify([request.role, request.task, cwd])).digest('hex');
   const captureRoot = dirname(paths.final), runDir = join(captureRoot, `.shell-${key}`);

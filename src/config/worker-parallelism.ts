@@ -38,6 +38,18 @@ export interface WorkerMember {
   priority?: number;
 }
 export interface WorkerExecution {
+  /** Compiled access roles narrow existing driver permissions; unsupported controls refuse launch. */
+  allowTools?: string[];
+  denyTools?: string[];
+  allowedPaths?: string[];
+  forbiddenPaths?: string[];
+  briefAllowedPaths?: string[];
+  inheritedAllowedPaths?: string[];
+  roleName?: string;
+  blastRadiusCeiling?: import('../roles/compile.js').BlastRadius;
+  gateRequiredFor?: import('../roles/compile.js').BlastRadius[];
+  hitlCategories?: import('../policy/hitl-types.js').HitlProfile['categories'];
+  auditLevel?: 'minimal' | 'standard' | 'verbose';
   launchMode?: 'systemd-unit' | 'native-sandbox';
   isolation?: 'worktree' | 'snapshot' | 'isolated-copy';
   sandbox?: 'read-only' | 'workspace-write' | 'external';

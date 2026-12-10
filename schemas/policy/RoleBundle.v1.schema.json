@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/policy/RoleBundle.v1.schema.json",
+  "title": "Signed access role bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "roleYaml",
+    "roleDigest",
+    "workspace",
+    "assignment",
+    "grantId",
+    "effectId",
+    "recordHash",
+    "signer",
+    "delegationRef"
+  ],
+  "properties": {
+    "apiVersion": {
+      "const": "role-bundle.aiwg.io/v1"
+    },
+    "roleYaml": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 65536
+    },
+    "roleDigest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "workspace": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent",
+        "repo",
+        "environment"
+      ],
+      "properties": {
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "environment": {
+          "enum": [
+            "local",
+            "development",
+            "test",
+            "testnet"
+          ]
+        }
+      }
+    },
+    "grantId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "effectId": {
+      "type": "string",
+      "pattern": "^eff1_[a-z2-7]{52}$"
+    },
+    "recordHash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "signer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "keyId",
+        "principal"
+      ],
+      "properties": {
+        "keyId": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "principal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "delegationRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      }
+    },
+    "delegationRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    }
+  }
+}

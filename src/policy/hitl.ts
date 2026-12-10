@@ -1,3 +1,4 @@
+import { roleHitlRestriction } from '../roles/hitl.js';
 // Resolves bounded HITL authorization without I/O, clocks, or prompt-text authority.
 import { createHash } from 'node:crypto';
 import { HITL_CATEGORIES, HITL_ENVIRONMENTS, type HitlAction, type HitlContext,
@@ -51,7 +52,7 @@ function grant(p: HitlProfile, a: HitlAction, now: number): boolean {
     && (a.impact === 'low' || (a.impact === 'medium' && p.maxImpact === 'medium'));
 }
 export function resolveHitlAuthorization(action: unknown, context: HitlContext): HitlResolution {
-  const policyVersion = hitlPolicyVersion(context.layers);
+  const policyVersion = context.accessRole ? hitlDigest({ layers: context.layers, accessRole: context.accessRole }) : hitlPolicyVersion(context.layers);
   let nearestGrant: HitlResolution['nearestGrant'];
   const result = (decision: HitlResolution['decision'], reason: string, provenance: HitlResolution['provenance'],
     matchedProfile: string | null = null): HitlResolution => ({ decision,
@@ -60,6 +61,10 @@ export function resolveHitlAuthorization(action: unknown, context: HitlContext):
       policyVersion, matchedProfile, provenance, ...(nearestGrant && decision === 'escalate' ? { nearestGrant } : {}) });
   if (context.platform) return result(context.platform === 'deny' ? 'deny' : 'escalate', 'platform-constraint', 'platform');
   if (!validHitlAction(action)) return result('escalate', 'invalid-action-descriptor', 'default');
+  if (context.accessRole) {
+    const restriction = roleHitlRestriction(context.accessRole.role, action, context.accessRole.brief);
+    if (restriction) return result(restriction.decision, restriction.reason, 'explicit-deny');
+  }
   if (unsafeDurableAction(action)) return result('escalate', 'safety-category-requires-explicit-review', 'platform');
   // Revalidate even when invoked directly with objects that bypassed the config loader.
   if (context.layers.some(l => validateHitlPolicy(l.policy).length)) return result('escalate', 'invalid-policy', 'default');

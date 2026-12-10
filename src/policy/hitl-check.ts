@@ -52,7 +52,7 @@ export async function canonicalHitlAction(projectDir: string, input: unknown): P
 
 /** No receipt, no automatic action. Errors retain the caller's existing review path. */
 export async function checkHitlAuthorization(projectDir: string, input: unknown,
-  options: Partial<Pick<HitlContext, 'now' | 'platform' | 'expectedPolicyVersion' | 'sessionAuthorization' | 'grantId'>> & { receipt?: HitlReceiptRef; decisionEffect?: DecisionEffectBinding } = {}): Promise<HitlCheck> {
+  options: Partial<Pick<HitlContext, 'now' | 'platform' | 'expectedPolicyVersion' | 'sessionAuthorization' | 'grantId' | 'accessRole'>> & { receipt?: HitlReceiptRef; decisionEffect?: DecisionEffectBinding } = {}): Promise<HitlCheck> {
   let context: HitlContext = { ...options, now: options.now ?? new Date().toISOString(), layers: [] };
   try {
     const loaded = await loadHitlLayers(projectDir);

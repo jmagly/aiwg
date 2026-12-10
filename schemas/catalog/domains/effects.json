@@ -303,6 +303,45 @@
       }
     },
     {
+      "logicalName": "effects.role-bundle",
+      "id": "https://aiwg.io/schemas/policy/RoleBundle.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/policy/RoleBundle.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "schemas.policy.rolebundle.v1",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/roles/bundle.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/effects/valid/role-bundle.assignment.json"
+        ],
+        "invalid": [
+          "test/fixtures/effects/invalid/role-bundle.invalid-environment.json",
+          "test/fixtures/effects/invalid/role-bundle.missing-digest.json",
+          "test/fixtures/effects/invalid/role-bundle.unknown-field.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
       "logicalName": "effects.authorization-grant-v2",
       "id": "https://aiwg.io/schemas/authorization-grant.aiwg.io/v2",
       "version": "2.0.0",

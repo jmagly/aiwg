@@ -1853,6 +1853,27 @@
             "bundleDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
           }
         },
+        "accessRole": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "digest", "bundlePath", "bundleDigest", "assignment"],
+          "properties": {
+            "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,62}$" },
+            "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+            "bundlePath": { "type": "string", "pattern": "^/" },
+            "bundleDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+            "assignment": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["agent", "repo", "environment"],
+              "properties": {
+                "agent": { "type": "string", "minLength": 1},
+                "repo": { "type": "string", "minLength": 1},
+                "environment": { "enum": ["local", "development", "test", "testnet"]}
+              }
+            }
+          }
+        },
         "invocationId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,51}(?![\\s\\S])" },
         "isolation": {
           "enum": ["systemd-unit", "native-sandbox"]

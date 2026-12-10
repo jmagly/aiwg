@@ -3420,5 +3420,61 @@
         }
       ]
     }
+  },
+  "aiwg_role_grant_request": {
+    "input": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "roleYaml": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        },
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "environment": {
+          "type": "string",
+          "enum": [
+            "local",
+            "development",
+            "test",
+            "testnet"
+          ]
+        },
+        "principal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "delegationRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "expiresAt": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "roleYaml",
+        "agent",
+        "repo",
+        "environment",
+        "principal",
+        "delegationRef",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    }
   }
 }

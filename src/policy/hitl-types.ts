@@ -10,6 +10,8 @@ export interface HitlLayer {
   policy?: HitlPolicy;
 }
 export interface HitlContext {
+  /** Verified host role projection; task descriptors cannot supply this authority. */
+  accessRole?: { role: import('../roles/compile.js').CompiledAccessRole; brief: { allowedPaths: string[]; forbiddenPaths: string[] } };
   now: string;
   layers: HitlLayer[];
   expectedPolicyVersion?: string;
