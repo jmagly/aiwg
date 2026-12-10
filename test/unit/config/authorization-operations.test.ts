@@ -49,6 +49,10 @@ it('explains without receipts or uses, shows differences and safety, and revocat
   await run('explain', '--action-file', join(dir, 'different.json'));
   expect(printed()).toMatchObject({ safetyClassForcesEscalation: true, nearestGrant: { fields: expect.arrayContaining(['target', 'environment']) } });
   await run('revoke', 'grant-issue-filing'); expect(printed().revokes).toBe('grant-issue-filing');
+  const revokedLine = JSON.parse((await readFile(file, 'utf8')).trim().split('\n').at(-1)!);
+  const revokedGrant = JSON.parse(Buffer.from(revokedLine.envelope.payload, 'base64').toString('utf8')).predicate.authorizationGrant;
+  expect(revokedGrant.apiVersion).toBe('authorization-grant.aiwg.io/v1');
+  expect(revokedGrant).not.toHaveProperty('tier');
   await run('check', '--action-file', join(dir, 'action.json')); expect(printed().decision).toBe('escalate');
   await run('list', '--active'); expect(printed().grants).toEqual([]);
   await run('list', '--revoked'); expect(printed().grants.length).toBeGreaterThan(0);

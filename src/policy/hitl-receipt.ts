@@ -10,6 +10,7 @@ import { createVerifierRegistry } from '../effects/verifiers/registry.js';
 import { hitlDigest, resolveHitlAuthorization, validHitlAction } from './hitl.js';
 import { HITL_CATEGORIES, HITL_ENVIRONMENTS, type HitlContext } from './hitl-types.js';
 import { assertDecisionEffectBinding, type DecisionEffectBinding } from '../effects/decision-binding.js';
+import { validHitlReceipt } from './hitl-validation.js';
 import { refreshDurableAuthorization } from './hitl-durable-store.js';
 
 /** Resolve again at receipt time. A preview result supplied by an agent is never trusted. */
@@ -40,6 +41,7 @@ export async function recordHitlAuthorization(ledger: EffectLedger, action: unkn
     } : null,
     origins: context.layers.map(layer => ({ sourceDigest: hitlDigest(layer.source), policyDigest: hitlDigest(layer.policy ?? null) })),
   };
+  if (!validHitlReceipt(receipt)) throw new Error('Invalid HITL receipt');
   assertDigestOnly(receipt);
   const bytes = JSON.stringify(receipt) + '\n';
   const digest = payloadDigest(bytes);

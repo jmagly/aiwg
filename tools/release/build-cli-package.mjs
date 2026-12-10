@@ -105,8 +105,11 @@ export async function buildCliPackage({ outputDir = defaultOutputDir } = {}) {
     await mkdir(path.dirname(path.join(outputDir, source)), { recursive: true });
     await cp(path.join(repoRoot, source), path.join(outputDir, source));
   }
-  await cp(path.join(repoRoot, 'schemas', 'mission-v1.schema.json'), path.join(outputDir, 'schemas', 'mission-v1.schema.json'));
-  await cp(path.join(repoRoot, 'schemas', 'models'), path.join(outputDir, 'schemas', 'models'), { recursive: true });
+  // Runtime schema authorities follow the package manifest, including directories.
+  for (const source of cli.files.filter(file => file.startsWith('schemas/'))) {
+    await mkdir(path.dirname(path.join(outputDir, source)), { recursive: true });
+    await cp(path.join(repoRoot, source), path.join(outputDir, source), { recursive: true });
+  }
   // The package manifest is the sole tool inventory, including directory entries.
   for (const filename of cliToolFiles(repoRoot, cli.files)) {
     const destination = path.join(outputDir, filename);
@@ -115,21 +118,6 @@ export async function buildCliPackage({ outputDir = defaultOutputDir } = {}) {
   }
   await mkdir(path.join(outputDir, 'vscode-extension', 'schemas'), { recursive: true });
   await cp(path.join(repoRoot, 'vscode-extension', 'schemas', 'aiwg.config.v1.json'), path.join(outputDir, 'vscode-extension', 'schemas', 'aiwg.config.v1.json'));
-  await cp(
-    path.join(repoRoot, 'schemas', 'security'),
-    path.join(outputDir, 'schemas', 'security'),
-    { recursive: true },
-  );
-  await cp(
-    path.join(repoRoot, 'schemas', 'decision'),
-    path.join(outputDir, 'schemas', 'decision'),
-    { recursive: true },
-  );
-  await cp(
-    path.join(repoRoot, 'schemas', 'dataset'),
-    path.join(outputDir, 'schemas', 'dataset'),
-    { recursive: true },
-  );
   await cp(path.join(repoRoot, 'bin', 'aiwg.mjs'), path.join(outputDir, 'bin', 'aiwg.mjs'));
   await chmod(path.join(outputDir, 'bin', 'aiwg.mjs'), 0o755);
   await cp(path.join(repoRoot, 'LICENSE'), path.join(outputDir, 'LICENSE'));

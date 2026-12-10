@@ -9,6 +9,8 @@ import { lineFailures, mergeOrder, readAllSegments, readKeyring } from './reader
 import { verifyLedger, type VerifyLedgerOptions } from './verify.js';
 import type { DecodedLine } from './records.js';
 import type { EffectPredicate } from './types.js';
+import { readHitlReceipt } from '../policy/hitl-validation.js';
+import type { AuthorizationTier } from './authorization-grant.js';
 import { assertDecisionEffectBinding, type DecisionEffectBinding } from './decision-binding.js';
 
 export async function decisionEvidence(ledger: EffectLedger, options: VerifyLedgerOptions = {}): Promise<DecodedLine[]> {
@@ -37,6 +39,7 @@ export async function decisionEvidence(ledger: EffectLedger, options: VerifyLedg
 }
 
 export interface DecisionReceipt {
+  tier: AuthorizationTier;
   decision: 'auto-authorized' | 'deny' | 'escalate';
   decisionEffect?: DecisionEffectBinding;
 }
@@ -65,5 +68,5 @@ export async function readDecisionReceipt(ledger: EffectLedger, predicate: Effec
   if (value.decisionEffect !== undefined) {
     try { assertDecisionEffectBinding(value.decisionEffect); } catch { throw integrityError('decision-binding-invalid'); }
   }
-  return value;
+  try { return readHitlReceipt(value); } catch { throw integrityError('decision-receipt-invalid'); }
 }

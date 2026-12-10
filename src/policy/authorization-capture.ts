@@ -23,7 +23,7 @@ export async function prepareAuthorizationGrant(projectDir: string, proposal: Gr
   for (const layer of loaded.layers) {
     if (isAbsolute(layer.source)) workspaces.add(await realpath(dirname(dirname(layer.source))));
   }
-  const grant: AuthorizationGrant = {
+  const grant: unknown = {
     apiVersion: 'authorization-grant.aiwg.io/v1', grantId: `grant-${randomUUID()}`,
     scope: { categories: [...proposal.categories], targets: [...new Set([...proposal.targets, ...[...workspaces].map(path => `workspace:${path}`)])],
       environments: [...proposal.environments], resources: [...proposal.resources], verbs: [...proposal.verbs] },

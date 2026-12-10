@@ -1,6 +1,6 @@
 /**
  * Runtime validation of every effect ledger document against the committed
- * v1 schemas (`schemas/effects/*`). Compiled lazily, once per process.
+ * versioned schemas (`schemas/effects/*`). Compiled lazily, once per process.
  */
 
 import { readFileSync } from 'node:fs';
@@ -14,6 +14,10 @@ export const EFFECT_SCHEMA_IDS = Object.freeze({
   decisionReconcile: 'https://aiwg.io/schemas/effects/EffectDecisionReconcile.v1.schema.json',
   decisionBinding: 'https://aiwg.io/schemas/effects/EffectDecisionReconcile.v1.schema.json#/$defs/binding',
   authorizationGrant: 'https://aiwg.io/schemas/authorization-grant.aiwg.io/v1',
+  authorizationGrantV2: 'https://aiwg.io/schemas/authorization-grant.aiwg.io/v2',
+  hitlPolicy: 'https://aiwg.io/schemas/policy/HitlPolicy.v1.schema.json',
+  hitlAction: 'https://aiwg.io/schemas/policy/HitlActionDescriptor.v1.schema.json',
+  hitlReceipt: 'https://aiwg.io/schemas/policy/HitlReceipt.v1.schema.json',
   record: 'https://aiwg.io/schemas/effects/EffectRecord.v1.schema.json',
   checkpoint: 'https://aiwg.io/schemas/effects/EffectCheckpoint.v1.schema.json',
   keyring: 'https://aiwg.io/schemas/effects/EffectKeyring.v1.schema.json',
@@ -26,6 +30,10 @@ const SCHEMA_FILES: Record<EffectSchemaName, string> = {
   decisionReconcile: 'EffectDecisionReconcile.v1.schema.json',
   decisionBinding: 'EffectDecisionReconcile.v1.schema.json',
   authorizationGrant: 'AuthorizationGrant.v1.schema.json',
+  authorizationGrantV2: 'AuthorizationGrant.v2.schema.json',
+  hitlPolicy: '../policy/HitlPolicy.v1.schema.json',
+  hitlAction: '../policy/HitlActionDescriptor.v1.schema.json',
+  hitlReceipt: '../policy/HitlReceipt.v1.schema.json',
   record: 'EffectRecord.v1.schema.json',
   checkpoint: 'EffectCheckpoint.v1.schema.json',
   keyring: 'EffectKeyring.v1.schema.json',
@@ -63,7 +71,7 @@ function compiled(): Record<EffectSchemaName, ValidateFunction> {
   return validators;
 }
 
-/** True when `value` conforms to the named v1 schema. */
+/** True when `value` conforms to the named versioned schema. */
 export function isEffectSchemaValid(name: EffectSchemaName, value: unknown): boolean {
   return compiled()[name](value) === true;
 }
@@ -77,5 +85,5 @@ export function effectSchemaErrors(name: EffectSchemaName, value: unknown): stri
 
 /** Refuse a document that does not conform; the reason names the schema only. */
 export function assertEffectSchema(name: EffectSchemaName, value: unknown): void {
-  if (!isEffectSchemaValid(name, value)) throw integrityError(`schema-invalid:${name}`, `Effect ledger ${name} document does not conform to its v1 schema`);
+  if (!isEffectSchemaValid(name, value)) throw integrityError(`schema-invalid:${name}`, `Effect ledger ${name} document does not conform to its versioned schema`);
 }

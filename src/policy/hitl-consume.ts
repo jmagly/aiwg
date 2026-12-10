@@ -8,6 +8,7 @@ import { fileDigestVerifier } from '../effects/verifiers/file.js';
 import { runVerifier } from '../effects/verifiers/registry.js';
 import { hitlDigest, resolveHitlAuthorization, validHitlAction } from './hitl.js';
 import type { HitlContext, HitlResolution } from './hitl-types.js';
+import { readHitlReceipt } from './hitl-validation.js';
 import { ensureLedgerDirectories, withLedgerLock } from '../effects/store.js';
 import { recordDurableUse, refreshDurableAuthorization } from './hitl-durable-store.js';
 
@@ -39,7 +40,9 @@ async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown
   if (verification.observation.result !== 'present') return refuse('approval-unverified');
   const bytes = await readFile(reference.file, 'utf8');
   if (payloadDigest(bytes) !== intent.payloadDigest) return refuse('approval-unverified');
-  const receipt = JSON.parse(bytes);
+  let receipt;
+  try { receipt = readHitlReceipt(JSON.parse(bytes)); } catch { return refuse('approval-invalid-receipt'); }
+  if (receipt.tier !== 'standard') return refuse('authorization-tier-unavailable');
   if (receipt.kind !== 'hitl-authorization' || receipt.decision !== 'auto-authorized') return refuse('approval-not-authorized');
   if (action.category === 'repo.edit' && (!receipt.action?.actorDigest || !receipt.action?.inputDigest || !receipt.expiresAt)) {
     return refuse('approval-missing-bindings');
@@ -49,7 +52,8 @@ async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown
   if (receipt.action?.descriptorDigest !== hitlDigest(action)) return refuse('approval-descriptor-mismatch');
   const now = Date.parse(context.now);
   if (!Number.isFinite(now)) return refuse('invalid-clock');
-  if (!Number.isFinite(Date.parse(receipt.expiresAt)) || now >= Date.parse(receipt.expiresAt)) return refuse('approval-expired');
+  const expiry = receipt.expiresAt === undefined ? NaN : Date.parse(receipt.expiresAt);
+  if (!Number.isFinite(expiry) || now >= expiry) return refuse('approval-expired');
   if (resolution.decision !== 'auto-authorized') return resolution;
   if (receipt.policyVersion !== resolution.policyVersion || receipt.sessionGrantDigest !== hitlDigest(context.sessionAuthorization ?? null)) {
     return refuse('stale-policy-version');

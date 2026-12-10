@@ -6,26 +6,23 @@ import { assertDigestOnly } from './redaction.js';
 import { isEffectSchemaValid } from './schema.js';
 import type { EffectPredicate } from './types.js';
 
-export interface AuthorizationGrant {
-  apiVersion: 'authorization-grant.aiwg.io/v1';
-  grantId: string;
-  scope: {
-    categories: string[]; targets: string[]; environments: string[]; resources: string[]; verbs: string[];
-  };
-  constraints: {
-    reversible: true; maxImpact: 'low' | 'medium';
-    exclusions: ['secrets', 'destructive', 'production', 'policy-override'];
-    conditions: string[]; maxUses?: number;
-  };
-  grantedBy: { kind: 'human'; id: string; issuer: string; authenticationRef: string };
-  provenance: { provider: string; sessionId: string; userTurnDigest: string; nativeEventRef?: string };
-  questionDigest: string;
-  policyVersion: string;
-  createdAt: string;
-  expiresAt: string;
-  revocation: { state: 'active' } | { state: 'revoked'; revokedAt: string; decisionEventId: string };
-  supersedes?: string;
-  revokes?: string;
+import type { AuthorizationGrantV1, AuthorizationGrantV2 } from '../policy/hitl-schema-types.js';
+export type { AuthorizationGrantV1, AuthorizationGrantV2 } from '../policy/hitl-schema-types.js';
+export type AuthorizationGrant = AuthorizationGrantV1 | AuthorizationGrantV2;
+export type AuthorizationTier = AuthorizationGrantV2['tier'];
+export type ReadAuthorizationGrant = (AuthorizationGrantV1 & { tier: 'standard' }) | AuthorizationGrantV2;
+
+/** Normalize only the read view, after verification of the original signed bytes. */
+export function readAuthorizationGrant(grant: AuthorizationGrant): ReadAuthorizationGrant {
+  return grant.apiVersion === 'authorization-grant.aiwg.io/v1'
+    ? { ...structuredClone(grant), tier: 'standard' } : structuredClone(grant);
+}
+
+/** Recover the wire shape of a verified read view for independent bounds checks. */
+export function authorizationGrantRecord(grant: AuthorizationGrant | ReadAuthorizationGrant): AuthorizationGrant {
+  if (grant.apiVersion !== 'authorization-grant.aiwg.io/v1' || !('tier' in grant) || grant.tier !== 'standard') return grant;
+  const { tier: _tier, ...record } = grant as AuthorizationGrantV1 & { tier?: 'standard' };
+  return record;
 }
 
 // Extensible names cannot opt into any class the human-authorization rule excludes.
@@ -33,7 +30,7 @@ const FORBIDDEN = /(?:^|[^a-z0-9])(?:secrets?|credentials?|tokens?|destructive|p
 const ACTION_NAME = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
 
 export function assertAuthorizationGrant(value: unknown): asserts value is AuthorizationGrant {
-  if (!isEffectSchemaValid('authorizationGrant', value)) throw usageError('Invalid authorization grant', 'grant-schema-invalid');
+  if (!isEffectSchemaValid('authorizationGrant', value) && !isEffectSchemaValid('authorizationGrantV2', value)) throw usageError('Invalid authorization grant', 'grant-schema-invalid');
   const grant = value as AuthorizationGrant;
   assertDigestOnly(grant);
   const { categories, targets, resources, verbs } = grant.scope;
@@ -43,9 +40,11 @@ export function assertAuthorizationGrant(value: unknown): asserts value is Autho
   }
   const created = Date.parse(grant.createdAt);
   const expiry = grant.expiresAt === 'until-revoked' ? Infinity : Date.parse(grant.expiresAt);
+  const review = grant.apiVersion === 'authorization-grant.aiwg.io/v2' && grant.reviewRequiredBy !== undefined
+    ? Date.parse(grant.reviewRequiredBy) : created + 1;
   const revoked = grant.revocation.state === 'revoked' ? Date.parse(grant.revocation.revokedAt) : created;
   if (!Number.isFinite(created) || Number.isNaN(expiry) || !Number.isFinite(revoked)
-    || expiry <= created || revoked < created
+    || expiry <= created || revoked < created || !Number.isFinite(review) || review <= created
     || grant.supersedes === grant.grantId || grant.revokes === grant.grantId) {
     throw usageError('Invalid authorization grant time or link', 'grant-bounds-invalid');
   }

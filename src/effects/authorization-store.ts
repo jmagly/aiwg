@@ -2,7 +2,7 @@
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canonicalJson } from '../security/artifact-trust.js';
-import { AUTHORIZATION_GRANT_KIND, assertAuthorizationGrant, authorizationGrantIdentity, type AuthorizationGrant } from './authorization-grant.js';
+import { AUTHORIZATION_GRANT_KIND, assertAuthorizationGrant, authorizationGrantIdentity, readAuthorizationGrant, type ReadAuthorizationGrant } from './authorization-grant.js';
 import { integrityError } from './errors.js';
 import { payloadDigest } from './identity.js';
 import { assertKeyring } from './keyring.js';
@@ -13,7 +13,7 @@ import type { EffectLinks } from './types.js';
 import { verifyLedger, type LedgerVerifyFailure } from './verify.js';
 
 export interface StoredAuthorizationGrant {
-  grant: AuthorizationGrant;
+  grant: ReadAuthorizationGrant;
   effectId: string;
   recordHash: string;
 }
@@ -46,7 +46,7 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
       }
       previous = line.recordHash;
       if (predicate.kind === AUTHORIZATION_GRANT_KIND && predicate.phase === 'intent') {
-        grants.push({ grant: structuredClone(predicate.authorizationGrant!), effectId: predicate.effectId, recordHash: line.recordHash });
+        grants.push({ grant: readAuthorizationGrant(predicate.authorizationGrant!), effectId: predicate.effectId, recordHash: line.recordHash });
       }
     }
   }

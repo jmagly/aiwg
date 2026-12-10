@@ -30,6 +30,7 @@ describe('signed authorization grants', () => {
     expect((await verifyLedger(ledger)).ok).toBe(true);
     const readOnly = openEffectLedger({ projectDir: h.dir, scope: ledger.scope, writer: 'reader', sink: h.sink });
     expect(await readAuthorizationGrants(readOnly)).toMatchObject({ grants: [{ grant, effectId: first.effectId }], failures: [] });
+    expect((await readAuthorizationGrants(readOnly)).grants[0].grant.tier).toBe('standard');
     expect((await verifyAuthorizationGrants(readOnly)).indexChanged).toBe(false);
     expect((await stat(index())).mode & 0o777).toBe(0o600);
     const changed = grantFixture(); changed.scope.resources = ['other/**'];

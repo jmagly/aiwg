@@ -1,0 +1,86 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "category",
+    "repo",
+    "environment",
+    "resources",
+    "reversible",
+    "impact"
+  ],
+  "properties": {
+    "category": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "repo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "environment": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "pattern": "^(?!/)(?!.*:)(?!.*[\\\\\\u0000-\\u0020*?\\[\\]{}!])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)(?!.*\\/$).+$"
+      },
+      "minItems": 1
+    },
+    "reversible": {
+      "type": "boolean"
+    },
+    "impact": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "actor": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "inputDigest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@#=-]{0,255}$"
+    },
+    "verb": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/policy/HitlActionDescriptor.v1.schema.json",
+  "title": "HITL action descriptor v1",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "category": {
+            "const": "repo.edit"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "actor",
+          "inputDigest"
+        ],
+        "properties": {
+          "actor": true,
+          "inputDigest": true
+        }
+      }
+    }
+  ]
+}
