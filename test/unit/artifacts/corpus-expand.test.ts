@@ -61,8 +61,12 @@ async function cli(args: string[], json = true, sub = 'expand') {
   let done = false;
   const pending = corpusHandler.execute({ args: all, rawArgs: ['corpus', ...all], cwd: root, frameworkRoot: root });
   void pending.then(() => { done = true; });
+  // Advance fake time only to a pending timer (limiter spacing, retry backoff).
+  // Turns spent waiting on real I/O must not move Date: on a slow runner they
+  // would carry deadline checks past their boundary.
   for (let turn = 0; !done && turn < 10000; turn++) {
-    await yieldToIO(); await vi.advanceTimersByTimeAsync(1000);
+    await yieldToIO();
+    if (vi.getTimerCount() > 0) await vi.advanceTimersToNextTimerAsync();
   }
   expect(done).toBe(true);
   const result = await pending;
@@ -136,6 +140,14 @@ describe('corpus expand frontier and HTTP contract', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(rows('candidates.jsonl')[0].score_parts.convergence).toBe(3);
     fetchMock.mockClear(); await cli(['--all', '--write', '--max-seeds', '2']); expect(fetchMock).toHaveBeenCalledTimes(0);
+  });
+
+  it('does not move the fake clock while a cached run waits on real I/O', async () => {
+    seed('REF-0001'); state.recommendations['arXiv:2401.12345'] = [recommended('a')];
+    expect((await cli(['--all', '--write'])).exitCode).toBe(0);
+    const before = Date.now();
+    expect((await cli(['--all', '--write'])).data!.processed).toEqual([]);
+    expect(Date.now()).toBe(before);
   });
 
   it('refreshes at the default 180-day deadline and keeps the seed cached before it', async () => {
