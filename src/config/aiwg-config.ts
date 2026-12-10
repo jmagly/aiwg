@@ -1909,11 +1909,12 @@ export async function readAiwgConfig(projectDir: string, options?: { aiwgHome?: 
  * Write aiwg.config to the repository-local control plane. When a reachable
  * external corpus also carries the compatibility control copy, keep it in
  * sync so split-root health remains deterministic.
+ * A trusted beforeWrite callback runs under the lock after validation; true skips publication.
  */
-export async function writeAiwgConfig(projectDir: string, config: AiwgConfig): Promise<void> {
-  return withWorkerWriteLock(projectDir, () => writeAiwgConfigUnlocked(projectDir, preserveInstalledSelection(projectDir, config)));
+export async function writeAiwgConfig(projectDir: string, config: AiwgConfig, beforeWrite?: (candidate: AiwgConfig) => Promise<boolean>): Promise<void> {
+  return withWorkerWriteLock(projectDir, () => writeAiwgConfigUnlocked(projectDir, preserveInstalledSelection(projectDir, config), beforeWrite));
 }
-async function writeAiwgConfigUnlocked(projectDir: string, config: AiwgConfig): Promise<void> {
+async function writeAiwgConfigUnlocked(projectDir: string, config: AiwgConfig, beforeWrite?: (candidate: AiwgConfig) => Promise<boolean>): Promise<void> {
   // Uninstall is an explicit capability change. Retire project selectors for
   // removed capabilities before strict validation, and tell the operator.
   const previousFile = getConfigPath(projectDir);
@@ -1968,9 +1969,8 @@ async function writeAiwgConfigUnlocked(projectDir: string, config: AiwgConfig): 
   const artifactDir = resolveProjectAiwgDir(projectDir);
   const artifactPath = join(artifactDir, CONFIG_FILENAME);
   const content = JSON.stringify(config, null, 2) + '\n';
-
+  if (beforeWrite && await beforeWrite(config)) return;
   const writeAtomic = (file: string) => atomicConfigWrite(file, content);
-
   await writeAtomic(localPath);
   if (artifactPath !== localPath) {
     try {

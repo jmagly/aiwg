@@ -1,4 +1,7 @@
 import { printUsage } from './cli-help.js';
+import { dispatchAdminConfigArgs, authorizeConfigWrite, adminConfigOptions, type RuleWriteReview } from './administrative-config.js';
+import { setRuleConfigKey } from './rule-config-writer.js';
+export { setRuleConfigKey };
 /**
  * Config CLI — Subcommand router for `aiwg config`
  *
@@ -42,6 +45,7 @@ export async function main(args: string[]): Promise<void> {
     await authorizationCli(args.slice(1));
     return;
   }
+  if (await dispatchAdminConfigArgs(args, main)) return;
   if (await handleWorkerAdoptionArgs(args, process.cwd(), 'config')) return;
   // Extract --config-dir flag before routing
   let configDir: string | undefined;
@@ -168,7 +172,7 @@ async function handleSet(config: UserConfig, args: string[]): Promise<void> {
 
   if (key === 'rules' || key.startsWith('rules.')) {
     await setRuleConfigKey(process.cwd(), 'user', key, value, config.getPath());
-    console.log(`Set --user ${key} = ${value}`);
+    if (!adminConfigOptions().dryRun) console.log(`Set --user ${key} = ${value}`);
     return;
   }
   await config.set(key, value);
@@ -296,7 +300,7 @@ async function projectConfigGet(key: string, args: string[]): Promise<void> {
   }
 }
 
-async function projectConfigSet(key: string, raw: string, args: string[], quiet = false): Promise<void> {
+export async function projectConfigSet(key: string, raw: string, args: string[], quiet = false, review: RuleWriteReview = {}): Promise<void> {
   assertSafeConfigPath(key);
   const { assertProjectConfigOwnership } = await import('./worker-selection-cli.js');
   assertProjectConfigOwnership(key);
@@ -457,7 +461,9 @@ async function projectConfigSet(key: string, raw: string, args: string[], quiet 
       exitCode: EXIT_CODES.USAGE,
     });
   }
-  await writeAiwgConfig(projectDir, cfg);
+  let preview = false;
+  await writeAiwgConfig(projectDir, cfg, async candidate => preview = await authorizeConfigWrite(projectDir, key, candidate, review));
+  if (preview) return;
   if (!quiet) console.log(`Set --project ${key} = ${raw}`);
   if (!quiet) warnStaleParallelism(cfg, projectDir, key, before);
 }
@@ -474,7 +480,7 @@ function getDottedPath(obj: Record<string, unknown>, key: string): unknown {
 }
 
 /** Write a dotted path into a nested record, creating intermediate objects. */
-function setDottedPath(obj: Record<string, unknown>, key: string, value: unknown): void {
+export function setDottedPath(obj: Record<string, unknown>, key: string, value: unknown): void {
   assertSafeConfigPath(key);
   const parts = key.split('.');
   const last = parts.pop()!;
@@ -489,7 +495,7 @@ function setDottedPath(obj: Record<string, unknown>, key: string, value: unknown
   cur[last] = value;
 }
 
-function assertSafeConfigPath(key: string): void {
+export function assertSafeConfigPath(key: string): void {
   if (key.split('.').some(part => !part || ['__proto__', 'prototype', 'constructor'].includes(part))) {
     throw new AiwgError({ code: 'ERR_INVALID_KEY', message: 'Unsafe configuration path', exitCode: EXIT_CODES.USAGE });
   }
@@ -973,28 +979,4 @@ async function handleGitignore(args: string[]): Promise<void> {
     if (message) console.error(message);
     process.exit(result.status ?? 1);
   }
-}
-
-
-/** Same configuration owner and validation used by the rules command wrappers. */
-export async function setRuleConfigKey(cwd: string, source: 'project' | 'user', key: string, raw: string, userConfigDir?: string): Promise<void> {
-  assertSafeConfigPath(key);
-  if (source === 'project') {
-    await projectConfigSet(key, raw, ['--project', '--target', cwd], true);
-    return;
-  }
-  const { loadRulePinConfigs, rulePinConfigPath, installedRuleCapabilities, validateRulePinCapabilities } = await import('../rules/pins.mjs');
-  const { mkdir, writeFile, rename } = await import('node:fs/promises');
-  const configs = loadRulePinConfigs(cwd, undefined, userConfigDir);
-  let value: unknown;
-  try { value = JSON.parse(raw); } catch { value = raw; }
-  setDottedPath(configs.user as Record<string, unknown>, key, value);
-  const { validateProjectRulePrecedence } = await import('../rules/project-precedence.js');
-  const errors = [...validateRulePinCapabilities(configs.user.rules, installedRuleCapabilities(configs), configs.project.rules?.pin_groups), ...validateProjectRulePrecedence(cwd, configs.user, 'user', userConfigDir)];
-  if (errors.length) throw new Error(errors.join('\n'));
-  const file = rulePinConfigPath(cwd, 'user', userConfigDir);
-  await mkdir(path.dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.tmp`;
-  await writeFile(temp, JSON.stringify(configs.user, null, 2) + '\n');
-  await rename(temp, file);
 }

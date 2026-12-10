@@ -36,10 +36,45 @@ a newly reviewed proposal or an explicit policy use allowance.
 adoption flows; unsigned files alone no longer authorize the write. Scripts should
 use `--grant`. Missing flag values produce errors without prompting.
 
-Use/refresh/upgrade, rule and role writes, general profile writes, hook installs,
-and trust-root delegation changes do not currently expose this digest gate. This
-change does not add partial enforcement to those commands. Trust-root changes
-continue to require their existing offline signatures and root transition thresholds.
+Project rule configuration, HITL policy/profile changes and standard-tier delegation
+changes also use this resolver when a governing policy configures
+`tiers.administrative`. Projects without that ceiling retain their existing behavior.
+A disabled or expired policy that still contains the ceiling refuses through the
+resolver; disabling HITL does not turn off this gate.
+
+The additional categories are `admin.rule.write`, `admin.policy.write` and
+`admin.delegation.write`. Preview the desired change, then request native confirmation
+for the returned `action` and `inputDigest`:
+
+```bash
+aiwg rules pin --all --no-deploy --dry-run --json
+aiwg config set --project rules.inline_budget_tokens 32000 --dry-run
+aiwg config authorization enable --policy-file policy.json --dry-run
+aiwg config authorization revoke --profile bounded --dry-run
+aiwg config authorization delegate --next-root-file next.json --delegation-ref child --dry-run
+```
+
+Repeat the same command without `--dry-run`, adding `--grant ID` or
+`--authorize DIGEST`. Neither selector creates a grant. Policy changes authorize
+against the current policy before publishing the new one. The digest includes
+both config copies and their previous bytes.
+
+When providers are configured, rule pin/unpin/group writes require `--no-deploy`
+under this ceiling. Automatic projection refuses before writing with
+`administrative-rule-projection-plan-unavailable`: the startup budget preview
+does not expose every affected resource or the sealed promoted outputs.
+
+Standard-delegation edits in any next-root candidate, including `revoke-key`,
+bind the exact signed candidate root and prior pinned state, retaining
+the existing offline signatures and dual root-transition thresholds. Advancing
+the monotonic trust clock is execution metadata, represented in the reviewed plan
+as `advance-to-execution-clock`.
+
+Use/refresh/upgrade and provider hook installation remain ungated in this slice:
+their current preview and preparation boundaries do not cover the complete
+operation before effects. General MCP/writer profiles are also outside the
+implemented HITL profile boundary. Role writes remain owned by the signed-role
+work. Do not treat the administrative ceiling as protection for those surfaces.
 
 Every written config copy is part of the descriptor resource set. A compatibility
 copy outside the project refuses with `administrative-resource-outside-project`: the
