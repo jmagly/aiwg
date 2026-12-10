@@ -47,7 +47,7 @@ async function cli(args: string[], sub = 'review', json = true) {
   let done = false;
   const pending = corpusHandler.execute({ args: all, rawArgs: ['corpus', ...all], cwd: root, frameworkRoot: root });
   void pending.then(() => { done = true; });
-  for (let turn = 0; !done && turn < 10000; turn++) { await yieldToIO(); await vi.advanceTimersByTimeAsync(1000); }
+  for (let turn = 0; !done && turn < 10000; turn++) { await yieldToIO(); if (vi.getTimerCount() > 0) await vi.advanceTimersToNextTimerAsync(); }
   expect(done).toBe(true);
   const result = await pending;
   return { ...result, data: json && output ? JSON.parse(output) : undefined, output };
