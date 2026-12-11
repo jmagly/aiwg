@@ -75,6 +75,7 @@ function displayHelp(): void {
 
   helpGroup('WORKSPACE', [
     ['status', 'Show workspace health and installed frameworks'],
+    ['roles <command>', 'Compile, verify, and inspect signed access role assignments'],
     ['sessions <command>', 'Manage the normalized session catalog, imports, and analytics'],
     ['migrate-workspace', 'Migrate legacy .aiwg/ to framework-scoped structure'],
     ['rollback-workspace', 'Rollback workspace migration from backup'],

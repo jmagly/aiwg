@@ -7,16 +7,20 @@ create no grant. Platform permission prompts remain yours to answer.
 
 Before you start:
 
-- Answer each form within a minute. An unanswered form times out and nothing
-  is saved.
-- Some clients show only the first lines of a long form. If you can't see the
-  whole scope, ask the agent to show it in chat, check that the digest in the
-  form's first line matches, and decline if anything differs.
-- Declining saves nothing. The tool then reports `not-recorded` with reason
-  `native-confirmation-required`, which does not mean your client lacks forms.
-- Grant expiry is checked against the AIWG host's clock, which the agent may
-  not be able to read. Tell it the current time when you ask for a short-lived
-  grant: an expiry already in the past is refused.
+- Answer each form before it times out: one minute by default. To give
+  yourself longer, start the server with a larger window, for example
+  `AIWG_MCP_AUTHORIZATION_TIMEOUT_MS=180000 aiwg mcp serve`, and raise your
+  client's own tool timeout if it has one. An unanswered form saves nothing.
+- The form's first lines summarize the tier, action, digest, expiry and uses.
+  Some clients show only those lines of a long form. If you can't see the whole
+  scope, ask the agent to show it in chat, check that the digest matches, and
+  decline if anything differs.
+- Declining saves nothing and reports `declined` (`user-declined`). A client
+  without form support reports `form-elicitation-required` instead.
+- Grant expiry is checked against the AIWG host's clock. If an expiry is in the
+  past or beyond the tier's limit, the refusal says which and includes the
+  host's current time and the latest allowed expiry, so the agent can retry
+  with a valid one.
 
 ## Prompts to use
 
@@ -255,8 +259,7 @@ issuance: required flags are `--scope-file FILE`, `--reason REASON`,
 `--expires-at TIME`, `--action-digest SHA256`, `--delegation-ref ID`; optional
 `--max-uses N`, `--target DIR`, `--json`. Its scope file contains categories,
 targets, environments, resources, verbs and maxImpact. Use native MCP to issue.
-Run `aiwg config authorization break-glass` with no arguments to print these
-flags; `--help` after it currently prints the parent authorization help.
+Run `aiwg config authorization break-glass --help` to print these flags.
 `status` and `doctor` warn about open emergency reviews even after restart.
 
 ## Existing projects

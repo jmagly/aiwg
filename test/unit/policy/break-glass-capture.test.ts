@@ -19,8 +19,8 @@ describe('native emergency capture', () => {
   it.each([
     ['missing reason', { reason: undefined }, 'reason-required'],
     ['blank reason', { reason: '  ' }, 'reason-required'],
-    ['overlong lifetime', { expiresAt: new Date(Date.now() + 14460_000).toISOString() }, 'lifetime'],
-    ['indefinite lifetime', { expiresAt: 'until-revoked', maxImpact: 'low' }, 'lifetime'],
+    ['overlong lifetime', { expiresAt: new Date(Date.now() + 14460_000).toISOString() }, 'maximum lifetime'],
+    ['indefinite lifetime', { expiresAt: 'until-revoked', maxImpact: 'low' }, 'maximum lifetime'],
     ['missing digest', { actionDigest: undefined }, 'digest-required'],
     ['secret values', { resources: ['secrets/password'] }, 'prohibited'],
     ['exfiltration', { categories: ['admin.exfiltration'] }, 'prohibited'],
@@ -30,6 +30,13 @@ describe('native emergency capture', () => {
     await expect(f.prepare(change as any)).rejects.toThrow(reason);
     expect(send).not.toHaveBeenCalled();
     expect((await readAuthorizationGrants(f.ledger)).grants).toHaveLength(0);
+  });
+  it.each([1, 3])('summarizes break-glass scope first and describes %i uses accurately', async maxUses => {
+    const f = await breakGlassFixture(roots); const { question } = await f.prepare({ maxUses });
+    const summary = question.split('\n').slice(0, 3).join(' ');
+    for (const text of ['Tier: break-glass', 'Action: admin.rule.write', f.action.inputDigest!, f.proposal.expiresAt, `Uses: ${maxUses}`]) expect(summary).toContain(text);
+    expect(question).toContain(maxUses === 1 ? 'break-glass action once?' : 'break-glass actions within the expiry and use limits');
+    expect(question).not.toContain('automatically in the future');
   });
   it('requires a separately designated signer, even if ordinary and emergency delegations cover the key', async () => {
     const f = await breakGlassFixture(roots);

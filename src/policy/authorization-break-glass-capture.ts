@@ -1,3 +1,4 @@
+import { assertAuthorizationExpiry } from './authorization-expiry.js';
 // Adds emergency bounds to the existing native-confirmation capture and trust-root signing boundary.
 import { effectSession, openLedger } from '../effects/host.js';
 import { grantDelegationFailure, readAuthorizationTrust } from '../effects/authorization-trust.js';
@@ -18,9 +19,8 @@ export async function prepareBreakGlassGrant(project: string, base: Authorizatio
     throw new Error('break-glass-policy-ceiling-missing');
   }
   if (ceilings.some(c => !c!.notifications?.length)) throw new Error('break-glass-notifications-missing');
-  const lifetime = Date.parse(base.expiresAt) - Date.parse(base.createdAt);
-  if (!Number.isFinite(lifetime) || lifetime <= 0 || ceilings.some(c => lifetime > (c!.maxLifetimeSeconds ?? 14400) * 1000)
-    || ceilings.some(c => (base.constraints.maxUses ?? 1) > (c!.maxUses ?? 1))) throw new Error('break-glass-lifetime-or-use-ceiling-exceeded');
+  assertAuthorizationExpiry(base.expiresAt, base.createdAt, Math.min(...ceilings.map(c => c!.maxLifetimeSeconds ?? 14400)));
+  if (ceilings.some(c => (base.constraints.maxUses ?? 1) > (c!.maxUses ?? 1))) throw new Error('break-glass-use-ceiling-exceeded');
   const evaluatedAt = Date.now();
   if (layers.some(l => !l.policy?.enabled || Date.parse(l.policy.expiresAt) <= evaluatedAt
     || Date.parse(l.policy.reviewedAt) > evaluatedAt

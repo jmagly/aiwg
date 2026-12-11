@@ -1,3 +1,4 @@
+import { assertAuthorizationExpiry } from './authorization-expiry.js';
 // Upgrades a native-confirmation proposal using the host signing key and pinned delegation.
 import { effectSession, openLedger } from '../effects/host.js';
 import { grantDelegationFailure, readAuthorizationTrust } from '../effects/authorization-trust.js';
@@ -17,9 +18,8 @@ export async function prepareAdministrativeGrant(projectDir: string, base: Autho
   }
   const ceilings = layers.map(l => l.policy?.tiers?.administrative);
   if (!ceilings.length || ceilings.some(c => !c || !c.categories.includes(base.scope.categories[0]))) throw new Error('Administrative policy ceiling required');
-  const lifetime = Date.parse(base.expiresAt) - Date.parse(base.createdAt);
-  if (!Number.isFinite(lifetime) || lifetime <= 0 || ceilings.some(c => lifetime > c!.maxLifetimeSeconds * 1000)
-    || ceilings.some(c => (base.constraints.maxUses ?? 1) > (c!.maxUses ?? 1))) throw new Error('Administrative lifetime/use ceiling exceeded');
+  assertAuthorizationExpiry(base.expiresAt, base.createdAt, Math.min(...ceilings.map(c => c!.maxLifetimeSeconds ?? 14400)));
+  if (ceilings.some(c => (base.constraints.maxUses ?? 1) > (c!.maxUses ?? 1))) throw new Error('Administrative use ceiling exceeded');
   const ledger = openLedger(await effectSession(projectDir, 'custom'));
   const keyId = (await ledger.signingKey()).keyid;
   const root = await readAuthorizationTrust(projectDir, base.createdAt);

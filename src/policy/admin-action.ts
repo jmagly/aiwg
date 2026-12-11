@@ -23,7 +23,8 @@ export async function requireAdministrativeAction(projectDir: string, category: 
   const action = await administrativeAction(projectDir, category, inputDigest, resources);
   const checked = await checkHitlAuthorization(projectDir, action, { grantId: authority.grantId });
   if (checked.decision !== 'auto-authorized' || !checked.receipt || (checked.tier !== 'administrative' && checked.tier !== 'break-glass')) {
-    throw new Error(`Administrative authorization escalates: ${checked.reason}. Request a matching administrative grant through native MCP confirmation, then use --grant <grantId> (or --authorize DIGEST).`);
+    const tier = checked.tier === 'break-glass' ? 'break-glass' : 'administrative';
+    throw new Error(`${tier === 'break-glass' ? 'Break-glass' : 'Administrative'} authorization escalates: ${checked.reason}. Request a matching ${tier} grant through native MCP confirmation, then use --grant <grantId> (or --authorize DIGEST).`);
   }
   return checked;
 }

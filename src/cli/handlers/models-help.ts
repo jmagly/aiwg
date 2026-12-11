@@ -35,6 +35,10 @@ Direct worker resolution (plans an invocation; does not launch it):
     --brief <file> --workdir <tree> --final-output <file>
     [--transport shell|mcp] [--format json|shell] [--authorize-premium]
   --role                       efficiency | coding | reasoning | configured project alias
+  --role-bundle                Verified role/assignment bundle for this worker
+  --agent                      Agent assignment in --role-bundle
+  --repo                       Repository assignment in --role-bundle
+  --environment                local | development | test | testnet (requires --role-bundle)
   --task                       Task class from defaults.workerSelection.taskClasses
                                Built-ins: inventory, implementation, architecture, review
   --group                      Group from parallelism.groups and the role's guidance

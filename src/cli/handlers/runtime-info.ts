@@ -280,17 +280,7 @@ async function handleRuntimeInfo(args: string[], cwd = process.cwd()): Promise<v
     }
   } else {
     // Show summary (default)
-    let summary;
-    try {
-      summary = await discovery.getSummary();
-    } catch (error) {
-      if (!isMissingRuntimeCatalogError(error)) throw error;
-      if (!hasJson) {
-        console.log(`\nNo runtime catalog found; bootstrapping catalog...`);
-      }
-      await discovery.discover();
-      summary = await discovery.getSummary();
-    }
+    const summary = await discovery.getSummary();
 
     const installation = inspectInstallation({ actualRoot: getPackageRoot() });
     const activeProviderResolution = await resolveActiveProvider({ cwd });

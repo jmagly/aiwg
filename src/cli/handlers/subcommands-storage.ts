@@ -10,8 +10,8 @@ export const configHandler: CommandHandler = {
 
   async help(ctx: HandlerContext): Promise<HandlerResult> {
     if (ctx.args[0] === 'authorization') {
-      const { authorizationUsage } = await import('../../config/authorization-cli.js');
-      console.log(authorizationUsage);
+      const { authorizationCli } = await import('../../config/authorization-cli.js');
+      await authorizationCli([...ctx.args.slice(1), '--help'], ctx.cwd);
     } else {
       const { printUsage } = await import('../../config/cli-help.js');
       printUsage();

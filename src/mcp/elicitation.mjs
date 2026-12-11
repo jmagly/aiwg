@@ -177,3 +177,12 @@ export function renderMarkdownPrompt({ question, options, multiSelect = false })
   lines.push(multiSelect ? '_Select one or more and reply with your choices._' : '_Reply with your choice._');
   return lines.join('\n');
 }
+
+// Reuse the MCP server's operator environment configuration; never take this from tool input.
+export function authorizationElicitationTimeout(value = process.env.AIWG_MCP_AUTHORIZATION_TIMEOUT_MS) {
+  const timeout = value === undefined ? 60_000 : Number(value);
+  if (!Number.isSafeInteger(timeout) || timeout < 60_000 || timeout > 2_147_483_647) {
+    throw new Error('AIWG_MCP_AUTHORIZATION_TIMEOUT_MS must be an integer from 60000 to 2147483647 milliseconds');
+  }
+  return timeout;
+}
