@@ -1,3 +1,5 @@
+import { deploymentGoverningProject } from './deployment-invocation.js';
+import { deploymentAuthorized } from './deployment-authorization-context.js';
 /**
  * CLI Router - Registry-Based Command Dispatch with Hook Support
  *
@@ -104,6 +106,23 @@ export async function run(
     if (report.totals.errors) process.exit(1);
     return;
   }
+  if (!deploymentAuthorized()) {
+    const governing = await deploymentGoverningProject(args[0], args.slice(1), options.cwd ?? process.cwd());
+    if (governing) {
+      const { withDeploymentAuthorization } = await import('./deployment-authorization.js');
+      const ctx = await buildContext(args.slice(1), args, options);
+      const result = await withDeploymentAuthorization(governing.command, async next => {
+        await run([args[0], ...next.args], options);
+        return { exitCode: 0 };
+      })(ctx);
+      if (result.message) {
+        if (result.rawOutput) process.stdout.write(`${result.message}\n`);
+        else ui.error(result.message);
+      }
+      if (result.exitCode) process.exit(result.exitCode);
+      return;
+    }
+  }
   const started = process.hrtime.bigint();
   const registry = await initRouter(args[0] === 'discover' || args[0] === 'index' && args[1] === 'discover');
   // Normalize `help <command>` into the same non-executing help path.
@@ -197,6 +216,13 @@ export async function run(
 
   // Build context for handler and hooks
   const ctx = await buildContext(commandArgs, args, options);
+  if (commandId === 'hooks') {
+    const result = await handler.execute(ctx);
+    if (result.message) ui.error(result.message);
+    if (result.exitCode) process.exit(result.exitCode);
+    return;
+  }
+
 
   // Validate before mutation-capable hooks; successful scaffolds keep the normal hook path.
   let readOnlyNew = false;
@@ -401,7 +427,7 @@ async function buildContext(
     || (rawArgs[0] === 'steward' && args[0] === 'decision-offload');
   const readOnlyMemoryAudit = rawArgs[0] === 'memory' && (['audit', 'cost', 'recommend', 'plan', 'verify'].includes(args[0]) || args.includes('--preview') || args.includes('--help') || args.includes('-h'));
   const frameworkRoot = await getFrameworkRoot({
-    createIfMissing: !['new', '-new', '--new'].includes(rawArgs[0]) && !args.includes('--dry-run') && !readOnlyRuleInventory && !readOnlyOffloadReport && !readOnlyMemoryAudit,
+    createIfMissing: (deploymentAuthorized() || !await deploymentGoverningProject(rawArgs[0], args, options.cwd ?? process.cwd())) && !['new', '-new', '--new', 'hooks'].includes(rawArgs[0]) && !args.includes('--dry-run') && !readOnlyRuleInventory && !readOnlyOffloadReport && !readOnlyMemoryAudit,
   });
   const ctx: HandlerContext = {
     args,

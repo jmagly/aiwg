@@ -1,3 +1,5 @@
+import { updateInputs } from './update-inputs.js';
+import { withDeploymentAuthorization } from '../deployment-authorization.js';
 /**
  * Refresh Command Handler (formerly Sync)
  *
@@ -574,7 +576,11 @@ Options:
   --force                   Re-write every deployed artifact, replacing files
                             AIWG does not currently manage. Never authorises
                             deleting tracked files.
-  --channel <name>          Select the update channel (stable or main)
+  --grant ID | --authorize DIGEST  Use an existing native-confirmed administrative grant
+  --manager <path>          Assert the canonical manager executable
+  --version <version>       Request a specific update version
+  --offline                Pass offline mode to the installation updater
+  --channel <name>          Select the update channel (stable, next, nightly)
   --frameworks <list>       Re-deploy a comma-separated installed subset
   --model <name>            Override all deployed agent model tiers
   --reasoning-model <name>  Override the reasoning model tier
@@ -603,7 +609,10 @@ export const refreshHandler: CommandHandler = {
     return { exitCode: 0, message: REFRESH_HELP, rawOutput: true };
   },
 
-  async execute(ctx: HandlerContext): Promise<HandlerResult> {
+  execute: withDeploymentAuthorization('refresh', async (ctx: HandlerContext): Promise<HandlerResult> => {
+    let selectors: ReturnType<typeof updateInputs>;
+    try { selectors = updateInputs(ctx.args); }
+    catch (error) { return { exitCode: 2, message: String(error) }; }
     const dryRun = hasFlag(ctx.args, '--dry-run');
     const quiet = hasFlag(ctx.args, '--quiet');
     const skipUpdate = hasFlag(ctx.args, '--skip-update');
@@ -685,7 +694,9 @@ export const refreshHandler: CommandHandler = {
       if (!quiet) ui.info(dryRun ? 'Would check for updates...' : 'Checking for updates...');
       if (!dryRun) {
         const channelArgs = channel ? ['--channel', channel] : [];
-        const updateResult = await runner.run('tools/cli/update.mjs', channelArgs, { capture: quiet });
+        const updateArgs = [...channelArgs, ...(selectors.version ? ['--version', selectors.version] : []),
+          ...(selectors.manager ? ['--manager', selectors.manager] : []), ...(selectors.offline ? ['--offline'] : [])];
+        const updateResult = await runner.run('tools/cli/update.mjs', updateArgs, { capture: quiet });
         if (updateResult.exitCode === 0) {
           if (!quiet) ui.success('Package up to date');
         } else {
@@ -1008,5 +1019,5 @@ export const refreshHandler: CommandHandler = {
       };
     }
     return { exitCode: 0 };
-  },
+  }),
 };

@@ -1,3 +1,6 @@
+import { authorizeHookInstallation, hooksAuthorized, withAuthorizedHooks, type HookInstallationOptions, type PlannedHookWrite } from '../cli/hook-installation-plan.js';
+import { administrativeTierConfigured } from '../policy/admin-plan.js';
+import { deploymentAuthorized } from '../cli/deployment-authorization-context.js';
 /**
  * Claude Code aiwg-hooks installer (PUW-010 / #1111).
  *
@@ -75,7 +78,7 @@ interface LegacyHookMatcher {
   hooks: HookEntry[];
 }
 
-export interface InstallOptions {
+export interface InstallOptions extends HookInstallationOptions {
   /** Final root when script files are being prepared in a staging directory. */
   commandRoot?: string;
   scope?: 'project' | 'user';
@@ -181,6 +184,17 @@ async function atomicWrite(filePath: string, content: string): Promise<void> {
  * written.
  */
 export async function installAiwgHooks(opts: InstallOptions): Promise<InstallResult | null> {
+  const project = opts.authorizationProject ?? opts.projectPath;
+  if (deploymentAuthorized() || hooksAuthorized() || !await administrativeTierConfigured(project)) return installHooks(opts);
+  const writes: PlannedHookWrite[] = [];
+  const preview = await installHooks({ ...opts, dryRun: true }, writes);
+  if (!preview) return null;
+  await authorizeHookInstallation(project, 'claude-hooks', writes, opts);
+  if (opts.dryRun) return preview;
+  return withAuthorizedHooks(() => installHooks(opts));
+}
+
+async function installHooks(opts: InstallOptions, writes?: PlannedHookWrite[]): Promise<InstallResult | null> {
   const ownershipRoots = [path.join(opts.projectPath, '.claude')];
   const ownershipBefore = opts.dryRun ? undefined : captureDeploymentOutputs(ownershipRoots);
   const sourceHooksDir = path.join(
@@ -225,6 +239,7 @@ export async function installAiwgHooks(opts: InstallOptions): Promise<InstallRes
       result.warnings.push(`${dst}: kept (${state})`);
       continue;
     }
+    writes?.push({ file: dst, content: await fs.readFile(src), mode: 0o755 });
     if (opts.dryRun) {
       result.installedScripts.push(`${dst} (dry-run)`);
       continue;
@@ -249,6 +264,9 @@ export async function installAiwgHooks(opts: InstallOptions): Promise<InstallRes
     }
   }
 
+  if (writes && !hasAiwgMarker(settings) && await fs.access(result.settingsPath).then(() => true).catch(() => false)) {
+    writes.push({ file: result.settingsPath, operation: 'backup' });
+  }
   // 3. Backup if existing settings.json has no AIWG marker
   if (!opts.dryRun) {
     try {
@@ -333,6 +351,8 @@ export async function installAiwgHooks(opts: InstallOptions): Promise<InstallRes
     }
   }
 
+  writes?.push({ file: result.settingsPath, content: JSON.stringify(settings, null, 2) + '\n' },
+    { file: path.join(opts.projectPath, '.claude/.aiwg-manifest.json'), operation: 'record-ownership' });
   // 5. Atomic write
   if (!opts.dryRun) {
     await fs.mkdir(path.dirname(result.settingsPath), { recursive: true });

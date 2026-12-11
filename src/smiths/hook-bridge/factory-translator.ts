@@ -1,3 +1,4 @@
+import { withStandaloneHookAuthorization, withStandaloneHookInstaller } from '../../cli/standalone-hook-authorization.js';
 // Register Factory hooks and deploy the shared discovery script with ownership receipts.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -28,7 +29,7 @@ export function managedFactoryHooks() {
   ];
 }
 
-export async function translateForFactory(source: HookSource, options: TranslateOptions): Promise<TranslateResult> {
+export const translateForFactory = withStandaloneHookAuthorization('factory', async (source: HookSource, options: TranslateOptions): Promise<TranslateResult> => {
   const result: TranslateResult = { provider: 'factory', emittedPaths: [], warnings: [], skipped: false };
   if (source.degradeOn?.includes('factory')) return { ...result, skipped: true, skipReason: 'degrade-on declared factory' };
   const directory = path.join(options.projectPath, '.factory');
@@ -68,9 +69,9 @@ export async function translateForFactory(source: HookSource, options: Translate
   result.emittedPaths.push(config);
   recordDeploymentOutputs(before, roots, { frameworkSlug: 'aiwg-hooks', claimUnchangedSettings: false, writtenFiles: result.emittedPaths });
   return result;
-}
+});
 
-export async function installFactoryPromptDiscovery(options: TranslateOptions & { frameworkRoot: string }): Promise<TranslateResult> {
+export const installFactoryPromptDiscovery = withStandaloneHookInstaller('factory', async (options: TranslateOptions & { frameworkRoot: string }): Promise<TranslateResult> => {
   const { sources, errors } = await loadHookSources(options.frameworkRoot);
   if (errors.length) throw new Error(errors.join('\n'));
   const source = sources.find(entry => entry.id === 'aiwg-prompt-discovery');
@@ -89,4 +90,4 @@ export async function installFactoryPromptDiscovery(options: TranslateOptions & 
     recordDeploymentOutputs(before, [directory], { frameworkSlug: 'aiwg-hooks', claimUnchangedSettings: false, writtenFiles: [state.file] });
   }
   return result;
-}
+});

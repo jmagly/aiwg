@@ -1,3 +1,4 @@
+import { withStandaloneHookAuthorization } from '../../cli/standalone-hook-authorization.js';
 /** Grok Build hook translator. Deployment writes project JSON only; trust remains an operator action. */
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
@@ -17,10 +18,7 @@ function safeId(id: string): string | null {
   return /^[a-z0-9][a-z0-9-]{0,62}$/.test(id) ? id : null;
 }
 
-export async function translateForGrokBuild(
-  source: HookSource,
-  options: TranslateOptions,
-): Promise<TranslateResult> {
+export const translateForGrokBuild = withStandaloneHookAuthorization('grok-build', async (source: HookSource, options: TranslateOptions): Promise<TranslateResult> => {
   const result: TranslateResult = { provider: 'grok-build', emittedPaths: [], warnings: [], skipped: false };
   if (source.degradeOn?.includes('grok-build')) return { ...result, skipped: true,
     skipReason: source.id === 'aiwg-prompt-discovery' ? PROMPT_DISCOVERY_GAPS['grok-build'] : 'degrade-on declared grok-build' };
@@ -57,4 +55,4 @@ export async function translateForGrokBuild(
   await fs.rename(temp, filePath);
   result.emittedPaths.push(filePath);
   return result;
-}
+});

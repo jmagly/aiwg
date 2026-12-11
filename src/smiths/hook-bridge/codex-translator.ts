@@ -1,3 +1,4 @@
+import { withStandaloneHookAuthorization, withStandaloneHookInstaller } from '../../cli/standalone-hook-authorization.js';
 // Emit Codex 0.165 matcher groups in project hooks.json; retain safe TOML repair.
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
@@ -105,7 +106,7 @@ export function injectHookBlock(existingToml: string, hookBlock: string): string
 }
 
 /** Translate one source, merging by ID without replacing other managed hooks. */
-export async function translateForCodex(source: HookSource, options: TranslateOptions): Promise<TranslateResult> {
+export const translateForCodex = withStandaloneHookAuthorization('codex', async (source: HookSource, options: TranslateOptions): Promise<TranslateResult> => {
   const result: TranslateResult = { provider: 'codex', emittedPaths: [], warnings: [], skipped: false };
   if (source.degradeOn?.includes('codex')) {
     return { ...result, skipped: true, skipReason: 'degrade-on declared codex' };
@@ -173,13 +174,13 @@ export async function translateForCodex(source: HookSource, options: TranslateOp
   }
   result.emittedPaths = [configPath, ...(promptHook ? [scriptPath] : [])];
   return result;
-}
+});
 
 /** Default Codex prompt hook deployment reuses the canonical bridge source. */
-export async function installCodexPromptDiscovery(options: TranslateOptions & { frameworkRoot: string }): Promise<TranslateResult> {
+export const installCodexPromptDiscovery = withStandaloneHookInstaller('codex', async (options: TranslateOptions & { frameworkRoot: string }): Promise<TranslateResult> => {
   const { sources, errors } = await loadHookSources(options.frameworkRoot);
   if (errors.length) throw new Error(errors.join('\n'));
   const source = sources.find(s => s.id === 'aiwg-prompt-discovery');
   if (!source) throw new Error('Missing canonical aiwg-prompt-discovery source');
   return translateForCodex(source, options);
-}
+});

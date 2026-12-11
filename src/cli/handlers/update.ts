@@ -1,3 +1,5 @@
+import { updateInputs } from './update-inputs.js';
+import { withDeploymentAuthorization } from '../deployment-authorization.js';
 // Update planning and redeployment of the existing project selection.
 import fs from 'fs';
 import { CommandHandler, HandlerContext, HandlerResult } from './types.js';
@@ -64,8 +66,11 @@ export const updateHandler: CommandHandler = {
   category: 'maintenance',
   aliases: ['-update', '--update', 'upgrade'],
 
-  async execute(ctx: HandlerContext): Promise<HandlerResult> {
+  execute: withDeploymentAuthorization('update', async (ctx: HandlerContext): Promise<HandlerResult> => {
     const args = ctx.args;
+    let selectors: ReturnType<typeof updateInputs>;
+    try { selectors = updateInputs(args); }
+    catch (error) { return { exitCode: 2, message: String(error) }; }
     const deployAll = args.includes('--all');
     const dryRun = args.includes('--dry-run');
     const skipCheck = args.includes('--skip-check');
@@ -82,6 +87,7 @@ export const updateHandler: CommandHandler = {
         console.log('Updating AIWG installation...\n');
         const update = await updateInstallation({
           dryRun,
+          ...selectors,
           offline: args.includes('--offline'),
         });
         console.log(`${update.message}\n`);
@@ -200,5 +206,5 @@ export const updateHandler: CommandHandler = {
         : cleanupFailed ? 'Deployment input cleanup failed'
         : `Successfully updated ${succeeded.length} framework(s)`,
     };
-  },
+  }),
 };

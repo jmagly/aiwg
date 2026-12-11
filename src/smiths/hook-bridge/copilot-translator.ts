@@ -1,3 +1,4 @@
+import { withStandaloneHookAuthorization } from '../../cli/standalone-hook-authorization.js';
 /**
  * Copilot hook translator — emits dual-format JSON: a workflow file at
  * `.github/hooks/<id>.json` plus an inline `hooks:` block embedded in the
@@ -24,10 +25,7 @@ const COPILOT_EVENT_MAP: Record<string, string> = {
   Stop: 'session_end',
 };
 
-export async function translateForCopilot(
-  source: HookSource,
-  options: TranslateOptions,
-): Promise<TranslateResult> {
+export const translateForCopilot = withStandaloneHookAuthorization('copilot', async (source: HookSource, options: TranslateOptions): Promise<TranslateResult> => {
   const result: TranslateResult = {
     provider: 'copilot',
     emittedPaths: [],
@@ -75,4 +73,4 @@ export async function translateForCopilot(
   await fs.writeFile(filePath, JSON.stringify(payload, null, 2) + '\n', 'utf8');
   result.emittedPaths.push(filePath);
   return result;
-}
+});

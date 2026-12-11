@@ -1,3 +1,4 @@
+import { deploymentAuthorized } from '../deployment-authorization-context.js';
 // Select and persist an optional bundled addon memory profile.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -35,7 +36,7 @@ export async function selectAddonProfile(options: {
           ui.warn(`Unknown profile "${selectedProfile}". Available: ${templates.map((t: string) => t.replace('.md', '')).join(', ')}`);
           selectedProfile = undefined;
         }
-      } else if (bulkIntent || !process.stdin.isTTY) {
+      } else if (bulkIntent || !process.stdin.isTTY || deploymentAuthorized()) {
         // Bulk/automation or non-TTY: silently pick 'generic' default.
         // The profile picker is annoying during `aiwg use all`.
         selectedProfile = 'generic';

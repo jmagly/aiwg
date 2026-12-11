@@ -1,3 +1,4 @@
+import { withStandaloneHookAuthorization } from '../../cli/standalone-hook-authorization.js';
 /**
  * Prompt discovery uses documented pre_llm_call shell hooks and native context JSON.
  * Hermes hook translator — emits a Python plugin stub at
@@ -63,10 +64,7 @@ for _event in EVENTS:
 `;
 }
 
-export async function translateForHermes(
-  source: HookSource,
-  options: TranslateOptions,
-): Promise<TranslateResult> {
+export const translateForHermes = withStandaloneHookAuthorization('hermes', async (source: HookSource, options: TranslateOptions): Promise<TranslateResult> => {
   const result: TranslateResult = {
     provider: 'hermes',
     emittedPaths: [],
@@ -102,4 +100,4 @@ export async function translateForHermes(
   await fs.writeFile(pluginPath, renderHermesPlugin(source), 'utf8');
   result.emittedPaths.push(pluginPath);
   return result;
-}
+});

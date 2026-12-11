@@ -17,7 +17,8 @@ vi.mock('../../../../src/channel/manager.mjs', () => ({ getFrameworkRoot: vi.fn(
 vi.mock('../../../../src/packages/registry.js', () => ({ refreshAllPackages: async () => [] }));
 vi.mock('../../../../src/artifacts/framework-capabilities.js', () => ({ refreshFrameworkCapabilities: refreshCapabilities }));
 vi.mock('../../../../src/cli/provider-resolution.js', () => ({ resolveActiveProvider: async () => ({ provider: 'codex' }) }));
-vi.mock('../../../../src/config/aiwg-config.js', () => ({
+vi.mock('../../../../src/config/aiwg-config.js', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../../src/config/aiwg-config.js')>(),
   readAiwgConfig: async () => null, writeAiwgConfig: vi.fn(), hashManifest: vi.fn(),
   getProviderParallelismDefaults: () => ({}),
 }));
@@ -67,8 +68,9 @@ describe('source-git refresh prebuilt repair (#3914)', () => {
     return refreshHandler.execute({ args, rawArgs: ['refresh', ...args], cwd: project, frameworkRoot: root });
   }
 
-  it.each([[], ['--skip-update']])('prints the source repair command after refresh %j', async (args) => {
-    expect((await refresh(args)).exitCode).toBe(0);
+  it.each([{ args: [] }, { args: ['--skip-update'] }])('prints the source repair command after refresh %j', async ({ args }) => {
+    const result = await refresh(args);
+    expect(result.exitCode, result.message).toBe(0);
     expect(ui.warn).toHaveBeenCalledWith(expect.stringContaining(repairCommand));
     expect(ui.warn).toHaveBeenCalledWith(expect.stringContaining('2026.10.16'));
   });

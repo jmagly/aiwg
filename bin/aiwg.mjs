@@ -269,7 +269,7 @@ maybeWarnUnbuiltDist();
 // installation/channel state before the command context exists.
 function isReadOnlyReport(args) {
   // Scaffolding validates its own writes; startup must leave rejected requests untouched.
-  return ['new', '-new', '--new'].includes(args[0])
+  return ['new', '-new', '--new', 'hooks'].includes(args[0])
     || (args[0] === 'memory' && (['audit', 'cost', 'recommend', 'plan', 'verify'].includes(args[1]) || args.includes('--preview') || args.includes('--help') || args.includes('-h')))
     || (['marketplace', 'market'].includes(args[0]) && args[1] === 'search' && args.includes('--plugins'))
     || (args[0] === 'help' && args[1] === 'memory')
@@ -373,7 +373,15 @@ async function runUpdateNotifierBootstrap() {
 
 const cliArgs = process.argv.slice(2);
 const indexRefresh = cliArgs[0] === 'index' && cliArgs[1] === 'refresh';
-if (indexRefresh || readOnlyReport) {
+// Administrative invocations must reach their gate before startup migrations,
+// log pruning or the detached notifier can change user state.
+let administrativeInvocation = false;
+if (['use', 'refresh', '--refresh', 'sync', '--sync', 'update', '-update', '--update', 'upgrade'].includes(cliArgs[0])) {
+  const { deploymentGoverningProject } = await import('../dist/src/cli/deployment-invocation.js');
+  administrativeInvocation = Boolean(await deploymentGoverningProject(cliArgs[0], cliArgs.slice(1), process.cwd()));
+}
+
+if (indexRefresh || readOnlyReport || administrativeInvocation) {
   trace(`notifier:skip (${indexRefresh ? 'index refresh' : 'read-only report'})`);
 } else if (isCredentialHandlingCommand(cliArgs)) {
   trace('notifier:skip (credential-handling command)');
@@ -417,7 +425,7 @@ const invocationId = ensureInvocationId();
  */
 async function resolveRouterPath() {
   const { loadConfig, resolveEffectiveInstallationRoot } = await import('../dist/src/channel/manager.mjs');
-  const config = await loadConfig({ createIfMissing: !process.argv.slice(2).includes('--dry-run') });
+  const config = await loadConfig({ createIfMissing: !administrativeInvocation && !process.argv.slice(2).includes('--dry-run') });
   const effectiveRoot = resolveEffectiveInstallationRoot(packageRoot, config);
   if (effectiveRoot !== packageRoot) {
     const devRouter = path.join(effectiveRoot, 'dist', 'src', 'cli', 'router.js');
@@ -484,7 +492,7 @@ async function applyVerbosityFromArgs(args, routerPath) {
       setInvocationId(invocationId);
       // One-shot prune of old JSONL files on startup. Bounded work; safe to
       // call on every invocation because the work is a single directory list.
-      if (!readOnlyReport) pruneOldLogs();
+      if (!readOnlyReport && !administrativeInvocation) pruneOldLogs();
     }
   } catch {
     // If the logger isn't importable yet (fresh clone without dist/), the
@@ -557,7 +565,7 @@ async function main() {
       process.exit(1);
     }
     const { assertCanonicalInstallation, formatInstallationDiagnostic } = await import(pathToFileURL(identityPath).href);
-    const readOnlyPreview = args.includes('--dry-run') || indexRefresh || readOnlyReport;
+    const readOnlyPreview = args.includes('--dry-run') || indexRefresh || readOnlyReport || administrativeInvocation;
     try {
       assertCanonicalInstallation({
         actualRoot: activePackageRoot,

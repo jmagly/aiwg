@@ -70,16 +70,91 @@ the existing offline signatures and dual root-transition thresholds. Advancing
 the monotonic trust clock is execution metadata, represented in the reviewed plan
 as `advance-to-execution-clock`.
 
-Use/refresh/upgrade and provider hook installation remain ungated in this slice:
-their current preview and preparation boundaries do not cover the complete
-operation before effects. General MCP/writer profiles are also outside the
-implemented HITL profile boundary. Role writes remain owned by the signed-role
-work. Do not treat the administrative ceiling as protection for those surfaces.
+Deployment commands also require `admin.deploy` when a governing policy contains
+`tiers.administrative`. This includes `aiwg use`, `aiwg refresh` (and `sync`),
+framework refresh, `aiwg upgrade` and `aiwg update`. A disabled, expired or revoked
+ceiling still refuses through the existing resolver.
+
+```bash
+aiwg use sdlc --provider claude --dry-run
+aiwg refresh --provider claude --skip-update --dry-run
+aiwg upgrade --channel next --version 2026.12.3 --offline --dry-run
+```
+
+The preview returns `descriptor`, `inputDigest` and the exact `action` to submit
+for native confirmation. Repeat the same inputs without `--dry-run`, adding
+`--grant ID` or `--authorize DIGEST`. Both selectors require a value and use
+existing grants; neither selector prompts or creates approval. A missing grant
+or a digest mismatch refuses before initialization, ignore-file edits, indexes,
+registries, package updates, user settings, startup migrations or telemetry.
+Successful authorization consumes the grant before entering the command. If
+execution subsequently fails, the grant remains consumed.
+
+The canonical intent includes the command; sorted flags; resolved target and
+providers; bundle aliases, dependencies, additive bundles and workspace profiles;
+concrete `--copy`, declaration and Cockpit dispatch; source content identity;
+project and governing config digests; local bundle sources; user destinations;
+and the installed package version. Protected resource credentials contribute only
+selector names or file paths, never bearer values. Timestamp-bearing generated
+output is deliberately excluded: dry-run and apply independently compute the
+same intent for the same inputs. Source or config changes require a fresh review.
+A retained provider preparation session calls `review()` before commit; drift in
+a reviewed stage refuses instead of silently preparing a replacement.
+
+Upgrade/update intents also bind the canonical installation manager, channel,
+offline selection and requested version. `--manager PATH` asserts the already
+configured canonical manager; it cannot switch installations. `--channel NAME`
+and `--version VERSION` select the requested update; the existing mode-specific
+`--offline` selection is bound as well. **Future package bytes are unknown at review time.** The grant
+covers the normalized update request, not a claim about future downloaded bytes.
+The existing distribution verification still applies. Source installations retain
+their existing manual-update behavior.
+
+Without an administrative ceiling, deployment commands keep their existing output
+and preparation path; no intent hashing or extra provider preparation runs.
+General MCP/writer profiles and signed-role writes retain their existing owners.
 
 Every written config copy is part of the descriptor resource set. A compatibility
 copy outside the project refuses with `administrative-resource-outside-project`: the
 current descriptor schema only expresses repository-relative resources. Move that
 copy inside the project before requesting a grant for this flow.
+
+The `GitHookInstaller` API additionally gates `pre-commit` and `pre-push` installs
+with `admin.hooks.install` when the administrative ceiling is configured. Its
+options accept `grantId`, `digest` and `dryRun`; previews expose the exact hook
+bytes, executable mode, previous content digest and ancestor identity. Append
+plans include the existing hook content. Linked destinations refuse before any
+write. Successful receipts use the same grant and consumption ledger as the
+config consumers. Standalone callers can use `aiwg hooks install --hook pre-commit|pre-push`.
+
+Provider preparation sessions expose `review()` for the retained staged outputs,
+preimages and anchors. Calling it disables automatic stale-plan retries for that
+session: drift refuses instead of preparing an unreviewed replacement. The caller
+must retain the reviewed session through authorization and apply. This review API
+alone does not authorize or protect a deployment command.
+
+Standalone Claude installers, manifest hook registrations, provider user-hook
+helpers, Muse's synchronous installers and cross-provider bridge entry points use
+`admin.hooks.install`. They prepare destinations and preimages (plus source and
+interpreter identities for bridge plans) before consumption. An already authorized
+`admin.deploy` invocation covers its nested installers without another grant.
+The synchronous compatibility transport calls the same administrative adapter and
+ledger; it never creates a grant or exposes an environment-based bypass.
+
+```bash
+aiwg hooks install --provider claude --target /path/to/project --dry-run
+aiwg hooks install --provider codex --scope user --dry-run
+aiwg hooks install --provider muse --dry-run
+aiwg hooks install --manifest hooks.json --namespace demo --dry-run
+aiwg hooks install --bridge --providers codex,cursor --dry-run
+aiwg hooks install --hook pre-commit --append --dry-run
+```
+
+Repeat the reviewed hook command with `--grant ID` or `--authorize DIGEST`.
+The programmatic options are `grantId`, `digest`, `dryRun` and, when the destination
+is a provider user home, `authorizationProject` naming the governing project.
+Backups keep execution-time names; their backup operation and source preimage are
+bound to the intent. Hook destinations reached through symlink ancestors refuse.
 
 ## Emergency break-glass lifecycle
 

@@ -93,6 +93,10 @@ export async function updateInstallation(options = {}) {
   const channel = options.channel ?? detected.identity?.channel ?? config.channel ?? 'stable';
   const dryRun = options.dryRun === true;
   const offline = options.offline === true;
+  if (options.manager && path.resolve(options.manager) !== detected.identity?.managerExecutable) {
+    throw new Error('deployment-manager-mismatch');
+  }
+  if (options.version && !/^[a-zA-Z0-9][a-zA-Z0-9.+-]*$/.test(options.version)) throw new Error('Invalid requested update version');
 
   if (detected.mode === 'web') {
     if (offline) {
@@ -117,7 +121,7 @@ export async function updateInstallation(options = {}) {
       const { resolveWebRelease } = await import('../resources/web-release.js');
       return resolveWebRelease({ selector });
     });
-    const release = await refreshWebResources(channel);
+    const release = await refreshWebResources(options.version ?? channel);
     if (detected.identity && detected.identityPersistent && options.persistIdentity !== false) {
       saveInstallationIdentity({ ...detected.identity, channel }, options);
     }
@@ -142,7 +146,7 @@ export async function updateInstallation(options = {}) {
   }
 
   const tag = npmTag(channel);
-  const command = ['install', '--global', `aiwg@${tag}`];
+  const command = ['install', '--global', `aiwg@${options.version ?? tag}`];
   const managerExecutable = detected.identity?.managerExecutable;
   if (!managerExecutable) {
     throw new Error('Canonical npm installation has no package-manager executable. Run `aiwg installation adopt --manager <absolute-path-to-npm>`.');

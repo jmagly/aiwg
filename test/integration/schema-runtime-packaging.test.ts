@@ -72,6 +72,7 @@ describe('packed schema runtime (#4685)', () => {
   it('ships offline authorization proof and revocation authorities plus worker guards in the lightweight CLI', async () => {
     const stage = join(scratch, 'lightweight');
     await buildCliPackage({ outputDir: stage });
+    expect(existsSync(join(stage, 'tools/cli/hook-admin-plan.mjs'))).toBe(true);
     symlinkSync(join(repo, 'node_modules'), join(stage, 'node_modules'), 'dir');
     const result = node(['--input-type=module', '--eval', `
       import assert from 'node:assert/strict';

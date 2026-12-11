@@ -1,3 +1,4 @@
+import { withDeploymentAuthorization } from '../deployment-authorization.js';
 import { mirrorAntigravityAddon } from '../services/antigravity-user-scope.js';
 import { ContextWriteJournal } from '../../smiths/context-pipeline/context-file-safety.js';
 import type { ContextPipelineOptions, ContextPipelineResult } from '../../smiths/context-pipeline/types.js';
@@ -149,7 +150,7 @@ import { createResourceCredentialProvider, prepareResourceCredentials } from '..
 /**
  * Valid framework identifiers
  */
-const VALID_FRAMEWORKS = ['sdlc', 'marketing', 'media-curator', 'research', 'forensics', 'dfir', 'security-engineering', 'cicd-complete', 'cicd', 'ux-complete', 'ux', 'ops', 'validation', 'knowledge-base', 'writing', 'general', 'all'] as const;
+export const VALID_FRAMEWORKS = ['sdlc', 'marketing', 'media-curator', 'research', 'forensics', 'dfir', 'security-engineering', 'cicd-complete', 'cicd', 'ux-complete', 'ux', 'ops', 'validation', 'knowledge-base', 'writing', 'general', 'all'] as const;
 type Framework = typeof VALID_FRAMEWORKS[number];
 
 function providerReceiptWebReleaseOptions(): Omit<WebReleaseOptions, 'selector' | 'offline'> {
@@ -417,7 +418,7 @@ export function extensionPath(frameworkRoot: string, name: string): string {
  * `aiwg use decision-engine` (an explicitInstall addon), directly.
  */
 /** Resolve canonical addon folder name from user-supplied alias. */
-function resolveAddonFolderName(name: string): string {
+export function resolveAddonFolderName(name: string): string {
   const ADDON_ALIASES: Record<string, string> = {
     // ring-methodology has always been invokable as 'ring'
     'ring': 'ring-methodology',
@@ -1612,7 +1613,7 @@ async function deployProjectLocalBundles(opts: {
   return { deployed, failed, bundles: targetBundles };
 }
 
-async function resolveProjectLocalProviderAdapter(
+export async function resolveProjectLocalProviderAdapter(
   projectDir: string,
   provider: string,
 ): Promise<{ provider: string; requestedProvider?: string; bundle?: ProjectLocalBundle }> {
@@ -1623,7 +1624,7 @@ async function resolveProjectLocalProviderAdapter(
   return { provider: extendsProvider, requestedProvider: provider, bundle };
 }
 
-function resolveBuiltInProviderForUse(provider: string): { provider: string; requestedProvider?: string } {
+export function resolveBuiltInProviderForUse(provider: string): { provider: string; requestedProvider?: string } {
   const normalized = normalizeProviderDefinitionId(provider);
   if (normalized && normalized !== provider) {
     return { provider: normalized, requestedProvider: provider };
@@ -1644,7 +1645,7 @@ function unsupportedProviderMessage(provider: string): string | null {
   return null;
 }
 
-const USE_FLAGS_WITH_VALUES = new Set([
+export const USE_FLAGS_WITH_VALUES = new Set([
   '--harness-agents',
   '--profile',
   '--provider',
@@ -1660,7 +1661,7 @@ const USE_FLAGS_WITH_VALUES = new Set([
 for (const flag of [...MODEL_DEPLOY_VALUE_FLAGS, '--reasoning', '--coding', '--efficiency']) {
   USE_FLAGS_WITH_VALUES.add(flag);
 }
-const USE_BOOLEAN_FLAGS = new Set([
+export const USE_BOOLEAN_FLAGS = new Set([
   '--package', '--force', '--copy', '--copy-all', '--copy-standard-skills', '--dry-run', '--verbose', '-v', '--quiet', '-q',
   '--json', '--no-project-local', '--no-context-files', '--no-workspace-md',
   '--no-aiwg-md', '--no-agents-md', '--force-context-files', '--global', '--user',
@@ -2133,7 +2134,7 @@ export async function deployOpenHumanHarnessAgents(opts: {
   return { emitted: uniqueSelectors.length, tomlPaths, promptPaths };
 }
 
-function firstUsePositional(args: string[]): string | undefined {
+export function firstUsePositional(args: string[]): string | undefined {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (USE_FLAGS_WITH_VALUES.has(arg)) {
@@ -2183,7 +2184,7 @@ function removeGlobalBootstrapFlags(args: string[]): string[] {
   return result;
 }
 
-function configuredGlobalProviders(
+export function configuredGlobalProviders(
   args: string[],
   config: Awaited<ReturnType<typeof readAiwgConfig>>,
 ): string[] {
@@ -2593,6 +2594,7 @@ Options:
                             <provider>/.aiwg/skills/ (e.g. .claude/.aiwg/skills/).
                             With all, restores the full agent, command and
                             rule surface
+  --grant ID | --authorize DIGEST  Use an existing native-confirmed administrative grant
   --dry-run                 Preview the deployment without writing files
   --quiet, -q               Suppress deployer progress output
   --verbose, -v             Show per-artifact deploy decisions
@@ -2661,7 +2663,7 @@ export class UseHandler implements CommandHandler {
     return { exitCode: 0, message: USE_HELP, rawOutput: true };
   }
 
-  async execute(ctx: HandlerContext): Promise<HandlerResult> {
+  execute = withDeploymentAuthorization('use', async (ctx: HandlerContext): Promise<HandlerResult> => {
     const selectedCopy = await executeCopySelection(ctx, next => this.execute(next));
     if (selectedCopy) return selectedCopy;
     if (ctx.args.includes('--declare')) return (await import('./bundle-declaration.js')).declareBundle(ctx);
@@ -2711,7 +2713,7 @@ export class UseHandler implements CommandHandler {
         journal?.dispose();
       }
     });
-  }
+  });
 
   private async executeDeployment(ctx: HandlerContext): Promise<HandlerResult> {
     // Normalize the physical framework directory just as addon folder aliases
@@ -4585,9 +4587,7 @@ export class UseHandler implements CommandHandler {
   }
 }
 
-/**
- * Create use handler instance
- */
+/** Create use handler instance. */
 export function createUseHandler(): CommandHandler {
   return new UseHandler();
 }

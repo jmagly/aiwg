@@ -1,3 +1,4 @@
+import { withStandaloneHookAuthorization } from '../../cli/standalone-hook-authorization.js';
 // Deploy prompt discovery through Hermes's documented pre_llm_call shell hook.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -9,7 +10,7 @@ import { verifiedHookCommand } from '../../extensions/verified-hook-command.js';
 import { hermesHookAcceptanceNextStep, readHermesHookAcceptance } from './hermes-trust.js';
 import type { HookSource, TranslateOptions, TranslateResult } from './types.js';
 
-export async function translateHermesPromptDiscovery(source: HookSource, options: TranslateOptions): Promise<TranslateResult> {
+export const translateHermesPromptDiscovery = withStandaloneHookAuthorization('hermes', async (source: HookSource, options: TranslateOptions): Promise<TranslateResult> => {
   const home = resolveHermesHomePath();
   const directory = path.join(home, 'agent-hooks');
   const script = path.join(directory, 'aiwg-prompt-discovery.cjs');
@@ -63,5 +64,5 @@ export async function translateHermesPromptDiscovery(source: HookSource, options
   const nextStep = hermesHookAcceptanceNextStep(await readHermesHookAcceptance());
   if (nextStep) result.warnings.push(nextStep);
   return result;
-}
+});
 

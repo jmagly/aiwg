@@ -1,3 +1,4 @@
+import { runStandaloneHookBatch, standaloneHookDestinations } from '../../cli/standalone-hook-authorization.js';
 /**
  * hook-bridge — cross-provider hook translation per ADR-3.
  *
@@ -69,6 +70,15 @@ export async function bridgeAll(
   providers: string[],
   options: TranslateOptions,
 ): Promise<TranslateResult[]> {
+  return runStandaloneHookBatch(options.authorizationProject ?? options.projectPath, 'cross-provider-hooks',
+    { sources, providers }, options, async () => {
+      const result = await bridgeHooks(sources, providers, { ...options, dryRun: true });
+      return { result, files: result.flatMap(item => standaloneHookDestinations(item.provider, options.projectPath,
+        item.emittedPaths.map(file => file.replace(/ \(dry-run\)$/, '')))) };
+    }, () => bridgeHooks(sources, providers, options));
+}
+
+async function bridgeHooks(sources: HookSource[], providers: string[], options: TranslateOptions): Promise<TranslateResult[]> {
   const results: TranslateResult[] = [];
   for (const source of sources) {
     for (const providerId of providers) {

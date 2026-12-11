@@ -18,6 +18,7 @@ import { Writable } from 'node:stream';
 import { writeSync } from 'node:fs';
 import { HandlerResult, ScriptRunner, ScriptRunnerOptions } from './types.js';
 import { providerDeploymentLockEnvironment } from '../../providers/deployment-lock.js';
+import { deploymentAuthorized } from '../deployment-authorization-context.js';
 
 // Embedded deployers use process-wide console/environment APIs. Serialize the
 // complete invocation (including import), and restore them even after failure.
@@ -54,8 +55,7 @@ export class DefaultScriptRunner implements ScriptRunner {
     const fullPath = path.join(this.frameworkRoot, scriptPath);
 
     if (scriptPath === 'tools/agents/deploy-agents.mjs'
-      && process.env.AIWG_DEPLOY_SUBPROCESS !== '1'
-      && options.env?.AIWG_DEPLOY_SUBPROCESS !== '1'
+      && (deploymentAuthorized() || process.env.AIWG_DEPLOY_SUBPROCESS !== '1' && options.env?.AIWG_DEPLOY_SUBPROCESS !== '1')
       && !options.timeout
       && (!options.cwd || path.resolve(options.cwd) === process.cwd())
       // Other environment overrides can affect module initialization. Keep

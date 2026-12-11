@@ -1,3 +1,4 @@
+import { deploymentAuthorized } from '../deployment-authorization-context.js';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -10,6 +11,8 @@ export interface ProviderPreparationJob {
 
 export interface ProviderPreparationSession {
   run<T>(work: () => Promise<T>): Promise<T>;
+  /** Retain these exact stages for review; reviewed sessions never retry stale plans. */
+  review(): unknown[];
   commit(index: number): Promise<unknown>;
   dispose(): Promise<void>;
 }
@@ -34,7 +37,12 @@ export async function prepareProviderDeployments(
   const srcRoot = sourceIndex >= 0 && jobs[0]?.args[sourceIndex + 1]
     ? path.resolve(jobs[0].args[sourceIndex + 1])
     : frameworkRoot;
-  return coordinator.prepareProviderDeployments({ srcRoot, jobs, maxConcurrency: 2 });
+  const session = await coordinator.prepareProviderDeployments({ srcRoot, jobs, maxConcurrency: 2 });
+  if (deploymentAuthorized()) {
+    try { session.review(); }
+    catch (error) { await session.dispose(); throw error; }
+  }
+  return session;
 }
 
 export async function finalizePreparedProvider(frameworkRoot: string, args: string[]): Promise<void> {

@@ -1,3 +1,4 @@
+import { authorizeHookInstallation, type HookInstallationOptions } from '../hook-installation-plan.js';
 // Migrate only existing legacy user hook registrations, preserving operator settings.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -20,7 +21,7 @@ function relativeCommand(command: unknown): string | undefined {
 
 export async function refreshUserHooks(options: {
   frameworkRoot: string; provider: string; dryRun: boolean; quiet: boolean;
-}): Promise<void> {
+} & HookInstallationOptions): Promise<void> {
   const { frameworkRoot, provider, dryRun, quiet } = options;
   if (!['claude', 'muse'].includes(provider)) return;
   const home = os.homedir();
@@ -83,6 +84,12 @@ export async function refreshUserHooks(options: {
     const state = await managedHookScriptState(home, script, bytes);
     if (state === 'operator-edited' || state === 'unreadable') throw new Error(`${script}: kept (${state}); user hook migration needs review`);
   }
+  await authorizeHookInstallation(options.authorizationProject ?? process.cwd(), 'refresh-user-hooks', [
+    ...[...scripts].map(([script, content]) => ({ file: path.join(home, script), content })),
+    { file, content: JSON.stringify(doc, null, 2) + '\n' }, { file, operation: 'backup' },
+    ...(provider === 'muse' ? [{ file: sidecarFile, content: JSON.stringify(sidecar, null, 2) + '\n' }] : []),
+    { file: path.join(directory, '.aiwg-manifest.json'), operation: 'record-ownership' },
+  ], options);
   if (dryRun) {
     if (!quiet) ui.info(`Would anchor ${count} ${provider} user hook(s) — ${file} (with backup)`);
     return;

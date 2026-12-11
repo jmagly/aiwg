@@ -50,7 +50,8 @@ vi.mock('../../../../src/packages/registry.js', () => ({
   refreshAllPackages: mockRefreshAllPackages,
 }));
 
-vi.mock('../../../../src/config/aiwg-config.js', () => ({
+vi.mock('../../../../src/config/aiwg-config.js', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../../src/config/aiwg-config.js')>(),
   readAiwgConfig: mockReadAiwgConfig,
   hashManifest: mockHashManifest,
   writeAiwgConfig: mockWriteAiwgConfig,

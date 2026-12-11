@@ -47,6 +47,7 @@ import {
 import { ruleRemovalReason, inlineStartup, projectRules } from './rule-projection.mjs';
 const { captureDeploymentOutputs, recordDeploymentOutputs } = await importImpl(import.meta.url, 'providers/deployment-ownership.mjs');
 const { preserveDeploymentOutputs } = await importImpl(import.meta.url, 'providers/deployment-preservation.mjs');
+const { withAuthorizedHooks } = await importImpl(import.meta.url, 'cli/hook-installation-plan.js');
 import { retireInlineStartup } from './rule-startup.mjs';
 import { createStagedDirectoryReference } from './staged-directory-reference.mjs';
 import { measureProviderStaging, sessionInputPool } from './rule-deployment-input-session.mjs';
@@ -370,7 +371,8 @@ async function prepareWithInputs(original, provider, deploy) {
     opts.ownershipBefore = ownershipBefore;
     if (!opts.deferRuleProjection && (opts.kernelOnly || opts.deployRules || opts.rulesOnly ||
       (!opts.skillsOnly && !opts.commandsOnly && (inlineStartup[provider.name] || ['hermes', 'warp'].includes(provider.name))))) retireInlineStartup(opts, provider);
-    await deploySelectedSurface(opts, provider, deploy);
+    // These writes only construct the owned stage, including rule CLI previews.
+    await withAuthorizedHooks(() => deploySelectedSurface(opts, provider, deploy));
     if (!opts.commandsOnly && !opts.skillsOnly && !opts.rulesOnly && opts.deployBehaviors !== false) {
       deployEmulatedBehaviors(delivery.rules.filter(rule => rule.behavior).map(rule => path.dirname(rule.file)), provider.name, stage, opts);
     }

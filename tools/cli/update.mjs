@@ -15,6 +15,7 @@ import { importImpl } from '../_resolve-impl.mjs';
 const {
   loadConfig,
 } = await importImpl(import.meta.url, 'channel/manager.mjs');
+const { updateInputs } = await importImpl(import.meta.url, 'cli/handlers/update-inputs.js');
 const { updateInstallation } = await importImpl(import.meta.url, 'update/service.mjs');
 
 // Parse --channel <value> from argv
@@ -34,6 +35,7 @@ async function runUpdate() {
   }
   const result = await updateInstallation({
     config,
+    ...updateInputs(process.argv.slice(2)),
     channel: channel === 'latest' ? 'stable' : channel ?? config.channel,
     offline: process.argv.includes('--offline'),
   });

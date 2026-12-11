@@ -1,3 +1,4 @@
+import { hooksCommand } from './hooks.js';
 /**
  * Command Extension Definitions
  *
@@ -3876,6 +3877,7 @@ export const rlmCacheCommand: Extension = {
  * - Agentic Tools (5): chunk, fanout, rlm-prep, rlm-search, rlm-status
  */
 export const commandDefinitions: Extension[] = [
+  hooksCommand,
   // Maintenance (7)
   helpCommand,
   versionCommand,
