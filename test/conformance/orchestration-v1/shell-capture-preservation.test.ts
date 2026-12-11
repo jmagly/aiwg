@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /** T-OG-15 (partial): two resolved shell plans must preserve the first fake Codex attempt. */
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -46,7 +47,7 @@ describe('T-OG-15 raw shell capture preservation (partial)', () => {
       return plan.invocation!;
     };
     const run = (shellCommand: string) => spawnSync('/bin/sh', ['-c', shellCommand], { cwd,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: config }, encoding: 'utf8', timeout: 10000 });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: config }, encoding: 'utf8', timeout: 10000 });
     await writeFile(brief, 'SYNTHETIC-BRIEF first attempt.');
     await writeFile(config, JSON.stringify({ scenario: 'structured-final-with-prose', structuredFinalPath: final, recordPath: received }));
     const first = await resolve(), run1 = run(first.shellCommand!);

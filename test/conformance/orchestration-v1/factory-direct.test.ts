@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { workerPromptBrief } from '../../../tools/ralph-external/lib/worker-prompt.mjs';
 import { shellCaptureBody } from '../../fixtures/shell-capture-command.js';
 import { workerMarkerNames, workerMarkerShell } from '../../fixtures/worker-attribution.js';
@@ -305,7 +306,7 @@ describe('T-OG-15 Factory direct command contract', () => {
       + ` ${workerMarkerShell(invocation)} ${invocation.argv.map(quote).join(' ')} < ${quote(`${invocation.finalPath}.worker-brief`)} > ${quote(invocation.stdoutPath)} 2> ${quote(invocation.stderrPath)}`);
     const { file, recordPath } = await fakeConfig(root, 'success');
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, FACTORY_UNRELATED_SECRET: 'fk-synthetic-should-not-pass' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, FACTORY_UNRELATED_SECRET: 'fk-synthetic-should-not-pass' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ model: MODEL, cwd: workdir, promptViaStdin: true, stdinEof: true });
@@ -489,7 +490,7 @@ describe('T-OG-03/20/21/23 Factory run identity, stall and security signals', ()
     const { file, recordPath } = await fakeConfig(root, 'malicious-final', { marker });
     const invocation = plan.invocation!;
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, FACTORY_API_KEY: secret } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, FACTORY_API_KEY: secret } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record.envNames).not.toContain('FACTORY_API_KEY');

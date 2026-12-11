@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -56,7 +57,7 @@ function fixture(provider: string) {
     writeFileSync(path.join(bundle, directory, name), body);
   }
   writeFileSync(path.join(project, '.aiwg/aiwg.config'), JSON.stringify({ providers: [provider] }));
-  const env = {
+  const env = { ...childTempEnv(),
     PATH: process.env.PATH, HOME: home, USERPROFILE: home, AIWG_ROOT: ROOT,
     AIWG_CONFIG: path.join(home, '.config/aiwg'),
     AIWG_FRAMEWORK_INDEX_CACHE: process.env.AIWG_FRAMEWORK_INDEX_CACHE,

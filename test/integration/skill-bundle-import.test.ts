@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 // Exercise repository import through the built CLI using offline Git fixtures.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,7 +24,7 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 function cli(args: string[]) {
   return spawnSync(process.execPath, [bin, ...args], {
     cwd: project, encoding: 'utf8', timeout: 60_000,
-    env: {
+    env: { ...childTempEnv(),
       PATH: process.env.PATH, HOME: root, USERPROFILE: root,
       XDG_DATA_HOME: path.join(root, '.local/share'), XDG_CONFIG_HOME: path.join(root, '.config'),
       XDG_CACHE_HOME: path.join(root, '.cache'), AIWG_SKIP_UPDATE_CHECK: '1',

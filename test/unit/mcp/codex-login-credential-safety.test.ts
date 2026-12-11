@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /**
  * `loginInProfile()`'s `--api-key-env` path never exposes the API key to
  * native child-process diagnostics (#3062 second review, finding 1).
@@ -83,7 +84,7 @@ describe('loginInProfile --api-key-env credential safety (#3062 second review, f
     const result = spawnSync(process.execPath, [runnerPath], {
       encoding: 'utf-8',
       timeout: 20_000,
-      env: {
+      env: { ...childTempEnv(),
         PATH: `${binDir}${delimiter}${process.env.PATH}`,
         HOME: root,
         CODEX_HOME: join(root, '.codex'),

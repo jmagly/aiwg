@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Partial direct dispatch timing through the existing gate and isolated-launch boundary.
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -43,7 +44,7 @@ it('T-OG-16 NFR-OG-001 P01 100 warm unqueued fake launches have p95 dispatch-to-
     const result = await planDirectWorkerLaunch({
       name: `timing-${index}`, memoryMaxGb: 1, command: process.execPath, args: ['fixture-worker.mjs'],
       cwd: client.root, stdinPath: path.join(client.root, 'brief.txt'),
-      env: { HOME: client.root, PATH: client.root }, envNames: ['HOME', 'PATH'],
+      env: { ...childTempEnv(), HOME: client.root, PATH: client.root }, envNames: ['HOME', 'PATH'],
       config: f.snapshot.config,
       live: { supported: true, availMemGb: 64, loadRatio: 0, memPsiAvg10: 0, memPsiAvg60: 0, workers: 0, freeDiskGb: 64 },
       isolation: { mode: 'systemd-unit', reason: 'synthetic timing fixture' },

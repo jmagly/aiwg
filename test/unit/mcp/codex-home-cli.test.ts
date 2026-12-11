@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,7 +25,7 @@ describe.each(['codex', 'openai'])('%s CLI respects CODEX_HOME', provider => {
       : ['install', provider, ...(command === 'install-dry-run' ? ['--dry-run'] : [])];
     const stdout = execFileSync(process.execPath, [cli, ...args], {
       cwd: join(root, 'project'), encoding: 'utf-8', timeout: 60_000,
-      env: { PATH: process.env.PATH, HOME: join(root, 'home'), CODEX_HOME: codexHome, AIWG_CONFIG: join(root, 'config') },
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: join(root, 'home'), CODEX_HOME: codexHome, AIWG_CONFIG: join(root, 'config') },
     });
     expect(stdout).toContain(join(codexHome, 'config.toml'));
     expect(readFileSync(join(root, 'home/.codex/config.toml'), 'utf-8')).toBe('operator = "unchanged"\n');
@@ -42,7 +43,7 @@ describe.each(['codex', 'openai'])('%s CLI respects CODEX_HOME', provider => {
     expect(() => execFileSync(process.execPath, [cli, 'install', provider], {
       cwd: join(root, 'project'), encoding: 'utf-8', timeout: 60_000,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { PATH: process.env.PATH, HOME: join(root, 'home'), AIWG_CONFIG: join(root, 'config') },
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: join(root, 'home'), AIWG_CONFIG: join(root, 'config') },
     })).toThrow(/Invalid TOML/);
     expect(readFileSync(config, 'utf-8')).toBe(malformed);
   });
@@ -55,7 +56,7 @@ describe.each(['codex', 'openai'])('%s CLI respects CODEX_HOME', provider => {
     writeFileSync(config, original);
     execFileSync(process.execPath, [cli, 'install', provider], {
       cwd: join(root, 'project'), encoding: 'utf-8', timeout: 60_000,
-      env: { PATH: process.env.PATH, HOME: join(root, 'home'), AIWG_CONFIG: join(root, 'config') },
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: join(root, 'home'), AIWG_CONFIG: join(root, 'config') },
     });
     const installed = readFileSync(config, 'utf-8');
     expect(installed).toContain('model = "operator"');

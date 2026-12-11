@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -41,7 +42,7 @@ globalThis.fetch = async (url, init) => {
   return new Response(JSON.stringify({ model: 'jev-fixture', answers: { answer: { type: 'noul', noul: 0.99 } }, usage: { input_tokens: 1, output_tokens: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } });
 };
 `);
-    const env: NodeJS.ProcessEnv = {
+    const env: NodeJS.ProcessEnv = { ...childTempEnv(),
       PATH: [bin, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter),
       HOME: home, USERPROFILE: home,
       XDG_CONFIG_HOME: path.join(home, '.config'),

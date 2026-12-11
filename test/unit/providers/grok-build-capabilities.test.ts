@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Replay conductor captures and bind each matrix surface to its actual native contract.
 import { describe, expect, it } from 'vitest';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -21,7 +22,7 @@ async function replay(name: string) {
   try {
     return await runGrokHeadless({ cwd, command: process.execPath,
       prefixArgs: ['-e', 'process.stdout.write(require("fs").readFileSync(process.argv[1]))', fileURLToPath(new URL(name, root)), '--'],
-      env: {}, prompt: 'offline replay', timeoutMs: 3_000 });
+      env: { ...childTempEnv() }, prompt: 'offline replay', timeoutMs: 3_000 });
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }
 

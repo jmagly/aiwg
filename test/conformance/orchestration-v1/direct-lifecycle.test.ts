@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /**
  * T-OG-16 Conductor direct lifecycle (S1 partial coverage; #2888).
  *
@@ -37,7 +38,7 @@ function runTrustedCheck(finalPath: string, expectDigest: string): Promise<{ cod
   return new Promise(resolve => {
     // Exercise current source without requiring a pre-existing compiled checkout.
     const child = spawn(process.execPath, ['--import', 'tsx', path.join(fixtureRoot, 'verify-worker-final.mjs'), '--final', finalPath, '--expect-digest', expectDigest], {
-      stdio: 'pipe', env: { AIWG_RESOLVE_IMPL_FROM: 'src' },
+      stdio: 'pipe', env: { ...childTempEnv(), AIWG_RESOLVE_IMPL_FROM: 'src' },
     });
     children.push(child);
     let stdout = ''; let stderr = '';
@@ -80,7 +81,7 @@ async function worktree() {
 
 function spawnFixtureCli(configPath: string, root: string, timeoutMs = 5000) {
   const child = spawn(process.execPath, [path.join(fixtureRoot, 'ralph-worker-cli.mjs')], {
-    cwd: root, env: { AIWG_FAKE_WORKER_CONFIG: configPath }, stdio: 'pipe',
+    cwd: root, env: { ...childTempEnv(), AIWG_FAKE_WORKER_CONFIG: configPath }, stdio: 'pipe',
   });
   children.push(child);
   let stdout = ''; let stderr = ''; let timedOut = false;

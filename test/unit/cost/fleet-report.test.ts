@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /** @issue #1187 */
 
 import { mkdtempSync, promises as fs } from 'node:fs';
@@ -387,7 +388,7 @@ describe('OpenRouter fleet cost reporting', () => {
       );
       const result = childProcess.spawnSync(process.execPath, [runner], {
         cwd: directory, encoding: 'utf8', timeout: 20_000,
-        env: {
+        env: { ...childTempEnv(),
           PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: directory,
           NODE_DEBUG: 'child_process', UNRELATED_SECRET: credential,
           ...(source === 'legacy-env' ? { AIWG_OPENROUTER_KEY_BOT_A: credential } : {}),

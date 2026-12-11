@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Isolated CLI HTTP service fixture; all sockets use 127.0.0.1 ephemeral ports.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -19,7 +20,7 @@ export async function launchHttp(extra = [], { fileToken = false, idleTimeoutMs,
   await fs.writeFile(path.join(bin, 'aiwg'), `#!${process.execPath}\nimport ${JSON.stringify(pathToFileURL(path.join(import.meta.dirname, 'http-cli-proxy.mjs')).href)};\n`, { mode: 0o755 });
   const args = ['serve', '--transport=http', '--project', project, '--port', '0',
     ...(fileToken ? ['--token-file', tokenFile] : ['--token-env', 'AIWG_HTTP_FIXTURE_TOKEN']), ...extra];
-  const env = { PATH: [bin, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter),
+  const env = { ...childTempEnv(), PATH: [bin, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter),
     HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, '.config'),
     XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local/share'),
     XDG_STATE_HOME: path.join(home, '.local/state'), AIWG_CONFIG: path.join(home, '.aiwg'),

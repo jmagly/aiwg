@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Guard direct-worker execution against the captured scheduler fan-out bypass.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,7 +21,7 @@ describe('Grok Build direct-worker fan-out guard (T-OG-03)', () => {
           selected: { model: 'synthetic-grok/model', effort: { value: 'low' } } }, null, { sandbox: 'read-only' });
         expect(argv[argv.indexOf('--disallowed-tools') + 1]).toBe(denied);
         const run = (args: string[]) => execFileSync(process.execPath, [fixture, ...args], {
-          cwd, env: {}, encoding: 'utf8', timeout: 5_000, stdio: 'pipe',
+          cwd, env: { ...childTempEnv() }, encoding: 'utf8', timeout: 5_000, stdio: 'pipe',
         });
         expect(run(argv)).toContain('"stopReason":"end_turn"');
         const incomplete = [...argv];

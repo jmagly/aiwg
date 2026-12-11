@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Native doctor/status/use probes must not create synchronous stdin pipes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -31,7 +32,7 @@ describe('native inspection in a sandbox with unusable stdin pipes', () => {
       return { status: 0, stdout: '{"projectInstructions":[],"skills":[],"agents":[],"configSources":{"layers":[]}}', stderr: '' };
     });
     writeFileSync(join(root, 'grok'), '', { mode: 0o700 });
-    expect(runGrokInspect({ env: { PATH: root }, cwd: root }).status).toBe('ok');
+    expect(runGrokInspect({ env: { ...childTempEnv(), PATH: root }, cwd: root }).status).toBe('ok');
   });
 
   it('keeps the Muse version probe functional', async () => {

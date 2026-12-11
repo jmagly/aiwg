@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // OpenClaw --cwd sessions need the same managed startup context as default sessions.
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
@@ -31,7 +32,7 @@ function fixture() {
     const { deploy } = await import(${JSON.stringify(path.join(repo, 'tools/agents/providers/openclaw.mjs'))});
     await deploy(${JSON.stringify({ srcRoot: source, target, mode: 'all', kernelOnly: true,
       skillsOnly: true, deploySkills: true, quiet: true, ...extra })});
-  `], { cwd: target, encoding: 'utf8', timeout: 60_000, env: {
+  `], { cwd: target, encoding: 'utf8', timeout: 60_000, env: { ...childTempEnv(),
     PATH: process.env.PATH, HOME: home, USERPROFILE: home, OPENCLAW_PROFILE: 'default',
     XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share'),
     AIWG_ROOT: source, AIWG_RULES_INLINE_BUDGET_TOKENS: '0',

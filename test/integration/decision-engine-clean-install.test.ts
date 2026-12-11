@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
@@ -53,7 +54,7 @@ function isolatedEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
 
 function aiwg(args: string[], cwd = consumer): SpawnSyncReturns<string> {
   return run(process.execPath, [path.join(installRoot, 'bin', 'aiwg.mjs'), ...args], {
-    cwd, env: isolatedEnv({ PATH: process.env.PATH }), timeout: 300_000,
+    cwd, env: isolatedEnv({ ...childTempEnv(), PATH: process.env.PATH }), timeout: 300_000,
   });
 }
 
@@ -263,7 +264,7 @@ describe('decision-engine clean install from the packed tarball', () => {
       assert.equal(tools.get('decision-evaluate-profile').config.outputSchema.result.safeParse(denied.structuredContent.result).success, true);
       process.stdout.write('decision-mcp-ok');
     `);
-    expect(ok(run(process.execPath, [probe, installRoot], { cwd: consumer, env: isolatedEnv({ PATH: process.env.PATH }), timeout: 120_000 })).stdout)
+    expect(ok(run(process.execPath, [probe, installRoot], { cwd: consumer, env: isolatedEnv({ ...childTempEnv(), PATH: process.env.PATH }), timeout: 120_000 })).stdout)
       .toBe('decision-mcp-ok');
   }, 180_000);
 

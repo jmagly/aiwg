@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import fs from "node:fs/promises";
 import { mkdtempSync } from 'node:fs';
 import os from "node:os";
@@ -46,7 +47,7 @@ describe("credential stores", () => {
     `);
     const result = spawnSync(process.execPath, [runner], {
       encoding: 'utf8', timeout: 20_000,
-      env: { PATH: process.env.PATH, HOME: root, NODE_DEBUG: 'child_process', SYNTHETIC_AUTH_INPUT: marker, UNRELATED_SECRET: marker },
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, NODE_DEBUG: 'child_process', SYNTHETIC_AUTH_INPUT: marker, UNRELATED_SECRET: marker },
     });
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);

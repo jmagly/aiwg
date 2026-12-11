@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Exercise the built CLI so project resolution and repeat deployment stay covered.
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
@@ -15,7 +16,7 @@ function fixture() {
   const home = path.join(root, 'home'), project = path.join(root, 'project');
   fs.mkdirSync(home);
   fs.mkdirSync(project);
-  const env = {
+  const env = { ...childTempEnv(),
     PATH: process.env.PATH, HOME: home, USERPROFILE: home, OPENCLAW_PROFILE: 'default',
     XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share'),
     XDG_CACHE_HOME: path.join(home, '.cache'), XDG_STATE_HOME: path.join(home, '.local/state'),

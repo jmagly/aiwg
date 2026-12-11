@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
@@ -27,7 +28,7 @@ process.on('message', async ({ step, id }) => {
     case 'ignore-term':
       process.on('SIGTERM', () => {});
       descendant = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
-        stdio: 'ignore', env: {},
+        stdio: 'ignore', env: { ...childTempEnv(),},
       });
       await new Promise((resolve, reject) => { descendant.once('spawn', resolve); descendant.once('error', reject); });
       break;

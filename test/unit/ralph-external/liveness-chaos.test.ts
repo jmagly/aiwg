@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { trackWorkerProcess } from '../../fixtures/ralph-external/worker-process-inventory.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -191,7 +192,7 @@ describe('T-OG-20–23 deterministic direct lifecycle traces', () => {
       health: { handshake: 'semantic', outputFraming: 'jsonl', progressEvidence: ['item.completed'] }, effectiveHealth });
     const child = spawn(process.execPath, [path.resolve('test/fixtures/ralph-liveness-cli.mjs'),
       '--effort', 'max', '--final-output', path.join(root, 'final.json')],
-    { cwd: root, env: {}, detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    { cwd: root, env: { ...childTempEnv() }, detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     const closed = bounded(new Promise<void>(resolve => child.once('close', () => resolve())));
     const identity = sampleWorkerIdentity(child.pid);
     let ready!: (row: any) => void, accepted!: () => void, bytes = 0, buffer = '';
@@ -242,7 +243,7 @@ describe('T-OG-20–23 deterministic direct lifecycle traces', () => {
       'umask 077; if [ "$1" = with-dir ]; then mkdir "$2"; exec >"$2/stdout.log" 2>"$2/stderr.log"; fi; exec "$3" "$4" --hand-launch --final-output "$5"',
       'fixture-shell', withDirectory ? 'with-dir' : 'no-dir', runDir, process.execPath,
       path.resolve('test/fixtures/ralph-liveness-cli.mjs'), path.join(root, 'final.json')],
-    { cwd: root, env: {}, detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    { cwd: root, env: { ...childTempEnv() }, detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     const closed = bounded(new Promise<void>(resolve => child.once('close', () => resolve())));
     const barriers = new Map<string, () => void>();
     const barrier = (id: string) => bounded(new Promise<void>(resolve => barriers.set(id, resolve)));

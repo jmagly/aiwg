@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,7 +30,7 @@ function setup(scenario = 'success', extra: Record<string, unknown> = {}) {
 
 function launch(kind: 'cli' | 'mcp', settings: ReturnType<typeof setup>, args: string[] = [], timeoutMs = 5_000) {
   const child = spawn(process.execPath, [path.join(fixtureRoot, `ralph-worker-${kind}.mjs`), ...args], {
-    cwd: settings.root, env: { AIWG_FAKE_WORKER_CONFIG: settings.configPath, SYNTHETIC_SECRET: syntheticSecret },
+    cwd: settings.root, env: { ...childTempEnv(), AIWG_FAKE_WORKER_CONFIG: settings.configPath, SYNTHETIC_SECRET: syntheticSecret },
     stdio: 'pipe',
   });
   let stdout = '';
@@ -101,7 +102,7 @@ describe('S0 reusable fake CLI mechanics (T-OG-03/15; no provider qualification)
     expect(await running.closed).toEqual({ code: 0, signal: null });
     const record = JSON.parse(readFileSync(settings.recordPath, 'utf8'));
     expect(record).toMatchObject({ fixtureRevision: 2, scenarioId: 'success', argv: args, cwd: settings.root, stdin: input, outputPaths: { final: settings.final, '--final-output': settings.final } });
-    expect(record.envNames).toEqual(['AIWG_FAKE_WORKER_CONFIG', 'SYNTHETIC_SECRET']);
+    expect(record.envNames).toEqual(['AIWG_FAKE_WORKER_CONFIG', 'SYNTHETIC_SECRET', ...Object.keys(childTempEnv())].sort());
     expect(JSON.stringify(record)).not.toContain(syntheticSecret);
     expect(existsSync(path.join(settings.root, 'should-not-exist'))).toBe(false);
     expect(JSON.parse(running.output().stdout)).toMatchObject({ type: 'result', result: { version: 1, status: 'completed' } });

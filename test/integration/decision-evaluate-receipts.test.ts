@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -22,7 +23,7 @@ function dispatch(requestPath: string, env: Record<string, string> = {}): Promis
   return new Promise(resolve => {
     execFile(process.execPath, [script, '--request', requestPath], {
       cwd: path.dirname(requestPath), timeout: 60_000,
-      env: { PATH: process.env.PATH ?? '', AIWG_DECISION_ENABLED: '1', ...env },
+      env: { ...childTempEnv(), PATH: process.env.PATH ?? '', AIWG_DECISION_ENABLED: '1', ...env },
     }, (error, stdout, stderr) => resolve({ code: error ? Number(error.code ?? 1) : 0, stdout, stderr }));
   });
 }

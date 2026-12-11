@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -135,7 +136,7 @@ describe('Claude Desktop precedence', () => {
       }));
       for (const dry of [true, false]) {
         const result = spawnSync(process.execPath, [resolve('src/mcp/cli.mjs'), ...args, ...(dry ? ['--dry-run'] : [])], {
-          cwd: project, env: { PATH: process.env.PATH, HOME: root, APPDATA: join(root, 'roaming'),
+          cwd: project, env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, APPDATA: join(root, 'roaming'),
             AIWG_CONFIG: join(root, 'config'), CLAUDECODE: '1' }, encoding: 'utf8', timeout: 30_000,
         });
         expect(result.error).toBeUndefined();

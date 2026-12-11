@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 /**
  * Guards the npm-package install-ability defect found in review of #3062:
  * every shipped executable file under `tools/`, `bin/`, or `dist/src/`
@@ -105,7 +106,7 @@ describe('installed user entry points load their shipped implementations (#3077)
       symlinkSync(path.join(ROOT, 'node_modules'), path.join(destination, 'node_modules'), 'dir');
       expect(existsSync(path.join(destination, 'src'))).toBe(false);
     }
-    env = {
+    env = { ...childTempEnv(),
       PATH: process.env.PATH, HOME: scratch, AIWG_CONFIG: path.join(scratch, 'config'),
       XDG_CONFIG_HOME: path.join(scratch, 'config'), NO_UPDATE_NOTIFIER: '1',
       AIWG_RESOLVE_IMPL_FROM: 'dist', AIWG_USER_REGISTRY_PATH: path.join(scratch, 'registry.json'),

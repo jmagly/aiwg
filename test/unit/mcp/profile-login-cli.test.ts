@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /**
  * `aiwg mcp profile login <name> [--api-key-env <ENV_VAR_NAME> |
  * --api-key-stdin | --api-key-file <path>]` (#3062, #3069, go/no-go review
@@ -65,7 +66,7 @@ function run(args: string[], env: Record<string, string> = {}, input?: string) {
     const stdout = execFileSync(process.execPath, [CLI, 'profile', 'login', ...args], {
       encoding: 'utf-8',
       ...(input !== undefined ? { input } : {}),
-      env: {
+      env: { ...childTempEnv(),
         PATH: `${stubBinDir}:${process.env.PATH}`,
         HOME: homeDir,
         CODEX_HOME: join(homeDir, '.codex'),

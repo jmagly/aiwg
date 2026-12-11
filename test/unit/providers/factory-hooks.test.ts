@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Factory 1.0 hook registration, migration and stdout context contracts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
@@ -138,7 +139,7 @@ describe('Factory context output', () => {
     const cwd = path.join(project, 'nested');
     fs.mkdirSync(cwd);
     expect(execFileSync('/bin/sh', ['-c', managedFactoryHooks()[1].command], {
-      cwd, encoding: 'utf8', timeout: 5000, env: { PATH: process.env.PATH },
+      cwd, encoding: 'utf8', timeout: 5000, env: { ...childTempEnv(), PATH: process.env.PATH },
     })).toBe('AIWG candidates: fixture');
   });
 
@@ -150,7 +151,7 @@ describe('Factory context output', () => {
       'export async function discoverCapability(){console.log(JSON.stringify({results:[{type:"skill",name:"fixture",score:0.9,capability:"Fixture discovery"}]}));}');
     const output = execFileSync('/bin/sh', ['-c', managedFactoryHooks()[1].command], {
       cwd: project, encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: 'help inspect factory hooks' }),
-      timeout: 5000, env: { PATH: process.env.PATH, AIWG_ROOT: runtime },
+      timeout: 5000, env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_ROOT: runtime },
     });
     expect(output).toContain('AIWG candidates:');
     expect(output).toContain('skill fixture');

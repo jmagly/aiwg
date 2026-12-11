@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -80,7 +81,7 @@ describe('Jev OpenBao runtime reference (#3871)', () => {
   it('reports the reference through the built doctor command without probing', async () => {
     const router = new URL('../../../dist/src/cli/router.js', import.meta.url).href;
     const script = 'const {run}=await import(process.argv[1]);await run(process.argv.slice(2),{cwd:process.cwd()});process.exit(process.exitCode??0);';
-    const env = { ...environment, PATH: process.env.PATH, HOME: root, AIWG_NO_UPDATE_CHECK: '1', AIWG_DISABLE_PROCESS_PROVIDER_DETECTION: '1' };
+    const env = { ...childTempEnv(), ...environment, PATH: process.env.PATH, HOME: root, AIWG_NO_UPDATE_CHECK: '1', AIWG_DISABLE_PROCESS_PROVIDER_DETECTION: '1' };
     for (const flags of [['--json'], []]) {
       const result = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script, router, 'doctor', '--decision-offload', ...flags],
         { cwd: root, env, timeout: 10_000 });

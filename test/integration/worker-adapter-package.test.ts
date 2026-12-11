@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -33,7 +34,7 @@ describe('T-OG-14 published package installed adapter paths', () => {
     await buildCliPackage({ outputDir: stage });
     const { stdout } = await exec('npm', ['pack', stage, '--dry-run', '--ignore-scripts', '--json'], {
       cwd: root, timeout: 60_000, maxBuffer: 64 * 1024 * 1024,
-      env: { PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'),
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'),
         npm_config_cache: path.join(root, 'cache'), npm_config_update_notifier: 'false' },
     });
     const files = new Set(JSON.parse(stdout)[0].files.map((file: any) => file.path));
@@ -55,7 +56,7 @@ describe('T-OG-14 published package installed adapter paths', () => {
     const { stdout } = await exec('npm', ['pack', target === 'aiwg' ? process.cwd() : stage,
       '--ignore-scripts', '--json', '--pack-destination', root], {
       cwd: root, timeout: 60_000, maxBuffer: 64 * 1024 * 1024,
-      env: { PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'),
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'),
         npm_config_cache: path.join(root, 'cache'), npm_config_update_notifier: 'false' },
     });
     const packed = JSON.parse(stdout)[0];
@@ -70,7 +71,7 @@ describe('T-OG-14 published package installed adapter paths', () => {
       console.log(JSON.stringify(buildSessionEnvironment('codex', {}, {
         OPENAI_API_KEY: 'synthetic-provider', AIWG_GITEA_TOKEN: 'synthetic-denied',
       })));
-    `], { cwd: root, timeout: 10_000, env: { PATH: process.env.PATH, HOME: root } });
+    `], { cwd: root, timeout: 10_000, env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root } });
     expect(JSON.parse(result)).toEqual({ OPENAI_API_KEY: 'synthetic-provider' });
   }, 60_000);
 
@@ -99,7 +100,7 @@ describe('T-OG-14 published package installed adapter paths', () => {
     await writeFile(path.join(root, 'empty-global.npmrc'), '');
     const { stdout } = await exec('npm', ['pack', source, '--ignore-scripts', '--json', '--pack-destination', root], {
       cwd: root, timeout: 60_000, maxBuffer: 64 * 1024 * 1024,
-      env: { PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'), npm_config_userconfig: path.join(root, 'empty.npmrc'), npm_config_globalconfig: path.join(root, 'empty-global.npmrc'), npm_config_cache: path.join(root, 'cache'), npm_config_update_notifier: 'false' },
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'), npm_config_userconfig: path.join(root, 'empty.npmrc'), npm_config_globalconfig: path.join(root, 'empty-global.npmrc'), npm_config_cache: path.join(root, 'cache'), npm_config_update_notifier: 'false' },
     });
     const packed = JSON.parse(stdout)[0];
     expect(packed.name).toBe(target);
@@ -108,7 +109,7 @@ describe('T-OG-14 published package installed adapter paths', () => {
       'dist/src/models/provider-policy.js', 'dist/src/serve/worker-invocation.js', 'schemas/models/provider-model-capabilities.v1.schema.json']) expect(files.has(required), required).toBe(true);
     if (target === 'aiwg') expect(files.has('tools/ralph-external/index.mjs')).toBe(true);
     await writeFile(path.join(root, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
-    const npmEnv = { PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'), npm_config_cache: process.env.AIWG_PACKAGE_TEST_NPM_CACHE ?? path.join(root, 'cache'),
+    const npmEnv = { ...childTempEnv(), PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'), npm_config_cache: process.env.AIWG_PACKAGE_TEST_NPM_CACHE ?? path.join(root, 'cache'),
       npm_config_userconfig: path.join(root, 'empty.npmrc'), npm_config_globalconfig: path.join(root, 'empty-global.npmrc'),
       npm_config_update_notifier: 'false' };
     const installStarted = Date.now();
@@ -253,7 +254,7 @@ console.log(JSON.stringify({ name: adapter.getName(), catalog: adapter.catalog()
 `);
     const result = await exec(process.execPath, [path.join(installed, 'probe.mjs'), path.join(root, 'request.json')], {
       cwd: workspace, timeout: 10_000, maxBuffer: 65536,
-      env: { PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist', AIWG_FAKE_WORKER_CONFIG: fixtureConfig },
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist', AIWG_FAKE_WORKER_CONFIG: fixtureConfig },
     });
     expect(JSON.parse(result.stdout)).toEqual({ name: 'third-fixture', catalog: [{ id: 'synthetic-model', provider: 'synthetic-inference' }], executable: 'fixture-worker',
       hitlLayers: 0,

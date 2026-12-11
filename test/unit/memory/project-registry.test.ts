@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -492,7 +493,7 @@ describe('project memory registry (#1750)', () => {
       '../../../src/process/bounded-child-process.mjs');
     vi.stubEnv('AIWG_TEST_REGISTRY_INPUT', 'synthetic-registry-input');
     const remote = 'https://example.test/org/fixture.git';
-    const env = { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null',
+    const env = { ...childTempEnv(), PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null',
       GIT_CONFIG_COUNT: '0', GIT_CONFIG_PARAMETERS: '', GIT_TERMINAL_PROMPT: '0' };
     const options = { cwd: workspace, encoding: 'utf-8' as const, stdio: ['ignore', 'pipe', 'ignore'] as const, env };
     actual.boundedExecFileSync('git', ['init', '--quiet', '--template=', '.'], 'quick', options);

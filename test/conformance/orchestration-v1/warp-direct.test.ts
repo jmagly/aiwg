@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { copyWorkerAdapterRuntime } from '../../helpers/worker-adapter-runtime.mjs';
 /**
  * #2905 (B-OG-40/Oz) Warp CLI promotion: offline S1 profile work.
@@ -259,7 +260,7 @@ describe('T-OG-15 Warp direct command contract (render via production buildWorke
     expect(await readFile(filename, 'utf8')).toContain(input.brief);
     const argv = transport.argv.slice(1);
     const result = await run([FAKE, ...argv], { cwd: workdir,
-      env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, WARP_UNRELATED_SECRET: 'fk-synthetic-should-not-pass' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, WARP_UNRELATED_SECRET: 'fk-synthetic-should-not-pass' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ outputFormat: 'json', model: MODEL, cwd: workdir, skill: SKILL_NAME, noSnapshot: true });
@@ -276,7 +277,7 @@ describe('T-OG-15 Warp direct command contract (render via production buildWorke
       .rejects.toMatchObject({ name: 'WorkerContractError', code: 'OG_CONTRACT_UNSUPPORTED' });
 
     const { file: claimsFile } = await fakeConfig(root, 'claims');
-    const claimsResult = await run([FAKE, ...argv], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: claimsFile } });
+    const claimsResult = await run([FAKE, ...argv], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: claimsFile } });
     expect(claimsResult.code, claimsResult.stderr).toBe(0);
     expect(installed.owner.parseOutput(claimsResult.stdout)).toBeNull();
     await expect(installed.owner.parseWorkerFinal(claimsResult.stdout, { format: 'json', observation: OBSERVATION }))
@@ -286,7 +287,7 @@ describe('T-OG-15 Warp direct command contract (render via production buildWorke
   it('WP04 the fixture refuses never-emitted cloud/bypass flags (regression guard)', async () => {
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'success');
-    const env = { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file };
+    const env = { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file };
     const withEnv = await run([FAKE, ...argvFor(workdir), '--environment', 'cloud-1'], { cwd: workdir, env });
     expect(withEnv.code).not.toBe(0);
     expect(withEnv.stderr).toMatch(/refused/);
@@ -308,7 +309,7 @@ describe('T-OG-15 Warp direct command contract (render via production buildWorke
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'success');
     const args = argvFor(workdir).filter((arg: string) => arg !== '--no-snapshot');
-    const result = await run([FAKE, ...args], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+    const result = await run([FAKE, ...args], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(result.code).not.toBe(0);
     expect(result.stderr).toMatch(/--no-snapshot is required/);
   });
@@ -327,7 +328,7 @@ describe('T-OG-03/20/21/23 Warp run identity and terminal signals', () => {
   it('WP06 fixture assumption: a missing skill fails; real missing-skill behavior is UNVERIFIED behind login', async () => {
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'success', { skillFileExists: false });
-    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(result.code).not.toBe(0);
     expect(result.stderr).toMatch(/skill not found/);
     expect(installed.owner.parseOutput(result.stdout)).toBeNull();
@@ -337,7 +338,7 @@ describe('T-OG-03/20/21/23 Warp run identity and terminal signals', () => {
     'WP07 both installed final hooks refuse output without an authenticated envelope: %s', async scenario => {
       const { root, workdir } = await scratch();
       const { file } = await fakeConfig(root, scenario);
-      const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+      const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
       expect(result.code).toBe(0);
       expect(installed.owner.parseOutput(result.stdout), scenario).toBeNull();
       for (const format of ['json', 'text', 'mcp']) {
@@ -350,7 +351,7 @@ describe('T-OG-03/20/21/23 Warp run identity and terminal signals', () => {
   it('WP08 crash mid-run exits non-zero and leaves no candidate final', async () => {
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'crash-mid');
-    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(result.code).not.toBe(0);
     expect(installed.owner.parseOutput(result.stdout)).toBeNull();
   });
@@ -359,7 +360,7 @@ describe('T-OG-03/20/21/23 Warp run identity and terminal signals', () => {
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'hang');
     const result = await run([FAKE, ...argvFor(workdir)],
-      { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file }, timeoutMs: 500 });
+      { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file }, timeoutMs: 500 });
     expect(result.code).toBeNull();
     expect(result.signal).toBe('SIGKILL');
   });
@@ -367,7 +368,7 @@ describe('T-OG-03/20/21/23 Warp run identity and terminal signals', () => {
   it('WP10 the auth gate (no login) stops before scenario output, matching the live noodle probes', async () => {
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'success', { simulateAuthGate: true });
-    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(result.code).not.toBe(0);
     expect(result.stderr).toMatch(/not logged in/);
     expect(installed.owner.parseOutput(result.stdout)).toBeNull();

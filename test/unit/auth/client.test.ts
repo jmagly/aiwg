@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -40,7 +41,7 @@ describe("AuthClient", () => {
     `);
     const result = spawnSync(process.execPath, [runner], {
       encoding: 'utf8', timeout: 10_000,
-      env: { PATH: root, HOME: root, NODE_DEBUG: 'child_process', SYNTHETIC_AUTH_INPUT: marker },
+      env: { ...childTempEnv(), PATH: root, HOME: root, NODE_DEBUG: 'child_process', SYNTHETIC_AUTH_INPUT: marker },
     });
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);

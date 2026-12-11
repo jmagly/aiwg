@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 // Exercise scaffold safety through the built launcher, including startup and telemetry.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
@@ -27,7 +28,7 @@ function snapshot(dir: string): Record<string, string> {
 function run(args: string[]) {
   return spawnSync(process.execPath, [cli, ...args], {
     cwd: project, encoding: 'utf8', timeout: 30_000,
-    env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, '.config'),
+    env: { ...childTempEnv(), PATH: process.env.PATH, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, '.config'),
       XDG_DATA_HOME: join(home, '.local/share'), XDG_STATE_HOME: join(home, '.local/state'),
       AIWG_TRACE_STARTUP: '1', NO_COLOR: '1' },
   });

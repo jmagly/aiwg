@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Launch-time context deployment must select one provider without writing into HOME.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
@@ -17,7 +18,7 @@ it.each(['codex', 'muse'])('T-OG-04 deploys only %s in the worker tree with a re
   chmodSync(home, 0o555);
   let deploys = 0;
   const deployScratch: string[] = [];
-  const env = { PATH: process.env.PATH, HOME: home, USERPROFILE: home,
+  const env = { ...childTempEnv(), PATH: process.env.PATH, HOME: home, USERPROFILE: home,
     XDG_CONFIG_HOME: home, XDG_CACHE_HOME: home, XDG_DATA_HOME: home, XDG_STATE_HOME: home,
     AIWG_CONFIG: path.join(home, '.aiwg'), CI: '1', NO_UPDATE_NOTIFIER: '1',
     AIWG_SKIP_ACTIVITY_LOG: '1', AIWG_RESOLVE_IMPL_FROM: 'dist' };

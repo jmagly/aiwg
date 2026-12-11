@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import fs from 'node:fs';
@@ -54,7 +55,7 @@ console.log(result.message??'');process.exitCode=result.exitCode;
 `);
   const result = spawnSync(process.execPath, [runner], {
     cwd: root, encoding: 'utf8', input: source === 'stdin' ? material : '', timeout: 30_000,
-    env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: root, XDG_CONFIG_HOME: root,
+    env: { ...childTempEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: root, XDG_CONFIG_HOME: root,
       NODE_DEBUG: 'child_process', FIXTURE_PEM: material, DUPLICATE_PEM: material },
   });
   expect(result.error).toBeUndefined();

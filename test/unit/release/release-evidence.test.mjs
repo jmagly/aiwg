@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -77,7 +78,7 @@ z.close()`, fixture.directory, fixture.archivePath], { timeout: 30000, killSigna
     const fakeBin = temp(), marker = path.join(fakeBin, 'executed');
     fs.writeFileSync(path.join(fakeBin, 'python3'), `#!/bin/sh\necho invoked > "${marker}"\nexit 99\n`, { mode: 0o755 });
     fs.writeFileSync(path.join(fakeBin, 'sitecustomize.py'), `import os\nopen(${JSON.stringify(marker)}, 'w').write(os.environ.get('GITHUB_TOKEN', 'absent'))\n`);
-    const previous = { PATH: process.env.PATH, PYTHONPATH: process.env.PYTHONPATH, GITHUB_TOKEN: process.env.GITHUB_TOKEN };
+    const previous = { ...childTempEnv(), PATH: process.env.PATH, PYTHONPATH: process.env.PYTHONPATH, GITHUB_TOKEN: process.env.GITHUB_TOKEN };
     process.env.PATH = fakeBin; process.env.PYTHONPATH = fakeBin; process.env.GITHUB_TOKEN = 'credential-sentinel';
     let result;
     try { result = await acquireGithubProductionReleaseEvidence(input); }

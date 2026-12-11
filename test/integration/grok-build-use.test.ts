@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { assertStartupRuleDelivery } from '../helpers/rule-delivery-context.js';
 /**
  * Practical end-to-end coverage for `aiwg use --provider grok-build`.
@@ -99,7 +100,7 @@ describe('aiwg use grok-build e2e (#2575)', () => {
     writeFileSync(path.join(home, '.aiwg', 'channel.json'), JSON.stringify({
       channel: 'edge', edgePath: REPO_ROOT, devMode: true,
     }));
-    const result = runUse(['use', 'sdlc', '--provider', 'grok-build', '--scope', 'user', '--no-project-local', '--no-utils', '--json'], {
+    const result = runUse(['use', 'sdlc', '--provider', 'grok-build', '--scope', 'user', '--no-project-local', '--no-utils', '--json'], { ...childTempEnv(),
       HOME: home,
       USERPROFILE: home,
       GROK_HOME: grokHome,
@@ -146,7 +147,7 @@ describe('aiwg use grok-build e2e (#2575)', () => {
       '--json',
       ...flags,
     ];
-    const useEnv = {
+    const useEnv = { ...childTempEnv(),
       HOME: home,
       USERPROFILE: home,
       XDG_CACHE_HOME: path.join(home, '.cache'),

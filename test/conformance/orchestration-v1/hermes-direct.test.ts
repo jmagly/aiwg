@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { workerPromptBrief } from '../../../tools/ralph-external/lib/worker-prompt.mjs';
 import { shellCaptureBody } from '../../fixtures/shell-capture-command.js';
 import { workerMarkerNames, workerMarkerShell } from '../../fixtures/worker-attribution.js';
@@ -305,7 +306,7 @@ describe('T-OG-15 Hermes direct command contract', () => {
       + ` < ${quote(`${invocation.finalPath}.worker-brief`)} > ${quote(invocation.stdoutPath)} 2> ${quote(invocation.stderrPath)}`);
     const { file, recordPath } = await fakeConfig(root, 'success');
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, HERMES_UNRELATED_SECRET: 'sk-synthetic-should-not-pass' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, HERMES_UNRELATED_SECRET: 'sk-synthetic-should-not-pass' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ query: workerPromptBrief(payload, invocation.finalPath!).toString(), model: MODEL, provider: PROVIDER });
@@ -325,7 +326,7 @@ describe('T-OG-15 Hermes direct command contract', () => {
     const { plan, root } = await hermesPlan();
     let invocation = plan.invocation!;
     const okRun = await fakeConfig(root, 'diagnostic-then-success');
-    const okResult = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: okRun.file } });
+    const okResult = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: okRun.file } });
     expect(okResult.code, okResult.stderr).toBe(0);
     const okStdout = await readFile(invocation.stdoutPath, 'utf8');
     expect(okStdout).toContain('tirith security scanner');
@@ -334,7 +335,7 @@ describe('T-OG-15 Hermes direct command contract', () => {
 
     invocation = (await hermesPlan()).plan.invocation!;
     const garbageRun = await fakeConfig(root, 'diagnostic-garbage-preamble');
-    const garbageResult = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: garbageRun.file } });
+    const garbageResult = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: garbageRun.file } });
     expect(garbageResult.code, garbageResult.stderr).toBe(0);
     const garbageStdout = await readFile(invocation.stdoutPath, 'utf8');
     await expect(owner.parseWorkerFinal(garbageStdout, { observation: { status: 'completed', termination: 'confirmed', transport: 'shell', exitCode: 0 } }))
@@ -342,7 +343,7 @@ describe('T-OG-15 Hermes direct command contract', () => {
 
     invocation = (await hermesPlan()).plan.invocation!;
     const onlyRun = await fakeConfig(root, 'diagnostic-only');
-    const onlyResult = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: onlyRun.file } });
+    const onlyResult = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: onlyRun.file } });
     expect(onlyResult.code, onlyResult.stderr).toBe(0);
     const onlyStdout = await readFile(invocation.stdoutPath, 'utf8');
     await expect(owner.parseWorkerFinal(onlyStdout, { observation: { status: 'completed', termination: 'confirmed', transport: 'shell', exitCode: 0 } }))
@@ -353,7 +354,7 @@ describe('T-OG-15 Hermes direct command contract', () => {
     const { plan, root } = await hermesPlan();
     const invocation = plan.invocation!;
     const { file } = await fakeConfig(root, 'partial-then-failed');
-    const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+    const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(result.code).toBe(1);
     const stdoutText = await readFile(invocation.stdoutPath, 'utf8');
     expect(owner.parseOutput(stdoutText)).not.toBeNull(); // candidate extraction alone would accept this
@@ -365,7 +366,7 @@ describe('T-OG-15 Hermes direct command contract', () => {
     const { plan, root } = await hermesPlan();
     const invocation = plan.invocation!;
     const { file } = await fakeConfig(root, 'budget-exhausted');
-    const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+    const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(result.code).toBe(0); // the real CLI's own exit code lies here — this is the point of the test
     const stdoutText = await readFile(invocation.stdoutPath, 'utf8');
     expect(stdoutText).toContain('Thinking Budget Exhausted');
@@ -380,7 +381,7 @@ describe('T-OG-15 Hermes direct command contract', () => {
     const { plan, root } = await hermesPlan();
     const invocation = plan.invocation!;
     const auth = await fakeConfig(root, 'no-response-failed');
-    const authResult = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: auth.file } });
+    const authResult = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: auth.file } });
     expect(authResult.code).toBe(1);
     const stdoutText = await readFile(invocation.stdoutPath, 'utf8');
     expect(owner.parseOutput(stdoutText)).toBeNull();
@@ -432,7 +433,7 @@ describe('T-OG-15 Hermes direct command contract', () => {
 
   it('HD05a the fake CLI itself reproduces the live smoke-run failure: a missing or "auto" --provider fails with "No inference provider configured"; an explicit provider succeeds', async () => {
     const { root } = await scratch();
-    const base = { PATH: process.env.PATH! };
+    const base = { ...childTempEnv(), PATH: process.env.PATH! };
     const withoutProvider = await run(process.execPath, [FAKE, 'chat', '--query-file', '-', '--oneshot', '--quiet',
       '--ignore-user-config', '--ignore-rules', '--source', 'tool', '-m', MODEL, '--reasoning', EFFORT], { cwd: root, env: base });
     expect(withoutProvider.code).toBe(1);
@@ -512,7 +513,7 @@ describe('T-OG-15 Hermes direct command contract', () => {
     expect(invocation.shellCommand).not.toContain('HERMES_YOLO_MODE');
     const { file, recordPath } = await fakeConfig(root, 'success');
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, HERMES_YOLO_MODE: '1', HERMES_ACCEPT_HOOKS: '1' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, HERMES_YOLO_MODE: '1', HERMES_ACCEPT_HOOKS: '1' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record.envNames).not.toContain('HERMES_YOLO_MODE');

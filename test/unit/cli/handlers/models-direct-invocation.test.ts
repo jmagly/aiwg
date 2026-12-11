@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../../helpers/child-temp-env.mjs';
 import { fixture, installedFixture, roots } from './models-invocation.fixtures.js';
 import { workerPromptBrief } from '../../../../tools/ralph-external/lib/worker-prompt.mjs';
 import { execFile } from 'node:child_process';
@@ -179,7 +180,7 @@ describe('T-OG-15 models resolve direct invocation', () => {
     await expect(readFile(invocation.finalPath)).rejects.toMatchObject({ code: 'ENOENT' });
     const config = path.join(f.root, 'fake.json'); const record = path.join(f.root, 'record.json');
     await writeFile(config, JSON.stringify({ recordPath: record, scenario: 'success' }));
-    await execute('/bin/sh', ['-c', shell.output], { env: { AIWG_FAKE_WORKER_CONFIG: config, UNRELATED_SECRET: 'not-forwarded' }, timeout: 5000 });
+    await execute('/bin/sh', ['-c', shell.output], { env: { ...childTempEnv(), AIWG_FAKE_WORKER_CONFIG: config, UNRELATED_SECRET: 'not-forwarded' }, timeout: 5000 });
     expect(JSON.parse(await readFile(record, 'utf8'))).toMatchObject({ argv: invocation.argv.slice(2), cwd: f.request.workdir,
       stdin: workerPromptBrief(f.payload, invocation.finalPath).toString(), outputPaths: { final: invocation.finalPath } });
     expect(JSON.parse(await readFile(record, 'utf8')).envNames).not.toContain('UNRELATED_SECRET');
@@ -393,11 +394,11 @@ describe('T-OG-19 all IN providers and T-OG-17 descriptors', () => {
     expect(mcp.invocation!.selected).toEqual(shell.selected);
     const config = path.join(f.root, 'parity-config.json');
     await writeFile(config, JSON.stringify({ recordPath: path.join(f.root, 'shell-record.json'), scenario: 'success', worker }));
-    await execute('/bin/sh', ['-c', shell.shellCommand], { env: { AIWG_FAKE_WORKER_CONFIG: config }, timeout: 5000 });
+    await execute('/bin/sh', ['-c', shell.shellCommand], { env: { ...childTempEnv(), AIWG_FAKE_WORKER_CONFIG: config }, timeout: 5000 });
     const shellClaims = JSON.parse(await readFile(shell.finalPath, 'utf8')).result;
     await writeFile(config, JSON.stringify({ recordPath: path.join(f.root, 'mcp-record.jsonl'), scenario: 'success' }));
     const pending = execute(process.execPath, [path.resolve('test/fixtures/ralph-worker-mcp.mjs')], {
-      env: { AIWG_FAKE_WORKER_CONFIG: config }, timeout: 5000,
+      env: { ...childTempEnv(), AIWG_FAKE_WORKER_CONFIG: config }, timeout: 5000,
     });
     const received = new Promise<void>((resolve, reject) => {
       let buffer = '';

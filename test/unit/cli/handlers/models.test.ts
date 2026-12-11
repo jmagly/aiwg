@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../../helpers/child-temp-env.mjs';
 import { writeExecutable } from '../../../helpers/write-executable.js';
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -227,7 +228,7 @@ describe('models CLI handler', () => {
     const executable = path.join(bin, 'grok');
     await writeExecutable(executable, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 'grok 1.0.38'; else printf '%s\\n' '{"configSources":{"layers":[{"role":"user","path":"${config}"}]}}'; fi\n`);
     await writeFile(path.join(root, 'models.json'), JSON.stringify({ providers: { 'grok-build': { efficiency: 'local' } } }));
-    const previous = { PATH: process.env.PATH, GROK_HOME: process.env.GROK_HOME, TEST_GROK_API_KEY: process.env.TEST_GROK_API_KEY };
+    const previous = { ...childTempEnv(), PATH: process.env.PATH, GROK_HOME: process.env.GROK_HOME, TEST_GROK_API_KEY: process.env.TEST_GROK_API_KEY };
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       process.env.PATH = `${bin}:${previous.PATH ?? ''}`;

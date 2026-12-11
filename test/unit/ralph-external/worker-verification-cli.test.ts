@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Exercise the installed worker CLI with synthetic launcher records and clients.
 import { afterEach, describe, expect, it } from 'vitest';
 import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, symlinkSync } from 'node:fs';
@@ -46,7 +47,7 @@ function fixture(mode = 'enforced') {
     const result = spawnSync(process.execPath, ['--import', inputsFixture, path.join(repo, mcp ? 'test/fixtures/ralph-external/mcp-verify-deliver.mjs' : 'tools/ralph-external/index.mjs'),
       '--verify-worker', ...(extra.includes('--delivery-status') ? [] : ['--run-dir', run, ...(artifactPath ? ['--artifact', artifactPath] : [])]), '--json', ...extra], {
       cwd: worktree, timeout: 15_000, encoding: 'utf8',
-      env: { NODE_ENV: 'test', AIWG_EFFECT_LEDGER_TEST_KEY: '42'.repeat(32), HOME: root, PATH: clients + path.delimiter + process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' },
+      env: { ...childTempEnv(), NODE_ENV: 'test', AIWG_EFFECT_LEDGER_TEST_KEY: '42'.repeat(32), HOME: root, PATH: clients + path.delimiter + process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' },
     });
     expect(result.error).toBeUndefined();
     expect(result.stdout, result.stderr).not.toBe('');
@@ -252,7 +253,7 @@ describe('T-OG-04 installed CLI trusted verification', () => {
   it('refuses verification when the group is empty but an escaped marked process survives', async () => {
     const f = fixture();
     const child = spawn(process.execPath, [path.join(repo, 'test/fixtures/ralph-external/termination-worker.mjs'), 'descendant'],
-      { detached: true, stdio: 'ignore', env: { AIWG_WORKER_INVOCATION_ID: 'previous-1' } });
+      { detached: true, stdio: 'ignore', env: { ...childTempEnv(), AIWG_WORKER_INVOCATION_ID: 'previous-1' } });
     const closed = observeChildClose(child);
     try {
       await new Promise<void>((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });

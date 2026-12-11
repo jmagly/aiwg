@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -35,7 +36,7 @@ for (const [file, jobId, spec] of workflows) {
       { label: 'both credentials', role: 'fixture-role-do-not-print', secret: 'fixture-secret-do-not-print', status: 0 },
     ])('fails closed without logging values: $label', ({ role, secret, status }) => {
       const result = spawnSync('bash', ['-c', guard.run], {
-        env: { PATH: '/usr/bin:/bin', VAULT_CI_ROLE_ID: role, VAULT_CI_SECRET_ID: secret },
+        env: { ...childTempEnv(), PATH: '/usr/bin:/bin', VAULT_CI_ROLE_ID: role, VAULT_CI_SECRET_ID: secret },
         encoding: 'utf8', timeout: 5_000,
       });
       expect(result.error).toBeUndefined();

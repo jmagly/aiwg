@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,7 +32,7 @@ function run(script: string, input = '', extra: Record<string, string> = {}, com
   fs.writeFileSync(runner, script);
   const result = spawnSync(process.execPath, commandArgs ?? [runner], {
     input, encoding: 'utf8', cwd: root,
-    env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: root, XDG_CONFIG_HOME: root,
+    env: { ...childTempEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: root, XDG_CONFIG_HOME: root,
       CODEX_HOME: path.join(root, '.codex'), NODE_DEBUG: 'child_process', EXAMPLE_VALUE: fake, DUPLICATE_VALUE: fake, ...extra },
     timeout: 20_000,
   });

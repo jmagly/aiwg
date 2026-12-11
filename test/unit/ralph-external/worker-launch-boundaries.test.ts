@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Exercise pre-spawn ownership, publication and signal authority boundaries.
 import { usePlatformSimulation } from '../../helpers/windows-simulation.mjs';
 import { workerInvocationFixture } from '../../fixtures/worker-single-invocation.js';
@@ -169,7 +170,7 @@ describe('T-OG-23 pre-spawn boundaries and ownership', () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-launch-refusal-')); roots.push(root);
     const result = spawnSync(process.execPath, [path.resolve('tools/ralph-external/index.mjs'),
       '--launch-worker', '--invocation', path.join(root, 'missing-plan.json'), '--run-dir', path.join(root, 'run'), '--json'],
-    { cwd: root, encoding: 'utf8', timeout: 15_000, env: { HOME: root, PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' } });
+    { cwd: root, encoding: 'utf8', timeout: 15_000, env: { ...childTempEnv(), HOME: root, PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' } });
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');

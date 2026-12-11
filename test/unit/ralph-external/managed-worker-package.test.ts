@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { execFile } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -60,10 +61,10 @@ describe('T-OG-14 packaged managed one-shot entry point', () => {
     const entry = join(root, 'tools/ralph-external/session-launcher.mjs');
     const imported = await exec(process.execPath, ['--input-type=module', '-e',
       `const owner = await import(${JSON.stringify(pathToFileURL(entry).href)}); console.log(typeof owner.SessionLauncher, typeof owner.parseManagedWorkerLaunchArgs);`],
-    { cwd: root, timeout: 10_000, env: { PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' } });
+    { cwd: root, timeout: 10_000, env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' } });
     expect(imported.stdout.trim()).toBe('function function');
     await expect(exec(process.execPath, [resolve(entry), '--provider', 'codex'],
-      { cwd: root, timeout: 10_000, env: { PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' } }))
+      { cwd: root, timeout: 10_000, env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' } }))
       .rejects.toMatchObject({ code: 1, stderr: 'Unsupported managed worker option: --provider\n' });
   });
 });

@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { workerMarkerNames } from '../../fixtures/worker-attribution.js';
 /** Copilot offline render/execute conformance against the captured 1.0.106 contract. */
 import { installWorkerAdapterPackage } from '../../helpers/worker-adapter-runtime.mjs';
@@ -177,7 +178,7 @@ describe('T-OG-15 Copilot direct command contract', () => {
     expect(JSON.stringify(plan)).not.toContain(MARKER);
     const { file, recordPath } = await fakeConfig(root, 'success');
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, COPILOT_UNRELATED_SECRET: '[REDACTED]' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, COPILOT_UNRELATED_SECRET: '[REDACTED]' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ model: MODEL, effort: 'medium', cwd: workdir, outputFormat: 'json',
@@ -371,7 +372,7 @@ describe('T-OG-20/21/23 Copilot run identity, stall and security signals', () =>
     const marker = path.join(root, 'executed-marker');
     const { file, recordPath } = await fakeConfig(root, 'malicious-final', { marker });
     const result = await run('/bin/sh', ['-c', plan.invocation!.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, COPILOT_GITHUB_TOKEN: secret } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, COPILOT_GITHUB_TOKEN: secret } });
     expect(result.code).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record.envNames).not.toContain('COPILOT_GITHUB_TOKEN');
