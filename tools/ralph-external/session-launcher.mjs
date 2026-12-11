@@ -277,6 +277,7 @@ function checkDispatchGuard(dispatchGuard) {
 }
 
 import { validateWorkerLaunchAuthorization, workerAuthorizationEvidence } from './lib/worker-authorization.mjs';
+import { prepareRoleBoundary } from './lib/worker-role-boundary.mjs';
 import { materializeWorkerArtifacts, WorkerArtifactLifecycle } from './lib/worker-artifacts.mjs';
 export { materializeWorkerArtifacts } from './lib/worker-artifacts.mjs';
 
@@ -455,6 +456,7 @@ async function launchOneWorker(owner, options) {
   if (!gate.ok) throw workerDispatchRefusal(gate);
   const { WorkerPolicyError, assertWorkerLaunchMode } = await importImpl(import.meta.url, 'models/provider-policy.js');
   const permissions = inputs.snapshot.config.parallelism?.groups?.[invocation.selected.group]?.execution ?? {};
+  if (invocation.accessRole) options = { ...options, roleProperties: await prepareRoleBoundary(invocation) };
   const adapter = inputs.drivers[invocation.selected.cli].qualification.adapter;
   assertWorkerLaunchMode(adapter, permissions);
   if (options.isolation?.mode === 'native-sandbox' && invocation.isolation !== 'native-sandbox') {
@@ -784,7 +786,7 @@ async function launchOneWorker(owner, options) {
     const launchResult = (options.launchIsolated ?? launchIsolatedWorker)({ name: invocationId,
       command: artifacts.argv[0], args: artifacts.argv.slice(1), cwd: invocation.cwd,
       memoryMaxGb: options.memoryMaxGb ?? 4, gate, config: inputs.snapshot.config, isolation, workerGroup: invocation.selected.group,
-      allowDegraded: !!options.allowDegraded, attached: true, ownedGroup: true,
+      allowDegraded: !!options.allowDegraded, attached: true, ownedGroup: true, ...(options.roleProperties ? { roleProperties: options.roleProperties } : {}),
       ...environment, stdin: invocation.stdin, runDir,
       ...(onDispatchCommit ? { onDispatchCommit } : {}) });
     outcome = typeof launchResult?.then === 'function' ? await launchResult : launchResult;
@@ -1640,7 +1642,7 @@ async function launchOneWorkerBaseline(owner, options, ctx) {
       command: artifacts.argv[0], args: artifacts.argv.slice(1), cwd: invocation.cwd,
       memoryMaxGb: options.memoryMaxGb ?? 4, gate: localGate, config: inputs.snapshot.config, isolation,
       workerGroup: invocation.selected.group,
-      allowDegraded: !!options.allowDegraded, attached: true, ownedGroup: true,
+      allowDegraded: !!options.allowDegraded, attached: true, ownedGroup: true, ...(options.roleProperties ? { roleProperties: options.roleProperties } : {}),
       ...(options.managedAdmission ? { onDispatchCommit: async () => {
         const admitted = await assertManagedWorkerLaunch(options, invocation, inputs, options.projectRoot ?? process.cwd());
         options.managedDeadlineAtMs = Math.min(options.managedDeadlineAtMs, admitted.deadlineAtMs);
@@ -5032,14 +5034,17 @@ export function planDirectWorkerLaunch({
     envNames = marked.envNames; env = marked.env;
   }
   let dispatchAttempt;
-  const launch = (onDispatchCommit) => launchIsolatedWorker({ name, memoryMaxGb, command, args, cwd, logFile, stdinPath, stdoutPath, stderrPath,
+  const launch = (onDispatchCommit) => {
+    const preparedLaunch = roleProperties => launchIsolatedWorker({ name, memoryMaxGb, command, args, cwd, logFile, stdinPath, stdoutPath, stderrPath,
     gate, config, allowDegraded, attached, ownedGroup, runDir, workerGroup: invocation?.selected?.group,
     onSpawnAttempt: onDispatchCommit ? value => { dispatchAttempt = value; onSpawnAttempt?.(value); } : onSpawnAttempt,
     ...(envNames !== undefined ? { envNames } : {}), ...(env !== undefined ? { env } : {}),
     ...(isolation !== undefined ? { isolation } : {}), ...(spawn !== undefined ? { spawn } : {}),
     ...(spawnAsync !== undefined ? { spawnAsync } : {}), ...(proposeUnit !== undefined ? { proposeUnit } : {}),
     ...(kind !== undefined ? { kind } : {}), ...(stdin !== undefined ? { stdin } : {}),
-    ...(onDispatchCommit ? { onDispatchCommit } : {}) });
+    ...(onDispatchCommit ? { onDispatchCommit } : {}), ...(roleProperties ? { roleProperties } : {}) });
+    return invocation?.accessRole ? prepareRoleBoundary(invocation).then(preparedLaunch) : preparedLaunch();
+  };
   if (!gate.enabled) return launch(); // not-gated: synchronous, byte-for-byte legacy behaviour
   // #2915 review 4 (finding 7): per-CLI disablement is ALSO checked
   // synchronously, before any admission (borrowed or standalone) — a

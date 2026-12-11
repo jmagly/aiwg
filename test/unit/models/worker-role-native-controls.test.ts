@@ -35,7 +35,7 @@ function metadata(provider: keyof typeof versions) {
 }
 const input = { selected: { model: 'synthetic-model', effort: { value: 'medium' } }, cwd: '/var/tmp/f4932v/tree',
   brief: 'Read the brief.', briefPath: '/var/tmp/f4932v/brief.md', finalPath: '/var/tmp/f4932v/tree/result.json',
-  health: { maxSteps: 3 }, cliVersion: versions.codex };
+  health: { maxSteps: 3 }, cliVersion: versions.codex, roleHookSettingsPath: '/var/tmp/f4932v/tree/role-settings.json' };
 
 describe('help-evidenced native role projections', () => {
   for (const name of ['research', 'coding', 'ops']) {
@@ -63,9 +63,9 @@ describe('help-evidenced native role projections', () => {
       expect(new ClaudeAdapter().buildWorkerArgs(input, null, permissions)).toEqual([
         '--print', '--input-format', 'text', '--output-format', 'stream-json', '--verbose',
         '--model', 'synthetic-model', '--effort', 'medium', '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
-        '--restricted', '--safe-mode', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
+        '--restricted', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
         '--tools', fileTools, '--allowedTools', fileTools, '--disallowedTools', denied,
-        '--disable-slash-commands', '--no-chrome', '--no-session-persistence']);
+        '--disable-slash-commands', '--no-chrome', '--no-session-persistence', '--settings', input.roleHookSettingsPath]);
     });
     it(`renders exact Muse ${name} coarse controls without disabling the sandbox`, () => {
       const adapter = metadata('muse');

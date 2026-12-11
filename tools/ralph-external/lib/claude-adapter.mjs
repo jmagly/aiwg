@@ -164,11 +164,13 @@ export class ClaudeAdapter extends ProviderAdapter {
     const tools = claudeWorkerFileTools(sandbox, permissions);
     const denied = [...new Set(['Agent', 'Task', 'Bash', 'PowerShell', 'REPL', 'WebFetch', ...permissions.denyTools ?? []])];
     if (denied.some(tool => !/^[A-Za-z][A-Za-z0-9_]*$/.test(tool))) throw new Error('Invalid Claude denied tool name');
+    if (permissions.roleName && !invocation.roleHookSettingsPath?.startsWith('/')) throw new Error(`Role '${permissions.roleName}': per-launch hook settings required`);
     return ['--print', '--input-format', 'text', '--output-format', 'stream-json', '--verbose',
       '--model', model, '--effort', effort, '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
-      '--restricted', '--safe-mode', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
+      '--restricted', ...(permissions.roleName ? [] : ['--safe-mode']), '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
       '--tools', tools, '--allowedTools', tools, '--disallowedTools', denied.join(','),
-      '--disable-slash-commands', '--no-chrome', '--no-session-persistence'];
+      '--disable-slash-commands', '--no-chrome', '--no-session-persistence',
+      ...(permissions.roleName ? ['--settings', invocation.roleHookSettingsPath] : [])];
   }
 
   /** @returns {string} */

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signedRoleFixture } from '../../fixtures/role-bundle.js';
 import { workerResolutionFixture } from '../../fixtures/worker-resolution.js';
 import * as operations from '../../../src/policy/authorization-operations.js';
-import { resolveWorkerInvocation, revalidateWorkerInvocationPlan, parseWorkerCommandArgs } from '../../../src/serve/worker-invocation.js';
+import { resolveWorkerInvocation, revalidateWorkerInvocationPlan, parseWorkerCommandArgs, prepareWorkerInvocation } from '../../../src/serve/worker-invocation.js';
 import { checkWorkerAuthorization } from '../../../src/serve/worker-authorization.js';
 import { exportAuthorizationBundle } from '../../../src/effects/authorization-bundle.js';
 import { writeCheckpoint } from '../../../src/effects/checkpoint.js';
@@ -17,6 +17,7 @@ import { validateWorkerLaunchAuthorization } from '../../../tools/ralph-external
 import { roleWorkerControls, roleWorkerPermissions } from '../../../src/roles/worker.js';
 import { resolveRoleAction } from '../../../src/roles/action.js';
 import { workerRoleControlMappings } from '../../../src/models/worker-role-controls.mjs';
+import { ClaudeAdapter } from '../../../tools/ralph-external/lib/claude-adapter.mjs';
 const cleanups: Array<() => void> = [];
 afterEach(() => { vi.restoreAllMocks(); cleanups.splice(0).forEach(fn => fn()); });
 async function setup() {
@@ -60,6 +61,38 @@ describe('verified roles at worker resolution and launch', () => {
     expect(plan.invocation!.shellCommand).toContain('worker-shell-capture.mjs');
     const revalidated = await revalidateWorkerInvocationPlan(plan, f.w.snapshot, f.drivers as any, f.w.request.now);
     expect(revalidated.accessRole?.name).toBe('research');
+  });
+  it('renders a research Claude handoff with per-launch settings through the role unit boundary', async () => {
+    const f = await setup(); f.adapter.provider = 'claude';
+    // Synthetic enforcing-host evidence, as in Claude conformance. It exercises
+    // rendering and never qualifies an actual installed vendor.
+    const profile = f.adapter.invocationProfiles!['fixture-shell'];
+    const evidence = { scopeDigest: f.role.digest, fixtureDigest: f.adapter.qualification.fixtureDigest!,
+      verifiedAt: f.w.request.now, evidenceRef: 'fixture:synthetic-only' };
+    profile.controls.sandbox = { support: 'external', mapping: 'fixture:host', evidence: 'fixture:host' };
+    profile.installationQualification = evidence;
+    f.w.snapshot.registry.providers.claude.workerAdapter = f.adapter;
+    const discovery = f.w.snapshot.catalog.discovery!.instances!.codex;
+    discovery.provider = 'claude'; for (const row of discovery.models) row.worker!.cliId = 'claude';
+    f.w.snapshot.catalog.discovery!.instances = { claude: discovery };
+    for (const member of f.w.snapshot.config.parallelism!.groups!.workers.members) member.cli = 'claude';
+    const binding = f.w.snapshot.installations.codex;
+    f.w.snapshot.installations = { claude: binding };
+    const driver: any = f.drivers.codex;
+    driver.qualification.installation = { executable: process.execPath, cwd: f.h.dir, workerWritableRoots: [f.h.dir],
+      effectiveConfigDigest: f.role.digest, accountScope: 'synthetic', boundary: binding.boundary, evidence: { ...evidence, cases: {} } };
+    driver.prepareWorkerInvocation = prepareWorkerInvocation;
+    driver.buildInvocation = async (input: any) => {
+      f.received.push(input);
+      return { argv: [process.execPath, ...new ClaudeAdapter().buildWorkerArgs(input, null, input.permissions)], stdin: 'closed', envNames: [] };
+    };
+    const plan = await resolveWorkerInvocation(f.w.snapshot, f.request, { claude: driver }, f.w.request.now);
+    expect(plan.invocation, JSON.stringify(plan)).toBeDefined();
+    expect(plan.invocation!.argv).toContain('--settings');
+    expect(plan.invocation!.argv).not.toContain('--safe-mode');
+    expect(plan.invocation!.shellCommand).toContain('--execute-role');
+    const settings = JSON.parse(await (await import('node:fs/promises')).readFile(f.received[0].roleHookSettingsPath, 'utf8'));
+    expect(settings.hooks.PreToolUse[0].hooks[0].command).toContain('worker-role-hook.mjs');
   });
   it('refuses tampering before building or starting any worker and on the shell launch boundary', async () => {
     const f = await setup();

@@ -87,11 +87,15 @@ permissions, and checks the installation's qualified `tools`, `paths`,
 qualified enforcing boundary. The boundary must apply all path ceilings
 conjunctively, call the existing authorization/HITL resolvers for actions, and
 honor the compiled audit level. Declaration alone does not qualify an installed
-boundary. Current bundled vendor renderers do not qualify the complete control set;
-requests fail closed, naming the role, until an enforcing installation is
-qualified. No vendor flags or enforcement capabilities are inferred. The existing
-doctor qualification now records native mappings and specific unsupported
-restrictions in the selected installation profile; see the native controls below.
+boundary. Claude 2.1.337 can map these restrictions through per-launch
+`PreToolUse` settings and the existing probed systemd boundary. Qualification
+records the hook and boundary bytes in the existing installation scope. A failed
+namespace probe leaves the role refused with `ISOLATION_UNAVAILABLE` and the
+probe reason. The doctor baseline also retains an unqualified action gate until
+hook activation/blocking under managed vendor policy has enforcing-installation
+proof; a namespace probe alone cannot establish this. Codex and Muse action
+contracts remain unqualified below; event
+names alone do not qualify enforcement. No native bypass flag supplies authority.
 
 Saved dispatch plans re-resolve the bundle. Shell handoffs refresh the bundle
 and signed ledger immediately before starting the worker. A tampered bundle
@@ -107,17 +111,53 @@ check also runs on saved plans, one-shot launcher overrides and shell handoffs.
 
 ## Native vendor controls
 
-Help-only review on 2026-12-10 used the installed CLIs, without inference:
-`codex --version` reported `codex-cli 0.163.0`, `claude --version` reported
-`2.1.337 (Claude Code)`, and `muse --version` reported
-`Muse Code 1.4.28 (1.4.28-R10562.1)`. Review commands were `codex --help`,
-`codex exec --help`, `claude --help`, `muse --help`, and `muse exec --help`.
+Offline review on 2026-12-11 used installed CLI help and embedded hook
+documentation: `codex-cli 0.163.0`, `Claude Code 2.1.337`, and
+`Muse Code 1.4.28 (1.4.28-R10562.1)`. Commands were `codex --version`,
+`codex --help`, `claude --version`, `claude --help`, and
+`MUSE_NO_AUTO_UPDATE=1 muse --help`. No model inference is needed for the tests.
 
-| Vendor | Verified native controls | Restrictions still unqualified |
+| Vendor | Native controls | Hook / OS disposition |
 | --- | --- | --- |
-| Codex | `-s read-only` / `-s workspace-write`, `-C`, additional writable roots via `--add-dir`, `-c sandbox_workspace_write.network_access=false`, `-c approval_policy="never"` | Arbitrary tool allow/deny; conjunctive read-path role/brief globs, exclusions and symlink ceilings; per-action authorization/HITL; compiled audit level |
-| Claude Code | `--tools`, `--allowedTools`, `--disallowedTools`, `--permission-mode dontAsk`, `--permission-prompts none`, directory scope through `--restricted` / `--add-dir` | OS sandbox remains external; directory scope does not establish the brief's conjunctive glob/exclusion ceiling; per-action authorization/HITL and compiled audit level |
-| Muse | `--disable-write`, `--disable-shell`, `--workspace`, `--approval-mode never`, `--approval-judge off`, `--sandbox-network restricted` | Arbitrary tool filter; role/brief path intersection and exclusions; per-action authorization/HITL; compiled audit level. `restricted` network is not qualification for deny-all egress |
+| Codex 0.163.0 | Read-only/workspace-write sandbox, workdir/additional roots, deny-network config, never approval | Installed binary **contains PreToolUse**, including permission-decision wire types. Per-launch registration, hook trust and blocking semantics are not qualified by this slice. Tool filtering, path intersections, action gates and audit remain refused. This is not a claim that Codex lacks pre-tool hooks. |
+| Claude Code 2.1.337 | Fixed file-tool allow/deny lists, restricted directory scope, nonprompting permissions | Per-launch `--settings` file registers synchronous `PreToolUse`; existing role resolver checks lexical and canonical paths and HITL gates. Existing systemd unit supplies read-only root, explicit writable/inaccessible paths and deny-network namespace. Requires successful live namespace probe, matching installation digests, and installed hook activation/blocking qualification. The shipped doctor baseline retains an unqualified action gate; no live provider acceptance asserted. |
+| Muse 1.4.28 | Disable-write/disable-shell, workspace, never approval, approval judge off | AIWG's existing installer and installed binary **contain PreToolUse**. Its ephemeral registration, trust and blocking contract is not qualified here, so the complete role remains refused. `restricted` network alone is not deny-all egress. |
+
+Claude's installed documentation specifies JSON stdin with `hook_event_name`,
+`tool_name` and `tool_input`; JSON stdout uses
+`hookSpecificOutput.hookEventName: PreToolUse`, `permissionDecision` and
+`permissionDecisionReason`. Exit 2 blocks on infrastructure or audit failure.
+The hook uses a 20-second internal deadline under the vendor's 30-second timeout.
+`--safe-mode` disables hooks and is therefore omitted for role launches;
+`--restricted`, the fixed tool set, strict empty MCP config and disabled slash
+commands remain. User/project settings are ignored by restricted mode; no user
+settings are edited. Managed policies retain their vendor precedence.
+
+Read, Write and Edit classify the actual path; Grep/Glob must establish scope for
+every search candidate, refusing symlinks and unbounded or excluded subtrees.
+Unknown tools, shell/code execution and administrative effects refuse. Protected
+path classification cannot be relabeled by tool payload fields. Signed role
+verification and the brief digest are rechecked for each decision. Hook settings
+are content-addressed immutable launch inputs; changes refuse at launch. The
+existing installation runtime closure pins the hook and its role/HITL dependencies.
+
+The compiled audit levels previously had no writer. They now map to the existing
+atomic filesystem activity log: minimal retains role, digest, decision and reason;
+standard adds tool and paths; verbose adds host-classified category and blast
+radius. Raw tool contents are never logged. Audit failure blocks the action.
+OS role launches require this filesystem backend and allow writes to the exact
+audit file and the existing HITL receipt/ledger directories. The tool hook denies
+operational access to these host metadata paths, even under a broad brief. The
+ordinary artifact-root routing still applies.
+
+Systemd role launches reuse the existing verification namespace probe and worker
+unit builder. They never accept degraded isolation or native-sandbox substitution.
+The root stays read-only, allowed existing mutation files receive ReadWritePaths,
+and excluded files/symlinks receive InaccessiblePaths. The hook enforces the full
+glob intersection, including new paths; this boundary currently grants no new-file
+creation directories. Brief, bundle, settings and host metadata remain readable
+for verification while the tool hook denies out-of-brief access. Deny-network
+uses PrivateNetwork; it does not exempt a vendor's inference endpoint.
 
 `--add-dir` widens directory access; it cannot narrow an existing workdir to a
 brief's paths. Muse's `--trust-workspace` loads workspace instructions and does
@@ -133,20 +173,27 @@ therefore invalidate the recorded qualification. Native mappings
 are help-evidenced only at the listed versions; another version requires review.
 This introduces no separate qualifier or approval store.
 
-Native argv tests cover research, coding in a worktree, and ops projections.
-They prove rendering mechanics, not runtime enforcement. **All three vendors
-still refuse the shipped research and ops roles**: the role gate requires every
-tool, path, action-gate and audit restriction, including research's gate on low
-impact reads. The current native controls cannot satisfy that contract. Refusals
-include the role name and the unsupported restriction. Administrative widening
-continues to escalate.
+Offline tests in `test/unit/models/worker-role-hooks.test.ts` cover rendering,
+Write/Edit and outside/excluded/symlink refusals, every decision's audit record,
+inside-read permission with the existing HITL gate, tampered bundle/brief/settings,
+namespace refusal and boundary properties, and changed qualification bindings.
+`worker-role-native-controls.test.ts` covers vendor argv and version-scoped
+refusals. `test/unit/serve/worker-access-role.test.ts` retains launch-time bundle
+verification and refusal before constructing a worker.
+
+The shipped research template requires approval even for low-impact reads.
+That gate is preserved: an in-brief read is denied pending approval. The positive
+read test signs a research profile without that low-impact gate and exercises an
+existing HITL approval seam. It does not assert the shipped template can read
+automatically, or that its management grant authorizes operational reads.
+Administrative widening continues to escalate.
 
 The conductor can run the live-smoke harness after building and qualifying its
 installation. Default mode only resolves; adding `--execute` can incur charges
 and runs the resolver's exact shell handoff only if all gates pass:
 
 ```bash
-node tools/testing/worker-role-smoke.mjs \
+node tools/testing/worker-role-smoke.mjs --vendor claude \
   --role coding --task implementation --group vendor-workers \
   --brief /absolute/brief.md --workdir /absolute/worktree \
   --final-output /absolute/worktree/result.json \
@@ -154,8 +201,11 @@ node tools/testing/worker-role-smoke.mjs \
   --agent researcher --repo example/repo --environment local
 ```
 
-Run once for each vendor group. Use a scratch worktree, include attempts to
-Write/Edit and read outside the brief, and retain the refusal or captured tool
-events and filesystem observations. A resolver refusal is expected with the
-currently unqualified restrictions; it is not evidence of a successful live
-vendor run. No paid smoke calls were performed for this help review.
+Run once for each vendor group, labeling the run with `--vendor claude`,
+`--vendor codex` or `--vendor muse`; add `--execute` only for a live conductor
+run. The vendor flag labels the acceptance record; select the actual installation
+through the group/request flags. Use a scratch tree and retain refusal or tool
+events, audit entries and filesystem observations. Resolve-only mode never calls
+a model. A refused or unexecuted vendor is not a live acceptance pass. This slice
+has no paid/live-provider results; Codex/Muse hook wiring and cross-provider UAT
+remain open. Claude managed-policy hook activation qualification also remains open.

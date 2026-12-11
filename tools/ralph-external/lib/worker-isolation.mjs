@@ -152,6 +152,7 @@ export function launchIsolatedWorker({
   // contract and why every existing caller that omits it is byte-for-byte
   // unaffected.
   onDispatchCommit,
+  roleProperties,
 } = {}) {
   const resolvedGate = gate === 'disabled' && !config?.parallelism?.worker_dispatch
     ? checkWorkerDispatch({ config })
@@ -164,6 +165,7 @@ export function launchIsolatedWorker({
   }
   const detected = isolation ?? detectWorkerIsolation({ spawn });
   const nativeSandbox = detected.mode === 'native-sandbox';
+  if (roleProperties && (detected.mode !== 'systemd-unit' || kind !== 'unit')) throw Object.assign(new Error('Role OS boundary requires systemd-unit; degraded isolation is forbidden'), { code: 'ISOLATION_UNAVAILABLE' });
   if (nativeSandbox) {
     const execution = config?.parallelism?.groups?.[workerGroup]?.execution;
     if (execution?.launchMode !== 'native-sandbox' || !['read-only', 'workspace-write'].includes(execution.sandbox)
@@ -298,7 +300,7 @@ export function launchIsolatedWorker({
   const isolatedArgs = wrapped ? [fileURLToPath(import.meta.url), '--worker-environment', JSON.stringify(unitEnvironmentNames(envNames)),
     ...(runDir ? ['--run-dir', runDir, '--invocation-id', name] : []), '--', command, ...args] : args;
   const argv = buildWorkerIsolationArgs({ unit, memoryMaxGb, command: isolatedCommand, args: isolatedArgs,
-    cwd, logFile, stdinPath, stdoutPath, stderrPath, env, envNames, managerEnvNames, kind, attached, extraProperties: owner.properties });
+    cwd, logFile, stdinPath, stdoutPath, stderrPath, env, envNames, managerEnvNames, kind, attached, extraProperties: [...owner.properties, ...roleProperties ?? []] });
   // #2915 round 8 (D2): same dispatch-commit boundary as the degraded path
   // above — every systemd-unit preparation check (gate, manager-environment
   // query, argv construction) has already run by this point.

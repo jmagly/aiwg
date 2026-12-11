@@ -6,11 +6,13 @@ import { pathToFileURL } from 'node:url';
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
+import { parse } from 'acorn';
 import { importImpl, resolveImpl } from '../_resolve-impl.mjs';
 import { checkCursorWorkerAuth } from './cursor-worker-auth.mjs';
 import { detectWorkerIsolation, probeWorkerNativeSandbox, workerNeedsNativeNamespaces, nativeSandboxProbeMessage } from '../ralph-external/lib/worker-isolation.mjs';
 
 import { checkCodexWorkerSandbox } from './codex-worker-sandbox-probe.mjs';
+import { requireRoleIsolation } from '../ralph-external/lib/worker-role-boundary.mjs';
 export { checkCodexWorkerSandbox } from './codex-worker-sandbox-probe.mjs';
 const { normalizeCodexSandboxSettings } = await importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs');
 const { workerRoleControlMappings } = await importImpl(import.meta.url, 'models/worker-role-controls.mjs');
@@ -92,8 +94,19 @@ async function installedDriver(packageRoot, adapter) {
     if (!file.startsWith(`${packageRoot}${path.sep}`)) throw new Error('Worker dependency escapes installed package');
     runtimeFiles.add(file);
     const text = await fs.readFile(file, 'utf8');
-    for (const match of text.matchAll(/(?:from\s*|import\s*\()\s*['"](\.[^'"]+\.mjs)['"]/g)) {
-      await visit(path.resolve(path.dirname(file), match[1]));
+    // Parse executable imports only: JSDoc import() type references in .mjs
+    // point at TS source projections, not installed runtime dependencies.
+    const nodes = [parse(text, { ecmaVersion: 'latest', sourceType: 'module' })];
+    while (nodes.length) {
+      const node = nodes.pop();
+      if (['ImportDeclaration', 'ImportExpression', 'ExportNamedDeclaration', 'ExportAllDeclaration'].includes(node.type)
+        && typeof node.source?.value === 'string' && /^\..*\.(?:mjs|js)$/.test(node.source.value)) {
+        await visit(path.resolve(path.dirname(file), node.source.value));
+      }
+      for (const child of Object.values(node)) {
+        if (Array.isArray(child)) nodes.push(...child.filter(value => value && typeof value.type === 'string'));
+        else if (child && typeof child === 'object' && typeof child.type === 'string') nodes.push(child);
+      }
     }
   }
   await visit(filename);
@@ -101,6 +114,10 @@ async function installedDriver(packageRoot, adapter) {
   if (['codex', 'claude'].includes(id)) await visit(resolveImpl(pathToFileURL(filename).href, 'models/worker-role-controls.mjs'));
   // Muse's renderer has no dynamic import, but qualification must still pin the mapping bytes.
   if (id === 'muse') await visit(path.join(packageRoot, 'dist/src/models/worker-role-controls.mjs'));
+  if (id === 'claude') {
+    for (const file of ['tools/ralph-external/lib/worker-role-hook.mjs', 'tools/ralph-external/lib/worker-role-boundary.mjs',
+      'dist/src/roles/launch.js', 'dist/src/roles/tool-hook.js', 'dist/src/roles/worker.js']) await visit(path.join(packageRoot, file));
+  }
   return { modules, runtimeFiles: [...runtimeFiles] };
 }
 
@@ -335,6 +352,24 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
         ...(codexSandbox ? { codexSandbox } : {}),
         effectiveConfigDigest: workerConfigDigest(policy), accountScope, policy, permissions: {},
         boundary: { kind: 'native', identity: 'operator-approved-cli', digest: workerConfigDigest(adapter.invocation), controls: [] } };
+      if (adapter.provider === 'claude' && row.installedVersion === '2.1.337') {
+        // The ordinary CLI baseline remains usable when role isolation is
+        // unavailable; role controls retain the exact probe refusal reason.
+        try {
+          requireRoleIsolation('qualification');
+          const { workerRoleBoundary } = await importImpl(import.meta.url, 'models/worker-role-runtime.mjs');
+          installation.boundary = workerRoleBoundary();
+          // Operator approval of the CLI baseline and a namespace probe do
+          // not prove that managed vendor policy permits this command hook.
+          // Retain refusal until an enforcing installation supplies that proof.
+          adapter.invocationProfiles[profile].controls.roleGates = { support: 'unqualified',
+            mapping: 'Claude PreToolUse exists; hook activation and blocking under installed managed policy require enforcing-installation qualification; namespace proof alone is insufficient',
+            evidence: 'installed CLI contract and offline hook payload tests; no live vendor hook qualification' };
+        } catch (error) {
+          for (const name of ['paths', 'roleGates', 'audit']) adapter.invocationProfiles[profile].controls[name] = {
+            support: 'unqualified', mapping: error.message, evidence: 'live systemd namespace probe' };
+        }
+      }
       if (adapter.provider === 'cursor') await checkCursorWorkerAuth({ executable, environment: installation.environment, cwd: projectDir });
       const codexSandboxChecks = [];
       if (adapter.provider === 'codex') {

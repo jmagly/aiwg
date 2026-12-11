@@ -1,3 +1,4 @@
+import { workerRoleRuntimeBinding } from './worker-role-runtime.mjs';
 // Help-evidenced native controls, recorded inside the existing installation
 // profile/digest. Syntax evidence is deliberately not action-gate qualification.
 const evidenceVersions = { codex: '0.163.0', claude: '2.1.337', muse: '1.4.28' };
@@ -8,8 +9,9 @@ export function workerRoleControlMappings(provider, version) {
   const native = mapping => ({ support: checked ? 'native' : 'unqualified', mapping: JSON.stringify(mapping),
     evidence: checked ? evidence : `${evidence}; mapping requires help review for this version` });
   const unavailable = reason => ({ support: 'unqualified', mapping: reason, evidence });
+  const hook = reason => ({ support: checked ? 'external' : 'unqualified', mapping: `${reason}; runtime ${workerRoleRuntimeBinding().digest}`, evidence });
   const controls = {
-    roleGates: unavailable('native CLI has no qualified per-action authorization/HITL callback for blast-radius ceilings, categories and required gates'),
+    roleGates: unavailable('per-action authorization/HITL callback is unqualified: installed event types alone do not establish blocking, trust and per-launch registration semantics'),
     audit: unavailable('native CLI transcript does not enforce the compiled role audit level'),
   };
   if (provider === 'codex') return { ...controls,
@@ -21,11 +23,13 @@ export function workerRoleControlMappings(provider, version) {
     paths: unavailable('Codex writable roots do not enforce conjunctive role/brief read-path globs, exclusions and symlink ceilings'),
   };
   if (provider === 'claude') return { ...controls,
+    roleGates: hook('PreToolUse per-action authorization/HITL callback; src/roles/tool-hook.ts; administrative actions refused'),
+    audit: hook('PreToolUse atomic activity log; compiled minimal/standard/verbose audit level'),
     tools: native(['--tools', '${fileTools}', '--allowedTools', '${fileTools}', '--disallowedTools', '${deniedTools}']),
-    nativeSandbox: unavailable('Claude restricted file tools are not an OS shell sandbox; retain the existing external boundary requirement'),
+    nativeSandbox: hook('systemd-unit namespace probe; ReadOnlyPaths/ReadWritePaths/InaccessiblePaths and PrivateNetwork'),
     nativePathScope: native(['--restricted', '--add-dir', '${additionalDirectory}']),
     nativeApproval: native(['--permission-mode', 'dontAsk', '--permission-prompts', 'none']),
-    paths: unavailable('Claude --restricted/--add-dir scopes directories, not conjunctive role/brief globs, forbidden paths and symlink ceilings'),
+    paths: hook('PreToolUse realpath role/brief/inherited intersections and exclusions plus systemd path boundary'),
   };
   return { ...controls,
     nativeSandbox: native(['--disable-write', '--disable-shell']),
