@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Verifies CLI ceilings through synthetic shell/MCP rendering and saved-plan revalidation.
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -193,7 +194,7 @@ describe('T-OG-15 per-task ceiling commands (#3701)', () => {
     vi.stubEnv('AIWG_FAKE_WORKER_CONFIG', config);
     const { result, output } = await f.call(['--timeout-ms=1000', '--format=shell']);
     expect(result.exitCode, output).toBe(0);
-    const stopped = promisify(execFile)('/bin/sh', ['-c', output], { timeout: 5000, env: { AIWG_FAKE_WORKER_CONFIG: config } });
+    const stopped = promisify(execFile)('/bin/sh', ['-c', output], { timeout: 5000, env: { ...childTempEnv(), AIWG_FAKE_WORKER_CONFIG: config } });
     await expect(stopped).rejects.toMatchObject({ killed: false });
     await stopped.catch(error => expect([124, 137]).toContain(error.code));
     expect(JSON.parse(await readFile(join(f.root, 'record.json'), 'utf8')).scenario).toBe('hang');

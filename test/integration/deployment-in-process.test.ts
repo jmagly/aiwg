@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -119,7 +120,7 @@ globalThis.Date = class extends RealDate {
 `);
       const result = spawnSync(process.execPath, [harness], {
         cwd: project, encoding: 'utf8', timeout: 60_000, maxBuffer: 4 * 1024 * 1024,
-        env: {
+        env: { ...childTempEnv(),
           PATH: [path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter),
           HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: path.join(home, '.config'),
           XDG_DATA_HOME: path.join(home, '.local/share'), XDG_CACHE_HOME: path.join(home, '.cache'),

@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -66,7 +67,7 @@ npm() {
   const version = '2026.10.6';
   const commit = '1234567890abcdef1234567890abcdef12345678';
   execFileSync('/bin/sh', ['-c', stubs + visibilityScript], {
-    env: {
+    env: { ...childTempEnv(),
       PATH: process.env.PATH,
       TEST_SCENARIO: scenario,
       NPM_VISIBILITY_WAIT_MINUTES: minutes,

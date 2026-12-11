@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Minimal hooks must reach complete per-harness contracts and survive redeployment.
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
@@ -44,7 +45,7 @@ function deploy(root: string, provider: string, kernelOnly = true) {
     const { deploy } = await import(${JSON.stringify(path.join(repo, 'tools/agents/providers'))} + '/' + ${JSON.stringify(provider)} + '.mjs');
     const report = await deploy(${JSON.stringify({ srcRoot: source, target, mode: 'all', kernelOnly, deployRules: true, quiet: true, ruleSources: fs.readdirSync(path.join(source, 'rules')).filter(file => !file.endsWith('.core.md')).map(file => path.join(source, 'rules', file)) })});
     console.log('REPORT:' + JSON.stringify(report));
-  `], { cwd: repo, encoding: 'utf8', timeout: 60_000, stdio: 'pipe', env: {
+  `], { cwd: repo, encoding: 'utf8', timeout: 60_000, stdio: 'pipe', env: { ...childTempEnv(),
     PATH: process.env.PATH, HOME: path.join(root, 'home'), HERMES_HOME: path.join(root, 'home/.hermes'),
     AIWG_ROOT: source, XDG_CONFIG_HOME: path.join(root, 'config'), XDG_DATA_HOME: path.join(root, 'data'),
     AIWG_RULES_INLINE_BUDGET_TOKENS: '0', CI: '1',

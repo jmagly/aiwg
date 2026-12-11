@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -181,7 +182,7 @@ describe('external loop dispatch resilience', () => {
     const root = temporary('packed-workspace-');
     const captured = execFileSync(process.execPath, [resolve('test/fixtures/ralph-external/packed-loop.mjs'), packed, root], {
       encoding: 'utf8', timeout: 20000,
-      env: { PATH: process.env.PATH, HOME: root, AIWG_RESOLVE_IMPL_FROM: 'dist' },
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, AIWG_RESOLVE_IMPL_FROM: 'dist' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const summary = JSON.parse(captured.split('\n').find(line => line.startsWith('PACKED_RESULT ')).slice(14));

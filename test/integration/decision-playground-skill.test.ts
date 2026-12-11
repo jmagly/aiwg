@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -15,7 +16,7 @@ interface Run { code: number; stdout: string; stderr: string }
 function playground(...args: string[]): Promise<Run> {
   return new Promise(resolve => {
     // No feature flag, credential or network configuration is supplied.
-    execFile(process.execPath, [script, ...args], { cwd: root, timeout: 120_000, env: { PATH: process.env.PATH ?? '' } },
+    execFile(process.execPath, [script, ...args], { cwd: root, timeout: 120_000, env: { ...childTempEnv(), PATH: process.env.PATH ?? '' } },
       (error, stdout, stderr) => resolve({ code: error ? Number(error.code ?? 1) : 0, stdout, stderr }));
   });
 }

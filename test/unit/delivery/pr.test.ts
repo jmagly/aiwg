@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -41,7 +42,7 @@ function signed() {
 beforeEach(async () => {
   root = mkdtempSync(path.join(os.tmpdir(), 'aiwg-delivery-'));
   cwd = path.join(root, 'project'); mkdirSync(cwd); mkdirSync(path.join(cwd, '.aiwg'));
-  env = { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(root, 'empty-gitconfig') };
+  env = { ...childTempEnv(), PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(root, 'empty-gitconfig') };
   writeFileSync(env.GIT_CONFIG_GLOBAL!, '');
   vi.stubEnv('HOME', root); vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1'); vi.stubEnv('GIT_CONFIG_GLOBAL', env.GIT_CONFIG_GLOBAL!);
   vi.stubEnv('PROJECT_TRACKER_TOKEN', token);

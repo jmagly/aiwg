@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../../helpers/child-temp-env.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -102,7 +103,7 @@ describe('decisionHandler', () => {
     const run = (...args: string[]) => JSON.parse(execFileSync(process.execPath,
       [path.resolve('bin/aiwg.mjs'), 'decision', ...args, '--json'], {
         cwd: dir, encoding: 'utf8', timeout: 60_000,
-        env: { PATH: process.env.PATH, HOME: dir, AIWG_CONFIG: path.join(dir, 'aiwg-config.json'),
+        env: { ...childTempEnv(), PATH: process.env.PATH, HOME: dir, AIWG_CONFIG: path.join(dir, 'aiwg-config.json'),
           AIWG_ARTIFACTS_PATH: path.join(dir, '.aiwg'), AIWG_SKIP_ACTIVITY_LOG: '1',
           AIWG_DISABLE_PROCESS_PROVIDER_DETECTION: '1' },
       }));

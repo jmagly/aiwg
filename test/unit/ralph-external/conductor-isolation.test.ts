@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { describe, it, expect, vi } from 'vitest';
 import { buildConductorArgs, parseConductorArgs, runConductor, stopConductorUnit } from '../../../tools/ralph-external/lib/conductor-isolation.mjs';
 
@@ -154,7 +155,7 @@ it('T-OG-04 validates canonical read-only directories before dispatch', async ()
 it('dispatches conductor mode before interpreting flags in the conductor argv', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'aiwg-conductor-dispatch-'));
   try {
-    const result = spawnSync(process.execPath, [fileURLToPath(new URL('../../../tools/ralph-external/index.mjs', import.meta.url)), '--run-conductor', '--conductor-root', 'relative', '--deliverable', '/absolute/deliver', '--', '/bin/sh', '--workers'], { cwd: root, env: { HOME: root, PATH: process.env.PATH }, encoding: 'utf8', timeout: 30_000 });
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('../../../tools/ralph-external/index.mjs', import.meta.url)), '--run-conductor', '--conductor-root', 'relative', '--deliverable', '/absolute/deliver', '--', '/bin/sh', '--workers'], { cwd: root, env: { ...childTempEnv(), HOME: root, PATH: process.env.PATH }, encoding: 'utf8', timeout: 30_000 });
     expect(result.status).toBe(1); expect(result.stderr).toContain('Conductor grants require normalized absolute paths');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

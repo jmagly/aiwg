@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { chmodSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -50,7 +51,7 @@ describe('Pi live smoke', () => {
     chmodSync(stub, 0o755);
     const evidence = qualify(
       { model: 'fixture/model:free', 'pi-bin': stub },
-      {
+      { ...childTempEnv(),
         [LIVE_GATE]: '1',
         OPENROUTER_API_KEY: 'fixture-secret',
         PATH: process.env.PATH,

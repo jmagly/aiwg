@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
@@ -63,7 +64,7 @@ describe('generated bridges with full configuration', () => {
         : await fs.readFile(path.join(repo, 'test/fixtures/context/round3-AGENTS.md'), 'utf8');
       await fs.writeFile(bridgePath, original.replace('<!-- AIWG:provider-bootstrap:start -->', operator + '<!-- AIWG:provider-bootstrap:start -->') + operator);
     }
-    const env = { PATH: process.env.PATH, CI: '1', HOME: home, USERPROFILE: home,
+    const env = { ...childTempEnv(), PATH: process.env.PATH, CI: '1', HOME: home, USERPROFILE: home,
       HERMES_HOME: path.join(home, '.hermes'), AIWG_CONFIG: configDir,
       AIWG_ARTIFACTS_PATH: path.join(tmpDir, 'artifacts'),
       XDG_DATA_HOME: path.join(home, 'data'), XDG_CONFIG_HOME: configDir,
@@ -150,7 +151,7 @@ describe('generated bridges with full configuration', () => {
     }));
     // Exercise migration from the existing wholly generated provider template too.
     await fs.writeFile(path.join(project, 'AGENTS.md'), 'Operator text before.\n<!-- BEGIN AIWG-managed (auto-generated; legacy bridge) -->\n' + 'old generated context '.repeat(1000) + '\n<!-- END AIWG-managed -->\n<!-- AIWG:rule-startup:start -->\nSTALE_INLINE_KERNEL\n<!-- AIWG:rule-startup:end -->\nOperator text after.\n');
-    const env = { PATH: process.env.PATH, CI: '1', HOME: home, USERPROFILE: home,
+    const env = { ...childTempEnv(), PATH: process.env.PATH, CI: '1', HOME: home, USERPROFILE: home,
       HERMES_HOME: path.join(home, '.hermes'), AIWG_CONFIG: configDir,
       AIWG_ARTIFACTS_PATH: path.join(tmpDir, 'artifacts'),
       XDG_DATA_HOME: path.join(home, 'data'), XDG_CONFIG_HOME: configDir,

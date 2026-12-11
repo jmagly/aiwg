@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { shellCaptureBody } from '../../fixtures/shell-capture-command.js';
 import { workerMarkerNames, workerMarkerShell } from '../../fixtures/worker-attribution.js';
 /**
@@ -249,7 +250,7 @@ describe('T-OG-15 OpenHuman direct command contract', () => {
     expect(invocation.shellCommand).not.toContain('< /dev/null');
     const { file, recordPath } = await fakeConfig(root, 'success');
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, OPENHUMAN_UNRELATED_SECRET: 'sk-synthetic-should-not-pass' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, OPENHUMAN_UNRELATED_SECRET: 'sk-synthetic-should-not-pass' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ method: OPENHUMAN_CHAT_METHOD, model: MODEL, cwd: workdir, fromStdin: true,
@@ -462,7 +463,7 @@ describe('T-OG-20/21/23 OpenHuman run identity, stall and security signals', () 
     const marker = path.join(root, 'executed-marker');
     const { file, recordPath } = await fakeConfig(root, 'malicious-final', { marker });
     const result = await run('/bin/sh', ['-c', plan.invocation!.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, OPENHUMAN_API_KEY: secret } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, OPENHUMAN_API_KEY: secret } });
     expect(result.code).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record.envNames).not.toContain('OPENHUMAN_API_KEY');

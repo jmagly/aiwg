@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { shellCaptureBody } from '../../fixtures/shell-capture-command.js';
 import { workerMarkerNames, workerMarkerShell } from '../../fixtures/worker-attribution.js';
 import { termAfterReady, TERM_READY } from '../../helpers/term-escalation.js';
@@ -364,7 +365,7 @@ describe('T-OG-15 Codex direct command contract', () => {
     expect(invocation.shellCommand).not.toContain('< /dev/null');
     const { file, recordPath } = await fakeConfig(root, 'success');
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, CODEX_UNRELATED_SECRET: '[REDACTED]' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, CODEX_UNRELATED_SECRET: '[REDACTED]' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ noDaemon: true, ignoreUserConfig: true, model: MODEL, effort: 'medium',
@@ -782,7 +783,7 @@ describe('T-OG-20/21/23 Codex run identity, stall and security signals', () => {
     const marker = path.join(root, 'executed-marker');
     const { file, recordPath } = await fakeConfig(root, 'malicious-final', { marker });
     const result = await run('/bin/sh', ['-c', plan.invocation!.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, CODEX_API_KEY: secret } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, CODEX_API_KEY: secret } });
     expect(result.code).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record.envNames).toContain('PATH');

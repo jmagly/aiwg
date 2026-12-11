@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -67,7 +68,7 @@ describe('#2680 egress corpus and preregistration', () => {
     const bin = await mkdtemp(join(tmpdir(), 'egress-cli-bin-'));
     try {
       await symlink(process.execPath, join(bin, 'node'));
-      const env = { PATH: bin, HOME: tmpdir() };
+      const env = { ...childTempEnv(), PATH: bin, HOME: tmpdir() };
       const dry = spawnSync(process.execPath, ['tools/decision/egress-live-qualification.mjs', '--dry-run'], { encoding: 'utf8', env, timeout: 120_000 });
       expect(dry.status, dry.stderr).toBe(0);
       const report = JSON.parse(dry.stdout);

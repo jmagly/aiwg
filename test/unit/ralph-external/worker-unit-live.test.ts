@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Real systemd cases clean up their own units and assert the manager has no failed workers.
 import { workerInvocationFixture } from '../../fixtures/worker-single-invocation.js';
 import { spawnSync as realSpawnSync } from 'node:child_process';
@@ -69,7 +70,7 @@ describe('worker isolation live systemd-run', () => {
       const outcome = launchIsolatedWorker({ command: process.execPath,
         args: ['-e', 'console.log(JSON.stringify(process.env))'], memoryMaxGb: 0.25,
         cwd: root, logFile, gate: { enabled: true, ok: true, failures: [] }, proposeUnit: () => unit,
-        env: { PATH: process.env.PATH, HOME: root, [callerName]: callerValue,
+        env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, [callerName]: callerValue,
           XDG_RUNTIME_DIR: '/caller/runtime', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/caller/bus', SYSTEMD_BUS_ADDRESS: 'unix:path=/caller/systemd-bus' },
         envNames: ['PATH', 'HOME', callerName, 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'SYSTEMD_BUS_ADDRESS'],
       });

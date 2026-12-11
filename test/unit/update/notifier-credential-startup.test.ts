@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /**
  * Go/no-go review blocker 1: no bootstrap subprocess (today, only the
  * update notifier) may start before `bin/aiwg.mjs` knows whether the
@@ -62,7 +63,7 @@ function run(args: string[], env: Record<string, string>) {
   const result = spawnSync(process.execPath, [BIN, ...args], {
     encoding: 'utf-8',
     timeout: 20_000,
-    env: {
+    env: { ...childTempEnv(),
       PATH: `${stubBinDir}:${process.env.PATH ?? ''}`,
       HOME: homeDir,
       XDG_CONFIG_HOME: join(homeDir, '.config'),

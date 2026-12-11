@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -27,7 +28,7 @@ describe('fresh provider deployment keeps guidance on demand (#3662)', () => {
     writeFileSync(path.join(bundle, 'rules/fixture-policy.md'), source);
     writeFileSync(path.join(bundle, 'rules/fixture-guidance.md'), '---\nname: fixture-guidance\nactivation: on-demand\n---\n# Synthetic guidance\n\nRead this fixture rationale.\n');
     writeFileSync(path.join(project, '.aiwg/aiwg.config'), JSON.stringify({ version: '1', providers: [provider] }));
-    const env = {
+    const env = { ...childTempEnv(),
       PATH: process.env.PATH, HOME: home, USERPROFILE: home, AIWG_ROOT: repo,
       XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share'),
       XDG_CACHE_HOME: path.join(home, '.cache'), AIWG_PROJECT_MEMORY_HOME: path.join(root, 'memory'),

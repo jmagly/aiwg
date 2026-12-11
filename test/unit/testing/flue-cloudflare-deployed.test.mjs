@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Offline contracts for the opt-in gate, secret handling and failure/signal teardown.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -43,7 +44,7 @@ describe('manual Cloudflare deployed check (offline)', () => {
   });
   it('refuses the explicit runner with no credentials and starts no children', () => {
     const result = spawnSync(process.execPath, ['tools/testing/flue-cloudflare-deployed.mjs'], {
-      cwd: root, env: { PATH: process.env.PATH, HOME: scratch(), NO_UPDATE_NOTIFIER: '1' }, encoding: 'utf8', timeout: 5000,
+      cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH, HOME: scratch(), NO_UPDATE_NOTIFIER: '1' }, encoding: 'utf8', timeout: 5000,
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toMatch(/Refusing.*AIWG_FLUE_CF_DEPLOY=1.*CLOUDFLARE_API_TOKEN.*CLOUDFLARE_ACCOUNT_ID/);
@@ -75,7 +76,7 @@ describe('manual Cloudflare deployed check (offline)', () => {
     const dir = scratch();
     const executable = path.join(dir, 'silent');
     fs.writeFileSync(executable, `#!${process.execPath}\nsetInterval(() => {}, 1000);\n`, { mode: 0o755 });
-    const runner = processRunner({ cwd: dir, env: { PATH: process.env.PATH } });
+    const runner = processRunner({ cwd: dir, env: { ...childTempEnv(), PATH: process.env.PATH } });
     await expect(startTunnel(runner, executable, 'http://127.0.0.1:12345/mcp', 100)).rejects.toThrow(/URL timeout/);
     await runner.stopAll();
   });
@@ -102,7 +103,7 @@ describe('manual Cloudflare deployed check (offline)', () => {
     const dir = scratch();
     const executable = path.join(dir, 'echo-args');
     fs.writeFileSync(executable, `#!${process.execPath}\nconsole.error(JSON.stringify(process.argv.slice(2)));\nconsole.error('https://abc-def.trycloudflare.com');\nsetInterval(() => {}, 1000);\n`, { mode: 0o755 });
-    const runner = processRunner({ cwd: dir, env: { PATH: process.env.PATH } });
+    const runner = processRunner({ cwd: dir, env: { ...childTempEnv(), PATH: process.env.PATH } });
     const tunnel = await startTunnel(runner, executable, 'http://127.0.0.1:12345/mcp', 5000);
     expect(tunnel.url).toBe('https://abc-def.trycloudflare.com/mcp');
     expect(tunnel.output()).toContain(JSON.stringify(['tunnel', '--url', 'http://127.0.0.1:12345', '--http-host-header', '127.0.0.1:12345']));
@@ -112,7 +113,7 @@ describe('manual Cloudflare deployed check (offline)', () => {
     const dir = scratch();
     const executable = path.join(dir, 'url-then-exit');
     fs.writeFileSync(executable, `#!${process.execPath}\nconsole.error('https://abc-def.trycloudflare.com');\nsetTimeout(() => process.exit(1), 200);\n`, { mode: 0o755 });
-    const runner = processRunner({ cwd: dir, env: { PATH: process.env.PATH } });
+    const runner = processRunner({ cwd: dir, env: { ...childTempEnv(), PATH: process.env.PATH } });
     await expect(startTunnel(runner, executable, 'http://127.0.0.1:12345/mcp', 5000)).rejects.toThrow(/cloudflared exited before tunnel readiness/);
     await runner.stopAll();
   });
@@ -178,7 +179,7 @@ describe('manual Cloudflare deployed check (offline)', () => {
   it.each(['SIGINT', 'SIGTERM'])('runs teardown when interrupted with %s during upload', async signal => {
     const dir = scratch();
     const child = spawn(process.execPath, ['test/fixtures/providers/flue/cloudflare-deployed-signal.mjs', dir], {
-      cwd: root, env: { PATH: process.env.PATH, HOME: dir, NO_UPDATE_NOTIFIER: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH, HOME: dir, NO_UPDATE_NOTIFIER: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
     });
     let output = '';
     child.stdout.on('data', bytes => { output += bytes; });
@@ -201,7 +202,7 @@ describe('manual Cloudflare deployed check (offline)', () => {
   }, 10_000);
   it('lets the npm runner wait for the cleanup owner on interruption', async () => {
     const dir = scratch(), signals = new EventEmitter();
-    const run = runDeployedVitest({ env: { ...credentials, PATH: process.env.PATH, HOME: dir, FAKE_CF_SCRATCH: dir },
+    const run = runDeployedVitest({ env: { ...childTempEnv(), ...credentials, PATH: process.env.PATH, HOME: dir, FAKE_CF_SCRATCH: dir },
       signals, stdio: ['ignore', 'pipe', 'pipe'], executable: path.join(root, 'test/fixtures/providers/flue/cloudflare-deployed-signal.mjs') });
     let output = '';
     run.child.stdout.on('data', bytes => { output += bytes; });

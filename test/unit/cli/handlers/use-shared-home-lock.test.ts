@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../../helpers/child-temp-env.mjs';
 // Prevent prepared multi-provider use from waiting on its own shared-home lease.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -59,7 +60,7 @@ if (process.argv[1]?.endsWith(${JSON.stringify('/tools/' + helper)})) await main
   const result = await new Promise<{ error: Error | null; output: string }>(resolve => {
     execFile(process.execPath, [path.join(repo, 'test/fixtures/providers/use-shared-home-runner.mjs')], {
       cwd: project, timeout: 60_000, maxBuffer: 4 * 1024 * 1024,
-      env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home,
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: home, USERPROFILE: home,
         HERMES_HOME: path.join(home, '.hermes'), CODEX_HOME: path.join(home, '.codex'),
         XDG_CONFIG_HOME: path.join(home, '.config'), XDG_STATE_HOME: path.join(home, '.local/state'),
         XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local/share'),

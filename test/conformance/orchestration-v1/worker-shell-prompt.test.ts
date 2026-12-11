@@ -1,4 +1,5 @@
 // Raw shell contracts, artifact refusal and prompt ownership use offline local workers.
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises';
@@ -58,7 +59,7 @@ it.each(['brief-text', 'brief-json', 'closed'] as const)('T-OG-15 delivers exact
   expect(plan.diagnostics).toEqual([]);
   const invocation = plan.invocation!;
   expect(invocation.shellCommand).not.toContain(f.text);
-  await execute('/bin/sh', ['-c', invocation.shellCommand!], { timeout: 5000, env: { AIWG_RESOLVE_IMPL_FROM: 'dist' } });
+  await execute('/bin/sh', ['-c', invocation.shellCommand!], { timeout: 5000, env: { ...childTempEnv(), AIWG_RESOLVE_IMPL_FROM: 'dist' } });
   const record = JSON.parse(await readFile(invocation.stdoutPath!, 'utf8'));
   const prompt = mode === 'brief-json' ? JSON.parse(record.prompt).message : record.prompt;
   expect(prompt).toBe(workerPromptBrief(f.text, f.finalPath).toString());
@@ -75,6 +76,7 @@ it.each(['brief-text', 'brief-json', 'closed'] as const)('T-OG-15 %s shell start
   expect(plan.diagnostics).toEqual([]);
   const loader = path.resolve('test/fixtures/providers/reject-project-config.mjs');
   await execute('/bin/sh', ['-c', plan.invocation!.shellCommand!], { timeout: 5000, env: {
+    ...childTempEnv(),
     AIWG_RESOLVE_IMPL_FROM: 'dist', NODE_OPTIONS: `--import=${loader}`,
   } });
   const record = JSON.parse(await readFile(plan.invocation!.stdoutPath!, 'utf8'));
@@ -142,7 +144,7 @@ export function register(factory) { factory('${adapter.id}', () => ({
     modelObservation, stdinFramerBinding: { storePath, storeDigest: `sha256:${createHash('sha256').update(store).digest('hex')}` } });
   expect(prepared.shellCommand).not.toContain(f.text);
   expect(prepared.shellCommand).toContain("'--adapter-frame'");
-  await execute('/bin/sh', ['-c', prepared.shellCommand!], { timeout: 10000, env: { AIWG_RESOLVE_IMPL_FROM: 'dist' } });
+  await execute('/bin/sh', ['-c', prepared.shellCommand!], { timeout: 10000, env: { ...childTempEnv(), AIWG_RESOLVE_IMPL_FROM: 'dist' } });
   const captured = JSON.parse(await readFile(prepared.stdoutPath!, 'utf8'));
   expect(captured.argv).toEqual([]);
   expect(JSON.parse(captured.prompt)).toEqual({
@@ -159,7 +161,7 @@ it('T-OG-15 closed-stdin no-input probes do not stage or reserve a prompt and st
   await unlink(f.brief); // The raw probe has no input-file dependency.
   expect(plan.invocation!.shellCommand).not.toContain('--stage');
   expect(plan.invocation!.shellCommand).not.toContain('.worker-brief');
-  await execute('/bin/sh', ['-c', plan.invocation!.shellCommand!], { timeout: 5000, env: { AIWG_RESOLVE_IMPL_FROM: 'dist' } });
+  await execute('/bin/sh', ['-c', plan.invocation!.shellCommand!], { timeout: 5000, env: { ...childTempEnv(), AIWG_RESOLVE_IMPL_FROM: 'dist' } });
   expect(JSON.parse(await readFile(plan.invocation!.stdoutPath!, 'utf8'))).toEqual({ argv: [], prompt: '' });
   expect((await readdir(f.root)).some(name => name.includes('.worker-brief'))).toBe(false);
 });
@@ -171,7 +173,7 @@ it('T-OG-15 Warp raw rendering refuses with a typed supported-route diagnostic; 
   expect(plan.invocation!.artifacts?.[0]).toMatchObject({ location: 'workspace-relative', content: expect.stringContaining(f.text) });
   expect(plan.invocation!.argv).toContain('--skill');
   expect(plan.invocation!.shellCommand).toContain('--refuse-artifacts');
-  await expect(execute('/bin/sh', ['-c', plan.invocation!.shellCommand!], { timeout: 5000, env: { AIWG_RESOLVE_IMPL_FROM: 'dist' } }))
+  await expect(execute('/bin/sh', ['-c', plan.invocation!.shellCommand!], { timeout: 5000, env: { ...childTempEnv(), AIWG_RESOLVE_IMPL_FROM: 'dist' } }))
     .rejects.toMatchObject({ code: 1, stderr: expect.stringMatching(/OG_ADAPTER_UNQUALIFIED.*launcher.*MCP worker-invoke/) });
   const handler = createModelsHandler({ load: async () => ({ snapshot: f.snapshot, drivers: f.drivers }), now: () => f.now });
   const stdout = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -204,7 +206,7 @@ it.each(['file', 'reservation'])('T-OG-15 an existing prompt %s refuses at the g
   const f = await fixture('brief-text'), plan = await f.resolve();
   const filename = `${f.finalPath}.worker-brief${kind === 'reservation' ? '.launch-owner' : ''}`;
   await writeFile(filename, 'retained');
-  await expect(execute('/bin/sh', ['-c', plan.invocation!.shellCommand!], { timeout: 5000, env: { AIWG_RESOLVE_IMPL_FROM: 'dist' } }))
+  await expect(execute('/bin/sh', ['-c', plan.invocation!.shellCommand!], { timeout: 5000, env: { ...childTempEnv(), AIWG_RESOLVE_IMPL_FROM: 'dist' } }))
     .rejects.toMatchObject({ stderr: expect.stringMatching(/Worker shell handoff refused:/) });
   expect(await readFile(filename, 'utf8')).toBe('retained');
   await expect(readFile(`${f.finalPath}.launch-owner`)).rejects.toMatchObject({ code: 'ENOENT' });

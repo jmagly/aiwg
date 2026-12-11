@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { workerPromptBrief } from '../../../tools/ralph-external/lib/worker-prompt.mjs';
 import { workerMarkerNames } from '../../fixtures/worker-attribution.js';
 import { copyWorkerAdapterRuntime } from '../../helpers/worker-adapter-runtime.mjs';
@@ -303,7 +304,7 @@ describe('T-OG-15 Grok Build direct command contract', () => {
     expect(JSON.stringify(plan)).not.toContain(MARKER);
     const { file, recordPath } = await fakeConfig(root, 'success');
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, GROK_UNRELATED_SECRET: '[REDACTED]' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, GROK_UNRELATED_SECRET: '[REDACTED]' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ model: MODEL, effort: 'medium', cwd: workdir, outputFormat: 'streaming-json',
@@ -577,7 +578,7 @@ describe('GB12 parseDirectFinal: latching, ordering and malformed-anywhere rejec
 
 describe('GB13 fake CLI defense-in-depth: forbidden permission-mode/sandbox values are refused directly', () => {
   async function spawnRaw(argvTail: string[], root: string) {
-    return run(process.execPath, [FAKE, ...argvTail], { cwd: root, env: { PATH: process.env.PATH } });
+    return run(process.execPath, [FAKE, ...argvTail], { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH } });
   }
 
   it.each(['auto', 'acceptEdits', 'default', 'plan', 'bypassPermissions'])(

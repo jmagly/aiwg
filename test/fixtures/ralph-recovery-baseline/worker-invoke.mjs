@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /**
  * FROZEN REFERENCE FIXTURE -- NOT PRODUCTION CODE.
  * Source: src/mcp/tools/worker-invoke.mjs at 8c812250d6e8e139eb52f798b92934bab9350021.
@@ -338,7 +339,7 @@ async function resolveWorkerWorktreesRoot(servedRootReal, candidate) {
 
 /** #2892 F1: list the served repository's own registered git worktrees
  * (absolute, canonical paths), via `git worktree list --porcelain` run
- * with a SANITIZED environment (only `PATH`/`HOME`; never the conductor's
+ * with a SANITIZED environment (`PATH`/`HOME` and lane temp variables; never the conductor's
  * own `GIT_*` overrides, credential helpers, or pager settings) and
  * `-c core.fsmonitor=false -c core.hooksPath=/dev/null`, so merely
  * answering this read-only query can never execute a repo-local hook or
@@ -351,7 +352,7 @@ async function defaultListGitWorktrees(servedRootReal) {
       '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null',
       '-C', servedRootReal, 'worktree', 'list', '--porcelain',
     ], {
-      env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' },
+      env: { ...childTempEnv(), PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' },
       timeout: 10000, maxBuffer: 1024 * 1024,
     });
     const entries = stdout.split('\n')

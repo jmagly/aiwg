@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import fs from 'node:fs';
@@ -48,7 +49,7 @@ describe('mixed agent and skill addon deployment', () => {
     const cli = (...args: string[]) => {
       const result = spawnSync(process.execPath, [path.join(repo, 'bin/aiwg.mjs'), ...args], {
         cwd: projectDir, encoding: 'utf8', timeout: 180_000, maxBuffer: 8 * 1024 * 1024,
-        env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, AIWG_ROOT: repo,
+        env: { ...childTempEnv(), PATH: process.env.PATH, HOME: home, USERPROFILE: home, AIWG_ROOT: repo,
           XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share'),
           XDG_CACHE_HOME: path.join(home, '.cache'), CI: '1', NO_UPDATE_NOTIFIER: '1' },
       });

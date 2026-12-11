@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -154,7 +155,7 @@ describe('both live-run paths delegate to the one implementation (#2798)', () =>
       const script = 'const module=await import(process.argv[1]);process.stdout.write(typeof module.createOpenBaoKvResolver);';
       const result = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script,
         pathToFileURL(join(dir, 'tools', 'decision', 'openbao-kv-credential-resolver.mjs')).href], {
-        env: { PATH: process.env.PATH, HOME: dir, AIWG_RESOLVE_IMPL_FROM: 'dist' },
+        env: { ...childTempEnv(), PATH: process.env.PATH, HOME: dir, AIWG_RESOLVE_IMPL_FROM: 'dist' },
       });
       expect(result.stdout).toBe('function');
     } finally { await rm(dir, { recursive: true, force: true }); }

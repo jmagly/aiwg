@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -9,7 +10,7 @@ let root: string;
 let home: string;
 const run = (...args: string[]) => spawnSync(process.execPath, [cli, 'repo-access', ...args], {
   cwd: root, encoding: 'utf8', timeout: 30_000,
-  env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home,
+  env: { ...childTempEnv(), PATH: process.env.PATH, HOME: home, USERPROFILE: home,
     XDG_CONFIG_HOME: home, XDG_DATA_HOME: home, XDG_CACHE_HOME: home,
     AIWG_CONFIG: join(home, 'aiwg'), AIWG_NO_UPDATE_CHECK: '1', NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' },
 });

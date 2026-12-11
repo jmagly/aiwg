@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Exercise stdio lifetime through the same forced-exit boundary as bin/aiwg.mjs.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
@@ -28,7 +29,7 @@ function launch() {
     });`;
   const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
     cwd: root,
-    env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: path.join(home, 'config'),
+    env: { ...childTempEnv(), PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: path.join(home, 'config'),
       AIWG_CONFIG: path.join(home, 'config'), AIWG_ROOT: repoRoot,
       AIWG_PROJECT_AIWG_DIR: path.join(root, '.aiwg'), NO_UPDATE_NOTIFIER: '1', CI: '1' },
     stdio: ['pipe', 'pipe', 'pipe'],

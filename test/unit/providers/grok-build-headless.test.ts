@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { describe, expect, it } from 'vitest';
 import { tmpdir } from 'node:os';
 import { readFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ describe('Grok Build bounded headless transport', () => {
   it('rejects the captured AIWG discovery cancellation despite exit zero', async () => {
     const capture = JSON.parse(readFileSync(new URL('../../fixtures/providers/grok-build/captured-20261110/discover-cancelled.json', import.meta.url), 'utf8'));
     const wire = capture.events.map((event: unknown) => JSON.stringify(event)).join('\n') + '\n';
-    const error = await runGrokHeadless({ ...fake(`process.stdout.write(${JSON.stringify(wire)})`), prompt: 'offline replay', env: {} })
+    const error = await runGrokHeadless({ ...fake(`process.stdout.write(${JSON.stringify(wire)})`), prompt: 'offline replay', env: { ...childTempEnv() } })
       .catch(error => error);
     expect(error.result).toMatchObject({ exitCode: capture.exitCode, stopReason: 'cancelled', events: capture.events });
     const { GrokBuildAdapter } = await import('../../../tools/ralph-external/lib/grok-build-adapter.mjs');
@@ -27,7 +28,7 @@ describe('Grok Build bounded headless transport', () => {
 const events=rules.length===1 && rules[0]==='Bash(aiwg discover *)'
  ? [{type:'text',data:'grok-smoke-ok'},{type:'end',stopReason:'end_turn'}] : ${JSON.stringify(capture.events)};
 for(const event of events)console.log(JSON.stringify(event));`;
-    const result = await runGrokHeadless({ ...fake(script), prompt: 'offline replay', disableSubagents, env: {} });
+    const result = await runGrokHeadless({ ...fake(script), prompt: 'offline replay', disableSubagents, env: { ...childTempEnv() } });
     expect(result).toMatchObject({ exitCode: 0, stopReason: 'end_turn' });
     expect(result.events[0]).toEqual({ type: 'text', data: 'grok-smoke-ok' });
   });
@@ -72,7 +73,7 @@ for(const event of events)console.log(JSON.stringify(event));`;
       ...(hasEnd ? [{ type: 'end', stopReason: 'end_turn' }] : []),
     ];
     const wire = frames.map(frame => JSON.stringify(frame)).join('\n') + '\n';
-    const run = runGrokHeadless({ ...fake(`process.stdout.write(${JSON.stringify(wire)})`), prompt: 'synthetic replay', env: {} });
+    const run = runGrokHeadless({ ...fake(`process.stdout.write(${JSON.stringify(wire)})`), prompt: 'synthetic replay', env: { ...childTempEnv() } });
     if (hasEnd) expect((await run).events).toEqual(frames);
     else await expect(run).rejects.toThrow(/without a terminal event/);
   });
@@ -123,7 +124,7 @@ for(const event of events)console.log(JSON.stringify(event));`;
   });
 
   it('reports an unavailable default grok executable without waiting for the hard timeout', async () => {
-    await expect(runGrokHeadless({ cwd: tmpdir(), env: { PATH: '' }, prompt: 'offline' }))
+    await expect(runGrokHeadless({ cwd: tmpdir(), env: { ...childTempEnv(), PATH: '' }, prompt: 'offline' }))
       .rejects.toThrow(/launch failed/);
   });
 
@@ -309,7 +310,7 @@ describe('Grok Build 1.0.77 captured headless contracts', () => {
 
   it('preserves redacted partial stream output and usage when the final frame is truncated', async () => {
     const wire = '{"type":"text","data":"xai-12345678"}\n{"type":"usage","usage":{"input_tokens":9}}\n{"type":"end"';
-    await expect(runGrokHeadless({ ...replay(wire), prompt: 'offline', env: {} })).rejects.toMatchObject({
+    await expect(runGrokHeadless({ ...replay(wire), prompt: 'offline', env: { ...childTempEnv() } })).rejects.toMatchObject({
       result: { text: expect.stringContaining('[REDACTED]'), usage: { input_tokens: 9 } },
     });
   });
@@ -396,7 +397,7 @@ describe('Grok Build 1.0.77 captured headless contracts', () => {
     const frames = [{ type: 'text', nested: { api_key: 'synthetic-private-value', note: secret } }, { type: 'end', stopReason: 'end_turn' }];
     const wire = frames.map(e => JSON.stringify(e)).join('\n');
     const callbacks: unknown[] = [];
-    const result = await runGrokHeadless({ ...replay(wire), prompt: 'offline', env: { XAI_API_KEY: secret }, onEvent: e => callbacks.push(e) });
+    const result = await runGrokHeadless({ ...replay(wire), prompt: 'offline', env: { ...childTempEnv(), XAI_API_KEY: secret }, onEvent: e => callbacks.push(e) });
     for (const value of [result, callbacks]) {
       expect(JSON.stringify(value)).not.toContain('synthetic-private-value');
       expect(JSON.stringify(value)).not.toContain('synthetic');

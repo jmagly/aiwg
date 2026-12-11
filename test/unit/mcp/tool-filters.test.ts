@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /**
  * MCP profile tool filters.
  *
@@ -527,7 +528,7 @@ describe("aiwg mcp CLI with profile tool filters", () => {
       cwd: join(root, "project"),
       encoding: "utf-8",
       timeout: 60_000,
-      env: { PATH: process.env.PATH, HOME: join(root, "home"), AIWG_CONFIG: join(root, "config") },
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: join(root, "home"), AIWG_CONFIG: join(root, "config") },
     });
     expect(stderr).toContain("WARNING cursor: tool filters are not rendered; cursor documents no per-tool filter in its MCP config.");
   });

@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { workerPromptBrief } from '../../../tools/ralph-external/lib/worker-prompt.mjs';
 import { copyWorkerAdapterRuntime } from '../../helpers/worker-adapter-runtime.mjs';
 /** #2900: offline Claude CLI profile mechanics, never live qualification.
@@ -139,7 +140,7 @@ async function execute(scenario = 'success') {
   const config = path.join(f.root, 'fake.json'), record = path.join(f.root, 'record.json');
   await writeFile(config, JSON.stringify({ scenario, recordPath: record }));
   const result = await run('/bin/sh', ['-c', invocation.shellCommand!], f.root,
-    { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: config, UNRELATED_SECRET: 'synthetic-secret' });
+    { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: config, UNRELATED_SECRET: 'synthetic-secret' });
   return { ...f, invocation, record, ...result, stream: await readFile(invocation.stdoutPath, 'utf8') };
 }
 const observation = { transport: 'shell', status: 'completed', termination: 'confirmed', exitCode: 0 };

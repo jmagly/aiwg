@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -47,7 +48,7 @@ describe.skipIf(process.platform === 'win32')('agentcard sources with NODE_DEBUG
       `await defaultCommandRunner('secret-tool',['lookup','service','fixture','account','fixture']);\n`);
     const result = spawnSync(process.execPath, [runner], {
       cwd: root, encoding: 'utf8', input: source === 'stdin' ? secret : '', timeout: 20_000,
-      env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: root, XDG_CONFIG_HOME: root,
+      env: { ...childTempEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: root, XDG_CONFIG_HOME: root,
         NODE_DEBUG: 'child_process', FIXTURE_BEARER: secret, DUPLICATE_BEARER: secret },
     });
     expect(result.error).toBeUndefined();

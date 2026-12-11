@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -114,7 +115,7 @@ describe.skipIf(process.platform === 'win32')('Git credentials under child proce
     const config = path.join(root, 'scope-config');
     fs.writeFileSync(config, recorded.content, { mode: 0o600 });
     const query = (url: string) => spawnSync('git', ['config', '--file', config, '--get-urlmatch', 'http.extraHeader', url], {
-      encoding: 'utf8', timeout: 20_000, env: { PATH: process.env.PATH },
+      encoding: 'utf8', timeout: 20_000, env: { ...childTempEnv(), PATH: process.env.PATH },
     });
     const intended = query('https://example.invalid/synthetic/package.git');
     expect(intended.status, intended.stderr).toBe(0);
@@ -133,7 +134,7 @@ describe.skipIf(process.platform === 'win32')('Git credentials under child proce
     fs.rmSync(path.join(root, '.aiwg'), { recursive: true });
     const runner = path.join(root, 'ssh.mjs');
     fs.writeFileSync(runner, `import {GitHubAdapter} from ${moduleUrl('packages/adapters/github.js')}; console.log(JSON.stringify(await new GitHubAdapter().resolve({owner:'synthetic',name:'package'})));`);
-    const result = spawnSync(process.execPath, [runner], { env: { HOME: root }, encoding: 'utf8', timeout: 20_000 });
+    const result = spawnSync(process.execPath, [runner], { env: { ...childTempEnv(), HOME: root }, encoding: 'utf8', timeout: 20_000 });
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('git@github.com:synthetic/package.git');
   });

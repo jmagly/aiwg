@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Build offline Git object fixtures without checking out or executing repository content.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,7 +9,7 @@ export function gitFixture(root: string, files: Record<string, string | Buffer>)
   const git = (args: string[], input?: string | Buffer) => {
     const result = spawnSync('git', args, {
       cwd: root, input, encoding: 'utf8', timeout: 30_000,
-      env: { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
     });
     if (result.status !== 0) throw new Error(result.stderr);
     return result.stdout.trim();

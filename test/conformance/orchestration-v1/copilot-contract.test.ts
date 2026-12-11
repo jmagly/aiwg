@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /** Copilot version, stdin and installed strict-final contracts for #4088. */
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -124,12 +125,12 @@ it('CP24 the fake rejects Markdown attachments and inline prompts against the re
     selected: { model: MODEL, effort: { value: 'low' } } }, null, { allowTools: ['write'] });
   const fake = path.resolve('test/fixtures/providers/copilot/fake-copilot.mjs');
   const attached = spawnSync(process.execPath, [fake, ...args, '--attachment', 'brief.md'], {
-    cwd: workdir, env: {}, input: 'Reply with exactly: copilot-smoke-ok', encoding: 'utf8', timeout: 5000,
+    cwd: workdir, env: { ...childTempEnv() }, input: 'Reply with exactly: copilot-smoke-ok', encoding: 'utf8', timeout: 5000,
   });
   expect(attached.status).toBe(1);
   expect(attached.stderr).toContain(readFileSync('test/fixtures/providers/copilot/attachment-rejected.txt', 'utf8').trim());
   const prompted = spawnSync(process.execPath, [fake, ...args, '-p', 'Follow standard input'], {
-    cwd: workdir, env: {}, input: 'Reply with exactly: copilot-smoke-ok', encoding: 'utf8', timeout: 5000,
+    cwd: workdir, env: { ...childTempEnv() }, input: 'Reply with exactly: copilot-smoke-ok', encoding: 'utf8', timeout: 5000,
   });
   expect(prompted.status).toBe(1);
   expect(prompted.stderr).toContain('-p ignores piped stdin');

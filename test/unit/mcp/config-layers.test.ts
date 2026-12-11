@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /**
  * Layered MCP configuration roots (AIWG_CONFIG_LAYERS) and profile `extends`.
  *
@@ -752,7 +753,7 @@ describe("aiwg mcp inject from layered roots", () => {
     try {
       execFileSync(process.execPath, [cliPath, "credential-policy", "literal"], {
         cwd: root, encoding: "utf-8", timeout: 60_000, stdio: "pipe",
-        env: { PATH: process.env.PATH, HOME: join(root, "home"), AIWG_CONFIG_LAYERS: [org, identity].join(delimiter) },
+        env: { ...childTempEnv(), PATH: process.env.PATH, HOME: join(root, "home"), AIWG_CONFIG_LAYERS: [org, identity].join(delimiter) },
       });
     } catch (caught) { error = caught as Error; }
     expect(error?.message).toContain('Cannot relax MCP credential policy floor "references"');
@@ -766,7 +767,7 @@ describe("aiwg mcp inject from layered roots", () => {
     try {
       execFileSync(process.execPath, [cliPath, "inject", "--provider", "cursor", "--profile", "minimal"], {
         cwd: root, encoding: "utf-8", timeout: 60_000, stdio: "pipe",
-        env: { PATH: process.env.PATH, HOME: join(root, "home"), AIWG_CONFIG_LAYERS: [org, identity].join(delimiter) },
+        env: { ...childTempEnv(), PATH: process.env.PATH, HOME: join(root, "home"), AIWG_CONFIG_LAYERS: [org, identity].join(delimiter) },
       });
     } catch (error) { expect((error as Error).message).toContain("No servers to inject"); }
     expect(existsSync(join(root, ".cursor/mcp.json"))).toBe(false);
@@ -781,7 +782,7 @@ describe("aiwg mcp inject from layered roots", () => {
       cwd: root,
       encoding: "utf-8",
       timeout: 60_000,
-      env: { PATH: process.env.PATH, HOME: join(root, "home"), AIWG_CONFIG_LAYERS: [org, identity].join(delimiter) },
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: join(root, "home"), AIWG_CONFIG_LAYERS: [org, identity].join(delimiter) },
     });
     const servers = JSON.parse(readFileSync(out, "utf-8")).mcpServers;
     expect(Object.keys(servers)).toEqual(["github", "tracker"]);

@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,7 +23,7 @@ function runGate(bwrapExit?: number) {
   // a simulated suite failure through the actual workflow shell body.
   writeFileSync(join(dir, 'nice'), '#!/bin/sh\nprintf "%s\\n" "$AIWG_REQUIRE_PROVIDER_SANDBOX" "$@"\nexit 23\n', { mode: 0o755 });
   return spawnSync('/bin/sh', ['-eu', '-c', gate.run!], {
-    env: { PATH: dir }, encoding: 'utf8', timeout: 10000,
+    env: { ...childTempEnv(), PATH: dir }, encoding: 'utf8', timeout: 10000,
   });
 }
 

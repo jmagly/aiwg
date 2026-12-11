@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { workerPromptBrief } from '../../../tools/ralph-external/lib/worker-prompt.mjs';
 import { workerMarkerNames } from '../../fixtures/worker-attribution.js';
 import { termAfterReady, TERM_READY } from '../../helpers/term-escalation.js';
@@ -273,7 +274,7 @@ describe('T-OG-15 OpenClaw direct command contract', () => {
     expect(invocation.shellCommand).toContain('< /dev/null');
     const { file, recordPath } = await fakeConfig(root, 'success');
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, OPENCLAW_UNRELATED_SECRET: 'sk-synthetic-should-not-pass' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, OPENCLAW_UNRELATED_SECRET: 'sk-synthetic-should-not-pass' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ model: MODEL, thinking: effort, cwd: workdir, messageFile: `${invocation.finalPath}.worker-brief`, prompt: workerPromptBrief(payload, invocation.finalPath!).toString() });
@@ -482,7 +483,7 @@ describe('T-OG-20/21/23 OpenClaw run identity, stall and security signals', () =
     const marker = path.join(root, 'executed-marker');
     const { file } = await fakeConfig(root, 'malicious-final', { marker });
     const result = await run('/bin/sh', ['-c', plan.invocation!.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, OPENROUTER_UNRELATED_SECRET: secret } });
+      env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, OPENROUTER_UNRELATED_SECRET: secret } });
     expect(result.code).toBe(0);
     const stdout = await readFile(plan.invocation!.stdoutPath, 'utf8');
     expect(stdout).not.toContain(secret);

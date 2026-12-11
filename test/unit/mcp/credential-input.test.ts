@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -172,7 +173,7 @@ let input = ''; process.stdin.on('data', chunk => input += chunk); process.stdin
   function run(args: string[], input = '') {
     return spawnSync(process.execPath, ['dist/src/mcp/cli.mjs', ...args], {
       cwd: process.cwd(), encoding: 'utf8', input, timeout: 20_000,
-      env: { PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, HOME: root, AIWG_CONFIG: config, AIWG_CONFIG_LAYERS: '', AIWG_SKIP_UPDATE_CHECK: '1', NODE_DEBUG: 'child_process' },
+      env: { ...childTempEnv(), PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}`, HOME: root, AIWG_CONFIG: config, AIWG_CONFIG_LAYERS: '', AIWG_SKIP_UPDATE_CHECK: '1', NODE_DEBUG: 'child_process' },
     });
   }
   function stored() { return JSON.parse(readFileSync(entry, 'utf8')).servers.fixture; }
@@ -259,7 +260,7 @@ let input = ''; process.stdin.on('data', chunk => input += chunk); process.stdin
     `;
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', program], {
       cwd: process.cwd(), encoding: 'utf8', input: 'fixture-debug-secret', timeout: 20_000,
-      env: { PATH: path.join(root, 'bin'), HOME: root, AIWG_CONFIG: config, AIWG_CONFIG_LAYERS: '', NODE_DEBUG: 'child_process' },
+      env: { ...childTempEnv(), PATH: path.join(root, 'bin'), HOME: root, AIWG_CONFIG: config, AIWG_CONFIG_LAYERS: '', NODE_DEBUG: 'child_process' },
     });
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('NODE_DEBUG child_process logging to be disabled');

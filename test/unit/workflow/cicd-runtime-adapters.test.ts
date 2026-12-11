@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /** Reviewed local adapter boundary; no CI pipeline, network or user HOME writes. */
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, cpSync, existsSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -44,7 +45,7 @@ describe('CIRuntimeBindings v1', () => {
     const step = (load(preview) as any).jobs.lint.steps[0];
     expect(step.run).toBe('node capability.mjs');
     const child = spawnSync(process.execPath, ['capability.mjs'], { cwd: data.workspace,
-      env: { PATH: process.env.PATH, HOME: data.workspace, AIWG_ROOT: root, ...step.env },
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: data.workspace, AIWG_ROOT: root, ...step.env },
       encoding: 'utf8', timeout: 10000 });
     expect(child.status, child.stderr).toBe(0);
     const result = JSON.parse(child.stdout);

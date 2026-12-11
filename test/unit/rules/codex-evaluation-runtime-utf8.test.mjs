@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // runCodex must decode each stream across chunk boundaries (#2325, audit batch 54).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -29,7 +30,7 @@ describe.skipIf(process.platform === 'win32')('runCodex UTF-8 decoding', () => {
   ])('keeps a multibyte character split across %s chunks', async (stream, text) => {
     const { root, launcher } = splitWriter(text, stream);
     const result = await runCodex(launcher, [], 'long', {
-      cwd: root, env: { PATH: '/bin', HOME: root }, input: '', timeout: 5_000, maxBuffer: 8192,
+      cwd: root, env: { ...childTempEnv(), PATH: '/bin', HOME: root }, input: '', timeout: 5_000, maxBuffer: 8192,
     });
     expect(result.status).toBe(0);
     expect(result[stream]).toBe(text);
@@ -40,7 +41,7 @@ describe.skipIf(process.platform === 'win32')('runCodex UTF-8 decoding', () => {
     const text = 'é'.repeat(20); // 40 bytes, 20 characters
     const { root, launcher } = splitWriter(text, 'stdout');
     await expect(runCodex(launcher, [], 'long', {
-      cwd: root, env: { PATH: '/bin', HOME: root }, input: '', timeout: 5_000, maxBuffer: 30,
+      cwd: root, env: { ...childTempEnv(), PATH: '/bin', HOME: root }, input: '', timeout: 5_000, maxBuffer: 30,
     })).rejects.toThrow(/exceeded the limit/);
   });
 });

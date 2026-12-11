@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /**
  * T-OG-18 Direct security/qualification (S1 partial coverage; #2888).
  *
@@ -174,7 +175,7 @@ describe('T-OG-18 a malicious final from a REAL fixture worker is inert data: no
     const launchFixture = () => {
       launchCount += 1;
       const child = spawn(process.execPath, [path.join(fixtureRoot, 'ralph-worker-cli.mjs')], {
-        cwd: root, env: { AIWG_FAKE_WORKER_CONFIG: configPath }, stdio: 'pipe',
+        cwd: root, env: { ...childTempEnv(), AIWG_FAKE_WORKER_CONFIG: configPath }, stdio: 'pipe',
       });
       children.push(child);
       child.stdin!.end('synthetic brief');

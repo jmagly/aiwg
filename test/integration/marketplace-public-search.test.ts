@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 // Exercise the built marketplace CLI with an offline recorded-response transport.
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -14,7 +15,7 @@ function run(command: string, flags: string[] = [], offline = false) {
   return spawnSync(process.execPath, ['--require', preload, path.join(root, 'bin/aiwg.mjs'), command,
     'search', 'social media', '--plugins', '--json', ...flags], {
     cwd: home, encoding: 'utf8', timeout: 30_000,
-    env: {
+    env: { ...childTempEnv(),
       PATH: process.env.PATH, HOME: home, USERPROFILE: home, CI: '1',
       AIWG_ROOT: root, AIWG_CONFIG: path.join(home, '.aiwg'),
       AIWG_CACHE_DIR: path.join(home, '.aiwg/marketplace-cache'),

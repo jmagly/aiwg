@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // T-OG-09/10/13 partial: offline receipt projection; no managed-service acceptance claim.
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -39,7 +40,7 @@ describe('optional worker receipt projection without MC/Mission services', () =>
       const configPath = path.join(paths.briefDir, 'fixture.json');
       await writeFile(configPath, JSON.stringify({ recordPath, scenario: 'success' }));
       const result = spawnSync(process.execPath, [fakeCli], { cwd: root, input: 'PROMPT-CANARY',
-        env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: configPath }, encoding: 'utf8', timeout: 5000 });
+        env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: configPath }, encoding: 'utf8', timeout: 5000 });
       expect(result.status).toBe(0);
       expect(JSON.parse(result.stdout).result.status).toBe('completed');
       const final = await writeProtectedFile(path.join(paths.evidenceDir, 'final.json'), result.stdout);

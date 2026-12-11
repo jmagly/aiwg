@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { copyWorkerAdapterRuntime } from '../../helpers/worker-adapter-runtime.mjs';
 /**
  * #2910 (B-OG-45) OMP promotion: offline S1 profile work.
@@ -335,7 +336,7 @@ describe('OMP S1 offline direct-shell profile (#2910)', () => {
     const config = path.join(f.root, 'config-secret.json'), record = path.join(f.root, 'record-secret.json');
     await writeFile(config, JSON.stringify({ scenario: 'success', recordPath: record }));
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], f.root,
-      { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: config, OMP_UNRELATED_SECRET: secret });
+      { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: config, OMP_UNRELATED_SECRET: secret });
     expect(result.code, result.stderr).toBe(0);
     const rec = JSON.parse(await readFile(record, 'utf8'));
     expect(rec.envNames).not.toContain('OMP_UNRELATED_SECRET');

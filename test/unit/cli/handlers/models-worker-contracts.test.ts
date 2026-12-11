@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../../helpers/child-temp-env.mjs';
 import { writeExecutable } from '../../../helpers/write-executable.js';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
@@ -92,7 +93,7 @@ describe('CLI vocabulary and legacy compatibility (T-OG-01/15)', () => {
     const brief = 'Synthetic brief: quotes \' " Unicode 雪\n--leading-dash\n';
     await writeFile(bindPath(invocation.briefPath), brief);
     await promisify(execFile)('/bin/sh', ['-c', bindPath(invocation.shellCommand)], {
-      cwd: root, env: { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin` }, timeout: 5000, maxBuffer: 65536,
+      cwd: root, env: { ...childTempEnv(), PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin` }, timeout: 5000, maxBuffer: 65536,
     });
     const observed = JSON.parse(await readFile(bindPath(invocation.stdoutPath), 'utf8'));
     expect(observed.argv).toEqual(invocation.argv.map(bindPath));
@@ -100,7 +101,7 @@ describe('CLI vocabulary and legacy compatibility (T-OG-01/15)', () => {
     expect(observed.stdin).toBe(brief);
     expect(observed.finalPath).toBe(bindPath(invocation.finalPath));
     // The POSIX shell adds working-directory bookkeeping after structural cd.
-    expect(observed.envNames).toEqual(['OLDPWD', 'PATH', 'PWD']);
+    expect(observed.envNames).toEqual(['OLDPWD', 'PATH', 'PWD', ...Object.keys(childTempEnv())].sort());
     expect(await readFile(bindPath(invocation.stderrPath), 'utf8')).toBe('');
     const { draft2020, schemas } = validators();
     const validateClaims = draft2020.compile({ $ref: `${schemas.mission.$id}#/$defs/workerClaims` });

@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { workerPromptBrief } from '../../../tools/ralph-external/lib/worker-prompt.mjs';
 import { workerMarkerNames } from '../../fixtures/worker-attribution.js';
 import { copyWorkerAdapterRuntime } from '../../helpers/worker-adapter-runtime.mjs';
@@ -342,7 +343,7 @@ describe('T-OG-15 OpenCode direct command contract', () => {
     expect(JSON.stringify(plan)).not.toContain(MARKER);
     const { file, recordPath } = await fakeConfig(root, 'success');
     const result = await run('/bin/sh', ['-c', invocation.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, OPENCODE_UNRELATED_SECRET: '[REDACTED]' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, OPENCODE_UNRELATED_SECRET: '[REDACTED]' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ model: MODEL, format: 'json', message: OPENCODE_FIXED_MESSAGE, file: `${invocation.finalPath}.worker-brief`, brief: workerPromptBrief(payload, invocation.finalPath!).toString(), cwd: workdir });
@@ -505,7 +506,7 @@ describe('T-OG-20 OpenCode run identity and signals', () => {
     expect(JSON.stringify(plan)).not.toContain(secret);
     const { file, recordPath } = await fakeConfig(root, 'success');
     const result = await run('/bin/sh', ['-c', plan.invocation!.shellCommand!], { cwd: root,
-      env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, OPENCODE_API_KEY: secret } });
+      env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: file, OPENCODE_API_KEY: secret } });
     expect(result.code).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record.envNames).not.toContain('OPENCODE_API_KEY');

@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -118,7 +119,7 @@ describe('Hermes release comparison adapter', () => {
     const { root, cwd } = setup(); const pidFile = path.join(root, 'descendant.pid'), launcher = path.join(root, 'leaky-launcher');
     fs.writeFileSync(launcher, `#!${process.execPath}\nconst fs=require('fs'),cp=require('child_process');const child=cp.spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});child.unref();fs.writeFileSync(${JSON.stringify(pidFile)},String(child.pid));process.stdout.write('done');\n`, { mode: 0o700 });
     const started = Date.now();
-    await expect(runHermes(launcher, [], 'long', { cwd, env: { PATH: '/bin' }, input: '', timeout: 2_000, maxBuffer: 1024 })).rejects.toThrow(/descendant/);
+    await expect(runHermes(launcher, [], 'long', { cwd, env: { ...childTempEnv(), PATH: '/bin' }, input: '', timeout: 2_000, maxBuffer: 1024 })).rejects.toThrow(/descendant/);
     expect(Date.now() - started).toBeLessThan(5_000);
     const pid = Number(fs.readFileSync(pidFile, 'utf8')), stat = `/proc/${pid}/stat`;
     if (fs.existsSync(stat)) expect(fs.readFileSync(stat, 'utf8').split(') ')[1][0]).toBe('Z');
@@ -129,7 +130,7 @@ describe('Hermes release comparison adapter', () => {
     const output = stream({ text: '{"reason":"café"}' }), bytes = Buffer.from(output);
     const split = bytes.indexOf(Buffer.from('é')) + 1;
     fs.writeFileSync(launcher, `#!${process.execPath}\nconst bytes=Buffer.from(${JSON.stringify(bytes.toString('base64'))},'base64'),split=${split};process.stdout.write(bytes.subarray(0,split));setTimeout(()=>process.stdout.end(bytes.subarray(split)),40);\n`, { mode: 0o700 });
-    const result = await runHermes(launcher, [], 'long', { cwd, env: { PATH: '/bin' }, input: '', timeout: 2_000, maxBuffer: 8192 });
+    const result = await runHermes(launcher, [], 'long', { cwd, env: { ...childTempEnv(), PATH: '/bin' }, input: '', timeout: 2_000, maxBuffer: 8192 });
     expect(result.stdout).toBe(output);
     expect(parseHermesStream(result.stdout, { expectedModel: 'hermes-model' }).text).toBe('{"reason":"café"}');
   });

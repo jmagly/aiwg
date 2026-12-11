@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { describe, expect, it } from 'vitest';
 import { tmpdir } from 'node:os';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -22,7 +23,7 @@ rl.on('line',line=>{
 });`;
 
 function client(script = responder, env: NodeJS.ProcessEnv = { ...process.env, XAI_API_KEY: 'xai-12345678' }, timeoutMs = 2_000) {
-  return new GrokAcpClient({ cwd: tmpdir(), command: process.execPath, prefixArgs: ['-e', script, '--'], env, timeoutMs });
+  return new GrokAcpClient({ cwd: tmpdir(), command: process.execPath, prefixArgs: ['-e', script, '--'], env: { ...childTempEnv(), ...env }, timeoutMs });
 }
 
 describe('Grok Build ACP contract', () => {
@@ -125,7 +126,7 @@ describe('Grok Build ACP contract', () => {
   it('bounds stderr and rejects outstanding requests without exposing secrets', async () => {
     const acp = new GrokAcpClient({ cwd: tmpdir(), command: process.execPath,
       prefixArgs: ['-e', 'process.stdin.once("data",()=>{process.stderr.write("xai-12345678 "+"x".repeat(8192));});setInterval(()=>{},1000)', '--'],
-      env: {}, maxStderrBytes: 1024, timeoutMs: 2_000 });
+      env: { ...childTempEnv() }, maxStderrBytes: 1024, timeoutMs: 2_000 });
     try {
       await expect(acp.initialize()).rejects.toThrow(/stderr limit/);
       expect(Buffer.byteLength(acp.stderr)).toBeLessThanOrEqual(1024);
@@ -141,7 +142,7 @@ describe('Grok Build ACP contract', () => {
 
   it('propagates a redacted update callback error through the pending prompt', async () => {
     const acp = new GrokAcpClient({ cwd: tmpdir(), command: process.execPath, prefixArgs: ['-e', responder, '--'],
-      env: {}, timeoutMs: 2_000, onUpdate: () => { throw new Error('xai-12345678'); } });
+      env: { ...childTempEnv() }, timeoutMs: 2_000, onUpdate: () => { throw new Error('xai-12345678'); } });
     try {
       await acp.initialize();
       await expect(acp.prompt('offline')).rejects.toThrow(/callback failed.*\[REDACTED\]/);
@@ -151,7 +152,7 @@ describe('Grok Build ACP contract', () => {
   it.each([undefined, true, false])('always prohibits ACP native fan-out (override=%s)', async disableSubagents => {
     const acp = new GrokAcpClient({ cwd: tmpdir(), command: process.execPath,
       prefixArgs: ['-e', `process.stderr.write(JSON.stringify(process.argv.slice(1)));` + responder, '--'],
-      env: {}, timeoutMs: 2_000, disableSubagents });
+      env: { ...childTempEnv() }, timeoutMs: 2_000, disableSubagents });
     try {
       await acp.initialize();
       const args: string[] = JSON.parse(acp.stderr);
@@ -163,7 +164,7 @@ describe('Grok Build ACP contract', () => {
   it.each([false, true])('pre-allows only discovery in ACP argv (disableSubagents=%s)', async disableSubagents => {
     const script = `process.stderr.write(JSON.stringify(process.argv.slice(1)));` + responder;
     const acp = new GrokAcpClient({ cwd: tmpdir(), command: process.execPath, prefixArgs: ['-e', script, '--'],
-      env: {}, timeoutMs: 2_000, disableSubagents });
+      env: { ...childTempEnv() }, timeoutMs: 2_000, disableSubagents });
     try {
       await acp.initialize();
       const args: string[] = JSON.parse(acp.stderr);
@@ -195,7 +196,7 @@ require('readline').createInterface({input:process.stdin}).on('line',line=>{
     const root = mkdtempSync(join(tmpdir(), 'aiwg-grok-acp-capture-'));
     const updates: Record<string, unknown>[] = [];
     const acp = new GrokAcpClient({ cwd: root, command: process.execPath, prefixArgs: ['-e', script, '--'],
-      env: {}, timeoutMs: 2_000, onUpdate: update => updates.push(update) });
+      env: { ...childTempEnv() }, timeoutMs: 2_000, onUpdate: update => updates.push(update) });
     try {
       const init = await acp.initialize();
       expect(init).toMatchObject({ authMethod: 'cached_token' });
@@ -251,7 +252,7 @@ require('readline').createInterface({input:process.stdin}).on('line',line=>{
   });
 
   it('reports an unavailable default grok executable without waiting for initialization', async () => {
-    const acp = new GrokAcpClient({ cwd: tmpdir(), env: { PATH: '' } });
+    const acp = new GrokAcpClient({ cwd: tmpdir(), env: { ...childTempEnv(), PATH: '' } });
     try { await expect(acp.initialize()).rejects.toThrow(/launch failed/); }
     finally { acp.close(); }
   });

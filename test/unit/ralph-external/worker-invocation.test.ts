@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { workerPromptBrief } from '../../../tools/ralph-external/lib/worker-prompt.mjs';
 import { shellCaptureBody } from '../../fixtures/shell-capture-command.js';
 import { directWorkerEnvironment } from '../../../src/config/worker-attribution.mjs';
@@ -251,7 +252,7 @@ describe('S1 pure installed-path invocation preparation (T-OG-03/14/15/17)', () 
     profile.envAllowlist = ['AIWG_FAKE_WORKER_CONFIG'];
     const rendered = await adapter.prepareWorkerInvocation(invocation, qualification);
     await exec('/bin/sh', ['-c', rendered.shellCommand], { cwd: root, timeout: 5_000,
-      env: { AIWG_FAKE_WORKER_CONFIG: configPath, UNRELATED_SECRET: 'synthetic-secret-not-forwarded' } });
+      env: { ...childTempEnv(), AIWG_FAKE_WORKER_CONFIG: configPath, UNRELATED_SECRET: 'synthetic-secret-not-forwarded' } });
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ scenarioId: 'T-OG-15-exact-data', argv: invocation.argv.slice(2), cwd: root, stdin: workerPromptBrief(payload, final).toString(),
       outputPaths: { final, '--final-output': final } });

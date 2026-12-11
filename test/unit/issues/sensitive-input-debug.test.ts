@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -49,7 +50,7 @@ describe.skipIf(process.platform === 'win32')('live issue sources with NODE_DEBU
       `await defaultCommandRunner('secret-tool',['clear','service','fixture','account','fixture']);\n`);
     const result = spawnSync(process.execPath, [runner], {
       input: source === 'stdin' ? fake : '', encoding: 'utf8', cwd: root,
-      env: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: root, XDG_CONFIG_HOME: root,
+      env: { ...childTempEnv(), PATH: `${bin}${path.delimiter}${process.env.PATH}`, HOME: root, XDG_CONFIG_HOME: root,
         NODE_DEBUG: 'child_process', EXAMPLE_VALUE: fake, DUPLICATE_VALUE: fake,
         ...(source === 'legacy-env' ? { AIWG_GITHUB_TOKEN: fake } : {}) },
       timeout: 20_000,

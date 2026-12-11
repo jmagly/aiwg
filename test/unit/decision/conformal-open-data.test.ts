@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // @ts-nocheck
 import { existsSync, readFileSync } from 'node:fs';
 import { appendFile, cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -360,7 +361,7 @@ describe('conformal open-data v2 experiment (#2613)', () => {
     for (const [name, args] of [['first', []], ['reverse', ['--reverse']]] as const) {
       const result = spawnSync(process.execPath, ['--import', 'tsx', 'tools/experiments/conformal/run.v2.mjs', join(root, name), ...args], {
         encoding: 'utf8',
-        env: { PATH: process.env.PATH },
+        env: { ...childTempEnv(), PATH: process.env.PATH },
         timeout: 60_000,
       });
       expect(result.status, result.stderr).toBe(0);
@@ -390,7 +391,7 @@ describe('conformal open-data v2 experiment (#2613)', () => {
     const stateRoot = await temporary('aiwg-conformal-dry-');
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'tools/experiments/conformal/collect-jev.v2.mjs', '--limit', '5'], {
       encoding: 'utf8',
-      env: { PATH: process.env.PATH, XDG_STATE_HOME: stateRoot },
+      env: { ...childTempEnv(), PATH: process.env.PATH, XDG_STATE_HOME: stateRoot },
       timeout: 60_000,
     });
     expect(result.status, result.stderr).toBe(0);

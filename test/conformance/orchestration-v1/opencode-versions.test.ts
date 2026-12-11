@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Exercise OpenCode distribution ranges and version-bound argv with offline CLI fixtures.
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -71,7 +72,7 @@ describe('T-OG-15 OpenCode distribution version contracts', () => {
         '-f', briefPath, OPENCODE_FIXED_MESSAGE]);
       expect(transport.argv!.join(' ')).not.toContain(brief);
       const result = await run(transport.argv![0], transport.argv!.slice(1), { cwd: root, timeout: 5000,
-        env: { PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: configPath } });
+        env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_FAKE_WORKER_CONFIG: configPath } });
       const record = JSON.parse(await readFile(recordPath, 'utf8'));
       expect(record).toMatchObject({ model: modelArgs[1], variant: cliVersion.startsWith('1.') ? effort : null,
         brief, cwd: root, format: 'json', message: OPENCODE_FIXED_MESSAGE });

@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -56,7 +57,7 @@ function fixture() {
     const stderrFd = fs.openSync(stderrFile, 'w');
     const child = spawn(process.execPath, [path.join(running, 'bin/aiwg.mjs'), ...args], {
       cwd: home, timeout: 10_000, killSignal: 'SIGKILL', stdio: ['ignore', stdoutFd, stderrFd],
-      env: { PATH: path.dirname(process.execPath), HOME: home, AIWG_CONFIG: configDir, NO_UPDATE_NOTIFIER: '1' },
+      env: { ...childTempEnv(), PATH: path.dirname(process.execPath), HOME: home, AIWG_CONFIG: configDir, NO_UPDATE_NOTIFIER: '1' },
     });
     child.on('error', reject);
     child.on('close', status => {

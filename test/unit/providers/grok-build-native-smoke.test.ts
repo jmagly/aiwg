@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -40,7 +41,7 @@ describe('Grok Build live smoke gate', () => {
       const binary = join(root, 'fake-grok');
       writeFileSync(binary, '#!/usr/bin/env node\nprocess.exit(99);\n', { mode: 0o700 });
       const result = spawnSync(process.execPath, [script], { cwd: root,
-        env: { PATH: process.env.PATH, AIWG_GROK_BUILD_LIVE_SMOKE: '1', AIWG_GROK_BUILD_BIN: binary },
+        env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_GROK_BUILD_LIVE_SMOKE: '1', AIWG_GROK_BUILD_BIN: binary },
         encoding: 'utf8', timeout: 5_000 });
       expect(result.status).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({ status: 'skipped', reason: 'XAI_API_KEY unavailable' });
@@ -59,7 +60,7 @@ process.on('SIGTERM',()=>{});console.log(${JSON.stringify(end)});setInterval(()=
 `;
       writeFileSync(binary, body, { mode: 0o700 });
       const result = spawnSync(process.execPath, [script], { cwd: root,
-        env: { PATH: process.env.PATH, AIWG_GROK_BUILD_LIVE_SMOKE: '1', AIWG_GROK_BUILD_BIN: binary,
+        env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_GROK_BUILD_LIVE_SMOKE: '1', AIWG_GROK_BUILD_BIN: binary,
           AIWG_GROK_BUILD_EXPECTED_SHA256: createHash('sha256').update(body).digest('hex'), XAI_API_KEY: 'synthetic' },
         encoding: 'utf8', timeout: 5_000, killSignal: 'SIGKILL' });
       expect(result.error).toBeUndefined();
@@ -105,7 +106,7 @@ process.on('SIGTERM',()=>{});console.log(${JSON.stringify(end)});setInterval(()=
       const body = `#!/usr/bin/env node\nif(process.argv.includes('--version')){console.log('grok 1.0.50 synthetic');}else{console.log(${JSON.stringify(wire)});}`;
       writeFileSync(binary, body, { mode: 0o700 });
       const result = spawnSync(process.execPath, [script], {
-        cwd: root, env: { PATH: process.env.PATH, AIWG_GROK_BUILD_LIVE_SMOKE: '1', AIWG_GROK_BUILD_BIN: binary,
+        cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_GROK_BUILD_LIVE_SMOKE: '1', AIWG_GROK_BUILD_BIN: binary,
           AIWG_GROK_BUILD_EXPECTED_SHA256: createHash('sha256').update(body).digest('hex'), XAI_API_KEY: 'synthetic' },
         encoding: 'utf8', timeout: 30_000,
       });

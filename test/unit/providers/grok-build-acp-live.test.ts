@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Exercise manual ACP dispatch tooling using only a local JSON-RPC executable.
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
@@ -8,7 +9,7 @@ import { delimiter, join, resolve } from 'node:path';
 
 const script = resolve('tools/providers/grok-build-acp-live.mjs');
 const run = (env: NodeJS.ProcessEnv) => spawnSync(process.execPath, ['--import', 'tsx', script], {
-  env: { PATH: process.env.PATH, HOME: tmpdir(), AIWG_RESOLVE_IMPL_FROM: 'src',
+  env: { ...childTempEnv(), PATH: process.env.PATH, HOME: tmpdir(), AIWG_RESOLVE_IMPL_FROM: 'src',
     NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE, ...env },
   encoding: 'utf8', timeout: 10_000, killSignal: 'SIGKILL',
 });
@@ -68,7 +69,7 @@ describe('manual-only Grok Build ACP dispatch script', () => {
   it('resolves the pinned default grok executable through PATH', () => {
     const f = fixture();
     try {
-      const result = run({ ...f.env, AIWG_GROK_BUILD_BIN: '', PATH: `${f.root}${delimiter}${process.env.PATH}` });
+      const result = run({ ...childTempEnv(), ...f.env, AIWG_GROK_BUILD_BIN: '', PATH: `${f.root}${delimiter}${process.env.PATH}` });
       expect(result.status).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({ status: 'passed', slotAcquired: true, slotReleased: true });
     } finally { rmSync(f.root, { recursive: true, force: true }); }

@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../../helpers/child-temp-env.mjs';
 // Supply isolated fake lifecycle resources while exercising real subprocess supervision.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,10 +11,10 @@ export function fakeDeployedOptions(scratch, mode = 'deploy-fail') {
   const cli = path.join(import.meta.dirname, 'cloudflare-cli.mjs');
   fs.copyFileSync(cli, path.join(bin, 'cloudflared'));
   fs.chmodSync(path.join(bin, 'cloudflared'), 0o755);
-  const env = { PATH: [bin, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter),
+  const env = { ...childTempEnv(), PATH: [bin, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter),
     AIWG_FLUE_CF_DEPLOY: '1', CLOUDFLARE_API_TOKEN: 'synthetic-cloudflare-api-token',
     CLOUDFLARE_ACCOUNT_ID: 'synthetic-cloudflare-account-id', AIWG_FLUE_CF_DEPENDENCIES: appRoot };
-  const childEnv = { PATH: env.PATH, HOME: path.join(scratch, 'home'), NO_UPDATE_NOTIFIER: '1',
+  const childEnv = { ...childTempEnv(), PATH: env.PATH, HOME: path.join(scratch, 'home'), NO_UPDATE_NOTIFIER: '1',
     FAKE_CF_TRACE: trace, FAKE_CF_MODE: mode, FAKE_CF_REQUESTS: path.join(scratch, 'requests'), WRANGLER_SEND_METRICS: 'false' };
   const stopped = value => fs.appendFileSync(trace, value + '\n');
   // Requests are logged so the fake `wrangler tail` can report which version served them.

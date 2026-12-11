@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../../helpers/child-temp-env.mjs';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, openSync, closeSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -25,7 +26,7 @@ describe('DefaultScriptRunner', () => {
 
   // Pin the child to the same local Node version as the test process.
   function childEnv(): Record<string, string> {
-    return { PATH: dirname(process.execPath) };
+    return { ...childTempEnv(), PATH: dirname(process.execPath) };
   }
 
   function deployer(source: string): string {
@@ -231,7 +232,7 @@ describe('DefaultScriptRunner', () => {
   });
 
   it('preserves spawn error status and diagnostics', async () => {
-    const result = await runner.run(script(''), [], { capture: true, env: { PATH: root } });
+    const result = await runner.run(script(''), [], { capture: true, env: { ...childTempEnv(), PATH: root } });
     expect(result.exitCode).toBe(1);
     expect(result.message).toBe(`Script error: ${result.error?.message}`);
     expect(result.error).toMatchObject({ code: 'ENOENT' });

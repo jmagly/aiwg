@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { copyWorkerAdapterRuntime } from '../../helpers/worker-adapter-runtime.mjs';
 /**
  * #2908 (B-OG-43) Antigravity (`agy`) promotion: offline S1 profile work.
@@ -226,7 +227,7 @@ describe('T-OG-15 Antigravity direct command contract (render via production bui
     const { file, recordPath } = await fakeConfig(root, 'success');
     const argv = argvFor(workdir);
     const result = await run([FAKE, ...argv], { cwd: workdir, stdinData: workerStdinBytes({ stdin: 'adapter-frame' }, 'synthetic brief content', installed.owner)!,
-      env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, ANTIGRAVITY_UNRELATED_SECRET: 'fk-synthetic-should-not-pass' } });
+      env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file, ANTIGRAVITY_UNRELATED_SECRET: 'fk-synthetic-should-not-pass' } });
     expect(result.code, result.stderr).toBe(0);
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ model: MODEL, effort: null, sandbox: true, disableSlash: true, printTimeout: null, viaPrint: false });
@@ -252,7 +253,7 @@ describe('T-OG-15 Antigravity direct command contract (render via production bui
       claims: [], artifacts: [], checks: [], limitations: [] });
     const claimsResult = await run([FAKE, ...argv],
       { cwd: workdir, stdinData: buildAntigravityStdinFrame(claimsPayload),
-        env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: claimsFile } });
+        env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: claimsFile } });
     expect(claimsResult.code, claimsResult.stderr).toBe(0);
     const claims = await installed.owner.parseWorkerFinal(claimsResult.stdout, { observation: OBSERVATION });
     expect(claims).toBeDefined();
@@ -276,11 +277,11 @@ describe('T-OG-15 Antigravity direct command contract (render via production bui
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'success');
     const withDangerous = await run([FAKE, ...argvFor(workdir), '--dangerously-skip-permissions'],
-      { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+      { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(withDangerous.code).not.toBe(0);
     expect(withDangerous.stderr).toMatch(/refused/);
     const withRemote = await run([FAKE, ...argvFor(workdir), '--remote-control'],
-      { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+      { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(withRemote.code).not.toBe(0);
     expect(withRemote.stderr).toMatch(/refused/);
   });
@@ -303,7 +304,7 @@ describe('T-OG-03/20/21/23 Antigravity run identity and terminal signals', () =>
   it('AG06 success handshakes on setup/activity/progress and completes on a strict terminal', async () => {
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'success');
-    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(result.code, result.stderr).toBe(0);
     const events = result.stdout.trim().split('\n').map(line => JSON.parse(line));
     const kinds = events.map(event => observe(event)?.kind);
@@ -315,7 +316,7 @@ describe('T-OG-03/20/21/23 Antigravity run identity and terminal signals', () =>
     const { root, workdir } = await scratch();
     const runScenario = async (scenario: string) => {
       const { file } = await fakeConfig(root, scenario);
-      const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+      const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
       return { result, final: owner().parseDirectFinal(result.stdout) };
     };
     for (const scenario of ['error-status', 'empty-response', 'malformed', 'trailing-after-terminal',
@@ -329,7 +330,7 @@ describe('T-OG-03/20/21/23 Antigravity run identity and terminal signals', () =>
   it('AG08 crash mid-run exits non-zero and leaves no validated terminal', async () => {
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'crash-mid');
-    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(result.code).not.toBe(0);
     expect(owner().parseDirectFinal(result.stdout)).toBeNull();
   });
@@ -338,7 +339,7 @@ describe('T-OG-03/20/21/23 Antigravity run identity and terminal signals', () =>
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'hang');
     const result = await run([FAKE, ...argvFor(workdir)],
-      { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file }, timeoutMs: 500 });
+      { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file }, timeoutMs: 500 });
     expect(result.code).toBeNull();
     expect(result.signal).toBe('SIGKILL');
   });
@@ -347,7 +348,7 @@ describe('T-OG-03/20/21/23 Antigravity run identity and terminal signals', () =>
     const { root, workdir } = await scratch();
     const marker = path.join(root, 'executed-marker');
     const { file } = await fakeConfig(root, 'malicious-final', { marker });
-    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(result.code, result.stderr).toBe(0);
     const final = owner().parseDirectFinal(result.stdout);
     expect(final?.response).toContain('touch');
@@ -358,7 +359,7 @@ describe('T-OG-03/20/21/23 Antigravity run identity and terminal signals', () =>
   it('AG11 soft-denied tool permission (exit 0, stderr notice) is a documented open risk, not invented away', async () => {
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'soft-denied');
-    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+    const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
     expect(result.code).toBe(0);
     expect(result.stderr).toMatch(/permission denied/);
     // parseWorkerFinal/parseDirectFinal cannot see stderr (module doc,
@@ -382,7 +383,7 @@ describe('T-OG-03/20/21/23 Antigravity run identity and terminal signals', () =>
   it('AG13 fix round 1 regression: the real --print swallow/empty-prompt/bad-input-format errors (probes A/B/C/F)', async () => {
     const { root, workdir } = await scratch();
     const { file } = await fakeConfig(root, 'success');
-    const env = { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file };
+    const env = { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file };
     // Probe A: a bare --print swallows the following flag as its prompt.
     const a = await run([FAKE, '--print', '--output-format', 'bogus-format'], { cwd: workdir, env });
     expect(a.code).not.toBe(0);
@@ -434,7 +435,7 @@ describe('T-OG-03/20/21/23 Antigravity run identity and terminal signals', () =>
     const { root, workdir } = await scratch();
     const runScenario = async (scenario: string) => {
       const { file } = await fakeConfig(root, scenario);
-      const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
+      const result = await run([FAKE, ...argvFor(workdir)], { cwd: workdir, env: { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file } });
       return owner().parseDirectFinal(result.stdout);
     };
     // A SUCCESS result arriving with no init at all never satisfies the

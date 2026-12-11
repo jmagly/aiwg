@@ -1,3 +1,4 @@
+import { childTempEnv } from '../helpers/child-temp-env.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -42,7 +43,7 @@ describe('offline MCPB release discovery gate', () => {
     execFileSync('python3', ['-c', 'import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])', output, join(root, 'unpacked')], { timeout: 30_000 });
     const entry = join(root, 'unpacked/server/index.mjs');
     const transport = new StdioClientTransport({ command: process.execPath, args: [entry],
-      cwd: root, stderr: 'pipe', env: { PATH: process.env.PATH || '', HOME: root,
+      cwd: root, stderr: 'pipe', env: { ...childTempEnv(), PATH: process.env.PATH || '', HOME: root,
         AIWG_CONFIG: join(root, 'config'), AIWG_ROOT: resolve('.'), AIWG_UPDATE_CHECK: 'false' } });
     const client = new Client({ name: 'mcpb-offline-check', version: '1.0.0' });
     try {
@@ -52,7 +53,7 @@ describe('offline MCPB release discovery gate', () => {
       expect(tools.tools.some(tool => tool.name === 'artifact-write')).toBe(true);
     } finally { await client.close(); }
     const invalid = spawnSync(process.execPath, [entry], {
-      cwd: root, env: { HOME: root, AIWG_CONFIG: join(root, 'config'), AIWG_ROOT: 'relative' },
+      cwd: root, env: { ...childTempEnv(), HOME: root, AIWG_CONFIG: join(root, 'config'), AIWG_ROOT: 'relative' },
       encoding: 'utf8', timeout: 30_000,
     });
     expect(invalid.status).toBe(1);

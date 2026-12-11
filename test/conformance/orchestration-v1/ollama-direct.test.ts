@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 /** Offline Ollama transport, installed module, resolver and attached-launcher coverage (#2899). */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -159,7 +160,7 @@ describe('Local-http (Ollama backend) text-only HTTP profile (roctinam/aiwg#2899
       const argv = adapter.buildWorkerArgs({ cwd: root, selected: { model: MODEL, effort: { value: null } } }, null, {});
       expect(JSON.stringify(argv)).not.toContain(MARKER); // the brief/claims text never reaches argv
       try {
-        const result = await run('curl', argv, { cwd: root, env: { PATH: process.env.PATH! }, stdinData: requestBody });
+        const result = await run('curl', argv, { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH! }, stdinData: requestBody });
         expect(result.code, result.stderr).toBe(0);
         const final = adapter.parseOutput(result.stdout);
         expect(final).toMatchObject({ done: true, done_reason: 'stop' });
@@ -186,7 +187,7 @@ describe('Local-http (Ollama backend) text-only HTTP profile (roctinam/aiwg#2899
       vi.stubEnv('OLLAMA_HOST', server.endpoint);
       const argv = adapter.buildWorkerArgs({ cwd: root, selected: { model: MODEL, effort: { value: null } } }, null, {});
       try {
-        const result = await run('curl', argv, { cwd: root, env: { PATH: process.env.PATH! }, stdinData: buildOllamaGenerateBody({ model: MODEL, brief: 'hi' }) });
+        const result = await run('curl', argv, { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH! }, stdinData: buildOllamaGenerateBody({ model: MODEL, brief: 'hi' }) });
         expect(adapter.parseOutput(result.stdout)).toBeNull();
         await expect(adapter.parseWorkerFinal(result.stdout, { format: 'json', observation: { transport: 'shell', status: 'failed', termination: 'confirmed', exitCode: result.code } }))
           // Malformed bytes fail at envelope validation; every other shape fails the affirmative-success rules. Both fail closed.
@@ -202,7 +203,7 @@ describe('Local-http (Ollama backend) text-only HTTP profile (roctinam/aiwg#2899
       vi.stubEnv('OLLAMA_HOST', refused.endpoint);
       const argv = adapter.buildWorkerArgs({ cwd: root, selected: { model: MODEL, effort: { value: null } } }, null, {});
       try {
-        const result = await run('curl', argv, { cwd: root, env: { PATH: process.env.PATH! }, stdinData: '{}', timeoutMs: 5000 });
+        const result = await run('curl', argv, { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH! }, stdinData: '{}', timeoutMs: 5000 });
         expect(result.code).not.toBe(0);
         expect(adapter.parseOutput(result.stdout)).toBeNull();
       } finally { refused.stop(); }
@@ -220,7 +221,7 @@ describe('Local-http (Ollama backend) text-only HTTP profile (roctinam/aiwg#2899
       const requestBody = buildOllamaGenerateBody({ model: MODEL, brief: claimsText });
       const argv = adapter.buildWorkerArgs({ cwd: root, selected: { model: MODEL, effort: { value: null } } }, null, {});
       try {
-        const result = await run('curl', argv, { cwd: root, stdinData: requestBody, timeoutMs: 10_000, env: {
+        const result = await run('curl', argv, { cwd: root, stdinData: requestBody, timeoutMs: 10_000, env: { ...childTempEnv(),
           PATH: process.env.PATH!,
           HOME: root, // the hostile .curlrc lives here; argv's -q must ignore it
           http_proxy: 'http://127.0.0.1:1/', https_proxy: 'http://127.0.0.1:1/',
@@ -272,7 +273,7 @@ describe('Local-http (Ollama backend) text-only HTTP profile (roctinam/aiwg#2899
       const argv = adapter.buildWorkerArgs({ cwd: root, selected: { model: MODEL, effort: { value: null } } }, null, {});
       const boundedArgv = argv.map((value, index) => (argv[index - 1] === '--max-time' ? '1' : value));
       try {
-        const result = await run('curl', boundedArgv, { cwd: root, env: { PATH: process.env.PATH! }, stdinData: '{}', timeoutMs: 5000 });
+        const result = await run('curl', boundedArgv, { cwd: root, env: { ...childTempEnv(), PATH: process.env.PATH! }, stdinData: '{}', timeoutMs: 5000 });
         expect(result.code).not.toBe(0); // curl's own --max-time exit (28), never 0
         expect(adapter.parseOutput(result.stdout)).toBeNull();
       } finally { server.stop(); }
