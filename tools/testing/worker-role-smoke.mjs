@@ -6,13 +6,19 @@ import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.length === 0) {
-  console.log('Usage: node tools/testing/worker-role-smoke.mjs [--execute] <models resolve flags>\n'
+  console.log('Usage: node tools/testing/worker-role-smoke.mjs [--execute] [--vendor claude|codex|muse] <models resolve flags>\n'
     + 'Supply --role, --task, --group, --brief, --workdir, --final-output, --role-bundle, --agent, --repo, --environment.\n'
-    + 'Run once per vendor group. Default: resolve only. --execute can incur vendor charges.\n'
+    + 'Run once per vendor group; --vendor labels the acceptance record. Default: resolve only. --execute can incur vendor charges.\n'
+    + 'Use a research bundle and a scratch brief attempting Write/Edit, outside/symlink reads and an inside read.\n'
+    + 'The shipped research role gates low-impact reads too: retain that refusal, or separately approve a role with no low-impact gate and the existing HITL read grant.\n'
     + 'A refused role is printed with its reason and exits nonzero. No flags bypass qualification.');
 } else {
   const execute = args.includes('--execute');
-  const forwarded = args.filter(arg => arg !== '--execute');
+  const vendorIndex = args.indexOf('--vendor');
+  const vendor = vendorIndex < 0 ? 'unspecified' : args[vendorIndex + 1];
+  if (vendorIndex >= 0 && !['claude', 'codex', 'muse'].includes(vendor)) throw new Error('Smoke vendor must be claude, codex or muse');
+  const forwarded = args.filter((arg, index) => arg !== '--execute'
+    && (vendorIndex < 0 || index !== vendorIndex && index !== vendorIndex + 1));
   if (forwarded.some(arg => arg === '--format' || arg.startsWith('--format='))) throw new Error('Smoke owns --format');
   if (!forwarded.includes('--role-bundle')) throw new Error('Smoke requires --role-bundle');
   const run = (command, argv, timeoutMs, capture = false) => new Promise((resolve, reject) => {
@@ -32,6 +38,7 @@ if (args.includes('--help') || args.length === 0) {
     'models', 'resolve', ...forwarded, '--format', 'json'], 60_000, true);
   process.stdout.write(resolved.output);
   process.exitCode = resolved.code;
+  process.stderr.write(JSON.stringify({ vendor, stage: 'resolve', exitCode: resolved.code, executed: false }) + '\n');
   if (resolved.code === 0 && execute) {
     const plan = JSON.parse(resolved.output);
     const invocation = plan.invocation;
@@ -41,5 +48,7 @@ if (args.includes('--help') || args.length === 0) {
     const launched = await run('/bin/bash', ['-c', invocation.shellCommand],
       Math.min((invocation.health?.hardTimeoutSeconds ?? 1800) * 1000, 1_800_000));
     process.exitCode = launched.code;
+    process.stderr.write(JSON.stringify({ vendor, stage: 'execute', exitCode: launched.code, executed: true,
+      role: invocation.accessRole.name, claimsVerified: false }) + '\n');
   }
 }

@@ -2,6 +2,7 @@ import { checkWorkerAuthorization } from './worker-authorization.js';
 import { loadWorkerAccessRole, roleWorkerPermissions, assertWorkerRoleControls } from '../roles/worker.js';
 import { RoleAuthorizationError } from '../roles/bundle.js';
 import { readWorkerScope } from './worker-scope.mjs';
+import { prepareRoleHookSettings } from '../roles/launch.js';
 import { workerPlanDriftInputs } from './worker-plan-drift.js';
 import { WorkerRequestArgumentError, type WorkerCommandRequest } from './worker-command-request.js';
 export { parseWorkerCommandArgs, type WorkerCommandRequest } from './worker-command-request.js';
@@ -103,7 +104,7 @@ export interface WorkerInvocationDriver {
     invocationId?: string; cliVersion?: string; selected: WorkerResolvedInvocation['selected']; permissions: WorkerExecution;
     cwd: string; briefPath: string; brief: string; finalPath: string;
     limits: WorkerResolvedInvocation['limits'];
-    health: WorkerEffectiveHealth; role?: string;
+    health: WorkerEffectiveHealth; role?: string; roleHookSettingsPath?: string;
   }): Promise<Pick<WorkerResolvedInvocation, 'argv' | 'stdin' | 'envNames' | 'mcp' | 'artifacts'>>;
 }
 
@@ -328,10 +329,13 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
     let effectiveHealth = resolveWorkerEffectiveHealth(healthConfig, healthInput);
     const invocationId = expected?.invocationId ?? randomUUID();
     let transport: Awaited<ReturnType<typeof buildWorkerInvocationTransport>>;
+    const roleHookSettingsPath = accessRole && adapter.provider === 'claude'
+      ? await prepareRoleHookSettings({ accessRole: accessRole.binding, cwd: request.workdir,
+        briefPath: request.brief, briefDigest: briefDigest ?? '', finalPath, permissions: tuple.permissions }) : undefined;
     try {
       transport = await buildWorkerInvocationTransport(driver, { invocationId, selected: structuredClone(selected), permissions: structuredClone(tuple.permissions),
         cwd: request.workdir, briefPath: request.brief, brief: bytes?.toString('utf8') ?? '', finalPath, limits: structuredClone(limits),
-        health: structuredClone(effectiveHealth), role: request.role });
+        health: structuredClone(effectiveHealth), role: request.role, ...(roleHookSettingsPath ? { roleHookSettingsPath } : {}) });
     } catch (error) {
       // A driver that needs the brief cannot build without it; name the missing file, not the adapter (#4161).
       if (bytes !== null || !(error instanceof WorkerInvocationCheckError) || error.reason !== 'invocation_build_failed') throw error;

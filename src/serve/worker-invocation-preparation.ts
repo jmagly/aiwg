@@ -172,7 +172,10 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
       result.shellCommand = [process.execPath, promptRuntime, '--refuse-artifacts', root].map(quote).join(' ');
     } else {
       const argv = result.argv.map(token => token === result.briefPath ? promptPath : token);
-      const worker = `${deadline}env -i${environment ? ` ${environment}` : ''} ${markers} ${argv.map(quote).join(' ')}`;
+      const guard = path.join(root, 'tools/ralph-external/lib/worker-shell-capture.mjs');
+      const command = result.accessRole && qualification.adapter.provider === 'claude'
+        ? [process.execPath, guard, '--execute-role', JSON.stringify(result)] : argv;
+      const worker = `${deadline}env -i${environment ? ` ${environment}` : ''} ${markers} ${command.map(quote).join(' ')}`;
       const outputs = `> ${quote(result.stdoutPath)} 2> ${quote(result.stderrPath)}`;
       if (result.stdin === 'brief-json') {
         const frame = [process.execPath, promptRuntime, '--brief-json', root, result.briefPath, result.briefDigest ?? '', result.finalPath, result.selected.model, result.cwd].map(quote).join(' ');
@@ -192,7 +195,6 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
       } else {
         throw new Error(`Unsupported worker stdin mode: ${result.stdin}`);
       }
-      const guard = path.join(root, 'tools/ralph-external/lib/worker-shell-capture.mjs');
       // Closed probes with no task input need neither a brief file nor a derived prompt.
       const needsPrompt = result.stdin !== 'closed' || result.argv.includes(result.briefPath);
       const binding = { quotaScope: qualification.quotaScope, request: { role: qualification.role, task: qualification.task ?? null,

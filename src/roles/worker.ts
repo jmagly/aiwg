@@ -4,12 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { payloadDigest } from '../effects/identity.js';
 import { authorizationReadLedger } from '../policy/authorization-operations.js';
 import { readRoleBundle, verifyRoleBundle, RoleAuthorizationError, type RoleAssignment, type RoleBundle } from './bundle.js';
-import type { CompiledAccessRole } from './compile.js';
+import { blastRadii, type CompiledAccessRole } from './compile.js';
 import type { WorkerCommandRequest } from '../serve/worker-command-request.js';
 import type { WorkerExecution } from '../config/worker-parallelism.js';
 import type { WorkerScope } from '../serve/worker-scope.mjs';
 import type { WorkerInvocationDriver } from '../serve/worker-invocation.js';
 import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
+import { roleBoundaryIdentity, workerRoleRuntimeBinding } from '../models/worker-role-runtime.mjs';
 export interface WorkerAccessRoleBinding {
   name: string; digest: string; bundlePath: string; bundleDigest: string;
   assignment: RoleAssignment;
@@ -32,16 +33,20 @@ export async function loadWorkerAccessRole(request: WorkerCommandRequest) {
 export function roleWorkerPermissions(role: CompiledAccessRole, base: WorkerExecution, scope: WorkerScope | null): WorkerExecution {
   if (!scope || scope.scopePolicy !== 'reject') throw new RoleAuthorizationError(role.name, 'enforced brief allowedPaths are required (scopePolicy: reject)');
   if (base.sandbox === 'external') throw new RoleAuthorizationError(role.name, 'existing external sandbox cannot be replaced by role permissions');
+  if (base.launchMode === 'native-sandbox') throw new RoleAuthorizationError(role.name, 'role requires the probed systemd-unit OS boundary');
   const denyTools = [...new Set([...base.denyTools ?? [], ...role.permissions.denyTools ?? []])];
   const allowTools = role.permissions.allowTools!.filter(tool => !denyTools.includes(tool) && (!base.allowTools || base.allowTools.includes(tool)));
+  const auditLevels = ['minimal', 'standard', 'verbose'] as const;
   return { ...base, sandbox: base.sandbox === 'read-only' || role.permissions.sandbox === 'read-only' ? 'read-only' : 'workspace-write',
-    approval: base.approval ?? role.permissions.approval, allowTools, denyTools,
+    approval: base.approval ?? role.permissions.approval, network: base.network ?? 'deny', allowTools, denyTools,
     // All path lists are conjunctive ceilings, not a union of role and brief grants.
     allowedPaths: role.permissions.allowedPaths, briefAllowedPaths: scope.allowedPaths,
     forbiddenPaths: [...new Set([...base.forbiddenPaths ?? [], ...scope.forbiddenPaths])],
     inheritedAllowedPaths: base.allowedPaths,
-    roleName: role.name, blastRadiusCeiling: role.blastRadiusCeiling, gateRequiredFor: role.gates,
-    hitlCategories: role.hitlCategories, auditLevel: role.auditLevel };
+    roleName: role.name, blastRadiusCeiling: base.blastRadiusCeiling && blastRadii.indexOf(base.blastRadiusCeiling) < blastRadii.indexOf(role.blastRadiusCeiling) ? base.blastRadiusCeiling : role.blastRadiusCeiling,
+    gateRequiredFor: [...new Set([...role.gates, ...base.gateRequiredFor ?? []])],
+    hitlCategories: role.hitlCategories.filter(category => !base.hitlCategories || base.hitlCategories.includes(category)),
+    auditLevel: auditLevels[Math.max(auditLevels.indexOf(role.auditLevel), auditLevels.indexOf(base.auditLevel ?? role.auditLevel))] };
 }
 export function assertWorkerRoleControls(role: CompiledAccessRole, driver: WorkerInvocationDriver, invocationProfile: string) {
   const profile = driver.qualification.adapter.invocationProfiles?.[invocationProfile];
@@ -49,9 +54,13 @@ export function assertWorkerRoleControls(role: CompiledAccessRole, driver: Worke
     const value = profile?.controls[control];
     if (!value || !['native', 'external'].includes(value.support) || !value.mapping || !value.evidence
       || value.support === 'external' && !driver.qualification.boundary?.controls.includes(control)) {
-      const reason = value?.support === 'unqualified' && value.mapping ? `: ${value.mapping}` : '';
+      const reason = value?.mapping ? `: ${value.mapping}` : '';
       throw new RoleAuthorizationError(role.name, `worker cannot enforce ${control}${reason}; qualify an enforcing installation`);
     }
+  }
+  if (driver.qualification.boundary?.identity === roleBoundaryIdentity
+    && driver.qualification.boundary.digest !== workerRoleRuntimeBinding().digest) {
+    throw new RoleAuthorizationError(role.name, 'hook or OS boundary changed after qualification; requalify installation');
   }
 }
 export async function recheckWorkerRoleBinding(invocation: Pick<WorkerResolvedInvocation, 'accessRole' | 'cwd' | 'briefPath'>) {

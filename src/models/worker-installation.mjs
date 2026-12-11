@@ -199,12 +199,18 @@ export async function prepareInstalledWorkerInvocation(instance, invocation, qua
       if (!roots.some(root => inside(root, target))) throw new WorkerPathScopeError(key, result[key], roots);
     }
     if (result.transport === 'shell') {
+      let roleHookSettingsPath;
+      if (result.accessRole && qualification.adapter.provider === 'claude') {
+        const { readRoleHookSettings } = await import('../roles/launch.js');
+        roleHookSettingsPath = (await readRoleHookSettings(result, qualification.permissions)).settingsPath;
+      }
       const driverInput = isOperatorQualifiedWorkerAdapter(qualification.adapter)
         ? { ...result, brief: (await readInstalledFile(result.briefPath)).toString('utf8') } : result;
       const expectedArtifacts = typeof instance.buildWorkerArtifacts === 'function'
         ? instance.buildWorkerArtifacts({ ...driverInput, permissions: qualification.permissions }) : undefined;
       if (JSON.stringify(expectedArtifacts) !== JSON.stringify(result.artifacts)) throw new WorkerPolicyError('OG_PIN_MISMATCH', 'Worker artifacts differ from authorized driver mapping');
-      const workerArgs = instance.buildWorkerArgs({ ...driverInput, cliVersion: qualification.cliVersion, codexSandbox: qualification.installation?.codexSandbox }, profile, qualification.permissions);
+      const workerArgs = instance.buildWorkerArgs({ ...driverInput, ...(roleHookSettingsPath ? { roleHookSettingsPath } : {}),
+        cliVersion: qualification.cliVersion, codexSandbox: qualification.installation?.codexSandbox }, profile, qualification.permissions);
       if (!isOperatorQualifiedWorkerAdapter(qualification.adapter)) assertWorkerControlArgv(profile, workerArgs);
       const expected = [scope.binary.realpath, ...workerArgs];
       if (JSON.stringify(expected) !== JSON.stringify(result.argv)

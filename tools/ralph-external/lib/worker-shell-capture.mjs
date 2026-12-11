@@ -10,6 +10,24 @@ import { assertWorkerCapturePathsAvailable, WorkerCaptureOwner } from './worker-
 import { observeWorkerQuotaCapture } from './worker-quota-capture.mjs';
 import { prepareWorkerRetry } from './worker-retry-evidence.mjs';
 import { publishWorkerRecord, stableTaskChainDigest } from '../session-launcher.mjs';
+import { spawn } from 'node:child_process';
+import { prepareRoleBoundary } from './worker-role-boundary.mjs';
+import { buildWorkerIsolationArgs, resolveManagerEnvNames, proposeWorkerUnitName } from './worker-isolation.mjs';
+import { buildSystemdClientEnv, resolveSystemdRun } from './systemd-client.mjs';
+
+export async function executeRoleShellWorker(invocation) {
+  const properties = await prepareRoleBoundary(invocation);
+  const envNames = invocation.envNames;
+  const argv = buildWorkerIsolationArgs({ unit: proposeWorkerUnitName(`role-${randomUUID()}-${invocation.accessRole.name}`),
+    memoryMaxGb: 4, command: invocation.argv[0], args: invocation.argv.slice(1), cwd: invocation.cwd,
+    envNames, managerEnvNames: resolveManagerEnvNames(), attached: true,
+    extraProperties: properties });
+  return new Promise((resolve, reject) => {
+    const child = spawn(resolveSystemdRun(), argv.slice(1), { stdio: 'inherit', env: buildSystemdClientEnv({ envNames }) });
+    child.once('error', reject);
+    child.once('close', code => resolve(code ?? 1));
+  });
+}
 
 export async function reserveShellWorkerCapture({ request, invocation, paths }) {
   const { inspectWorkerPath: inspect } = await importImpl(import.meta.url, 'serve/worker-invocation-paths.js');
@@ -65,9 +83,13 @@ export async function completeShellWorkerCapture({ request, invocation, paths, q
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
+    if (process.argv[2] === '--execute-role') {
+      process.exitCode = await executeRoleShellWorker(JSON.parse(process.argv[3]));
+    } else {
     const binding = JSON.parse(process.argv[2]);
     if (process.argv[3] === '--complete') process.exitCode = await completeShellWorkerCapture(binding, Number(process.argv[4]));
     else await reserveShellWorkerCapture(binding);
+    }
   }
   catch (error) { process.stderr.write(`Worker shell handoff refused: ${error.message}\n`); process.exitCode = 1; }
 }

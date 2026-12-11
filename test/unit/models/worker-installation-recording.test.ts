@@ -1,5 +1,5 @@
 // Exercise signed approval replacement and pruning through the shared recording owner.
-import { mkdir, mkdtemp, readFile, writeFile, stat, access, rm, symlink, copyFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, stat, access, rm, symlink, copyFile, chmod } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -17,6 +17,9 @@ import { doctorWorkerCliFixture } from '../../helpers/doctor-worker-cli.js';
 import { writeExecutable } from '../../helpers/write-executable.js';
 import { workerResolutionFixture } from '../../fixtures/worker-resolution.js';
 import { ConfigLoader } from '../../../src/models/config-loader.js';
+import * as invocationOwner from '../../../src/serve/worker-invocation.js';
+import { prepareRoleHookSettings } from '../../../src/roles/launch.js';
+import { prepareInstalledWorkerInvocation } from '../../../src/models/worker-installation.mjs';
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -68,6 +71,51 @@ async function fixture() {
 function qualificationDigestRaw(value: string) { return `sha256:${createHash('sha256').update(value).digest('hex')}`; }
 
 describe('recorded approval maintenance', () => {
+  it('binds changed hook script bytes in the existing runtime-file installation digest', async () => {
+    const f = await fixture();
+    const hook = path.join(f.installation.modules[0].packageRoot, 'worker-role-hook.mjs');
+    await copyFile('tools/ralph-external/lib/worker-role-hook.mjs', hook);
+    await chmod(hook, 0o644);
+    f.installation.runtimeFiles.push(hook);
+    const before = (await inspectWorkerInstallation(f.instance, f.installation)).scopeDigest;
+    await writeFile(hook, '// changed hook\n');
+    expect((await inspectWorkerInstallation(f.instance, f.installation)).scopeDigest).not.toBe(before);
+    f.installation.evidence.scopeDigest = before;
+    expect(await recordWorkerInstallation(f.instance, { cli: 'fixture', binding: f.binding, installation: f.installation })).toMatchObject({ status: 'DISABLED' });
+  });
+  it('rechecks the effective role permissions and reconstructs per-launch settings in the installed driver', async () => {
+    const f = await fixture();
+    const adapter = f.installation.adapter;
+    adapter.provider = 'claude';
+    adapter.qualification.evidenceRef = WORKER_OPERATOR_APPROVAL;
+    adapter.qualification.fixtureDigest = await workerNegativeFixtureDigest();
+    const permissions: any = { roleName: 'research', sandbox: 'read-only', allowTools: ['Read'], auditLevel: 'minimal' };
+    f.installation.permissions = permissions;
+    f.installation.requiredControls = [];
+    f.installation.evidence.scopeDigest = (await inspectWorkerInstallation(f.instance, f.installation)).scopeDigest;
+    const profile = adapter.invocationProfiles['fixture-shell'];
+    const { scopeDigest, fixtureDigest, verifiedAt, evidenceRef } = f.installation.evidence;
+    profile.installationQualification = { scopeDigest, fixtureDigest, verifiedAt, evidenceRef };
+    const briefPath = path.join(f.cwd, 'brief.md'); await writeFile(briefPath, 'Read docs.');
+    const accessRole: any = { name: 'research', digest: qualificationDigest('role'), bundlePath: path.join(f.cwd, 'role.json'),
+      bundleDigest: qualificationDigest('bundle'), assignment: { agent: 'reader', repo: 'example/repo', environment: 'local' } };
+    const context = { accessRole, cwd: f.cwd, briefPath, briefDigest: qualificationDigest('brief'), finalPath: path.join(f.cwd, 'result.json'), permissions };
+    const settings = await prepareRoleHookSettings(context);
+    const invocation: any = { ...context, argv: [f.installation.executable, '--settings', settings],
+      stdoutPath: context.finalPath + '.stdout', stderrPath: context.finalPath + '.stderr', transport: 'shell',
+      selected: { profileRef: 'fixture-shell', qualificationDigest: f.installation.evidence.scopeDigest, effort: { value: 'medium' } },
+      stdin: adapter.invocation.stdin, envNames: ['SYNTHETIC_SETTING'] };
+    vi.stubEnv('SYNTHETIC_SETTING', 'fixture-value');
+    const render = vi.fn(input => ['--settings', input.roleHookSettingsPath]);
+    const prepare = vi.spyOn(invocationOwner, 'prepareWorkerInvocation').mockResolvedValue(invocation);
+    try {
+      await expect(prepareInstalledWorkerInvocation({ ...f.instance, buildWorkerArgs: render }, invocation,
+        { adapter, adapterId: adapter.id, cliVersion: '1.0.0', permissions, installation: f.installation, boundary: f.installation.boundary })).resolves.toBe(invocation);
+      expect(render.mock.calls[0][0].roleHookSettingsPath).toBe(settings);
+      await expect(prepareInstalledWorkerInvocation({ ...f.instance, buildWorkerArgs: render }, invocation,
+        { adapter, adapterId: adapter.id, cliVersion: '1.0.0', permissions: { ...permissions, allowTools: [] }, installation: f.installation, boundary: f.installation.boundary })).rejects.toThrow('hook invocation binding changed');
+    } finally { prepare.mockRestore(); }
+  });
   it.each(['codex', 'claude', 'muse'])('binds %s role mapping changes to the existing installation scope digest', async provider => {
     const f = await fixture(), controls = f.installation.adapter.invocationProfiles['fixture-shell'].controls;
     controls.paths = workerRoleControlMappings(provider, '0.0.0').paths;

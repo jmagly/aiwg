@@ -8,12 +8,12 @@ import type { AuthorizationGrantV2 } from '../../src/effects/authorization-grant
 import { authorizationRoot, installAuthorizationRoot } from './effects/authorization-trust.js';
 import { grantFixture } from './effects/build-grant-fixtures.js';
 import { harness, testKey } from '../unit/effects/helpers.js';
-export async function signedRoleFixture(name = 'research', at?: string) {
+export async function signedRoleFixture(name = 'research', at?: string, roleYaml?: string, hostLedger = false) {
   const h = harness();
   if (at) h.clock.now = Date.parse(at);
-  const ledger = h.ledger();
+  const ledger = hostLedger ? h.ledger({ scope: { tenant: 'local', project: 'example/repo', subsystem: 'custom' } }) : h.ledger();
   const installed = await installAuthorizationRoot(h.dir, authorizationRoot(), ledger.now());
-  const yaml = readFileSync(`agentic/code/frameworks/ops-complete/templates/roles/${name}.yaml`, 'utf8');
+  const yaml = roleYaml ?? readFileSync(`agentic/code/frameworks/ops-complete/templates/roles/${name}.yaml`, 'utf8');
   const role = compileAccessRole(yaml);
   const assignment: RoleAssignment = { agent: 'researcher', repo: 'example/repo', environment: 'local' };
   const keyId = new LedgerSigningKey(testKey('a')).keyid;

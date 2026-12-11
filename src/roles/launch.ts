@@ -1,0 +1,54 @@
+// Per-launch settings are content-addressed inputs of the existing invocation.
+import { lstat, readFile, writeFile } from 'node:fs/promises';
+import { payloadDigest } from '../effects/identity.js';
+import { qualificationDigest } from '../models/qualification-digest.mjs';
+import { workerRoleRuntimeBinding } from '../models/worker-role-runtime.mjs';
+import type { WorkerExecution } from '../config/worker-parallelism.js';
+import type { WorkerAccessRoleBinding } from './worker.js';
+import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
+
+export interface RoleHookContext {
+  accessRole: WorkerAccessRoleBinding; cwd: string; briefPath: string; briefDigest: string;
+  finalPath: string; permissions: WorkerExecution; runtimeDigest: string; scriptDigest: string;
+}
+const quote = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;
+export function renderRoleHookSettings(context: RoleHookContext) {
+  const runtime = workerRoleRuntimeBinding();
+  if (runtime.digest !== context.runtimeDigest || runtime.scriptDigest !== context.scriptDigest) throw new Error(`Role '${context.accessRole.name}': hook changed after qualification`);
+  const encoded = Buffer.from(JSON.stringify(context)).toString('base64');
+  const command = [process.execPath, runtime.script, encoded, payloadDigest(encoded)].map(quote).join(' ');
+  const settings = JSON.stringify({ hooks: { PreToolUse: [{ matcher: '.*', hooks: [{ type: 'command', command, timeout: 30 }] }] } }) + '\n';
+  return { path: `${context.finalPath}.role-${payloadDigest(settings).slice(7)}.json`, settings };
+}
+export async function prepareRoleHookSettings(input: Omit<RoleHookContext, 'runtimeDigest' | 'scriptDigest'>) {
+  const runtime = workerRoleRuntimeBinding();
+  const rendered = renderRoleHookSettings({ ...input, runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest });
+  try { await writeFile(rendered.path, rendered.settings, { flag: 'wx', mode: 0o400 }); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    const info = await lstat(rendered.path);
+    if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || await readFile(rendered.path, 'utf8') !== rendered.settings) throw new Error(`Role '${input.accessRole.name}': per-launch settings changed`);
+  }
+  return rendered.path;
+}
+export async function readRoleHookSettings(invocation: Pick<WorkerResolvedInvocation,
+  'argv' | 'accessRole' | 'cwd' | 'briefPath' | 'briefDigest' | 'finalPath' | 'envNames'>, permissions?: WorkerExecution) {
+  const name = invocation.accessRole!.name, args = invocation.argv ?? [];
+  if (args.filter(arg => arg === '--settings').length !== 1 || ['--bare', '--safe-mode'].some(flag => args.includes(flag))
+    || invocation.envNames?.includes('CLAUDE_CODE_SAFE_MODE')) throw new Error(`Role '${name}': active per-launch hook settings required`);
+  const path = args[args.indexOf('--settings') + 1];
+  if (typeof path !== 'string' || !path.startsWith('/') || path.includes('\0')) throw new Error(`Role '${name}': invalid hook settings path`);
+  const info = await lstat(path);
+  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1) throw new Error(`Role '${name}': unsafe hook settings`);
+  const bytes = await readFile(path);
+  if (path !== `${invocation.finalPath}.role-${payloadDigest(bytes).slice(7)}.json`) throw new Error(`Role '${name}': hook settings changed after resolution`);
+  const command = JSON.parse(bytes.toString('utf8')).hooks?.PreToolUse?.[0]?.hooks?.[0]?.command;
+  const match = / '([A-Za-z0-9+/=]+)' '(sha256:[a-f0-9]{64})'$/.exec(command ?? '');
+  if (!match || payloadDigest(match[1]) !== match[2]) throw new Error(`Role '${name}': invalid hook command`);
+  const context = JSON.parse(Buffer.from(match[1], 'base64').toString('utf8')) as RoleHookContext;
+  if (renderRoleHookSettings(context).settings !== bytes.toString('utf8')
+    || qualificationDigest(context.accessRole) !== qualificationDigest(invocation.accessRole)
+    || ['cwd', 'briefPath', 'briefDigest', 'finalPath'].some(key => context[key as keyof RoleHookContext] !== invocation[key as keyof typeof invocation])
+    || permissions && qualificationDigest(context.permissions) !== qualificationDigest(permissions)) throw new Error(`Role '${name}': hook invocation binding changed`);
+  return { ...context, settingsPath: path };
+}
