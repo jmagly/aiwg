@@ -12,6 +12,7 @@ export async function copyWorkerAdapterRuntime(base, packageRoot) {
   await copyFile(resolve('src/config/codex-worker-sandbox.mjs'), join(base, 'src/config/codex-worker-sandbox.mjs'));
   await mkdir(join(base, 'src/models'), { recursive: true, mode: 0o755 });
   await copyFile(resolve('src/models/qualification-digest.mjs'), join(base, 'src/models/qualification-digest.mjs'));
+  await copyFile(resolve('src/models/worker-role-controls.mjs'), join(base, 'src/models/worker-role-controls.mjs'));
   await writeFile(join(base, 'src/models/opencode-worker-model.mjs'), `export * from ${JSON.stringify(resolve('src/models/opencode-worker-model.mjs'))};\n`);
 }
 

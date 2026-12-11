@@ -21,6 +21,7 @@
 
 import { importImpl } from '../../_resolve-impl.mjs';
 const { codexSandboxArgs } = await importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs');
+const { codexWorkerNetworkArgs } = await importImpl(import.meta.url, 'models/worker-role-controls.mjs');
 
 import { ProviderAdapter, registerProvider } from './provider-adapter.mjs';
 import { classifyWorkerHealthFailure, healthEventMatchesBinding } from './worker-health.mjs';
@@ -238,6 +239,9 @@ export class CodexAdapter extends ProviderAdapter {
       throw new Error(`Codex worker sandbox is not a qualified direct mode: ${String(sandbox)}`);
     }
     const approval = permissions?.approval ?? 'never';
+    if (permissions?.network === 'deny' && invocation.codexSandbox?.nixDaemonSocket) {
+      throw new Error('Codex deny-network conflicts with the qualified Nix proxy permissions');
+    }
     if (!CODEX_DIRECT_APPROVAL_POLICIES.includes(approval)) {
       throw new Error(`Codex worker approval is not a qualified direct policy: ${String(approval)}`);
     }
@@ -260,6 +264,7 @@ export class CodexAdapter extends ProviderAdapter {
       '-m', model,
       '-c', `model_reasoning_effort=${JSON.stringify(effort)}`,
       ...codexSandboxArgs(invocation.codexSandbox, sandbox, false, invocation.cliVersion),
+      ...codexWorkerNetworkArgs(permissions),
       '-C', cwd,
       '-c', `approval_policy=${JSON.stringify(approval)}`,
       '--skip-git-repo-check',

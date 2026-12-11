@@ -7,7 +7,7 @@
     "packageVersion": "1",
     "modulePath": "lib/claude-adapter.mjs",
     "interfaceVersion": 1,
-    "sha256": "sha256:098ec70364d13cd3f7a5a9b51cec50986f581e9a6e24a3885fa63119c61d2a22",
+    "sha256": "sha256:728e46217e80f23af5953cbd9d630e5536c3e92e3817f5d989b10687fc942cfe",
     "adapterIds": [
       "claude-direct"
     ],

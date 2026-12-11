@@ -1659,7 +1659,7 @@ describe('run/status/cancel lifecycle (shell transport, injected launch)', () =>
       argv: ['/synthetic/codex', '--no-daemon', 'exec', '--ignore-user-config',
         '-m', input.selected.model, '-s', input.permissions.sandbox,
         '-c', `model_reasoning_effort=${JSON.stringify(input.selected.effort.value)}`,
-        '-c', 'approval_policy="never"', '-C', input.cwd, '-o', input.finalPath, '--json', '-'],
+        '-c', 'approval_policy="never"', '-c', 'sandbox_workspace_write.network_access=false', '-C', input.cwd, '-o', input.finalPath, '--json', '-'],
       stdin: 'closed', envNames: [],
     });
     const launchShellWorker = vi.fn(async invocation => {
@@ -5631,8 +5631,8 @@ describe('review 11 populated default driver equivalence', () => {
         // private installed copy back to the current/frozen dependency graph.
         const source = (await readFile(adapterPath, 'utf8')).replace(
           /from '(\.[^']+)'/g, (_match, relative) => `from '${pathToFileURL(path.resolve(path.dirname(adapterPath), relative)).href}'`).replace(
-          "importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs')",
-          `importImpl(${JSON.stringify(pathToFileURL(adapterPath).href)}, 'config/codex-worker-sandbox.mjs')`);
+          /importImpl\(import.meta.url, '(config\/codex-worker-sandbox|models\/worker-role-controls)\.mjs'\)/g,
+          (_match, owner) => `importImpl(${JSON.stringify(pathToFileURL(adapterPath).href)}, '${owner}.mjs')`);
         await writeFile(path.join(configDir, 'driver.mjs'), source, { mode: 0o600 });
         await writeFile(path.join(configDir, 'package.json'), JSON.stringify({ name: 'fixture-codex', version: adapter.adapterVersion, type: 'module' }), { mode: 0o600 });
         const installation: any = {

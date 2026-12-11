@@ -55,6 +55,7 @@ export async function loadWorkerInputs({ cwd }) {
     buildInvocation: async input => ({ argv: [path.join(cwd, 'codex'), '--no-daemon', 'exec', '--ignore-user-config',
       '-m', input.selected.model, '-s', input.permissions.sandbox,
       '-c', `model_reasoning_effort=${JSON.stringify(input.selected.effort.value)}`, '-c', 'approval_policy="never"',
+      '-c', 'sandbox_workspace_write.network_access=false',
       '-C', input.cwd, '-o', input.finalPath, '--json', '-'],
       ...(process.env.AIWG_CONDUCTOR_PROBE_ARTIFACT === '1' ? { artifacts: [{ name: 'brief', content: 'synthetic private artifact',
         location: 'workspace-relative', prefix: '.agents/skills/aiwg-brief-', relativePath: `.agents/skills/aiwg-brief-${input.invocationId}/SKILL.md` }] } : {}), stdin: 'brief-text', envNames: [] }),

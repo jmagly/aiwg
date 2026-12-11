@@ -12,6 +12,8 @@ import { join } from 'path';
 import { homedir } from 'os';
 import { ProviderAdapter, registerProvider } from './provider-adapter.mjs';
 import { classifyWorkerHealthFailure, healthEventMatchesBinding } from './worker-health.mjs';
+import { importImpl } from '../../_resolve-impl.mjs';
+const { claudeWorkerFileTools } = await importImpl(import.meta.url, 'models/worker-role-controls.mjs');
 
 /** Help-only evidence: /home/roctinam/.local/bin/claude 2.1.319, 2026-11-07.
  * Exact help excerpts and unavailable controls: docs/providers/claude-direct.md.
@@ -159,11 +161,13 @@ export class ClaudeAdapter extends ProviderAdapter {
     if (typeof invocation.brief !== 'string' || !invocation.brief || invocation.brief.includes('\0')) {
       throw new Error('Claude worker requires a non-empty brief');
     }
-    const tools = FILE_TOOLS[sandbox];
+    const tools = claudeWorkerFileTools(sandbox, permissions);
+    const denied = [...new Set(['Agent', 'Task', 'Bash', 'PowerShell', 'REPL', 'WebFetch', ...permissions.denyTools ?? []])];
+    if (denied.some(tool => !/^[A-Za-z][A-Za-z0-9_]*$/.test(tool))) throw new Error('Invalid Claude denied tool name');
     return ['--print', '--input-format', 'text', '--output-format', 'stream-json', '--verbose',
       '--model', model, '--effort', effort, '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
       '--restricted', '--safe-mode', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
-      '--tools', tools, '--allowedTools', tools, '--disallowedTools', 'Agent,Task,Bash,PowerShell,REPL,WebFetch',
+      '--tools', tools, '--allowedTools', tools, '--disallowedTools', denied.join(','),
       '--disable-slash-commands', '--no-chrome', '--no-session-persistence'];
   }
 

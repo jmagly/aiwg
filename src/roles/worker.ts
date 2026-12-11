@@ -49,7 +49,8 @@ export function assertWorkerRoleControls(role: CompiledAccessRole, driver: Worke
     const value = profile?.controls[control];
     if (!value || !['native', 'external'].includes(value.support) || !value.mapping || !value.evidence
       || value.support === 'external' && !driver.qualification.boundary?.controls.includes(control)) {
-      throw new RoleAuthorizationError(role.name, `worker cannot enforce ${control}; qualify an enforcing installation`);
+      const reason = value?.support === 'unqualified' && value.mapping ? `: ${value.mapping}` : '';
+      throw new RoleAuthorizationError(role.name, `worker cannot enforce ${control}${reason}; qualify an enforcing installation`);
     }
   }
 }

@@ -41,7 +41,7 @@ async function fixture(mode: 'systemd-unit' | 'native-sandbox' = 'systemd-unit',
     buildInvocation: async (input: any) => ({ argv: ['/synthetic/codex', '--no-daemon', 'exec', '--ignore-user-config',
       '-m', input.selected.model, '-s', input.permissions.sandbox,
       '-c', `model_reasoning_effort=${JSON.stringify(input.selected.effort.value)}`,
-      '-c', 'approval_policy="never"', '-C', cwd, '-o', final, '--json', '-'], stdin: 'closed', envNames: [] }),
+      '-c', 'approval_policy="never"', '-c', 'sandbox_workspace_write.network_access=false', '-C', cwd, '-o', final, '--json', '-'], stdin: 'closed', envNames: [] }),
     extractFinal: () => ({ summary: 'Synthetic result.' }) };
   const inputs = { snapshot: f.snapshot, drivers: { codex: driver } };
   const request = { role: 'coding' as const, task: 'implementation', group: 'workers', brief, workdir: cwd, final_output: final };
