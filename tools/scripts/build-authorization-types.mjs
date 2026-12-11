@@ -69,3 +69,39 @@ const bytes = `${lines.join('\n').trimEnd()}\n`;
 if (process.argv.includes('--check')) {
   if (readFileSync(output, 'utf8') !== bytes) { console.error('Authorization schema types are stale'); process.exitCode = 1; }
 } else writeFileSync(output, bytes);
+
+// The editor embeds canonical policy definitions; keep this projection on the same generator.
+const editorPath = resolve(root, 'vscode-extension/schemas/aiwg.config.v1.json');
+const editorBytes = readFileSync(editorPath, 'utf8');
+const editor = JSON.parse(editorBytes);
+const policy = read('schemas/policy/HitlPolicy.v1.schema.json');
+const changed = Object.entries(policy.definitions).filter(([name, definition]) =>
+  JSON.stringify(editor.definitions[name]) !== JSON.stringify(definition));
+if (checkOnlyEditor()) {
+  if (changed.length) { console.error('Authorization editor schema projection is stale'); process.exitCode = 1; }
+} else if (changed.length) {
+  let projected = editorBytes;
+  for (const [name, definition] of changed) {
+    const marker = `    "${name}": `;
+    const start = projected.indexOf(marker);
+    const replacement = marker + JSON.stringify(definition);
+    if (start < 0) {
+      const at = projected.indexOf('  "definitions": {') + '  "definitions": {'.length;
+      projected = projected.slice(0, at) + '\n' + replacement + ',' + projected.slice(at);
+      continue;
+    }
+    let end = start + marker.length, depth = 0, quoted = false, escaped = false;
+    for (; end < projected.length; end++) {
+      const c = projected[end];
+      if (escaped) { escaped = false; continue; }
+      if (quoted && c === '\\') { escaped = true; continue; }
+      if (c === '"') { quoted = !quoted; continue; }
+      if (quoted) continue;
+      if (c === '{' || c === '[') depth++;
+      if ((c === '}' || c === ']') && --depth === 0) { end++; break; }
+    }
+    projected = projected.slice(0, start) + replacement + projected.slice(end);
+  }
+  writeFileSync(editorPath, projected);
+}
+function checkOnlyEditor() { return process.argv.includes('--check'); }

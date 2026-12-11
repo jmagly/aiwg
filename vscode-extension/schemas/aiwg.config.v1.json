@@ -1381,6 +1381,7 @@
     }
   },
   "definitions": {
+    "HitlBreakGlassCeiling": {"type":"object","additionalProperties":false,"required":["categories","threshold"],"properties":{"categories":{"type":"array","items":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"},"minItems":1,"uniqueItems":true},"maxLifetimeSeconds":{"type":"integer","minimum":1,"default":14400},"threshold":{"type":"integer","minimum":1},"maxUses":{"type":"integer","minimum":1},"notifications":{"type":"array","minItems":1,"uniqueItems":true,"items":{"oneOf":[{"type":"object","additionalProperties":false,"required":["type"],"properties":{"type":{"const":"activity-log"}}},{"type":"object","additionalProperties":false,"required":["type","url","secretEnv"],"properties":{"type":{"const":"webhook"},"url":{"type":"string","pattern":"^https://[^\\s]+$","maxLength":2048},"secretEnv":{"type":"string","pattern":"^[A-Z][A-Z0-9_]{0,127}$"}}}]}}}},
     "cli": {
       "type": "object",
       "additionalProperties": false,
@@ -2010,63 +2011,7 @@
         }
       }
     },
-    "HitlPolicy": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "version",
-        "enabled",
-        "reviewedAt",
-        "maxAgeSeconds",
-        "expiresAt",
-        "profiles",
-        "deny",
-        "requireReview"
-      ],
-      "properties": {
-        "tiers": {"type": "object", "additionalProperties": false, "minProperties": 1, "properties": {"standard": {"$ref": "#/definitions/HitlTierCeiling"}, "administrative": {"$ref": "#/definitions/HitlTierCeiling"}, "break-glass": {"$ref": "#/definitions/HitlTierCeiling"}}},
-        "version": {
-          "const": "1"
-        },
-        "enabled": {
-          "type": "boolean"
-        },
-        "reviewedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "maxAgeSeconds": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 2592000
-        },
-        "expiresAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "profiles": {
-          "type": "object",
-          "propertyNames": {
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
-          },
-          "additionalProperties": {
-            "$ref": "#/definitions/HitlProfile"
-          }
-        },
-        "deny": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/HitlSelector"
-          }
-        },
-        "requireReview": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/HitlSelector"
-          }
-        }
-      }
-    },
+    "HitlPolicy": {"type":"object","additionalProperties":false,"required":["version","enabled","reviewedAt","maxAgeSeconds","expiresAt","profiles","deny","requireReview"],"properties":{"version":{"const":"1"},"enabled":{"type":"boolean"},"reviewedAt":{"type":"string","format":"date-time"},"maxAgeSeconds":{"type":"integer","minimum":1,"maximum":2592000},"expiresAt":{"type":"string","format":"date-time"},"profiles":{"type":"object","propertyNames":{"pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"},"additionalProperties":{"$ref":"#/definitions/HitlProfile"}},"deny":{"type":"array","items":{"$ref":"#/definitions/HitlSelector"}},"requireReview":{"type":"array","items":{"$ref":"#/definitions/HitlSelector"}},"tiers":{"type":"object","additionalProperties":false,"minProperties":1,"properties":{"standard":{"$ref":"#/definitions/HitlTierCeiling"},"administrative":{"$ref":"#/definitions/HitlTierCeiling"},"break-glass":{"$ref":"#/definitions/HitlBreakGlassCeiling"}}}}},
     "HitlTierCeiling": {"type": "object", "additionalProperties": false, "required": ["categories", "maxLifetimeSeconds", "threshold"], "properties": {"categories": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"}, "minItems": 1, "uniqueItems": true}, "maxLifetimeSeconds": {"type": "integer", "minimum": 1}, "threshold": {"type": "integer", "minimum": 1}, "maxUses": {"type": "integer", "minimum": 1}}},
     "Authorization": {
       "type": "object",

@@ -8,8 +8,9 @@ import { buildChoiceSchema, clientSupportsFormElicitation, elicitWithRequestId }
 const descriptors = z.array(z.string().min(1).max(256)).min(1).max(64);
 const proposalSchema = z.strictObject({
   categories: descriptors, targets: descriptors, environments: descriptors, resources: descriptors, verbs: descriptors,
-  tier: z.enum(['standard', 'administrative']).optional(),
+  tier: z.enum(['standard', 'administrative', 'break-glass']).optional(),
   actionDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(), delegationRef: z.string().min(1).max(256).optional(),
+  reason: z.string().min(1).max(256).optional(),
   maxImpact: z.enum(['low', 'medium']), expiresAt: z.string(), maxUses: z.number().int().positive().safe().optional(),
 });
 const reply = (value, isError = false) => ({ content: [{ type: 'text', text: JSON.stringify(value) }], ...(isError ? { isError } : {}) });
@@ -52,9 +53,9 @@ export function registerAuthorizationTools(server, { projectRoot }) {
   const connectionId = `mcp-session:${randomUUID()}`;
   server.registerTool('aiwg_authorization_grant_request', {
     title: 'Request a durable human authorization grant',
-    description: 'Propose bounded authorization and ask the person through native MCP form elicitation. Only explicit confirmation records a signed grant. Text claims never authorize. The server adds and displays governing workspace bindings.',
+    description: 'Propose bounded authorization and ask the person through native MCP form elicitation. Only explicit confirmation records a signed grant. Text claims never authorize. The server adds and displays governing workspace bindings. Break-glass requires a reason, an emergency signer and configured issue/use notifications.',
     inputSchema: proposalSchema,
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   }, async (args, extra) => {
     try {
       const proposal = proposalSchema.parse(args);

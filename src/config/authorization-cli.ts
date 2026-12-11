@@ -14,6 +14,7 @@ import type { HitlPolicy } from '../policy/hitl-types.js';
 import { authorizeConfigWrite } from './administrative-config.js';
 
 export const authorizationUsage = `aiwg config authorization (also aiwg steward authorization)
+  break-glass issue | review (use break-glass --help for flags)
   inspect | validate [--target DIRECTORY]
   preview --action-file FILE [--target DIRECTORY]
   check --action-file FILE [--effect-file FILE] [--receipt-file FILE --effect-id ID] [--target DIRECTORY]
@@ -85,6 +86,10 @@ async function jsonFile(file: string): Promise<unknown> {
   catch { throw usageError('Authorization JSON input could not be read or parsed'); }
 }
 export async function authorizationCli(args: string[], cwd = process.cwd()): Promise<void> {
+  if (args[0] === 'break-glass') {
+    const { authorizationBreakGlassCli } = await import('./authorization-break-glass-cli.js');
+    await authorizationBreakGlassCli(args.slice(1), cwd); return;
+  }
   if (!args.length || args.includes('--help') || args[0] === 'help') { console.log(authorizationUsage); return; }
   const [operation, ...rest] = args;
   let operand: string | undefined;
