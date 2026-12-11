@@ -21,7 +21,7 @@
 
 import fs from 'fs/promises';
 import { appendMuseDeployment, applyDeploymentHealth } from './workspace-deployment-health.mjs';
-import { readAuthorizationHealth } from './authorization-health.mjs';
+import { readAuthorizationHealth, appendAuthorizationStatus } from './authorization-health.mjs';
 import { importImpl } from '../_resolve-impl.mjs';
 import { collectDecisionOffloadReport, formatDecisionOffloadReport } from './decision-offload-report.mjs';
 import { existsSync } from 'fs';
@@ -513,6 +513,7 @@ async function buildWorkspaceStatus(projectRoot) {
     }
   }
 
+  await appendAuthorizationStatus(projectRoot, result);
   if (result.health.issues.some((issue) => issue.severity === 'warning') && result.health.overall !== 'error') {
     result.health.overall = 'warning';
   }

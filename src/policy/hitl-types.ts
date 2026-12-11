@@ -30,7 +30,7 @@ export interface HitlResolution {
   policyVersion: string;
   matchedProfile: string | null;
   provenance: 'platform' | 'explicit-deny' | 'session-user' | 'durable-user' | 'project-policy' | 'default';
-  tier?: 'standard' | 'administrative';
+  tier?: 'standard' | 'administrative' | 'break-glass';
   authorizationGrants?: Array<{ grantId: string; effectId: string; recordHash: string }>;
   authorizationGrant?: { grantId: string; effectId: string; recordHash: string };
   nearestGrant?: { grantId: string; fields: string[] };

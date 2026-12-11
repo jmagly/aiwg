@@ -65,6 +65,13 @@ export function grantDelegationFailure(root: ArtifactTrustRoot, grant: Authoriza
   if (!delegation || !delegation.keyIds.includes(principal.id)) return fail('principal-not-delegated');
   // One ledger signature cannot satisfy a role requiring multiple independent principals.
   if (delegation.threshold !== 1) return fail('threshold-unavailable');
+  if (grant.tier === 'break-glass') {
+    const aliases = root.signed.identities.filter(p => p.kind === 'public-key'
+      && `sha256:${publicKeyFingerprint(p.publicKey)}` === actualKeyId).map(p => p.id);
+    const ordinary = [root.signed.root, ...root.signed.delegations].some(d => d.keyIds.some(id => aliases.includes(id))
+      && d.authorizationScope?.tiers.some(t => t === 'standard' || t === 'administrative'));
+    if (ordinary) return fail('break-glass-signer-class-required');
+  }
   const at = Date.parse(signedAt);
   if (!Number.isFinite(at) || Date.parse(grant.createdAt) > at) return fail('signing-time-invalid');
   let current = delegation;
@@ -79,7 +86,9 @@ export function grantDelegationFailure(root: ArtifactTrustRoot, grant: Authoriza
     tiers: [grant.tier], categories: grant.scope.categories, repos,
     environments: grant.scope.environments, resources: grant.scope.resources,
   })) return fail(`scope-does-not-cover-${grant.tier}`);
-  const revoked = grantKeyRevocationFailure(root, grant, actualKeyId, signedAt, now);
+  // Emergency authority ends at effective key revocation, even for an older valid signature.
+  const revoked = grantKeyRevocationFailure(root, grant, actualKeyId, signedAt, now)
+    ?? (grant.tier === 'break-glass' ? grantKeyRevocationFailure(root, grant, actualKeyId, now, now) : null);
   return revoked ? fail(revoked) : null;
 }
 

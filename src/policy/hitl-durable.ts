@@ -7,6 +7,7 @@ export interface DurableAuthorization extends AuthorizationGrantRead {
   /** Canonical project directory plus governing workspace directories, supplied by the host. */
   workspaces: string[];
   uses: Record<string, number>;
+  receiptUses?: string[];
   digestUses?: Record<string, number>;
   /** Purging a use loses its grant reference; bounded grants then fail closed. */
   usageUnavailable?: boolean;
@@ -15,7 +16,7 @@ export interface DurableAuthorization extends AuthorizationGrantRead {
 
 export const AUTHORIZATION_USE_KIND = 'x.aiwg.authorization-use';
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
-const forbidden = /(?:^|[^a-z0-9])(?:secrets?|credentials?|tokens?|destructive|irreversible|production|prod|delete|destroy|wipe|drop|override)(?:$|[^a-z0-9])/i;
+const forbidden = /(?:^|[^a-z0-9])(?:secrets?|credentials?|tokens?|exfiltrat(?:e|ion)|platform[._ -]?prompts?|destructive|irreversible|production|prod|delete|destroy|wipe|drop|override)(?:$|[^a-z0-9])/i;
 export const unsafeDurableAction = (action: HitlAction): boolean =>
   [action.category, action.environment, action.verb ?? '', action.target ?? ''].some(value => forbidden.test(value))
   || !action.reversible || action.impact === 'high';

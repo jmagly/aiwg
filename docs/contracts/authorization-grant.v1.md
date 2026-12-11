@@ -45,15 +45,19 @@ only exact `admin.*` descriptors whose `inputDigest` equals the grant
 `actionDigest`, subject to administrative delegation, finite policy lifetime,
 threshold and use ceilings. The existing receipt and use ledger enforce those
 bounds. See [signed administrative authorization](../cli/administrative-authorization.md)
-for config/model adoption consumers and their resource boundaries. Break-glass
-execution and emergency review remain deferred to #4934 and continue to escalate.
+for administrative consumers and their resource boundaries. The same consumers
+accept scoped break-glass grants under a separate emergency ceiling, with a finite
+window, native confirmation, notifications and mandatory signed review. See the
+[emergency lifecycle](../cli/administrative-authorization.md#emergency-break-glass-lifecycle).
 
 The canonical HITL schemas now live in `schemas/policy/`:
 
 - `HitlPolicy.v1.schema.json` preserves existing profiles, selectors and expiry
   fields, with optional `tiers` keyed by the three tier names. Each ceiling has
-  nonempty `categories`, a positive integer `maxLifetimeSeconds`, and a positive
-  integer `threshold`, with optional positive integer `maxUses`. Administrative
+  nonempty `categories` and a positive integer `threshold`, with optional positive
+  integer `maxUses`. Standard/admin ceilings require `maxLifetimeSeconds`; on
+  break-glass it defaults to 14400 seconds. Break-glass also supports configured
+  `notifications` channels, required by runtime issue/use checks. Administrative
   thresholds count independent matching approvals; administrative `maxUses`
   defaults to one per digest. Each tier is optional; unknown tier names or
   ceiling fields are rejected.
@@ -61,12 +65,12 @@ The canonical HITL schemas now live in `schemas/policy/`:
   canonical relative resource paths and the actor/input digest required for edits.
 - `HitlReceipt.v1.schema.json` validates emitted decision artifacts, including
   rejected actions and optional exact-effect bindings. Legacy receipts can omit
-  `tier`; unknown tier values fail validation. Administrative receipts link the
+  `tier`; unknown tier values fail validation. Administrative and break-glass receipts link the
   primary grant and all contributing threshold approvals in `authorizationGrants`.
 
-Administrative ceilings are enforced by #4933 matching and consumption. Standard
-resolution retains its earlier behavior, and break-glass execution remains
-unavailable. The editor config projects the canonical policy definitions; tests
+Administrative and break-glass ceilings share the existing matching, threshold
+and consumption mechanisms. Standard resolution retains its earlier behavior.
+The editor config projects the canonical policy definitions; tests
 reject projection drift. Runtime checks use the canonical schemas through the
 existing effect schema compiler.
 

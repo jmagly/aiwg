@@ -68,11 +68,19 @@ export function resolveHitlAuthorization(action: unknown, context: HitlContext):
   if (unsafeDurableAction(action)) return result('escalate', 'safety-category-requires-explicit-review', 'platform');
   // Revalidate even when invoked directly with objects that bypassed the config loader.
   if (context.layers.some(l => validateHitlPolicy(l.policy).length)) return result('escalate', 'invalid-policy', 'default');
-  if (context.layers.some(l => l.policy?.deny.some(s => selected(s, action)))) return result('deny', 'explicit-deny', 'explicit-deny');
+  const denied = context.layers.some(l => l.policy?.deny.some(s => selected(s, action)));
+  const emergency = action.category.startsWith('admin.') && context.layers.some(l => l.policy?.tiers?.['break-glass'])
+    && (!context.grantId || context.durableAuthorization?.grants.some(e => e.grant.grantId === context.grantId && e.grant.tier === 'break-glass'));
+  if (denied && !emergency) return result('deny', 'explicit-deny', 'explicit-deny');
   const now = Date.parse(context.now);
   if (!Number.isFinite(now)) return result('escalate', 'invalid-clock', 'default');
   if (context.durableAuthorization?.failures.length) return result('escalate', 'authorization-ledger-invalid', 'default');
-  if (action.category.startsWith('admin.')) return resolveAdministrativeAuthorization(action, context, policyVersion, glob);
+  if (action.category.startsWith('admin.')) {
+    if (emergency && (denied || context.grantId)) return resolveAdministrativeAuthorization(action, context, policyVersion, glob, 'break-glass');
+    const admin = resolveAdministrativeAuthorization(action, context, policyVersion, glob);
+    return emergency && admin.decision !== 'auto-authorized'
+      ? resolveAdministrativeAuthorization(action, context, policyVersion, glob, 'break-glass') : admin;
+  }
   const session = context.sessionAuthorization;
   if (session?.source === 'session-user') {
     const probe = { version: '1', enabled: true, reviewedAt: context.now, maxAgeSeconds: 1,

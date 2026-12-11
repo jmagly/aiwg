@@ -1,4 +1,5 @@
 // Verifies a persisted HITL receipt against the exact host effect and current authority.
+import { notifyBreakGlass } from './break-glass-notifications.js';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { resolveProjectAiwgDirForWrite } from '../config/project-artifacts.js';
@@ -46,7 +47,7 @@ async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown
   if (payloadDigest(bytes) !== intent.payloadDigest) return refuse('approval-unverified');
   let receipt;
   try { receipt = readHitlReceipt(JSON.parse(bytes)); } catch { return refuse('approval-invalid-receipt'); }
-  if (receipt.tier === 'break-glass') return refuse('authorization-tier-unavailable');
+  if (receipt.tier === 'break-glass' && context.durableAuthorization?.receiptUses?.includes(reference.effectId)) return refuse('approval-already-consumed');
   if (receipt.kind !== 'hitl-authorization' || receipt.decision !== 'auto-authorized') return refuse('approval-not-authorized');
   if (action.category === 'repo.edit' && (!receipt.action?.actorDigest || !receipt.action?.inputDigest || !receipt.expiresAt)) {
     return refuse('approval-missing-bindings');
@@ -66,6 +67,9 @@ async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown
   if (JSON.stringify(receipt.authorizationGrants) !== JSON.stringify(resolution.authorizationGrants)) return refuse('approval-grant-mismatch');
   if (receipt.provenance !== resolution.provenance
     || JSON.stringify(receipt.authorizationGrant) !== JSON.stringify(resolution.authorizationGrant)) return refuse('approval-grant-mismatch');
-  if (resolution.provenance === 'durable-user') await recordDurableUse(ledger, resolution, reference.effectId, resolution.tier === 'administrative' ? action.inputDigest : undefined);
+  if (resolution.provenance === 'durable-user') await recordDurableUse(ledger, resolution, reference.effectId, resolution.tier === 'administrative' || resolution.tier === 'break-glass' ? action.inputDigest : undefined);
+  if (resolution.tier === 'break-glass') {
+    await notifyBreakGlass(ledger, context.layers, 'use', resolution.authorizationGrant!.grantId, reference.effectId);
+  }
   return resolution;
 }

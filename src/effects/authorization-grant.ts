@@ -26,7 +26,7 @@ export function authorizationGrantRecord(grant: AuthorizationGrant | ReadAuthori
 }
 
 // Extensible names cannot opt into any class the human-authorization rule excludes.
-const FORBIDDEN = /(?:^|[^a-z0-9])(?:secrets?|credentials?|tokens?|destructive|production|prod|policy[._ -]?override|delete|destroy|wipe|drop)(?:$|[^a-z0-9])/i;
+const FORBIDDEN = /(?:^|[^a-z0-9])(?:secrets?|credentials?|tokens?|exfiltrat(?:e|ion)|platform[._ -]?prompts?|destructive|production|prod|policy[._ -]?override|delete|destroy|wipe|drop)(?:$|[^a-z0-9])/i;
 const ACTION_NAME = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
 
 export function assertAuthorizationGrant(value: unknown): asserts value is AuthorizationGrant {

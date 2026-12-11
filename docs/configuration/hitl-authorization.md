@@ -414,8 +414,9 @@ roles carry `authorizationScope: {tiers, categories, repos, environments, resour
 Delegations must narrow their parent; a standard-only delegation cannot sign an
 administrative grant. Administrative grants can authorize exact `admin.*` actions
 under their policy ceilings; [signed administrative authorization](../cli/administrative-authorization.md)
-describes config/model adoption and the remaining consumer boundaries. Break-glass
-continues to escalate. See [the grant contract](../contracts/authorization-grant.v1.md#principal-delegation-and-key-revocation-4931)
+describes administrative consumers and the emergency lifecycle. Break-glass uses
+those same consumers with separate emergency signers, scoped time boxes, issue/use
+notifications and mandatory review; platform constraints remain authoritative. See [the grant contract](../contracts/authorization-grant.v1.md#principal-delegation-and-key-revocation-4931)
 for scope syntax, signing-time validity and compromise intervals.
 
 Place the current signed root at `security/artifact-trust-root.json` under the

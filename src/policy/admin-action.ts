@@ -22,7 +22,7 @@ export async function requireAdministrativeAction(projectDir: string, category: 
   if (authority.digest !== undefined && authority.digest !== inputDigest) throw new Error('administrative-digest-mismatch');
   const action = await administrativeAction(projectDir, category, inputDigest, resources);
   const checked = await checkHitlAuthorization(projectDir, action, { grantId: authority.grantId });
-  if (checked.decision !== 'auto-authorized' || !checked.receipt || checked.tier !== 'administrative') {
+  if (checked.decision !== 'auto-authorized' || !checked.receipt || (checked.tier !== 'administrative' && checked.tier !== 'break-glass')) {
     throw new Error(`Administrative authorization escalates: ${checked.reason}. Request a matching administrative grant through native MCP confirmation, then use --grant <grantId> (or --authorize DIGEST).`);
   }
   return checked;

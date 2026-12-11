@@ -10,7 +10,7 @@ export interface AdminFileInput { file: string; before: string | null }
 
 /** A configured ceiling keeps enforcing even after revocation/expiry. The resolver names the refusal. */
 export async function administrativeTierConfigured(project: string): Promise<boolean> {
-  return (await loadHitlLayers(project)).layers.some(layer => layer.policy?.tiers?.administrative !== undefined);
+  return (await loadHitlLayers(project)).layers.some(layer => layer.policy?.tiers?.administrative !== undefined || layer.policy?.tiers?.['break-glass'] !== undefined);
 }
 
 export function administrativeResource(project: string, file: string): string {

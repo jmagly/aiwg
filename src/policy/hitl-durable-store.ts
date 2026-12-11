@@ -16,7 +16,7 @@ export async function refreshDurableAuthorization(ledger: EffectLedger, context:
   for (const layer of context.layers) {
     if (isAbsolute(layer.source)) workspaces.push(await realpath(dirname(dirname(layer.source))));
   }
-  const snapshot: DurableAuthorization = { ...read, workspaces: [...new Set(workspaces)].sort(), uses: {}, digestUses: {} };
+  const snapshot: DurableAuthorization = { ...read, workspaces: [...new Set(workspaces)].sort(), uses: {}, digestUses: {}, receiptUses: [] };
   if (!read.failures.length) {
     for (const segment of await readAllSegments(ledger.paths())) {
       for (const line of segment.lines) {
@@ -29,6 +29,7 @@ export async function refreshDurableAuthorization(ledger: EffectLedger, context:
         if (p.kind !== AUTHORIZATION_USE_KIND) continue;
         if (p.phase === 'tombstone') snapshot.usageUnavailable = true;
         else if (p.phase === 'intent') {
+          if (typeof p.context?.receiptEffectId === 'string') snapshot.receiptUses!.push(p.context.receiptEffectId);
           const actionDigest = p.context?.actionDigest;
           if (typeof actionDigest === 'string') snapshot.digestUses![actionDigest] = (snapshot.digestUses![actionDigest] ?? 0) + 1;
           const grantEffectId = p.context?.grantEffectId;

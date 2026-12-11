@@ -152,9 +152,16 @@ export type HitlPolicy = {
     };
     "break-glass"?: {
       "categories": Array<string>;
-      "maxLifetimeSeconds": number;
+      "maxLifetimeSeconds"?: number;
       "threshold": number;
       "maxUses"?: number;
+      "notifications"?: Array<({
+        "type": "activity-log";
+      } | {
+        "type": "webhook";
+        "url": string;
+        "secretEnv": string;
+      })>;
     };
   };
 };

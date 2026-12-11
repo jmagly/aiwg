@@ -1,4 +1,5 @@
 // Shares verified operator lookup, deterministic explanation, health and signed revocation across existing surfaces.
+import { breakGlassReviews } from './break-glass-review.js';
 import { randomUUID } from 'node:crypto';
 import { effectSession, openLedger } from '../effects/host.js';
 import { openEffectLedger, type EffectLedger } from '../effects/ledger.js';
@@ -71,7 +72,7 @@ export async function explainAuthorization(projectDir: string, input: unknown) {
   const resolution = resolveHitlAuthorization(action, context);
   const matched = validHitlAction(action) && !snapshot.failures.length
     ? matchDurableAuthorization(action, snapshot, Date.parse(context.now), glob) : {};
-  const adminMatch = resolution.tier === 'administrative'
+  const adminMatch = resolution.tier === 'administrative' || resolution.tier === 'break-glass'
     ? snapshot.grants.find(entry => entry.effectId === resolution.authorizationGrant?.effectId) : undefined;
   return { ...resolution, matchingGrant: adminMatch ?? matched.match ?? null, nearestGrant: validHitlAction(action) && action.category.startsWith('admin.') ? resolution.nearestGrant ?? null : matched.nearest ?? null,
     safetyClassForcesEscalation: validHitlAction(action) && (unsafeDurableAction(action)
@@ -84,7 +85,13 @@ export async function revokeAuthorizationGrant(projectDir: string, grantId: stri
   if (original.status === 'revoked') return { revokes: grantId, alreadyRevoked: true };
   const now = new Date().toISOString();
   const event = { operation: 'revoke', grantId, at: now, id: randomUUID() };
-  const grant = { ...authorizationGrantRecord(original.grant), grantId: `revocation-${event.id}`, revokes: grantId,
+  let wire = authorizationGrantRecord(original.grant);
+  if (wire.apiVersion === 'authorization-grant.aiwg.io/v2' && wire.tier === 'break-glass') {
+    const { tier: _tier, actionDigest: _digest, reason: _reason, reviewRequiredBy: _review,
+      signer: _signer, keyId: _key, delegationRef: _delegation, ...base } = wire;
+    wire = { ...base, apiVersion: 'authorization-grant.aiwg.io/v1' };
+  }
+  const grant = { ...wire, grantId: `revocation-${event.id}`, revokes: grantId,
     createdAt: now, expiresAt: 'until-revoked', constraints: { ...original.grant.constraints, maxImpact: 'low' as const },
     revocation: { state: 'revoked' as const, revokedAt: now, decisionEventId: hitlDigest(event) } };
   delete grant.supersedes;
@@ -104,7 +111,9 @@ export async function authorizationHealth(projectDir: string, now = Date.now()) 
       : segments.reduce((n, s) => n + s.lines.filter(l => l.decoded?.statement.predicate.kind === AUTHORIZATION_GRANT_KIND
         && l.decoded.statement.predicate.phase === 'intent').length, 0);
   }
-  return { active: entries.filter(e => e.status === 'active').length,
+  const reviews = await breakGlassReviews(ledger, read, new Date(now).toISOString());
+  return { breakGlassReviews: reviews, unreviewedBreakGlass: reviews.filter(r => r.state === 'open').length,
+    active: entries.filter(e => e.status === 'active').length,
     expiringSoon: entries.filter(e => e.status === 'active' && e.grant.expiresAt !== 'until-revoked'
       && Number.isFinite(Date.parse(e.grant.expiresAt)) && Date.parse(e.grant.expiresAt) <= now + AUTHORIZATION_EXPIRING_SOON_MS).length,
     expiringSoonWindowMs: AUTHORIZATION_EXPIRING_SOON_MS, unverifiable, failures: [...read.failures, ...(read.rejected ?? [])],

@@ -22,6 +22,8 @@ export interface AuthorizationGrantRead {
   grants: StoredAuthorizationGrant[];
   failures: LedgerVerifyFailure[];
   rejected?: LedgerVerifyFailure[];
+  /** Verified ledger history only; never an authorization candidate. Includes retired signers. */
+  reviewGrants?: StoredAuthorizationGrant[];
   /** Verified root identity groups for policy approval thresholds. */
   principalGroups?: Record<string, string>;
 }
@@ -38,6 +40,7 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
   try { assertKeyring(ring, ledger.scope); }
   catch { return { grants: [], failures: [{ reason: 'keyring-invalid' }] }; }
   const grants: StoredAuthorizationGrant[] = [];
+  const reviewGrants: StoredAuthorizationGrant[] = [];
   let trust: Awaited<ReturnType<typeof readAuthorizationTrust>> | undefined;
   const now = ledger.now();
   if (segments.some(s => s.lines.some(r => r.decoded?.statement.predicate.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v2'))) {
@@ -61,6 +64,9 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
       previous = line.recordHash;
       if (predicate.kind === AUTHORIZATION_GRANT_KIND && predicate.phase === 'intent') {
         const grant = predicate.authorizationGrant!;
+        if (grant.apiVersion === 'authorization-grant.aiwg.io/v2' && grant.tier === 'break-glass') {
+          reviewGrants.push({ grant: readAuthorizationGrant(grant), effectId: predicate.effectId, recordHash: line.recordHash });
+        }
         if (trust) {
           const keyId = line.envelope.signatures[0].keyid;
           // An authority-invalid grant is unusable, but does not erase earlier valid history.
@@ -76,6 +82,7 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
     read.decoded?.statement.predicate.phase === 'tombstone' ? [read.decoded.statement.predicate.effectId] : [])));
   return { grants: failures.length ? [] : grants.filter(entry => !tombstoned.has(entry.effectId))
     .sort((a, b) => a.effectId.localeCompare(b.effectId)), failures, ...(rejected.length ? { rejected } : {}),
+    reviewGrants: failures.length ? [] : reviewGrants,
     ...(trust ? { principalGroups: Object.fromEntries(trust.signed.identities.map(p => [p.id, p.independenceGroup])) } : {}) };
 }
 

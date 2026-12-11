@@ -70,7 +70,7 @@
               "$ref": "#/definitions/HitlTierCeiling"
             },
             "break-glass": {
-              "$ref": "#/definitions/HitlTierCeiling"
+              "$ref": "#/definitions/HitlBreakGlassCeiling"
             }
           }
         }
@@ -225,6 +225,82 @@
         "maxUses": {
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "HitlBreakGlassCeiling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "categories",
+        "threshold"
+      ],
+      "properties": {
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "maxLifetimeSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 14400
+        },
+        "threshold": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxUses": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "notifications": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "activity-log"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "url",
+                  "secretEnv"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "webhook"
+                  },
+                  "url": {
+                    "type": "string",
+                    "pattern": "^https://[^\\s]+$",
+                    "maxLength": 2048
+                  },
+                  "secretEnv": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{0,127}$"
+                  }
+                }
+              }
+            ]
+          }
         }
       }
     }
