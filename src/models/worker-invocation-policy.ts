@@ -84,7 +84,7 @@ export function assertWorkerLaunchMode(adapter: WorkerAdapterMetadata, permissio
 
 /** Check the actual argv before granting the direct renderer exception. */
 export function assertOperatorWorkerNativeArgv(adapter: WorkerAdapterMetadata, argv: string[],
-  selected: { model: string; effort: { value: string | null } }, permissions?: { sandbox?: string; approval?: string }): void {
+  selected: { model: string; effort: { value: string | null } }, permissions?: WorkerExecution): void {
   if (!hasOperatorWorkerNativeRenderer(adapter)) return;
   let args = argv.slice(1);
   const requirePair = (flag: string, value: string): void => {
@@ -175,6 +175,15 @@ export function assertOperatorWorkerNativeArgv(adapter: WorkerAdapterMetadata, a
     return;
   }
   args = stripCodexSandboxArgs(args, sandbox);
+  if (permissions?.network === 'deny' && sandbox !== 'external') {
+    const network = args.flatMap((token, index) => token === '-c' ? [args[index + 1]] : [])
+      .filter(value => value?.split('=')[0] === 'sandbox_workspace_write.network_access');
+    if (network.length !== 1 || network[0] !== 'sandbox_workspace_write.network_access=false') {
+      throw new Error('Requested native worker deny-network control is absent or ambiguous');
+    }
+    const index = args.indexOf('sandbox_workspace_write.network_access=false');
+    args.splice(index - 1, 2);
+  }
   requirePair('-m', selected.model);
   requirePair('-s', sandbox === 'external' ? 'danger-full-access' : sandbox);
   if ((permissions?.approval ?? 'never') !== 'never') throw new Error('Codex direct worker approval requires never');

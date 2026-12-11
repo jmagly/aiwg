@@ -13,6 +13,7 @@ import { detectWorkerIsolation, probeWorkerNativeSandbox, workerNeedsNativeNames
 import { checkCodexWorkerSandbox } from './codex-worker-sandbox-probe.mjs';
 export { checkCodexWorkerSandbox } from './codex-worker-sandbox-probe.mjs';
 const { normalizeCodexSandboxSettings } = await importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs');
+const { workerRoleControlMappings } = await importImpl(import.meta.url, 'models/worker-role-controls.mjs');
 
 const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 const accountScopeNotice = 'Account approval is bound only to the configured accountScope label (default: local-account), not the native CLI login. Account switches are not detected. After switching accounts, change parallelism.clis.<cli>.accountScope, refresh model discovery, and requalify before dispatch.';
@@ -97,6 +98,9 @@ async function installedDriver(packageRoot, adapter) {
   }
   await visit(filename);
   if (id === 'codex') await visit(resolveImpl(pathToFileURL(filename).href, 'config/codex-worker-sandbox.mjs'));
+  if (['codex', 'claude'].includes(id)) await visit(resolveImpl(pathToFileURL(filename).href, 'models/worker-role-controls.mjs'));
+  // Muse's renderer has no dynamic import, but qualification must still pin the mapping bytes.
+  if (id === 'muse') await visit(path.join(packageRoot, 'dist/src/models/worker-role-controls.mjs'));
   return { modules, runtimeFiles: [...runtimeFiles] };
 }
 
@@ -273,6 +277,7 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
       const workerWritableRoots = [projectDir, ...(codexSandbox?.extraWritableRoots ?? [])];
       const profile = cliConfig.invocationProfile ?? row.profile ?? 'direct-shell';
       if (adapter.invocationProfiles?.[profile]?.transport !== 'shell') throw new Error('Qualification requires a direct shell profile');
+      Object.assign(adapter.invocationProfiles[profile].controls, workerRoleControlMappings(adapter.provider, row.installedVersion));
       const verifiedAt = new Date().toISOString();
       adapter.qualification = { status: 'qualified', fixtureDigest: await host.workerNegativeFixtureDigest(),
         verifiedAt, evidenceRef: WORKER_OPERATOR_APPROVAL };

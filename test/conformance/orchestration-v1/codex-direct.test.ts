@@ -350,7 +350,7 @@ describe('T-OG-15 Codex direct command contract', () => {
     expect(invocation.stdin).toBe(CODEX_DIRECT_STDIN);
     expect(invocation.stdin).toBe('brief-text');
     expect(invocation.argv.slice(2)).toEqual(['--no-daemon', 'exec', '--ignore-user-config', '-m', MODEL,
-      '-c', 'model_reasoning_effort="medium"', '-s', 'workspace-write', '-C', workdir,
+      '-c', 'model_reasoning_effort="medium"', '-s', 'workspace-write', '-c', 'sandbox_workspace_write.network_access=false', '-C', workdir,
       '-c', 'approval_policy="never"', '--skip-git-repo-check', '-o', `${invocation.finalPath}.last-message`, '--json', '-']);
     // The brief travels on stdin only: no argv token carries brief bytes,
     // and the marker appears nowhere in argv.

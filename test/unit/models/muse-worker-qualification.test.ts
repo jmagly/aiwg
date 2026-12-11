@@ -1,5 +1,5 @@
 // Muse catalog refresh and approval exercise only a disposable native catalog and fake CLI.
-import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -71,6 +71,26 @@ it('#4394 refresh binds native Muse catalog rows to the installed runtime and ac
     signature: { sig: expect.any(String) },
   });
   expect((await readFile(f.calls, 'utf8')).trim().split('\n').every(line => JSON.parse(line).join(' ') === '--version')).toBe(true);
+});
+
+it('pins Muse role mapping bytes and refuses resolution after only that installed helper changes', async () => {
+  const f = await fixture(true);
+  const qualified = await f.run(['doctor', '--probe-workers', '--qualify', '--cli', 'muse', '--yes', '--json']);
+  expect(qualified.code, qualified.stdout + qualified.stderr).toBe(0);
+  const before = await f.resolve();
+  expect(before.code, before.stdout + before.stderr).toBe(0);
+  expect(JSON.parse(before.stdout).invocation).toMatchObject({ readiness: 'launchable', selected: { cli: 'muse' } });
+  const store = JSON.parse(await readFile(path.join(f.config, 'worker-installations.json'), 'utf8'));
+  const mapping = store.registrations[0].installation.runtimeFiles.find((file: string) => file.endsWith('/dist/src/models/worker-role-controls.mjs'));
+  expect(mapping).toEqual(expect.any(String));
+  const target = await realpath(mapping);
+  expect(target.startsWith((await realpath(f.root)) + path.sep)).toBe(true);
+  // Atomic replacement cannot modify a shared inode or the source installation.
+  await writeFile(target + '.updated', await readFile(target, 'utf8') + '\n// changed mapping bytes\n', { flag: 'wx', mode: 0o644 });
+  await rename(target + '.updated', target);
+  const resolved = await f.resolve();
+  expect(resolved.code, resolved.stdout + resolved.stderr).toBe(2);
+  expect(JSON.parse(resolved.stdout).status).toBe('blocked');
 });
 
 it.each([false, undefined])('#4394 explains missing Muse current-model evidence (%s) without recommending an ineffective refresh', async current => {

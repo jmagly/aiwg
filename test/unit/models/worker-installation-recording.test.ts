@@ -8,6 +8,7 @@ import { copyNode } from '../../helpers/copy-node.js';
 import { workerSigningFixture } from '../../helpers/worker-qualification-signing.js';
 import { fixtureJson } from '../../conformance/mission-v1/worker-contract-fixtures.js';
 import { qualificationDigest } from '../../../src/models/qualification-digest.mjs';
+import { workerRoleControlMappings } from '../../../src/models/worker-role-controls.mjs';
 import { requiredWorkerControls, loadProviderModelCapabilities, resolveWorkerAdapter, WORKER_OPERATOR_APPROVAL } from '../../../src/models/provider-policy.js';
 import { inspectWorkerInstallation, recordWorkerInstallation, workerNegativeFixtureDigest,
   workerNegativeFixtureSuite, loadRecordedWorkerInstallations, inspectRecordedWorkerQualifications,
@@ -67,6 +68,16 @@ async function fixture() {
 function qualificationDigestRaw(value: string) { return `sha256:${createHash('sha256').update(value).digest('hex')}`; }
 
 describe('recorded approval maintenance', () => {
+  it.each(['codex', 'claude', 'muse'])('binds %s role mapping changes to the existing installation scope digest', async provider => {
+    const f = await fixture(), controls = f.installation.adapter.invocationProfiles['fixture-shell'].controls;
+    controls.paths = workerRoleControlMappings(provider, '0.0.0').paths;
+    const before = (await inspectWorkerInstallation(f.instance, f.installation)).scopeDigest;
+    controls.paths.mapping += ' changed path semantics';
+    expect((await inspectWorkerInstallation(f.instance, f.installation)).scopeDigest).not.toBe(before);
+    f.installation.evidence.scopeDigest = before;
+    expect(await recordWorkerInstallation(f.instance, { cli: 'fixture', binding: f.binding, installation: f.installation }))
+      .toMatchObject({ status: 'DISABLED' });
+  });
   it.each([
     { name: 'legacy approval without a declaration', recorded: false, current: 'absent', accepted: true },
     { name: 'matching declaration', recorded: true, current: 'matching', accepted: true },

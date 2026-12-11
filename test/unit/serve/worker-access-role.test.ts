@@ -16,6 +16,7 @@ import { bundleFixture } from '../../fixtures/effects/build-bundle-fixtures.js';
 import { validateWorkerLaunchAuthorization } from '../../../tools/ralph-external/lib/worker-authorization.mjs';
 import { roleWorkerControls, roleWorkerPermissions } from '../../../src/roles/worker.js';
 import { resolveRoleAction } from '../../../src/roles/action.js';
+import { workerRoleControlMappings } from '../../../src/models/worker-role-controls.mjs';
 const cleanups: Array<() => void> = [];
 afterEach(() => { vi.restoreAllMocks(); cleanups.splice(0).forEach(fn => fn()); });
 async function setup() {
@@ -37,6 +38,14 @@ async function setup() {
   return { ...f, w, adapter, drivers, request, received, file };
 }
 describe('verified roles at worker resolution and launch', () => {
+  it.each([['codex', '0.163.0', 'tools'], ['claude', '2.1.337', 'paths'], ['muse', '1.4.28', 'tools']])(
+    '%s native qualification refuses signed research before any worker is constructed', async (provider, version, missing) => {
+      const f = await setup();
+      Object.assign(f.adapter.invocationProfiles!['fixture-shell'].controls, workerRoleControlMappings(provider, version));
+      const plan = await resolveWorkerInvocation(f.w.snapshot, f.request, f.drivers as any, f.w.request.now);
+      expect(plan.invocation).toBeUndefined(); expect(f.received).toEqual([]);
+      expect(plan.diagnostics.at(-1)?.message).toContain(`Role 'research': worker cannot enforce ${missing}`);
+    });
   it('attaches research, narrows worker controls, and keeps tool/path refusals named', async () => {
     const f = await setup();
     const plan = await resolveWorkerInvocation(f.w.snapshot, f.request, f.drivers as any, f.w.request.now);
