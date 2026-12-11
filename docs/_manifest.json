@@ -1033,6 +1033,13 @@
       "parent": "guides"
     },
     {
+      "id": "guides/tiered-authorization",
+      "title": "Tiered Authorization",
+      "summary": "Give workers roles, approve upgrades and emergency access, and verify proof bundles from your agent conversation",
+      "file": "guides/tiered-authorization.md",
+      "parent": "guides"
+    },
+    {
       "id": "models",
       "title": "Model Optimization",
       "summary": "Get the best results from AI models",
@@ -1346,6 +1353,20 @@
       "parent": "reference"
     },
     {
+      "id": "contracts/authorization-bundles.v1",
+      "title": "Authorization Bundle Contract v1",
+      "summary": "Offline proof bundles for grants and roles: contents, verification and exit codes",
+      "file": "contracts/authorization-bundles.v1.md",
+      "parent": "reference"
+    },
+    {
+      "id": "authorization-roles",
+      "title": "Signed Access Roles",
+      "summary": "Role definitions, signed role grants, worker enforcement and vendor qualification",
+      "file": "authorization-roles.md",
+      "parent": "reference"
+    },
+    {
       "id": "contracts/eval-pilot.v1",
       "title": "Eval contract extension and offline H1/H2 pilot (#3315)",
       "summary": "Schema brief (2026-11-24). Owner: roctinam / eval maintainers. This change formalizes and extends the existing TestCase, EvalResult, and EvalReport contracts in",
@@ -1371,6 +1392,20 @@
       "title": "Verifier isolation backends",
       "summary": "How AIWG picks and live-probes the sandbox that checks worker output, with per-OS support.",
       "file": "security/verifier-isolation.md",
+      "parent": "reference"
+    },
+    {
+      "id": "security/tiered-authorization-threat-model",
+      "title": "Tiered Authorization Threat Model",
+      "summary": "Chain of trust, threats and the tests covering each mitigation for grant tiers, roles and break-glass",
+      "file": "security/tiered-authorization-threat-model.md",
+      "parent": "reference"
+    },
+    {
+      "id": "security/artifact-trust-operations",
+      "title": "Artifact Trust Operations",
+      "summary": "Operate artifact signing trust roots, verification and recovery",
+      "file": "security/artifact-trust-operations.md",
       "parent": "reference"
     },
     {
