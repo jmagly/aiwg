@@ -72,7 +72,7 @@ Results use the artifact verifier status and exit-code vocabulary:
 `bundleDigest` is SHA-256 over the canonical JSON bundle, prefixed `sha256:`.
 It binds all transported evidence, including the root, selection and receipt.
 
-## Worker launch integration and #4932 extension point
+## Worker launch integration and signed roles
 
 Pass `--authorization-bundle /absolute/bundle.json` and
 `--authorization-trust-root /absolute/pinned-root.json` to `aiwg models resolve`
@@ -86,13 +86,13 @@ or changed bundle refuses that launch. Launcher-owned invocation and exit
 records, and raw shell `final-evidence.json`, retain `authorizationBundleDigest`.
 Worker-authored claims remain unverified.
 
-This slice adds the generic proof gate for bundle-backed requests. Existing
-requests without bundle flags retain their current launch policy. The role
-system in #4932 must decide which roles require a bundle and match the verified
-grant's categories, targets, environments, resources and verbs to the requested
-role and action. Its extension point is `checkWorkerAuthorization` in
-`src/serve/worker-authorization.ts`, before a successful check returns. Role
-matching and mandatory bundles for roles are deferred to #4932.
+Existing requests without bundle flags retain their current launch policy.
+When a [signed role](../authorization-roles.md) accompanies a proof, the host's
+`checkWorkerAuthorization` in `src/serve/worker-authorization.ts` rechecks the
+role and requires the proof's grant ID and signed record hash to match that
+assignment. Saved plans, one-shot overrides and shell handoffs perform this
+check too. Signed-role launches require a qualified enforcing installation;
+cross-provider UAT remains pending vendor qualification (#4932).
 
 Proof verification alone does not consume a grant use, enforce a role, approve
 an action, bypass platform prompts, or enable administrative/break-glass

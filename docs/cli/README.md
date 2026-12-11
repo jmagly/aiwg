@@ -39,6 +39,8 @@ advanced operators. They contain exact flags, structured-output contracts, and
 recovery procedures:
 
 - [Complete CLI reference](reference.md)
+- [Tiered authorization: prompts and operator commands](../guides/tiered-authorization.md)
+- [Tiered authorization threat model](../security/tiered-authorization-threat-model.md)
 - [Agent and automation usage guide](https://github.com/jmagly/aiwg/blob/main/docs/cli/agent-usage.md)
 - [Capability discovery and retrieval contract](https://github.com/jmagly/aiwg/blob/main/docs/cli/discovery-and-retrieval.md)
 - [Capability routing architecture and verification](https://github.com/jmagly/aiwg/blob/main/docs/cli/capability-routing.md)
