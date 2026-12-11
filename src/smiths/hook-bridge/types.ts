@@ -1,3 +1,4 @@
+import type { HookInstallationOptions } from '../../cli/hook-installation-plan.js';
 /**
  * Cross-provider hook bridge types (PUW-018 / #1119).
  *
@@ -75,7 +76,7 @@ export interface TranslateResult {
  * Provider-specific deploy options. Translators use these to locate target
  * directories and detect dry-run mode.
  */
-export interface TranslateOptions {
+export interface TranslateOptions extends HookInstallationOptions {
   /** Final root when artifacts are prepared in a staging directory. */
   commandRoot?: string;
   scope?: 'project' | 'user';

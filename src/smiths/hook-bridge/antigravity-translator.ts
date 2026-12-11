@@ -1,3 +1,4 @@
+import { withStandaloneHookAuthorization, withStandaloneHookInstaller } from '../../cli/standalone-hook-authorization.js';
 // Emit named Antigravity hooks using the installed agy 1.3.3 JSONHookSpec contract.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -18,7 +19,7 @@ export function managedAntigravityPromptHook(root: string, bytes: Buffer) {
     command: verifiedHookCommand(root, ANTIGRAVITY_PROMPT_SCRIPT, bytes, ['--antigravity-pre-invocation']) }] };
 }
 
-export async function translateForAntigravity(source: HookSource, options: TranslateOptions): Promise<TranslateResult> {
+export const translateForAntigravity = withStandaloneHookAuthorization('antigravity', async (source: HookSource, options: TranslateOptions): Promise<TranslateResult> => {
   const result: TranslateResult = { provider: 'antigravity', emittedPaths: [], warnings: [], skipped: false };
   if (source.degradeOn?.includes('antigravity')) return { ...result, skipped: true, skipReason: 'degrade-on declared antigravity' };
   if (options.scope === 'user') return { ...result, skipped: true, skipReason: 'Antigravity hooks are project scoped' };
@@ -78,12 +79,12 @@ export async function translateForAntigravity(source: HookSource, options: Trans
     frameworkSlug: 'aiwg-hooks', claimUnchangedSettings: false, writtenFiles: result.emittedPaths,
   });
   return result;
-}
+});
 
-export async function installAntigravityPromptDiscovery(options: TranslateOptions & { frameworkRoot: string }): Promise<TranslateResult> {
+export const installAntigravityPromptDiscovery = withStandaloneHookInstaller('antigravity', async (options: TranslateOptions & { frameworkRoot: string }): Promise<TranslateResult> => {
   const { sources, errors } = await loadHookSources(options.frameworkRoot);
   if (errors.length) throw new Error(errors.join('\n'));
   const source = sources.find(hook => hook.id === 'aiwg-prompt-discovery');
   if (!source) throw new Error('Missing canonical aiwg-prompt-discovery source');
   return translateForAntigravity(source, options);
-}
+});

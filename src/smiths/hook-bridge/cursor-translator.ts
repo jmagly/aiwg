@@ -1,3 +1,4 @@
+import { withStandaloneHookAuthorization, withStandaloneHookInstaller } from '../../cli/standalone-hook-authorization.js';
 // Deploy canonical prompt discovery through Cursor's flat beforeSubmitPrompt command array.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -14,7 +15,7 @@ export function managedCursorPromptHook(root: string, bytes: Buffer) {
     _aiwg_managed: true, _aiwg_id: 'aiwg-prompt-discovery' };
 }
 
-export async function translateForCursor(source: HookSource, options: TranslateOptions): Promise<TranslateResult> {
+export const translateForCursor = withStandaloneHookAuthorization('cursor', async (source: HookSource, options: TranslateOptions): Promise<TranslateResult> => {
   const result: TranslateResult = { provider: 'cursor', emittedPaths: [], warnings: [], skipped: false };
   if (source.degradeOn?.includes('cursor')) return { ...result, skipped: true, skipReason: 'degrade-on declared cursor' };
   if (source.id !== 'aiwg-prompt-discovery' || !source.events.includes('UserPromptSubmit')) {
@@ -63,12 +64,12 @@ export async function translateForCursor(source: HookSource, options: TranslateO
   result.emittedPaths.push(config);
   recordDeploymentOutputs(before, [directory], { frameworkSlug: 'aiwg-hooks', claimUnchangedSettings: false, writtenFiles: result.emittedPaths });
   return result;
-}
+});
 
-export async function installCursorPromptDiscovery(options: TranslateOptions & { frameworkRoot: string }): Promise<TranslateResult> {
+export const installCursorPromptDiscovery = withStandaloneHookInstaller('cursor', async (options: TranslateOptions & { frameworkRoot: string }): Promise<TranslateResult> => {
   const { sources, errors } = await loadHookSources(options.frameworkRoot);
   if (errors.length) throw new Error(errors.join('\n'));
   const source = sources.find(hook => hook.id === 'aiwg-prompt-discovery');
   if (!source) throw new Error('Missing canonical aiwg-prompt-discovery source');
   return translateForCursor(source, options);
-}
+});

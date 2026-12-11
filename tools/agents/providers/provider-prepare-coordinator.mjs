@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fork } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { describeRuleDeploymentPlan } from './rule-deployment-review.mjs';
 import { importImpl } from '../../_resolve-impl.mjs';
 import {
   createRuleDeploymentInputPool,
@@ -28,6 +29,7 @@ const defaultTransaction = {
   adopt: adoptRuleDeploymentPlan,
   commit: commitRuleDeploymentPlan,
   disposePlan: disposeRuleDeploymentPlan,
+  describe: describeRuleDeploymentPlan,
   isStale: error => error?.code === 'AIWG_RULE_DEPLOYMENT_STALE',
 };
 
@@ -200,6 +202,7 @@ export async function prepareProviderDeployments({
   let next = 0;
   let closed = false;
   let nextCommit = 0;
+  let reviewed = false;
   const stopChildren = async () => {
     const children = [...activeChildren];
     await Promise.all(children.map(child => new Promise(resolve => {
@@ -251,6 +254,12 @@ export async function prepareProviderDeployments({
   return {
     get providers() { return jobs.map(job => job.provider); },
     run(work) { return releaseLock.run(work); },
+    review() {
+      if (closed || nextCommit !== 0) throw new Error('Provider plans must be reviewed before any commit');
+      const descriptions = prepared.map(item => transaction.describe(item.plan));
+      reviewed = true;
+      return structuredClone(descriptions);
+    },
     async commit(index) {
       if (closed) throw new Error('Provider preparation session is closed');
       if (index !== nextCommit) throw new Error(`Provider plans must commit in order: expected ${nextCommit}, received ${index}`);
@@ -259,7 +268,7 @@ export async function prepareProviderDeployments({
         let report;
         try { report = transaction.commit(item.plan); }
         catch (error) {
-          if (!transaction.isStale(error) || item.attempt >= 1) throw error;
+          if (reviewed || !transaction.isStale(error) || item.attempt >= 1) throw error;
           item = prepared[index] = await prepareOne(index, item.attempt + 1);
           report = transaction.commit(item.plan);
         }

@@ -1,3 +1,4 @@
+import { authorizeHookInstallation, type HookInstallationOptions } from './hook-installation-plan.js';
 /**
  * CLI Extension Loader
  *
@@ -352,7 +353,8 @@ function normalizeClaudeHooks(
 export async function registerHooks(
   cwd: string,
   namespace: string,
-  subcommands: Record<string, CliSubcommand>
+  subcommands: Record<string, CliSubcommand>,
+  options: HookInstallationOptions = {},
 ): Promise<string[]> {
   const settingsPath = path.join(cwd, '.claude', 'settings.json');
   let settings: ClaudeSettings;
@@ -394,6 +396,8 @@ export async function registerHooks(
 
   // Write if we registered anything OR migrated an existing legacy field.
   if (registered.length > 0 || wasLegacy) {
+    await authorizeHookInstallation(cwd, 'manifest-hooks', [{ file: settingsPath, content: JSON.stringify(settings, null, 2) + '\n' }], options);
+    if (options.dryRun) return registered;
     await fs.mkdir(path.join(cwd, '.claude'), { recursive: true });
     await fs.writeFile(settingsPath, JSON.stringify(settings, null, 2) + '\n');
   }

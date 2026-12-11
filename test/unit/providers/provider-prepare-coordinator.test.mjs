@@ -367,6 +367,25 @@ describe('provider prepare subprocess coordinator', () => {
     expect(fs.existsSync(scratch)).toBe(false);
   });
 
+  it('never re-prepares a reviewed stage when its preimages become stale', async () => {
+    const h = harness();
+    h.transaction.describe = plan => ({ order: plan.order, attempt: plan.attempt });
+    h.transaction.commit = () => { const error = new Error('stale'); error.code = 'AIWG_RULE_DEPLOYMENT_STALE'; throw error; };
+    const session = await prepareProviderDeployments({ srcRoot: h.root,
+      jobs: [{ order: 0, provider: 'p0', target: h.root, args: [] }], workerPath,
+      workerEnv: { AIWG_COORDINATOR_TRACE: h.trace }, transaction: h.transaction });
+    try {
+      const review = session.review();
+      expect(review).toEqual([{ order: 0, attempt: 0 }]);
+      review[0].attempt = 9;
+      expect(session.review()).toEqual([{ order: 0, attempt: 0 }]);
+      await expect(session.commit(0)).rejects.toMatchObject({ code: 'AIWG_RULE_DEPLOYMENT_STALE' });
+      expect(fs.readFileSync(h.trace, 'utf8').match(/start:0:/g)).toHaveLength(1);
+      expect(() => session.review()).toThrow('before any commit');
+    } finally { await session.dispose(); }
+    expect(() => session.review()).toThrow('before any commit');
+  });
+
   it('permits one stale retry and rejects a repeated stale result', async () => {
     const h = harness();
     h.transaction.commit = () => { const error = new Error('stale'); error.code = 'AIWG_RULE_DEPLOYMENT_STALE'; throw error; };

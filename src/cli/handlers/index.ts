@@ -1,3 +1,4 @@
+import { hooksHandler } from './hooks.js';
 /**
  * CLI Handler Index (including Mission Control and access roles)
  *
@@ -343,6 +344,7 @@ export {
  * Used by the registry to build the command routing table.
  */
 export const allHandlers: CommandHandler[] = [
+  hooksHandler,
   helpHandler,
   versionHandler,
   authHandler,

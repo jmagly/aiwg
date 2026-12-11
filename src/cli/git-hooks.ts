@@ -8,10 +8,13 @@ import { readFile, writeFile, chmod, access, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
 import { resolve } from 'path';
 import { constants } from 'fs';
+import { administrativeTierConfigured } from '../policy/admin-plan.js';
+import { installReviewedGitHook, type GitHookReviewOptions } from './git-hook-plan.js';
+import { deploymentAuthorized } from './deployment-authorization-context.js';
 
 export type HookType = 'pre-commit' | 'pre-push';
 
-export interface HookInstallOptions {
+export interface HookInstallOptions extends GitHookReviewOptions {
   force?: boolean; // Overwrite existing hook
   append?: boolean; // Append to existing hook
   configPath?: string; // Path to .aiwgrc.json
@@ -144,6 +147,10 @@ export class GitHookInstaller {
     content: string,
     options: HookInstallOptions
   ): Promise<void> {
+    if (options.dryRun || !deploymentAuthorized() && await administrativeTierConfigured(this.projectRoot)) {
+      await installReviewedGitHook(this.projectRoot, hookType, content, options);
+      return;
+    }
     // Verify git repository
     if (!this.isGitRepository()) {
       throw new Error('Not a git repository');

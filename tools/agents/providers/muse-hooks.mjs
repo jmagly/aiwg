@@ -58,6 +58,8 @@ import { museHooksForTarget, deployPromptDiscovery } from './muse-prompt-discove
 import { resolveMuseXdgSkillsDir, museXdgSkillsDirRemediation } from './muse-paths.mjs';
 
 const { AIWG_MANAGED_HOOKS } = await importImpl(import.meta.url, 'extensions/muse-managed-hooks.js');
+const { authorizeSynchronousHookInstallation } = await importImpl(import.meta.url, 'cli/hook-installation-sync.js');
+const { withAuthorizedHooks } = await importImpl(import.meta.url, 'cli/hook-installation-plan.js');
 
 const { assertConfigDestination, writeConfigAtomic, writeConfigTransaction } = await importImpl(import.meta.url, 'mcp/config-file.mjs');
 
@@ -397,6 +399,12 @@ export function deployMuseHooks(targetDir, opts = {}) {
   const afterText = canonicalJson(merged);
   const log = quiet ? () => {} : (msg) => console.log(msg);
 
+  authorizeSynchronousHookInstallation(targetDir, 'muse-hooks', [
+    { file: hooksPath, content: afterText },
+    { file: sidecarPath, content: canonicalJson(buildHooksSidecar(museHooksForTarget(opts.logicalOutputPath?.(targetDir) || targetDir, opts.scope))) },
+    { file: path.join(targetDir, '.muse/hooks/aiwg-prompt-discovery.cjs'), content: fs.readFileSync(new URL('../../../agentic/code/addons/aiwg-hooks/hooks/aiwg-prompt-discovery.cjs', import.meta.url)) },
+    { file: hooksPath, operation: 'backup' },
+  ], opts);
   if (dryRun) {
     log(`[dry-run] Muse hooks: ${hooksPath}`);
     if (!changed) {
@@ -410,7 +418,7 @@ export function deployMuseHooks(targetDir, opts = {}) {
   }
 
   assertMuseDirNotSymlink(path.dirname(hooksPath));
-  deployPromptDiscovery(targetDir);
+  withAuthorizedHooks(() => deployPromptDiscovery(targetDir));
   if (!changed) {
     log(`Muse hooks: ${hooksPath} already current; nothing to do.`);
     return { hooksPath, changed: false, plan: [], wrote: false };

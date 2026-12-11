@@ -66,6 +66,7 @@
     "tools/warp/warp-content.mjs",
     "tools/cli/decision-offload-report.mjs",
     "tools/cli/authorization-health.mjs",
+    "tools/cli/hook-admin-plan.mjs",
     "tools/cli/workspace-status.mjs",
     "tools/cli/workspace-deployment-health.mjs",
     "tools/ralph-external/session-launcher.mjs",
