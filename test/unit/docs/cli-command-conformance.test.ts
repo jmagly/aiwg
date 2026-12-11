@@ -1,5 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadRegistry } from '../../../src/extensions/loader.js';
 
@@ -60,6 +62,25 @@ describe('documented AIWG command conformance', () => {
         expect(handlerMap.has(resolved!), `${relativePath} has no handler for: aiwg ${command}`).toBe(true);
       }
     }
+  });
+
+  it('advertises role assignment flags and roles in real routed CLI help', () => {
+    const home = mkdtempSync(join(tmpdir(), 'aiwg-help-conformance-'));
+    const cli = resolve('bin/aiwg.mjs');
+    const help = (args: string[]) => execFileSync(process.execPath, [cli, ...args], {
+      cwd: home, env: { ...process.env, HOME: home, XDG_CONFIG_HOME: home, NO_COLOR: '1' },
+      encoding: 'utf8', timeout: 30_000,
+    });
+    try {
+      const models = help(['models', 'resolve', '--help']);
+      for (const flag of ['--role-bundle', '--agent', '--repo', '--environment']) expect(models).toContain(flag);
+      expect(help(['help'])).toMatch(/roles <command>/);
+      for (const namespace of ['config', 'steward']) {
+        const usage = help([namespace, 'authorization', 'break-glass', '--help']);
+        for (const flag of ['--scope-file', '--reason', '--expires-at', '--max-uses', '--outcome']) expect(usage).toContain(flag);
+        expect(usage).not.toContain('use break-glass --help for flags');
+      }
+    } finally { rmSync(home, { recursive: true, force: true }); }
   });
 
   it('does not present the unavailable daemon or schedule commands as runnable examples', () => {

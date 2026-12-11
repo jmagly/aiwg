@@ -211,6 +211,9 @@ Serve Options:
   --allowed-host <h>   Additional HTTP Host/Origin hostname (repeatable)
   --max-sessions <n>   HTTP session cap (default: 8; idle timeout: 300 seconds)
   --tools <csv>        Narrow HTTP tools: discover, *-show, artifact-write
+  Authorization forms: AIWG_MCP_AUTHORIZATION_TIMEOUT_MS sets the confirmation
+  timeout in milliseconds (default/minimum: 60000; maximum: 2147483647).
+  Clients may impose shorter tool timeouts; increase those too when needed.
   --toolsets <csv>     Opt-in toolsets: flows, missions, memory, kb, research,
                        activity-log, index, ralph, mc, ops, sandbox, decision, workers
                        all excludes workers; enable explicitly with --toolsets all,workers

@@ -5,7 +5,7 @@ import { matchDurableAuthorization } from './hitl-durable.js';
 export function resolveAdministrativeAuthorization(action: HitlAction, context: HitlContext, policyVersion: string,
   glob: (pattern: string, path: string) => boolean, tier: 'administrative' | 'break-glass' = 'administrative'): HitlResolution {
   const refuse = (reason: string): HitlResolution => ({ decision: 'escalate', reason: tier === 'break-glass' ? reason.replaceAll('administrative', tier) : reason, policyVersion,
-    matchedProfile: null, provenance: 'durable-user' });
+    tier, matchedProfile: null, provenance: 'durable-user' });
   if (!action.inputDigest) return refuse('administrative-action-digest-missing');
   if (context.expectedPolicyVersion && context.expectedPolicyVersion !== policyVersion) return refuse('stale-policy-version');
   const now = Date.parse(context.now);

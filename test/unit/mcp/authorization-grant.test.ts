@@ -56,6 +56,7 @@ const stored = async () => readAuthorizationGrants(await ledger());
 beforeEach(async () => {
   vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
   dir = await mkdtemp(join(tmpdir(), 'aiwg-grant-capture-'));
+  vi.stubEnv('HOME', dir); vi.stubEnv('XDG_CONFIG_HOME', join(dir, '.config'));
   await mkdir(join(dir, '.aiwg'));
   await writeFile(join(dir, '.aiwg', 'aiwg.config'), JSON.stringify(emptyConfig()));
   response = { action: 'accept', content: { confirm: 'confirm' } }; questions = []; requests = []; outcomes = []; answer = undefined; trustedExtra = {};
@@ -74,14 +75,21 @@ describe('native confirmed authorization grants (#4002)', () => {
     const l = await ledger(); await installAuthorizationRoot(dir, authorizationRoot(['administrative']), l.now());
     if (mode === 'decline') response = { action: 'decline', content: { confirm: 'confirm' } };
     await connect(mode !== 'unsupported');
-    await call({ tier: 'administrative', actionDigest: digest('exact input'), delegationRef: 'operator-standard',
+    const output: any = await call({ tier: 'administrative', actionDigest: digest('exact input'), delegationRef: 'operator-standard',
       categories: ['admin.config.apply'], targets: [`repo:${l.scope.project}`], environments: ['local'],
       resources: ['.aiwg/aiwg.config', 'models.json'], verbs: ['apply'], maxImpact: 'medium',
       expiresAt: new Date(Date.now() + 600_000).toISOString() });
+    expect(JSON.parse(output.content[0].text)).toMatchObject(mode === 'decline'
+      ? { status: 'declined', reason: 'user-declined' } : mode === 'unsupported'
+      ? { status: 'refused', reason: 'form-elicitation-required' } : { status: 'recorded' });
     const grants = (await stored()).grants;
     expect(grants).toHaveLength(mode === 'confirm' ? 1 : 0);
     if (mode === 'confirm') {
-      expect(questions[0].message).toContain(digest('exact input'));
+      const message = questions[0].message;
+      expect(message.split('\n').slice(0, 3).join(' ')).toContain('Tier: administrative. Action: admin.config.apply');
+      expect(message).toContain('Uses: 1'); expect(message).toContain('administrative action once?');
+      expect(message).not.toContain('automatically in the future');
+      expect(message).toContain(digest('exact input'));
       expect(grants[0].grant).toMatchObject({ tier: 'administrative', actionDigest: digest('exact input'), signer: { principal: 'operator@example.test' } });
     }
   });
@@ -157,6 +165,12 @@ describe('native confirmed authorization grants (#4002)', () => {
   ])('records nothing without explicit native acceptance: %j', async result => {
     response = result; await connect();
     const output = await call();
+    if (!(result instanceof Error)) expect(JSON.parse(output.content[0].text)).toEqual(
+      result.action === 'decline' || result.action === 'accept' && result.content?.confirm === 'decline'
+        ? { status: 'declined', reason: 'user-declined' } : { status: 'not-recorded',
+          reason: result.action === 'unknown' || result.content?.confirm !== undefined && typeof result.content.confirm !== 'string'
+            || result.content?.confirm === 'Always allow filing AIWG issues on roctinam/aiwg'
+            ? 'invalid-scope-or-confirmation-unavailable' : 'native-confirmation-required' });
     expect(JSON.stringify(output)).not.toContain('private-answer-canary');
     expect(JSON.stringify(output)).not.toContain('grantId');
     expect(await readdir(join(dir, '.aiwg'))).toEqual(['aiwg.config']);
@@ -209,14 +223,21 @@ describe('native confirmed authorization grants (#4002)', () => {
     expect((await stored()).grants[0].grant).toMatchObject({ expiresAt, constraints: { maxImpact: 'medium', maxUses: 2, conditions: [] } });
   });
 
-  it('times out without recording even if the client later accepts', async () => {
+  it.each([undefined, '90000'])('times out at the operator timeout %s without recording a late acceptance', async timeout => {
+    if (timeout) vi.stubEnv('AIWG_MCP_AUTHORIZATION_TIMEOUT_MS', timeout);
     await connect();
     let finish!: (value: any) => void;
     answer = () => new Promise(resolve => { finish = resolve; });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const pending = call();
     await vi.waitFor(() => expect(questions).toHaveLength(1));
-    await vi.advanceTimersByTimeAsync(60_001);
+    if (timeout) {
+      let settled = false;
+      void pending.then(() => { settled = true; }, () => { settled = true; });
+      await vi.advanceTimersByTimeAsync(60_001);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(Number(timeout) - 60_000);
+    } else await vi.advanceTimersByTimeAsync(60_001);
     const output = await pending; expect(output.isError).toBe(true);
     finish(response); vi.useRealTimers();
     expect((await stored()).grants).toEqual([]);

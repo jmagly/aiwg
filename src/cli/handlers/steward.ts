@@ -456,8 +456,9 @@ export const stewardHandler: CommandHandler = {
   async help(ctx: HandlerContext): Promise<HandlerResult> {
     const positional = ctx.args.filter((arg) => !arg.startsWith('-'));
     if (positional[0] === 'authorization') {
-      const { authorizationUsage } = await import('../../config/authorization-cli.js');
-      return { exitCode: 0, message: authorizationUsage, rawOutput: true };
+      const { authorizationCli } = await import('../../config/authorization-cli.js');
+      await authorizationCli([...ctx.args.slice(1), '--help'], ctx.cwd);
+      return { exitCode: 0 };
     }
     if (positional[0] === 'permissions') {
       return { exitCode: 0, message: permissionsUsage(), rawOutput: true };

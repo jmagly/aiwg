@@ -11,6 +11,8 @@ import { prepareAdministrativeGrant } from './authorization-admin-capture.js';
 import { prepareBreakGlassGrant, recheckBreakGlassGrant } from './authorization-break-glass-capture.js';
 import { notifyBreakGlass } from './break-glass-notifications.js';
 import { recordBreakGlassReviewSchedule } from './break-glass-review.js';
+import { assertAuthorizationExpiry } from './authorization-expiry.js';
+export { authorizationExpiryRefusal } from './authorization-expiry.js';
 import { hitlPolicyVersion } from './hitl.js';
 
 export interface GrantProposal {
@@ -40,7 +42,12 @@ export async function prepareAuthorizationGrant(projectDir: string, proposal: Gr
     questionDigest: payloadDigest('pending'), policyVersion: hitlPolicyVersion(loaded.layers),
     createdAt: new Date().toISOString(), expiresAt: proposal.expiresAt, revocation: { state: 'active' },
   };
-  // Validate before asking, including prohibited classes and medium-impact expiry bounds.
+  const ceilings = proposal.tier && proposal.tier !== 'standard'
+    ? loaded.layers.map(l => l.policy?.tiers?.[proposal.tier as 'administrative' | 'break-glass']) : [];
+  const lifetime = ceilings.length && ceilings.every(c => c)
+    ? Math.min(...ceilings.map(c => c!.maxLifetimeSeconds ?? 14400)) : undefined;
+  assertAuthorizationExpiry(proposal.expiresAt, (grant as AuthorizationGrant).createdAt, lifetime);
+  // Validate before asking, including prohibited classes and expiry bounds.
   assertAuthorizationGrant(grant);
   if (proposal.tier === 'break-glass') {
     grant = await prepareBreakGlassGrant(projectDir, grant, proposal, loaded.layers);
@@ -51,11 +58,31 @@ export async function prepareAuthorizationGrant(projectDir: string, proposal: Gr
   } else if (proposal.actionDigest || proposal.delegationRef || proposal.categories.some(c => c.startsWith('admin.'))) {
     throw new Error('Administrative scope requires the administrative tier');
   }
+  const question = authorizationGrantQuestion(grant);
+  grant.questionDigest = payloadDigest(question);
+  return { grant, question };
+}
+
+/** Keep the decision-critical scope visible in clients that collapse long form messages. */
+export function authorizationGrantSummary(grant: AuthorizationGrant) {
+  const tier = grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.tier : 'standard';
+  const digest = grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.actionDigest : undefined;
+  return [
+    `Tier: ${tier}. Action: ${grant.scope.categories.join(', ')} (${grant.scope.verbs.join(', ')}).`,
+    `${digest ? 'Action' : 'Scope'} digest: ${digest ?? payloadDigest(JSON.stringify(grant.scope))}.`,
+    `Expiry: ${grant.expiresAt}. Uses: ${grant.constraints.maxUses ?? 'unlimited'}.`,
+  ];
+}
+
+export function authorizationGrantQuestion(grant: AuthorizationGrant) {
+  const tier = grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.tier : 'standard';
   const list = (values: string[]) => values.map(value => JSON.stringify(value)).join(', ');
-  const question = [
+  return [
+    ...authorizationGrantSummary(grant),
     ...(grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? [`${grant.tier} action digest: ${grant.actionDigest}. Delegation: ${grant.delegationRef}.`,
       ...(grant.tier === 'break-glass' ? [`Emergency reason: ${JSON.stringify(grant.reason)}. Review opens by ${grant.reviewRequiredBy}. Issue and use notify configured channels.`] : [])] : []),
-    'Allow AIWG to perform the following actions automatically in the future?',
+    grant.constraints.maxUses === 1 ? `Allow AIWG to perform this ${tier} action once?`
+      : `Allow AIWG to perform these ${tier} actions within the expiry and use limits below?`,
     `Action categories: ${list(grant.scope.categories)}. Allowed verbs: ${list(grant.scope.verbs)}.`,
     `Only these targets (including workspace bindings): ${list(grant.scope.targets)}.`,
     `Only these environments: ${list(grant.scope.environments)}. Resource patterns: ${list(grant.scope.resources)}.`,
@@ -64,11 +91,9 @@ export async function prepareAuthorizationGrant(projectDir: string, proposal: Gr
       ? 'Emergency authority may bypass policy deny/review blocks for these administrative actions only. Secrets, exfiltration, destructive actions, production and platform prompts remain excluded.'
       : 'Secrets, destructive actions, production and policy overrides are excluded.',
     grant.expiresAt === 'until-revoked' ? 'Duration: until revoked.' : `Expires at ${JSON.stringify(grant.expiresAt)}.`,
-    grant.constraints.maxUses === undefined ? (proposal.tier === 'administrative' ? 'Single use per action digest.' : 'No use-count limit.') : `At most ${grant.constraints.maxUses} uses.`,
+    grant.constraints.maxUses === undefined ? 'No use-count limit.' : `At most ${grant.constraints.maxUses} uses.`,
     'Confirm to save this scope as a signed authorization grant, or decline to save nothing.',
   ].join('\n');
-  grant.questionDigest = payloadDigest(question);
-  return { grant, question };
 }
 
 /** Called only with a successful, explicit native confirmation, never model-supplied evidence. */
@@ -80,7 +105,10 @@ export async function recordConfirmedAuthorizationGrant(projectDir: string, gran
   grant.provenance.userTurnDigest = payloadDigest(JSON.stringify(result));
   assertAuthorizationGrant(grant);
   const expiry = Date.parse(grant.expiresAt);
-  if (grant.expiresAt !== 'until-revoked' && (!Number.isFinite(expiry) || Date.now() >= expiry)) throw new Error('Grant expired during confirmation');
+  if (grant.expiresAt !== 'until-revoked' && (!Number.isFinite(expiry) || Date.now() >= expiry)) {
+    if (Number.isFinite(expiry)) assertAuthorizationExpiry(grant.expiresAt, grant.createdAt);
+    throw new Error('Grant expired during confirmation');
+  }
   const ledger = openLedger(await effectSession(projectDir, 'custom'));
   if (grant.apiVersion === 'authorization-grant.aiwg.io/v2' && grant.tier === 'break-glass') {
     await recheckBreakGlassGrant(projectDir, grant);

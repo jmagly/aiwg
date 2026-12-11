@@ -330,47 +330,15 @@ describe('Runtime Info Command Handler', () => {
       consoleSpy.mockRestore();
     });
 
-    it('should bootstrap a missing runtime catalog before displaying summary', async () => {
+    it('leaves a missing catalog untouched and points to explicit discovery', async () => {
       const { runtimeInfoHandler } = await import('../../../../src/cli/handlers/runtime-info.js');
-
-      mockDiscovery.getSummary
-        .mockRejectedValueOnce(new Error('No catalog found. Run discovery first.'))
-        .mockResolvedValueOnce({
-          environment: {
-            os: 'Linux',
-            osVersion: '6.14.0-37-generic',
-            arch: 'x64',
-            shell: '/bin/bash',
-          },
-          resources: {
-            memoryAvailableGb: 16.5,
-            memoryTotalGb: 32.0,
-            diskFreeGb: 250.5,
-            cpuCores: 8,
-          },
-          toolCounts: {
-            core: 5,
-            languages: 3,
-            utilities: 7,
-            custom: 2,
-          },
-          totalTools: 17,
-          lastDiscovery: '2026-01-22T09:00:00Z',
-          catalogPath: '/mock/.aiwg/smiths/toolsmith/runtime.json',
-        });
-
+      mockDiscovery.getSummary.mockRejectedValueOnce(new Error('No catalog found. Run discovery first.'));
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-
       const result = await runtimeInfoHandler.execute(mockContext);
-
-      expect(mockDiscovery.getSummary).toHaveBeenCalledTimes(2);
-      expect(mockDiscovery.discover).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(
-        '\nNo runtime catalog found; bootstrapping catalog...'
-      );
-      expect(consoleSpy).toHaveBeenCalledWith('\nRuntime Environment Summary');
+      expect(mockDiscovery.getSummary).toHaveBeenCalledTimes(1);
+      expect(mockDiscovery.discover).not.toHaveBeenCalled();
+      expect(consoleSpy).toHaveBeenCalledWith("Run 'aiwg runtime-info --discover' to create one.");
       expect(result.exitCode).toBe(0);
-
       consoleSpy.mockRestore();
     });
   });

@@ -25,8 +25,8 @@ async function authorizationApi(module) {
   throw new Error('Authorization grant capture requires the built CLI package.');
 }
 
-export function registerAuthorizationTools(server, { projectRoot }) {
-  registerRoleAuthorizationTool(server, { projectRoot, authorizationApi, reply });
+export function registerAuthorizationTools(server, { projectRoot, authorizationTimeoutMs }) {
+  registerRoleAuthorizationTool(server, { projectRoot, authorizationApi, reply, authorizationTimeoutMs });
   const lookupSchema = z.strictObject({
     operation: z.enum(['list', 'search', 'explain']), status: z.enum(['active', 'expired', 'revoked']).optional(),
     query: z.string().min(1).max(4096).optional(), action: z.record(z.string(), z.unknown()).optional(),
@@ -57,9 +57,10 @@ export function registerAuthorizationTools(server, { projectRoot }) {
     inputSchema: proposalSchema,
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   }, async (args, extra) => {
+    let api;
     try {
       const proposal = proposalSchema.parse(args);
-      const api = await authorizationApi('authorization-capture');
+      api = await authorizationApi('authorization-capture');
       const sessionId = extra?.sessionId ?? connectionId;
       const identity = { sessionId, id: extra?.authInfo?.clientId ?? `session:${sessionId}` };
       const { grant, question } = await api.prepareAuthorizationGrant(projectRoot, proposal, identity);
@@ -70,14 +71,19 @@ export function registerAuthorizationTools(server, { projectRoot }) {
       const { result, requestId } = await elicitWithRequestId(server, {
         mode: 'form', message: question, requestedSchema,
         _meta: { 'aiwg.io/authorization-event': randomUUID() },
-      }, { signal: extra?.signal, relatedRequestId: extra?.requestId, timeout: 60_000 });
+      }, { signal: extra?.signal, relatedRequestId: extra?.requestId, timeout: authorizationTimeoutMs });
+      if (!extra?.signal?.aborted && (result?.action === 'decline'
+        || result?.action === 'accept' && result?.content?.confirm === 'decline')) {
+        return reply({ status: 'declined', reason: 'user-declined' });
+      }
       if (extra?.signal?.aborted || result?.action !== 'accept' || result?.content?.confirm !== 'confirm') {
         return reply({ status: 'not-recorded', reason: 'native-confirmation-required' });
       }
       return reply(await api.recordConfirmedAuthorizationGrant(projectRoot, grant, requestId, result));
-    } catch {
+    } catch (error) {
       // Do not echo arguments, raw questions, answers, or transport errors.
-      return reply({ status: 'not-recorded', reason: 'invalid-scope-or-confirmation-unavailable' }, true);
+      return reply(api?.authorizationExpiryRefusal(error)
+        ?? { status: 'not-recorded', reason: 'invalid-scope-or-confirmation-unavailable' }, true);
     }
   });
 }

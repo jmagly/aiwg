@@ -6,7 +6,7 @@ import { assertAuthorizationGrant, type AuthorizationGrantV2 } from '../effects/
 import { payloadDigest } from '../effects/identity.js';
 import { compileAccessRole } from '../roles/compile.js';
 import { assertRoleDelegation, roleAuthorityScope, roleBindingDigest, RoleAuthorizationError, type RoleAssignment } from '../roles/bundle.js';
-import { prepareAuthorizationGrant, type ConfirmationIdentity } from './authorization-capture.js';
+import { prepareAuthorizationGrant, authorizationGrantQuestion, type ConfirmationIdentity } from './authorization-capture.js';
 
 export interface RoleGrantProposal extends RoleAssignment {
   roleYaml: string; principal: string; delegationRef: string; expiresAt: string;
@@ -28,10 +28,11 @@ export async function prepareRoleAuthorizationGrant(projectDir: string, proposal
   const root = await readAuthorizationTrust(projectDir, ledger.now());
   const failure = grantDelegationFailure(root, grant, keyId, ledger.now(), ledger.now());
   if (failure) throw new RoleAuthorizationError(role.name, failure);
-  const question = [prepared.question, `Role: ${role.name}. YAML digest: ${role.digest}.`,
+  const question = [authorizationGrantQuestion(grant), `Role: ${role.name}. YAML digest: ${role.digest}.`,
     `Signer: ${proposal.principal}. Delegation: ${proposal.delegationRef}.`,
     `Compiled permissions: ${JSON.stringify(role)}.`, 'Exact role YAML:', proposal.roleYaml].join('\n');
   grant.questionDigest = payloadDigest(question);
   return { grant, question };
 }
 export { recordConfirmedAuthorizationGrant } from './authorization-capture.js';
+export { authorizationExpiryRefusal } from './authorization-expiry.js';

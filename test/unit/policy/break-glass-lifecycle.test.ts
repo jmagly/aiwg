@@ -24,6 +24,14 @@ const use = (f: Awaited<ReturnType<typeof breakGlassFixture>>, grantId: string) 
   f.action.category, f.action.inputDigest!, f.action.resources, { grantId });
 
 describe('break-glass lifecycle through existing admin consumers', () => {
+  it('names break-glass in a missing-grant refusal and a generic policy-expired refusal', async () => {
+    const f = await breakGlassFixture(roots);
+    await expect(requireAdministrativeAction(f.project, f.action.category, f.action.inputDigest!, f.action.resources))
+      .rejects.toThrow('Request a matching break-glass grant');
+    const issued = await f.issue();
+    vi.setSystemTime(new Date(Date.now() + 86401_000));
+    await expect(use(f, issued.grantId)).rejects.toThrow('Request a matching break-glass grant');
+  });
   it('authorizes policy-blocked admin actions and emits a linked receipt and notification per use', async () => {
     const f = await breakGlassFixture(roots);
     f.proposal.actionDigest = f.action.inputDigest = hitlDigest({ repair: true });

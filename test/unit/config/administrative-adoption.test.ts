@@ -152,8 +152,12 @@ describe('administrative config adoption', () => {
     const proposal = { tier: 'administrative' as const, actionDigest: f.proposal.digest, delegationRef: 'operator-standard',
       categories: [action.category], targets: [`repo:${action.repo}`], environments: ['local'], resources,
       verbs: ['apply'], maxImpact: 'medium' as const, expiresAt: new Date(Date.now() + 7200_000).toISOString() };
-    await expect(prepareAuthorizationGrant(f.root, proposal, { id: 'human', sessionId: 's' })).rejects.toThrow('ceiling exceeded');
-    await expect(prepareAuthorizationGrant(f.root, { ...proposal, expiresAt: new Date(Date.now() + 600_000).toISOString(), maxUses: 2 }, { id: 'human', sessionId: 's' })).rejects.toThrow('ceiling exceeded');
+    await expect(prepareAuthorizationGrant(f.root, proposal, { id: 'human', sessionId: 's' })).rejects.toMatchObject({
+      name: 'AuthorizationExpiryError', reason: 'expires-at-over-limit', maxLifetimeSeconds: 3600,
+      hostTime: expect.any(String), maximumExpiresAt: expect.any(String),
+      message: expect.stringContaining('expiresAt exceeds the allowed maximum lifetime'),
+    });
+    await expect(prepareAuthorizationGrant(f.root, { ...proposal, expiresAt: new Date(Date.now() + 600_000).toISOString(), maxUses: 2 }, { id: 'human', sessionId: 's' })).rejects.toThrow('Administrative use ceiling exceeded');
   });
   it('missing CLI values and unsigned standing authorization refuse headlessly', async () => {
     const f = await fixture(); const file = join(f.root, 'review.json'); await writeFile(file, JSON.stringify(f.proposal));

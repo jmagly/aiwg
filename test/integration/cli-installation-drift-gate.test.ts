@@ -169,11 +169,15 @@ describe('installation drift gate (#2559)', () => {
       expect(parsed.installation.drift.join(' ')).toContain(expectedReason);
     });
 
-    it('keeps aiwg runtime-info reachable', { timeout: CLI_TEST_TIMEOUT }, () => {
-      const result = runCli(['runtime-info'], makeConfig());
+    it('keeps aiwg runtime-info reachable without creating a missing catalog', { timeout: CLI_TEST_TIMEOUT }, () => {
+      const configDir = makeConfig();
+      const before = fs.readdirSync(configDir, { recursive: true });
+      const result = runCli(['runtime-info'], configDir);
       expect(result.exitCode).toBe(0);
       expect(result.stderr).toContain(DRIFT_WARNING);
-      expect(result.stdout).toContain('Runtime Environment Summary');
+      expect(result.stdout).toContain('No runtime catalog found.');
+      expect(result.stdout).toContain('runtime-info --discover');
+      expect(fs.readdirSync(configDir, { recursive: true })).toEqual(before);
     });
 
     it('blocks a representative mutation with AIWG_INSTALLATION_DRIFT semantics', { timeout: CLI_TEST_TIMEOUT }, () => {
