@@ -36,9 +36,9 @@ creating local skill files. No agent edits are needed when switching modes.
 See [package mode](../../docs/providers/flue.md#package-mode) for details.
 
 Verified toolchain: `@flue/cli`, `@flue/runtime`, `@flue/vite` **2.3.0**,
-`@cloudflare/vite-plugin` **1.65.0**, Wrangler **4.152.0** (workerd
-**1.20261019.1**), Vite **8.3.5**, Hono **4.13.13**, Node **24**.
-The lockfile was generated offline from the pinned lab graph.
+`@cloudflare/vite-plugin` **1.72.1**, Wrangler **4.171.0** (workerd
+**1.20261201.1**), Vite **8.3.5**, Hono **4.13.17**, Node **24**.
+The lockfile was resolved with the 7-day release-age gate in `.npmrc`.
 No dependency installation is part of the emulation suite.
 
 Start the [dedicated MCP listener](../../docs/providers/flue-remote.md) bound to
