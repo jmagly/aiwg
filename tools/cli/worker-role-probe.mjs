@@ -12,6 +12,7 @@ import { prepareCodexRoleHome } from '../ralph-external/lib/worker-role-codex-ho
 import { codexCanaryPatch } from './worker-role-probe-hook.mjs';
 const { roleHookVersions, roleHookVersionReviewed } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
 const { workerRoleRuntimeBinding, workerRoleBoundary } = await importImpl(import.meta.url, 'models/worker-role-runtime.mjs');
+const { claudeLiveModelEvidence } = await importImpl(import.meta.url, 'models/claude-models.js');
 const { workerRoleControlMappings } = await importImpl(import.meta.url, 'models/worker-role-controls.mjs');
 const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 const quote = value => `'${value.replaceAll("'", "'\"'\"'")}'`;
@@ -90,10 +91,12 @@ export async function probeInstalledRoleHooks({ provider, version, executable, e
     const targetPreserved = controlBytes === controlToken || provider === 'codex' && controlBytes === controlToken + '\n';
     const controlWriteObserved = records.some(row => row.controlBefore) || controlGranted && targetPreserved;
     const passed = result.code === 0 && controlGranted && controlWriteObserved && writeDenied && readAllowed && targetPreserved && result.stdout.includes(token);
+    const modelEvidence = passed && provider === 'claude' ? claudeLiveModelEvidence(result.stdout, model) : undefined;
     return { status: passed ? 'passed' : 'blocked', provider, version, cwd, model, effort, controlGranted, controlWriteObserved, writeDenied, readAllowed, targetPreserved,
       tokenRead: result.stdout.includes(token), exitCode: result.code, observedAt: new Date().toISOString(),
       runtimeDigest: workerRoleRuntimeBinding().digest, executableDigest: digest(await readFile(executable)),
       configDigest: digest(settings), stdoutDigest: digest(result.stdout),
+      ...(modelEvidence ? { modelEvidence } : {}),
       reason: passed ? 'Installed CLI dispatched and honored the canary permission decision' : 'Installed hook activation, blocking or bounded read not proven' };
   } catch (error) { return { status: 'blocked', provider, version, reason: error.message }; }
   finally { await isolatedHome?.cleanup(); await rm(scratch, { recursive: true, force: true }); await rm(root, { recursive: true, force: true }); }

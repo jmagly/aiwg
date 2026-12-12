@@ -12,7 +12,7 @@ import { checkCursorWorkerAuth } from './cursor-worker-auth.mjs';
 import { detectWorkerIsolation, probeWorkerNativeSandbox, workerNeedsNativeNamespaces, nativeSandboxProbeMessage } from '../ralph-external/lib/worker-isolation.mjs';
 
 import { checkCodexWorkerSandbox } from './codex-worker-sandbox-probe.mjs';
-import { qualifyRoleHookControls } from './worker-role-probe.mjs';
+import { probeInstalledRoleHooks, qualifyRoleHookControls } from './worker-role-probe.mjs';
 export { checkCodexWorkerSandbox } from './codex-worker-sandbox-probe.mjs';
 const { normalizeCodexSandboxSettings } = await importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs');
 const { workerRoleControlMappings } = await importImpl(import.meta.url, 'models/worker-role-controls.mjs');
@@ -336,14 +336,15 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
       const approvedModels = [];
       const missing = [];
       for (const model of new Set(configured.map(member => member.model))) {
-        const found = observed?.models?.find(entry => entry.id === model && entry.apiModelId === model && entry.llmProvider && entry.worker);
-        if (!found || found.worker.availability !== 'accessible') { missing.push(model); continue; }
+        if (!approveModel(model, observed)) missing.push(model);
+      }
+      function approveModel(model, source) {
+        const found = source?.models?.find(entry => entry.id === model && entry.apiModelId === model && entry.llmProvider && entry.worker);
+        if (!found || found.worker.availability !== 'accessible') return false;
         const approved = structuredClone(found);
         // Keep catalog facts and their timestamps. Approval cannot renew stale discovery,
         // invent context limits/data policy, or upgrade backend identity.
-        if (approved.worker.runtimeVersion !== row.installedVersion || approved.worker.accountScope !== accountScope) {
-          missing.push(model); continue;
-        }
+        if (approved.worker.runtimeVersion !== row.installedVersion || approved.worker.accountScope !== accountScope) return false;
         approved.worker.cliId = row.cli;
         approved.worker.endpointFingerprint = `local-cli:${row.cli}`;
         approved.worker.qualification = { status: 'qualified', roles: [...new Set(configured.filter(member => member.model === model).flatMap(member => member.roles))],
@@ -351,6 +352,7 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
         approved.worker.provenance.push({ fields: ['/qualification'], source: WORKER_OPERATOR_APPROVAL,
           kind: 'operator', observedAt: verifiedAt, digest: workerConfigDigest(approved.worker.qualification), confidence: 'reported' });
         approvedModels.push(approved);
+        return true;
       }
       const installation = { ...trusted, adapter, profile, cliVersion: row.installedVersion,
         executable, now: Date.now(), cwd: projectDir, workerWritableRoots, inputRoots: [projectDir], outputRoots: [projectDir], environment: Object.fromEntries(adapter.invocationProfiles[profile].envAllowlist
@@ -360,8 +362,26 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
         ...(codexSandbox ? { codexSandbox } : {}),
         effectiveConfigDigest: workerConfigDigest(policy), accountScope, policy, permissions: {},
         boundary: { kind: 'native', identity: 'operator-approved-cli', digest: workerConfigDigest(adapter.invocation), controls: [] } };
-      const roleHookCheck = await qualifyRoleHookControls(installation, { live: liveRoleHooks, driver,
-        model: approvedModels[0]?.id, effort: policy?.roleGuidance?.[configured[0]?.roles[0]]?.initialEffort ?? 'medium' });
+      const probeOptions = model => ({ live: liveRoleHooks, driver, model,
+        effort: policy?.roleGuidance?.[(configured.find(member => member.model === model) ?? configured[0])?.roles[0]]?.initialEffort ?? 'medium' });
+      // Claude lists no models. Its live check is also the only account evidence.
+      const liveModels = liveRoleHooks && adapter.provider === 'claude' && !cliConfig.localModels;
+      const firstModel = approvedModels[0]?.id ?? (liveModels ? missing[0] : undefined);
+      const roleHookCheck = await qualifyRoleHookControls(installation, probeOptions(firstModel));
+      if (liveModels) {
+        const { claudeLiveModelDiscovery } = await importImpl(import.meta.url, 'models/claude-models.js');
+        for (const model of [...missing]) {
+          const check = model === firstModel ? roleHookCheck : await probeInstalledRoleHooks({ ...probeOptions(model),
+            provider: adapter.provider, version: row.installedVersion, cwd: projectDir, executable,
+            environment: installation.environment, profile: adapter.invocationProfiles[profile] });
+          if (check?.status !== 'passed' || !check.modelEvidence) continue;
+          const live = claudeLiveModelDiscovery(check.modelEvidence, { cliId: row.cli, runtimeVersion: row.installedVersion,
+            accountBinding: accountScope, effort: check.effort, observedAt: check.observedAt, stdoutDigest: check.stdoutDigest });
+          if (!approveModel(model, live)) continue;
+          if (!observed?.models?.some(entry => entry.worker)) observed = live;
+          missing.splice(missing.indexOf(model), 1);
+        }
+      }
       if (adapter.provider === 'cursor') await checkCursorWorkerAuth({ executable, environment: installation.environment, cwd: projectDir });
       const codexSandboxChecks = [];
       if (adapter.provider === 'codex') {
@@ -425,6 +445,10 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
             + 'Catalog visibility alone does not establish accessibility. If Muse still omits is_current: true, '
             + 'this catalog cannot supply accessibility evidence; use a Muse version that supplies it before approval. '
             + `Then run \`aiwg doctor --probe-workers --qualify --cli ${row.cli} --yes\`; refreshing AIWG alone cannot supply missing native evidence.`;
+        } else if (adapter.provider === 'claude' && !cliConfig.localModels) {
+          warning += liveRoleHooks ? 'The live check did not show these exact models answering; see roleHookCheck. '
+            : 'Claude Code has no model-list command, so only a live call can show the account reaches a model. ';
+          warning += `Check the sign-in and model IDs, then run \`aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli ${row.cli} --yes\` (inference charges apply).`;
         } else warning += 'Refresh model discovery before qualifying again.';
       } else if (!invocationChecks.length) {
         warning = `No model invocation checks ran for ${row.cli}. Configure an enabled model/role member in parallelism.groups, `

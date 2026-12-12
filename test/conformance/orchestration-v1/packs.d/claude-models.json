@@ -1,0 +1,8 @@
+{
+  "T-OG-03": {
+    "testFiles": ["test/unit/models/claude-worker-qualification.test.ts"]
+  },
+  "T-OG-12": {
+    "testFiles": ["test/unit/models/claude-worker-qualification.test.ts"]
+  }
+}

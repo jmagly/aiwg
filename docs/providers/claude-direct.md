@@ -44,6 +44,28 @@ event. Health reuses `system/init`, `assistant`, `user/tool_result`, `stream_eve
 and `result`. Semantic handshake remains unqualified; owned process exit supplies
 stop evidence. The CLI does not write the renderer's `finalPath` directly.
 
+## Approving Claude as a worker
+
+Claude Code has no command that lists the models an account can use. The live role
+check supplies that evidence instead. It makes one short charged call for each Claude
+model in `parallelism.groups`:
+
+```bash
+aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli claude --yes
+```
+
+A model is approved only when the session, every assistant turn and the usage record
+name that exact model. The context and output limits come from the same usage record.
+A fallback to another model, or a failed run, approves nothing. Without
+`--qualify-role-hooks-live`, AIWG makes no call and reports Claude as `partial`.
+
+- Only the effort that was tested is approved. It is the role's `initialEffort` in
+  `models.json`.
+- Set the group's `execution.sandbox` to `workspace-write` or `read-only`. Claude's
+  profile limits its file tools by that setting and refuses `external`.
+- Run the command again after Claude Code updates, or when the evidence passes the
+  freshness limit (168 hours by default).
+
 The approved module exposes `interfaceVersion=1` and `register(factory)`. Its
 installed factory ID is `claude-direct`, distinct from the legacy `claude` ID, so
 both load orders coexist. Use the existing `workerAdapters:claude-direct` binding
