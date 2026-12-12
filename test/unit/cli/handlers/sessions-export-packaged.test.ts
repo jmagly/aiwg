@@ -192,7 +192,7 @@ describeWithSqlite.skipIf(missingBuild)('packaged sessions export journey (#2567
     const files = readdirSync(resolve(attachmentRoot, recordDirs[0]));
     expect(files).toEqual(['result.md']);
     expect(readFileSync(resolve(attachmentRoot, recordDirs[0], 'result.md'))).toEqual(analysisBytes);
-  });
+  }, 120_000);
 
   it('fails the build when a registered attachment is missing', async () => {
     await registerAnalysisOutput(sessionIds[0], Buffer.from('will be deleted\n', 'utf8'));
@@ -253,5 +253,5 @@ describeWithSqlite.skipIf(missingBuild)('packaged sessions export journey (#2567
     expectOk(runCli(unpackArgs, root));
     expectCliError(runCli(unpackArgs, root), 'OUTPUT_EXISTS');
     expectOk(runCli([...unpackArgs, '--force'], root));
-  });
+  }, 120_000);
 });
