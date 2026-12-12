@@ -5,6 +5,7 @@ export const unavailableLanes = {
   'config/vitest.flue-cloudflare-deployed.config.js': 'Manual only: paid Cloudflare Worker deployment requires explicit AIWG_FLUE_CF_DEPLOY=1 and account credentials; never automatic.',
   'config/vitest.uat-cockpit-live.config.js': 'Requires a live agentic-sandbox executor; the offline CI image does not provide that service.',
   'config/vitest.uat-daemon.config.js': 'Requires an authenticated provider CLI/account and a real daemon with isolated sockets.',
+  'config/vitest.uat-authorization-live.config.js': 'Manual signed-role UAT that calls paid vendor models; never run in CI.',
   'config/vitest.uat-fleet-sandbox.config.js': 'Requires live fleet SSH targets and agentic-sandbox hosts; unavailable in offline CI.',
   'config/vitest.uat-live.config.js': 'Requires authenticated Claude/Codex accounts and paid live provider calls.',
   'config/vitest.uat-serve-live.config.js': 'Requires a live agentic-sandbox service for aiwg serve integration.',
