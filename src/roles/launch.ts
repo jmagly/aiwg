@@ -3,11 +3,13 @@ import { lstat, readFile, writeFile } from 'node:fs/promises';
 import { payloadDigest } from '../effects/identity.js';
 import { qualificationDigest } from '../models/qualification-digest.mjs';
 import { workerRoleRuntimeBinding } from '../models/worker-role-runtime.mjs';
+import { inlineRoleHookCommand, roleHookConfigArgs } from '../models/worker-role-vendors.mjs';
 import type { WorkerExecution } from '../config/worker-parallelism.js';
 import type { WorkerAccessRoleBinding } from './worker.js';
 import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
 
 export interface RoleHookContext {
+  provider?: 'claude' | 'codex' | 'muse';
   accessRole: WorkerAccessRoleBinding; cwd: string; briefPath: string; briefDigest: string;
   finalPath: string; permissions: WorkerExecution; runtimeDigest: string; scriptDigest: string;
 }
@@ -34,9 +36,12 @@ export async function prepareRoleHookSettings(input: Omit<RoleHookContext, 'runt
 export async function readRoleHookSettings(invocation: Pick<WorkerResolvedInvocation,
   'argv' | 'accessRole' | 'cwd' | 'briefPath' | 'briefDigest' | 'finalPath' | 'envNames'>, permissions?: WorkerExecution) {
   const name = invocation.accessRole!.name, args = invocation.argv ?? [];
-  if (args.filter(arg => arg === '--settings').length !== 1 || ['--bare', '--safe-mode'].some(flag => args.includes(flag))
+  const provider = args.includes('--settings') ? 'claude' : args.some(arg => arg.startsWith('hooks.PreToolUse=')) ? 'codex' : 'muse';
+  if (provider === 'claude' && args.filter(arg => arg === '--settings').length !== 1 || ['--bare', '--safe-mode'].some(flag => args.includes(flag))
     || invocation.envNames?.includes('CLAUDE_CODE_SAFE_MODE')) throw new Error(`Role '${name}': active per-launch hook settings required`);
-  const path = args[args.indexOf('--settings') + 1];
+  const inline = provider === 'claude' ? undefined : inlineRoleHookCommand(args, provider);
+  const inlineContext = inline ? JSON.parse(Buffer.from(inline.encoded, 'base64').toString('utf8')) as RoleHookContext : undefined;
+  const path = inlineContext ? renderRoleHookSettings(inlineContext).path : args[args.indexOf('--settings') + 1];
   if (typeof path !== 'string' || !path.startsWith('/') || path.includes('\0')) throw new Error(`Role '${name}': invalid hook settings path`);
   const info = await lstat(path);
   if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1) throw new Error(`Role '${name}': unsafe hook settings`);
@@ -46,6 +51,13 @@ export async function readRoleHookSettings(invocation: Pick<WorkerResolvedInvoca
   const match = / '([A-Za-z0-9+/=]+)' '(sha256:[a-f0-9]{64})'$/.exec(command ?? '');
   if (!match || payloadDigest(match[1]) !== match[2]) throw new Error(`Role '${name}': invalid hook command`);
   const context = JSON.parse(Buffer.from(match[1], 'base64').toString('utf8')) as RoleHookContext;
+  if ((context.provider ?? 'claude') !== provider || inline && (inline.encoded !== match[1] || inline.digest !== match[2])) throw new Error(`Role '${name}': hook provider binding changed`);
+  if (inline) {
+    const expected = roleHookConfigArgs(provider, bytes.toString('utf8'));
+    const start = args.indexOf(expected[0]);
+    if (start < 0 || expected.some((arg, index) => args[start + index] !== arg)
+      || args.filter(arg => arg.startsWith('hooks') || arg === '--dangerously-bypass-hook-trust').length !== (provider === 'codex' ? 2 : 1)) throw new Error(`Role '${name}': hook configuration changed`);
+  }
   if (renderRoleHookSettings(context).settings !== bytes.toString('utf8')
     || qualificationDigest(context.accessRole) !== qualificationDigest(invocation.accessRole)
     || ['cwd', 'briefPath', 'briefDigest', 'finalPath'].some(key => context[key as keyof RoleHookContext] !== invocation[key as keyof typeof invocation])

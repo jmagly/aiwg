@@ -5631,7 +5631,7 @@ describe('review 11 populated default driver equivalence', () => {
         // private installed copy back to the current/frozen dependency graph.
         const source = (await readFile(adapterPath, 'utf8')).replace(
           /from '(\.[^']+)'/g, (_match, relative) => `from '${pathToFileURL(path.resolve(path.dirname(adapterPath), relative)).href}'`).replace(
-          /importImpl\(import.meta.url, '(config\/codex-worker-sandbox|models\/worker-role-controls)\.mjs'\)/g,
+          /importImpl\(import.meta.url, '(config\/codex-worker-sandbox|models\/worker-role-controls|models\/worker-role-vendors)\.mjs'\)/g,
           (_match, owner) => `importImpl(${JSON.stringify(pathToFileURL(adapterPath).href)}, '${owner}.mjs')`);
         await writeFile(path.join(configDir, 'driver.mjs'), source, { mode: 0o600 });
         await writeFile(path.join(configDir, 'package.json'), JSON.stringify({ name: 'fixture-codex', version: adapter.adapterVersion, type: 'module' }), { mode: 0o600 });

@@ -84,6 +84,8 @@ import { ProviderAdapter, registerProvider } from './provider-adapter.mjs';
 import { classifyWorkerHealthFailure, healthEventMatchesBinding } from './worker-health.mjs';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
+import { importImpl } from '../../_resolve-impl.mjs';
+const { workerRoleHookArgs } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
 
 const museEffortValues = JSON.parse(readFileSync(new URL('../../../agentic/code/providers/model-capabilities.v1.json', import.meta.url), 'utf8')).providers.muse.effortValues;
 
@@ -189,6 +191,8 @@ export class MuseAdapter extends ProviderAdapter {
       throw new Error('Muse requires an explicit host-controlled workspace trust mapping');
     }
     const args = ['exec', '--json', '--provider', 'meta', '--model', model, '--reasoning-effort', effort,
+      ...(permissions.roleName ? ['--preset', 'native-basic'] : []),
+      ...workerRoleHookArgs('muse', invocation, permissions),
       '--workspace', cwd, ...trust, '--approval-mode', 'never', '--approval-judge', 'off', '--max-model-steps', String(health.maxSteps),
       ...schema, '--prompt-file', briefPath];
     if (permissions.sandbox === 'read-only') args.push('--disable-write', '--disable-shell');

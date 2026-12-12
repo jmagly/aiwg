@@ -173,7 +173,7 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
     } else {
       const argv = result.argv.map(token => token === result.briefPath ? promptPath : token);
       const guard = path.join(root, 'tools/ralph-external/lib/worker-shell-capture.mjs');
-      const command = result.accessRole && qualification.adapter.provider === 'claude'
+      const command = result.accessRole && ['claude', 'codex', 'muse'].includes(qualification.adapter.provider)
         ? [process.execPath, guard, '--execute-role', JSON.stringify(result)] : argv;
       const worker = `${deadline}env -i${environment ? ` ${environment}` : ''} ${markers} ${command.map(quote).join(' ')}`;
       const outputs = `> ${quote(result.stdoutPath)} 2> ${quote(result.stderrPath)}`;

@@ -106,19 +106,26 @@ describe('Claude per-launch role enforcement', () => {
           reversible: true, maxImpact: 'low', expiresAt } } } };
     await writeFile(join(context.cwd, '.aiwg/aiwg.config'), JSON.stringify(config));
     const encoded = Buffer.from(JSON.stringify(context)).toString('base64');
-    const invoke = (payload: unknown) => new Promise<any>((resolve, reject) => {
+    const invoke = (payload: unknown, provider = 'claude') => new Promise<any>((resolve, reject) => {
+      const encoded = Buffer.from(JSON.stringify({ ...context, provider })).toString('base64');
       const child = execFile(process.execPath, ['tools/ralph-external/lib/worker-role-hook.mjs', encoded, payloadDigest(encoded)],
         { timeout: 20_000, env: { ...childTempEnv(), HOME: context.cwd, AIWG_CONFIG: join(context.cwd, '.config'), PATH: process.env.PATH,
           NODE_ENV: 'test', AIWG_EFFECT_LEDGER_TEST_KEY: testKeySeedHex('a') } },
         (error, stdout) => error ? reject(error) : resolve(JSON.parse(stdout)));
       child.stdin!.end(JSON.stringify(payload));
     });
-    for (const payload of [event('Write'), event('Edit'), event('Read', 'src/a.md'), event('Read', 'docs/link/a.md')]) {
-      expect(decision(await invoke(payload))).toBe('deny');
+    for (const provider of ['claude', 'codex', 'muse']) {
+      const vendorEvent = (tool: string, path = 'docs/a.md') => provider === 'claude' ? event(tool, path)
+        : { hook_event_name: 'PreToolUse', tool_name: { Read: 'read_file', Write: 'write_file', Edit: provider === 'codex' ? 'apply_patch' : 'edit_file' }[tool], tool_input: { path } };
+      for (const payload of [vendorEvent('Write'), vendorEvent('Edit'), vendorEvent('Read', 'src/a.md'), vendorEvent('Read', 'docs/link/a.md')]) {
+        const output = await invoke(payload, provider);
+        expect(decision(output)).toBe('deny'); expect(output.hookSpecificOutput.permissionDecisionReason).toContain("Role 'research'");
+      }
+      const allowed = await invoke(vendorEvent('Read'), provider);
+      expect(provider === 'claude' ? decision(allowed) : allowed).toEqual(provider === 'claude' ? 'allow' : {});
     }
-    expect(decision(await invoke(event()))).toBe('allow');
     const log = await readFile(join(context.cwd, '.aiwg/activity.log'), 'utf8');
-    expect(log.match(/aiwg-role-decision:/g)).toHaveLength(5);
+    expect(log.match(/aiwg-role-decision:/g)).toHaveLength(15);
   });
   it('audits Write/Edit, outside, excluded and symlink reads; the shipped research gate still refuses reads', async () => {
     const { context } = await fixture();
@@ -268,7 +275,7 @@ describe('probed OS role boundary and installation binding', () => {
   });
   it('binds hook and boundary bytes in the existing qualification digest and refuses changed bindings', async () => {
     const { role } = await fixture();
-    const controls = workerRoleControlMappings('claude', '2.1.337');
+    const controls = workerRoleControlMappings('claude', '2.1.337', { status: 'passed', evidence: 'synthetic' });
     const boundary = workerRoleBoundary();
     const driver: any = { qualification: { boundary, adapter: { invocationProfiles: { direct: { controls } } } } };
     expect(() => assertWorkerRoleControls(role, driver, 'direct')).not.toThrow();
@@ -283,7 +290,7 @@ describe('probed OS role boundary and installation binding', () => {
     for (const vendor of ['codex', 'muse']) {
       const mapping = workerRoleControlMappings(vendor, vendor === 'codex' ? '0.163.0' : '1.4.28');
       expect(mapping.roleGates.support).toBe('unqualified');
-      expect(mapping.roleGates.mapping).toContain('blocking, trust and per-launch registration');
+      expect(mapping.roleGates.mapping).toContain('conductor-run live probe');
     }
   });
 });

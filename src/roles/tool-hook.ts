@@ -35,7 +35,7 @@ export async function prepareWorkerRoleReceiptPaths(cwd: string): Promise<string
   await ensurePrivateDirectory(receipts, 'Role receipt directory must be private');
   return [ledger.paths().root, receipts];
 }
-const fileTools = ['Read', 'Write', 'Edit', 'Glob', 'Grep'];
+const fileTools = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'apply_patch'];
 /** Never accept category, impact, approval or blast radius from a tool payload. */
 export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessRole, brief: Brief,
   payload: unknown, assignment = { repo: 'worker', environment: 'local', agent: 'worker' },
@@ -46,6 +46,8 @@ export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessR
     return deny('unsupported or malformed PreToolUse action; administrative actions require their existing reviewed consumer');
   }
   const tool = event.tool_name!;
+  if (tool === 'apply_patch') return { ...deny('opaque multi-file patch is outside the supported role tool surface'),
+    action: { tool: 'Edit', paths: [], blastRadius: 'medium', category: 'repo.edit' } };
   const search = tool === 'Grep' || tool === 'Glob';
   const inputPath = event.tool_input[search ? 'path' : 'file_path'] ?? (search ? cwd : undefined);
   if (typeof inputPath !== 'string' || !inputPath || inputPath.includes('\0')) return deny('missing bounded file path');
@@ -97,10 +99,10 @@ export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessR
 /** All levels retain decisions. Detail increases without recording tool input
  * contents (which can contain credentials). Audit failure must block the call. */
 export async function auditWorkerToolDecision(cwd: string, role: CompiledAccessRole, decision: Decision,
-  action?: RoleAction): Promise<void> {
+  action?: RoleAction, runDigest?: string): Promise<void> {
   const storage = await resolveStorage('activity_log', cwd);
   if (!storage.append) throw new Error(`Role '${role.name}': atomic activity audit unavailable`);
-  const record = { role: role.name, roleDigest: role.digest, level: role.auditLevel, ...decision,
+  const record = { role: role.name, roleDigest: role.digest, level: role.auditLevel, ...decision, ...(runDigest ? { runDigest } : {}),
     ...(role.auditLevel !== 'minimal' && action ? { tool: action.tool, paths: action.paths } : {}),
     ...(role.auditLevel === 'verbose' && action ? { blastRadius: action.blastRadius, category: action.category } : {}) };
   await storage.append('activity.log', '\n' + formatEntry({ timestamp: new Date(), operation: 'query',

@@ -13,6 +13,7 @@ Options:
   --scope <scope>       Verification scope: project or user
   --user                Alias for --scope user
   --qualify             With --probe-workers, record installation and configured model/role approval
+  --qualify-role-hooks-live With --qualify, run model-backed hook canaries (charges apply); default remains offline
   --list-approvals      With --probe-workers, list recorded approvals offline (supports --json)
   --forget-approval PATH With --probe-workers --yes, remove approvals for this workspace
   --yes                 Confirm worker qualification or approval removal

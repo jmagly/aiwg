@@ -15,6 +15,8 @@ export async function readRoleHookContext(encoded, expected) {
   return context;
 }
 export async function runWorkerRoleHook(context, payload) {
+  const { normalizeRoleHookPayload, roleHookWireOutput } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
+  payload = normalizeRoleHookPayload(context.provider ?? 'claude', payload);
   const { recheckWorkerRoleBinding } = await importImpl(import.meta.url, 'roles/worker.js');
   const { compileAccessRole, blastRadii } = await importImpl(import.meta.url, 'roles/compile.js');
   const { readWorkerScope } = await importImpl(import.meta.url, 'serve/worker-scope.mjs');
@@ -49,9 +51,8 @@ export async function runWorkerRoleHook(context, payload) {
   // Even verification refusals are recorded; unauthenticated input never sets
   // the audit level. The launch context pins that compiled level.
   role ??= { name: context.accessRole.name, digest: context.accessRole.digest, auditLevel: context.permissions.auditLevel ?? 'verbose' };
-  await auditWorkerToolDecision(context.cwd, role, result.decision, result.action);
-  return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: result.decision.decision,
-    permissionDecisionReason: result.decision.reason } };
+  await auditWorkerToolDecision(context.cwd, role, result.decision, result.action, digest(context.finalPath));
+  return roleHookWireOutput(context.provider ?? 'claude', result.decision);
 }
 export async function workerRoleHookCommand(args, input = process.stdin, output = process.stdout, errors = process.stderr) {
   let roleName = 'unknown';

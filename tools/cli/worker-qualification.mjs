@@ -12,7 +12,7 @@ import { checkCursorWorkerAuth } from './cursor-worker-auth.mjs';
 import { detectWorkerIsolation, probeWorkerNativeSandbox, workerNeedsNativeNamespaces, nativeSandboxProbeMessage } from '../ralph-external/lib/worker-isolation.mjs';
 
 import { checkCodexWorkerSandbox } from './codex-worker-sandbox-probe.mjs';
-import { requireRoleIsolation } from '../ralph-external/lib/worker-role-boundary.mjs';
+import { qualifyRoleHookControls } from './worker-role-probe.mjs';
 export { checkCodexWorkerSandbox } from './codex-worker-sandbox-probe.mjs';
 const { normalizeCodexSandboxSettings } = await importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs');
 const { workerRoleControlMappings } = await importImpl(import.meta.url, 'models/worker-role-controls.mjs');
@@ -114,8 +114,11 @@ async function installedDriver(packageRoot, adapter) {
   if (['codex', 'claude'].includes(id)) await visit(resolveImpl(pathToFileURL(filename).href, 'models/worker-role-controls.mjs'));
   // Muse's renderer has no dynamic import, but qualification must still pin the mapping bytes.
   if (id === 'muse') await visit(path.join(packageRoot, 'dist/src/models/worker-role-controls.mjs'));
-  if (id === 'claude') {
-    for (const file of ['tools/ralph-external/lib/worker-role-hook.mjs', 'tools/ralph-external/lib/worker-role-boundary.mjs',
+  // Unreviewed CLI versions cannot launch a role. Avoid binding unused role
+  // dependencies into their ordinary baseline (and every bounded store row).
+  if (['claude', 'codex', 'muse'].includes(id)
+    && Object.values(adapter.invocationProfiles ?? {}).some(profile => profile.controls.audit?.support === 'external')) {
+    for (const file of ['tools/ralph-external/lib/worker-role-hook.mjs', 'tools/cli/worker-role-probe.mjs', 'tools/cli/worker-role-probe-hook.mjs', 'tools/ralph-external/lib/worker-role-boundary.mjs',
       'dist/src/roles/launch.js', 'dist/src/roles/tool-hook.js', 'dist/src/roles/worker.js']) await visit(path.join(packageRoot, file));
   }
   return { modules, runtimeFiles: [...runtimeFiles] };
@@ -231,7 +234,7 @@ async function factoryQualificationBlockers(targets, config, registry, observati
 }
 
 export async function qualifyProbedWorkers({ projectDir, packageRoot, config, registry, section,
-  yes = false, dryRun = false, cli, detectIsolation, probeNativeSandbox }) {
+  yes = false, dryRun = false, cli, detectIsolation, probeNativeSandbox, liveRoleHooks = false }) {
   const host = await importImpl(import.meta.url, 'models/worker-installation.mjs');
   const { WORKER_OPERATOR_APPROVAL } = await importImpl(import.meta.url, 'models/provider-policy.js');
   const { ConfigLoader } = await importImpl(import.meta.url, 'models/config-loader.js');
@@ -276,7 +279,7 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
   if (!dryRun && !yes) {
     const terminal = createInterface({ input: process.stdin, output: process.stderr });
     try {
-      const answer = await terminal.question(`Record installation and configured model/role approval for ${JSON.stringify(targets)} and apply store changes ${JSON.stringify(storeChanges)}? This trusts the local CLI; no live model call is performed; Codex runs a sandboxed shell no-op and, only with flake.nix, an offline Nix readiness probe unless sandbox=external. ${accountScopeNotice} [y/N]: `);
+      const answer = await terminal.question(`Record installation and configured model/role approval for ${JSON.stringify(targets)} and apply store changes ${JSON.stringify(storeChanges)}? This trusts the local CLI; ${liveRoleHooks ? 'LIVE role hook probes call a model and can incur charges' : 'no live model call is performed'}; Codex runs a sandboxed shell no-op and, only with flake.nix, an offline Nix readiness probe unless sandbox=external. ${accountScopeNotice} [y/N]: `);
       if (!/^y(es)?$/i.test(answer.trim())) return { status: 'declined', accountScopeNotice, targets, storeChanges, results: [] };
     } finally { terminal.close(); }
   }
@@ -352,24 +355,8 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
         ...(codexSandbox ? { codexSandbox } : {}),
         effectiveConfigDigest: workerConfigDigest(policy), accountScope, policy, permissions: {},
         boundary: { kind: 'native', identity: 'operator-approved-cli', digest: workerConfigDigest(adapter.invocation), controls: [] } };
-      if (adapter.provider === 'claude' && row.installedVersion === '2.1.337') {
-        // The ordinary CLI baseline remains usable when role isolation is
-        // unavailable; role controls retain the exact probe refusal reason.
-        try {
-          requireRoleIsolation('qualification');
-          const { workerRoleBoundary } = await importImpl(import.meta.url, 'models/worker-role-runtime.mjs');
-          installation.boundary = workerRoleBoundary();
-          // Operator approval of the CLI baseline and a namespace probe do
-          // not prove that managed vendor policy permits this command hook.
-          // Retain refusal until an enforcing installation supplies that proof.
-          adapter.invocationProfiles[profile].controls.roleGates = { support: 'unqualified',
-            mapping: 'Claude PreToolUse exists; hook activation and blocking under installed managed policy require enforcing-installation qualification; namespace proof alone is insufficient',
-            evidence: 'installed CLI contract and offline hook payload tests; no live vendor hook qualification' };
-        } catch (error) {
-          for (const name of ['paths', 'roleGates', 'audit']) adapter.invocationProfiles[profile].controls[name] = {
-            support: 'unqualified', mapping: error.message, evidence: 'live systemd namespace probe' };
-        }
-      }
+      const roleHookCheck = await qualifyRoleHookControls(installation, { live: liveRoleHooks, driver,
+        model: approvedModels[0]?.id, effort: policy?.roleGuidance?.[configured[0]?.roles[0]]?.initialEffort ?? 'medium' });
       if (adapter.provider === 'cursor') await checkCursorWorkerAuth({ executable, environment: installation.environment, cwd: projectDir });
       const codexSandboxChecks = [];
       if (adapter.provider === 'codex') {
@@ -438,8 +425,10 @@ export async function qualifyProbedWorkers({ projectDir, packageRoot, config, re
         warning = `No model invocation checks ran for ${row.cli}. Configure an enabled model/role member in parallelism.groups, `
           + `then run \`aiwg doctor --probe-workers --qualify --cli ${row.cli} --yes\`.`;
       }
-      const partial = !invocationChecks.length || (['cursor', 'muse'].includes(adapter.provider) && missing.length > 0);
+      const partial = !invocationChecks.length || (['cursor', 'muse'].includes(adapter.provider) && missing.length > 0)
+        || (liveRoleHooks && roleHookCheck?.status !== 'passed');
       results.push({ cli: row.cli, status: partial ? 'partial' : 'qualified', models: approvedModels.map(model => model.id), invocationChecks,
+        ...(roleHookCheck ? { roleHookCheck } : {}),
         ...(codexSandboxChecks.length ? { codexSandboxChecks } : {}),
         ...(warning ? { warning } : {}) });
     } catch (error) { results.push({ cli: row.cli, status: 'failed', message: error.message }); }

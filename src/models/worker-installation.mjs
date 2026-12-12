@@ -200,7 +200,7 @@ export async function prepareInstalledWorkerInvocation(instance, invocation, qua
     }
     if (result.transport === 'shell') {
       let roleHookSettingsPath;
-      if (result.accessRole && qualification.adapter.provider === 'claude') {
+      if (result.accessRole && ['claude', 'codex', 'muse'].includes(qualification.adapter.provider)) {
         const { readRoleHookSettings } = await import('../roles/launch.js');
         roleHookSettingsPath = (await readRoleHookSettings(result, qualification.permissions)).settingsPath;
       }
