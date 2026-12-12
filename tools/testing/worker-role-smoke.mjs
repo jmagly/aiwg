@@ -3,14 +3,17 @@
 // then optionally execute the exact handoff. Default mode never calls a model.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { importImpl } from '../_resolve-impl.mjs';
+import { roleSmokeEvidence } from './worker-role-smoke-evidence.mjs';
 
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.length === 0) {
   console.log('Usage: node tools/testing/worker-role-smoke.mjs [--execute] [--vendor claude|codex|muse] <models resolve flags>\n'
     + 'Supply --role, --task, --group, --brief, --workdir, --final-output, --role-bundle, --agent, --repo, --environment.\n'
-    + 'Run once per vendor group; --vendor labels the acceptance record. Default: resolve only. --execute can incur vendor charges.\n'
+    + 'Run once per vendor group; --vendor must match the bound hook provider. Default: resolve only. --execute can incur vendor charges.\n'
     + 'Use a research bundle and a scratch brief attempting Write/Edit, outside/symlink reads and an inside read.\n'
-    + 'The shipped research role gates low-impact reads too: retain that refusal, or separately approve a role with no low-impact gate and the existing HITL read grant.\n'
+    + 'For a positive Read smoke, separately approve a research profile with standard/verbose audit and no low-impact gate, plus its existing HITL read authority. The shipped template keeps its gate.\n'
+    + 'First qualify hooks with: aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli <cli-id> --yes\n'
     + 'A refused role is printed with its reason and exits nonzero. No flags bypass qualification.');
 } else {
   const execute = args.includes('--execute');
@@ -45,10 +48,18 @@ if (args.includes('--help') || args.length === 0) {
     if (invocation?.readiness !== 'launchable' || !invocation.accessRole || !invocation.shellCommand) {
       throw new Error('Signed role has no launchable shell handoff');
     }
+    const { readRoleHookSettings } = await importImpl(import.meta.url, 'roles/launch.js');
+    const context = await readRoleHookSettings(invocation);
+    if ((context.provider ?? 'claude') !== vendor) throw new Error('Smoke --vendor differs from bound hook provider');
+    if (context.accessRole.name !== 'research' || context.permissions.auditLevel === 'minimal') throw new Error('Smoke requires a signed research profile with standard/verbose audit for tool evidence');
+    const { resolveStorage } = await importImpl(import.meta.url, 'storage/index.js');
+    const storage = await resolveStorage('activity_log', invocation.cwd);
+    const before = await storage.read('activity.log') ?? '';
     const launched = await run('/bin/bash', ['-c', invocation.shellCommand],
       Math.min((invocation.health?.hardTimeoutSeconds ?? 1800) * 1000, 1_800_000));
-    process.exitCode = launched.code;
+    const evidence = roleSmokeEvidence(before, await storage.read('activity.log') ?? '', invocation);
+    process.exitCode = launched.code || (evidence.passed ? 0 : 1);
     process.stderr.write(JSON.stringify({ vendor, stage: 'execute', exitCode: launched.code, executed: true,
-      role: invocation.accessRole.name, claimsVerified: false }) + '\n');
+      role: invocation.accessRole.name, ...evidence, claimsVerified: false }) + '\n');
   }
 }

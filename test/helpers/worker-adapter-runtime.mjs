@@ -14,6 +14,7 @@ export async function copyWorkerAdapterRuntime(base, packageRoot) {
   await copyFile(resolve('src/models/qualification-digest.mjs'), join(base, 'src/models/qualification-digest.mjs'));
   await copyFile(resolve('src/models/worker-role-controls.mjs'), join(base, 'src/models/worker-role-controls.mjs'));
   await copyFile(resolve('src/models/worker-role-runtime.mjs'), join(base, 'src/models/worker-role-runtime.mjs'));
+  await copyFile(resolve('src/models/worker-role-vendors.mjs'), join(base, 'src/models/worker-role-vendors.mjs'));
   await writeFile(join(base, 'src/models/opencode-worker-model.mjs'), `export * from ${JSON.stringify(resolve('src/models/opencode-worker-model.mjs'))};\n`);
 }
 

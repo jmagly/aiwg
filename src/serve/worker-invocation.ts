@@ -329,8 +329,8 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
     let effectiveHealth = resolveWorkerEffectiveHealth(healthConfig, healthInput);
     const invocationId = expected?.invocationId ?? randomUUID();
     let transport: Awaited<ReturnType<typeof buildWorkerInvocationTransport>>;
-    const roleHookSettingsPath = accessRole && adapter.provider === 'claude'
-      ? await prepareRoleHookSettings({ accessRole: accessRole.binding, cwd: request.workdir,
+    const roleHookSettingsPath = accessRole && ['claude', 'codex', 'muse'].includes(adapter.provider)
+      ? await prepareRoleHookSettings({ provider: adapter.provider as 'claude' | 'codex' | 'muse', accessRole: accessRole.binding, cwd: request.workdir,
         briefPath: request.brief, briefDigest: briefDigest ?? '', finalPath, permissions: tuple.permissions }) : undefined;
     try {
       transport = await buildWorkerInvocationTransport(driver, { invocationId, selected: structuredClone(selected), permissions: structuredClone(tuple.permissions),

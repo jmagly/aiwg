@@ -6,6 +6,7 @@ import { normalizeProviderDefinitionId } from '../providers/provider-definitions
 import { workerVersionRangeMismatch } from './worker-installation.mjs';
 import { workerModelKey } from './worker-selection-policy.js';
 import { stripCodexSandboxArgs } from '../config/codex-worker-sandbox.mjs';
+import { stripWorkerRoleHookArgs } from './worker-role-vendors.mjs';
 import { qualificationDigest } from './qualification-digest.mjs';
 export interface WorkerBoundary {
   kind: 'native' | 'os' | 'executor';
@@ -87,6 +88,7 @@ export function assertOperatorWorkerNativeArgv(adapter: WorkerAdapterMetadata, a
   selected: { model: string; effort: { value: string | null } }, permissions?: WorkerExecution): void {
   if (!hasOperatorWorkerNativeRenderer(adapter)) return;
   let args = argv.slice(1);
+  if (permissions?.roleName && ['codex', 'muse'].includes(adapter.provider)) args = stripWorkerRoleHookArgs(args, adapter.provider).args;
   const requirePair = (flag: string, value: string): void => {
     if (args.filter(token => token === flag).length !== 1 || args[args.indexOf(flag) + 1] !== value) {
       throw new Error(`Requested native worker control is absent or ambiguous: ${flag}`);
@@ -139,6 +141,10 @@ export function assertOperatorWorkerNativeArgv(adapter: WorkerAdapterMetadata, a
     return;
   }
   if (adapter.provider === 'muse') {
+    if (permissions?.roleName) {
+      requirePair('--preset', 'native-basic');
+      const index = args.indexOf('--preset'); args.splice(index, 2);
+    }
     requirePair('--provider', 'meta');
     requirePair('--model', selected.model);
     if (selected.effort.value === null) throw new Error('Muse requires explicit effort');

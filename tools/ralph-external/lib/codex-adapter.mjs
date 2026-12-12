@@ -22,6 +22,7 @@
 import { importImpl } from '../../_resolve-impl.mjs';
 const { codexSandboxArgs } = await importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs');
 const { codexWorkerNetworkArgs } = await importImpl(import.meta.url, 'models/worker-role-controls.mjs');
+const { workerRoleHookArgs } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
 
 import { ProviderAdapter, registerProvider } from './provider-adapter.mjs';
 import { classifyWorkerHealthFailure, healthEventMatchesBinding } from './worker-health.mjs';
@@ -261,6 +262,7 @@ export class CodexAdapter extends ProviderAdapter {
       '--no-daemon',
       'exec',
       '--ignore-user-config',
+      ...workerRoleHookArgs('codex', invocation, permissions),
       '-m', model,
       '-c', `model_reasoning_effort=${JSON.stringify(effort)}`,
       ...codexSandboxArgs(invocation.codexSandbox, sandbox, false, invocation.cliVersion),

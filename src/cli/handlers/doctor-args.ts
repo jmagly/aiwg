@@ -4,7 +4,7 @@ import { argsTerminatorIndex, hasPositionalOrSwitch, requireFlagValue, valueToke
 export function parsePublicDoctorFlags(args: string[]) {
   const valueFlags = ['--provider', '--bundle', '--scope', '--context-baseline', '--context-budget-tokens', '--cli', '--forget-approval', '--group'];
   const knownFlags = new Set([
-    ...valueFlags, '--list-approvals', '--all-providers', '--probe-workers', '--qualify', '--yes', '--dry-run', '--no-budget-check', '--strict-context', '--json',
+    ...valueFlags, '--list-approvals', '--all-providers', '--probe-workers', '--qualify', '--qualify-role-hooks-live', '--yes', '--dry-run', '--no-budget-check', '--strict-context', '--json',
     '--resources', '--decision-offload', '--fix', '--deployment', '--user', '--verbose', '-v', '--project-local', '--quiet', '--help', '-h',
   ]);
   const hasSwitch = (name: string): boolean => hasPositionalOrSwitch(args, name, valueFlags);
@@ -22,6 +22,7 @@ export function parsePublicDoctorFlags(args: string[]) {
     }
   }
   if (hasSwitch('--fix') && !hasSwitch('--decision-offload')) throw new Error('--fix requires --decision-offload');
+  if (hasSwitch('--qualify-role-hooks-live') && (!hasSwitch('--probe-workers') || !hasSwitch('--qualify'))) throw new Error('--qualify-role-hooks-live requires --probe-workers --qualify');
   if (values.get('--group') !== undefined && !hasSwitch('--resources')) throw new Error('--group requires --resources');
   if (hasSwitch('--resources') && (['--probe-workers', '--decision-offload', '--deployment', '--user', '--project-local'].some(hasSwitch) || values.get('--scope') !== undefined)) {
     throw new Error('--resources must run separately from other doctor modes');

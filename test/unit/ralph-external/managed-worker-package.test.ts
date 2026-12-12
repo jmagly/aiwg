@@ -38,6 +38,7 @@ describe('T-OG-14 packaged managed one-shot entry point', () => {
     await writeFile(join(root, 'package.json'), JSON.stringify({ name, type: 'module' }));
     await symlink(join(source, 'node_modules'), join(root, 'node_modules'), 'dir');
     const toolFiles = ['tools/_resolve-impl.mjs', 'tools/ralph-external/session-launcher.mjs',
+      'tools/cli/worker-role-probe.mjs', 'tools/cli/worker-role-probe-hook.mjs', 'tools/ralph-external/lib/worker-shell-capture.mjs',
       'tools/ralph-external/process-monitor.mjs', 'tools/scripts/resource-preflight.mjs',
       ...['worker-inputs', 'worker-capture', 'worker-authorization', 'worker-role-boundary', 'worker-role-hook', 'verification-systemd', 'verification-backend', 'worker-quota-capture', 'worker-final', 'worker-scope', 'worker-prompt', 'strict-worker-json', 'worker-launch-cli', 'worker-run-directory-refusal', 'worker-run-directory', 'managed-worker-attempt', 'session-attempt', 'worker-health', 'worker-process-identity', 'worker-artifacts', 'consecutive-failure-circuit-breaker', 'session-environment', 'launcher-recovery-evidence',
         'worker-isolation', 'worker-isolation-args', 'worker-unit-cleanup', 'worker-native-sandbox', 'worker-isolation-status', 'worker-retry-evidence', 'worker-termination', 'worker-invocation-processes', 'worker-invocation-ancestry', 'worker-context', 'systemd-client', 'recovery-probe'].map(file => `tools/ralph-external/lib/${file}.mjs`)];
@@ -53,7 +54,7 @@ describe('T-OG-14 packaged managed one-shot entry point', () => {
     await mkdir(dirname(join(root, capabilities)), { recursive: true });
     await copyFile(join(source, capabilities), join(root, capabilities));
     // These runtime sources are already ESM; stage their published dist locations without a build.
-    for (const file of ['process/signal-child.mjs', 'process/bounded-child-process.mjs', 'models/worker-installation.mjs', 'models/cursor-worker-version.mjs', 'models/worker-installation-store.mjs', 'models/qualification-digest.mjs', 'models/worker-environment-binding.mjs',
+    for (const file of ['process/signal-child.mjs', 'process/bounded-child-process.mjs', 'models/worker-role-runtime.mjs', 'models/worker-role-vendors.mjs', 'models/worker-installation.mjs', 'models/cursor-worker-version.mjs', 'models/worker-installation-store.mjs', 'models/qualification-digest.mjs', 'models/worker-environment-binding.mjs',
       'models/worker-artifact-binding.mjs', 'serve/worker-artifacts.mjs', 'config/codex-worker-sandbox.mjs', 'config/dispatch-thresholds-runtime.mjs', 'config/host-resource-runtime.mjs', 'config/worker-invocation-marker.mjs', 'config/worker-attribution.mjs', 'config/project-artifacts-runtime.mjs']) {
       await mkdir(dirname(join(root, 'dist/src', file)), { recursive: true });
       await copyFile(join(source, 'src', file), join(root, 'dist/src', file));
@@ -63,6 +64,10 @@ describe('T-OG-14 packaged managed one-shot entry point', () => {
       `const owner = await import(${JSON.stringify(pathToFileURL(entry).href)}); console.log(typeof owner.SessionLauncher, typeof owner.parseManagedWorkerLaunchArgs);`],
     { cwd: root, timeout: 10_000, env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' } });
     expect(imported.stdout.trim()).toBe('function function');
+    const roleRuntime = await exec(process.execPath, ['--input-type=module', '-e',
+      `const {workerRoleRuntimeBinding} = await import(${JSON.stringify(pathToFileURL(join(root, 'dist/src/models/worker-role-runtime.mjs')).href)}); console.log(workerRoleRuntimeBinding().digest);`],
+    { cwd: root, timeout: 10_000, env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' } });
+    expect(roleRuntime.stdout.trim()).toMatch(/^sha256:[a-f0-9]{64}$/);
     await expect(exec(process.execPath, [resolve(entry), '--provider', 'codex'],
       { cwd: root, timeout: 10_000, env: { ...childTempEnv(), PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' } }))
       .rejects.toMatchObject({ code: 1, stderr: 'Unsupported managed worker option: --provider\n' });

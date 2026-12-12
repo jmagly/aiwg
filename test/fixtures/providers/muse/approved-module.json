@@ -7,7 +7,7 @@
     "packageVersion": "1",
     "modulePath": "lib/muse-adapter.mjs",
     "interfaceVersion": 1,
-    "sha256": "sha256:8bc8dc3597aacc28e3ca27f1861d884ba3deb37c75fab526bc7a4809b8e36b04",
+    "sha256": "sha256:b47c34dca3b4c7ea216a66562518e1799441586edad675ed74614a6ace030220",
     "adapterIds": [
       "muse"
     ],

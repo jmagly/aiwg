@@ -1,7 +1,12 @@
 // Offline renderer mechanics only. These tests do not qualify action gates or
 // make a role launchable on a real vendor. Launch refusal is tested separately.
-import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { renderRoleHookSettings } from '../../../src/roles/launch.js';
+import { workerRoleRuntimeBinding } from '../../../src/models/worker-role-runtime.mjs';
+import { roleHookConfigArgs } from '../../../src/models/worker-role-vendors.mjs';
 import { compileAccessRole } from '../../../src/roles/compile.js';
 import { roleWorkerPermissions, assertWorkerRoleControls } from '../../../src/roles/worker.js';
 import { resolveRoleAction } from '../../../src/roles/action.js';
@@ -33,6 +38,15 @@ function metadata(provider: keyof typeof versions) {
   Object.assign(adapter.invocationProfiles!['direct-shell'].controls, workerRoleControlMappings(provider, versions[provider]));
   return adapter;
 }
+const temp = mkdtempSync(join(tmpdir(), 'aiwg-role-argv-'));
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
+function vendorSettings(provider: 'codex' | 'muse') {
+  const runtime = workerRoleRuntimeBinding();
+  const rendered = renderRoleHookSettings({ provider, accessRole: { name: 'research' }, finalPath: join(temp, provider),
+    runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest } as any);
+  writeFileSync(rendered.path, rendered.settings);
+  return { roleHookSettingsPath: rendered.path, args: roleHookConfigArgs(provider, rendered.settings) };
+}
 const input = { selected: { model: 'synthetic-model', effort: { value: 'medium' } }, cwd: '/var/tmp/f4932v/tree',
   brief: 'Read the brief.', briefPath: '/var/tmp/f4932v/brief.md', finalPath: '/var/tmp/f4932v/tree/result.json',
   health: { maxSteps: 3 }, cliVersion: versions.codex, roleHookSettingsPath: '/var/tmp/f4932v/tree/role-settings.json' };
@@ -45,8 +59,9 @@ describe('help-evidenced native role projections', () => {
     it(`renders exact Codex ${name} sandbox, workspace, approval and network flags`, () => {
       const adapter = metadata('codex');
       adapter.qualification = { status: 'qualified', evidenceRef: WORKER_OPERATOR_APPROVAL };
-      const argv = new CodexAdapter().buildWorkerArgs(input, null, permissions);
-      expect(argv).toEqual(['--no-daemon', 'exec', '--ignore-user-config', '-m', 'synthetic-model',
+      const settings = vendorSettings('codex');
+      const argv = new CodexAdapter().buildWorkerArgs({ ...input, ...settings }, null, permissions);
+      expect(argv).toEqual(['--no-daemon', 'exec', '--ignore-user-config', ...settings.args, '-m', 'synthetic-model',
         '-c', 'model_reasoning_effort="medium"', '-s', name === 'research' ? 'read-only' : 'workspace-write',
         '-c', 'sandbox_workspace_write.network_access=false', '-C', input.cwd,
         '-c', 'approval_policy="never"', '--skip-git-repo-check', '-o', input.finalPath + '.last-message', '--json', '-']);
@@ -69,9 +84,14 @@ describe('help-evidenced native role projections', () => {
     });
     it(`renders exact Muse ${name} coarse controls without disabling the sandbox`, () => {
       const adapter = metadata('muse');
-      expect(new MuseAdapter().buildWorkerArgs(input, adapter.invocationProfiles!['direct-shell'], permissions)).toEqual([
+      adapter.qualification = { status: 'qualified', evidenceRef: WORKER_OPERATOR_APPROVAL };
+      const settings = vendorSettings('muse');
+      const argv = new MuseAdapter().buildWorkerArgs({ ...input, ...settings }, adapter.invocationProfiles!['direct-shell'], permissions);
+      expect(() => assertOperatorWorkerNativeArgv(adapter, ['muse', ...argv], input.selected, permissions)).not.toThrow();
+      expect(() => assertOperatorWorkerNativeArgv(adapter, ['muse', ...argv.filter(arg => arg !== '--preset')], input.selected, permissions)).toThrow('--preset');
+      expect(argv).toEqual([
         'exec', '--json', '--provider', 'meta', '--model', 'synthetic-model', '--reasoning-effort', 'medium',
-        '--workspace', input.cwd, '--trust-workspace', '--approval-mode', 'never', '--approval-judge', 'off',
+        '--preset', 'native-basic', ...settings.args, '--workspace', input.cwd, '--trust-workspace', '--approval-mode', 'never', '--approval-judge', 'off',
         '--max-model-steps', '3', '--prompt-file', input.briefPath,
         ...(name === 'research' ? ['--disable-write', '--disable-shell'] : [])]);
     });

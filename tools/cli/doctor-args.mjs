@@ -24,7 +24,7 @@ const {
 const DOCTOR_VALUE_FLAGS = ['--provider', '--bundle', '--scope', '--context-baseline', '--context-budget-tokens', '--cli', '--forget-approval', '--group'];
 const DOCTOR_KNOWN_FLAGS = new Set([
   ...DOCTOR_VALUE_FLAGS,
-  '--list-approvals', '--all-providers', '--probe-workers', '--qualify', '--yes', '--dry-run', '--no-budget-check', '--strict-context', '--json',
+  '--list-approvals', '--all-providers', '--probe-workers', '--qualify', '--qualify-role-hooks-live', '--yes', '--dry-run', '--no-budget-check', '--strict-context', '--json',
   '--resources', '--decision-offload', '--fix', '--deployment', '--user', '--verbose', '-v', '--project-local', '--quiet', '--help', '-h',
 ]);
 
@@ -82,6 +82,8 @@ function parseDoctorArgs(argv) {
   out.probeWorkers = hasDoctorFlagSwitch(argv, '--probe-workers', DOCTOR_VALUE_FLAGS);
   out.listApprovals = hasDoctorFlagSwitch(argv, '--list-approvals', DOCTOR_VALUE_FLAGS);
   out.qualify = hasDoctorFlagSwitch(argv, '--qualify', DOCTOR_VALUE_FLAGS);
+  out.liveRoleHooks = hasDoctorFlagSwitch(argv, '--qualify-role-hooks-live', DOCTOR_VALUE_FLAGS);
+  if (out.liveRoleHooks && (!out.qualify || !out.probeWorkers)) throw new Error('--qualify-role-hooks-live requires --probe-workers --qualify');
   out.yes = hasDoctorFlagSwitch(argv, '--yes', DOCTOR_VALUE_FLAGS);
   out.dryRun = hasDoctorFlagSwitch(argv, '--dry-run', DOCTOR_VALUE_FLAGS);
   out.json = hasDoctorFlagSwitch(argv, '--json', DOCTOR_VALUE_FLAGS);

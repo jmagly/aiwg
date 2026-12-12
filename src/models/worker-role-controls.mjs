@@ -1,29 +1,30 @@
 import { workerRoleRuntimeBinding } from './worker-role-runtime.mjs';
+import { roleHookVersions, roleHookVersionReviewed } from './worker-role-vendors.mjs';
 // Help-evidenced native controls, recorded inside the existing installation
 // profile/digest. Syntax evidence is deliberately not action-gate qualification.
-const evidenceVersions = { codex: '0.163.0', claude: '2.1.337', muse: '1.4.28' };
-export function workerRoleControlMappings(provider, version) {
-  if (!Object.hasOwn(evidenceVersions, provider)) return {};
+export function workerRoleControlMappings(provider, version, hookEvidence) {
+  if (!Object.hasOwn(roleHookVersions, provider)) return {};
   const evidence = `${provider} ${version}: --help${provider === 'claude' ? '' : ' and exec --help'}; docs/authorization-roles.md#native-vendor-controls`;
-  const checked = version === evidenceVersions[provider];
+  const checked = roleHookVersionReviewed(provider, version);
   const native = mapping => ({ support: checked ? 'native' : 'unqualified', mapping: JSON.stringify(mapping),
     evidence: checked ? evidence : `${evidence}; mapping requires help review for this version` });
   const unavailable = reason => ({ support: 'unqualified', mapping: reason, evidence });
   const hook = reason => ({ support: checked ? 'external' : 'unqualified', mapping: `${reason}; runtime ${workerRoleRuntimeBinding().digest}`, evidence });
   const controls = {
-    roleGates: unavailable('per-action authorization/HITL callback is unqualified: installed event types alone do not establish blocking, trust and per-launch registration semantics'),
-    audit: unavailable('native CLI transcript does not enforce the compiled role audit level'),
+    roleGates: hookEvidence?.status === 'passed' ? hook(`installed PreToolUse activation and blocking: ${JSON.stringify(hookEvidence)}`)
+      : unavailable('per-action authorization/HITL callback requires conductor-run live probe: no same-registration offline PreToolUse dispatch; help/config validation alone cannot qualify activation and blocking'),
+    audit: hook('PreToolUse atomic activity log; compiled minimal/standard/verbose audit level'),
+    paths: hook('PreToolUse realpath role/brief/inherited intersections and exclusions plus systemd path boundary'),
+    nativeSandbox: hook('systemd-unit namespace probe; ReadOnlyPaths/ReadWritePaths/InaccessiblePaths and PrivateNetwork'),
   };
   if (provider === 'codex') return { ...controls,
     nativeSandbox: native(['-s', '${sandbox}']),
     nativeWritableRoots: native(['-C', '${workdir}', '--add-dir', '${additionalWritableRoot}']),
     nativeNetwork: native(['-c', 'sandbox_workspace_write.network_access=false']),
     nativeApproval: native(['-c', 'approval_policy="never"']),
-    tools: unavailable('Codex exposes no qualified tool allow/deny filter; a read-only shell sandbox does not deny Bash'),
-    paths: unavailable('Codex writable roots do not enforce conjunctive role/brief read-path globs, exclusions and symlink ceilings'),
+    tools: hook('PreToolUse read_file/write_file mapping; apply_patch, shell, agent and unknown tools refuse'),
   };
   if (provider === 'claude') return { ...controls,
-    roleGates: hook('PreToolUse per-action authorization/HITL callback; src/roles/tool-hook.ts; administrative actions refused'),
     audit: hook('PreToolUse atomic activity log; compiled minimal/standard/verbose audit level'),
     tools: native(['--tools', '${fileTools}', '--allowedTools', '${fileTools}', '--disallowedTools', '${deniedTools}']),
     nativeSandbox: hook('systemd-unit namespace probe; ReadOnlyPaths/ReadWritePaths/InaccessiblePaths and PrivateNetwork'),
@@ -36,8 +37,7 @@ export function workerRoleControlMappings(provider, version) {
     nativePathScope: native(['--workspace', '${workdir}']),
     nativeNetwork: unavailable('Muse --sandbox-network restricted is advertised, but is not qualified as deny-all egress'),
     nativeApproval: native(['--approval-mode', 'never', '--approval-judge', 'off']),
-    tools: unavailable('Muse --disable-write/--disable-shell are coarse controls, not a qualified arbitrary tool allow/deny filter; --permission-profile requires separately verified profile semantics'),
-    paths: unavailable('Muse --workspace does not qualify conjunctive role/brief globs, forbidden paths and symlink ceilings; --trust-workspace grants no path restriction'),
+    tools: hook('PreToolUse read_file/write_file/edit_file/glob/grep mapping; apply_patch, shell, agent and unknown tools refuse'),
   };
 }
 

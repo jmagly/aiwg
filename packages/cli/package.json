@@ -69,6 +69,8 @@
     "tools/cli/hook-admin-plan.mjs",
     "tools/cli/workspace-status.mjs",
     "tools/cli/workspace-deployment-health.mjs",
+    "tools/cli/worker-role-probe.mjs",
+    "tools/cli/worker-role-probe-hook.mjs",
     "tools/ralph-external/session-launcher.mjs",
     "tools/ralph-external/process-monitor.mjs",
     "tools/ralph-external/lib/session-environment.mjs",
