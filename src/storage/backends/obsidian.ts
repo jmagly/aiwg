@@ -30,16 +30,18 @@
  */
 
 import { existsSync } from 'fs';
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'fs/promises';
-import { dirname, join, relative, resolve, sep } from 'path';
+import { join, relative, resolve, sep } from 'path';
 import { execSync } from 'child_process';
 import type { ObsidianBackendConfig, StorageAdapter, StorageEntry, WriteMeta } from '../types.js';
+import { pinContainedRoot, readContainedFile, writeContainedFile, deleteContainedFile, listContainedFiles, type ContainedRoot } from '../../utils/contained-filesystem.mjs';
+import { realBeneath } from '../../utils/real-containment.js';
 
 const OBSIDIAN_CONFIG_DIR = '.obsidian';
 
 export class ObsidianAdapter implements StorageAdapter {
   /** Absolute path to the root the adapter writes into (vault[/folder]). */
   private readonly root: string;
+  private store?: ContainedRoot;
   /** Absolute path to the vault — used to enforce the .obsidian/ guard. */
   private readonly vault: string;
   private readonly useCli: boolean;
@@ -57,7 +59,7 @@ export class ObsidianAdapter implements StorageAdapter {
    * paths, backslashes, and any path that resolves into the vault's
    * `.obsidian/` config directory.
    */
-  private resolveSafe(relPath: string): string {
+  private async resolveSafe(relPath: string): Promise<void> {
     if (typeof relPath !== 'string' || relPath.length === 0) {
       throw new Error('storage(obsidian): path must be a non-empty string');
     }
@@ -75,26 +77,28 @@ export class ObsidianAdapter implements StorageAdapter {
     const abs = resolve(this.root, relPath);
 
     // Must stay under root
-    if (abs !== this.root && !abs.startsWith(this.root + sep)) {
+    if ((abs !== this.root && !abs.startsWith(this.root + sep)) ||
+      !await realBeneath(this.vault, this.root) || !await realBeneath(this.root, abs)) {
       throw new Error(`storage(obsidian): resolved path escapes folder root: "${relPath}"`);
     }
     // Must never enter .obsidian/
     const relFromVault = relative(this.vault, abs);
     if (
       relFromVault === OBSIDIAN_CONFIG_DIR ||
-      relFromVault.startsWith(OBSIDIAN_CONFIG_DIR + sep)
+      relFromVault.startsWith(OBSIDIAN_CONFIG_DIR + sep) ||
+      await realBeneath(join(this.vault, OBSIDIAN_CONFIG_DIR), abs)
     ) {
       throw new Error(
         `storage(obsidian): refusing to operate on .obsidian/ vault config (${relPath})`
       );
     }
-    return abs;
   }
 
   async init(): Promise<void> {
     if (!existsSync(this.vault)) {
       throw new Error(`storage(obsidian): vault does not exist: ${this.vault}`);
     }
+    await this.resolveSafe('.');
     if (this.useCli) this.probeCli();
   }
 
@@ -120,15 +124,28 @@ export class ObsidianAdapter implements StorageAdapter {
     }
   }
 
+  /**
+   * Pin the content root once it exists. A root that is still missing is only
+   * kept for a write, so one the operator creates later is not refused.
+   */
+  private async pin(write = false): Promise<ContainedRoot> {
+    if (this.store) return this.store;
+    const store = await pinContainedRoot(this.root, undefined, {
+      createMissing: true, protectLocationPointer: false, rejectLinkedWrites: true,
+    });
+    if (store.identity || write) this.store ??= store;
+    return this.store ?? store;
+  }
+
   async read(path: string): Promise<string | null> {
-    const abs = this.resolveSafe(path);
-    if (!existsSync(abs)) return null;
-    return readFile(abs, 'utf-8');
+    const store = await this.pin();
+    await this.resolveSafe(path);
+    return readContainedFile(store, path);
   }
 
   async write(path: string, content: string, meta?: WriteMeta): Promise<void> {
-    const abs = this.resolveSafe(path);
-    await mkdir(dirname(abs), { recursive: true });
+    const store = await this.pin(true);
+    await this.resolveSafe(path);
 
     // Merge supplied frontmatter into the markdown payload (only when
     // there isn't already YAML frontmatter at the top — we don't want
@@ -138,78 +155,23 @@ export class ObsidianAdapter implements StorageAdapter {
       body = renderFrontmatter(meta.frontmatter) + content;
     }
 
-    await writeFile(abs, body, 'utf-8');
+    await writeContainedFile(store, path, body);
   }
 
   async list(prefix: string): Promise<StorageEntry[]> {
     if (typeof prefix !== 'string') {
       throw new Error('storage(obsidian): list prefix must be a string');
     }
-    if (prefix.length > 0) this.resolveSafe(prefix);
-    if (!existsSync(this.root)) return [];
-
-    const out: StorageEntry[] = [];
-    await walkInto(this.root, this.root, this.vault, prefix, out);
-    return out;
+    const store = await this.pin();
+    await this.resolveSafe(prefix || '.');
+    // Skip any .obsidian directory, not only the vault's own.
+    return listContainedFiles(store, prefix, rel => rel.split('/').includes(OBSIDIAN_CONFIG_DIR));
   }
 
   async delete(path: string): Promise<void> {
-    const abs = this.resolveSafe(path);
-    if (!existsSync(abs)) return;
-    await rm(abs, { force: true });
-  }
-}
-
-async function walkInto(
-  root: string,
-  dir: string,
-  vault: string,
-  prefix: string,
-  out: StorageEntry[]
-): Promise<void> {
-  let entries: import('fs').Dirent[];
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch {
-    return;
-  }
-
-  for (const e of entries) {
-    // Skip the vault config directory anywhere under the walk
-    if (e.name === OBSIDIAN_CONFIG_DIR) {
-      const fullForCheck = join(dir, e.name);
-      // Only skip when this is *the* vault's .obsidian/ — a user-created
-      // folder named ".obsidian" inside content would still be skipped
-      // out of paranoia, which matches the safety stance.
-      if (relative(vault, fullForCheck) === OBSIDIAN_CONFIG_DIR) continue;
-      continue; // be conservative: skip any .obsidian directory
-    }
-
-    const full = join(dir, e.name);
-    const rel = relative(root, full).split(sep).join('/');
-
-    if (e.isDirectory()) {
-      if (prefix === '' || rel.startsWith(prefix) || prefix.startsWith(rel + '/')) {
-        await walkInto(root, full, vault, prefix, out);
-      }
-      continue;
-    }
-    if (!e.isFile()) continue;
-    if (prefix !== '' && !rel.startsWith(prefix)) continue;
-
-    let size: number | undefined;
-    let modifiedAt: Date | undefined;
-    try {
-      const s = await stat(full);
-      size = s.size;
-      modifiedAt = s.mtime;
-    } catch {
-      // ignore
-    }
-    const entry: StorageEntry = { path: rel };
-    if (size !== undefined) entry.size = size;
-    if (modifiedAt !== undefined) entry.modifiedAt = modifiedAt;
-    out.push(entry);
+    const store = await this.pin();
+    await this.resolveSafe(path);
+    await deleteContainedFile(store, path);
   }
 }
 

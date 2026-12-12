@@ -5,7 +5,7 @@
  * @issue #1182 (cycle 2)
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtemp, rm, mkdir, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +16,19 @@ import {
   applyStatusUpdate,
   applyStatusUpdatesBatched,
 } from '../../../tools/mc-bridge/status-writer.mjs';
+
+// Observe the existing mutex map without adding a product testing API.
+async function expectLocksReleased(path: string, operation: () => Promise<unknown>) {
+  const writes = vi.spyOn(Map.prototype, 'set');
+  try {
+    await operation();
+    const index = writes.mock.calls.findIndex(([key, value]) => key === path && value instanceof Promise);
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(writes.mock.contexts[index].size).toBe(0);
+  } finally {
+    writes.mockRestore();
+  }
+}
 
 describe('applyStatusUpdate', () => {
   let dir: string;
@@ -81,6 +94,13 @@ describe('applyStatusUpdate', () => {
     expect(onDisk.missions[0].status).toBe('running'); // not clobbered
   });
 
+  it('releases the mutex map after each sequential write', async () => {
+    const path = await seedSession([{ id: 'm-1', status: 'queued' }]);
+    for (const status of ['assigned', 'running', 'failed']) {
+      await expectLocksReleased(path, () => applyStatusUpdate(path, { missionId: 'm-1', status }));
+    }
+  });
+
   it('serializes concurrent updates to the same session', async () => {
     const path = await seedSession([
       { id: 'm-a', status: 'queued', objective: 'a' },
@@ -90,11 +110,11 @@ describe('applyStatusUpdate', () => {
 
     // Three concurrent updates — they MUST serialize so the writes don't
     // clobber each other. Each one reads, mutates one mission, writes.
-    await Promise.all([
+    await expectLocksReleased(path, () => Promise.all([
       applyStatusUpdate(path, { missionId: 'm-a', status: 'assigned' }),
       applyStatusUpdate(path, { missionId: 'm-b', status: 'assigned' }),
       applyStatusUpdate(path, { missionId: 'm-c', status: 'assigned' }),
-    ]);
+    ]));
 
     const final = JSON.parse(await readFile(path, 'utf-8'));
     expect(final.missions.map((m: { status: string }) => m.status)).toEqual([
@@ -143,6 +163,22 @@ describe('applyStatusUpdatesBatched', () => {
     expect(final.missions[0].status).toBe('failed');
     expect(final.missions[0].failureReason).toBe('r');
     expect(final.missions[1].status).toBe('assigned');
+  });
+
+  it('releases the shared mutex after concurrent batched and single writes', async () => {
+    const path = join(dir, 'session.json');
+    await writeFile(path, JSON.stringify({ missions: [{ id: 'm-1', status: 'queued' }] }));
+    await expectLocksReleased(path, () => Promise.all([
+      applyStatusUpdatesBatched(path, [{ missionId: 'm-1', status: 'running' }]),
+      applyStatusUpdate(path, { missionId: 'm-1', status: 'failed' }),
+    ]));
+    expect(JSON.parse(await readFile(path, 'utf8')).missions[0].status).toBe('failed');
+  });
+
+  it('releases the mutex on early returns', async () => {
+    const path = join(dir, 'missing.json');
+    await expectLocksReleased(path, () => applyStatusUpdatesBatched(path, []));
+    await expectLocksReleased(path, () => applyStatusUpdate(path, { missionId: 'absent', status: 'failed' }));
   });
 
   it('returns missing-session when the file is absent', async () => {

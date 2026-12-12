@@ -153,6 +153,16 @@ function runJson(binary, args, cwd, env) {
   catch { return { ok: false, detail: 'Grok returned malformed JSON' }; }
 }
 
+/** Doctor can exit 0 while its payload reports failing servers. */
+function doctorFailure(value) {
+  const failing = (Array.isArray(value?.servers) ? value.servers : []).filter(server => server?.healthy === false);
+  if (!failing.length && !(value?.failing_count > 0) && value?.healthy !== false) return undefined;
+  const checks = failing.flatMap(server => (Array.isArray(server.checks) ? server.checks : [])
+    .filter(check => check?.passed === false)
+    .map(check => [check.label, check.detail].filter(Boolean).join(': ')));
+  return ['Grok MCP doctor reported unhealthy', ...checks].join('; ');
+}
+
 export async function inspectGrokBuildNative(options = {}) {
   const configPath = options.configPath || resolve(options.projectDir || '.', '.grok/config.toml');
   let config = '';
@@ -172,7 +182,8 @@ export async function inspectGrokBuildNative(options = {}) {
     if (!listed.ok) { mcp = 'unhealthy'; diagnostics.push(listed.detail); }
     for (const name of names) {
       const doctor = runJson(options.binary, ['mcp', 'doctor', name, '--json'], options.projectDir || '.', options.env || process.env);
-      if (!doctor.ok) { mcp = 'unhealthy'; diagnostics.push(`${name}: ${doctor.detail}`); }
+      const failure = doctor.ok ? doctorFailure(doctor.value) : doctor.detail;
+      if (failure) { mcp = 'unhealthy'; diagnostics.push(`${name}: ${failure}`); }
     }
   }
   const hooksDir = resolve(options.projectDir || '.', '.grok/hooks');

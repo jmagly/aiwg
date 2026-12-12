@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile, chmod } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 const { signalChild } = await importImpl(import.meta.url, 'process/signal-child.mjs');
 
 export const DSH_SUPPORTED_VERSIONS = Object.freeze(['0.1.1-rc.2', '0.1.2-rc.1', '0.1.3-alpha.1']);
@@ -98,6 +99,8 @@ export class DshJsonRpcClient {
     this.notifications = [];
     this.notificationWaiters = new Set();
     this.buffer = '';
+    this.stdoutDecoder = new StringDecoder('utf8');
+    this.stderrDecoder = new StringDecoder('utf8');
     this.outputBytes = 0;
   }
 
@@ -109,10 +112,15 @@ export class DshJsonRpcClient {
     this.child = spawn(o.binary, args, { cwd: resolve(o.cwd), env, stdio: ['pipe', 'pipe', 'pipe'] });
     this.stderr = '';
     this.child.stdout.on('data', chunk => this.onData(chunk));
+    this.child.stdout.once('end', () => { this.buffer += this.stdoutDecoder.end(); });
+    this.child.stderr.once('end', () => {
+      try { this.stderr = appendBounded(this.stderr, undefined, DSH_MAX_OUTPUT_BYTES, this.stderrDecoder); }
+      catch (error) { this.abort(error); }
+    });
     this.child.stderr.on('data', chunk => {
       try {
         this.accountOutput(chunk);
-        this.stderr = appendBounded(this.stderr, chunk, DSH_MAX_OUTPUT_BYTES);
+        this.stderr = appendBounded(this.stderr, chunk, DSH_MAX_OUTPUT_BYTES, this.stderrDecoder);
       }
       catch (error) { this.abort(error); }
     });
@@ -131,7 +139,7 @@ export class DshJsonRpcClient {
   onData(chunk) {
     try { this.accountOutput(chunk); }
     catch (error) { return this.abort(error); }
-    this.buffer += chunk.toString('utf8');
+    this.buffer += this.stdoutDecoder.write(chunk);
     for (;;) {
       const nl = this.buffer.indexOf('\n');
       if (nl < 0) break;
@@ -161,7 +169,7 @@ export class DshJsonRpcClient {
         }
       } else return this.abort(new Error('Invalid DeepSeek Harness JSON-RPC message shape'));
     }
-    if (Buffer.byteLength(this.buffer) > DSH_MAX_FRAME_BYTES) return this.abort(new Error('DeepSeek Harness JSON-RPC frame limit exceeded'));
+    if (Buffer.byteLength(this.buffer) + pendingBytes(this.stdoutDecoder) > DSH_MAX_FRAME_BYTES) return this.abort(new Error('DeepSeek Harness JSON-RPC frame limit exceeded'));
   }
 
   request(method, params, { signal, timeoutMs = this.options.timeoutMs } = {}) {
@@ -300,9 +308,14 @@ function textBlocks(value) {
   return value.flatMap(item => item && typeof item === 'object' && item.type === 'text' && typeof item.text === 'string' ? [item.text] : []).join('\n');
 }
 
-function appendBounded(current, chunk, max) {
-  const next = current + chunk.toString('utf8');
-  if (Buffer.byteLength(next) > max) throw new Error('DeepSeek Harness output limit exceeded');
+// Count raw bytes held by StringDecoder before a split character completes.
+function pendingBytes(decoder) {
+  return decoder.lastNeed ? decoder.lastTotal - decoder.lastNeed : 0;
+}
+
+function appendBounded(current, chunk, max, decoder) {
+  const next = current + (chunk === undefined ? decoder.end() : decoder.write(chunk));
+  if (Buffer.byteLength(next) + pendingBytes(decoder) > max) throw new Error('DeepSeek Harness output limit exceeded');
   return next;
 }
 
@@ -340,13 +353,17 @@ function runBounded(binary, args, { cwd, env, timeoutMs, terminateGraceMs = 1_00
     signal?.addEventListener('abort', cancel, { once: true });
     if (signal?.aborted) cancel();
     child.once('error', error => finish(error));
-    const capture = (current, chunk) => {
+    const stdoutDecoder = new StringDecoder('utf8');
+    const stderrDecoder = new StringDecoder('utf8');
+    const capture = (current, chunk, decoder) => {
       outputBytes += chunk.length;
       if (outputBytes > DSH_MAX_OUTPUT_BYTES) throw new Error('DeepSeek Harness aggregate output limit exceeded');
-      return appendBounded(current, chunk, DSH_MAX_OUTPUT_BYTES);
+      return appendBounded(current, chunk, DSH_MAX_OUTPUT_BYTES, decoder);
     };
-    child.stdout.on('data', chunk => { try { stdout = capture(stdout, chunk); } catch (error) { terminate(error); } });
-    child.stderr.on('data', chunk => { try { stderr = capture(stderr, chunk); } catch (error) { terminate(error); } });
+    child.stdout.on('data', chunk => { try { stdout = capture(stdout, chunk, stdoutDecoder); } catch (error) { terminate(error); } });
+    child.stderr.on('data', chunk => { try { stderr = capture(stderr, chunk, stderrDecoder); } catch (error) { terminate(error); } });
+    child.stdout.once('end', () => { try { stdout = appendBounded(stdout, undefined, DSH_MAX_OUTPUT_BYTES, stdoutDecoder); } catch (error) { terminate(error); } });
+    child.stderr.once('end', () => { try { stderr = appendBounded(stderr, undefined, DSH_MAX_OUTPUT_BYTES, stderrDecoder); } catch (error) { terminate(error); } });
     child.once('exit', () => {
       if (stopError) {
         child.stdout.destroy();

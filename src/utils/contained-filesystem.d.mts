@@ -34,4 +34,4 @@ export function readContainedFile(store: ContainedRoot, relative: string): Promi
 export function writeContainedFile(store: ContainedRoot, relative: string, content: string): Promise<void>;
 export function appendContainedFile(store: ContainedRoot, relative: string, content: string): Promise<void>;
 export function deleteContainedFile(store: ContainedRoot, relative: string): Promise<void>;
-export function listContainedFiles(store: ContainedRoot, prefix?: string): Promise<ContainedEntry[]>;
+export function listContainedFiles(store: ContainedRoot, prefix?: string, skip?: (relative: string) => boolean): Promise<ContainedEntry[]>;

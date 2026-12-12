@@ -35,9 +35,10 @@
 import { existsSync } from 'fs';
 import { resolveSensitiveInput, type SensitiveInputDependencies } from '../../auth/sensitive-input.js';
 import { credentialReferenceInput } from '../../mcp/credentials.mjs';
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'fs/promises';
-import { dirname, join, relative, resolve, sep } from 'path';
+import { join, relative, resolve, sep } from 'path';
 import type { LogseqBackendConfig, StorageAdapter, StorageEntry, WriteMeta } from '../types.js';
+import { pinContainedRoot, readContainedFile, writeContainedFile, deleteContainedFile, listContainedFiles, type ContainedRoot } from '../../utils/contained-filesystem.mjs';
+import { realBeneath } from '../../utils/real-containment.js';
 
 const LOGSEQ_CONFIG_DIR = 'logseq';
 const DEFAULT_API_URL = 'http://127.0.0.1:12315/api';
@@ -45,6 +46,7 @@ const DEFAULT_API_URL = 'http://127.0.0.1:12315/api';
 export class LogseqAdapter implements StorageAdapter {
   /** Absolute path to the Logseq graph root. */
   private readonly graph: string;
+  private store?: ContainedRoot;
   private readonly apiUrl: string;
   private readonly useApi: boolean;
   private readonly apiTokenEnv?: string;
@@ -119,7 +121,7 @@ export class LogseqAdapter implements StorageAdapter {
    * Validate a subsystem-relative path. Rejects traversal, absolute
    * paths, backslashes, and any path inside the graph's `logseq/` dir.
    */
-  private resolveSafe(relPath: string): string {
+  private async resolveSafe(relPath: string): Promise<void> {
     if (typeof relPath !== 'string' || relPath.length === 0) {
       throw new Error('storage(logseq): path must be a non-empty string');
     }
@@ -136,30 +138,43 @@ export class LogseqAdapter implements StorageAdapter {
 
     const abs = resolve(this.graph, relPath);
 
-    if (abs !== this.graph && !abs.startsWith(this.graph + sep)) {
+    if ((abs !== this.graph && !abs.startsWith(this.graph + sep)) || !await realBeneath(this.graph, abs)) {
       throw new Error(`storage(logseq): resolved path escapes graph root: "${relPath}"`);
     }
     const relFromGraph = relative(this.graph, abs);
     if (
       relFromGraph === LOGSEQ_CONFIG_DIR ||
-      relFromGraph.startsWith(LOGSEQ_CONFIG_DIR + sep)
+      relFromGraph.startsWith(LOGSEQ_CONFIG_DIR + sep) ||
+      await realBeneath(join(this.graph, LOGSEQ_CONFIG_DIR), abs)
     ) {
       throw new Error(
         `storage(logseq): refusing to operate on logseq/ graph config (${relPath})`
       );
     }
-    return abs;
+  }
+
+  /**
+   * Pin the content root once it exists. A root that is still missing is only
+   * kept for a write, so one the operator creates later is not refused.
+   */
+  private async pin(write = false): Promise<ContainedRoot> {
+    if (this.store) return this.store;
+    const store = await pinContainedRoot(this.graph, undefined, {
+      createMissing: true, protectLocationPointer: false, rejectLinkedWrites: true,
+    });
+    if (store.identity || write) this.store ??= store;
+    return this.store ?? store;
   }
 
   async read(path: string): Promise<string | null> {
-    const abs = this.resolveSafe(path);
-    if (!existsSync(abs)) return null;
-    return readFile(abs, 'utf-8');
+    const store = await this.pin();
+    await this.resolveSafe(path);
+    return readContainedFile(store, path);
   }
 
   async write(path: string, content: string, meta?: WriteMeta): Promise<void> {
-    const abs = this.resolveSafe(path);
-    await mkdir(dirname(abs), { recursive: true });
+    const store = await this.pin(true);
+    await this.resolveSafe(path);
 
     let body = content;
 
@@ -180,70 +195,22 @@ export class LogseqAdapter implements StorageAdapter {
     // auto-assigns them; if the caller smuggled one in, strip it.
     body = stripBlockIds(body);
 
-    await writeFile(abs, body, 'utf-8');
+    await writeContainedFile(store, path, body);
   }
 
   async list(prefix: string): Promise<StorageEntry[]> {
     if (typeof prefix !== 'string') {
       throw new Error('storage(logseq): list prefix must be a string');
     }
-    if (prefix.length > 0) this.resolveSafe(prefix);
-    if (!existsSync(this.graph)) return [];
-
-    const out: StorageEntry[] = [];
-    await walkInto(this.graph, this.graph, prefix, out);
-    return out;
+    const store = await this.pin();
+    await this.resolveSafe(prefix || '.');
+    return listContainedFiles(store, prefix, rel => rel === LOGSEQ_CONFIG_DIR);
   }
 
   async delete(path: string): Promise<void> {
-    const abs = this.resolveSafe(path);
-    if (!existsSync(abs)) return;
-    await rm(abs, { force: true });
-  }
-}
-
-async function walkInto(
-  root: string,
-  dir: string,
-  prefix: string,
-  out: StorageEntry[]
-): Promise<void> {
-  let entries: import('fs').Dirent[];
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch {
-    return;
-  }
-
-  for (const e of entries) {
-    // Skip the graph config directory at the root level
-    if (e.name === LOGSEQ_CONFIG_DIR && dir === root) continue;
-
-    const full = join(dir, e.name);
-    const rel = relative(root, full).split(sep).join('/');
-
-    if (e.isDirectory()) {
-      if (prefix === '' || rel.startsWith(prefix) || prefix.startsWith(rel + '/')) {
-        await walkInto(root, full, prefix, out);
-      }
-      continue;
-    }
-    if (!e.isFile()) continue;
-    if (prefix !== '' && !rel.startsWith(prefix)) continue;
-
-    let size: number | undefined;
-    let modifiedAt: Date | undefined;
-    try {
-      const s = await stat(full);
-      size = s.size;
-      modifiedAt = s.mtime;
-    } catch {
-      // ignore
-    }
-    const entry: StorageEntry = { path: rel };
-    if (size !== undefined) entry.size = size;
-    if (modifiedAt !== undefined) entry.modifiedAt = modifiedAt;
-    out.push(entry);
+    const store = await this.pin();
+    await this.resolveSafe(path);
+    await deleteContainedFile(store, path);
   }
 }
 

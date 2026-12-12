@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { withModelWrapper } from './model-wrapper.mjs';
 /**
  * Factory AI Provider
@@ -597,6 +598,23 @@ export function createAgentsMd(target, srcRoot, dryRun) {
 // Factory Settings
 // ============================================================================
 
+/** Index just after the top-level `{`, ignoring braces inside leading comments; -1 when absent. */
+function topLevelObjectStart(content) {
+  return content.match(/^(?:\s|\/\/[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*\{/)?.[0].length ?? -1;
+}
+
+/** Set the flag by text edit, keeping comments; undefined unless the result parses to exactly `expected`. */
+function editCommentedDroidSetting(content, expected, hasKey, hasMembers) {
+  const start = topLevelObjectStart(content);
+  const candidates = hasKey
+    ? [...content.matchAll(/("enableCustomDroids"\s*:\s*)false/g)].map(match =>
+      content.slice(0, match.index) + match[1] + 'true' + content.slice(match.index + match[0].length))
+    : start < 0 ? [] : [`${content.slice(0, start)}\n  "enableCustomDroids": true${hasMembers ? ',' : ''}${content.slice(start)}`];
+  return candidates.find(candidate => {
+    try { return isDeepStrictEqual(JSON.parse(stripJsonComments(candidate)), expected); } catch { return false; }
+  });
+}
+
 /**
  * Enable custom droids in Factory settings.json
  */
@@ -648,8 +666,12 @@ export function enableFactoryCustomDroids(dryRun) {
       }
 
       // Setting doesn't exist, add it after the first {
+      const insertPoint = topLevelObjectStart(originalContent);
+      if (insertPoint < 0) {
+        console.warn(`Factory settings left unchanged; add "enableCustomDroids": true to ${settingsPath}`);
+        return;
+      }
       if (!dryRun) {
-        const insertPoint = originalContent.indexOf('{') + 1;
         const updatedContent =
           originalContent.slice(0, insertPoint) +
           '\n  "enableCustomDroids": true,' +
@@ -670,6 +692,8 @@ export function enableFactoryCustomDroids(dryRun) {
   }
 
   // Enable Custom Droids
+  const hasKey = Object.hasOwn(settings, 'enableCustomDroids');
+  const hasMembers = Object.keys(settings).length > 0;
   settings.enableCustomDroids = true;
 
   if (dryRun) {
@@ -681,22 +705,14 @@ export function enableFactoryCustomDroids(dryRun) {
       fs.mkdirSync(settingsDir, { recursive: true });
     }
 
-    if (hasExistingFile && originalContent.includes('//')) {
+    if (hasExistingFile && (originalContent.includes('//') || originalContent.includes('/*'))) {
       // File has comments - use text manipulation to preserve them
-      if (originalContent.includes('"enableCustomDroids"')) {
-        const updatedContent = originalContent.replace(
-          /"enableCustomDroids"\s*:\s*false/,
-          '"enableCustomDroids": true'
-        );
-        fs.writeFileSync(settingsPath, updatedContent, 'utf8');
-      } else {
-        const insertPoint = originalContent.indexOf('{') + 1;
-        const updatedContent =
-          originalContent.slice(0, insertPoint) +
-          '\n  "enableCustomDroids": true,' +
-          originalContent.slice(insertPoint);
-        fs.writeFileSync(settingsPath, updatedContent, 'utf8');
+      const updatedContent = editCommentedDroidSetting(originalContent, settings, hasKey, hasMembers);
+      if (updatedContent === undefined) {
+        console.warn(`Factory settings left unchanged; add "enableCustomDroids": true to ${settingsPath}`);
+        return;
       }
+      fs.writeFileSync(settingsPath, updatedContent, 'utf8');
     } else {
       // No comments or new file - safe to use JSON.stringify
       fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n', 'utf8');

@@ -660,7 +660,7 @@ export async function appendContainedFile(store, relative, content) {
 export async function deleteContainedFile(store, relative) {
   return withAccess(store, relative, { remove: true }, access => access.unlink());
 }
-export async function listContainedFiles(store, prefix = '') {
+export async function listContainedFiles(store, prefix = '', skip = () => false) {
   if (typeof prefix !== 'string') throw new Error('Artifact list prefix must be a string');
   if (prefix) validateContainedPath(prefix);
   if (await absentRoot(store)) return [];
@@ -670,6 +670,7 @@ export async function listContainedFiles(store, prefix = '') {
     try {
       for (const entry of await access.entries()) {
         const rel = relative ? `${relative}/${entry.name}` : entry.name;
+        if (skip(rel)) continue;
         if (entry.directory) {
           if (!prefix || rel.startsWith(prefix) || prefix.startsWith(`${rel}/`)) await walk(rel);
         } else if (!prefix || rel.startsWith(prefix)) results.push({ path: rel, size: entry.size, modifiedAt: entry.modifiedAt });

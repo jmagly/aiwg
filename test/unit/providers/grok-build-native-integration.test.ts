@@ -117,7 +117,7 @@ describe('Grok Build native MCP adapter (#2576)', () => {
     expect(await inspectGrokBuildNative({ projectDir: root, configPath: config, binary: join(root, 'missing-grok') })).toMatchObject({ mcp: 'unhealthy' });
   });
 
-  it('proves the managed server is visible to grok inspect and passes native doctor', async () => {
+  it.each([true, false])('respects doctor healthy=%s with exit zero', async healthy => {
     const root = await fixture();
     const config = join(root, '.grok', 'config.toml');
     await mkdir(join(root, '.grok'), { recursive: true });
@@ -128,11 +128,12 @@ describe('Grok Build native MCP adapter (#2576)', () => {
 const args = process.argv.slice(2).join(' ');
 if (args === 'inspect --json') console.log(JSON.stringify({ mcpServers: [{ name: 'aiwg', origin: '.grok/config.toml' }] }));
 else if (args === 'mcp list --json') console.log(JSON.stringify([{ name: 'aiwg', enabled: true }]));
-else if (args === 'mcp doctor aiwg --json') console.log(JSON.stringify({ name: 'aiwg', healthy: true }));
+else if (args === 'mcp doctor aiwg --json') console.log(JSON.stringify({ name: 'aiwg', healthy: ${healthy} }));
 else process.exit(2);
 `);
     const result = await inspectGrokBuildNative({ projectDir: root, configPath: config, binary });
-    expect(result).toMatchObject({ mcp: 'configured', servers: ['aiwg'], diagnostics: [] });
+    expect(result).toMatchObject({ mcp: healthy ? 'configured' : 'unhealthy', servers: ['aiwg'] });
+    expect(result.diagnostics).toEqual(healthy ? [] : ['aiwg: Grok MCP doctor reported unhealthy']);
     const configText = await readFile(config, 'utf8');
     expect(configText).toContain('# operator comment');
     expect(configText).toContain('[theme]');
