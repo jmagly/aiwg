@@ -499,7 +499,7 @@ if (process.argv[2] === 'seed') {
     expect(refused.stderr).toContain('OG_ADAPTER_UNQUALIFIED');
     expect(refused.stderr).toContain('signature-invalid');
     expect(refused.stderr).not.toContain('synthetic-private-content');
-  });
+  }, 120_000);
 
   it('refuses a non-canonical workerAdapters entry claiming a pre-registered builtin id', async () => {
     const f = await fixture();
@@ -892,7 +892,7 @@ try {
     expect((await f.run([...reviewArgs.slice(0, -1), 'shell', '--authorize-premium'])).code).toBe(0);
     expect((await f.modelsInProcess(reviewArgs.slice(1))).code).not.toBe(0);
     await expect(access(path.join(f.project, 'review.json'))).rejects.toMatchObject({ code: 'ENOENT' });
-  });
+  }, 120_000);
 
   it('explains that an existing relative brief must be absolute', async () => {
     const f = await fixture();

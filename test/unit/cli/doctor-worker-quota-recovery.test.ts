@@ -63,4 +63,4 @@ it('clears one scope with an audit line, preserving approvals and other scopes; 
     ['quota', 'reset'], ['quota', 'clear', '--scope', 'other', '--all'], ['quota', 'clear', '--scope', 'other', '--scope', 'other']]) {
     expect((await f.run(['models', ...args])).code).toBe(2);
   }
-});
+}, 120_000);

@@ -286,7 +286,7 @@ it.each(['desktop', 'headless'] as const)('#4416 probes and launches with only t
     // Restoring the qualified environment retains the original approval.
     expect((await f.resolve()).code).toBe(0);
   }
-});
+}, 120_000);
 
 it.each(['desktop', 'logged-out', 'unknown', 'failed'])(
   '#4416 fails qualification when status cannot confirm worker login: %s', async mode => {

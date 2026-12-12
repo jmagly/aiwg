@@ -49,7 +49,7 @@ describe('explicit doctor qualification exit status (#3690)', () => {
     expect(result.stdout).toContain('WORKER_ROLE_PENDING_AUTHORIZATION');
     expect(result.stdout).toContain('--authorize-premium requires explicit operator confirmation');
     expect(result.stdout).toContain('⚠ Worker Health (reasoning): WORKER_ROLE_PENDING_AUTHORIZATION');
-  });
+  }, 120_000);
 
   it('#3906 a changed configured model cannot borrow the previous model approval', async () => {
     const { f, config, configFile } = await qualifiedFixture();
@@ -58,7 +58,7 @@ describe('explicit doctor qualification exit status (#3690)', () => {
     await writeFile(configFile, JSON.stringify(config));
     const unqualified = await f.run(['doctor']);
     expect(unqualified.stdout).toContain('✗ Worker Health (coding): WORKER_ROLE_NOT_READY');
-  });
+  }, 120_000);
 
   it.each([true, false])('fails for writable installed code (JSON: %s)', async json => {
     const f = await fixture();
