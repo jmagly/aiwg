@@ -59,6 +59,14 @@ describe('role named grants and bootstrap', () => {
       await symlink('/run/user/0/systemd/private', join(home, 'link'));
       const grants = [{ source: home, target: '/private/one' }, { source: home, target: '/private/two' }];
       expect(await roleSocketMasks(grants)).toEqual(['/private/one/docker.sock', '/private/two/docker.sock']);
+      const deep = join(home, 'a/b'); await mkdir(deep, { recursive: true }); await writeFile(join(deep, 'plain'), 'x');
+      const outside = await fixture(); await symlink(home, join(outside, 'dir-link'));
+      const nested = createServer(); await new Promise<void>(resolve => nested.listen(join(deep, 'n.sock'), resolve));
+      try {
+        expect((await roleSocketMasks([{ source: home, target: '/p' }])).sort()).toEqual(['/p/a/b/n.sock', '/p/docker.sock']);
+        expect(await roleSocketMasks([{ source: join(deep, 'n.sock'), target: '/p/direct.sock' }])).toEqual(['/p/direct.sock']);
+        expect(await roleSocketMasks([{ source: outside, target: '/p' }, { source: join(home, 'absent'), target: '/q' }])).toEqual([]);
+      } finally { await new Promise<void>(resolve => nested.close(() => resolve())); }
     } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
   });
   it('resolves only absolute PATH entries and the named executable/package, including Muse launcher siblings', async () => {
