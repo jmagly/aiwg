@@ -7,6 +7,52 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+## [2026.12.4] - 2026-12-12
+
+A signed authorization release. Existing grants, worker launches and HITL policy gain tiers, signed roles and proofs that another agent can check. Ordinary access changes, administrative changes and emergency access now each have their own approval, and an agent can never approve its own request. The administrative and emergency tiers are off until a policy configures them. The release also fixes eight bugs from the full-repo test audit.
+
+### Added
+
+- **Authorization tiers (epic #4929):**
+  - **Tiered grants.** Authorization grants now record a tier: `standard`, `administrative` or `break-glass`. Existing grants keep working unchanged and count as standard (#4930).
+  - **Named signers.** Each new grant records the key that signed it and the delegation that allowed it. A delegation cannot grant more than its own scope. `aiwg config authorization principals`, `delegate` and `revoke-key` manage them. After a key compromise, grants signed inside the declared interval stop verifying (#4931).
+  - **Administrative grants.** When a policy sets `tiers.administrative`, these actions need a human-confirmed grant bound to the exact reviewed change: applying config, editing rules, policy or delegations, `aiwg use`, refresh, upgrade, and hook installs. A grant works once unless the policy allows more. `--dry-run` shows the action to approve, `--grant ID` uses a grant, and `--authorize DIGEST` finds a matching one. Without that setting, these commands behave as before (#4933).
+  - **`aiwg hooks install`** installs Git, provider and bridge hooks with the same preview and grant options (#4933).
+  - **Break-glass access.** Emergency grants need a reason, a separate emergency key, a time limit (four hours by default) and notifications. Each use leaves a receipt. A signed review opens on expiry or revocation, and `aiwg status` and `aiwg doctor` warn until someone records an outcome (#4934).
+  - **Proof bundles.** `aiwg config authorization export` writes one file that shows who allowed an action. `verify` checks it offline against a trust root you already hold. An offline check cannot see a revocation made after the export (#4935).
+  - **Guide and threat model.** [Delegate work with tiered authorization](docs/guides/tiered-authorization.md) starts from prompts you give your agent. The [threat model](docs/security/tiered-authorization-threat-model.md) is a draft; independent security review is still pending (#4936).
+- **Signed roles for workers (#4932):**
+  - `aiwg roles compile` and `verify` turn existing OpsRole and WorkflowRole files into signed, assigned roles. An edited, expired, revoked or reassigned role stops the worker before it starts.
+  - Codex, Claude Code and Muse workers run a role inside a private `bwrap` sandbox that starts empty and contains only named inputs. Tool decisions and audit records are made outside it. Every role has its own private network, and online roles use a proxy that refuses local and private addresses.
+  - `aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli <id> --yes` proves on your machine that the installed CLI honors a refusal. It calls a real model, so charges apply.
+  - `npm run uat:authorization-live` runs the whole journey from a source checkout. It passed on 2026-12-12 with Codex 0.172.0, Claude Code 2.1.346 and Muse 1.4.28, using synthetic signing keys and a simulated operator (#4936).
+- **Claude Code as a worker.** Claude can now be approved as a worker model. Claude Code has no command that lists models, so the live check above records the exact model that answered. Undated Claude model IDs are accepted from 4.6 on (#4932).
+
+### Changed
+
+- **Logseq and Obsidian storage** refuses to write or delete through a symlink, or a hard-linked file, even inside the graph or vault. Reading through a link that stays inside still works. Linked files no longer appear in listings (#4892, #4893).
+- **Storage config** with a wrongly typed optional field now fails to load and names the field. It was silently accepted before (#4890).
+- `aiwg runtime-info` writes the toolsmith catalog only with `--discover` (#4954).
+
+### Fixed
+
+- **Storage and datasets:** Logseq and Obsidian paths could reach outside the graph or vault through links (#4892, #4893). The dataset run ledger returned its own event objects, so a caller could change recorded history (#4889).
+- **Providers:** DeepSeek Harness output split multi-byte characters across chunks (#4891). Factory settings edits broke files that contain comments; they now stay valid, and a file with no safe edit is left alone (#4895). Grok health checks read only the exit code and missed failing servers (#4896).
+- **Mission Control bridge:** the status writer kept a lock entry for every session file it had written (#4894).
+- **Issue safety check:** "Out of scope" sections and sentences saying a tool *refuses* something no longer count as requests for secrets (#4937).
+- **Docs site:** published the voice and writing guides, which returned 404 (#4948), and the authorization guide's linked pages (#4958).
+- **Dependencies:** updated `wrangler` and `@cloudflare/vite-plugin` in the Flue Cloudflare example, which clears a high-severity `ws` advisory, and `@vscode/vsce` in the VS Code extension. One moderate development-only advisory, in `glob` through `mocha`, has no patched release yet (#4776).
+- **Coverage check:** the changed-code coverage check could report tested lines as untested when tests loaded one file in two ways. Each copy is now mapped to source lines separately (#4960, #4971).
+- **Build and test:** deployment and default test shards are rebalanced from measured times, and the tag workflow has the same time limit as main CI (#4940, #4969). Test child processes keep the configured temp folder (#4951).
+
+### Known limits
+
+- Signed roles need Linux, a user systemd session and a working `bwrap`. Other hosts refuse to launch a role; workers without a role are unaffected.
+- A role that denies network access also blocks the vendor's own model, so a real model cannot run under it.
+- Codex reads files through its shell. The sandbox limits what it can reach, and file edits are checked one by one, but each read is not.
+- A very long temp folder path makes a role launch refuse with `listen EINVAL`. Use a shorter `TMPDIR`.
+- Passing on one machine does not approve another. Run the live check on each installation.
+
 ## [2026.12.3] - 2026-12-09
 
 This release carries everything prepared for 2026.12.2, which was tagged but never published to npm: its publish stopped in pre-publish validation on a stale contract test. Install 2026.12.3; there is no 2026.12.2 package.
