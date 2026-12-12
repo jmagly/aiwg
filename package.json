@@ -187,6 +187,7 @@
     "test:integration:serve": "vitest run --config config/vitest.integration.config.js",
     "test:integration:artifact-index": "vitest run --config config/vitest.artifact-index.config.js",
     "uat:serve-live": "vitest run --config config/vitest.uat-serve-live.config.js",
+    "uat:authorization-live": "vitest run --config config/vitest.uat-authorization-live.config.js",
     "uat:workers-live": "AIWG_UAT_WORKERS_LIVE_REQUIRED=1 vitest run --config config/vitest.uat-workers-live.config.js",
     "test:integration:serve:flake-gate": "node tools/scripts/integration-flake-gate.mjs",
     "qualify:dataset:fortemi-execute": "tsx tools/qualification/dataset-fortemi-execute.ts",

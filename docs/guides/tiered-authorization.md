@@ -38,10 +38,24 @@ standard-tier grant; the agent compiles and verifies the role bundle using its I
 Changing even the YAML bytes or assigned agent requires another approval.
 
 A role limits access; its management grant authorizes role change/assignment,
-not operational effects. Required action gates still apply. Current bundled
-vendor renderers do not qualify the extra role controls: launch refuses until an
-installed enforcing boundary is qualified. Do not infer support from a CLI name.
-Provider UAT is pending vendor qualification under #4932.
+not operational effects. Required action gates still apply. Launch
+refuses until this installation's vendor CLI and sandbox are qualified. Do not
+infer support from a CLI name; see [signed roles](../authorization-roles.md).
+
+A worker with a role holds no administrative authority. It can draft an
+administrative change inside its allowed paths. You review and confirm the grant,
+and the host applies the change.
+
+On 2026-12-12, Codex 0.172.0, Claude Code 2.1.346 and Muse 1.4.28 each passed this
+journey with a real model: proof checked before launch, work inside the role, a
+refused write outside it, one confirmed administrative change, and refusal after
+revocation. The test used synthetic signing keys and a simulated operator. To repeat
+it from a source checkout (model charges apply; needs signed-in CLIs and `bwrap`):
+
+```bash
+npm run build:cli
+npm run uat:authorization-live
+```
 
 ### Approve a deployment or upgrade
 

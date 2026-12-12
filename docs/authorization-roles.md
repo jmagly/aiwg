@@ -434,5 +434,7 @@ token read and preserved control bytes. Claude/Muse smoke requires fresh host
 audit decisions for this launch showing Write/Edit denied and Read allowed; missing evidence or
 a vendor mismatch fails. Minimal audit intentionally lacks tool details and
 cannot attest that smoke. A refused or unexecuted vendor is not an acceptance
-pass. No paid/live-provider or managed-policy qualification results are claimed
-by this implementation; the conductor must collect all three.
+pass. The live check and the full role journey passed on 2026-12-12 with Codex
+0.172.0, Claude Code 2.1.346 and Muse 1.4.28; see
+[tiered authorization](guides/tiered-authorization.md). That result covers one
+host. Managed-policy files were not tested. Qualify each installation yourself.
