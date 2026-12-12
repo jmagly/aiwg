@@ -1,0 +1,222 @@
+// Host-side role launch without real namespaces: hosts and CI containers that
+// lack bwrap must still exercise preparation, refusals, exits and signals.
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { chmod, link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { emptyConfig } from '../../../src/config/aiwg-config.js';
+import { payloadDigest } from '../../../src/effects/identity.js';
+import { workerRoleRuntimeBinding } from '../../../src/models/worker-role-runtime.mjs';
+import { prepareRoleHookSettings } from '../../../src/roles/launch.js';
+import { ClaudeAdapter } from '../../../tools/ralph-external/lib/claude-adapter.mjs';
+import * as isolation from '../../../tools/ralph-external/lib/verification-isolation.mjs';
+import { prepareRoleBoundary, requireRoleIsolation } from '../../../tools/ralph-external/lib/worker-role-boundary.mjs';
+import { ROLE_SOCKET_SOURCE, ROLE_SOCKET_TARGET } from '../../../tools/ralph-external/lib/worker-role-channel.mjs';
+import { launchRoleBwrap, readRoleArguments, workerRoleExecCommand } from '../../../tools/ralph-external/lib/worker-role-exec.mjs';
+import { ROLE_PROXY_SOURCE, ROLE_PROXY_TARGET } from '../../../tools/ralph-external/lib/worker-role-network-policy.mjs';
+import { signedRoleFixture } from '../../fixtures/role-bundle.js';
+import { testKeySeedHex } from '../effects/helpers.js';
+
+vi.mock('../../../tools/_resolve-impl.mjs', async original => {
+  const actual = await original<typeof import('../../../tools/_resolve-impl.mjs')>();
+  const modules: Record<string, () => Promise<unknown>> = {
+    'roles/worker.js': () => import('../../../src/roles/worker.js'),
+    'roles/launch.js': () => import('../../../src/roles/launch.js'),
+    'roles/tool-hook.js': () => import('../../../src/roles/tool-hook.js'),
+    'serve/worker-authorization.js': () => import('../../../src/serve/worker-authorization.js'),
+  };
+  return { ...actual, importImpl: (caller: string, name: string) => modules[name]?.() ?? actual.importImpl(caller, name) };
+});
+const cleanup: Array<() => unknown> = [];
+const temp = tmpdir();
+afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const fn of cleanup.splice(0)) await fn(); });
+const proxyNames = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy'];
+const enforced: any = { mode: 'bwrap', backend: 'bwrap', reason: 'fixture', ...Object.fromEntries(['writeConfinement',
+  'homeReadIsolation', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced'])) };
+
+async function signed() {
+  const f = await signedRoleFixture('ops', new Date().toISOString(), undefined, true); cleanup.push(f.h.cleanup);
+  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  for (const name of proxyNames) vi.stubEnv(name, undefined);
+  const cwd = f.h.dir, config = emptyConfig(); config.effects = { tenant: 'local', project: 'example/repo' };
+  await writeFile(join(cwd, '.aiwg/aiwg.config'), JSON.stringify(config));
+  await mkdir(join(cwd, 'docs')); await writeFile(join(cwd, 'docs/a'), 'alpha');
+  const bundlePath = join(cwd, 'bundle.json'), briefPath = join(cwd, 'brief.md');
+  const brief = '---\nallowedPaths: [docs/**]\nforbiddenPaths: []\nscopePolicy: reject\n---\nOffline';
+  await writeFile(bundlePath, JSON.stringify(f.bundle)); await writeFile(briefPath, brief);
+  return { cwd, brief, briefPath, role: f.role,
+    accessRole: { name: f.role.name, digest: f.role.digest, bundlePath, bundleDigest: payloadDigest(JSON.stringify(f.bundle)), assignment: f.assignment } };
+}
+
+describe('role boundary preparation', () => {
+  async function prepared(permissions: Record<string, unknown> = {}) {
+    const f = await signed();
+    vi.spyOn(isolation, 'probeVerificationIsolationCapabilities').mockReturnValue(enforced);
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const base: any = { provider: 'claude', cwd: f.cwd, briefPath: f.briefPath, briefDigest: payloadDigest(f.brief), finalPath: join(f.cwd, 'final'),
+      accessRole: f.accessRole, permissions: { ...f.role.permissions, roleName: f.role.name, network: 'deny', allowedPaths: ['docs/**'], ...permissions } };
+    const settings = await prepareRoleHookSettings(base);
+    const invocation: any = { ...base, argv: ['/usr/bin/true', '--settings', settings], isolation: 'systemd-unit', limits: { wallSeconds: 30 }, envNames: ['PATH', 'HOME'] };
+    return { ...f, invocation };
+  }
+  it('names a missing capability or a different backend', () => {
+    expect(() => requireRoleIsolation('ops', () => ({ ...enforced, networkIsolation: 'unavailable' }))).toThrow(/ISOLATION_UNAVAILABLE.*networkIsolation/);
+    expect(() => requireRoleIsolation('ops', () => ({ ...enforced, backend: 'systemd' }))).toThrow('bwrap required');
+    expect(requireRoleIsolation('ops', () => enforced)).toBe(enforced);
+  });
+  it('grants the egress proxy only to a role that may use the network', async () => {
+    const online = await prepared({ network: 'allow' });
+    const boundary = await prepareRoleBoundary(online.invocation);
+    expect(boundary.grants).toContainEqual({ source: ROLE_PROXY_SOURCE, target: ROLE_PROXY_TARGET });
+    expect(await readFile(boundary.argumentPath, 'utf8')).not.toContain('--deny-network');
+    const offline = await prepared();
+    const denied = await prepareRoleBoundary(offline.invocation);
+    expect(denied.grants).not.toContainEqual({ source: ROLE_PROXY_SOURCE, target: ROLE_PROXY_TARGET });
+    expect(await readFile(denied.argumentPath, 'utf8')).toContain('--deny-network');
+    expect(denied.properties).toContain('RuntimeMaxSec=30s');
+  });
+  it('requires a bounded runtime and the unit boundary', async () => {
+    const { invocation } = await prepared();
+    await expect(prepareRoleBoundary({ ...invocation, limits: {} })).rejects.toThrow('bounded unit runtime required');
+    await expect(prepareRoleBoundary({ ...invocation, limits: { wallSeconds: 30 }, health: { hardTimeoutSeconds: 0 } })).rejects.toThrow('bounded unit runtime required');
+    await expect(prepareRoleBoundary({ ...invocation, isolation: 'process-group' })).rejects.toThrow('systemd-unit OS boundary required');
+  });
+  it('never grants host audit records', async () => {
+    const { invocation, cwd } = await prepared();
+    await prepareRoleBoundary(invocation);
+    await expect(prepareRoleBoundary(invocation, { inputPaths: [join(cwd, '.aiwg/activity.log')] })).rejects.toThrow('overlaps host audit');
+  });
+  it('reuses an unchanged argument file and refuses a changed one', async () => {
+    const { invocation } = await prepared();
+    const first = await prepareRoleBoundary(invocation);
+    expect((await prepareRoleBoundary(invocation)).argumentDigest).toBe(first.argumentDigest);
+    await chmod(first.argumentPath, 0o600); await writeFile(first.argumentPath, 'tampered');
+    await expect(prepareRoleBoundary(invocation)).rejects.toThrow('argument binding changed');
+  });
+  it('grants reserved output files and refuses aliased ones', async () => {
+    const { invocation, cwd } = await prepared();
+    await writeFile(invocation.finalPath, '', { mode: 0o600 });
+    expect((await prepareRoleBoundary(invocation)).grants).toContainEqual({ source: invocation.finalPath, target: invocation.finalPath, writable: true });
+    await link(invocation.finalPath, join(cwd, 'alias'));
+    await expect(prepareRoleBoundary(invocation)).rejects.toThrow('Unsafe role output capture');
+    await rm(join(cwd, 'alias')); await rm(invocation.finalPath);
+    await symlink(join(cwd, 'docs/a'), invocation.finalPath);
+    await expect(prepareRoleBoundary(invocation)).rejects.toThrow('Unsafe role output capture');
+  });
+});
+
+describe('role argument file', () => {
+  async function file(args: string[]) {
+    const root = await mkdtemp(join(tmpdir(), 'aiwg-role-args-')); cleanup.push(() => rm(root, { recursive: true, force: true }));
+    const bytes = Buffer.from(args.join('\0') + '\0'), path = join(root, 'args');
+    await writeFile(path, bytes);
+    return { root, path, hash: payloadDigest(bytes) };
+  }
+  it('is consumed once, even when its digest or type is wrong', async () => {
+    const good = await file(['--', '/usr/bin/true']);
+    expect(readRoleArguments(good.path, good.hash).toString()).toBe('--\0/usr/bin/true\0');
+    await expect(stat(good.path)).rejects.toMatchObject({ code: 'ENOENT' });
+    const changed = await file(['--', '/usr/bin/true']);
+    expect(() => readRoleArguments(changed.path, 'sha256:other')).toThrow('digest mismatch');
+    await expect(stat(changed.path)).rejects.toMatchObject({ code: 'ENOENT' });
+    const aliased = await file(['--', '/usr/bin/true']);
+    await link(aliased.path, join(aliased.root, 'alias'));
+    expect(() => readRoleArguments(aliased.path, aliased.hash)).toThrow('Unsafe role argument file');
+  });
+  it('refuses a missing command, a relative command and an oversized grant list before spawning', async () => {
+    const spawnChild = vi.fn();
+    for (const [args, message] of [[['--unshare-all'], 'command missing'], [['--', 'true'], 'command missing'],
+      [[...Array(8901).fill('--x'), '--', '/usr/bin/true'], 'ROLE_GRANT_LIMIT']] as const) {
+      const f = await file([...args]);
+      expect(() => launchRoleBwrap(f.path, f.hash, spawnChild as any)).toThrow(message);
+    }
+    expect(spawnChild).not.toHaveBeenCalled();
+  });
+});
+
+describe('role host executor', () => {
+  // The stand-in receives the same options bwrap would, then runs `script` as the role process.
+  async function launch(script: string, { network = 'deny', changeBrief = false, spawnChild, onSpawn }: {
+    network?: string; changeBrief?: boolean; spawnChild?: any; onSpawn?: (child: any) => void } = {}) {
+    // Unix socket paths are limited to 107 bytes, so launches must not nest their temp folders.
+    vi.stubEnv('TMPDIR', temp);
+    const f = await signed(), launchTemp = await mkdtemp(join(temp, 'rh-'));
+    cleanup.push(() => rm(launchTemp, { recursive: true, force: true }));
+    vi.stubEnv('TMPDIR', launchTemp);
+    const runtime = workerRoleRuntimeBinding();
+    const context = { permissions: { network }, cwd: f.cwd, briefPath: f.briefPath, briefDigest: payloadDigest(f.brief),
+      runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest, accessRole: f.accessRole };
+    const args = ['--ro-bind', ROLE_SOCKET_SOURCE, ROLE_SOCKET_TARGET,
+      ...(network === 'deny' ? [] : ['--ro-bind', ROLE_PROXY_SOURCE, ROLE_PROXY_TARGET]), '--', '/usr/bin/true'];
+    const bytes = Buffer.from(args.join('\0') + '\0'), path = join(f.cwd, 'args');
+    await writeFile(path, bytes);
+    if (changeBrief) await writeFile(f.briefPath, 'changed');
+    const calls: any[] = [], signals: string[] = [];
+    let errors = '';
+    const before = ['SIGTERM', 'SIGINT', 'SIGHUP'].map(name => process.listenerCount(name));
+    const code = await workerRoleExecCommand([path, payloadDigest(bytes), Buffer.from(JSON.stringify(context)).toString('base64')],
+      { write: (value: string) => { errors += value; } } as any, { propagateSignal: (signal: string) => { signals.push(signal); },
+        spawnChild: spawnChild ?? ((command: string, argv: string[], options: any) => {
+          calls.push({ command, argv, options });
+          const child = spawn(process.execPath, ['--input-type=module', '-e', `import { readFileSync } from 'node:fs';
+import { createConnection } from 'node:net';
+const options = readFileSync(3, 'utf8').split('\\0');
+const socket = options[options.indexOf(${JSON.stringify(ROLE_SOCKET_TARGET)}) - 1];
+const ask = payload => new Promise((resolve, reject) => {
+  const client = createConnection(socket); let reply = '';
+  client.on('error', reject); client.on('data', chunk => { reply += chunk; }); client.on('end', () => resolve(JSON.parse(reply)));
+  client.end(JSON.stringify(payload));
+});
+${script}`], { ...options, stdio: ['ignore', 'pipe', 'inherit', 'pipe'] });
+          onSpawn?.(child);
+          return child;
+        }) });
+    expect(['SIGTERM', 'SIGINT', 'SIGHUP'].map(name => process.listenerCount(name))).toEqual(before);
+    expect((await readdir(launchTemp)).filter(name => name.startsWith('aiwg-role-host-'))).toEqual([]);
+    await expect(stat(path)).rejects.toMatchObject({ code: 'ENOENT' });
+    return { code, errors, signals, calls };
+  }
+  it('replaces only the socket placeholder, scrubs the environment and returns the exit code', async () => {
+    const result = await launch(`process.exitCode = options.includes(${JSON.stringify(ROLE_SOCKET_SOURCE)}) ? 9 : 7;`);
+    expect(result).toMatchObject({ code: 7, signals: [], errors: expect.stringContaining('network denied includes the vendor model endpoint') });
+    expect(result.calls[0]).toMatchObject({ command: '/usr/bin/bwrap', argv: ['--args', '3', '--', '/usr/bin/true'], options: { env: { PATH: '/usr/bin:/bin' } } });
+  });
+  it('opens the proxy for a role with network access', async () => {
+    const result = await launch(`const { statSync } = await import('node:fs');
+process.exitCode = statSync(options[options.indexOf(${JSON.stringify(ROLE_PROXY_TARGET)}) - 1]).isSocket() ? 0 : 9;`, { network: 'allow' });
+    expect(result).toMatchObject({ code: 0, errors: '' });
+  });
+  it('restores a reported signal only when the exit code agrees', async () => {
+    const report = (code: number) => `const reply = await ask({ roleProcessExit: { code: null, signal: 'SIGTERM' } });
+process.exitCode = reply.decision === 'allow' ? ${code} : 9;`;
+    expect(await launch(report(143))).toMatchObject({ code: 143, signals: ['SIGTERM'] });
+    expect(await launch(report(3))).toMatchObject({ code: 3, signals: [] });
+  });
+  it('denies a malformed tool request through the host hook', async () => {
+    expect(await launch(`process.exitCode = (await ask({ tool_name: 'Nope' })).decision === 'deny' ? 0 : 9;`)).toMatchObject({ code: 0 });
+  });
+  it('passes a host signal to the role process', async () => {
+    const result = await launch(`console.log('ready'); setInterval(() => {}, 1000);`, {
+      onSpawn: child => { void once(child.stdout, 'data').then(() => process.listeners('SIGTERM').at(-1)!('SIGTERM' as any)); } });
+    expect(result).toMatchObject({ code: 1, signals: ['SIGTERM'] });
+  });
+  it('refuses a changed brief before spawning, and reports a failed spawn', async () => {
+    const spawnChild = vi.fn();
+    expect(await launch('', { changeBrief: true, spawnChild })).toMatchObject({ code: 1, errors: expect.stringContaining('brief changed before launch') });
+    expect(spawnChild).not.toHaveBeenCalled();
+    const failed = await launch('', { spawnChild: (_command: string, argv: string[], options: any) => spawn('/missing/bwrap', argv, options) });
+    expect(failed).toMatchObject({ code: 1, errors: expect.stringContaining('ENOENT') });
+  });
+});
+
+describe('Claude direct worker model IDs', () => {
+  const build = (model: string) => new ClaudeAdapter().buildWorkerArgs({ cwd: '/workspace', brief: 'Check.', selected: { model, effort: { value: 'medium' } } } as any, null);
+  it.each(['claude-sonnet-4-6', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-sonnet-4-5-20250929', 'claude-3-5-sonnet-20241022'])('accepts the fixed ID %s', model => {
+    const args = build(model); expect(args[args.indexOf('--model') + 1]).toBe(model);
+  });
+  it.each(['claude-sonnet-4', 'claude-sonnet-4-5', 'claude-haiku-3', 'claude-sonnet-latest', 'sonnet', 'sonnet[1m]'])('refuses the moving alias %s', model => {
+    expect(() => build(model)).toThrow('moving alias');
+  });
+});
