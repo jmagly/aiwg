@@ -14,23 +14,23 @@ export function workerRoleControlMappings(provider, version, hookEvidence) {
     roleGates: hookEvidence?.status === 'passed' ? hook(`installed PreToolUse activation and blocking: ${JSON.stringify(hookEvidence)}`)
       : unavailable('per-action authorization/HITL callback requires conductor-run live probe: no same-registration offline PreToolUse dispatch; help/config validation alone cannot qualify activation and blocking'),
     audit: hook('PreToolUse atomic activity log; compiled minimal/standard/verbose audit level'),
-    paths: hook('PreToolUse realpath role/brief/inherited intersections and exclusions plus systemd path boundary'),
-    nativeSandbox: hook('systemd-unit namespace probe; ReadOnlyPaths/ReadWritePaths/InaccessiblePaths and PrivateNetwork'),
+    paths: hook('PreToolUse realpath role/brief/inherited intersections and exclusions plus private-root bwrap boundary'),
+    nativeSandbox: hook('live-probed bwrap named file grants and private namespaces; systemd unit owns lifecycle'),
   };
   if (provider === 'codex') return { ...controls,
     nativeSandbox: native(['-s', '${sandbox}']),
     nativeWritableRoots: native(['-C', '${workdir}', '--add-dir', '${additionalWritableRoot}']),
     nativeNetwork: native(['-c', 'sandbox_workspace_write.network_access=false']),
     nativeApproval: native(['-c', 'approval_policy="never"']),
-    tools: hook('PreToolUse Bash only inside verified systemd role boundary (never low-impact); apply_patch headers check all realpaths and write ceilings; individual read-gated roles, MCP, agents and unknown tools refuse'),
+    tools: hook('PreToolUse Bash only inside verified bwrap role boundary (never low-impact); apply_patch headers check all realpaths and write ceilings; individual read-gated roles, MCP, agents and unknown tools refuse'),
   };
   if (provider === 'claude') return { ...controls,
     audit: hook('PreToolUse atomic activity log; compiled minimal/standard/verbose audit level'),
     tools: native(['--tools', '${fileTools}', '--allowedTools', '${fileTools}', '--disallowedTools', '${deniedTools}']),
-    nativeSandbox: hook('systemd-unit namespace probe; ReadOnlyPaths/ReadWritePaths/InaccessiblePaths and PrivateNetwork'),
+    nativeSandbox: hook('live-probed bwrap named file grants and private namespaces; systemd unit owns lifecycle'),
     nativePathScope: native(['--restricted', '--add-dir', '${additionalDirectory}']),
     nativeApproval: native(['--permission-mode', 'dontAsk', '--permission-prompts', 'none']),
-    paths: hook('PreToolUse realpath role/brief/inherited intersections and exclusions plus systemd path boundary'),
+    paths: hook('PreToolUse realpath role/brief/inherited intersections and exclusions plus private-root bwrap boundary'),
   };
   return { ...controls,
     nativeSandbox: native(['--disable-write', '--disable-shell']),

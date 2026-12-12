@@ -25,7 +25,7 @@ import { runWorkerRoleHook } from '../../../tools/ralph-external/lib/worker-role
 import { workerRoleRuntimeBinding } from '../../../src/models/worker-role-runtime.mjs';
 import { payloadDigest } from '../../../src/effects/identity.js';
 import * as codexHome from '../../../tools/ralph-external/lib/worker-role-codex-home.mjs';
-import * as namespaceProbe from '../../../tools/ralph-external/lib/verification-systemd.mjs';
+import * as namespaceProbe from '../../../tools/ralph-external/lib/verification-isolation.mjs';
 import { prepareRoleBoundary } from '../../../tools/ralph-external/lib/worker-role-boundary.mjs';
 import { qualifyRoleHookControls } from '../../../tools/cli/worker-role-probe.mjs';
 import { prepareRoleHookSettings, renderRoleHookSettings } from '../../../src/roles/launch.js';
@@ -33,6 +33,8 @@ import { roleHookConfigArgs } from '../../../src/models/worker-role-vendors.mjs'
 import { testKeySeedHex } from '../effects/helpers.js';
 import { systemdClientFixture } from '../../fixtures/systemd-client.js';
 import { launchIsolatedWorker } from '../../../tools/ralph-external/lib/worker-isolation.mjs';
+import { emptyConfig } from '../../../src/config/aiwg-config.js';
+import { CodexAdapter } from '../../../tools/ralph-external/lib/codex-adapter.mjs';
 import { EventEmitter } from 'node:events';
 
 vi.mock('../../../tools/_resolve-impl.mjs', async original => {
@@ -65,11 +67,12 @@ describe('Codex actual tool policy', () => {
       const brief = '---\nallowedPaths: [docs/**]\nforbiddenPaths: []\nscopePolicy: reject\n---\nRead docs.';
       await writeFile(briefPath, brief);
       const runtime = workerRoleRuntimeBinding();
-      const context = { provider: 'codex', cwd: f.h.dir, briefPath, briefDigest: payloadDigest(brief), finalPath: join(f.h.dir, 'final'),
+      const context: any = { provider: 'codex', cwd: f.h.dir, briefPath, briefDigest: payloadDigest(brief), finalPath: join(f.h.dir, 'final'),
         permissions: { ...f.role.permissions, auditLevel: f.role.auditLevel }, runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest,
         accessRole: { name: f.role.name, digest: f.role.digest, bundlePath, bundleDigest: payloadDigest(JSON.stringify(f.bundle)), assignment: f.assignment } };
+      context.verifiedBundleDigest = context.accessRole.bundleDigest;
       const event = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'cat docs/sensitive-token-value' } };
-      expect((await runWorkerRoleHook(context, event)).hookSpecificOutput.permissionDecisionReason).toContain('verified systemd role boundary');
+      expect((await runWorkerRoleHook(context, event)).hookSpecificOutput.permissionDecisionReason).toContain('verified bwrap role boundary');
       const boundary = vi.spyOn(runningBoundary, 'verifyRunningRoleBoundary').mockResolvedValue(true);
       expect(await runWorkerRoleHook(context, event)).toEqual({});
       context.permissions.auditLevel = 'verbose';
@@ -119,7 +122,7 @@ describe('Codex actual tool policy', () => {
     const call = (text: unknown, verified = true, inherited?: string[]) => resolveWorkerToolAction(cwd, role, brief,
       { hook_event_name: 'PreToolUse', tool_name: 'apply_patch', tool_input: { command: text } }, undefined, inherited, verified);
     const good = patch('*** Update File: docs/a\n@@\n-x\n+y');
-    expect((await call(good, false)).decision.reason).toContain('verified systemd role boundary');
+    expect((await call(good, false)).decision.reason).toContain('verified bwrap role boundary');
     expect((await call(good)).decision.decision).toBe('allow');
     expect((await call(good, true, ['src/**'])).decision.decision).toBe('deny');
     for (const path of ['src/a', '../outside', 'docs/private/a', 'docs/link/new']) {
@@ -140,42 +143,59 @@ describe('Codex actual tool policy', () => {
 });
 
 describe('Codex isolated home and running boundary proof', () => {
-  it('renders an isolated auth home into the actual systemd boundary and preserves its environment through the wrapper', async () => {
+  it('wraps the actual command in the prepared bwrap launch without systemd namespaces', async () => {
+    const clients = systemdClientFixture(); roots.push(clients.root); vi.stubEnv('PATH', clients.root);
+    const spawnAsync = vi.fn(() => Object.assign(new EventEmitter(), { pid: 1234 }));
+    const boundary = { argv: [process.execPath, '/fixture/worker-role-exec.mjs', '/fixture/options.args', 'sha256:bound'],
+      properties: ['RuntimeMaxSec=30s'] };
+    launchIsolatedWorker({ name: 'role-fixture', memoryMaxGb: 1, command: '/fixture/codex', cwd: await root(),
+      isolation: { mode: 'systemd-unit' }, gate: 'disabled', attached: true, envNames: ['HOME'],
+      roleProperties: boundary, spawn: () => ({ status: 0, stdout: '' }), spawnAsync });
+    const submitted: any = spawnAsync.mock.calls[0];
+    expect(submitted[1]).toContain('/fixture/worker-role-exec.mjs');
+    expect(submitted[1]).toContain('RuntimeMaxSec=30s');
+    expect(submitted[1].some((p: string) => /PrivateUsers|PrivateNetwork|ReadOnlyPaths/.test(p))).toBe(false);
+  });
+  it('disables nesting only in the verified executor payload and refuses changed argv', async () => {
     const f = await signedRoleFixture('ops', new Date().toISOString(), undefined, true);
     try {
-      vi.spyOn(operations, 'authorizationReadLedger').mockResolvedValue(f.ledger);
       vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
-      const capabilities: any = Object.fromEntries(['writeConfinement', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced']));
-      vi.spyOn(namespaceProbe, 'probeSystemdVerificationCapabilities').mockReturnValue(capabilities);
-      const home = await root(); await mkdir(join(home, '.codex')); await writeFile(join(home, '.codex/auth.json'), 'synthetic');
-      const isolated = await prepareCodexRoleHome({ HOME: home }); roots.push(isolated.home);
-      vi.spyOn(codexHome, 'prepareCodexRoleHome').mockResolvedValue(isolated);
+      const good: any = { mode: 'bwrap', backend: 'bwrap', ...Object.fromEntries(['writeConfinement', 'homeReadIsolation', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced'])) };
+      vi.spyOn(namespaceProbe, 'probeVerificationIsolationCapabilities').mockReturnValue(good);
+      await mkdir(join(f.h.dir, 'docs')); await writeFile(join(f.h.dir, 'docs/a'), 'alpha');
+      const config = emptyConfig(); config.effects = { tenant: 'local', project: 'example/repo' };
+      await writeFile(join(f.h.dir, '.aiwg/aiwg.config'), JSON.stringify(config));
       const bundlePath = join(f.h.dir, 'bundle.json'), briefPath = join(f.h.dir, 'brief.md');
       await writeFile(bundlePath, JSON.stringify(f.bundle));
-      const brief = '---\nallowedPaths: [docs/**]\nforbiddenPaths: []\nscopePolicy: reject\n---\nRead docs.'; await writeFile(briefPath, brief);
-      const runtime = workerRoleRuntimeBinding();
+      const brief = '---\nallowedPaths: [docs/**]\nforbiddenPaths: []\nscopePolicy: reject\n---\nOffline'; await writeFile(briefPath, brief);
       const context: any = { provider: 'codex', cwd: f.h.dir, briefPath, briefDigest: payloadDigest(brief), finalPath: join(f.h.dir, 'final'),
-        permissions: { ...f.role.permissions, roleName: f.role.name }, ...runtime, runtimeDigest: runtime.digest,
-        accessRole: { name: f.role.name, digest: f.role.digest, bundlePath, bundleDigest: payloadDigest(JSON.stringify(f.bundle)), assignment: f.assignment } };
-      const settings = await prepareRoleHookSettings(context);
-      const args = roleHookConfigArgs('codex', await readFile(settings, 'utf8'));
-      const invocation = { ...context, argv: ['/fixture/codex', ...args], limits: { wallSeconds: 30 } };
-      const properties = await prepareRoleBoundary(invocation);
-      expect(properties).toContain(`Environment=CODEX_HOME=${isolated.home}`);
-      expect(properties).toContain(`BindReadOnlyPaths=${isolated.auth}`);
-      expect(properties.some((p: string) => p.startsWith('RuntimeDirectory=aiwg-codex-role-home-'))).toBe(true);
-      expect(properties.some((p: string) => p.startsWith('Environment=AIWG_ROLE_BOUNDARY=sha256:'))).toBe(true);
-      const clients = systemdClientFixture(); roots.push(clients.root); vi.stubEnv('PATH', clients.root);
-      const spawnAsync = vi.fn(() => Object.assign(new EventEmitter(), { pid: 1234 }));
-      launchIsolatedWorker({ name: 'role-fixture', memoryMaxGb: 1, command: '/fixture/codex', cwd: f.h.dir,
-        isolation: { mode: 'systemd-unit' }, gate: 'disabled', attached: true, envNames: ['HOME', 'CODEX_HOME'],
-        env: { HOME: home, CODEX_HOME: '/user/home' }, roleProperties: properties,
-        spawn: () => ({ status: 0, stdout: '' }), spawnAsync });
-      const submitted: any = spawnAsync.mock.calls[0];
-      expect(submitted[1]).toContain('["HOME","CODEX_HOME","CODEX_HOME","AIWG_ROLE_BOUNDARY"]');
-      expect(submitted[1]).not.toContain('--setenv=CODEX_HOME');
-      const legacy = renderRoleHookSettings(context); await writeFile(legacy.path, legacy.settings);
-      await expect(prepareRoleBoundary({ ...invocation, argv: ['/fixture/codex', ...roleHookConfigArgs('codex', legacy.settings)] })).rejects.toThrow('bound host namespaces');
+        accessRole: { name: 'ops', digest: f.role.digest, bundlePath, bundleDigest: payloadDigest(JSON.stringify(f.bundle)), assignment: f.assignment },
+        permissions: { ...f.role.permissions, roleName: 'ops', network: 'deny' } };
+      const roleHookSettingsPath = await prepareRoleHookSettings(context);
+      const selected = { model: 'fixture', effort: { value: 'high' } };
+      const args = new CodexAdapter().buildWorkerArgs({ ...context, brief, selected, roleHookSettingsPath }, null, context.permissions);
+      const invocation = { ...context, selected, argv: ['/usr/bin/true', ...args], limits: { wallSeconds: 30 } };
+      const boundary = await prepareRoleBoundary(invocation);
+      const packed = (await readFile(boundary.argumentPath)).toString().split('\0');
+      expect(boundary.argv[1]).toMatch(/worker-role-exec\.mjs$/);
+      expect(packed[packed.indexOf('-s') + 1]).toBe('danger-full-access');
+      expect(packed).not.toContain('sandbox_workspace_write.network_access=false');
+      expect(invocation.argv[invocation.argv.indexOf('-s') + 1]).toBe('workspace-write');
+      expect(context.permissions.sandbox).toBe('workspace-write');
+      for (const changed of [invocation.argv.filter((_, index) => index !== invocation.argv.indexOf('-s')),
+        invocation.argv.map(value => value === 'workspace-write' ? 'danger-full-access' : value), [...invocation.argv, '--full-auto']]) {
+        await expect(prepareRoleBoundary({ ...invocation, argv: changed })).rejects.toThrow();
+      }
+      context.provider = 'claude'; context.permissions.allowedPaths = ['docs/a'];
+      const claudeSettings = await prepareRoleHookSettings(context);
+      const warnings = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      const claude = await prepareRoleBoundary({ ...invocation, argv: ['/usr/bin/true', '--settings', claudeSettings] });
+      expect(warnings).toHaveBeenCalledWith(expect.stringContaining('Claude has 1 single-file writable grants'));
+      expect(claude.grants).toContainEqual({ source: join(f.h.dir, 'docs/a'), target: join(f.h.dir, 'docs/a'), writable: true });
+      warnings.mockClear(); context.permissions.allowedPaths = ['docs/**'];
+      const directorySettings = await prepareRoleHookSettings(context);
+      await prepareRoleBoundary({ ...invocation, argv: ['/usr/bin/true', '--settings', directorySettings] });
+      expect(warnings.mock.calls.flat().join('')).not.toContain('single-file writable');
     } finally { f.h.cleanup(); }
   });
   it('exposes only an auth link and does not load user hooks or other user layers', async () => {
@@ -196,16 +216,18 @@ describe('Codex isolated home and running boundary proof', () => {
     await expect(prepareCodexRoleHome({ HOME: home })).rejects.toThrow('regular file');
   });
   it('requires a bound marker, distinct namespaces, NoNewPrivileges and read-only root', async () => {
-    const context = { finalPath: '/fixture/final', runtimeDigest: 'sha256:fixture', hostNamespaces: { mnt: 'mnt:[1]', user: 'user:[2]', net: 'net:[3]' }, permissions: { network: 'deny' } };
+    const context = { finalPath: '/fixture/final', runtimeDigest: 'sha256:fixture', hostNamespaces: { mnt: 'mnt:[1]', user: 'user:[2]', net: 'net:[3]', pid: 'pid:[4]', ipc: 'ipc:[5]', uts: 'uts:[6]' }, permissions: { network: 'deny' } };
     const environment = { AIWG_ROLE_BOUNDARY: roleBoundaryMarker(context) };
     const link = async (path: string) => path.split('/').at(-1) + ':[99]';
-    const read = async (path: string) => path.endsWith('status') ? 'NoNewPrivs:\t1\n' : '1 2 0:0 / / ro - tmpfs tmpfs ro\n';
-    expect(await verifyRunningRoleBoundary(context, { environment, link, read })).toBe(true);
-    await expect(verifyRunningRoleBoundary(context, { environment: {}, link, read })).rejects.toThrow('verified systemd');
-    await expect(verifyRunningRoleBoundary({ ...context, hostNamespaces: undefined }, { environment, link, read })).rejects.toThrow('verified systemd');
+    const read = async (path: string) => path.endsWith('status') ? 'NoNewPrivs:\t1\nCapEff:\t00000000\n' : '1 2 0:0 / / ro - tmpfs tmpfs ro\n';
+    const stat = async () => { throw Object.assign(new Error('hidden'), { code: 'ENOENT' }); };
+    expect(await verifyRunningRoleBoundary(context, { environment, link, read, stat })).toBe(true);
+    await expect(verifyRunningRoleBoundary(context, { environment, link, read, stat: async () => ({}) })).rejects.toThrow('host authority');
+    await expect(verifyRunningRoleBoundary(context, { environment: {}, link, read })).rejects.toThrow('verified bwrap');
+    await expect(verifyRunningRoleBoundary({ ...context, hostNamespaces: undefined }, { environment, link, read })).rejects.toThrow('verified bwrap');
     for (const link of [async () => 'mnt:[1]', async () => 'invalid']) await expect(verifyRunningRoleBoundary(context, { environment, link, read })).rejects.toThrow('namespace');
     for (const read of [async () => '', async (path: string) => path.endsWith('status') ? 'NoNewPrivs: 1' : '1 2 0:0 / / rw - tmpfs tmpfs rw']) await expect(verifyRunningRoleBoundary(context, { environment, link, read })).rejects.toThrow('read-only root');
-    expect(await verifyRunningRoleBoundary({ ...context, permissions: {} }, { environment: { AIWG_ROLE_BOUNDARY: roleBoundaryMarker(context) }, link, read })).toBe(true);
+    expect(await verifyRunningRoleBoundary({ ...context, permissions: {} }, { environment: { AIWG_ROLE_BOUNDARY: roleBoundaryMarker(context) }, link, read, stat })).toBe(true);
     const args = buildWorkerIsolationArgs({ unit: 'aiwg-role-fixture', command: '/bin/true', memoryMaxGb: 1,
       envNames: [], managerEnvNames: ['CODEX_HOME', 'AIWG_ROLE_BOUNDARY', 'OTHER'],
       extraProperties: ['Environment=CODEX_HOME=/private', 'Environment=AIWG_ROLE_BOUNDARY=bound'] });
@@ -218,8 +240,8 @@ describe('Claude doctor OS-boundary qualification', () => {
   it('records the probed boundary through doctor hook qualification even with no live hook evidence', async () => {
     const adapter = structuredClone(loadProviderModelCapabilities().providers.claude.workerHealthAdapter!);
     const installation: any = { adapter, profile: 'direct-shell', cliVersion: '2.1.346' };
-    const capabilities: any = Object.fromEntries(['writeConfinement', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced']));
-    const probe = vi.spyOn(namespaceProbe, 'probeSystemdVerificationCapabilities').mockReturnValue(capabilities);
+    const capabilities: any = { backend: 'bwrap', mode: 'bwrap', ...Object.fromEntries(['writeConfinement', 'homeReadIsolation', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced'])) };
+    const probe = vi.spyOn(namespaceProbe, 'probeVerificationIsolationCapabilities').mockReturnValue(capabilities);
     expect((await qualifyRoleHookControls(installation, { live: false })).status).toBe('live-required');
     expect(installation.boundary).toEqual(workerRoleBoundary());
     expect(adapter.invocationProfiles!['direct-shell'].controls.roleGates.support).toBe('unqualified');

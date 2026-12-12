@@ -7,23 +7,49 @@ import { unitEnvironmentNames } from './systemd-client.mjs';
 import { unavailableBackend, verificationWriteGrants } from './verification-backend.mjs';
 
 export const VERIFIER_BWRAP = '/usr/bin/bwrap';
+export const ROLE_MARKER_TARGET = '/run/aiwg-role/boundary';
+export const bwrapNamespaces = (denyNetwork = true) => ['--die-with-parent', '--new-session',
+  '--unshare-user', ...(denyNetwork ? ['--unshare-net'] : []), '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--cap-drop', 'ALL'];
 const absolute = value => typeof value === 'string' && path.isAbsolute(value) && !value.includes('\0');
 const within = (root, value) => value === root || value.startsWith(`${root}/`);
 
 /** Mount order matters: hide home/tmp first, then restore only explicit directory grants. */
 export function wrapBwrapVerification(argv, { worktree, outputDir, scratch = [], cwd,
-  home = homedir() } = {}) {
+  home = homedir(), roleProfile } = {}) {
   if (!Array.isArray(argv) || !absolute(argv[0]) || argv.some(arg => typeof arg !== 'string' || arg.includes('\0'))) {
     throw new Error('bwrap verifier requires an absolute command and NUL-free argv');
   }
   if (!absolute(home) || home === '/' || ['/tmp', '/var/tmp'].includes(home) || ['/proc', '/dev', '/usr', '/bin', '/etc'].some(root => within(root, home))) {
     throw new Error('bwrap verifier requires a distinct private home directory');
   }
+  if (roleProfile) {
+    const workspace = cwd ?? worktree;
+    if (!absolute(workspace)) throw new Error('bwrap role requires an absolute cwd');
+    // Roles restore named inputs into an empty root. In particular there is no
+    // host /run, home, tmp, /var or arbitrary socket-bearing directory to escape through.
+    const args = [VERIFIER_BWRAP, ...bwrapNamespaces(), '--tmpfs', '/',
+      '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/run', '--tmpfs', '/tmp', '--tmpfs', '/var/tmp', '--tmpfs', home,
+      '--tmpfs', workspace];
+    for (const dir of roleProfile.recordDirectories ?? []) args.push('--tmpfs', dir);
+    for (const grant of roleProfile.grants) {
+      if (!absolute(grant.source) || !absolute(grant.target)) throw new Error('invalid role bwrap grant');
+      args.push(grant.writable ? '--bind' : '--ro-bind', grant.source, grant.target);
+    }
+    for (const dir of roleProfile.directories ?? []) args.push('--dir', dir);
+    for (const socket of roleProfile.sockets ?? []) args.push('--ro-bind', '/dev/null', socket);
+    for (const dir of roleProfile.recordDirectories ?? []) args.push('--remount-ro', dir);
+    for (const hidden of roleProfile.hidden ?? []) args.push('--tmpfs', hidden, '--chmod', '000', hidden);
+    // A vendor may scrub its hook's environment, so the marker is also a fixed path.
+    // Read-only /run keeps the decision and proxy sockets from being moved aside.
+    if (roleProfile.marker) args.push('--symlink', roleProfile.marker, ROLE_MARKER_TARGET);
+    args.push('--remount-ro', '/run', '--clearenv');
+    for (const [name, value] of Object.entries(roleProfile.environment)) args.push('--setenv', name, value);
+    args.push('--remount-ro', workspace, '--remount-ro', '/', '--chdir', workspace, '--', ...argv);
+    return args;
+  }
   const grants = verificationWriteGrants({ worktree, outputDir, scratch, home });
   if (!absolute(cwd ?? worktree)) throw new Error('bwrap verifier requires an absolute cwd');
-  const args = [VERIFIER_BWRAP, '--die-with-parent', '--new-session',
-    '--unshare-user', '--unshare-net', '--unshare-pid', '--unshare-ipc', '--unshare-uts',
-    '--cap-drop', 'ALL', '--ro-bind', '/', '/',
+  const args = [VERIFIER_BWRAP, ...bwrapNamespaces(), '--ro-bind', '/', '/',
     '--tmpfs', '/run', '--tmpfs', '/tmp', '--tmpfs', '/var/tmp', '--tmpfs', home, '--proc', '/proc', '--dev', '/dev'];
   // An interpreter installed under HOME must remain executable, without exposing its parent.
   // This exact read-only bind is also exercised by the probe.

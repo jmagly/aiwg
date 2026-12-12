@@ -256,15 +256,20 @@ describe('Claude direct CLI profile (#2900)', () => {
     const input = { selected: { model: MODEL, effort: { value: 'medium' } }, cwd: os.tmpdir(), brief: 'synthetic' };
     for (const selected of [{ effort: { value: 'medium' } }, { model: MODEL }, { model: 'sonnet', effort: { value: 'medium' } }, { model: MODEL, effort: { value: 'ultra' } },
       // Moving pointers beyond the plain --help aliases: the Max-plan alias,
-      // the bracketed context-window modifier, and a dateless family id that
-      // still resolves to whatever snapshot is currently latest.
+      // the bracketed context-window modifier, and dateless aliases from before
+      // the 4.6 generation, which resolve to the latest dated snapshot.
       { model: 'opusplan', effort: { value: 'medium' } }, { model: 'sonnet[1m]', effort: { value: 'medium' } },
-      { model: 'claude-sonnet-4-5', effort: { value: 'medium' } }, { model: 'claude-3-5-sonnet-latest', effort: { value: 'medium' } }]) {
+      { model: 'claude-sonnet-4-5', effort: { value: 'medium' } }, { model: 'claude-sonnet-4', effort: { value: 'medium' } }, { model: 'claude-3-5-sonnet-latest', effort: { value: 'medium' } }]) {
       expect(() => installed.owner.buildWorkerArgs({ ...input, selected }, null, {})).toThrow();
     }
     // A dated snapshot of the same family is an exact, non-moving id and must pass.
     expect(installed.owner.buildWorkerArgs({ ...input, selected: { model: 'claude-sonnet-4-5-20250929', effort: { value: 'medium' } } }, null,
       { sandbox: 'read-only', approval: 'never' })).toContain('claude-sonnet-4-5-20250929');
+    // From the 4.6 generation on, the dateless id is the fixed snapshot.
+    for (const model of ['claude-sonnet-4-6', 'claude-sonnet-5', 'claude-sonnet-5-5']) {
+      expect(installed.owner.buildWorkerArgs({ ...input, selected: { model, effort: { value: 'medium' } } }, null,
+        { sandbox: 'read-only', approval: 'never' })).toContain(model);
+    }
     expect(() => installed.owner.buildWorkerArgs(input, null, { sandbox: 'danger-full-access' })).toThrow();
     const args = installed.owner.buildWorkerArgs(input, null, { sandbox: 'read-only', approval: 'never' });
     expect(args[args.indexOf('--tools') + 1]).toBe('Read,Glob,Grep'); expect(args).not.toContain('default');

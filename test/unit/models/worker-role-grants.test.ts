@@ -1,0 +1,142 @@
+// Authority controls: real files/sockets and descriptor integrity, no vendor or model calls.
+import { mkdtemp, mkdir, writeFile, readFile, symlink, link, rm, truncate } from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
+import { PassThrough } from 'node:stream';
+import { join } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
+import { createServer } from 'node:net';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { checkHitlAuthorization } from '../../../src/policy/hitl-check.js';
+import * as effects from '../../../src/effects/host.js';
+import { payloadDigest } from '../../../src/effects/identity.js';
+import { roleEnvironment, roleWorkspaceGrants, resolveRoleExecutable, roleRuntimeGrants, roleVendorAuthGrants, roleSocketMasks } from '../../../tools/ralph-external/lib/worker-role-grants.mjs';
+import { launchRoleBwrap } from '../../../tools/ralph-external/lib/worker-role-exec.mjs';
+import { wrapBwrapVerification } from '../../../tools/ralph-external/lib/verification-bwrap.mjs';
+const roots: string[] = [];
+afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
+async function fixture() { const root = await mkdtemp(join(tmpdir(), 'role-inputs-')); roots.push(root); return root; }
+describe('role named grants and bootstrap', () => {
+  it('refuses receipt signing inside a role boundary before opening a ledger or credential store', async () => {
+    vi.stubEnv('AIWG_ROLE_BOUNDARY', 'bound');
+    const session = vi.spyOn(effects, 'effectSession');
+    expect(await checkHitlAuthorization('/unavailable', {})).toMatchObject({ decision: 'escalate',
+      reason: expect.stringContaining('role-boundary-signing-unavailable') });
+    expect(session).not.toHaveBeenCalled();
+  });
+  it.each(['/', '/tmp', '/var/tmp', '/run'])('refuses to restore a whole private authority root as the workspace: %s', async cwd => {
+    await expect(roleWorkspaceGrants({ cwd, accessRole: { name: 'ops' } })).rejects.toThrow(/narrower/);
+  });
+  it('refuses to restore the user home itself as a workspace', async () => {
+    await expect(roleWorkspaceGrants({ cwd: homedir(), accessRole: { name: 'ops' } })).rejects.toThrow('narrower');
+  });
+  it('drops all authority and loader handles while retaining only explicitly named ordinary variables', () => {
+    const context = { envNames: ['PATH', 'API_KEY', 'SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR', 'DOCKER_HOST',
+      'CONTAINER_HOST', 'GPG_AGENT_INFO', 'AIWG_EFFECT_LEDGER_TEST_KEY', 'NODE_OPTIONS', 'LD_PRELOAD', 'AIWG_RESOLVE_IMPL_FROM'] };
+    const env = Object.fromEntries(context.envNames.map(name => [name, 'synthetic']));
+    const observed = roleEnvironment(context, env, '/private/home');
+    expect(observed.API_KEY).toBe('synthetic');
+    for (const name of context.envNames.slice(2)) expect(observed).not.toHaveProperty(name);
+    expect(observed.HOME).toBe('/private/home'); expect(observed.CODEX_HOME).toBe('/private/home/.codex');
+    expect(roleEnvironment({}, {}, '/private/home').PATH).toContain('/usr/bin:/bin');
+  });
+  it('restores only regular vendor auth inputs read-only and rejects hardlinks/directories', async () => {
+    const home = await fixture();
+    for (const [provider, relative, target] of [['codex', '.codex/auth.json', '.codex/auth.json'],
+      ['claude', '.claude/.credentials.json', '.claude/.credentials.json'], ['muse', '.config/muse/auth.json', '.config/muse/auth.json']]) {
+      const source = join(home, relative); await mkdir(join(source, '..'), { recursive: true }); await writeFile(source, 'synthetic');
+      expect(await roleVendorAuthGrants(provider, { HOME: home }, '/private')).toEqual([{ source, target: join('/private', target) }]);
+      await link(source, source + '.link');
+      await expect(roleVendorAuthGrants(provider, { HOME: home }, '/private')).rejects.toThrow('single regular file');
+      await rm(source); await mkdir(source);
+      await expect(roleVendorAuthGrants(provider, { HOME: home }, '/private')).rejects.toThrow('single regular file');
+    }
+    expect(await roleVendorAuthGrants('codex', { HOME: join(home, 'absent') }, '/private')).toEqual([]);
+  });
+  it('masks sockets in restored directories and aliases without following symlinks outside a grant', async () => {
+    const home = await fixture();
+    const server = createServer(); await new Promise<void>(resolve => server.listen(join(home, 'docker.sock'), resolve));
+    try {
+      await symlink('/run/user/0/systemd/private', join(home, 'link'));
+      const grants = [{ source: home, target: '/private/one' }, { source: home, target: '/private/two' }];
+      expect(await roleSocketMasks(grants)).toEqual(['/private/one/docker.sock', '/private/two/docker.sock']);
+    } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+  });
+  it('resolves only absolute PATH entries and the named executable/package, including Muse launcher siblings', async () => {
+    const home = await fixture(), command = join(home, 'muse'); await writeFile(command, 'synthetic');
+    expect(await resolveRoleExecutable('muse', { PATH: `.:${home}` })).toBe(command);
+    await expect(resolveRoleExecutable('missing', { PATH: '.' })).rejects.toThrow('unavailable');
+    await writeFile(join(home, '.muse-version'), '1.4.28-R10562.1'); await writeFile(join(home, 'muse-bin-1.4.28-R10562.1'), 'fixture');
+    const result = await roleRuntimeGrants(command, {}, 'muse');
+    expect(result.grants).toContainEqual({ source: join(home, 'muse-bin-1.4.28-R10562.1'), target: join(home, 'muse-bin-1.4.28-R10562.1') });
+    await writeFile(join(home, '.muse-version'), '../escape');
+    await expect(roleRuntimeGrants(command, {}, 'muse')).rejects.toThrow('Unrecognized');
+  });
+  it('restores a complete standalone Codex release without granting its parents or unrelated home files', async () => {
+    const home = await fixture(), release = join(home, '.codex/releases/0.172.0');
+    await mkdir(join(release, 'bin'), { recursive: true }); await mkdir(join(release, 'codex-path')); await mkdir(join(release, 'codex-resources'));
+    for (const name of ['bin/codex', 'bin/codex-code-mode-host', 'bin/codex-exec-server', 'codex-path/rg']) await writeFile(join(release, name), 'fixture');
+    const marker = join(release, 'codex-package.json'), command = join(release, 'bin/codex');
+    await writeFile(marker, JSON.stringify({ name: '@openai/codex', version: '0.172.0' }));
+    const result = await roleRuntimeGrants(command, { HOME: home }, 'codex');
+    expect(result.grants).toContainEqual({ source: release, target: release });
+    for (const path of [home, join(home, '.codex'), join(home, '.codex/releases')]) expect(result.grants.some((grant: any) => grant.source === path)).toBe(false);
+    expect(result.grants.every((grant: any) => !grant.writable)).toBe(true);
+    await writeFile(marker, JSON.stringify({ name: 'unrelated', version: '0.172.0' }));
+    await expect(roleRuntimeGrants(command, { HOME: home }, 'codex')).rejects.toThrow('Unrecognized');
+    await writeFile(marker, JSON.stringify({ version: '0.172.0' }));
+    await rm(join(release, 'bin/codex-code-mode-host')); await symlink(command, join(release, 'bin/codex-code-mode-host'));
+    await expect(roleRuntimeGrants(command, { HOME: home }, 'codex')).rejects.toThrow('Unsafe Codex release sibling');
+  });
+  it('keeps npm Codex and Claude package siblings and native Claude grants narrow', async () => {
+    const home = await fixture();
+    for (const provider of ['codex', 'claude']) {
+      const pkg = join(home, 'node_modules', provider), command = join(pkg, 'bin/cli.js');
+      await mkdir(join(pkg, 'bin'), { recursive: true }); await writeFile(join(pkg, 'package.json'), '{}'); await writeFile(command, 'fixture');
+      expect((await roleRuntimeGrants(command, {}, provider)).grants).toContainEqual({ source: pkg, target: pkg });
+    }
+    const native = join(home, 'claude/versions/2.1.337'); await mkdir(join(native, '..'), { recursive: true }); await writeFile(native, 'fixture');
+    const grants = (await roleRuntimeGrants(native, {}, 'claude')).grants;
+    expect(grants).toContainEqual({ source: native, target: native });
+    expect(grants.some((grant: any) => grant.source === join(home, 'claude/versions'))).toBe(false);
+  });
+  it('freezes verified --args bytes despite a source replacement, rejects tampering and aliases, and closes fds', async () => {
+    const root = await fixture(), path = join(root, 'args');
+    const bytes = Buffer.from('--ro-bind\0/\0/\0--\0/bin/true\0'); await writeFile(path, bytes);
+    const pipe = new PassThrough(), observed: Buffer[] = [];
+    pipe.on('data', chunk => observed.push(chunk));
+    launchRoleBwrap(path, payloadDigest(bytes), (command: string, args: string[], options: any) => {
+      expect(command).toBe('/usr/bin/bwrap'); expect(args).toEqual(['--args', '3', '--', '/bin/true']);
+      expect(options.stdio[3]).toBe('pipe');
+      writeFileSync(path, 'modified after verification');
+      return { stdio: [null, null, null, pipe] };
+    });
+    expect(Buffer.concat(observed)).toEqual(bytes);
+    await writeFile(path, 'modified after verification');
+    expect(() => launchRoleBwrap(path, payloadDigest('changed'))).toThrow('digest mismatch');
+    await symlink(path, path + '.link'); expect(() => launchRoleBwrap(path + '.link', payloadDigest(bytes))).toThrow();
+    await writeFile(path, 'missing command\0'); expect(() => launchRoleBwrap(path, payloadDigest('missing command\0'))).toThrow('command missing');
+    await writeFile(path, bytes);
+    expect(() => launchRoleBwrap(path, payloadDigest(bytes), () => { throw new Error('spawn failed'); })).toThrow('spawn failed');
+    await writeFile(path, bytes); await link(path, path + '.hard'); expect(() => launchRoleBwrap(path, payloadDigest(bytes))).toThrow('Unsafe');
+  });
+  it('refuses oversized argument files and option counts before starting bwrap', async () => {
+    const root = await fixture(), path = join(root, 'too-large.args'); await writeFile(path, '');
+    await truncate(path, 64 * 1024 * 1024 + 1);
+    const spawn = vi.fn(() => { throw new Error('unexpected spawn'); });
+    expect(() => launchRoleBwrap(path, payloadDigest(''), spawn)).toThrow('Unsafe role argument file');
+    const bytes = Buffer.from([...Array.from({ length: 5000 }, () => ['--dir', '/private']).flat(), '--', '/usr/bin/true'].join('\0') + '\0');
+    await writeFile(path, bytes);
+    expect(() => launchRoleBwrap(path, payloadDigest(bytes), spawn)).toThrow('ROLE_GRANT_LIMIT');
+    expect(spawn).not.toHaveBeenCalled();
+  });
+  it('never restores the host root in the shared role profile and allows paths with spaces', () => {
+    const profile = { grants: [{ source: '/input with spaces', target: '/workspace/file', writable: true }],
+      environment: { HOME: '/private' }, hidden: ['/private/.ssh'], sockets: ['/runtime/docker.sock'], denyNetwork: false };
+    const argv = wrapBwrapVerification(['/usr/bin/true'], { home: '/private', cwd: '/workspace', roleProfile: profile });
+    expect(argv).toContain('--unshare-net'); expect(argv).toContain('--clearenv');
+    expect(argv).toContain('/input with spaces'); expect(argv).toContain('--remount-ro');
+    expect(argv.slice(argv.indexOf('--tmpfs'), argv.indexOf('--tmpfs') + 2)).toEqual(['--tmpfs', '/']);
+    expect(() => wrapBwrapVerification(['/usr/bin/true'], { home: '/private', cwd: '/workspace', roleProfile: { ...profile,
+      grants: [{ source: 'relative', target: '/target' }] } })).toThrow('invalid role');
+  });
+});

@@ -174,7 +174,7 @@ export async function materializeWorkerArtifacts(invocation, runDir, prompt) {
       await handle.writeFile(artifact.content); await handle.sync();
       if (chain) await verifyPath(invocation.cwd, chain, leaf, identity);
     }
-    return { argv, cleanup, declarations: artifacts };
+    return { argv, cleanup, declarations: artifacts, inputPaths: [...targets.values()] };
   } catch (error) {
     try { await cleanup(); } catch (cleanupError) { throw new AggregateError([error, cleanupError], `${error.message}; worker artifact creation and cleanup failed`); }
     throw error;

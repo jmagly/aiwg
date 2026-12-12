@@ -8,8 +8,8 @@ import type { AuthorizationGrantV2 } from '../../src/effects/authorization-grant
 import { authorizationRoot, installAuthorizationRoot } from './effects/authorization-trust.js';
 import { grantFixture } from './effects/build-grant-fixtures.js';
 import { harness, testKey } from '../unit/effects/helpers.js';
-export async function signedRoleFixture(name = 'research', at?: string, roleYaml?: string, hostLedger = false) {
-  const h = harness();
+export async function signedRoleFixture(name = 'research', at?: string, roleYaml?: string, hostLedger = false, parent?: string) {
+  const h = harness(parent);
   if (at) h.clock.now = Date.parse(at);
   const ledger = hostLedger ? h.ledger({ scope: { tenant: 'local', project: 'example/repo', subsystem: 'custom' } }) : h.ledger();
   const installed = await installAuthorizationRoot(h.dir, authorizationRoot(), ledger.now());

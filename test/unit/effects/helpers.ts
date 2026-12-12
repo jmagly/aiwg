@@ -42,8 +42,8 @@ export interface Harness {
   cleanup(): void;
 }
 
-export function harness(): Harness {
-  const dir = mkdtempSync(join(tmpdir(), 'aiwg-effects-'));
+export function harness(parent = tmpdir()): Harness {
+  const dir = mkdtempSync(join(parent, 'aiwg-effects-'));
   const clock = new TestClock();
   const sink = memoryCheckpointSink();
   return {

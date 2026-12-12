@@ -27,18 +27,22 @@ export const CLAUDE_DIRECT_EFFORT_VALUES = Object.freeze(['low', 'medium', 'high
 // these pin an exact snapshot.
 const CLAUDE_MOVING_ALIASES = Object.freeze(['opus', 'sonnet', 'haiku', 'fable', 'default', 'opusplan']);
 const CLAUDE_DATED_SNAPSHOT = /-\d{8}$/;
-// A bare `claude-<family>-<version numbers>` id (e.g. "claude-sonnet-4-5")
-// still resolves to whatever snapshot is currently latest for that family;
-// only a trailing YYYYMMDD date pins an exact, non-moving release.
-const CLAUDE_DATELESS_FAMILY_ID = /^claude-[a-z]+(-\d+)+$/i;
+// Before the 4.6 generation a dateless id (e.g. "claude-sonnet-4-5") is an alias
+// for the latest dated snapshot. From 4.6 on, the dateless id is itself the fixed
+// snapshot: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions
+const CLAUDE_DATELESS_FAMILY_ID = /^claude-[a-z]+-(\d+)(?:-(\d+))?(?:-\d+)*$/i;
+const isDatelessAlias = model => {
+  const match = CLAUDE_DATELESS_FAMILY_ID.exec(model);
+  return Boolean(match) && (Number(match[1]) < 4 || Number(match[1]) === 4 && Number(match[2] ?? 0) < 6);
+};
 /** True for any alias or alias-shaped model string that is not a single,
  * exact, non-moving model identifier: named aliases, bracketed modifiers
- * such as "sonnet[1m]", `-latest` suffixes, and dateless `claude-<family>-<version>`
- * pointers. */
+ * such as "sonnet[1m]", `-latest` suffixes, and dateless aliases from before
+ * the 4.6 generation. */
 function isClaudeMovingModelPointer(model) {
   return CLAUDE_MOVING_ALIASES.includes(model.toLowerCase()) || /[[\]]/.test(model)
     || /-latest$/i.test(model)
-    || (CLAUDE_DATELESS_FAMILY_ID.test(model) && !CLAUDE_DATED_SNAPSHOT.test(model));
+    || (isDatelessAlias(model) && !CLAUDE_DATED_SNAPSHOT.test(model));
 }
 const FILE_TOOLS = Object.freeze({
   'read-only': 'Read,Glob,Grep',

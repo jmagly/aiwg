@@ -59,6 +59,9 @@ export function assertWorkerRoleControls(role: CompiledAccessRole, driver: Worke
       throw new RoleAuthorizationError(role.name, `worker cannot enforce ${control}${reason}; qualify an enforcing installation`);
     }
   }
+  if (driver.qualification.boundary?.identity.startsWith('aiwg:role-hooks-') && driver.qualification.boundary.identity !== roleBoundaryIdentity) {
+    throw new RoleAuthorizationError(role.name, 'OS boundary identity changed; requalify installation');
+  }
   if (driver.qualification.boundary?.identity === roleBoundaryIdentity
     && driver.qualification.boundary.digest !== workerRoleRuntimeBinding().digest) {
     throw new RoleAuthorizationError(role.name, 'hook or OS boundary changed after qualification; requalify installation');
@@ -75,5 +78,21 @@ export async function recheckWorkerRoleBinding(invocation: Pick<WorkerResolvedIn
   const bundle = JSON.parse(bytes.toString('utf8')) as RoleBundle;
   const role = await verifyRoleBundle(ledger, bundle, binding.assignment);
   if (role.digest !== binding.digest || role.name !== binding.name) throw new RoleAuthorizationError(binding.name, 'role changed before launch');
+  return bundle;
+}
+
+/** The host verifies signed history (including revocations) again at launch.
+ * Hooks receive only this pinned digest in immutable per-launch settings.
+ * No ledger reader or credential-store handle is needed inside the boundary.
+ */
+export async function readHostVerifiedRoleBundle(context: {
+  verifiedBundleDigest?: string; accessRole: WorkerAccessRoleBinding;
+}) {
+  const binding = context.accessRole;
+  if (context.verifiedBundleDigest !== binding.bundleDigest) throw new RoleAuthorizationError(binding.name, 'host-verified bundle digest required');
+  const bytes = await readFile(binding.bundlePath);
+  if (payloadDigest(bytes) !== context.verifiedBundleDigest) throw new RoleAuthorizationError(binding.name, 'bundle changed after host verification');
+  const bundle = JSON.parse(bytes.toString('utf8')) as RoleBundle;
+  if (bundle.roleDigest !== binding.digest) throw new RoleAuthorizationError(binding.name, 'role digest changed');
   return bundle;
 }

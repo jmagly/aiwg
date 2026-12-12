@@ -123,7 +123,7 @@ export function qualifyRoleBoundary(installation, probe = requireRoleIsolation) 
     if (installation.boundary?.kind === 'os') delete installation.boundary;
     const controls = installation.adapter.invocationProfiles[installation.profile].controls;
     for (const name of ['paths', 'roleGates', 'audit']) controls[name] = {
-      support: 'unqualified', mapping: error.message, evidence: 'live systemd namespace probe' };
+      support: 'unqualified', mapping: error.message, evidence: 'live verifier bwrap capability probe' };
   }
   return installation.boundary;
 }

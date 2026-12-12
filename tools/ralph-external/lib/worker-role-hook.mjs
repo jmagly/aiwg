@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { verifyRunningRoleBoundary } from './worker-role-boundary-check.mjs';
+import { requestRoleDecision } from './worker-role-channel.mjs';
 
 const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 export async function readRoleHookContext(encoded, expected) {
@@ -15,7 +16,7 @@ export async function readRoleHookContext(encoded, expected) {
   if (runtime.digest !== context.runtimeDigest || runtime.scriptDigest !== context.scriptDigest) throw new Error(`Role '${context.accessRole.name}': hook changed after qualification`);
   return context;
 }
-export async function runWorkerRoleHook(context, payload) {
+export async function runWorkerRoleHook(context, payload, { host = false } = {}) {
   const { normalizeRoleHookPayload, roleHookWireOutput } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
   payload = normalizeRoleHookPayload(context.provider ?? 'claude', payload);
   const { recheckWorkerRoleBinding } = await importImpl(import.meta.url, 'roles/worker.js');
@@ -25,8 +26,10 @@ export async function runWorkerRoleHook(context, payload) {
   let role;
   let result;
   try {
+    const verifiedBoundary = host || await verifyRunningRoleBoundary(context);
     const bundle = await recheckWorkerRoleBinding(context);
     role = compileAccessRole(bundle.roleYaml);
+    if (role.digest !== context.accessRole.digest || role.name !== context.accessRole.name) throw new Error('host-verified role changed');
     const auditLevels = ['minimal', 'standard', 'verbose'];
     if (auditLevels.indexOf(context.permissions.auditLevel) > auditLevels.indexOf(role.auditLevel)) role.auditLevel = context.permissions.auditLevel;
     if (context.permissions.blastRadiusCeiling && blastRadii.indexOf(context.permissions.blastRadiusCeiling) < blastRadii.indexOf(role.blastRadiusCeiling)) role.blastRadiusCeiling = context.permissions.blastRadiusCeiling;
@@ -48,7 +51,7 @@ export async function runWorkerRoleHook(context, payload) {
     if (context.provider === 'codex') {
       const { assertCodexRolePolicy, codexCommandDecision } = await importImpl(import.meta.url, 'roles/codex.js');
       assertCodexRolePolicy(role, context.permissions);
-      verifiedCodexBoundary = await verifyRunningRoleBoundary(context);
+      verifiedCodexBoundary = verifiedBoundary;
       if (payload?.hook_event_name === 'PreToolUse' && payload.tool_name === 'Bash') result = codexCommandDecision(role, payload.tool_input);
     }
     result ??= await resolveWorkerToolAction(context.cwd, role, brief, payload, context.accessRole.assignment,
@@ -59,8 +62,8 @@ export async function runWorkerRoleHook(context, payload) {
   // Even verification refusals are recorded; unauthenticated input never sets
   // the audit level. The launch context pins that compiled level.
   role ??= { name: context.accessRole.name, digest: context.accessRole.digest, auditLevel: context.permissions.auditLevel ?? 'verbose' };
-  await auditWorkerToolDecision(context.cwd, role, result.decision, result.action, digest(context.finalPath));
-  return roleHookWireOutput(context.provider ?? 'claude', result.decision);
+  await auditWorkerToolDecision(context.cwd, role, result.decision, result.action, digest(context.finalPath), host);
+  return host ? result.decision : roleHookWireOutput(context.provider ?? 'claude', result.decision);
 }
 export async function workerRoleHookCommand(args, input = process.stdin, output = process.stdout, errors = process.stderr) {
   let roleName = 'unknown';
@@ -69,15 +72,16 @@ export async function workerRoleHookCommand(args, input = process.stdin, output 
   try {
     const context = await readRoleHookContext(args[0], args[1]);
     roleName = context.accessRole.name;
+    await verifyRunningRoleBoundary(context);
     let bytes = 0;
     const chunks = [];
     for await (const chunk of input) {
       if ((bytes += chunk.length) > 262144) throw new Error('Role hook input exceeds bound');
       chunks.push(Buffer.from(chunk));
     }
-    let payload;
-    try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))); } catch { payload = null; }
-    output.write(JSON.stringify(await runWorkerRoleHook(context, payload)) + '\n');
+    const decision = await requestRoleDecision(Buffer.concat(chunks));
+    const { roleHookWireOutput } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
+    output.write(JSON.stringify(roleHookWireOutput(context.provider ?? 'claude', decision)) + '\n');
     return 0;
   } catch (error) {
     // Claude's documented blocking exit code; never fail open on an audit error.

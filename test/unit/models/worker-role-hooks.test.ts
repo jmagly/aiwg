@@ -1,6 +1,9 @@
 // Offline vendor-hook payloads use real signed roles and filesystem ceilings.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readlinkSync } from 'node:fs';
 import { mkdir, readFile, writeFile, symlink, rm, chmod } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import * as runningBoundary from '../../../tools/ralph-external/lib/worker-role-boundary-check.mjs';
+import * as channel from '../../../tools/ralph-external/lib/worker-role-channel.mjs';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { Readable } from 'node:stream';
@@ -19,7 +22,7 @@ import { workerRoleControlMappings } from '../../../src/models/worker-role-contr
 import { qualificationDigest } from '../../../src/models/qualification-digest.mjs';
 import { runWorkerRoleHook, readRoleHookContext, workerRoleHookCommand } from '../../../tools/ralph-external/lib/worker-role-hook.mjs';
 import { roleBoundaryProperties, requireRoleIsolation, checkRoleLaunchSettings, prepareRoleBoundary } from '../../../tools/ralph-external/lib/worker-role-boundary.mjs';
-import * as namespaceProbe from '../../../tools/ralph-external/lib/verification-systemd.mjs';
+import * as namespaceProbe from '../../../tools/ralph-external/lib/verification-isolation.mjs';
 import { buildWorkerIsolationArgs, launchIsolatedWorker } from '../../../tools/ralph-external/lib/worker-isolation.mjs';
 import { ClaudeAdapter } from '../../../tools/ralph-external/lib/claude-adapter.mjs';
 import { emptyConfig } from '../../../src/config/aiwg-config.js';
@@ -66,6 +69,10 @@ async function fixture(gated = true, hostLedger = false) {
     cwd: f.h.dir, briefPath, briefDigest: payloadDigest(brief), finalPath: join(f.h.dir, 'result.json'),
     permissions: roleWorkerPermissions(f.role, {}, scope), runtimeDigest: workerRoleRuntimeBinding().digest,
     scriptDigest: workerRoleRuntimeBinding().scriptDigest };
+  context.hostNamespaces = Object.fromEntries(['mnt', 'user', 'net', 'pid', 'ipc', 'uts'].map(name => [name, readlinkSync(`/proc/self/ns/${name}`)]));
+  context.verifiedBundleDigest = context.accessRole.bundleDigest;
+  context.hiddenAuthorityPaths = [`/run/user/${process.getuid!()}/aiwg-ledger`, `${homedir()}/.ssh`, `${homedir()}/.gnupg`];
+  vi.spyOn(runningBoundary, 'verifyRunningRoleBoundary').mockResolvedValue(true);
   return { ...f, context };
 }
 const autoGate = () => vi.spyOn(hitl, 'checkHitlAuthorization').mockResolvedValue({ decision: 'auto-authorized',
@@ -111,7 +118,8 @@ describe('Claude per-launch role enforcement', () => {
       const child = execFile(process.execPath, ['tools/ralph-external/lib/worker-role-hook.mjs', encoded, payloadDigest(encoded)],
         { timeout: 20_000, env: { ...childTempEnv(), HOME: context.cwd, AIWG_CONFIG: join(context.cwd, '.config'), PATH: process.env.PATH,
           NODE_ENV: 'test', AIWG_EFFECT_LEDGER_TEST_KEY: testKeySeedHex('a') } },
-        (error, stdout) => error ? reject(error) : resolve(JSON.parse(stdout)));
+        (error, stdout, stderr) => error && (error as any).code !== 2 ? reject(error) : resolve(stdout ? JSON.parse(stdout) : {
+          hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: stderr } }));
       child.stdin!.end(JSON.stringify(payload));
     });
     for (const provider of ['claude', 'codex', 'muse']) {
@@ -122,11 +130,9 @@ describe('Claude per-launch role enforcement', () => {
         expect(decision(output)).toBe('deny'); expect(output.hookSpecificOutput.permissionDecisionReason).toContain("Role 'research'");
       }
       const allowed = await invoke(vendorEvent('Read'), provider);
-      if (provider === 'codex') expect(allowed.hookSpecificOutput.permissionDecisionReason).toContain('verified systemd role boundary required');
-      else expect(provider === 'claude' ? decision(allowed) : allowed).toEqual(provider === 'claude' ? 'allow' : {});
+      expect(allowed.hookSpecificOutput.permissionDecisionReason).toContain('verified bwrap role boundary required');
     }
-    const log = await readFile(join(context.cwd, '.aiwg/activity.log'), 'utf8');
-    expect(log.match(/aiwg-role-decision:/g)).toHaveLength(15);
+    await expect(readFile(join(context.cwd, '.aiwg/activity.log'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
   it('audits Write/Edit, outside, excluded and symlink reads; the shipped research gate still refuses reads', async () => {
     const { context } = await fixture();
@@ -178,6 +184,11 @@ describe('Claude per-launch role enforcement', () => {
   });
   it('decodes chunked UTF-8 without changing the path being authorized and blocks oversized input', async () => {
     const { context } = await fixture(false); autoGate();
+    vi.spyOn(channel, 'requestRoleDecision').mockImplementation(async bytes => {
+      let payload; try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); } catch { payload = null; }
+      const output = await runWorkerRoleHook(context, payload);
+      return { decision: output.hookSpecificOutput.permissionDecision, reason: output.hookSpecificOutput.permissionDecisionReason };
+    });
     await writeFile(join(context.cwd, 'docs/文.md'), 'public');
     const encoded = Buffer.from(JSON.stringify(context)).toString('base64');
     const args = [encoded, payloadDigest(encoded)];
@@ -228,48 +239,39 @@ describe('Claude per-launch role enforcement', () => {
 });
 
 describe('probed OS role boundary and installation binding', () => {
-  it('prepares the existing audit/receipt exceptions and a bounded unit only after a successful probe', async () => {
+  it('keeps host audit/receipt records outside a bounded unit after a successful probe', async () => {
     const { context } = await fixture(false, true);
     vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
-    const good: any = Object.fromEntries(['writeConfinement', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced']));
-    const probe = vi.spyOn(namespaceProbe, 'probeSystemdVerificationCapabilities').mockReturnValue(good);
+    const good: any = { mode: 'bwrap', backend: 'bwrap', ...Object.fromEntries(['writeConfinement', 'homeReadIsolation', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced'])) };
+    const probe = vi.spyOn(namespaceProbe, 'probeVerificationIsolationCapabilities').mockReturnValue(good);
     const settings = await prepareRoleHookSettings(context);
     const invocation = { ...context, argv: [process.execPath, '--settings', settings], isolation: 'systemd-unit',
       limits: { wallSeconds: 30 }, health: { hardTimeoutSeconds: 15 } };
-    const properties = await prepareRoleBoundary(invocation);
-    expect(properties).toContain('RuntimeMaxSec=15s');
-    expect(properties).toContain(`ReadWritePaths=${join(context.cwd, '.aiwg/activity.log')}`);
-    expect(properties).toContain(`ReadWritePaths=${join(context.cwd, '.aiwg/effects/custom')}`);
-    expect(properties).not.toContain(`ReadWritePaths=${context.cwd}`);
+    const boundary = await prepareRoleBoundary(invocation);
+    expect(boundary.properties).toContain('RuntimeMaxSec=15s');
+    expect(boundary.grants.some((g: any) => g.source.includes('/.aiwg/activity.log') || g.source.includes('/.aiwg/effects'))).toBe(false);
+    expect(boundary.grants.some((g: any) => g.writable && g.source === context.cwd)).toBe(false);
+    expect(boundary.properties.some((p: string) => /Private|Paths=/.test(p))).toBe(false);
     await expect(prepareRoleBoundary({ ...invocation, isolation: 'native-sandbox' })).rejects.toThrow('OS boundary required');
     await expect(prepareRoleBoundary({ ...invocation, limits: {} })).rejects.toThrow('bounded unit runtime');
     probe.mockReturnValue({ reason: 'synthetic namespace refusal' } as any);
     await expect(prepareRoleBoundary(invocation)).rejects.toThrow('synthetic namespace refusal');
     await mkdir(join(context.cwd, 'docs/space name'));
-    await expect(roleBoundaryProperties(context)).rejects.toThrow('path-list metacharacters');
+    await expect(roleBoundaryProperties(context)).resolves.toBeDefined();
   });
-  it('renders read-only, writable, inaccessible and network properties from the compiled ceilings', async () => {
+  it('grants only regular scoped files and never grants symlinks or forbidden files', async () => {
     const { context } = await fixture();
-    const properties = await roleBoundaryProperties(context);
-    expect(properties).toContain('ReadOnlyPaths=/'); expect(properties).toContain('PrivateNetwork=yes');
-    expect(properties).toContain(`InaccessiblePaths=${join(context.cwd, 'src/a.md')}`);
-    expect(properties).toContain(`InaccessiblePaths=${join(context.cwd, 'docs/private/a.md')}`);
-    expect(properties).toContain(`InaccessiblePaths=${join(context.cwd, 'docs/link')}`);
-    expect(properties.some((p: string) => p.startsWith('ReadWritePaths='))).toBe(false);
-    const argv = buildWorkerIsolationArgs({ unit: 'aiwg-test-role', memoryMaxGb: 1, command: process.execPath,
-      cwd: context.cwd, extraProperties: properties, envNames: [] });
-    expect(argv).toContain('PrivateNetwork=yes');
-    context.permissions.sandbox = 'workspace-write'; context.permissions.network = 'allowlisted';
-    const writes = await roleBoundaryProperties(context);
-    expect(writes).toContain(`ReadWritePaths=${join(context.cwd, 'docs/a.md')}`);
-    expect(writes).not.toContain('PrivateNetwork=yes');
+    const profile = await roleBoundaryProperties(context);
+    expect(profile.grants).toEqual([{ source: join(context.cwd, 'docs/a.md'), target: join(context.cwd, 'docs/a.md'), writable: false }]);
+    context.permissions.sandbox = 'workspace-write';
+    expect((await roleBoundaryProperties(context)).grants[0].writable).toBe(true);
     await writeFile(context.briefPath, 'unscoped');
     await expect(roleBoundaryProperties(context)).rejects.toThrow('enforced brief');
   });
   it('refuses unavailable namespace isolation with its reason, including degraded opt-in', () => {
     const probe = () => ({ reason: 'synthetic host denies user namespaces', writeConfinement: 'degraded' });
     expect(() => requireRoleIsolation('research', probe)).toThrow("Role 'research': ISOLATION_UNAVAILABLE: synthetic host denies user namespaces");
-    const good = () => Object.fromEntries(['writeConfinement', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced']));
+    const good = () => ({ mode: 'bwrap', backend: 'bwrap', ...Object.fromEntries(['writeConfinement', 'homeReadIsolation', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced'])) });
     expect(requireRoleIsolation('research', good)).toMatchObject({ networkIsolation: 'enforced' });
     expect(() => launchIsolatedWorker({ gate: { ok: true, enabled: false }, config: {}, allowDegraded: true,
       isolation: { mode: 'degraded' }, roleProperties: ['ReadOnlyPaths=/'] })).toThrow('degraded isolation is forbidden');

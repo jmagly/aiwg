@@ -54,6 +54,10 @@ export async function canonicalHitlAction(projectDir: string, input: unknown): P
 export async function checkHitlAuthorization(projectDir: string, input: unknown,
   options: Partial<Pick<HitlContext, 'now' | 'platform' | 'expectedPolicyVersion' | 'sessionAuthorization' | 'grantId' | 'accessRole'>> & { receipt?: HitlReceiptRef; decisionEffect?: DecisionEffectBinding } = {}): Promise<HitlCheck> {
   let context: HitlContext = { ...options, now: options.now ?? new Date().toISOString(), layers: [] };
+  // A role worker never receives a signing key or a host credential-store handle.
+  // This consumer issues signed receipts; it must stay on the host.
+  if (process.env.AIWG_ROLE_BOUNDARY) return { ...resolveHitlAuthorization(null, context), decision: 'escalate',
+    reason: 'role-boundary-signing-unavailable: signed HITL receipts require the host consumer' };
   try {
     const loaded = await loadHitlLayers(projectDir);
     context = { ...context, layers: loaded.layers };

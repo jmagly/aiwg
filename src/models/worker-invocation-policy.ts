@@ -8,7 +8,7 @@ import { workerModelKey } from './worker-selection-policy.js';
 import { stripCodexSandboxArgs } from '../config/codex-worker-sandbox.mjs';
 import { stripWorkerRoleHookArgs } from './worker-role-vendors.mjs';
 import { qualificationDigest } from './qualification-digest.mjs';
-import { workerRoleBoundary } from './worker-role-runtime.mjs';
+import { workerRoleRuntimeBinding, workerRoleBoundary } from './worker-role-runtime.mjs';
 export interface WorkerBoundary {
   kind: 'native' | 'os' | 'executor';
   identity: string;
@@ -86,8 +86,18 @@ export function assertWorkerLaunchMode(adapter: WorkerAdapterMetadata, permissio
 
 /** Check the actual argv before granting the direct renderer exception. */
 export function assertOperatorWorkerNativeArgv(adapter: WorkerAdapterMetadata, argv: string[],
-  selected: { model: string; effort: { value: string | null } }, permissions?: WorkerExecution): void {
-  if (!hasOperatorWorkerNativeRenderer(adapter)) return;
+  selected: { model: string; effort: { value: string | null } }, permissions?: WorkerExecution,
+  roleBoundary?: { executor: string; boundary: WorkerBoundary; roleName: string; bundleDigest: string }): void {
+  // The host calls this only after verifying the signed role and settings.
+  // An ordinary renderer never receives this inside-only exception.
+  if (roleBoundary && (adapter.provider !== 'codex' || !permissions?.roleName
+    || permissions.roleName !== roleBoundary.roleName || !['read-only', 'workspace-write'].includes(permissions.sandbox ?? '')
+    || !/^sha256:[a-f0-9]{64}$/.test(roleBoundary.bundleDigest)
+    || roleBoundary.executor !== workerRoleRuntimeBinding().script.replace('worker-role-hook.mjs', 'worker-role-exec.mjs')
+    || qualificationDigest(roleBoundary.boundary) !== qualificationDigest(workerRoleBoundary()))) {
+    throw new Error('Codex role requires the signed role executor boundary');
+  }
+  if (!roleBoundary && !hasOperatorWorkerNativeRenderer(adapter)) return;
   let args = argv.slice(1);
   if (permissions?.roleName && ['codex', 'muse'].includes(adapter.provider)) args = stripWorkerRoleHookArgs(args, adapter.provider).args;
   const requirePair = (flag: string, value: string): void => {
@@ -182,7 +192,7 @@ export function assertOperatorWorkerNativeArgv(adapter: WorkerAdapterMetadata, a
     return;
   }
   args = stripCodexSandboxArgs(args, sandbox);
-  if (permissions?.network === 'deny' && sandbox !== 'external') {
+  if (permissions?.network === 'deny' && sandbox !== 'external' && !roleBoundary) {
     const network = args.flatMap((token, index) => token === '-c' ? [args[index + 1]] : [])
       .filter(value => value?.split('=')[0] === 'sandbox_workspace_write.network_access');
     if (network.length !== 1 || network[0] !== 'sandbox_workspace_write.network_access=false') {
@@ -192,7 +202,7 @@ export function assertOperatorWorkerNativeArgv(adapter: WorkerAdapterMetadata, a
     args.splice(index - 1, 2);
   }
   requirePair('-m', selected.model);
-  requirePair('-s', sandbox === 'external' ? 'danger-full-access' : sandbox);
+  requirePair('-s', roleBoundary || sandbox === 'external' ? 'danger-full-access' : sandbox);
   if ((permissions?.approval ?? 'never') !== 'never') throw new Error('Codex direct worker approval requires never');
   for (const [name, value] of [['model_reasoning_effort', selected.effort.value], ['approval_policy', permissions?.approval ?? 'never']]) {
     const overrides = args.flatMap((token, index) => token === '-c' ? [args[index + 1]] : [])

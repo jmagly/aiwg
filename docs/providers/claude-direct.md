@@ -22,7 +22,9 @@ absent. Help wording now describes `--disable-slash-commands` as disabling skill
 and commands, removes REPL from the restricted-mode examples and adds the print
 requirement to `--json-schema`; none requires an argv change.
 
-The driver requires an exact model ID and explicit effort. It uses stdin text to
+The driver requires an exact model ID and explicit effort. From the Claude 4.6
+generation on, IDs without a date (such as `claude-sonnet-5-5`) are fixed versions
+and are accepted. Earlier IDs need their date, such as `claude-sonnet-4-5-20250929`. It uses stdin text to
 EOF, JSONL stdout, `dontAsk` plus `--permission-prompts none`, restricted file
 tools and an empty strict MCP configuration. Skills, customizations and Agent/Task
 are disabled. `--tools`/`--allowedTools` vary by sandbox mode: the default
