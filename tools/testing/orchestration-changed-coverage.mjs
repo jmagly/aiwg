@@ -179,7 +179,7 @@ function runVitestBucket(bucket, files, rangesByFile) {
   fs.writeFileSync(configPath, `import base from ${JSON.stringify('../../config/vitest.config.js')};
 export default { ...base, test: { ...base.test, include: ${JSON.stringify(FOCUSED_TESTS)},
   reporters: ['default', 'json'], outputFile: { json: ${JSON.stringify(casesPath)} },
-  coverage: { enabled: true, provider: 'v8', include: ${JSON.stringify(files)},
+  coverage: { enabled: true, provider: 'custom', customProviderModule: ${JSON.stringify(path.join(root, 'tools/testing/source-coverage-provider.mjs'))}, include: ${JSON.stringify(files)},
     exclude: ['test/**'], reporter: ['text', 'json-summary', 'json'],
     reportsDirectory: ${JSON.stringify(reportsDirectory)} } } };
 `);
