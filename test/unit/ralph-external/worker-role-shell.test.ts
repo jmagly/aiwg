@@ -21,7 +21,7 @@ afterEach(() => { vi.clearAllMocks(); });
 describe('role shell handoff uses the existing systemd builder', () => {
   it('uses distinct unit names for concurrent workers with the same role', async () => {
     const children = [new EventEmitter(), new EventEmitter()];
-    mocks.spawn.mockReturnValueOnce(children[0]).mockReturnValueOnce(children[1]); mocks.prepare.mockResolvedValue(['ReadOnlyPaths=/']);
+    mocks.spawn.mockReturnValueOnce(children[0]).mockReturnValueOnce(children[1]); mocks.prepare.mockResolvedValue({ properties: ['RuntimeMaxSec=15s'], argv: ['/fixture/node', '/fixture/role-exec', '/fixture/args', 'sha256:bound'] });
     const running = [executeRoleShellWorker(invocation), executeRoleShellWorker(invocation)];
     await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledTimes(2));
     const names = mocks.spawn.mock.calls.map(([, args]) => args.find((arg: string) => arg.startsWith('--unit=')));
@@ -31,13 +31,13 @@ describe('role shell handoff uses the existing systemd builder', () => {
   });
   it.each([[0, 0], [null, 1]])('forwards confinement and maps terminal code %s to %s', async (code, expected) => {
     const child = new EventEmitter(); mocks.spawn.mockReturnValue(child);
-    mocks.prepare.mockResolvedValue(['ReadOnlyPaths=/', 'PrivateNetwork=yes', 'RuntimeMaxSec=15s']);
+    mocks.prepare.mockResolvedValue({ properties: ['RuntimeMaxSec=15s'], argv: ['/fixture/node', '/fixture/role-exec', '/fixture/args', 'sha256:bound'] });
     const running = executeRoleShellWorker(invocation);
     await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledOnce());
     const [command, args, options] = mocks.spawn.mock.calls[0];
     expect(command).toBe('/fixture/systemd-run');
-    for (const property of ['ReadOnlyPaths=/', 'PrivateNetwork=yes', 'RuntimeMaxSec=15s', 'KillMode=control-group']) expect(args).toContain(property);
-    expect(args.slice(-2)).toEqual(['/fixture/claude', '--print']); expect(options.stdio).toBe('inherit');
+    for (const property of ['RuntimeMaxSec=15s', 'KillMode=control-group']) expect(args).toContain(property);
+    expect(args.slice(-4)).toEqual(['/fixture/node', '/fixture/role-exec', '/fixture/args', 'sha256:bound']); expect(options.stdio).toBe('inherit');
     child.emit('close', code); expect(await running).toBe(expected);
   });
   it('refuses before spawning when authorization or the namespace probe refuses', async () => {
@@ -46,7 +46,7 @@ describe('role shell handoff uses the existing systemd builder', () => {
     expect(mocks.spawn).not.toHaveBeenCalled();
   });
   it('propagates failure to submit the unit', async () => {
-    const child = new EventEmitter(); mocks.spawn.mockReturnValue(child); mocks.prepare.mockResolvedValue(['ReadOnlyPaths=/']);
+    const child = new EventEmitter(); mocks.spawn.mockReturnValue(child); mocks.prepare.mockResolvedValue({ properties: ['RuntimeMaxSec=15s'], argv: ['/fixture/node', '/fixture/role-exec', '/fixture/args', 'sha256:bound'] });
     const running = executeRoleShellWorker(invocation);
     const rejected = expect(running).rejects.toThrow('unit submission failed');
     await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledOnce()); child.emit('error', new Error('unit submission failed'));

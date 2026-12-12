@@ -1,8 +1,7 @@
 /**
  * Worker process isolation for Tier 0 direct dispatch (FR-OG-108, #2954).
  *
- * Direct workers default to a separate cgroup: on the titan host an oomd
- * kill of one shared cgroup took the conductor session with it. Explicit
+ * Direct workers default to a separate cgroup to contain host oomd kills. Explicit
  * native-sandbox policy instead uses an owned process group and the CLI's
  * sandbox, without a cgroup memory limit or descendant kill scope.
  * This module builds `systemd-run --user` launch arguments (own unit or
@@ -10,10 +9,8 @@
  * stdin `/dev/null`) and, where no systemd user manager exists, returns an
  * explicit DEGRADED diagnostic instead of silently launching unconfined.
  *
- * Pure argument construction is fully unit-tested with synthetic inputs. The
- * single integration test executes a real `systemd-run --user` only when a
- * user manager is reachable and skips otherwise. No worker is ever launched
- * by importing this module.
+ * Synthetic tests cover argument construction; integration requires a user manager.
+ * Importing this module never launches a worker.
  *
  * Callers (conductors, bridges, future #2888 templates) use this flow:
  *
@@ -26,10 +23,7 @@
  * const outcome = launchIsolatedWorker({ name, memoryMaxGb, command, args, cwd, logFile, gate });
  * ```
  *
- * `prepareWorkerInvocation` (provider-adapter.mjs) deliberately stays
- * launch-free: it prepares and validates the descriptor, while the conductor
- * owns the gate-then-launch sequence above. No mandatory enforcement is
- * wired into #2887/#2888 internals by this change.
+ * `prepareWorkerInvocation` validates descriptors; the conductor owns gated launch.
  */
 
 import { spawn as nodeSpawn, spawnSync } from 'node:child_process';
@@ -42,6 +36,7 @@ import { buildSystemdClientEnv, resolveSystemdClient, resolveSystemdRun, unitEnv
 
 import { assertAbsolute, proposeWorkerUnitName, detectWorkerIsolation, buildWorkerIsolationArgs, resolveManagerEnvNames } from './worker-isolation-args.mjs';
 import { createWorkerUnitOwner } from './worker-unit-cleanup.mjs';
+import { roleArgumentLifecycle } from './worker-role-lifecycle.mjs';
 export { proposeWorkerUnitName, detectWorkerIsolation, buildWorkerIsolationArgs, resolveManagerEnvNames };
 export { NATIVE_SANDBOX_UNAVAILABLE, workerNeedsNativeNamespaces, nativeSandboxFailure,
   nativeSandboxProbeMessage, probeWorkerNativeSandbox } from './worker-native-sandbox.mjs';
@@ -118,7 +113,8 @@ function _runDispatchCommit(onDispatchCommit, spawnFn, onAbort) {
   })();
 }
 
-export function launchIsolatedWorker({
+export const launchIsolatedWorker = roleArgumentLifecycle(launchIsolatedWorkerImpl);
+function launchIsolatedWorkerImpl({
   name = 'worker',
   memoryMaxGb,
   command,
@@ -166,6 +162,11 @@ export function launchIsolatedWorker({
   const detected = isolation ?? detectWorkerIsolation({ spawn });
   const nativeSandbox = detected.mode === 'native-sandbox';
   if (roleProperties && (detected.mode !== 'systemd-unit' || kind !== 'unit')) throw Object.assign(new Error('Role OS boundary requires systemd-unit; degraded isolation is forbidden'), { code: 'ISOLATION_UNAVAILABLE' });
+  if (roleProperties) {
+    if (!Array.isArray(roleProperties.argv) || !Array.isArray(roleProperties.properties)) throw new Error('Prepared bwrap role boundary required');
+    [command, ...args] = roleProperties.argv;
+    roleProperties = roleProperties.properties;
+  }
   if (nativeSandbox) {
     const execution = config?.parallelism?.groups?.[workerGroup]?.execution;
     if (execution?.launchMode !== 'native-sandbox' || !['read-only', 'workspace-write'].includes(execution.sandbox)

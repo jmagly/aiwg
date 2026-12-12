@@ -12,13 +12,14 @@ import { ensureLedgerDirectories } from '../effects/store.js';
 import { projectAiwgWritePath, resolveProjectAiwgDir } from '../config/project-artifacts.js';
 import { ensurePrivateDirectory } from '../storage/protected-files.js';
 import { parseRolePatch } from './patch.js';
+import { signWorkerRoleAudit } from './audit.js';
 
 type Brief = { allowedPaths: string[]; forbiddenPaths: string[] };
 type Decision = { decision: 'allow' | 'deny'; reason: string };
 /** Host metadata is not an operational grant, even under a broad brief. */
 export function workerRoleRuntimeForbidden(context: { cwd: string; briefPath: string; finalPath: string; accessRole: { bundlePath: string } }): string[] {
   const root = resolveProjectAiwgDir(context.cwd);
-  return [context.briefPath, context.accessRole.bundlePath, `${context.finalPath}.role-*`,
+  return [context.briefPath, context.accessRole.bundlePath, `${context.finalPath}.role-*`, `${context.finalPath}.bwrap-*`,
     join(context.cwd, '.aiwg-location'), join(context.cwd, '.aiwg/aiwg.config'), join(root, 'activity.log'),
     join(root, 'effects/**'), join(root, 'security/**')].map(path => relative(context.cwd, path))
     .filter(path => path && !path.startsWith('../'));
@@ -49,7 +50,7 @@ export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessR
   let tool = event.tool_name!;
   let patchPaths: string[] | undefined;
   if (tool === 'apply_patch') {
-    if (!verifiedCodexBoundary) return { ...deny('apply_patch requires the verified systemd role boundary'),
+    if (!verifiedCodexBoundary) return { ...deny('apply_patch requires the verified bwrap role boundary'),
       action: { tool: 'Edit', paths: [], blastRadius: 'medium', category: 'repo.edit' } };
     try {
       if (Object.keys(event.tool_input).length !== 1) throw new Error('ambiguous patch input');
@@ -110,7 +111,7 @@ export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessR
 /** All levels retain decisions. Detail increases without recording tool input
  * contents (which can contain credentials). Audit failure must block the call. */
 export async function auditWorkerToolDecision(cwd: string, role: CompiledAccessRole, decision: Decision,
-  action?: RoleAction, runDigest?: string): Promise<void> {
+  action?: RoleAction, runDigest?: string, signed = false): Promise<void> {
   const storage = await resolveStorage('activity_log', cwd);
   if (!storage.append) throw new Error(`Role '${role.name}': atomic activity audit unavailable`);
   const record = { role: role.name, roleDigest: role.digest, level: role.auditLevel, ...decision, ...(runDigest ? { runDigest } : {}),
@@ -118,4 +119,5 @@ export async function auditWorkerToolDecision(cwd: string, role: CompiledAccessR
     ...(role.auditLevel === 'verbose' && action ? { blastRadius: action.blastRadius, category: action.category } : {}) };
   await storage.append('activity.log', '\n' + formatEntry({ timestamp: new Date(), operation: 'query',
     summary: `Role '${role.name}' tool authorization: ${decision.decision}` }) + '\naiwg-role-decision: ' + JSON.stringify(record) + '\n');
+  if (signed) await signWorkerRoleAudit(cwd, record);
 }

@@ -1,6 +1,8 @@
 // Per-launch settings are content-addressed inputs of the existing invocation.
-import { lstat, readFile, writeFile } from 'node:fs/promises';
+import { lstat, readFile, writeFile, realpath } from 'node:fs/promises';
 import { readlinkSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, resolve } from 'node:path';
 import { payloadDigest } from '../effects/identity.js';
 import { qualificationDigest } from '../models/qualification-digest.mjs';
 import { workerRoleRuntimeBinding } from '../models/worker-role-runtime.mjs';
@@ -12,6 +14,8 @@ import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
 export interface RoleHookContext {
   provider?: 'claude' | 'codex' | 'muse';
   hostNamespaces?: Record<string, string>;
+  verifiedBundleDigest?: string;
+  hiddenAuthorityPaths?: string[];
   accessRole: WorkerAccessRoleBinding; cwd: string; briefPath: string; briefDigest: string;
   finalPath: string; permissions: WorkerExecution; runtimeDigest: string; scriptDigest: string;
 }
@@ -26,9 +30,19 @@ export function renderRoleHookSettings(context: RoleHookContext) {
 }
 export async function prepareRoleHookSettings(input: Omit<RoleHookContext, 'runtimeDigest' | 'scriptDigest'>) {
   const runtime = workerRoleRuntimeBinding();
-  const hostNamespaces = input.provider === 'codex'
-    ? Object.fromEntries(['mnt', 'user', 'net'].map(name => [name, readlinkSync(`/proc/self/ns/${name}`)])) : undefined;
-  const rendered = renderRoleHookSettings({ ...input, ...(hostNamespaces ? { hostNamespaces } : {}), runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest });
+  const { effectSession } = await import('../effects/host.js');
+  const session = await effectSession(input.cwd, 'custom');
+  const keyPath = session.config.keyProvider?.path;
+  const hiddenAuthorityPaths = [`/run/user/${process.getuid!()}/aiwg-ledger`, `${homedir()}/.ssh`, `${homedir()}/.gnupg`,
+    ...(session.config.keyProvider?.type === 'file' && keyPath ? [dirname(resolve(input.cwd, keyPath))] : [])];
+  // A key/SSH directory symlink must not reveal its canonical target through a
+  // separate workspace/runtime grant. Preserve both spellings in the binding.
+  for (const path of [...hiddenAuthorityPaths]) {
+    try { const canonical = await realpath(path); if (!hiddenAuthorityPaths.includes(canonical)) hiddenAuthorityPaths.push(canonical); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  }
+  const hostNamespaces = Object.fromEntries(['mnt', 'user', 'net', 'pid', 'ipc', 'uts'].map(name => [name, readlinkSync(`/proc/self/ns/${name}`)]));
+  const rendered = renderRoleHookSettings({ ...input, hostNamespaces, hiddenAuthorityPaths, verifiedBundleDigest: input.accessRole.bundleDigest, runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest });
   try { await writeFile(rendered.path, rendered.settings, { flag: 'wx', mode: 0o400 }); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;

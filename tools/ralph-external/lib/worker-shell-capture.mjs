@@ -12,21 +12,24 @@ import { prepareWorkerRetry } from './worker-retry-evidence.mjs';
 import { publishWorkerRecord, stableTaskChainDigest } from '../session-launcher.mjs';
 import { spawn } from 'node:child_process';
 import { prepareRoleBoundary } from './worker-role-boundary.mjs';
+import { discardRoleArguments } from './worker-role-lifecycle.mjs';
 import { buildWorkerIsolationArgs, resolveManagerEnvNames, proposeWorkerUnitName } from './worker-isolation.mjs';
 import { buildSystemdClientEnv, resolveSystemdRun } from './systemd-client.mjs';
 
 export async function executeRoleShellWorker(invocation) {
-  const properties = await prepareRoleBoundary(invocation);
+  const boundary = await prepareRoleBoundary(invocation);
+  try {
   const envNames = invocation.envNames;
   const argv = buildWorkerIsolationArgs({ unit: proposeWorkerUnitName(`role-${randomUUID()}-${invocation.accessRole.name}`),
-    memoryMaxGb: 4, command: invocation.argv[0], args: invocation.argv.slice(1), cwd: invocation.cwd,
+    memoryMaxGb: 4, command: boundary.argv[0], args: boundary.argv.slice(1), cwd: invocation.cwd,
     envNames, managerEnvNames: resolveManagerEnvNames(), attached: true,
-    extraProperties: properties });
-  return new Promise((resolve, reject) => {
+    extraProperties: boundary.properties });
+  return await new Promise((resolve, reject) => {
     const child = spawn(resolveSystemdRun(), argv.slice(1), { stdio: 'inherit', env: buildSystemdClientEnv({ envNames }) });
     child.once('error', reject);
     child.once('close', code => resolve(code ?? 1));
   });
+  } finally { discardRoleArguments(boundary.argumentPath); }
 }
 
 export async function reserveShellWorkerCapture({ request, invocation, paths }) {

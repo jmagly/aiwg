@@ -26,7 +26,8 @@ async function fixture(provider: 'codex' | 'muse') {
   const path = await prepareRoleHookSettings(context);
   const args = workerRoleHookArgs(provider, { roleHookSettingsPath: path }, context.permissions);
   const bound = await readRoleHookSettings({ ...context, argv: [provider, ...args] } as any);
-  return { root, context: { ...context, ...(bound.hostNamespaces ? { hostNamespaces: bound.hostNamespaces } : {}) }, path, args };
+  const { settingsPath, ...hydrated } = bound;
+  return { root, context: hydrated, path, args };
 }
 describe('ephemeral vendor role hook registration and trust', () => {
   it.each(['codex', 'muse'] as const)('%s binds config, command, context and inherited permissions', async provider => {

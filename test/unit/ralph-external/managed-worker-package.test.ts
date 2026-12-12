@@ -41,7 +41,7 @@ describe('T-OG-14 packaged managed one-shot entry point', () => {
       'tools/cli/worker-role-probe.mjs', 'tools/cli/worker-role-probe-hook.mjs', 'tools/ralph-external/lib/worker-shell-capture.mjs',
       'tools/ralph-external/process-monitor.mjs', 'tools/scripts/resource-preflight.mjs',
       'tools/ralph-external/lib/worker-role-boundary-check.mjs', 'tools/ralph-external/lib/worker-role-codex-home.mjs',
-      ...['worker-inputs', 'worker-capture', 'worker-authorization', 'worker-role-boundary', 'worker-role-hook', 'verification-systemd', 'verification-backend', 'worker-quota-capture', 'worker-final', 'worker-scope', 'worker-prompt', 'strict-worker-json', 'worker-launch-cli', 'worker-run-directory-refusal', 'worker-run-directory', 'managed-worker-attempt', 'session-attempt', 'worker-health', 'worker-process-identity', 'worker-artifacts', 'consecutive-failure-circuit-breaker', 'session-environment', 'launcher-recovery-evidence',
+      ...['worker-role-network-policy', 'worker-role-proxy', 'worker-role-network-launch', 'worker-role-lifecycle', 'worker-role-signals', 'worker-role-channel', 'worker-role-grants', 'worker-role-exec', 'verification-bwrap', 'verification-isolation', 'worker-inputs', 'worker-capture', 'worker-authorization', 'worker-role-boundary', 'worker-role-hook', 'verification-systemd', 'verification-backend', 'worker-quota-capture', 'worker-final', 'worker-scope', 'worker-prompt', 'strict-worker-json', 'worker-launch-cli', 'worker-run-directory-refusal', 'worker-run-directory', 'managed-worker-attempt', 'session-attempt', 'worker-health', 'worker-process-identity', 'worker-artifacts', 'consecutive-failure-circuit-breaker', 'session-environment', 'launcher-recovery-evidence',
         'worker-isolation', 'worker-isolation-args', 'worker-unit-cleanup', 'worker-native-sandbox', 'worker-isolation-status', 'worker-retry-evidence', 'worker-termination', 'worker-invocation-processes', 'worker-invocation-ancestry', 'worker-context', 'systemd-client', 'recovery-probe'].map(file => `tools/ralph-external/lib/${file}.mjs`)];
     for (const file of toolFiles) {
       expect(manifest.files.includes('tools/') || manifest.files.includes(file), file).toBe(true);
@@ -59,6 +59,10 @@ describe('T-OG-14 packaged managed one-shot entry point', () => {
       'models/worker-artifact-binding.mjs', 'serve/worker-artifacts.mjs', 'config/codex-worker-sandbox.mjs', 'config/dispatch-thresholds-runtime.mjs', 'config/host-resource-runtime.mjs', 'config/worker-invocation-marker.mjs', 'config/worker-attribution.mjs', 'config/project-artifacts-runtime.mjs']) {
       await mkdir(dirname(join(root, 'dist/src', file)), { recursive: true });
       await copyFile(join(source, 'src', file), join(root, 'dist/src', file));
+    }
+    for (const file of ['roles/audit.js', 'roles/launch.js', 'roles/worker.js', 'roles/tool-hook.js', 'policy/hitl-check.js', 'models/worker-invocation-policy.js']) {
+      await mkdir(dirname(join(root, 'dist/src', file)), { recursive: true });
+      await copyFile(join(source, 'dist/src', file), join(root, 'dist/src', file));
     }
     const entry = join(root, 'tools/ralph-external/session-launcher.mjs');
     const imported = await exec(process.execPath, ['--input-type=module', '-e',

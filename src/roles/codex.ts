@@ -19,6 +19,6 @@ export function codexCommandDecision(role: CompiledAccessRole, input: Record<str
   const permitted = resolveRoleAction({ ...role, permissions: { ...role.permissions, allowedPaths: ['**'] } },
     { ...action, paths: ['__os_boundary__'] }, { allowedPaths: ['**'], forbiddenPaths: [] });
   return { action, decision: permitted.decision === 'allow'
-    ? { decision: 'allow' as const, reason: `Role '${role.name}': Bash constrained by verified systemd role boundary` }
+    ? { decision: 'allow' as const, reason: `Role '${role.name}': Bash constrained by verified bwrap role boundary` }
     : reason(permitted.reason + '; command approval cannot be inferred from shell text') };
 }

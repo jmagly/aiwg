@@ -277,7 +277,8 @@ function checkDispatchGuard(dispatchGuard) {
 }
 
 import { validateWorkerLaunchAuthorization, workerAuthorizationEvidence } from './lib/worker-authorization.mjs';
-import { prepareRoleBoundary } from './lib/worker-role-boundary.mjs';
+import { prepareRoleBoundary, requireRoleIsolation } from './lib/worker-role-boundary.mjs';
+import { discardRoleArguments } from './lib/worker-role-lifecycle.mjs';
 import { materializeWorkerArtifacts, WorkerArtifactLifecycle } from './lib/worker-artifacts.mjs';
 export { materializeWorkerArtifacts } from './lib/worker-artifacts.mjs';
 
@@ -456,7 +457,7 @@ async function launchOneWorker(owner, options) {
   if (!gate.ok) throw workerDispatchRefusal(gate);
   const { WorkerPolicyError, assertWorkerLaunchMode } = await importImpl(import.meta.url, 'models/provider-policy.js');
   const permissions = inputs.snapshot.config.parallelism?.groups?.[invocation.selected.group]?.execution ?? {};
-  if (invocation.accessRole) options = { ...options, roleProperties: await prepareRoleBoundary(invocation) };
+  if (invocation.accessRole) requireRoleIsolation(invocation.accessRole.name);
   const adapter = inputs.drivers[invocation.selected.cli].qualification.adapter;
   assertWorkerLaunchMode(adapter, permissions);
   if (options.isolation?.mode === 'native-sandbox' && invocation.isolation !== 'native-sandbox') {
@@ -782,6 +783,7 @@ async function launchOneWorker(owner, options) {
     // real child's own queued events (exit/close) race ahead of
     // `captureOneWorker`'s own listener attachment in several tests (and
     // would in production).
+    if (invocation.accessRole) options = { ...options, roleProperties: await prepareRoleBoundary(invocation, { argv: artifacts.argv, inputPaths: artifacts.inputPaths, env: environment.env, envNames: environment.envNames }) };
     artifactLifecycle.spawning();
     const launchResult = (options.launchIsolated ?? launchIsolatedWorker)({ name: invocationId,
       command: artifacts.argv[0], args: artifacts.argv.slice(1), cwd: invocation.cwd,
@@ -914,6 +916,7 @@ async function launchOneWorker(owner, options) {
   } finally {
     admission.breaker.removeListener('transition', onScopeTransition);
     await publishing;
+    if (options.roleProperties?.argumentPath) discardRoleArguments(options.roleProperties.argumentPath);
     try { await artifactLifecycle.finish(artifacts); } finally {
       // Never chmod a worker-replaced pathname; only the inodes we opened.
       for (const handle of handles) { await handle.chmod(0o600).catch(() => {}); await handle.close().catch(() => {}); }
@@ -1637,6 +1640,7 @@ async function launchOneWorkerBaseline(owner, options, ctx) {
     // gated path's own test doubles, not a behavior this branch adds):
     // `await`ing a value that was never a Promise resolves to that exact
     // value with no observable difference.
+    if (invocation.accessRole) options = { ...options, roleProperties: await prepareRoleBoundary(invocation, { argv: artifacts.argv, inputPaths: artifacts.inputPaths, env: environment.env, envNames: environment.envNames }) };
     artifactLifecycle.spawning();
     const launchResult = (options.launchIsolated ?? launchIsolatedWorker)({ name: invocationId,
       command: artifacts.argv[0], args: artifacts.argv.slice(1), cwd: invocation.cwd,
@@ -1662,6 +1666,7 @@ async function launchOneWorkerBaseline(owner, options, ctx) {
     artifactLifecycle.failure(error);
     throw error;
   } finally {
+    if (options.roleProperties?.argumentPath) discardRoleArguments(options.roleProperties.argumentPath);
     try { await artifactLifecycle.finish(artifacts); } finally {
       // Never chmod a worker-replaced pathname; only the inodes we opened.
       for (const handle of handles) { await handle.chmod(0o600).catch(() => {}); await handle.close().catch(() => {}); }
@@ -5043,7 +5048,7 @@ export function planDirectWorkerLaunch({
     ...(spawnAsync !== undefined ? { spawnAsync } : {}), ...(proposeUnit !== undefined ? { proposeUnit } : {}),
     ...(kind !== undefined ? { kind } : {}), ...(stdin !== undefined ? { stdin } : {}),
     ...(onDispatchCommit ? { onDispatchCommit } : {}), ...(roleProperties ? { roleProperties } : {}) });
-    return invocation?.accessRole ? prepareRoleBoundary(invocation).then(preparedLaunch) : preparedLaunch();
+    return invocation?.accessRole ? prepareRoleBoundary(invocation, { env, envNames }).then(preparedLaunch) : preparedLaunch();
   };
   if (!gate.enabled) return launch(); // not-gated: synchronous, byte-for-byte legacy behaviour
   // #2915 review 4 (finding 7): per-CLI disablement is ALSO checked

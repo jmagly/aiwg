@@ -89,7 +89,7 @@ conjunctively, call the existing authorization/HITL resolvers for actions, and
 honor the compiled audit level. Declaration alone does not qualify an installed
 boundary. Claude and Muse map file actions, and Codex uses an OS-constrained
 command surface, through per-launch
-`PreToolUse` configuration and the existing probed systemd boundary. Qualification
+`PreToolUse` configuration and the existing probed bwrap boundary. Qualification
 records the hook and boundary bytes in the existing installation scope. A failed
 namespace probe leaves the role refused with `ISOLATION_UNAVAILABLE` and the
 probe reason. The doctor baseline also retains an unqualified action gate until
@@ -132,7 +132,7 @@ in `src/models/worker-role-vendors.mjs`.
 
 | Vendor | Native controls | Hook / OS disposition |
 | --- | --- | --- |
-| Codex 0.163.0 / 0.172.0 | Verified systemd role boundary, native sandbox/workdir, never approval | Content-addressed TOML `-c hooks.PreToolUse=…` and vetted `--dangerously-bypass-hook-trust`. Bash keeps its command identity and medium impact; parsed apply_patch targets pass all write ceilings and realpath checks. A private per-launch CODEX_HOME isolates user hooks. Individual read-gated roles refuse at launch. The canary uses Bash and apply_patch and must pass on each installation. |
+| Codex 0.163.0 / 0.172.0 | Verified bwrap role boundary, outer sandbox/workdir, never approval | Content-addressed TOML `-c hooks.PreToolUse=…` and vetted `--dangerously-bypass-hook-trust`. Bash keeps its command identity and medium impact; parsed apply_patch targets pass all write ceilings and realpath checks. A private per-launch CODEX_HOME isolates user hooks. Individual read-gated roles refuse at launch. The canary uses Bash and apply_patch and must pass on each installation. |
 | Claude Code 2.1.337 / 2.1.346 | Fixed file tools, restricted scope, nonprompting permissions | Content-addressed `--settings` registers synchronous PreToolUse. Restricted mode stays; safe mode is omitted because it disables hooks. No same-registration offline PreToolUse dispatcher is qualified; the live canary must prove activation, deny and read. Managed policy retains precedence. No live acceptance claimed. |
 | Muse 1.4.28 | Disable-write/shell, workspace, never approval, approval judge off | Content-addressed launch config supplies JSON `-c hooks=…`; role runs select `--preset native-basic` and the existing per-run workspace trust flag. No user/project hook file is written. Native file names map to Read/Write/Edit/Glob/Grep; code wrappers and shell tools refuse. Offline echo-provider SessionStart activation does not prove PreToolUse blocking. Plugin `hook test` uses a different registration source; the same-overlay live canary remains required. `restricted` network is not deny-all egress. |
 
@@ -148,10 +148,14 @@ continues to refuse shell and multi-file patches. Codex 0.172.0 exposes Bash
 reads and apply_patch writes rather than read_file/write_file in its current
 model tool surface.
 
-Codex role calls require the probed systemd role boundary. The immutable hook
-context pins the conductor's mount/user/network namespaces. Before allowing
-Codex actions, the hook checks the launch marker, distinct namespaces, a
-read-only root and NoNewPrivileges inside the running unit. A marker alone is
+All three vendors require the live-probed bwrap role boundary. The immutable hook
+context pins the conductor's user, mount, PID, IPC, UTS and network namespaces.
+Before deciding any tool call, the hook checks the launch marker, distinct
+namespaces, a read-only root, dropped capabilities and NoNewPrivileges. It also
+checks that the ledger key and user systemd/D-Bus sockets are unreachable.
+The marker is also at the fixed path `/run/aiwg-role/boundary`, because some vendors
+run hooks without the launch environment. `/run` is read-only, so a worker cannot
+replace the decision or proxy socket. A marker alone is
 insufficient. Bash is authorized as a command against compiled tool, category,
 blast-radius and gate ceilings, with at least medium impact; command text never
 becomes a low-impact Read. Its effects are constrained by the OS path and network
@@ -159,8 +163,24 @@ properties. It does not acquire a per-call read or semantic-effect classifier.
 Profiles denying Bash or permitting only low impact therefore still refuse it.
 Roles with individual read gates, including the shipped research template,
 refuse Codex launches with an explicit limitation; inherited low-impact gates
-also refuse. Use a qualified Claude or Muse file-tool worker for those roles.
-The compiler and shipped research gate are unchanged.
+also refuse. File-tool workers retain the role/gate classifier. Their host parent consumes
+the existing signed HITL receipts; the compiler and shipped research gate remain
+unchanged.
+
+Codex exec disables its inner sandbox only in the verified bwrap payload
+consumed by `worker-role-exec.mjs`; exposed invocation argv retains its native
+sandbox and every rendered launch goes through the role boundary. The recorded
+role permission remains `read-only` or `workspace-write` and decides mounts.
+Standalone Codex releases restore only the release identified by
+`codex-package.json`, including code-mode/exec hosts, rg and resources, read-only;
+no parent or other Codex home content is restored. npm installs keep package
+sibling grants. Claude native binaries need no package siblings; Muse keeps its
+named version file/binary siblings and its existing sandbox flags.
+
+Claude Edit writes a temporary file beside its target. A single-file writable
+mount cannot support that operation and Edit may fail with EROFS. Launch warns
+with the count of such workspace grants. Directory grants support sibling files;
+the boundary never widens a file grant to accommodate Edit.
 
 Codex apply_patch requires a complete patch envelope. Every Add File, Update
 File, Delete File and Move to header is checked, including both rename targets,
@@ -169,19 +189,15 @@ canonical existing ancestors. Unparseable patches refuse without granting any
 file. Writes retain the existing HITL path classification. MCP, agents and
 unknown tools refuse.
 
-Local `codex --help`, `codex exec --help` and installed-binary string inspection
-on 2026-12-11 revealed no supported switch isolating user hook layers while
-retaining the launch hook. `--ignore-user-config` skips config.toml only. Role
-launches use a fresh, private systemd RuntimeDirectory as CODEX_HOME, containing
-only an auth.json symlink at startup when file authentication is available.
-The real auth target is bind-mounted read-only; credentials are never copied or
-logged. No user config, hooks.json, plugins or profiles are linked. The private
-home can hold Codex runtime state and is removed by systemd when the unit ends.
-The unit environment overrides an inherited CODEX_HOME through both transport
-paths. The live hook canary uses the same isolated-home helper and removes its
-scratch home in finally. Keyring-only authentication is not imported; missing
-file auth may require an explicitly allowed API-key environment or fail vendor
-startup. User settings are never modified.
+Each launch has an empty private HOME, CODEX_HOME, Claude config directory and
+XDG config/cache/data directories. Only the vendor's named file authentication
+input is restored read-only: Codex `auth.json`, Claude `.credentials.json`, or
+Muse `auth.json`. A Bash-capable role can read this vendor sign-in file, which the vendor needs. A network-enabled role could send its contents out. The boundary does not provide credential non-exfiltration for network-enabled roles. Credentials are never copied or logged. User settings, SSH/GPG
+keys, hooks, plugins and profiles are absent. Runtime state stays on the private
+tmpfs and disappears when the launch ends. Keyring-only authentication is not
+imported; missing file auth may require an explicitly allowed API-key environment
+or fail vendor startup. User settings are never modified. The separate live hook
+canary retains its temporary auth-only home helper.
 
 The hook uses a 20-second internal deadline under the vendor's 30-second timeout.
 `--safe-mode` disables hooks and is therefore omitted for role launches;
@@ -193,31 +209,137 @@ Read, Write and Edit classify the actual path; Grep/Glob must establish scope fo
 every search candidate, refusing symlinks and unbounded or excluded subtrees.
 Unknown tools, code wrappers and administrative file actions refuse. Claude
 and Muse also refuse shell; Codex command policy is described above. Protected
-path classification cannot be relabeled by tool payload fields. Signed role
-verification and the brief digest are rechecked for each decision. Hook settings
-are content-addressed immutable launch inputs; changes refuse at launch. The
-existing installation runtime closure pins the hook and its role/HITL dependencies.
+path classification cannot be relabeled by tool payload fields. Before bwrap
+starts, `worker-role-exec.mjs` opens a per-launch Unix socket in a private 0700
+host directory. Its decision socket is mounted at `/run/aiwg-role/authorization.sock`;
+all other discovered sockets remain masked. After verifying the running
+boundary, the hook forwards raw vendor input. The host uses its pinned launch
+context to recheck signed history, revocation, bundle/brief digests, every path
+and inherited ceiling, HITL authorization and audit on each request. Revoking
+the role denies the next call in the same run. The client cannot choose the
+role, assignment, config paths, category, impact or approval.
 
-The compiled audit levels previously had no writer. They now map to the existing
-atomic filesystem activity log: minimal retains role, digest, decision, reason
+Requests are limited to 256 KiB, eight concurrent connections/decisions and ten
+seconds, including time spent receiving input. Malformed input, connection errors,
+invalid responses and timeouts deny; hook infrastructure failures exit 2. The
+reply contains only allow/deny and a bounded reason, with no receipt contents,
+key material or host paths. The socket is removed on exit. Any process inside
+the boundary can request decisions and can exhaust receipt uses or channel
+capacity without executing an action. A timeout or disconnect can also consume
+a receipt before its decision is delivered. These are availability limits;
+requests cannot widen the role. There is no worker signing key or host credential-service
+handle, and `checkHitlAuthorization` still refuses inside the boundary
+as defence in depth. Hook settings and argument inputs remain content-addressed,
+and the installation runtime closure pins the hook and host dependencies.
+
+Every role uses a private network namespace, including network-enabled roles.
+Host abstract Unix sockets (including abstract X11), loopback services and host
+LAN listeners are unreachable directly. The running-boundary check always
+requires a distinct network namespace. Network-enabled roles receive one second
+socket, `/run/aiwg-role/egress.sock`, in the same private launch directory. The
+host parent owns this outbound HTTP CONNECT proxy; no daemon or host setup is
+needed. A small in-boundary launcher listens only on 127.0.0.1, relays to that
+socket, and starts the exact vendor argv with inherited stdio. It sets
+`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` and their lowercase forms to that
+listener and clears `NO_PROXY` and `no_proxy`. Plain absolute-form HTTP is
+refused with `CONNECT host:port required`; clients must support HTTP CONNECT.
+SDKs that ignore proxy variables cannot reach the network and may fail.
+
+The host resolves each CONNECT hostname once, rejects the entire answer set if
+any address is refused, and connects to one checked numeric address without a
+second lookup or fallback. Refused destinations include loopback, unspecified,
+link-local (including metadata services), multicast, private/unique-local,
+carrier-grade NAT, IPv4-mapped and standard NAT64/transition forms, non-global
+special-purpose ranges, and every address assigned to a host interface. Every
+new tunnel resolves and checks again. Host proxy environment variables cause an
+explicit refusal; upstream proxies are unsupported and are never silently used.
+This is public outbound access, not a vendor-only destination allowlist.
+
+Proxy bounds are 8 KiB headers, 16 connections and unresolved DNS jobs, five
+seconds for headers, five seconds total for DNS/connect, and ten minutes idle for established tunnels. The unit deadline remains the overall bound.
+Timed-out DNS jobs remain counted until they settle. Slow readers are destroyed
+after one second. At most 32 refused authorities per launch are audited as host
+and port, without request contents or headers. Tunnels close with the worker.
+The existing decision socket carries bounded vendor exit status as lifecycle
+metadata only; it grants no action authority. Signals are forwarded to the
+owned launcher below bwrap's PID-1 reaper; vendor exit codes and signal
+termination pass back after cleanup.
+
+`network: deny` is strict: it includes the vendor's own model endpoint. No proxy
+socket or loopback relay is created and no vendor exception is added. Launch
+prints a clear warning that a real model call cannot run. Offline commands such
+as `--version` can still execute. A vendor-only allowlist would be a separate,
+explicit policy choice; it is currently an open question.
+
+The host deletes the digest-bound `.bwrap-<digest>.args` file as soon as verified
+bytes are in memory, before role revalidation, channel creation or vendor start.
+Failure and refused-launch paths remove it too. A prepared launch has a 60-second
+startup lease: if its bootstrap never runs, the preparation owner removes the
+file and the launch must be prepared again. Normal preparation-owner exit also
+removes pending files. These files can contain explicitly allowed API-key
+environment values; they are not durable launch records. No extra persisted
+environment copy is created.
+
+Normal exit, failed start, SIGTERM and systemd deadline termination remove both
+sockets and the private launch directory. SIGKILL of the host parent cannot run
+cleanup: the kernel closes tunnels, bwrap's parent-death protection kills the
+boundary, and empty socket names may remain. The next launch in the same TMPDIR
+reaps owned dead-parent directories using PID plus process start time, without
+following symlinks or touching live launches. The argument file has already
+been unlinked once the host bootstrap starts. SIGKILL of the preparation owner
+before bootstrap can leave an argument file; this unavoidable pre-start window
+requires removing the abandoned capture's `.bwrap-*.args` file before reuse.
+Boundary identity is `aiwg:role-hooks-bwrap-proxy-v4`; older qualifications do not
+qualify these runtime bytes and must be renewed.
+
+The compiled audit levels map to the existing atomic filesystem activity log: minimal retains role, digest, decision, reason
 and a digest correlating the launch;
 standard adds tool and paths; verbose adds host-classified category and blast
 radius. Raw tool contents are never logged. Audit failure blocks the action.
-OS role launches require this filesystem backend and allow writes to the exact
-audit file and the existing HITL receipt/ledger directories. File-tool decisions deny
-operational access to these host metadata paths, even under a broad brief.
-Codex Bash shares the unit's writable audit/receipt exceptions; those files do
-not provide independent integrity against arbitrary commands in the unit. The
-ordinary artifact-root routing still applies.
+OS role launches require this filesystem backend. The host also records each
+decision as an immutable audit artifact bound through the existing signed
+`file.digest` effect history. Receipts, signed audit artifacts and the activity
+log remain on the host; no writable record grants enter the boundary. Even a
+Bash-capable role cannot read or change these records. Verification uses the
+host public key and artifact digests. This protects records from the worker;
+it does not protect against compromise of the host signer. Ordinary artifact
+root routing still applies.
 
-Systemd role launches reuse the existing verification namespace probe and worker
-unit builder. They never accept degraded isolation or native-sandbox substitution.
-The root stays read-only, allowed existing mutation files receive ReadWritePaths,
-and excluded files/symlinks receive InaccessiblePaths. The hook enforces the full
-glob intersection, including new paths; this boundary currently grants no new-file
-creation directories. Brief, bundle, settings and host metadata remain readable
-for verification while the tool hook denies out-of-brief access. Deny-network
-uses PrivateNetwork; it does not exempt a vendor's inference endpoint.
+Role launches use the existing verifier backend selection and require every
+required capability to be `enforced` by the distro `/usr/bin/bwrap`. A failed
+probe refuses with `ISOLATION_UNAVAILABLE` and its reason; there is no degraded
+mode or systemd namespace fallback. No host AppArmor/sysctl changes are needed.
+The systemd user unit owns the cgroup, stop/kill, status and `RuntimeMaxSec` only;
+it carries no namespace properties.
+
+The shared bwrap helper builds a private empty root. `/run`, `/tmp`, `/var/tmp`
+and HOME are private tmpfs mounts. Named OS/runtime libraries, Node, the vendor
+install, brief, bundle and settings are read-only inputs. Workspace grants
+intersect role, brief and inherited ceilings. Forbidden/out-of-scope files,
+symlinks, multiply linked files and special files are absent. A directory is
+granted once only when every existing entry is regular and allowed and every
+possible future descendant is within all ceilings. No directory is combined
+when a forbidden pattern could match a descendant, including a nonexistent
+path. Ambiguous wildcard patterns retain individual grants. Writable combined
+directories permit in-scope creation and atomic replacement; leaf grants permit
+only existing files. Read-only directories use the same proof. Symlink swaps
+after host checks cannot access paths that the namespace does not grant.
+
+Top-level `.git`, `.aiwg`, `.aiwg-location`, `node_modules`, `.ssh` and `.gnupg`
+are excluded from operational enumeration. Named configuration/runtime inputs
+are restored separately; host audit and receipt paths stay excluded. Workspaces
+beneath home or temporary directories follow the same rules. The entire home,
+root, /run, /tmp or /var/tmp cannot be selected as the workspace.
+
+Sockets in restored runtime directories are masked, except the single named
+authorization socket. Unnamed host directories are absent. Host connection
+environment variables and ledger key variables are dropped. Separate user,
+mount, PID, IPC and UTS namespaces, dropped capabilities and `--die-with-parent`
+apply to every launch. Deny-network adds a network namespace without a vendor
+inference exception. Mounts use a digest-checked `--args` fd. Directory combining
+keeps ordinary large workspaces below the distro bwrap parser ceiling. Profiles
+that still exceed 8,900 option arguments refuse with `ROLE_GRANT_LIMIT` before
+the vendor starts; splitting descriptors cannot bypass this limit.
 
 `--add-dir` widens directory access; it cannot narrow an existing workdir to a
 brief's paths. Muse's `--trust-workspace` loads workspace instructions and does
@@ -231,7 +353,7 @@ These controls are recorded inside the existing
 adapter metadata and runtime closure. Mapping metadata or renderer changes
 therefore invalidate the recorded qualification. Native mappings
 are help-evidenced only at the listed versions; another version requires review.
-For Claude, a passing namespace probe records the systemd boundary with
+A passing bwrap probe records the boundary identity `aiwg:role-hooks-bwrap-host-v3` with
 `kind: os`, the runtime identity and digest, and controls including sandbox.
 The existing operator-approved Claude renderer is accepted only with that exact
 boundary; it does not become a native sandbox renderer. A failed namespace
@@ -242,7 +364,12 @@ approval store.
 Offline tests in `test/unit/models/worker-role-hooks.test.ts` cover rendering,
 Write/Edit and outside/excluded/symlink refusals, every decision's audit record,
 inside-read permission with the existing HITL gate, tampered bundle/brief/settings,
-namespace refusal and boundary properties, and changed qualification bindings.
+namespace refusal, named file grants, and changed qualification bindings.
+Real bwrap tests in `test/integration/worker-role-boundary.test.ts` exercise
+filesystem/socket escapes, all-vendor running checks, actual hook subprocesses,
+private-home/tmp workspaces, deadline descendant cleanup and installed vendor
+`--version` startup without model calls. They skip only when the live backend
+probe cannot enforce the required capabilities (or a vendor is not installed).
 `worker-role-native-controls.test.ts` covers vendor argv and version-scoped
 refusals. `test/unit/serve/worker-access-role.test.ts` retains launch-time bundle
 verification and refusal before constructing a worker.

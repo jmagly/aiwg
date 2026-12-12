@@ -20,6 +20,8 @@ export const ADAPTER_THRESHOLDS = { branches: 80 };
 // Unit suites own validator/admission arithmetic and adapter/recovery behavior;
 // conformance timing runs in its own lane and is out of this gate.
 export const FOCUSED_TESTS = [
+  'test/integration/worker-role-boundary.test.ts',
+  'test/integration/worker-role-network.test.ts',
   'test/unit/serve/**/*.test.ts',
   'test/unit/models/**/*.test.ts',
   'test/unit/cli/doctor-factory-worker.test.ts',
@@ -181,8 +183,11 @@ export default { ...base, test: { ...base.test, include: ${JSON.stringify(FOCUSE
     exclude: ['test/**'], reporter: ['text', 'json-summary', 'json'],
     reportsDirectory: ${JSON.stringify(reportsDirectory)} } } };
 `);
-  const result = spawnSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--config', configPath], {
-    cwd: root, encoding: 'utf8', timeout: 600_000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024,
+  const result = spawnSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--config', configPath,
+    ...(process.env.VITEST_MAX_WORKERS ? ['--maxWorkers', process.env.VITEST_MAX_WORKERS] : [])], {
+    // The complete two-worker lane exceeds an hour on the shared workstation.
+    // Keep it bounded without killing the reporter before coverage is written.
+    cwd: root, encoding: 'utf8', timeout: 7_200_000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024,
   });
   for (const [stream, text] of [['stdout', result.stdout], ['stderr', result.stderr]]) {
     if (text) process[stream].write(text);
