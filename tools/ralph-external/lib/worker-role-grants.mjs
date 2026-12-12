@@ -149,15 +149,18 @@ export async function roleWorkspaceGrants(context) {
 export async function roleSocketMasks(grants) {
   const sockets = new Set(), seen = new Set(), scanned = new Map();
   let visited = 0;
-  const walk = async (source, target) => {
+  // `entry` is the stat result of a grant, then the listing's own type for everything below it:
+  // system directories hold too many files to stat one by one on every launch.
+  const walk = async (source, target, entry) => {
     if (++visited > 1000000) throw new Error('Role runtime socket enumeration exceeds bound');
-    let info;
-    try { info = await lstat(source); } catch (e) { if (['ENOENT', 'EACCES'].includes(e.code)) return; throw e; }
-    if (info.isSocket()) sockets.add(target);
-    else if (info.isDirectory()) {
+    if (entry.isSocket()) sockets.add(target);
+    else if (entry.isDirectory()) {
       let entries;
-      try { entries = await readdir(source); } catch (e) { if (e.code === 'EACCES') return; throw e; }
-      for (const entry of entries) await walk(join(source, entry), join(target, entry));
+      try { entries = await readdir(source, { withFileTypes: true }); } catch (e) { if (['ENOENT', 'EACCES'].includes(e.code)) return; throw e; }
+      for (const child of entries) {
+        if (child.isSocket() || child.isDirectory()) await walk(join(source, child.name), join(target, child.name), child);
+        else visited++;
+      }
     }
   };
   for (const grant of grants) {
@@ -167,7 +170,9 @@ export async function roleSocketMasks(grants) {
       if (scanned.has(grant.source)) for (const suffix of scanned.get(grant.source)) sockets.add(grant.target + suffix);
       else {
         const before = new Set(sockets);
-        await walk(grant.source, grant.target);
+        let info;
+        try { info = await lstat(grant.source); } catch (e) { if (!['ENOENT', 'EACCES'].includes(e.code)) throw e; }
+        if (info) await walk(grant.source, grant.target, info);
         scanned.set(grant.source, [...sockets].filter(path => !before.has(path)).map(path => path.slice(grant.target.length)));
       }
     }
