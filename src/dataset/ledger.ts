@@ -40,6 +40,8 @@ export class RunLedger {
   private readonly eventIds = new Map<string, LedgerEvent>()
   private readonly recordIds = new Map<string, LedgerEvent>()
   append(event: LedgerEvent): { appended: boolean; event: LedgerEvent } {
+    // Own the validated history; caller-owned records and nested fields remain mutable.
+    event = structuredClone(event)
     if (event.schemaVersion !== RUN_LEDGER_VERSION) throw new RunLedgerError('RUN_LEDGER_VERSION_UNSUPPORTED', `unsupported ledger version ${event.schemaVersion}`)
     validateRecord(event.record)
     const globallyScoped = /^[A-Za-z][A-Za-z0-9+.-]*:.+$/u
@@ -48,22 +50,22 @@ export class RunLedger {
     if (runIds.some((runId) => !globallyScoped.test(runId))) throw new RunLedgerError('RUN_LEDGER_RUN_ID_INVALID', 'run IDs must be globally scoped')
     if (!verifyLedgerEventDigest(event)) throw new RunLedgerError('RUN_LEDGER_DIGEST_MISMATCH', `event ${event.eventId} digest does not match immutable content`)
     const existing = this.eventIds.get(event.eventId)
-    if (existing) { if (existing.eventDigest.value === event.eventDigest.value) return { appended: false, event: existing }; throw new RunLedgerError('RUN_LEDGER_EVENT_ID_CONFLICT', `event ID ${event.eventId} was reused with different content`) }
+    if (existing) { if (existing.eventDigest.value === event.eventDigest.value) return { appended: false, event: structuredClone(existing) }; throw new RunLedgerError('RUN_LEDGER_EVENT_ID_CONFLICT', `event ID ${event.eventId} was reused with different content`) }
     if (event.sequence !== this.events.length + 1) throw new RunLedgerError('RUN_LEDGER_SEQUENCE_INVALID', `expected sequence ${this.events.length + 1}; received ${event.sequence}`)
     if (this.recordIds.has(event.record.id)) throw new RunLedgerError('RUN_LEDGER_RECORD_ID_CONFLICT', `record ID ${event.record.id} is immutable and already exists`)
     const known = new Set([...this.eventIds.keys(), ...this.recordIds.keys()])
     const missing = references(event.record).filter((id) => !known.has(id))
     if (missing.length) throw new RunLedgerError('RUN_LEDGER_REFERENCE_DANGLING', `event ${event.eventId} has dangling references: ${missing.sort().join(', ')}`)
     this.events.push(event); this.eventIds.set(event.eventId, event); this.recordIds.set(event.record.id, event)
-    return { appended: true, event }
+    return { appended: true, event: structuredClone(event) }
   }
-  get(eventId: string): LedgerEvent | undefined { return this.eventIds.get(eventId) }
-  snapshot(): RunLedgerSnapshot { return { schemaVersion: RUN_LEDGER_VERSION, events: [...this.events] } }
+  get(eventId: string): LedgerEvent | undefined { return structuredClone(this.eventIds.get(eventId)) }
+  snapshot(): RunLedgerSnapshot { return { schemaVersion: RUN_LEDGER_VERSION, events: structuredClone(this.events) } }
   query(options: { runId?: string; recordType?: LedgerRecord['recordType']; afterSequence?: number; limit?: number } = {}): LedgerEvent[] {
     const limit = options.limit ?? 100
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new RunLedgerError('RUN_LEDGER_QUERY_LIMIT_INVALID', 'limit must be from 1 through 1000')
     if (options.afterSequence !== undefined && (!Number.isInteger(options.afterSequence) || options.afterSequence < 0)) throw new RunLedgerError('RUN_LEDGER_QUERY_CURSOR_INVALID', 'afterSequence must be a non-negative integer')
-    return this.events.filter((event) => (options.runId === undefined || event.runId === options.runId) && (options.recordType === undefined || event.record.recordType === options.recordType) && (options.afterSequence === undefined || event.sequence > options.afterSequence)).slice(0, limit)
+    return structuredClone(this.events.filter((event) => (options.runId === undefined || event.runId === options.runId) && (options.recordType === undefined || event.record.recordType === options.recordType) && (options.afterSequence === undefined || event.sequence > options.afterSequence)).slice(0, limit))
   }
   static replay(events: readonly LedgerEvent[]): RunLedger { const ledger = new RunLedger(); for (const event of events) ledger.append(event); return ledger }
 }

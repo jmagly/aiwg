@@ -196,8 +196,7 @@ function validateBackendConfig(raw: unknown, source: string): BackendConfig {
     );
   }
 
-  // Per-backend required fields. Optional fields are passed through as-is
-  // — the adapter is responsible for any further validation it needs.
+  // Validate required and present optional fields before passing them to adapters.
   switch (type) {
     case 'fs':
       rejectUnknownKeys(obj, ['type'], source, 'backend');
@@ -205,10 +204,14 @@ function validateBackendConfig(raw: unknown, source: string): BackendConfig {
     case 'obsidian':
       rejectUnknownKeys(obj, ['type', 'vault', 'folder', 'useCli'], source, 'backend');
       requireString(obj, 'vault', source);
+      optionalFields(obj, ['folder'], 'string', source);
+      optionalFields(obj, ['useCli'], 'boolean', source);
       return obj as unknown as BackendConfig;
     case 'logseq':
       rejectUnknownKeys(obj, ['type', 'graph', 'apiUrl', 'apiTokenEnv', 'useApi'], source, 'backend');
       requireString(obj, 'graph', source);
+      optionalFields(obj, ['apiUrl'], 'string', source);
+      optionalFields(obj, ['useApi'], 'boolean', source);
       if (obj['apiTokenEnv'] !== undefined) {
         requireString(obj, 'apiTokenEnv', source);
         credentialReferenceInput(obj['apiTokenEnv'] as string, 'Logseq apiTokenEnv');
@@ -217,33 +220,44 @@ function validateBackendConfig(raw: unknown, source: string): BackendConfig {
     case 'notion': {
       rejectUnknownKeys(obj, ['type', 'parent', 'externalIdProperty'], source, 'backend');
       const parent = obj['parent'];
-      if (typeof parent !== 'object' || parent === null) {
+      if (typeof parent !== 'object' || parent === null || Array.isArray(parent)) {
         throw new Error(`${source}.parent must be an object with pageId or databaseId`);
       }
       const p = parent as Record<string, unknown>;
       rejectUnknownKeys(p, ['pageId', 'databaseId'], source, 'parent');
+      for (const key of ['pageId', 'databaseId']) {
+        if (p[key] !== undefined) requireString(p, key, `${source}.parent`);
+      }
       const hasPage = typeof p['pageId'] === 'string' && p['pageId'].length > 0;
       const hasDb = typeof p['databaseId'] === 'string' && p['databaseId'].length > 0;
       if (hasPage === hasDb) {
         throw new Error(`${source}.parent must specify exactly one of pageId or databaseId`);
       }
+      optionalFields(obj, ['externalIdProperty'], 'string', source);
       return obj as unknown as BackendConfig;
     }
     case 'anythingllm':
       rejectUnknownKeys(obj, ['type', 'baseUrl', 'workspace', 'folder'], source, 'backend');
       requireString(obj, 'baseUrl', source);
       requireString(obj, 'workspace', source);
+      optionalFields(obj, ['folder'], 'string', source);
       return obj as unknown as BackendConfig;
     case 'fortemi':
       rejectUnknownKeys(obj, ['type', 'mcpServer', 'scheme'], source, 'backend');
+      optionalFields(obj, ['mcpServer', 'scheme'], 'string', source);
       return obj as unknown as BackendConfig;
     case 's3':
       rejectUnknownKeys(obj, ['type', 'bucket', 'prefix', 'region', 'endpoint'], source, 'backend');
       requireString(obj, 'bucket', source);
+      optionalFields(obj, ['prefix', 'region', 'endpoint'], 'string', source);
       return obj as unknown as BackendConfig;
     case 'webdav':
       rejectUnknownKeys(obj, ['type', 'url', 'basePath', 'authMode'], source, 'backend');
       requireString(obj, 'url', source);
+      optionalFields(obj, ['basePath'], 'string', source);
+      if (obj['authMode'] !== undefined && !['basic', 'digest', 'bearer'].includes(obj['authMode'] as string)) {
+        throw new Error(`${source}.authMode must be "basic", "digest", or "bearer"`);
+      }
       return obj as unknown as BackendConfig;
     default:
       throw new Error(`${source}: unhandled backend type ${type}`);
@@ -259,6 +273,14 @@ function requireString(obj: Record<string, unknown>, key: string, source: string
   const v = obj[key];
   if (typeof v !== 'string' || v.length === 0) {
     throw new Error(`${source}.${key} must be a non-empty string`);
+  }
+}
+
+function optionalFields(obj: Record<string, unknown>, keys: string[], type: 'string' | 'boolean', source: string): void {
+  for (const key of keys) {
+    if (obj[key] !== undefined && typeof obj[key] !== type) {
+      throw new Error(`${source}.${key} must be a ${type}`);
+    }
   }
 }
 

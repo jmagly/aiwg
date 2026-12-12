@@ -251,7 +251,8 @@ describe('S1 pure installed-path invocation preparation (T-OG-03/14/15/17)', () 
       shellCommand: `touch '${path.join(root, 'injected')}'`, envNames: ['AIWG_FAKE_WORKER_CONFIG'] });
     profile.envAllowlist = ['AIWG_FAKE_WORKER_CONFIG'];
     const rendered = await adapter.prepareWorkerInvocation(invocation, qualification);
-    await exec('/bin/sh', ['-c', rendered.shellCommand], { cwd: root, timeout: 5_000,
+    // Three cold node starts: about 0.3 s alone, over 1 s under parallel load; 5 s timed out on a loaded host.
+    await exec('/bin/sh', ['-c', rendered.shellCommand], { cwd: root, timeout: 20_000,
       env: { ...childTempEnv(), AIWG_FAKE_WORKER_CONFIG: configPath, UNRELATED_SECRET: 'synthetic-secret-not-forwarded' } });
     const record = JSON.parse(await readFile(recordPath, 'utf8'));
     expect(record).toMatchObject({ scenarioId: 'T-OG-15-exact-data', argv: invocation.argv.slice(2), cwd: root, stdin: workerPromptBrief(payload, final).toString(),

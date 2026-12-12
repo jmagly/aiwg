@@ -36,12 +36,13 @@ async function acquire(path) {
   const prev = _locks.get(path) || Promise.resolve();
   let release;
   const next = new Promise(r => { release = r; });
-  _locks.set(path, prev.then(() => next));
+  const chain = prev.then(() => next);
+  _locks.set(path, chain);
   await prev;
   return () => {
     release();
     // If this was the last waiter, clean up so the map doesn't grow unbounded.
-    if (_locks.get(path) === next) _locks.delete(path);
+    if (_locks.get(path) === chain) _locks.delete(path);
   };
 }
 

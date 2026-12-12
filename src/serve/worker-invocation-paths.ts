@@ -2,6 +2,8 @@
 import path from 'node:path';
 import { constants } from 'node:fs';
 import { lstat, realpath, open } from 'node:fs/promises';
+import { realBeneath } from '../utils/real-containment.js';
+export { realBeneath } from '../utils/real-containment.js';
 import { workerConfigDigest } from '../config/worker-config-digest.js';
 import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
 import type { WorkerCommandPlan, WorkerInvocationDriver } from './worker-invocation.js';
@@ -58,28 +60,6 @@ export async function readBrief(filename: string): Promise<Buffer | null> {
     if (length > 262144) throw new Error('Brief exceeds 256 KiB');
     return buffer.subarray(0, length);
   } finally { await handle.close(); }
-}
-
-/** Canonical containment shared by launch metadata and saved-plan authority. */
-const beneath = (root: string, filename: string): boolean => {
-  const r = path.relative(root, filename);
-  return r === '' || !r.startsWith('..') && !path.isAbsolute(r);
-};
-async function resolveRealish(target: string): Promise<string> {
-  const parts = target.split('/').filter(Boolean);
-  for (let i = parts.length; i >= 0; i--) {
-    const candidate = i === 0 ? '/' : `/${parts.slice(0, i).join('/')}`;
-    try {
-      const real = await realpath(candidate);
-      const remainder = parts.slice(i).join('/');
-      return remainder ? path.join(real, remainder) : real;
-    } catch (error: any) { if (error.code !== 'ENOENT') throw error; }
-  }
-  return target;
-}
-export async function realBeneath(root: string, filename: string): Promise<boolean> {
-  const [realRoot, realFilename] = await Promise.all([resolveRealish(root), resolveRealish(filename)]);
-  return beneath(realRoot, realFilename);
 }
 
 /** The persisted conductor plan, never worker-supplied JSON, owns the minted ID. */

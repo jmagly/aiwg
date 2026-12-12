@@ -55,6 +55,34 @@ describe('stripJsonComments', () => {
 });
 
 describe('Factory user settings writers', () => {
+  it.each([
+    '// operator settings\n{\n  // empty object\n}\n',
+    '/* operator settings */\n{ /* empty object */ }\n',
+    '// operator settings\n{\n  // keep this value\n  "theme": "dark"\n}\n',
+    '{ /* operator settings */ "theme": "dark" }\n',
+    '// operator settings like { "a": 1 }\n/* and { */\n{ "theme": "dark" }\n',
+    '// operator settings: "enableCustomDroids": false is the default\n{ "theme": "dark" }\n',
+    '// operator settings: "enableCustomDroids": false\n{ "enableCustomDroids": false, "theme": "dark" }\n',
+    '// operator settings\n{ "nested": { "enableCustomDroids": false } }\n',
+  ])('adds custom droids to commented settings without a trailing comma: %s', original => {
+    fs.writeFileSync(settingsPath(), original);
+    const before = JSON.parse(stripJsonComments(original));
+    enableFactoryCustomDroids(false);
+    const written = fs.readFileSync(settingsPath(), 'utf8');
+    expect(written).toContain('operator settings');
+    expect(JSON.parse(stripJsonComments(written))).toEqual({ ...before, enableCustomDroids: true });
+    enableFactoryCustomDroids(false);
+    expect(fs.readFileSync(settingsPath(), 'utf8')).toBe(written);
+  });
+
+  it('keeps the file and warns when no text edit yields the intended settings', () => {
+    const original = '// operator settings\n{ "enableCustomDroids": "no" }\n';
+    fs.writeFileSync(settingsPath(), original);
+    enableFactoryCustomDroids(false);
+    expect(fs.readFileSync(settingsPath(), 'utf8')).toBe(original);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('left unchanged'));
+  });
+
   it('deployFactoryHooks migrates managed hooks, preserving values and backing up comments', async () => {
     const settings = { ...operatorSettings, hooks: { SessionStart: [{ hooks: [
       { type: 'command', command: 'aiwg sync --dry-run --quiet' },
