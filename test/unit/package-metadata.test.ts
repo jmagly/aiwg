@@ -41,7 +41,6 @@ describe('Dependabot security floors (#3413)', () => {
     ['package-lock.json', '@vitest/mocker', '4.1.12'],
     ['apps/cockpit/package-lock.json', '@vitest/mocker', '4.1.12'],
     ['apps/cockpit/web/package-lock.json', '@vitest/mocker', '4.1.12'],
-    ['vscode-extension/package-lock.json', 'markdown-it', '14.3.3'],
   ])('%s keeps every copy of %s at a patched version', (file, name, minimum) => {
     const lock = readJson(file);
     expect(lock.lockfileVersion).toBe(3);
@@ -54,6 +53,19 @@ describe('Dependabot security floors (#3413)', () => {
       // Vite's security fixes are backported separately to each release line.
       const floor = name === 'vite' && major(version) === 8 ? '8.2.4' : minimum;
       expect(gte(version, floor), `${file}: ${name}@${version} must be >=${floor}`).toBe(true);
+    }
+  });
+
+  it('keeps vulnerable markdown-it releases out of the VS Code extension', () => {
+    // @vscode/vsce 4 replaced markdown-it with marked. A copy that returns
+    // through another dependency must still be at the patched version.
+    const lock = readJson('vscode-extension/package-lock.json');
+    expect(lock.lockfileVersion).toBe(3);
+    expect(lock.packages['node_modules/@vscode/vsce'].version).toBeDefined();
+    for (const [entry, { version }] of Object.entries(lock.packages as Record<string, { version?: string }>)) {
+      if (entry.endsWith('node_modules/markdown-it')) {
+        expect(gte(version!, '14.3.3'), `${entry}@${version} must be >=14.3.3`).toBe(true);
+      }
     }
   });
 });

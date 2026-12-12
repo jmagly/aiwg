@@ -133,7 +133,7 @@ describe('manual Cloudflare deployed check (offline)', () => {
     const json = fs.readFileSync(check.resultsPath, 'utf8');
     expect(json).not.toContain('synthetic-cloudflare-api-token');
     expect(json).not.toContain('synthetic-mcp-token');
-    expect(JSON.parse(json)).toMatchObject({ versions: { '@aiwg/flue': JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, wrangler: '4.152.0', cloudflared: 'cloudflared synthetic-test' },
+    expect(JSON.parse(json)).toMatchObject({ versions: { '@aiwg/flue': JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, wrangler: '4.171.0', cloudflared: 'cloudflared synthetic-test' },
       cases: [{ status: 'fail', durationMs: 0 }], teardown: { worker: 'ok', tunnel: 'ok', server: 'ok', app: 'ok' } });
     expect(logs.join('\n')).toContain('Teardown:');
     expect(logs.join('\n')).toContain(check.resultsPath);
