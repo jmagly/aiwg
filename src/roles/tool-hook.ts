@@ -11,6 +11,7 @@ import { effectSession, openLedger } from '../effects/host.js';
 import { ensureLedgerDirectories } from '../effects/store.js';
 import { projectAiwgWritePath, resolveProjectAiwgDir } from '../config/project-artifacts.js';
 import { ensurePrivateDirectory } from '../storage/protected-files.js';
+import { parseRolePatch } from './patch.js';
 
 type Brief = { allowedPaths: string[]; forbiddenPaths: string[] };
 type Decision = { decision: 'allow' | 'deny'; reason: string };
@@ -39,21 +40,31 @@ const fileTools = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'apply_patch'];
 /** Never accept category, impact, approval or blast radius from a tool payload. */
 export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessRole, brief: Brief,
   payload: unknown, assignment = { repo: 'worker', environment: 'local', agent: 'worker' },
-  inheritedAllowedPaths?: string[]): Promise<{ decision: Decision; action?: RoleAction }> {
+  inheritedAllowedPaths?: string[], verifiedCodexBoundary = false): Promise<{ decision: Decision; action?: RoleAction }> {
   const deny = (reason: string) => ({ decision: { decision: 'deny' as const, reason: `Role '${role.name}': ${reason}` } });
   const event = payload as { hook_event_name?: string; tool_name?: string; tool_input?: Record<string, unknown> };
   if (event?.hook_event_name !== 'PreToolUse' || !fileTools.includes(event.tool_name ?? '') || !event.tool_input) {
     return deny('unsupported or malformed PreToolUse action; administrative actions require their existing reviewed consumer');
   }
-  const tool = event.tool_name!;
-  if (tool === 'apply_patch') return { ...deny('opaque multi-file patch is outside the supported role tool surface'),
-    action: { tool: 'Edit', paths: [], blastRadius: 'medium', category: 'repo.edit' } };
+  let tool = event.tool_name!;
+  let patchPaths: string[] | undefined;
+  if (tool === 'apply_patch') {
+    if (!verifiedCodexBoundary) return { ...deny('apply_patch requires the verified systemd role boundary'),
+      action: { tool: 'Edit', paths: [], blastRadius: 'medium', category: 'repo.edit' } };
+    try {
+      if (Object.keys(event.tool_input).length !== 1) throw new Error('ambiguous patch input');
+      patchPaths = parseRolePatch(event.tool_input.command);
+    }
+    catch { return deny('unparseable apply_patch; no files authorized'); }
+    tool = 'Edit';
+  }
   const search = tool === 'Grep' || tool === 'Glob';
-  const inputPath = event.tool_input[search ? 'path' : 'file_path'] ?? (search ? cwd : undefined);
+  const inputPath = patchPaths?.[0] ?? event.tool_input[search ? 'path' : 'file_path'] ?? (search ? cwd : undefined);
   if (typeof inputPath !== 'string' || !inputPath || inputPath.includes('\0')) return deny('missing bounded file path');
   const target = resolve(cwd, inputPath), path = relative(cwd, target);
-  const action: RoleAction = { tool, paths: [path], blastRadius: tool === 'Read' || search ? 'low' : 'medium',
-    category: tool === 'Read' || search ? 'repo.read' : path.startsWith('docs/') ? 'docs.edit' : 'repo.edit' };
+  const paths = patchPaths?.map(file => relative(cwd, resolve(cwd, file))) ?? [path];
+  const action: RoleAction = { tool, paths, blastRadius: tool === 'Read' || search ? 'low' : 'medium',
+    category: tool === 'Read' || search ? 'repo.read' : paths.every(file => file.startsWith('docs/')) ? 'docs.edit' : 'repo.edit' };
   if (search) {
     // Search tools traverse directories. Authorize every candidate, including
     // excluded descendants, rather than blessing only the starting directory.

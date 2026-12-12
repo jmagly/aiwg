@@ -1,5 +1,6 @@
 // Per-launch settings are content-addressed inputs of the existing invocation.
 import { lstat, readFile, writeFile } from 'node:fs/promises';
+import { readlinkSync } from 'node:fs';
 import { payloadDigest } from '../effects/identity.js';
 import { qualificationDigest } from '../models/qualification-digest.mjs';
 import { workerRoleRuntimeBinding } from '../models/worker-role-runtime.mjs';
@@ -10,6 +11,7 @@ import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
 
 export interface RoleHookContext {
   provider?: 'claude' | 'codex' | 'muse';
+  hostNamespaces?: Record<string, string>;
   accessRole: WorkerAccessRoleBinding; cwd: string; briefPath: string; briefDigest: string;
   finalPath: string; permissions: WorkerExecution; runtimeDigest: string; scriptDigest: string;
 }
@@ -24,7 +26,9 @@ export function renderRoleHookSettings(context: RoleHookContext) {
 }
 export async function prepareRoleHookSettings(input: Omit<RoleHookContext, 'runtimeDigest' | 'scriptDigest'>) {
   const runtime = workerRoleRuntimeBinding();
-  const rendered = renderRoleHookSettings({ ...input, runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest });
+  const hostNamespaces = input.provider === 'codex'
+    ? Object.fromEntries(['mnt', 'user', 'net'].map(name => [name, readlinkSync(`/proc/self/ns/${name}`)])) : undefined;
+  const rendered = renderRoleHookSettings({ ...input, ...(hostNamespaces ? { hostNamespaces } : {}), runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest });
   try { await writeFile(rendered.path, rendered.settings, { flag: 'wx', mode: 0o400 }); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;

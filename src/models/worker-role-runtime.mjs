@@ -17,6 +17,8 @@ export function workerRoleRuntimeBinding() {
   const files = ['tools/ralph-external/lib/worker-role-hook.mjs',
     'tools/cli/worker-role-probe.mjs', 'tools/cli/worker-role-probe-hook.mjs',
     'tools/ralph-external/lib/worker-role-boundary.mjs',
+    'tools/ralph-external/lib/worker-role-boundary-check.mjs',
+    'tools/ralph-external/lib/worker-role-codex-home.mjs',
     'tools/ralph-external/lib/worker-shell-capture.mjs',
     'tools/ralph-external/lib/worker-isolation.mjs',
     'tools/ralph-external/lib/worker-isolation-args.mjs',

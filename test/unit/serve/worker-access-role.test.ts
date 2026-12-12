@@ -39,6 +39,13 @@ async function setup() {
   return { ...f, w, adapter, drivers, request, received, file };
 }
 describe('verified roles at worker resolution and launch', () => {
+  it('names the Codex individual-read-gate limitation in the public resolver refusal before constructing a worker', async () => {
+    const f = await setup(); f.adapter.provider = 'codex';
+    const plan = await resolveWorkerInvocation(f.w.snapshot, f.request, f.drivers as any, f.w.request.now);
+    expect(plan.invocation).toBeUndefined(); expect(f.received).toEqual([]);
+    expect(plan.diagnostics.at(-1)).toMatchObject({ code: 'OG_POLICY_RELAXATION', pointer: '/request/roleBundle',
+      message: "Role 'research': Codex cannot enforce individual read gates with Bash; use a qualified file-tool worker" });
+  });
   it.each([['codex', '0.163.0', 'tools'], ['claude', '2.1.337', 'paths'], ['muse', '1.4.28', 'tools']])(
     '%s native qualification refuses signed research before any worker is constructed', async (provider, version, missing) => {
       const f = await setup();

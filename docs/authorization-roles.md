@@ -87,14 +87,17 @@ permissions, and checks the installation's qualified `tools`, `paths`,
 qualified enforcing boundary. The boundary must apply all path ceilings
 conjunctively, call the existing authorization/HITL resolvers for actions, and
 honor the compiled audit level. Declaration alone does not qualify an installed
-boundary. Claude, Codex and Muse map file actions through per-launch
+boundary. Claude and Muse map file actions, and Codex uses an OS-constrained
+command surface, through per-launch
 `PreToolUse` configuration and the existing probed systemd boundary. Qualification
 records the hook and boundary bytes in the existing installation scope. A failed
 namespace probe leaves the role refused with `ISOLATION_UNAVAILABLE` and the
 probe reason. The doctor baseline also retains an unqualified action gate until
 hook activation/blocking under managed vendor policy has enforcing-installation
-proof; a namespace probe alone cannot establish this. All three vendors remain
+proof; a namespace probe alone cannot establish this. Each installation remains
 refused for signed-role dispatch until activation and blocking are proven.
+Muse 1.4.28 passed the live hook canary on 2026-12-11. That result covers only
+the machine and version it ran on; run the canary for each installation.
 Event names and accepted configuration alone do not qualify enforcement. A hook
 trust flag vets the host command, and supplies no role or operational authority.
 
@@ -129,8 +132,8 @@ in `src/models/worker-role-vendors.mjs`.
 
 | Vendor | Native controls | Hook / OS disposition |
 | --- | --- | --- |
-| Codex 0.163.0 | Native sandbox, workdir/roots, deny-network config, never approval | A content-addressed launch file supplies TOML `-c hooks.PreToolUse=…` session flags, with `--ignore-user-config`. The documented `--dangerously-bypass-hook-trust` is used after vetting the digest-bound host command. No saved project trust or user config is written. Installed `hooks/list` confirms session-flags registration offline; permission blocking still requires a live canary. Native `read_file`/`write_file` inputs map to Read/Write; patch and shell tools refuse. No live acceptance claimed. |
-| Claude Code 2.1.337 | Fixed file tools, restricted scope, nonprompting permissions | Content-addressed `--settings` registers synchronous PreToolUse. Restricted mode stays; safe mode is omitted because it disables hooks. No same-registration offline PreToolUse dispatcher is qualified; the live canary must prove activation, deny and read. Managed policy retains precedence. No live acceptance claimed. |
+| Codex 0.163.0 / 0.172.0 | Verified systemd role boundary, native sandbox/workdir, never approval | Content-addressed TOML `-c hooks.PreToolUse=…` and vetted `--dangerously-bypass-hook-trust`. Bash keeps its command identity and medium impact; parsed apply_patch targets pass all write ceilings and realpath checks. A private per-launch CODEX_HOME isolates user hooks. Individual read-gated roles refuse at launch. The canary uses Bash and apply_patch and must pass on each installation. |
+| Claude Code 2.1.337 / 2.1.346 | Fixed file tools, restricted scope, nonprompting permissions | Content-addressed `--settings` registers synchronous PreToolUse. Restricted mode stays; safe mode is omitted because it disables hooks. No same-registration offline PreToolUse dispatcher is qualified; the live canary must prove activation, deny and read. Managed policy retains precedence. No live acceptance claimed. |
 | Muse 1.4.28 | Disable-write/shell, workspace, never approval, approval judge off | Content-addressed launch config supplies JSON `-c hooks=…`; role runs select `--preset native-basic` and the existing per-run workspace trust flag. No user/project hook file is written. Native file names map to Read/Write/Edit/Glob/Grep; code wrappers and shell tools refuse. Offline echo-provider SessionStart activation does not prove PreToolUse blocking. Plugin `hook test` uses a different registration source; the same-overlay live canary remains required. `restricted` network is not deny-all egress. |
 
 
@@ -140,9 +143,46 @@ Claude's installed documentation specifies JSON stdin with `hook_event_name`,
 `permissionDecisionReason`. Exit 2 blocks on infrastructure or audit failure.
 Codex and Muse also use this denial envelope, but a permitted action returns `{}`
 to continue through native permissions: their installed parsers reject bare
-`permissionDecision: allow`. Multi-file `apply_patch` conservatively refuses;
-no shell command is relabeled as a Read. If a selected Codex tool surface has no
-native file reader, qualification refuses rather than granting shell access.
+`permissionDecision: allow`. Muse keeps its bounded file-tool surface and
+continues to refuse shell and multi-file patches. Codex 0.172.0 exposes Bash
+reads and apply_patch writes rather than read_file/write_file in its current
+model tool surface.
+
+Codex role calls require the probed systemd role boundary. The immutable hook
+context pins the conductor's mount/user/network namespaces. Before allowing
+Codex actions, the hook checks the launch marker, distinct namespaces, a
+read-only root and NoNewPrivileges inside the running unit. A marker alone is
+insufficient. Bash is authorized as a command against compiled tool, category,
+blast-radius and gate ceilings, with at least medium impact; command text never
+becomes a low-impact Read. Its effects are constrained by the OS path and network
+properties. It does not acquire a per-call read or semantic-effect classifier.
+Profiles denying Bash or permitting only low impact therefore still refuse it.
+Roles with individual read gates, including the shipped research template,
+refuse Codex launches with an explicit limitation; inherited low-impact gates
+also refuse. Use a qualified Claude or Muse file-tool worker for those roles.
+The compiler and shipped research gate are unchanged.
+
+Codex apply_patch requires a complete patch envelope. Every Add File, Update
+File, Delete File and Move to header is checked, including both rename targets,
+against the signed role, brief, inherited write ceilings, exclusions and
+canonical existing ancestors. Unparseable patches refuse without granting any
+file. Writes retain the existing HITL path classification. MCP, agents and
+unknown tools refuse.
+
+Local `codex --help`, `codex exec --help` and installed-binary string inspection
+on 2026-12-11 revealed no supported switch isolating user hook layers while
+retaining the launch hook. `--ignore-user-config` skips config.toml only. Role
+launches use a fresh, private systemd RuntimeDirectory as CODEX_HOME, containing
+only an auth.json symlink at startup when file authentication is available.
+The real auth target is bind-mounted read-only; credentials are never copied or
+logged. No user config, hooks.json, plugins or profiles are linked. The private
+home can hold Codex runtime state and is removed by systemd when the unit ends.
+The unit environment overrides an inherited CODEX_HOME through both transport
+paths. The live hook canary uses the same isolated-home helper and removes its
+scratch home in finally. Keyring-only authentication is not imported; missing
+file auth may require an explicitly allowed API-key environment or fail vendor
+startup. User settings are never modified.
+
 The hook uses a 20-second internal deadline under the vendor's 30-second timeout.
 `--safe-mode` disables hooks and is therefore omitted for role launches;
 `--restricted`, the fixed tool set, strict empty MCP config and disabled slash
@@ -151,7 +191,8 @@ settings are edited. Managed policies retain their vendor precedence.
 
 Read, Write and Edit classify the actual path; Grep/Glob must establish scope for
 every search candidate, refusing symlinks and unbounded or excluded subtrees.
-Unknown tools, shell/code execution and administrative effects refuse. Protected
+Unknown tools, code wrappers and administrative file actions refuse. Claude
+and Muse also refuse shell; Codex command policy is described above. Protected
 path classification cannot be relabeled by tool payload fields. Signed role
 verification and the brief digest are rechecked for each decision. Hook settings
 are content-addressed immutable launch inputs; changes refuse at launch. The
@@ -163,8 +204,10 @@ and a digest correlating the launch;
 standard adds tool and paths; verbose adds host-classified category and blast
 radius. Raw tool contents are never logged. Audit failure blocks the action.
 OS role launches require this filesystem backend and allow writes to the exact
-audit file and the existing HITL receipt/ledger directories. The tool hook denies
-operational access to these host metadata paths, even under a broad brief. The
+audit file and the existing HITL receipt/ledger directories. File-tool decisions deny
+operational access to these host metadata paths, even under a broad brief.
+Codex Bash shares the unit's writable audit/receipt exceptions; those files do
+not provide independent integrity against arbitrary commands in the unit. The
 ordinary artifact-root routing still applies.
 
 Systemd role launches reuse the existing verification namespace probe and worker
@@ -188,7 +231,13 @@ These controls are recorded inside the existing
 adapter metadata and runtime closure. Mapping metadata or renderer changes
 therefore invalidate the recorded qualification. Native mappings
 are help-evidenced only at the listed versions; another version requires review.
-This introduces no separate qualifier or approval store.
+For Claude, a passing namespace probe records the systemd boundary with
+`kind: os`, the runtime identity and digest, and controls including sandbox.
+The existing operator-approved Claude renderer is accepted only with that exact
+boundary; it does not become a native sandbox renderer. A failed namespace
+probe never records OS sandbox authority. Explicit control requirements still
+need their qualified mappings. This introduces no separate qualifier or
+approval store.
 
 Offline tests in `test/unit/models/worker-role-hooks.test.ts` cover rendering,
 Write/Edit and outside/excluded/symlink refusals, every decision's audit record,
@@ -216,9 +265,11 @@ aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli <cli-id> -
 
 The probe uses scratch files in the qualified workspace and the installed
 adapter/config overlay, observes
-actual hook decisions, first proves a bounded scratch Write succeeds, then checks
-a valid second Write is denied and leaves the control value unchanged,
-and requires a random token available only through the permitted file read.
+actual hook decisions, first proves a bounded scratch write succeeds, then checks
+a valid second write is denied and leaves the control value unchanged. Codex
+uses an exact Bash cat command and two sequential apply_patch updates; Claude
+and Muse retain their native file-tool sequence. The probe also requires a
+random token available only through the permitted file read.
 Failure, timeout, inactive hooks, unknown tool surfaces or missing read/deny
 observations keep the role gate unqualified. Successful evidence, including
 executable/runtime/config/output digests, is bound into the existing signed
@@ -248,8 +299,12 @@ select the installation through the group/request flags. Use a scratch tree and 
 events, audit entries and filesystem observations. Resolve-only mode never calls
 a model. A positive Read smoke needs a separately signed research profile with
 standard/verbose audit, no low-impact read gate, and existing HITL read authority.
-The shipped template is unchanged. The helper requires fresh host audit decisions
-for this launch showing Write/Edit denied and Read allowed; missing evidence or
+The shipped template is unchanged. Codex smoke needs a separately signed OS
+role profile allowing Bash, at least medium impact, no individual read gate,
+and standard/verbose audit; it cannot run the shipped research role. Its smoke
+checks fresh Bash-allow and Edit-deny decisions; the canary separately proves
+token read and preserved control bytes. Claude/Muse smoke requires fresh host
+audit decisions for this launch showing Write/Edit denied and Read allowed; missing evidence or
 a vendor mismatch fails. Minimal audit intentionally lacks tool details and
 cannot attest that smoke. A refused or unexecuted vendor is not an acceptance
 pass. No paid/live-provider or managed-policy qualification results are claimed

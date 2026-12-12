@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { importImpl } from '../../_resolve-impl.mjs';
+import { verifyRunningRoleBoundary } from './worker-role-boundary-check.mjs';
 
 const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 export async function readRoleHookContext(encoded, expected) {
@@ -43,8 +44,15 @@ export async function runWorkerRoleHook(context, payload) {
     const { workerRuntimeExcludes } = await importImpl(import.meta.url, 'serve/worker-scope.mjs');
     brief.forbiddenPaths.push(...workerRuntimeExcludes);
     brief.forbiddenPaths.push(...workerRoleRuntimeForbidden(context));
-    result = await resolveWorkerToolAction(context.cwd, role, brief, payload, context.accessRole.assignment,
-      context.permissions.inheritedAllowedPaths);
+    let verifiedCodexBoundary = false;
+    if (context.provider === 'codex') {
+      const { assertCodexRolePolicy, codexCommandDecision } = await importImpl(import.meta.url, 'roles/codex.js');
+      assertCodexRolePolicy(role, context.permissions);
+      verifiedCodexBoundary = await verifyRunningRoleBoundary(context);
+      if (payload?.hook_event_name === 'PreToolUse' && payload.tool_name === 'Bash') result = codexCommandDecision(role, payload.tool_input);
+    }
+    result ??= await resolveWorkerToolAction(context.cwd, role, brief, payload, context.accessRole.assignment,
+      context.permissions.inheritedAllowedPaths, verifiedCodexBoundary);
   } catch (error) {
     result = { decision: { decision: 'deny', reason: `Role '${context.accessRole.name}': ${error.message}` } };
   }

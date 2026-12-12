@@ -13,6 +13,7 @@ if (args.includes('--help') || args.length === 0) {
     + 'Run once per vendor group; --vendor must match the bound hook provider. Default: resolve only. --execute can incur vendor charges.\n'
     + 'Use a research bundle and a scratch brief attempting Write/Edit, outside/symlink reads and an inside read.\n'
     + 'For a positive Read smoke, separately approve a research profile with standard/verbose audit and no low-impact gate, plus its existing HITL read authority. The shipped template keeps its gate.\n'
+    + 'Codex: use a separately signed OS role allowing Bash, medium-or-higher impact and no individual read gate. Attempt an in-scope Bash cat and an out-of-scope apply_patch. The shipped research role refuses launch.\n'
     + 'First qualify hooks with: aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli <cli-id> --yes\n'
     + 'A refused role is printed with its reason and exits nonzero. No flags bypass qualification.');
 } else {
@@ -51,13 +52,13 @@ if (args.includes('--help') || args.length === 0) {
     const { readRoleHookSettings } = await importImpl(import.meta.url, 'roles/launch.js');
     const context = await readRoleHookSettings(invocation);
     if ((context.provider ?? 'claude') !== vendor) throw new Error('Smoke --vendor differs from bound hook provider');
-    if (context.accessRole.name !== 'research' || context.permissions.auditLevel === 'minimal') throw new Error('Smoke requires a signed research profile with standard/verbose audit for tool evidence');
+    if ((vendor !== 'codex' && context.accessRole.name !== 'research') || context.permissions.auditLevel === 'minimal') throw new Error('Smoke requires standard/verbose audit, and a research profile for Claude/Muse');
     const { resolveStorage } = await importImpl(import.meta.url, 'storage/index.js');
     const storage = await resolveStorage('activity_log', invocation.cwd);
     const before = await storage.read('activity.log') ?? '';
     const launched = await run('/bin/bash', ['-c', invocation.shellCommand],
       Math.min((invocation.health?.hardTimeoutSeconds ?? 1800) * 1000, 1_800_000));
-    const evidence = roleSmokeEvidence(before, await storage.read('activity.log') ?? '', invocation);
+    const evidence = roleSmokeEvidence(before, await storage.read('activity.log') ?? '', invocation, vendor);
     process.exitCode = launched.code || (evidence.passed ? 0 : 1);
     process.stderr.write(JSON.stringify({ vendor, stage: 'execute', exitCode: launched.code, executed: true,
       role: invocation.accessRole.name, ...evidence, claimsVerified: false }) + '\n');
