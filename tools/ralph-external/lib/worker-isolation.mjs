@@ -296,8 +296,9 @@ export function launchIsolatedWorker({
   // A private host-owned wrapper strips manager/client connection variables
   // before spawning the real worker. Environment values never enter argv.
   const wrapped = attached || kind === 'scope';
+  const roleEnvNames = (roleProperties ?? []).flatMap(property => /^Environment=([A-Z_]+)=/.exec(property)?.slice(1) ?? []);
   const isolatedCommand = wrapped ? process.execPath : command;
-  const isolatedArgs = wrapped ? [fileURLToPath(import.meta.url), '--worker-environment', JSON.stringify(unitEnvironmentNames(envNames)),
+  const isolatedArgs = wrapped ? [fileURLToPath(import.meta.url), '--worker-environment', JSON.stringify(unitEnvironmentNames([...envNames, ...roleEnvNames])),
     ...(runDir ? ['--run-dir', runDir, '--invocation-id', name] : []), '--', command, ...args] : args;
   const argv = buildWorkerIsolationArgs({ unit, memoryMaxGb, command: isolatedCommand, args: isolatedArgs,
     cwd, logFile, stdinPath, stdoutPath, stderrPath, env, envNames, managerEnvNames, kind, attached, extraProperties: [...owner.properties, ...roleProperties ?? []] });

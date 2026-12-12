@@ -22,7 +22,7 @@ export function workerRoleControlMappings(provider, version, hookEvidence) {
     nativeWritableRoots: native(['-C', '${workdir}', '--add-dir', '${additionalWritableRoot}']),
     nativeNetwork: native(['-c', 'sandbox_workspace_write.network_access=false']),
     nativeApproval: native(['-c', 'approval_policy="never"']),
-    tools: hook('PreToolUse read_file/write_file mapping; apply_patch, shell, agent and unknown tools refuse'),
+    tools: hook('PreToolUse Bash only inside verified systemd role boundary (never low-impact); apply_patch headers check all realpaths and write ceilings; individual read-gated roles, MCP, agents and unknown tools refuse'),
   };
   if (provider === 'claude') return { ...controls,
     audit: hook('PreToolUse atomic activity log; compiled minimal/standard/verbose audit level'),

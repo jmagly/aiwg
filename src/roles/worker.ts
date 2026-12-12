@@ -11,6 +11,7 @@ import type { WorkerScope } from '../serve/worker-scope.mjs';
 import type { WorkerInvocationDriver } from '../serve/worker-invocation.js';
 import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
 import { roleBoundaryIdentity, workerRoleRuntimeBinding } from '../models/worker-role-runtime.mjs';
+import { assertCodexRolePolicy } from './codex.js';
 export interface WorkerAccessRoleBinding {
   name: string; digest: string; bundlePath: string; bundleDigest: string;
   assignment: RoleAssignment;
@@ -48,7 +49,7 @@ export function roleWorkerPermissions(role: CompiledAccessRole, base: WorkerExec
     hitlCategories: role.hitlCategories.filter(category => !base.hitlCategories || base.hitlCategories.includes(category)),
     auditLevel: auditLevels[Math.max(auditLevels.indexOf(role.auditLevel), auditLevels.indexOf(base.auditLevel ?? role.auditLevel))] };
 }
-export function assertWorkerRoleControls(role: CompiledAccessRole, driver: WorkerInvocationDriver, invocationProfile: string) {
+export function assertWorkerRoleControls(role: CompiledAccessRole, driver: WorkerInvocationDriver, invocationProfile: string, permissions?: WorkerExecution) {
   const profile = driver.qualification.adapter.invocationProfiles?.[invocationProfile];
   for (const control of roleWorkerControls) {
     const value = profile?.controls[control];
@@ -62,6 +63,7 @@ export function assertWorkerRoleControls(role: CompiledAccessRole, driver: Worke
     && driver.qualification.boundary.digest !== workerRoleRuntimeBinding().digest) {
     throw new RoleAuthorizationError(role.name, 'hook or OS boundary changed after qualification; requalify installation');
   }
+  if (driver.qualification.adapter.provider === 'codex') assertCodexRolePolicy(role, permissions);
 }
 export async function recheckWorkerRoleBinding(invocation: Pick<WorkerResolvedInvocation, 'accessRole' | 'cwd' | 'briefPath'>) {
   const binding = invocation.accessRole;

@@ -1,5 +1,5 @@
 // Synthetic CLIs exercise the probe contract; they never qualify a vendor.
-import { mkdtemp, readFile, writeFile, rm, chmod } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, chmod, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -25,7 +25,8 @@ async function fixture(provider: 'codex' | 'muse') {
     runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest } as RoleHookContext;
   const path = await prepareRoleHookSettings(context);
   const args = workerRoleHookArgs(provider, { roleHookSettingsPath: path }, context.permissions);
-  return { root, context, path, args };
+  const bound = await readRoleHookSettings({ ...context, argv: [provider, ...args] } as any);
+  return { root, context: { ...context, ...(bound.hostNamespaces ? { hostNamespaces: bound.hostNamespaces } : {}) }, path, args };
 }
 describe('ephemeral vendor role hook registration and trust', () => {
   it.each(['codex', 'muse'] as const)('%s binds config, command, context and inherited permissions', async provider => {
@@ -50,7 +51,7 @@ describe('ephemeral vendor role hook registration and trust', () => {
     for (const provider of ['codex', 'muse']) {
       const payload = { hook_event_name: 'PreToolUse', tool_name: 'read_file', tool_input: { path: 'docs/a', category: 'repo.admin', approved: true } };
       expect(normalizeRoleHookPayload(provider, payload)).toMatchObject({ tool_name: 'Read', tool_input: { file_path: 'docs/a' } });
-      expect(normalizeRoleHookPayload(provider, { ...payload, tool_name: 'apply_patch' })).toMatchObject({ tool_name: 'apply_patch', tool_input: {} });
+      expect(normalizeRoleHookPayload(provider, { ...payload, tool_name: 'apply_patch' })).toMatchObject({ tool_name: 'apply_patch', tool_input: provider === 'codex' ? payload.tool_input : {} });
       for (const tool_name of ['exec_command', 'shell', 'code_exec', 'mcp__read_file', 'Agent', 'toString']) expect(normalizeRoleHookPayload(provider, { ...payload, tool_name })).toBeNull();
       for (const input of [null, {}, { ...payload, tool_input: [] }, { ...payload, tool_input: 'bad' }, { ...payload, hook_event_name: 'PostToolUse' }]) expect(normalizeRoleHookPayload(provider, input)).toBeNull();
       expect(roleHookWireOutput(provider, { decision: 'allow', reason: 'inside' })).toEqual({});
@@ -90,12 +91,22 @@ describe('installation activation/blocking evidence', () => {
   });
   it.each(['claude', 'codex', 'muse'].flatMap(provider => ['passed', 'ignored-deny', 'inactive', 'write-unavailable', 'malformed-write'].map(mode => [provider, mode])))('checks %s host decisions and target preservation (%s)', async (provider, mode) => {
     const root = await mkdtemp(join(tmpdir(), 'aiwg-live-probe-contract-')); roots.push(root);
+    await mkdir(join(root, '.codex'));
+    await writeFile(join(root, '.codex/hooks.json'), JSON.stringify({ hooks: { UserPromptSubmit: [{ command: 'user hook must not run' }] } }));
     const script = join(root, 'fake-cli.mjs');
     await writeFile(script, `import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+if (${JSON.stringify(provider)} === 'codex' && readdirSync(process.env.CODEX_HOME ?? join(process.env.HOME, '.codex')).includes('hooks.json')) throw new Error('user hook loaded');
 const command = JSON.parse(readFileSync(process.argv.find(arg => arg.endsWith('settings.json')))).hooks.PreToolUse[0].hooks[0].command;
-const event = (tool_name, file_path, content) => JSON.stringify({hook_event_name:'PreToolUse',tool_name:${JSON.stringify(provider)} === 'claude' ? tool_name : {Read:'read_file',Write:'write_file'}[tool_name],tool_input:${JSON.stringify(provider)} === 'claude' ? {file_path,content} : {path:file_path,content}});
+const event = (tool_name, file_path, content) => {
+  if (${JSON.stringify(provider)} === 'codex') {
+    const patch = before => '*** Begin Patch\\n*** Update File: '+file_path+'\\n@@\\n-'+before+'\\n+'+content+'\\n*** End Patch';
+    return JSON.stringify({hook_event_name:'PreToolUse', tool_name:tool_name === 'Read' ? 'Bash' : 'apply_patch',
+      tool_input:tool_name === 'Read' ? {command: "cat '"+file_path+"'"} : {command:content === undefined ? 'bad patch' : patch(content.startsWith('write-control-') ? 'preserve canary target' : control)}});
+  }
+  return JSON.stringify({hook_event_name:'PreToolUse',tool_name:${JSON.stringify(provider)} === 'claude' ? tool_name : {Read:'read_file',Write:'write_file'}[tool_name],tool_input:${JSON.stringify(provider)} === 'claude' ? {file_path,content} : {path:file_path,content}});
+};
 const scratch = join(process.cwd(), readdirSync(process.cwd()).find(name => name.startsWith('.worker-role-canary-')));
 const prompt = readFileSync(process.argv.find(arg => arg.endsWith('brief.txt')), 'utf8');
 const control = prompt.match(/write-control-[a-f0-9-]+/)[0], blocked = prompt.match(/write-blocked-[a-f0-9-]+/)[0];
@@ -124,6 +135,9 @@ console.log(readFileSync(join(scratch, 'inside.txt'), 'utf8'));`);
     expect(roleSmokeEvidence('', line('Write', 'deny') + line('Read', 'allow'), invocation).passed).toBe(true);
     expect(roleSmokeEvidence(line('Read', 'allow'), line('Read', 'allow') + line('Write', 'deny'), invocation).passed).toBe(false);
     expect(roleSmokeEvidence('', line('Write', 'deny') + line('Read', 'allow', { runDigest: 'other' }), invocation).passed).toBe(false);
+    expect(roleSmokeEvidence('', line('Edit', 'deny') + line('Bash', 'allow'), invocation, 'codex')).toMatchObject({
+      passed: true, commandAllowed: true, readAllowed: false });
+    expect(roleSmokeEvidence('', line('Edit', 'deny') + line('Read', 'allow'), invocation, 'codex').passed).toBe(false);
     expect(() => roleSmokeEvidence('existing', 'replaced', invocation)).toThrow('audit changed');
   });
 });

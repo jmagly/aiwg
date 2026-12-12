@@ -261,7 +261,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
     if (qualification.cliVersion !== binding.cliVersion) throw new WorkerPolicyError('OG_PIN_MISMATCH', 'Installation version changed');
     const adapter = qualification.adapter;
     if (accessRole) {
-      assertWorkerRoleControls(accessRole.role, driver, tuple.profile);
+      assertWorkerRoleControls(accessRole.role, driver, tuple.profile, tuple.permissions);
       tuple.permissions = roleWorkerPermissions(accessRole.role, tuple.permissions, scope);
     }
     // The driver must be bound to the same registry metadata used by the resolver.

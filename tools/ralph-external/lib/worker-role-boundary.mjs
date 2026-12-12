@@ -1,8 +1,10 @@
 // Extend the existing transient-unit contract; no degraded role execution.
 import { readFile, readdir, realpath } from 'node:fs/promises';
-import { relative, resolve, join } from 'node:path';
+import { relative, resolve, join, basename } from 'node:path';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { probeSystemdVerificationCapabilities } from './verification-systemd.mjs';
+import { prepareCodexRoleHome } from './worker-role-codex-home.mjs';
+import { roleBoundaryMarker } from './worker-role-boundary-check.mjs';
 
 export function requireRoleIsolation(name, probe = probeSystemdVerificationCapabilities) {
   const capabilities = probe({ force: true });
@@ -61,6 +63,18 @@ export async function prepareRoleBoundary(invocation) {
   const { prepareWorkerRoleAudit, prepareWorkerRoleReceiptPaths } = await importImpl(import.meta.url, 'roles/tool-hook.js');
   const auditPath = safePath(await realpath(await prepareWorkerRoleAudit(invocation.cwd)));
   const properties = await roleBoundaryProperties(context);
+  if (context.provider === 'codex') {
+    const { assertCodexRolePolicy } = await importImpl(import.meta.url, 'roles/codex.js');
+    const { compileAccessRole } = await importImpl(import.meta.url, 'roles/compile.js');
+    const { recheckWorkerRoleBinding } = await importImpl(import.meta.url, 'roles/worker.js');
+    assertCodexRolePolicy(compileAccessRole((await recheckWorkerRoleBinding(context)).roleYaml), context.permissions);
+    if (!context.hostNamespaces) throw new Error('Codex role launch requires bound host namespaces');
+    const isolated = await prepareCodexRoleHome(process.env, `/run/user/${process.getuid()}`);
+    properties.push(`RuntimeDirectory=${basename(isolated.home)}`, 'RuntimeDirectoryMode=0700',
+      `ReadWritePaths=${safePath(isolated.home)}`, `Environment=CODEX_HOME=${safePath(isolated.home)}`,
+      `Environment=AIWG_ROLE_BOUNDARY=${roleBoundaryMarker(context)}`);
+    if (isolated.auth) properties.push(`BindReadOnlyPaths=${safePath(isolated.auth)}`);
+  }
   const receiptPaths = await prepareWorkerRoleReceiptPaths(invocation.cwd);
   const deadline = Math.min(invocation.limits?.wallSeconds ?? NaN, invocation.health?.hardTimeoutSeconds ?? Infinity);
   if (!Number.isFinite(deadline) || deadline <= 0) throw new Error(`Role '${invocation.accessRole.name}': bounded unit runtime required`);

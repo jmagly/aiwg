@@ -8,6 +8,7 @@ import { workerModelKey } from './worker-selection-policy.js';
 import { stripCodexSandboxArgs } from '../config/codex-worker-sandbox.mjs';
 import { stripWorkerRoleHookArgs } from './worker-role-vendors.mjs';
 import { qualificationDigest } from './qualification-digest.mjs';
+import { workerRoleBoundary } from './worker-role-runtime.mjs';
 export interface WorkerBoundary {
   kind: 'native' | 'os' | 'executor';
   identity: string;
@@ -235,7 +236,10 @@ export function inspectWorkerInvocationProfile(adapter: WorkerAdapterMetadata, s
   }
   // The direct CLI baseline trusts the installed driver's bounded renderer.
   // Explicit extra controls still require the existing qualified mappings.
-  if (hasOperatorWorkerNativeRenderer(adapter) && profile.transport === 'shell') {
+  const roleBoundaryRenderer = isOperatorQualifiedWorkerAdapter(adapter) && adapter.provider === 'claude'
+    && selection.boundary?.kind === 'os'
+    && qualificationDigest(selection.boundary) === qualificationDigest(workerRoleBoundary());
+  if ((hasOperatorWorkerNativeRenderer(adapter) || roleBoundaryRenderer) && profile.transport === 'shell') {
     if (selection.permissions?.sandbox && !['read-only', 'workspace-write', 'external'].includes(selection.permissions.sandbox)) {
       throw new Error('Requested sandbox has no verified native renderer');
     }

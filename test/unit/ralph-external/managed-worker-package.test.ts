@@ -40,6 +40,7 @@ describe('T-OG-14 packaged managed one-shot entry point', () => {
     const toolFiles = ['tools/_resolve-impl.mjs', 'tools/ralph-external/session-launcher.mjs',
       'tools/cli/worker-role-probe.mjs', 'tools/cli/worker-role-probe-hook.mjs', 'tools/ralph-external/lib/worker-shell-capture.mjs',
       'tools/ralph-external/process-monitor.mjs', 'tools/scripts/resource-preflight.mjs',
+      'tools/ralph-external/lib/worker-role-boundary-check.mjs', 'tools/ralph-external/lib/worker-role-codex-home.mjs',
       ...['worker-inputs', 'worker-capture', 'worker-authorization', 'worker-role-boundary', 'worker-role-hook', 'verification-systemd', 'verification-backend', 'worker-quota-capture', 'worker-final', 'worker-scope', 'worker-prompt', 'strict-worker-json', 'worker-launch-cli', 'worker-run-directory-refusal', 'worker-run-directory', 'managed-worker-attempt', 'session-attempt', 'worker-health', 'worker-process-identity', 'worker-artifacts', 'consecutive-failure-circuit-breaker', 'session-environment', 'launcher-recovery-evidence',
         'worker-isolation', 'worker-isolation-args', 'worker-unit-cleanup', 'worker-native-sandbox', 'worker-isolation-status', 'worker-retry-evidence', 'worker-termination', 'worker-invocation-processes', 'worker-invocation-ancestry', 'worker-context', 'systemd-client', 'recovery-probe'].map(file => `tools/ralph-external/lib/${file}.mjs`)];
     for (const file of toolFiles) {

@@ -122,7 +122,8 @@ describe('Claude per-launch role enforcement', () => {
         expect(decision(output)).toBe('deny'); expect(output.hookSpecificOutput.permissionDecisionReason).toContain("Role 'research'");
       }
       const allowed = await invoke(vendorEvent('Read'), provider);
-      expect(provider === 'claude' ? decision(allowed) : allowed).toEqual(provider === 'claude' ? 'allow' : {});
+      if (provider === 'codex') expect(allowed.hookSpecificOutput.permissionDecisionReason).toContain('verified systemd role boundary required');
+      else expect(provider === 'claude' ? decision(allowed) : allowed).toEqual(provider === 'claude' ? 'allow' : {});
     }
     const log = await readFile(join(context.cwd, '.aiwg/activity.log'), 'utf8');
     expect(log.match(/aiwg-role-decision:/g)).toHaveLength(15);

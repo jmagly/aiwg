@@ -166,8 +166,10 @@ export function buildWorkerIsolationArgs({
   // needs the check's actual stderr, not systemd-run's narration mixed into
   // it, so --quiet is mandatory whenever both --pipe and --wait are used.
   if (pipe && wait && !attached) argv.push('--quiet');
+  const propertyNames = extraProperties.flatMap(property => /^Environment=([A-Z_]+)=/.exec(property)?.slice(1) ?? []);
   const requestedNames = [];
   for (const name of unitEnvironmentNames(envNames)) {
+    if (propertyNames.includes(name)) continue;
     const value = env?.[name];
     if (value === undefined) continue;
     if (typeof value !== 'string' || value.includes('\0')) throw new Error(`Worker isolation environment value for ${name} is not a NUL-free string`);
@@ -175,7 +177,9 @@ export function buildWorkerIsolationArgs({
     argv.push(`--setenv=${name}`);
   }
   if (kind === 'unit') {
-    const toUnset = [...new Set([...managerEnvNames, ...CONNECTION_NAMES])].filter(name => !requestedNames.includes(name));
+    // Conductor-supplied unit environment replaces the manager's value. Do
+    // not subsequently unset the isolated Codex home or boundary marker.
+    const toUnset = [...new Set([...managerEnvNames, ...CONNECTION_NAMES])].filter(name => !requestedNames.includes(name) && !propertyNames.includes(name));
     if (toUnset.length > 0) argv.push('-p', `UnsetEnvironment=${toUnset.join(' ')}`);
   }
   // stdin is /dev/null unless a brief file is given; attached (supervised)

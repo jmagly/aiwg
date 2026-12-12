@@ -46,8 +46,8 @@ export function stripWorkerRoleHookArgs(args, provider) {
   }
   return { args: remaining, encoded, digest };
 }
-/** No shell command is reclassified as Read: shell, MCP, agents and unknown
- * tools stay default-deny. Qualified native file tools carry bounded paths. */
+/** Wire normalization grants nothing. Codex shell/patch authorization requires
+ * the verified OS boundary in the host hook. MCP and unknown tools refuse. */
 export function normalizeRoleHookPayload(provider, payload) {
   if (provider === 'claude') return payload;
   if (!payload || payload.hook_event_name !== 'PreToolUse' || !payload.tool_input
@@ -55,6 +55,7 @@ export function normalizeRoleHookPayload(provider, payload) {
   const names = provider === 'muse'
     ? { read_file: 'Read', write_file: 'Write', edit_file: 'Edit', glob: 'Glob', grep: 'Grep', apply_patch: 'Edit' }
     : provider === 'codex' ? { read_file: 'Read', write_file: 'Write', apply_patch: 'Edit' } : {};
+  if (provider === 'codex' && ['Bash', 'apply_patch'].includes(payload.tool_name)) return payload;
   const tool = Object.hasOwn(names, payload.tool_name) ? names[payload.tool_name] : undefined;
   if (!tool) return null;
   // apply_patch is never authorized by a generic file-path projection: it can
