@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+if [ -z "${BASH_VERSION:-}" ]; then
+  printf '%s\n' 'AIWG installer requires bash. Run: bash install.sh [options]' >&2
+  exit 1
+fi
+
 set -euo pipefail
 
 # AIWG Installer

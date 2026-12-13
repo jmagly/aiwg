@@ -147,4 +147,4 @@ publication_verify:
     must_cover: ["aiwg-*.tgz"]
   installer:
     url: https://github.com/jmagly/aiwg/releases/download/{tag}/install.sh
-    dry_run: sh install.sh --dry-run
+    dry_run: bash install.sh --dry-run

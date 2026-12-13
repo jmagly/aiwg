@@ -79,7 +79,7 @@ publication_verify:
       smoke: "--version"
   installer:
     url: "https://github.com/{mirror}/releases/download/{tag}/install.sh"
-    dry_run: "sh install.sh --dry-run"  # must succeed against the real release URL
+    dry_run: "bash install.sh --dry-run"  # must succeed against the real release URL
   platform_jobs:                       # platform-specific evidence (e.g. host-direct smoke)
     - name: "mutsu-apple-silicon-smoke"
       evidence: "ci-run or log path proving the platform job ran green"
