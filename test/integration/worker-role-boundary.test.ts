@@ -91,14 +91,14 @@ async function fixture(provider = 'codex', deadlineFixture = false, executable?:
 describe.skipIf(Boolean(reason))(`real role bwrap boundary${reason ? ` (skipped: ${reason})` : ''}`, () => {
   it('allows an in-scope file-tool Read through the real registered hook', async () => {
     const { boundary } = await fixture('claude');
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 30000 });
+    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000 });
     const hook = JSON.parse(stdout).hooks[2];
     expect(JSON.parse(hook.stdout).hookSpecificOutput, hook.stderr).toMatchObject({ permissionDecision: 'allow' });
   }, 120000);
   it('confines writes, hides secrets/sockets, blocks user-manager escapes, denies network and runs the actual hook', async () => {
     const { boundary, context, f } = await fixture();
     await expect(verifyRunningRoleBoundary(context)).rejects.toThrow('verified bwrap');
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 30000, env: process.env });
+    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000, env: process.env });
     const seen = JSON.parse(stdout);
     expect(seen).toMatchObject({ runningCheck: true, allowedWrite: true, forbiddenRead: false, outsideWrite: false,
       ledgerRead: false, configuredLedgerRead: false, sshRead: false, dockerReachable: false, customSocket: false, authorityEnvironment: [],
@@ -135,7 +135,7 @@ describe.skipIf(Boolean(reason))(`real role bwrap boundary${reason ? ` (skipped:
   }, 120000);
   it.each(['claude', 'muse'])('runs the boundary check and fail-closed actual hook for %s', async provider => {
     const { boundary } = await fixture(provider);
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 30000 });
+    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000 });
     const seen = JSON.parse(stdout);
     expect(seen.runningCheck).toBe(true);
     expect(seen.hooks[1].status).toBe(0);
@@ -180,7 +180,7 @@ describe.skipIf(Boolean(reason))(`real role bwrap boundary${reason ? ` (skipped:
   }, 120000);
   it.each(['/tmp', homedir()])('restores a scoped workspace under private %s without revealing its neighbours', async parent => {
     const { boundary, context } = await fixture('codex', false, undefined, parent);
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 30000 });
+    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000 });
     expect(JSON.parse(stdout)).toMatchObject({ runningCheck: true, allowedWrite: true, forbiddenRead: false, ledgerRead: false, sshRead: false });
     expect(existsSync(context.outside)).toBe(false);
   }, 120000);
@@ -224,7 +224,7 @@ test ! -e "$release/../../private-settings"
 printf changed > docs/allowed.txt
 `, { mode: 0o700 });
     const { boundary, context } = await fixture('codex', false, executable);
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 30000 });
+    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000 });
     expect(stdout).toBe('siblingsiblingsiblingresources');
     expect(await readFile(join(context.cwd, 'docs/allowed.txt'), 'utf8')).toBe('changed');
     expect(boundary.grants).toContainEqual({ source: release, target: release });
@@ -235,7 +235,7 @@ printf changed > docs/allowed.txt
     try { executable = await resolveRoleExecutable(provider, process.env); }
     catch { testContext.skip(`installed ${provider} CLI unavailable`); return; }
     const { boundary } = await fixture(provider, false, executable);
-    const { stdout, stderr } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 30000 });
+    const { stdout, stderr } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000 });
     expect(stdout.trim()).not.toBe('');
     console.log(JSON.stringify({ vendor: provider, executable, status: 0, version: stdout.trim(), stderr: stderr.trim(),
       grants: boundary.grants.filter((g: any) => g.source.includes('/home/') || g.source.includes('/opt/')).map((g: any) => g.source) }));

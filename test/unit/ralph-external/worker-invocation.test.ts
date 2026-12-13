@@ -13,7 +13,7 @@ import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProviderAdapter } from '../../../tools/ralph-external/lib/provider-adapter.mjs';
 import { workerModelKey, loadProviderModelCapabilities, WorkerPolicyError } from '../../../src/models/provider-policy.js';
-import { workerInvocationDiagnostic, WorkerInvocationCheckError } from '../../../src/serve/worker-invocation.js';
+import { workerInvocationDiagnostic, WorkerInvocationCheckError, WorkerQualifiedWorkspaceError } from '../../../src/serve/worker-invocation.js';
 import { workerInputSchema } from '../../fixtures/ralph-worker-protocol.mjs';
 import { fixtureJson } from '../../conformance/mission-v1/worker-contract-fixtures.js';
 
@@ -68,6 +68,12 @@ afterEach(async () => {
 });
 
 describe('S1 pure installed-path invocation preparation (T-OG-03/14/15/17)', () => {
+  it('names the three folders in a workspace mismatch (#4869)', () => {
+    const diagnostic = workerInvocationDiagnostic(new WorkerQualifiedWorkspaceError('/work/a', '/work/b', '/work/c'), '/invocation');
+    expect(diagnostic).toMatchObject({ code: 'OG_CONFIG_REFERENCE', reason: 'qualified_workspace_mismatch', pointer: '/request/workdir' });
+    expect(diagnostic.message).toContain('invoking cwd="/work/a", qualified scope="/work/b", requested workdir="/work/c"');
+  });
+
   it.each([
     ['invocation_build_failed', 'Worker adapter could not build the invocation; check the selected model, effort, permissions and request paths.'],
     ['invocation_prepare_failed', 'Worker invocation preparation failed; check installation evidence, policy, paths and environment, then qualify again.'],

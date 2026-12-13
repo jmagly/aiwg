@@ -7,6 +7,29 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+## [2026.12.5] - 2026-12-13
+
+A fix release. Updating AIWG from an earlier release works again in one step, and three controls that did less than they claimed now do what they say.
+
+### Fixed
+
+- **Updating from an earlier release (#4982).** `aiwg refresh` and `aiwg update` installed 2026.12.4 and then failed to re-deploy the project, with an error ending in `does not provide an export named`. The old process was mixing its own files with the new release's files. The newly installed release now finishes the whole update. This works in one step from 2026.10.6 and later. From 2026.10.5 and earlier, the update can still stop with an error after installing; run `aiwg refresh` a second time to finish.
+- **Refresh no longer reports success after a failure (#4982).** If a framework fails to re-deploy, `aiwg refresh` prints `Refresh incomplete`, exits 1 and reports `refreshed-with-deployment-failure` in quiet mode.
+- **Agent loops stop when the overseer says so (#4970).** The external loop announced "LOOP PAUSED" or "LOOP ABORTED" and kept running. It now stops before starting another agent and saves its state first. Continue a paused loop with `aiwg ralph-resume --loop-id <id>`. A pause does not override a task that finished on the same iteration.
+- **Installer dry run (#4976).** `sh install.sh --dry-run` did a real install on systems where `sh` is not bash. The installer now refuses to run in any other shell, before it changes anything. Use `bash install.sh`.
+- **Version check with two installations (#4976).** `aiwg --version` and `aiwg -version` accept their options while the recorded and running installations disagree.
+- **Codex worker checks (#4868).** When the sandbox check fails, the message now includes the exit code, signal and redacted error text. A timeout is named as one and retried once.
+- **Worker folder mismatch (#4869).** `aiwg models resolve` names the calling folder, the qualified folder and the requested folder, and says where to run the command.
+- **Guided setup** asks for Node 24, the version AIWG requires, instead of Node 20.
+
+### Changed
+
+- If your policy requires approval for administrative changes, an update now stops after installing the package. The approval covered the previous release, so review and approve `aiwg refresh --skip-update` next (#4982).
+
+### Added
+
+- `tools/release/upgrade-smoke.mjs` checks, before a release, that published releases can update to it. The [release validation procedure](docs/contributing/release-validation-procedure.md) requires it (#4982).
+
 ## [2026.12.4] - 2026-12-12
 
 A signed authorization release. Existing grants, worker launches and HITL policy gain tiers, signed roles and proofs that another agent can check. Ordinary access changes, administrative changes and emergency access now each have their own approval, and an agent can never approve its own request. The administrative and emergency tiers are off until a policy configures them. The release also fixes eight bugs from the full-repo test audit.
