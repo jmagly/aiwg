@@ -132,7 +132,7 @@ async function installedDriver(packageRoot, adapter) {
 /** Exercise the installed renderer with synthetic input; no files or workers are created. */
 export async function checkWorkerInvocationBuilds({ projectDir, config, policy, cli, driver, observations }) {
   const { buildWorkerInvocationTransport, resolveWorkerEffectiveHealth, workerInvocationDiagnostic,
-    WorkerInvocationCheckError } = await importImpl(import.meta.url, 'serve/worker-invocation.js');
+    WorkerQualifiedWorkspaceError } = await importImpl(import.meta.url, 'serve/worker-invocation.js');
   const { workerModelKey, assertWorkerRoleEffort } = await importImpl(import.meta.url, 'models/provider-policy.js');
   const checks = [];
   const workdir = await fs.realpath(projectDir);
@@ -149,7 +149,7 @@ export async function checkWorkerInvocationBuilds({ projectDir, config, policy, 
         try {
           assertWorkerRoleEffort(policy, role, row.worker.effortSupport === 'explicit');
           if (workdir !== await fs.realpath(driver.qualification.installation.cwd)) {
-            throw new WorkerInvocationCheckError('OG_CONFIG_REFERENCE', 'qualified_workspace_mismatch');
+            throw new WorkerQualifiedWorkspaceError(projectDir, await fs.realpath(driver.qualification.installation.cwd), workdir);
           }
           const selected = { group: groupId, member: member.id, cli, model: row.apiModelId, inferenceProvider: row.llmProvider,
             family: row.worker.family, effort: { support: effort === null ? 'not-applicable' : 'explicit', value: effort },

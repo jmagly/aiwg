@@ -366,7 +366,7 @@ describe('S1 scoped installation qualification (T-OG-03/10/14/15/19)', () => {
     await expect(driver.prepareWorkerInvocation(invocation, qualification)).rejects.toThrow('must be inside the worker-writable root');
     invocation.stdoutPath = originalStdout;
     invocation.cwd = f.root;
-    await expect(driver.prepareWorkerInvocation(invocation, qualification)).rejects.toThrow('qualified workspace');
+    await expect(driver.prepareWorkerInvocation(invocation, qualification)).rejects.toThrow('Worker workspace mismatch');
     invocation.cwd = f.cwd;
     vi.stubEnv('AIWG_FAKE_WORKER_CONFIG', 'changed-environment');
     await expect(driver.prepareWorkerInvocation(invocation, qualification)).rejects.toThrow('launch environment');

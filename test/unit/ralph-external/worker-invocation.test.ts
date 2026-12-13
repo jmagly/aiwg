@@ -72,7 +72,7 @@ describe('S1 pure installed-path invocation preparation (T-OG-03/14/15/17)', () 
     ['invocation_build_failed', 'Worker adapter could not build the invocation; check the selected model, effort, permissions and request paths.'],
     ['invocation_prepare_failed', 'Worker invocation preparation failed; check installation evidence, policy, paths and environment, then qualify again.'],
     ['installation_recheck_unavailable', 'The selected profile requires an installation recheck, but the installed driver has no preparation method. Restore the qualified driver and qualify again.'],
-    ['qualified_workspace_mismatch', 'Worker workdir differs from the qualified workspace. Use the qualified workspace or run aiwg doctor --probe-workers --qualify from the requested workdir.'],
+    ['qualified_workspace_mismatch', 'Worker workdir differs from the invoking project\'s qualified workspace. Run models resolve from the qualified workdir; requalifying alone does not change the invoking project.'],
   ] as const)(
     'publishes only the fixed %s check summary (#3516)', (reason, message) => {
       const error = new WorkerInvocationCheckError('OG_ADAPTER_UNQUALIFIED', reason);

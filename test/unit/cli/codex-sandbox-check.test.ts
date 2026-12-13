@@ -32,13 +32,23 @@ describe('Codex model-free qualification sandbox check', () => {
       maxBuffer: 64 * 1024, killSignal: 'SIGKILL' }, expect.any(Function));
   });
 
-  it.each(['exit failure', 'timeout', 'output limit'])('blocks approval and redacts subprocess output on %s', async reason => {
+  it.each([
+    { reason: 'exit failure', code: 23, signal: null, killed: false, attempts: 1, outcome: 'failed' },
+    { reason: 'timeout', code: null, signal: 'SIGKILL', killed: true, attempts: 2, outcome: 'timed out' },
+    { reason: 'output limit', code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', signal: 'SIGKILL', killed: true, attempts: 1, outcome: 'failed' },
+  ])('blocks approval and redacts subprocess output on $reason', async failure => {
     vi.mocked(execFile).mockImplementation(((...args: any[]) => {
-      args.at(-1)(Object.assign(new Error('synthetic-secret'), { reason }), 'synthetic-secret', 'synthetic-secret');
+      args.at(-1)(Object.assign(new Error('raw-error-canary'), { ...failure,
+        stderr: 'fixture refusal; token=synthetic-secret' }), 'stdout-canary', 'fixture refusal; token=synthetic-secret');
     }) as any);
-    await expect(checkCodexWorkerSandbox({ executable: '/fixture/codex', cwd: '/fixture/tree',
-      environment: { PATH: '/usr/bin:/bin' } })).rejects.toThrow(
-      /^Codex sandbox no-op check failed; verify PATH and host sandbox support before qualifying again$/);
+    const error = await checkCodexWorkerSandbox({ executable: '/fixture/codex', cwd: '/fixture/tree',
+      environment: { PATH: '/usr/bin:/bin' } }).catch((error: Error) => error);
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toContain(`Codex sandbox no-op check ${failure.outcome}`);
+    expect(error.message).toContain(`exit code=${JSON.stringify(failure.code)}, signal=${JSON.stringify(failure.signal)}`);
+    expect(error.message).toContain('fixture refusal');
+    expect(error.message).not.toMatch(/synthetic-secret|raw-error-canary|stdout-canary/);
+    expect(execFile).toHaveBeenCalledTimes(failure.attempts);
   });
 });
 

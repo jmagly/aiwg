@@ -120,13 +120,22 @@ const invocationChecks = {
   brief_missing: { pointer: '/request/brief',
     message: 'The brief file does not exist, and the selected worker adapter needs its content to build the invocation. Write the brief, then resolve again.' },
   qualified_workspace_mismatch: { pointer: '/request/workdir',
-    message: 'Worker workdir differs from the qualified workspace. Use the qualified workspace or run aiwg doctor --probe-workers --qualify from the requested workdir.' },
+    message: 'Worker workdir differs from the invoking project\'s qualified workspace. Run models resolve from the qualified workdir; requalifying alone does not change the invoking project.' },
 } satisfies Record<NonNullable<WorkerPolicyDiagnostic['reason']>, { pointer: string; message: string }>;
 
 /** Only fixed check identifiers, never adapter/filesystem error text, cross this boundary. */
 export class WorkerInvocationCheckError extends WorkerPolicyError {
   constructor(code: WorkerPolicyDiagnostic['code'], public readonly reason: keyof typeof invocationChecks) {
     super(code, invocationChecks[reason].message);
+  }
+}
+
+/** Explicit workspace paths may cross the diagnostic boundary; raw errors may not. */
+export class WorkerQualifiedWorkspaceError extends WorkerInvocationCheckError {
+  constructor(invokingCwd: string, qualifiedScope: string, requestedWorkdir: string) {
+    super('OG_CONFIG_REFERENCE', 'qualified_workspace_mismatch');
+    this.message = `Worker workspace mismatch: invoking cwd=${JSON.stringify(invokingCwd)}, qualified scope=${JSON.stringify(qualifiedScope)}, requested workdir=${JSON.stringify(requestedWorkdir)}. `
+      + 'models resolve uses the invoking project\'s configuration and signing trust. Run models resolve from the requested workdir if it is already qualified; requalifying it alone does not change the invoking project. Worker configuration cannot approve itself.';
   }
 }
 
@@ -445,7 +454,8 @@ export function workerInvocationDiagnostic(error: unknown, pointer: string,
   if (error instanceof WorkerPathScopeError || error instanceof WorkerRequestArgumentError || error instanceof WorkerShellArtifactsError) {
     return { code: error.code, pointer: error.pointer, message: error.message };
   }
-  if (error instanceof WorkerInvocationCheckError) return { code: error.code, reason: error.reason, ...invocationChecks[error.reason] };
+  if (error instanceof WorkerInvocationCheckError) return { code: error.code, reason: error.reason, ...invocationChecks[error.reason],
+    ...(error instanceof WorkerQualifiedWorkspaceError ? { message: error.message } : {}) };
   const code = error instanceof WorkerPolicyError ? error.code : fallback;
   const signatureReason = error instanceof WorkerPolicyError
     ? error.details?.rejections.find(row => row.reason.startsWith('signature-'))?.reason : undefined;

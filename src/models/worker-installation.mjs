@@ -167,7 +167,7 @@ export async function qualifyWorkerInstallation(instance, options) {
 }
 
 export async function prepareInstalledWorkerInvocation(instance, invocation, qualification) {
-  const { prepareWorkerInvocation, WorkerPathScopeError, WorkerInvocationCheckError } = await import('../serve/worker-invocation.js');
+  const { prepareWorkerInvocation, WorkerPathScopeError, WorkerQualifiedWorkspaceError } = await import('../serve/worker-invocation.js');
   const { requiredWorkerControls, WorkerPolicyError, isOperatorQualifiedWorkerAdapter } = await import('./provider-policy.js');
   if (!isOperatorQualifiedWorkerAdapter(qualification.adapter)) qualification = { ...qualification, requiredControls: requiredWorkerControls({
     ...qualification, effort: invocation.selected.effort.value }) };
@@ -191,7 +191,7 @@ export async function prepareInstalledWorkerInvocation(instance, invocation, qua
       throw new WorkerPolicyError('OG_PIN_MISMATCH', 'Worker installation qualification changed');
     }
     if (await realpath(result.cwd) !== scope.cwd) {
-      throw new WorkerInvocationCheckError('OG_CONFIG_REFERENCE', 'qualified_workspace_mismatch');
+      throw new WorkerQualifiedWorkspaceError(process.cwd(), scope.cwd, result.cwd);
     }
     for (const key of ['briefPath', 'stdoutPath', 'stderrPath', 'finalPath']) {
       const target = await canonicalFuturePath(result[key]);
