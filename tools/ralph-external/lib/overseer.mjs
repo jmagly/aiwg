@@ -219,7 +219,7 @@ export class Overseer {
   handlePause(intervention) {
     this.currentStatus = 'paused';
     console.log(`\n${'='.repeat(80)}`);
-    console.log('OVERSEER: LOOP PAUSED');
+    console.log('OVERSEER: PAUSE REQUESTED');
     console.log(`Reason: ${intervention.reason}`);
     console.log(`${'='.repeat(80)}\n`);
   }
@@ -231,7 +231,7 @@ export class Overseer {
   handleAbort(intervention) {
     this.currentStatus = 'aborted';
     console.log(`\n${'='.repeat(80)}`);
-    console.log('OVERSEER: LOOP ABORTED');
+    console.log('OVERSEER: ABORT REQUESTED');
     console.log(`Reason: ${intervention.reason}`);
     console.log(`${'='.repeat(80)}\n`);
   }
@@ -243,17 +243,9 @@ export class Overseer {
    * @returns {string}
    */
   determineStatus(detections, interventions) {
-    // Check intervention system pause state
-    const pauseStatus = this.interventionSystem.getPauseStatus();
-    if (pauseStatus.isPaused) {
-      return 'paused';
-    }
-
-    // Check for abort interventions
-    const hasAbort = interventions.some(i => i.level === 'abort');
-    if (hasAbort) {
-      return 'aborted';
-    }
+    // Abort takes precedence over a simultaneous pause request.
+    if (interventions.some(i => i.level === 'abort')) return 'aborted';
+    if (this.interventionSystem.getPauseStatus().isPaused) return 'paused';
 
     // Check for critical detections
     const hasCritical = detections.some(d => d.severity === 'critical');
