@@ -19,6 +19,7 @@ import { writeSync } from 'node:fs';
 import { HandlerResult, ScriptRunner, ScriptRunnerOptions } from './types.js';
 import { providerDeploymentLockEnvironment } from '../../providers/deployment-lock.js';
 import { deploymentAuthorized } from '../deployment-authorization-context.js';
+import { RUNNING_RELEASE } from '../running-release.js';
 
 // Embedded deployers use process-wide console/environment APIs. Serialize the
 // complete invocation (including import), and restore them even after failure.
@@ -191,9 +192,9 @@ export class DefaultScriptRunner implements ScriptRunner {
       // Runtime loading follows the provider preparation coordinator precedent;
       // the runner still supports arbitrary scripts via its subprocess path.
       const deployer = await import(pathToFileURL(fullPath).href) as {
-        main(args: string[], internal: { capture: boolean }): Promise<number | void>;
+        main(args: string[], internal: { capture: boolean; release?: string }): Promise<number | void>;
       };
-      const exitCode = (await deployer.main(args, { capture: options.capture === true })) ?? 0;
+      const exitCode = (await deployer.main(args, { capture: options.capture === true, release: RUNNING_RELEASE })) ?? 0;
       const message = Buffer.concat(diagnostics).toString().trim()
         || (exitCode ? `Deployment script exited with code ${exitCode}: ${path.basename(fullPath)}` : '');
       if (exitCode === 0 && options.capture) reportDeploymentWarnings(message, previousConsole);

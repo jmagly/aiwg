@@ -95,13 +95,16 @@ describe('source-git refresh prebuilt repair (#3914)', () => {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     manifest.package_version = '2026.11.1';
     fs.writeFileSync(manifestPath, JSON.stringify(manifest));
-    run.mockImplementation(async (script: string) => {
+    run.mockImplementation(async (script: string, args: string[]) => {
       if (script === 'tools/cli/update.mjs') {
         fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'aiwg', version: '2026.11.2' }));
       }
+      // The updated release finishes the refresh in its own process (#4982).
+      if (script === 'bin/aiwg.mjs') return refresh(args.slice(1));
       return { exitCode: 0 };
     });
     await refresh();
+    expect(run).toHaveBeenCalledWith('bin/aiwg.mjs', ['refresh', '--skip-update']);
     expect(ui.warn).toHaveBeenCalledWith(expect.stringContaining('2026.11.2'));
   });
 

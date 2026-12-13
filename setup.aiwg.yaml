@@ -60,7 +60,7 @@ spec:
         every resolvable aiwg executable, npm global aiwg and @aiwg/cli packages,
         AIWG_ROOT and related AIWG environment variables, and PROJECT_DIR. Detect
         shadowed or duplicate binaries, system-owned npm prefixes, versions older than
-        Node 20, stale or broken AIWG packages, package/version mismatches, and provider
+        Node 24, stale or broken AIWG packages, package/version mismatches, and provider
         files already deployed in the project. Also detect an empty/new project,
         a non-Git folder, a monorepo or nested workspace, read-only filesystems,
         low disk space, offline/proxy/registry restrictions, and concurrent package

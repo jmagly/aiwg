@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { main as deployProvider, parseArgs } from '../deploy-agents.mjs';
+import { main as deployProvider, parseArgs } from '../deploy-agents-core.mjs';
 import { retainPreparationChannel } from './provider-prepare-channel.mjs';
 import {
   importRuleDeploymentInputPool,

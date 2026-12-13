@@ -514,6 +514,14 @@ failure in its final summary. Quiet mode reports
 `"status":"refreshed-with-update-failure"` so automation cannot mistake the
 exit-0 resilience path for a successful package update.
 
+When the update installs a different release, refresh starts the new release in a
+fresh process to re-deploy, and `aiwg update` does the same. If any bundle fails
+to re-deploy, refresh exits 1, prints `Refresh incomplete` and reports
+`"status":"refreshed-with-deployment-failure"` in quiet mode. Where an
+administrative approval is required, the update stops after installing: the
+approval covered the previous release, so review and approve
+`aiwg refresh --skip-update` (or `aiwg update --skip-check`) next.
+
 **Flags:**
 
 | Flag                        | Description                                      |

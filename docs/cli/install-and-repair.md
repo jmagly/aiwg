@@ -50,7 +50,11 @@ aiwg installation show
 - `status` reports what AIWG can see without changing the installation.
 - `doctor` diagnoses installation and provider wiring problems.
 - `refresh` updates and redeploys managed AIWG context. Review its plan before
-  approving changes when prompted.
+  approving changes when prompted. If it reports `Refresh incomplete`, or an
+  update ends with `does not provide an export named`, the new package is
+  installed but the project was not re-deployed: run
+  `aiwg refresh --skip-update`. An update from 2026.10.5 or earlier can stop
+  with this or another error after installing; the same command finishes it.
 - `installation show` reports the provider-neutral canonical installation,
   the package-manager executable used for updates, the currently executing
   installation, and any drift between them.

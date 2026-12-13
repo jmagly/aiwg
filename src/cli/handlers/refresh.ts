@@ -19,6 +19,7 @@ import type { CommandHandler, HandlerContext, HandlerResult } from './types.js';
 import { promises as fs } from 'fs';
 import { execFile } from 'node:child_process';
 import path from 'path';
+import { continueInUpdatedRelease, installationFingerprint } from '../updated-release.js';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -691,6 +692,7 @@ export const refreshHandler: CommandHandler = {
 
     // Step 3: Update package (unless --skip-update)
     if (!skipUpdate) {
+      const before = installationFingerprint(frameworkRoot);
       if (!quiet) ui.info(dryRun ? 'Would check for updates...' : 'Checking for updates...');
       if (!dryRun) {
         const channelArgs = channel ? ['--channel', channel] : [];
@@ -699,6 +701,10 @@ export const refreshHandler: CommandHandler = {
         const updateResult = await runner.run('tools/cli/update.mjs', updateArgs, { capture: quiet });
         if (updateResult.exitCode === 0) {
           if (!quiet) ui.success('Package up to date');
+          // The files this process loaded may be gone; the new release redeploys itself.
+          if (installationFingerprint(frameworkRoot) !== before) {
+            return continueInUpdatedRelease(runner, 'refresh', ctx.args);
+          }
         } else {
           updateFailure = { exitCode: updateResult.exitCode };
           if (!quiet) {
@@ -985,6 +991,8 @@ export const refreshHandler: CommandHandler = {
           `Refresh completed with installation update failure (exit ${updateFailure.exitCode}); ` +
           're-deployment continued, but AIWG may still be on the previous version.',
         );
+      } else if (deploymentFailures.length > 0) {
+        ui.warn('Refresh incomplete: some bundles were not re-deployed.');
       } else {
         ui.success('Refresh complete');
       }
@@ -998,7 +1006,9 @@ export const refreshHandler: CommandHandler = {
           ? 'dry-run'
           : updateFailure
             ? 'refreshed-with-update-failure'
-            : 'refreshed',
+            : deploymentFailures.length > 0
+              ? 'refreshed-with-deployment-failure'
+              : 'refreshed',
         provider: detectedProvider,
         frameworks,
         skipUpdate,

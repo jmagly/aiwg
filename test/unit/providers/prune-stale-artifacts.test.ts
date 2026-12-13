@@ -329,7 +329,7 @@ describe('#2507 skill-command wrappers survive prune and migration', () => {
  */
 describe('#2508 kernel-only flat prune is gated on bundle ownership', () => {
   async function importDeployAgents() {
-    return import(/* @vite-ignore */ path.join(REPO_ROOT, 'tools/agents/deploy-agents.mjs'));
+    return import(/* @vite-ignore */ path.join(REPO_ROOT, 'tools/agents/deploy-agents-core.mjs'));
   }
 
   function writeConfig(installed: Record<string, unknown>): void {

@@ -144,6 +144,7 @@
     "tools/ralph-external/lib/openhuman-adapter.mjs",
     "tools/providers/omp-transport.mjs",
     "tools/providers/deepseek-harness-transport.mjs",
+    "tools/agents/deploy-agents-core.mjs",
     "tools/agents/deploy-agents.mjs",
     "tools/agents/deploy-command-mirrors.mjs",
     "tools/agents/deploy-options.mjs",

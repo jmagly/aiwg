@@ -116,7 +116,7 @@ describe('muse deploy + setup registries (#225)', () => {
     const setup = await readFile('setup.aiwg.yaml', 'utf8');
     expect(setup).toMatch(/^\s+- muse$/m);
 
-    const deployAgents = await readFile('tools/agents/deploy-agents.mjs', 'utf8');
+    const deployAgents = await readFile('tools/agents/deploy-agents-core.mjs', 'utf8');
     expect(deployAgents).toMatch(/const AVAILABLE_PROVIDERS = \[[^\]]*'muse'/);
     const aliasBlock = deployAgents.match(/const PROVIDER_ALIASES = \{([\s\S]*?)\n\};/);
     expect(aliasBlock?.[1]).toBeDefined();

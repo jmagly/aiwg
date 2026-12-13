@@ -23,7 +23,7 @@ import {
   onDemandRuleNames,
 } from '../../tools/agents/providers/base.mjs';
 // @ts-expect-error — .mjs deployment module without type declarations
-import { collectMirrorSkillDirs } from '../../tools/agents/deploy-agents.mjs';
+import { collectMirrorSkillDirs } from '../../tools/agents/deploy-agents-core.mjs';
 import { addonPath, getAllAddons } from '../../src/cli/handlers/use.js';
 
 vi.mock('child_process', async (importOriginal) => {

@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { fork, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { prepareProviderDeployments } from '../../../tools/agents/providers/provider-prepare-coordinator.mjs';
-import { main as deployProvider } from '../../../tools/agents/deploy-agents.mjs';
+import { main as deployProvider } from '../../../tools/agents/deploy-agents-core.mjs';
 import { signalChild } from '../../../src/process/signal-child.mjs';
 
 vi.mock('node:child_process', { spy: true });
