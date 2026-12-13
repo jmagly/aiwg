@@ -105,7 +105,12 @@ describe('S1 installation owner handoff (T-OG-15/17)', () => {
     }));
     expect(result.plan.diagnostics.at(-1)).toEqual({ code: 'OG_CONFIG_REFERENCE',
       pointer: '/request/workdir', reason: 'qualified_workspace_mismatch',
-      message: 'Worker workdir differs from the qualified workspace. Use the qualified workspace or run aiwg doctor --probe-workers --qualify from the requested workdir.' });
+      message: expect.stringContaining('models resolve uses the invoking project\'s configuration and signing trust.') });
+    const message = result.plan.diagnostics.at(-1).message;
+    expect(message).toContain(`invoking cwd=${JSON.stringify(process.cwd())}`);
+    expect(message).toContain(`qualified scope=${JSON.stringify(f.installation.cwd)}`);
+    expect(message).toContain(`requested workdir=${JSON.stringify(otherWorkdir)}`);
+    expect(message).toContain('requalifying it alone does not change the invoking project');
     expect(result.plan.invocation).toBeUndefined();
     await expect(stat(f.request.final_output)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(stat(`${f.request.final_output}.stdout`)).rejects.toMatchObject({ code: 'ENOENT' });

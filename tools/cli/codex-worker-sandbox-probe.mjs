@@ -5,13 +5,29 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { importImpl } from '../_resolve-impl.mjs';
 const { codexSandboxArgs } = await importImpl(import.meta.url, 'config/codex-worker-sandbox.mjs');
+const { redactModelDiscoveryText } = await importImpl(import.meta.url, 'models/model-discovery.js');
+const { redactCredentialText } = await importImpl(import.meta.url, 'mcp/credentials.mjs');
 
-export async function checkCodexWorkerSandbox({ executable, environment, cwd, sandbox = 'workspace-write', codexSandbox }) {
+export async function checkCodexWorkerSandbox({ executable, environment, cwd, sandbox = 'workspace-write', codexSandbox, timeoutMs = 10_000 }) {
   if (sandbox === 'external') return { status: 'skipped', reason: 'CLI sandbox is disabled by explicit external policy' };
   const args = ['sandbox', ...codexSandboxArgs(codexSandbox, sandbox, true), '--', '/bin/sh', '-c'];
-  const options = { cwd, env: environment, timeout: 10_000, maxBuffer: 64 * 1024, killSignal: 'SIGKILL' };
-  try { await promisify(execFile)(executable, [...args, 'true'], options); }
-  catch { throw new Error('Codex sandbox no-op check failed; verify PATH and host sandbox support before qualifying again'); }
+  const options = { cwd, env: environment, timeout: timeoutMs, maxBuffer: 64 * 1024, killSignal: 'SIGKILL' };
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try { await promisify(execFile)(executable, [...args, 'true'], options); break; }
+    catch (error) {
+      // execFile marks a timer kill with null exit code; output overflow and
+      // spawn errors have their own codes and must never trigger a retry.
+      const timedOut = error.killed === true && error.signal === 'SIGKILL' && error.code === null;
+      if (timedOut && attempt === 1) continue;
+      let stderr = String(error.stderr ?? '');
+      for (const [name, value] of Object.entries(environment ?? {})) {
+        if (value && /token|secret|password|key|auth|cookie/i.test(name)) stderr = stderr.replaceAll(value, '[REDACTED]');
+      }
+      stderr = redactModelDiscoveryText(redactCredentialText(stderr));
+      const outcome = timedOut ? `timed out after ${timeoutMs} ms per attempt (2 attempts)` : 'failed';
+      throw new Error(`Codex sandbox no-op check ${outcome}; exit code=${JSON.stringify(error.code ?? null)}, signal=${JSON.stringify(error.signal ?? null)}, killed=${error.killed === true}; stderr=${JSON.stringify(stderr || '(empty)')}. Verify PATH and host sandbox support before qualifying again`);
+    }
+  }
   try { await access(path.join(cwd, 'flake.nix')); }
   catch { return { status: 'passed' }; }
   // Check the daemon separately: offline metadata can fail for missing inputs

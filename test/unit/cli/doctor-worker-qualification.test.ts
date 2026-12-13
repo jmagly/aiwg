@@ -321,13 +321,15 @@ describe('doctor worker qualification through the public CLI (fake CLIs only)', 
     const f = await fixture();
     await writeExecutable(f.binary, `#!${process.execPath}
 if (process.argv.includes('--version')) console.log('codex-cli 0.161.0');
-else if (process.argv[2] === 'sandbox') { console.error('synthetic-secret'); process.exit(1); }
+else if (process.argv[2] === 'sandbox') { console.error('bwrap: Operation not permitted; token=synthetic-secret'); process.exit(1); }
 else console.log(JSON.stringify({models:[]}));
 `);
     const result = await f.run(['doctor', '--probe-workers', '--qualify', '--yes', '--json']);
     const report = JSON.parse(result.stdout);
     expect(report.qualification.status).toBe('failed');
     expect(report.qualification.results[0].message).toMatch(/sandbox no-op check failed/);
+    expect(report.qualification.results[0].message).toContain('exit code=1');
+    expect(report.qualification.results[0].message).toContain('bwrap: Operation not permitted');
     expect(result.stdout + result.stderr).not.toContain('synthetic-secret');
     await expect(access(path.join(f.config, 'worker-installations.json'))).rejects.toThrow();
   });
