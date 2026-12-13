@@ -63,7 +63,7 @@ function findNamed(rootDir: string, name: string): string[] {
 
 describe('UX Complete provider matrix', () => {
   it('tracks the full deployment provider matrix', () => {
-    const script = fs.readFileSync(path.join(root, 'tools/agents/deploy-agents.mjs'), 'utf8');
+    const script = fs.readFileSync(path.join(root, 'tools/agents/deploy-agents-core.mjs'), 'utf8');
     const declared = script.match(/const AVAILABLE_PROVIDERS = (\[[^;]+\]);/)![1];
     expect(providers).toEqual(JSON.parse(declared.replaceAll("'", '"')));
   });

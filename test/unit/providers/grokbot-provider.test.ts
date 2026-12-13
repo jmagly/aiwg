@@ -18,7 +18,7 @@ import {
   paths as grokbotPaths,
 } from '../../../tools/agents/providers/grokbot.mjs';
 
-import { parseArgs } from '../../../tools/agents/deploy-agents.mjs';
+import { parseArgs } from '../../../tools/agents/deploy-agents-core.mjs';
 
 const originalSkillsDir = process.env[GROKBOT_SKILLS_DIR_ENV];
 const roots: string[] = [];

@@ -3,6 +3,7 @@
   "path": "tools/agents",
   "files": [
     "deploy-agents.mjs",
+    "deploy-agents-core.mjs",
     "deploy-skills.mjs",
     "deploy-windsurf.mjs",
     "providers",

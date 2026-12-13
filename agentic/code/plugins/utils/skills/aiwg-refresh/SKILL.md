@@ -291,6 +291,11 @@ the previous version. When relaying quiet output, preserve the CLI status
 `refreshed-with-update-failure` so automation can distinguish this result from
 a successful package update.
 
+If any framework fails to re-deploy, the CLI exits 1, prints `Refresh
+incomplete` and reports `refreshed-with-deployment-failure` in quiet mode.
+Never summarize that as complete. Run `aiwg refresh --skip-update` once; if it
+still fails, report the named frameworks and the error.
+
 ## Examples
 
 ```bash
@@ -347,6 +352,7 @@ This command should activate when user says:
 |-----------|--------|
 | AIWG CLI not found | Error: "AIWG CLI not installed. Run: curl -fsSL ... \| bash" |
 | Network or package error on update | Warn, continue re-deployment, and report partial recovery with `refreshed-with-update-failure` |
+| `does not provide an export named` during an update from 2026.12.3 or earlier | The package updated but the project did not. Run `aiwg refresh --skip-update` |
 | Framework not installed | Offer to install: "SDLC not installed. Install now? [y/N]" |
 | Permission denied | Error with specific file/directory that failed |
 | Invalid provider | Error listing valid providers |

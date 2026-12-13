@@ -4,6 +4,8 @@ import { withDeploymentAuthorization } from '../deployment-authorization.js';
 import fs from 'fs';
 import { CommandHandler, HandlerContext, HandlerResult } from './types.js';
 import { updateInstallation } from '../../update/service.mjs';
+import { continueInUpdatedRelease, installationFingerprint } from '../updated-release.js';
+import { createScriptRunner } from './script-runner.js';
 import { useHandler as useFrameworkHandler } from './use.js';
 import { projectAiwgPath } from '../../config/project-artifacts.js';
 import type { AiwgConfig } from '../../config/aiwg-config.js';
@@ -85,12 +87,16 @@ export const updateHandler: CommandHandler = {
     if (!skipCheck) {
       try {
         console.log('Updating AIWG installation...\n');
+        const before = installationFingerprint(ctx.frameworkRoot);
         const update = await updateInstallation({
           dryRun,
           ...selectors,
           offline: args.includes('--offline'),
         });
         console.log(`${update.message}\n`);
+        if (!dryRun && installationFingerprint(ctx.frameworkRoot) !== before) {
+          return await continueInUpdatedRelease(createScriptRunner(ctx.frameworkRoot), 'update', args);
+        }
       } catch (error) {
         if ((error as { code?: string }).code === 'AIWG_INSTALLATION_DRIFT'
           || (error as { code?: string }).code === 'AIWG_INSTALLATION_INVALID') {

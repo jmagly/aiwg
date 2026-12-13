@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { postDeploy } from '../../../tools/agents/providers/claude-post-deploy.mjs';
-import { main as deployProvider, parseArgs } from '../../../tools/agents/deploy-agents.mjs';
+import { main as deployProvider, parseArgs } from '../../../tools/agents/deploy-agents-core.mjs';
 
 let root: string;
 let home: string;

@@ -51,6 +51,22 @@ Record outcomes in the issue under **§ 0 Pre-flight**.
 
 ---
 
+### 0.4 Update from published releases
+
+People update with the release they already have, so check that older published
+releases can update to the candidate. Pack it, then run:
+
+```bash
+npm pack
+node tools/release/upgrade-smoke.mjs --tarball aiwg-<version>.tgz \
+  --from <previous release> --from <an older release>
+```
+
+It installs each release in a temporary folder, deploys a project, and runs
+`aiwg refresh` and `aiwg update` against a local registry that offers the
+candidate as `latest`. Every line must say `PASS`. A failure blocks the release.
+Run it by hand; it downloads published packages and is not part of CI.
+
 ## 1. Deploy AIWG to the provider (Regression check #1)
 
 ```bash
