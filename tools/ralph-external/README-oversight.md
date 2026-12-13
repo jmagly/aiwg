@@ -3,6 +3,31 @@
 **Status**: Implemented (Issue #25)
 **Purpose**: Autonomous health monitoring and intervention for long-running agent loops
 
+## External loop stop contract
+
+`Overseer.check()` returns `interventions`, an array of already applied
+interventions whose `level` is lowercase (`log`, `warn`, `redirect`, `pause`,
+`abort`). An empty array means no intervention. There is no singular
+`intervention` or report-level `reason` field; read each intervention's `reason`.
+The orchestrator selects the most severe entry, with abort taking precedence
+when several detections occur. It does not apply those interventions again.
+
+In the external loop, pause saves the current iteration, sets the existing
+`paused` state, and returns without launching another agent. The loop remains
+in the active registry until a person explicitly runs the existing
+`aiwg ralph-resume --loop-id <id>` command. Resume continues at the next iteration
+using the saved configuration and accumulated learnings. Abort saves the
+iteration with status `aborted` and ends the loop through the existing archive
+path. Neither stop implies a rollback of workspace changes.
+A pause does not apply on an iteration that completes the task successfully; an
+abort always does.
+
+The overseer's callbacks announce **PAUSE REQUESTED** or **ABORT REQUESTED**.
+Only the orchestrator announces **LOOP PAUSED** or **LOOP ABORTED**, after saving
+the stopped state. Escalation uses `escalate(level, context)` after the stop is
+persisted; notification failure cannot restart the loop. Standalone consumers
+of `Overseer` must enforce the returned stop themselves.
+
 ## Overview
 
 The Oversight layer provides autonomous health monitoring and intervention capabilities that prevent pathological loop behaviors without requiring human oversight for every iteration. This is critical for long-running agent loops that may execute overnight or in unattended environments.
@@ -122,7 +147,7 @@ const healthCheck = await overseer.check(iterationResult);
 if (healthCheck.status === 'paused') {
   // Wait for human approval
   await waitForApproval();
-  interventionSystem.resume('Human approved continuation');
+  overseer.interventionSystem.resume('Human approved continuation');
 }
 
 // Get current health
@@ -516,7 +541,7 @@ interventionSystem.pauseReason = detection.message;
 // Callback fires
 onPause(intervention);
 
-// Console output
+// After the loop owner persists the stop and prevents further iterations:
 ╔═══════════════════════════════════════════════════════════╗
 ║                 OVERSEER: LOOP PAUSED                     ║
 ║  Reason: Resource budget approaching limit                ║
@@ -546,7 +571,7 @@ interventionSystem.resume('Human approved continuation after budget increase');
 // Callback fires
 onAbort(intervention);
 
-// Console output
+// After the loop owner persists the stop and prevents further iterations:
 ╔═══════════════════════════════════════════════════════════╗
 ║                 OVERSEER: LOOP ABORTED                    ║
 ║  Reason: Critical test regression                         ║

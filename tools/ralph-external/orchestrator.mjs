@@ -63,10 +63,7 @@ import { LearningExtractor } from './lib/learning-extractor.mjs';
 import { MemoryRetrieval } from './lib/memory-retrieval.mjs';
 
 // Overseer Layer (#25)
-import { Overseer } from './lib/overseer.mjs';
-import { BehaviorDetector } from './lib/behavior-detector.mjs';
-import { InterventionSystem } from './lib/intervention-system.mjs';
-import { EscalationHandler } from './lib/escalation-handler.mjs';
+import { initializeOverseer, loadResumeState, mustStop, strongestIntervention, stopForOverseer } from './lib/loop-overseer.mjs';
 
 // Multi-Provider Support
 import { createProvider, ensureProvidersRegistered } from './lib/provider-adapter.mjs';
@@ -488,26 +485,7 @@ export class Orchestrator {
 
     // Overseer Layer
     if (state.config.enableOverseer) {
-      this.behaviorDetector = new BehaviorDetector({
-        projectRoot: this.projectRoot,
-      });
-
-      this.interventionSystem = new InterventionSystem({
-        projectRoot: this.projectRoot,
-      });
-
-      this.escalationHandler = new EscalationHandler({
-        projectRoot: this.projectRoot,
-        loopId: state.loopId,
-      });
-
-      this.overseer = new Overseer({
-        projectRoot: this.projectRoot,
-        loopId: state.loopId,
-        behaviorDetector: this.behaviorDetector,
-        interventionSystem: this.interventionSystem,
-        escalationHandler: this.escalationHandler,
-      });
+      initializeOverseer(this, state);
 
       console.log('[External Ralph] Overseer monitoring: ENABLED (#25)');
     }
@@ -521,7 +499,7 @@ export class Orchestrator {
    * @returns {Promise<OrchestratorResult>}
    */
   async resume(overrides = {}) {
-    const state = this.stateManager.load();
+    const state = loadResumeState(this);
     if (!state) {
       throw new Error('No external Ralph loop to resume');
     }
@@ -1057,7 +1035,7 @@ export class Orchestrator {
         if (this.overseer) {
           console.log('[External Ralph] Running overseer health check...');
           healthReport = await this.overseer.check({
-            iteration: state.currentIteration,
+            number: state.currentIteration,
             analysis,
             validation: postValidation,
             metrics: this.metricsCollector ? this.metricsCollector.extractIterationMetrics({
@@ -1066,38 +1044,7 @@ export class Orchestrator {
             }) : null,
           });
 
-          // Handle interventions
-          if (healthReport.intervention !== 'NONE') {
-            console.log(`[External Ralph] Intervention triggered: ${healthReport.intervention}`);
-            interventionResult = await this.interventionSystem.intervene(healthReport);
-
-            // Check if we need to pause/abort
-            if (healthReport.intervention === 'PAUSE' || healthReport.intervention === 'ABORT') {
-              const escalation = await this.escalationHandler.escalate({
-                level: healthReport.intervention === 'ABORT' ? 'critical' : 'high',
-                reason: healthReport.reason,
-                context: {
-                  iteration: state.currentIteration,
-                  healthReport,
-                  analysis,
-                },
-              });
-
-              if (healthReport.intervention === 'ABORT') {
-                state.status = 'aborted';
-                state.abortReason = healthReport.reason;
-                this.stateManager.save(state);
-                await this.completeMultiLoop('aborted');
-
-                return {
-                  success: false,
-                  reason: `Aborted by overseer: ${healthReport.reason}`,
-                  iterations: state.currentIteration,
-                  loopId: state.loopId,
-                };
-              }
-            }
-          }
+          interventionResult = strongestIntervention(healthReport);
         }
 
         // ========== UPDATE STATE ==========
@@ -1136,6 +1083,10 @@ export class Orchestrator {
           healthReport,
           interventionResult,
         });
+
+        if (mustStop(interventionResult, analysis)) {
+          return stopForOverseer(this, state, interventionResult);
+        }
 
         console.log(`[External Ralph] Analysis: completed=${analysis.completed}, success=${analysis.success}, progress=${analysis.completionPercentage}%`);
 
