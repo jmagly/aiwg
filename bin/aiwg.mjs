@@ -516,6 +516,8 @@ const RECOVERY_SAFE_INDEX_SUBCOMMANDS = new Set(['query', 'deps', 'stats']);
 
 function isRecoverySafeCommand(args) {
   if (isReadOnlyReport(args)) return true;
+  // Version aliases are commands only in the router's first argument slot.
+  if (args[0] === '--version' || args[0] === '-version') return true;
   const command = args.find((arg) => !arg.startsWith('-'));
   if (!command) return false;
   if (RECOVERY_SAFE_COMMANDS.has(command)) return true;

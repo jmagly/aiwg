@@ -313,7 +313,7 @@ properties:
             description: Installer URL template against the real release (e.g. ".../{tag}/install.sh").
           dry_run:
             type: string
-            description: Dry-run command that must exit 0 (e.g. "sh install.sh --dry-run").
+            description: Dry-run command that must exit 0 (e.g. "bash install.sh --dry-run").
       platform_jobs:
         type: array
         description: Platform-specific evidence (e.g. host-direct smoke on a specific arch).
