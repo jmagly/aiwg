@@ -44,6 +44,8 @@ import { deploySkillDir, getFrameworksForMode, normalizeDeploymentMode, isKernel
 import { writeCodexSkillMetadata } from './codex-skill-metadata.mjs';
 import { parseFrontmatter } from '../agents/providers/base-frontmatter.mjs';
 import { stripWrappingQuotes, transformToCodexSkill } from './codex-skill-transform.mjs';
+import { stagedSkillOptions } from '../agents/providers/staged-skill-context.mjs';
+import { normalizeSkillFrontmatter } from '../agents/providers/skill-frontmatter.mjs';
 const LEGACY_RENAMED_SKILLS = new Set(['aiwg-mcp']);
 
 /** Codex's built-in startup skill-listing cap, in characters (see doctor). */
@@ -328,11 +330,16 @@ export async function main(args = process.argv.slice(2), internal = {}) {
   // Plan every skill first so the listing budget can be judged across the
   // whole run rather than per source directory (#2561).
   const planned = [];
+  const skillOptions = stagedSkillOptions(target, cfg);
   for (const { dir, label } of skillDirs) {
     const found = findSkillDirs(dir);
     if (found.length === 0) continue;
 
-    for (const s of found) allManagedNames.add(path.basename(s));
+    for (const s of found) {
+      allManagedNames.add(path.basename(s));
+      const file = path.join(s, 'SKILL.md');
+      normalizeSkillFrontmatter(fs.readFileSync(file, 'utf8'), skillOptions.logicalInputPath?.(file) || file);
+    }
 
     const skills = copyStandardSkills
       ? found
@@ -340,7 +347,7 @@ export async function main(args = process.argv.slice(2), internal = {}) {
     if (skills.length === 0) continue;
 
     for (const skillDir of skills) {
-      const skill = transformToCodexSkill(skillDir);
+      const skill = transformToCodexSkill(skillDir, skillOptions);
       if (!skill) {
         // transformToCodexSkill already logged the specific reason (parse
         // error, missing description, platform mismatch, etc.).

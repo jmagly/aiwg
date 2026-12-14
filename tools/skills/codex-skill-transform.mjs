@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseFrontmatter } from '../agents/providers/base-frontmatter.mjs';
 import { skillMatchesProvider } from '../agents/providers/base.mjs';
+import { normalizeSkillFrontmatter } from '../agents/providers/skill-frontmatter.mjs';
 
 const MAX_NAME_LENGTH = 100;
 const MAX_DESCRIPTION_LENGTH = 500;
@@ -133,10 +134,10 @@ function parseSkillContent(content, skillName) {
 /**
  * Transform AIWG skill to Codex format
  */
-export function transformToCodexSkill(skillDir) {
+export function transformToCodexSkill(skillDir, opts = {}) {
   const skillPath = path.join(skillDir, 'SKILL.md');
   const skillName = path.basename(skillDir);
-  const content = fs.readFileSync(skillPath, 'utf8');
+  const content = normalizeSkillFrontmatter(fs.readFileSync(skillPath, 'utf8'), opts.logicalInputPath?.(skillPath) || skillPath);
 
   // Platform filtering: skip skills with explicit restrictions that exclude codex.
   // Skills using platforms: [all] (the standard token) always pass this check.
@@ -170,7 +171,7 @@ export function transformToCodexSkill(skillDir) {
     console.error(
       `       Fix the source file: add a non-empty 'description:' to the frontmatter.`
     );
-    return null;
+    throw new Error(`${skillPath}: missing description; add a non-empty quoted description value`);
   }
 
   // Truncate description to 500 chars, ending at word boundary

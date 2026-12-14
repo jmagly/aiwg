@@ -13,9 +13,10 @@ function publishedSkill(bundle, name) {
   if (!['frameworks', 'addons'].includes(path.basename(path.dirname(bundle.root)))) throw new Error(`${bundle.id}: @aiwg/flue publishes frameworks and addons only; use workspace copy mode`);
   const file = path.join(bundle.root, bundle.manifest.entry?.skills || 'skills', name, 'SKILL.md');
   const content = fs.readFileSync(file, 'utf8');
-  if (!skillMatchesProvider(content, 'flue')) return false;
+  if (!skillMatchesProvider(content, 'flue', file)) return false;
   try { validateFlueSkill(content, file); return true; } catch (error) {
     if (path.basename(path.dirname(bundle.root)) === 'frameworks') throw error;
+    console.warn(`${file}: skill omitted from Flue package: ${error.message}; fix the source header and rebuild the package`);
     return false;
   }
 }

@@ -88,7 +88,7 @@ export function canDeploySkill(receipt, skillSource, opts = {}) {
   const isFramework = /(?:^|\/)agentic\/code\/frameworks\//.test(logicalSource.replace(/\\/g, '/'));
   const wasAddon = /(?:^|\/)agentic\/code\/addons\//.test((logicalReceipt?.skillSource || '').replace(/\\/g, '/'));
   const replace = force || (isFramework && wasAddon);
-  const winner = replace ? logicalSource : isStagingSource(owner) ? 'an obsolete AIWG staging owner (original source unavailable)' : owner;
+  const winner = isStagingSource(owner) ? 'an obsolete AIWG staging owner (original source unavailable)' : owner;
   const advice = replace ? 'taking ownership' : 'skipped; inspect the winning source and preserve local edits before removing its receipt or choosing --force';
   console.warn(`Skill deploy collision: '${sourcePathApi(logicalSource).basename(logicalSource)}' is owned by ${winner}; ${logicalSource} ${advice}`);
   return replace;

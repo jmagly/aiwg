@@ -133,7 +133,9 @@ import {
   buildDryRunUseResult,
   renderUseDeploymentResult,
   verifyProviderDeployment,
+  withProjectLocalFailures,
   type DeploymentScope,
+  type ProjectLocalFailure,
   type UseDeploymentResult,
 } from '../services/deployment-verification.js';
 import {
@@ -1426,7 +1428,7 @@ async function deployProjectLocalBundles(opts: {
   modelArgs?: string[];
   /** When set, restrict to the bundle whose id matches. */
   onlyBundleId?: string;
-}): Promise<{ deployed: number; failed: number; bundles: ProjectLocalBundle[] }> {
+}): Promise<{ deployed: number; failed: number; bundles: ProjectLocalBundle[]; message?: string }> {
   const {
     ctx, frameworkRoot, projectDir, provider, target, dryRun, verbose, quiet,
     onlyBundleId, modelArgs = [],
@@ -1497,6 +1499,7 @@ async function deployProjectLocalBundles(opts: {
 
   let deployed = 0;
   let failed = 0;
+  let failureMessage = '';
 
   for (const bundle of targetBundles) {
     if (shadowResult.blockedBundleIds.has(bundle.id)) {
@@ -1524,6 +1527,7 @@ async function deployProjectLocalBundles(opts: {
       // Surface the deployer's reason (e.g. the rule frontmatter file,
       // field and limit) even in non-verbose output (#3728).
       const reason = firstFailureLine(result.message);
+      failureMessage ||= reason;
       ui.warn(`Failed to deploy project-local bundle '${bundle.id}' (exit ${result.exitCode})${reason ? `: ${reason}` : ''}`);
       if (!dryRun) {
         await appendProjectLocalActivity({
@@ -1611,7 +1615,7 @@ async function deployProjectLocalBundles(opts: {
     ui.warn(`Project quickref deployment failed: ${(error as Error).message}`);
   }
 
-  return { deployed, failed, bundles: targetBundles };
+  return { deployed, failed, bundles: targetBundles, message: failureMessage };
 }
 
 export async function resolveProjectLocalProviderAdapter(
@@ -1715,7 +1719,13 @@ async function generateDeploymentContextFiles(options: ContextPipelineOptions): 
 }
 
 // Keep overlapping executions isolated while recursive passes inherit policy.
-const useDeployment = new AsyncLocalStorage<{ indexOnly?: boolean; ruleSelectionMode?: string; resourceCredentials?: Awaited<ReturnType<typeof prepareResourceCredentials>>; version: string; skipAttribution?: boolean; skipContextFiles: boolean; contextFiles: ContextPipelineResult[] }>();
+const useDeployment = new AsyncLocalStorage<{ indexOnly?: boolean; ruleSelectionMode?: string; resourceCredentials?: Awaited<ReturnType<typeof prepareResourceCredentials>>; version: string; skipAttribution?: boolean; skipContextFiles: boolean; contextFiles: ContextPipelineResult[]; projectLocalFailures: ProjectLocalFailure[] }>();
+
+function recordProjectLocalFailure(provider: string, message?: string): void {
+  const failures = useDeployment.getStore()?.projectLocalFailures;
+  const failure = { provider, message: message || 'A project-local bundle could not be deployed.' };
+  if (!failures?.some(item => item.provider === provider && item.message === failure.message)) failures?.push(failure);
+}
 function useDeploymentArgs(args: string[]): string[] {
   const deployment = useDeployment.getStore();
   const forwarded = discoveryDeploymentArgs(args, deployment?.indexOnly === true);
@@ -2688,6 +2698,7 @@ export class UseHandler implements CommandHandler {
       skipAttribution: previousDeployment?.skipAttribution || ctx.args.includes('--no-attribution'),
       skipContextFiles: previousDeployment?.skipContextFiles || ctx.args.includes('--no-context-files'),
       contextFiles: previousDeployment?.contextFiles ?? [],
+      projectLocalFailures: previousDeployment?.projectLocalFailures ?? [],
     }, async () => {
       const journal = previousDeployment ? undefined : new ContextWriteJournal();
       try {
@@ -2903,7 +2914,8 @@ export class UseHandler implements CommandHandler {
           const paths = effectiveScope === 'user' ? USER_SCOPE_PATHS.pi : getProviderPaths(provider);
           verified.counts.agents = await countPiAgentFiles(projectDir, paths.agents);
         }
-        providerResults.push(verified);
+        const failures = (useDeployment.getStore()?.projectLocalFailures ?? []).filter(failure => failure.provider === provider);
+        providerResults.push(withProjectLocalFailures(verified, failures));
       }
       result = aggregateUseDeploymentResult({
         projectRoot: projectDir,
@@ -2957,7 +2969,7 @@ export class UseHandler implements CommandHandler {
     });
     return {
       exitCode: result.exitCode,
-      message: [coreResult.message, rendered, ...(previewActions ? [...previewActions].sort() : []), codexTrustStep, factoryTrustStep, hermesAcceptanceStep].filter(Boolean).join('\n'),
+      message: [coreResult.message, rendered, ...(dryRun ? (useDeployment.getStore()?.projectLocalFailures ?? []).map(failure => `${failure.provider}: ${failure.message}`) : []), ...(previewActions ? [...previewActions].sort() : []), codexTrustStep, factoryTrustStep, hermesAcceptanceStep].filter(Boolean).join('\n'),
     };
   }
 
@@ -3299,6 +3311,7 @@ export class UseHandler implements CommandHandler {
           });
           if (plResult.failed > 0) {
             ui.warn(`${plResult.failed} project-local bundle(s) failed to deploy`);
+            recordProjectLocalFailure(providerName, plResult.message);
           }
         }
 
@@ -3422,6 +3435,7 @@ export class UseHandler implements CommandHandler {
 
         let totalDeployed = 0;
         let totalFailed = 0;
+        let failureReason = '';
         for (const p of resolvedProviders) {
           const r = await deployProjectLocalBundles({
             ctx, frameworkRoot, projectDir, provider: p, target: targetSingle,
@@ -3431,6 +3445,7 @@ export class UseHandler implements CommandHandler {
           });
           totalDeployed += r.deployed;
           totalFailed += r.failed;
+          failureReason ||= r.message || '';
           if (r.deployed > 0 && scopeSingle === 'user' && !dryRunSingle) {
             try {
               await mirrorProjectLocalBundleToUserScope({
@@ -3467,7 +3482,7 @@ export class UseHandler implements CommandHandler {
         }
         return {
           exitCode: totalFailed > 0 ? 1 : 0,
-          message: totalFailed > 0 ? `${totalFailed} project-local deploy(s) failed` : '',
+          message: totalFailed > 0 ? `${totalFailed} project-local deploy(s) failed${failureReason ? `: ${failureReason}` : ''}` : '',
         };
       }
 
@@ -4094,6 +4109,7 @@ export class UseHandler implements CommandHandler {
     // Deploy project-local bundles (#1035). Auto-runs after upstream addons unless
     // --no-project-local. Idempotent — overwrites prior deploys. Skipped under
     // --dry-run-disabled scenarios for safety; --dry-run is honored and logged.
+    // One broken project bundle must not stop the rest; the result reports it.
     if (!skipProjectLocal && provider !== 'flue') {
       const plResult = await deployProjectLocalBundles({
         ctx,
@@ -4111,6 +4127,7 @@ export class UseHandler implements CommandHandler {
       }
       if (plResult.failed > 0) {
         ui.warn(`${plResult.failed} project-local bundle(s) failed to deploy`);
+        recordProjectLocalFailure(provider, plResult.message);
       }
     }
 
