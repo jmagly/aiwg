@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { writerProfileDiagnostics } from './writer-profile-diagnostics.js';
+import { WritingValidationError } from './writing-errors.js';
 import { integer } from '../schema/zod-validation.mjs';
 import { redactText } from '../governance/redaction.js';
 import { validateLegacyWriterProfile } from './writer-profile-legacy.js';
@@ -93,7 +95,7 @@ export type LegacyProfileAttachment = z.infer<typeof legacyProfileAttachmentSche
 /** Errors never echo personal text, schema values or raw legacy payloads. */
 export function parseWriterProfile(input: unknown): WriterProfile {
   const parsed = writerProfileSchema.safeParse(input);
-  if (!parsed.success) throw new Error('Invalid writer profile: schema, evidence, rights or integrity validation failed');
+  if (!parsed.success) throw new WritingValidationError(writerProfileDiagnostics(parsed.error.issues), 'Invalid writer profile');
   return parsed.data;
 }
 

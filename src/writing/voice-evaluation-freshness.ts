@@ -1,3 +1,4 @@
+import { writingFailure } from './writing-errors.js';
 import { z } from 'zod';
 import { evaluationHash, type EvaluationManifest, type EvaluationStimulus } from './voice-evaluation.js';
 
@@ -20,7 +21,7 @@ export const evaluationFreshnessSchema = z.strictObject({
 });
 interface SnapshotStudy { manifest: EvaluationManifest; stimuli: EvaluationStimulus[]; snapshots?: EvaluationSnapshot[] }
 function unique(values: string[]): void {
-  if (new Set(values).size !== values.length) throw new Error('Duplicate evaluation freshness identities');
+  if (new Set(values).size !== values.length) throw writingFailure('duplicate-evaluation-freshness-identities', 'evaluation.snapshot', 'Duplicate evaluation freshness identities');
 }
 /** Compare declared evidence pins only. Freshness never qualifies human quality or authenticates model execution. */
 export function assessEvaluationFreshness(study: SnapshotStudy, currentInput?: unknown) {
@@ -32,9 +33,9 @@ export function assessEvaluationFreshness(study: SnapshotStudy, currentInput?: u
   const slices = snapshots.map(s => {
     unique(s.stimulusIds);
     const model = study.manifest.models.find(m => m.id === s.model.id);
-    if (!model || evaluationHash(JSON.stringify(model)) !== s.model.sha256) throw new Error('Snapshot model must bind the evaluated manifest descriptor');
-    if (!study.manifest.finalAuthorIds.includes(s.authorId)) throw new Error('Snapshot author must belong to the final study');
-    if (s.stimulusIds.some(id => !study.stimuli.some(v => v.id === id && v.authorId === s.authorId && v.modelId === s.model.id))) throw new Error('Snapshot stimuli must bind its evaluated author and model');
+    if (!model || evaluationHash(JSON.stringify(model)) !== s.model.sha256) throw writingFailure('snapshot-model-must-bind-the-evaluated-manifest-descriptor', 'evaluation.snapshot', 'Snapshot model must bind the evaluated manifest descriptor');
+    if (!study.manifest.finalAuthorIds.includes(s.authorId)) throw writingFailure('snapshot-author-must-belong-to-the-final-study', 'evaluation.snapshot', 'Snapshot author must belong to the final study');
+    if (s.stimulusIds.some(id => !study.stimuli.some(v => v.id === id && v.authorId === s.authorId && v.modelId === s.model.id))) throw writingFailure('snapshot-stimuli-must-bind-its-evaluated-author-and-model', 'evaluation.snapshot', 'Snapshot stimuli must bind its evaluated author and model');
     const reasons: string[] = [];
     if (!current) reasons.push('current-not-supplied');
     else for (const kind of ['model', 'profile', 'template'] as const) {

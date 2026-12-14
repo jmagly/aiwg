@@ -1,3 +1,4 @@
+import { writingFailure } from './writing-errors.js';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { integer, dateTime } from '../schema/zod-validation.mjs';
@@ -47,36 +48,36 @@ export function parseEvaluationManifest(value: unknown, options: { writerProfile
     const profile = parseWriterProfile(input);
     assertWriterDocumentsAllowed(profile, m.documents.map(d => d.authorId === profile.id ? d : { id: '', sha256: d.sha256 }));
   }
-  for (const ids of [m.developmentAuthorIds, m.finalAuthorIds, m.documents.map(d => d.id), m.models.map(v => v.id), [...m.judges, ...m.humanJudges].map(v => v.id), m.extractionModelIds, m.voluntaryStrata.map(v => v.authorId)]) if (!unique(ids)) throw new Error('Duplicate evaluation identifiers');
-  if (m.developmentAuthorIds.some(a => m.finalAuthorIds.includes(a))) throw new Error('Development and final authors overlap');
+  for (const ids of [m.developmentAuthorIds, m.finalAuthorIds, m.documents.map(d => d.id), m.models.map(v => v.id), [...m.judges, ...m.humanJudges].map(v => v.id), m.extractionModelIds, m.voluntaryStrata.map(v => v.authorId)]) if (!unique(ids)) throw writingFailure('duplicate-evaluation-identifiers', 'evaluation.manifest', 'Duplicate evaluation identifiers');
+  if (m.developmentAuthorIds.some(a => m.finalAuthorIds.includes(a))) throw writingFailure('development-and-final-authors-overlap', 'evaluation.manifest.finalAuthorIds', 'Development and final authors overlap');
   for (const d of m.documents) {
-    if (evaluationHash(d.text) !== d.sha256) throw new Error('Document integrity mismatch');
-    if (!(d.split === 'development' ? m.developmentAuthorIds : m.finalAuthorIds).includes(d.authorId)) throw new Error('Document violates author partition');
+    if (evaluationHash(d.text) !== d.sha256) throw writingFailure('document-integrity-mismatch', 'evaluation.manifest.documents', 'Document integrity mismatch');
+    if (!(d.split === 'development' ? m.developmentAuthorIds : m.finalAuthorIds).includes(d.authorId)) throw writingFailure('document-violates-author-partition', 'evaluation.manifest.documents', 'Document violates author partition');
   }
   for (let i = 0; i < m.documents.length; i++) for (let j = i + 1; j < m.documents.length; j++) {
-    if (nearDuplicate(m.documents[i].text, m.documents[j].text, m.duplicatePolicy.threshold)) throw new Error('Duplicate or near-duplicate documents must be excluded before fitting');
+    if (nearDuplicate(m.documents[i].text, m.documents[j].text, m.duplicatePolicy.threshold)) throw writingFailure('duplicate-or-near-duplicate-documents-must-be-excluded-before-fitting', 'evaluation.manifest.documents', 'Duplicate or near-duplicate documents must be excluded before fitting');
   }
   const documents = new Map(m.documents.map(d => [d.id, d]));
   for (const c of m.controls) {
     const a = documents.get(c.leftDocumentId); const b = documents.get(c.rightDocumentId);
-    if (!a || !b || a.id === b.id) throw new Error('Control references missing or identical documents');
-    if (c.kind === 'same-author-different-topic' ? a.authorId !== b.authorId || a.topic === b.topic : a.authorId === b.authorId || a.topic !== b.topic) throw new Error('Control does not match declared author/topic relationship');
+    if (!a || !b || a.id === b.id) throw writingFailure('control-references-missing-or-identical-documents', 'evaluation.manifest.controls', 'Control references missing or identical documents');
+    if (c.kind === 'same-author-different-topic' ? a.authorId !== b.authorId || a.topic === b.topic : a.authorId === b.authorId || a.topic !== b.topic) throw writingFailure('control-does-not-match-declared-author-topic-relationship', 'evaluation.manifest.controls', 'Control does not match declared author/topic relationship');
   }
   const models = new Map(m.models.map(v => [v.id, v]));
-  if (m.extractionModelIds.some(v => !models.has(v))) throw new Error('Unknown extraction model');
+  if (m.extractionModelIds.some(v => !models.has(v))) throw writingFailure('unknown-extraction-model', 'evaluation.manifest.extractionModelIds', 'Unknown extraction model');
   const extractionFamilies = new Set(m.extractionModelIds.map(v => models.get(v)!.family));
   for (const judge of m.judges) {
     const selected = models.get(judge.modelId);
-    if (!selected || extractionFamilies.has(selected.family) || m.extractionModelIds.some(id => { const extraction = models.get(id)!; return extraction.provider === selected.provider && extraction.snapshot === selected.snapshot; })) throw new Error('Judge must be independent of extraction model family');
+    if (!selected || extractionFamilies.has(selected.family) || m.extractionModelIds.some(id => { const extraction = models.get(id)!; return extraction.provider === selected.provider && extraction.snapshot === selected.snapshot; })) throw writingFailure('judge-must-be-independent-of-extraction-model-family', 'evaluation.manifest.judges', 'Judge must be independent of extraction model family');
   }
   const familiesBySnapshot = new Map<string, string>();
   for (const model of m.models) {
     const key = JSON.stringify([model.provider, model.snapshot]);
-    if (familiesBySnapshot.has(key) && familiesBySnapshot.get(key) !== model.family) throw new Error('Conflicting model family labels for one provider snapshot');
+    if (familiesBySnapshot.has(key) && familiesBySnapshot.get(key) !== model.family) throw writingFailure('conflicting-model-family-labels-for-one-provider-snapshot', 'evaluation.manifest.models', 'Conflicting model family labels for one provider snapshot');
     familiesBySnapshot.set(key, model.family);
   }
-  if (m.humanJudges.some(j => j.role === 'author' && (!j.authorId || !m.finalAuthorIds.includes(j.authorId)))) throw new Error('Author judges require a known final author');
-  if (m.voluntaryStrata.some(v => ![...m.developmentAuthorIds, ...m.finalAuthorIds].includes(v.authorId))) throw new Error('Unknown voluntary stratum author');
+  if (m.humanJudges.some(j => j.role === 'author' && (!j.authorId || !m.finalAuthorIds.includes(j.authorId)))) throw writingFailure('author-judges-require-a-known-final-author', 'evaluation.manifest.humanJudges', 'Author judges require a known final author');
+  if (m.voluntaryStrata.some(v => ![...m.developmentAuthorIds, ...m.finalAuthorIds].includes(v.authorId))) throw writingFailure('unknown-voluntary-stratum-author', 'evaluation.manifest.voluntaryStrata', 'Unknown voluntary stratum author');
   return m;
 }
 
@@ -93,10 +94,10 @@ export type EvaluationPreregistration = z.infer<typeof preregistrationSchema>;
 /** Records caller declarations; hashes/timestamps do not attest that a pilot occurred or final data stayed unseen. */
 export function preregisterEvaluation(manifest: EvaluationManifest, value: unknown): EvaluationPreregistration {
   const m = parseEvaluationManifest(manifest); const p = preregistrationSchema.parse(value);
-  if (p.manifestSha256 !== evaluationHash(JSON.stringify(m))) throw new Error('Preregistration does not bind this manifest');
-  if (Date.parse(p.registeredAt) <= Date.parse(p.pilot.completedAt)) throw new Error('Preregister after pilot completion');
-  if (!unique(p.pilot.authorIds) || p.pilot.authorIds.some(a => !m.developmentAuthorIds.includes(a))) throw new Error('Pilot authors must come from development partition');
-  if (!unique(p.primaryOutcomes) || !unique(p.thresholds.map(t => t.dimension))) throw new Error('Duplicate preregistered outcomes');
+  if (p.manifestSha256 !== evaluationHash(JSON.stringify(m))) throw writingFailure('preregistration-does-not-bind-this-manifest', 'evaluation.preregistration', 'Preregistration does not bind this manifest');
+  if (Date.parse(p.registeredAt) <= Date.parse(p.pilot.completedAt)) throw writingFailure('preregister-after-pilot-completion', 'evaluation.preregistration.pilot', 'Preregister after pilot completion');
+  if (!unique(p.pilot.authorIds) || p.pilot.authorIds.some(a => !m.developmentAuthorIds.includes(a))) throw writingFailure('pilot-authors-must-come-from-development-partition', 'evaluation.preregistration.pilot', 'Pilot authors must come from development partition');
+  if (!unique(p.primaryOutcomes) || !unique(p.thresholds.map(t => t.dimension))) throw writingFailure('duplicate-preregistered-outcomes', 'evaluation.preregistration', 'Duplicate preregistered outcomes');
   return p;
 }
 
@@ -107,10 +108,10 @@ export interface EvaluationPrivateKey { packetId: string; judgeId: string; role:
 /** Latin-square rotations plus reversed blocks. Balance is exact only for complete 2N-judge blocks per role. */
 export function createBlindEvaluationPackets(stimuliInput: EvaluationStimulus[], judges: Array<{ id: string; role: 'author' | 'reader' }>, seed: string): { packets: BlindEvaluationPacket[]; privateKeyMap: EvaluationPrivateKey[]; balance: string } {
   const stimuli = z.array(stimulusSchema).min(2).parse(stimuliInput);
-  if (stimuli.some(s => evaluationHash(s.text) !== s.sha256)) throw new Error('Stimulus integrity mismatch');
+  if (stimuli.some(s => evaluationHash(s.text) !== s.sha256)) throw writingFailure('stimulus-integrity-mismatch', 'evaluation.stimuli', 'Stimulus integrity mismatch');
   z.array(z.strictObject({ id, role: z.enum(['author', 'reader']) })).min(1).parse(judges);
-  if (!seed || !unique(stimuli.map(s => s.id)) || !unique(judges.map(j => j.id))) throw new Error('Seed and unique stimulus/judge IDs required');
-  if (new Set(stimuli.map(s => `${s.authorId}\0${s.taskId}\0${s.heldoutDocumentId}`)).size !== 1) throw new Error('Blind block must compare one author and task');
+  if (!seed || !unique(stimuli.map(s => s.id)) || !unique(judges.map(j => j.id))) throw writingFailure('seed-and-unique-stimulus-judge-ids-required', 'evaluation.stimuli', 'Seed and unique stimulus/judge IDs required');
+  if (new Set(stimuli.map(s => `${s.authorId}\0${s.taskId}\0${s.heldoutDocumentId}`)).size !== 1) throw writingFailure('blind-block-must-compare-one-author-and-task', 'evaluation.stimuli', 'Blind block must compare one author and task');
   const shuffled = [...stimuli].sort((a, b) => evaluationHash(`${seed}:stimulus:${a.id}`).localeCompare(evaluationHash(`${seed}:stimulus:${b.id}`)));
   const packets: BlindEvaluationPacket[] = []; const privateKeyMap: EvaluationPrivateKey[] = [];
   for (const role of ['author', 'reader'] as const) {
@@ -129,13 +130,13 @@ export function createBlindEvaluationPackets(stimuliInput: EvaluationStimulus[],
 
 export function validateEvaluationStimuli(m: EvaluationManifest, input: EvaluationStimulus[]): EvaluationStimulus[] {
   const stimuli = z.array(stimulusSchema).parse(input); const models = new Map(m.models.map(v => [v.id, v]));
-  if (!unique(stimuli.map(s => s.id))) throw new Error('Duplicate stimulus IDs');
-  if (stimuli.some(s => !m.finalAuthorIds.includes(s.authorId) || s.modelId !== null && !models.has(s.modelId))) throw new Error('Unknown final author or model');
+  if (!unique(stimuli.map(s => s.id))) throw writingFailure('duplicate-stimulus-ids', 'evaluation.stimuli', 'Duplicate stimulus IDs');
+  if (stimuli.some(s => !m.finalAuthorIds.includes(s.authorId) || s.modelId !== null && !models.has(s.modelId))) throw writingFailure('unknown-final-author-or-model', 'evaluation.stimuli', 'Unknown final author or model');
   for (const s of stimuli) {
     const task = m.documents.find(d => d.id === s.heldoutDocumentId);
-    if (!task || task.split !== 'heldout' || task.authorId !== s.authorId || evaluationHash(s.text) !== s.sha256) throw new Error('Stimulus must bind a heldout author document and output hash');
-    if (s.workflow === 'unassisted' && (s.modelId !== null || s.conditionId !== 'r0v0e0') || s.workflow !== 'unassisted' && s.modelId === null) throw new Error('Workflow/model labels conflict');
-    if (s.workflow === 'notes-plus-exemplars-plus-author-edits' && !s.conditionId.endsWith('e1') || s.workflow === 'notes-plus-author-edits' && s.conditionId.endsWith('e1')) throw new Error('Workflow/exemplar labels conflict');
+    if (!task || task.split !== 'heldout' || task.authorId !== s.authorId || evaluationHash(s.text) !== s.sha256) throw writingFailure('stimulus-must-bind-a-heldout-author-document-and-output-hash', 'evaluation.stimuli', 'Stimulus must bind a heldout author document and output hash');
+    if (s.workflow === 'unassisted' && (s.modelId !== null || s.conditionId !== 'r0v0e0') || s.workflow !== 'unassisted' && s.modelId === null) throw writingFailure('workflow-model-labels-conflict', 'evaluation.stimuli.workflow', 'Workflow/model labels conflict');
+    if (s.workflow === 'notes-plus-exemplars-plus-author-edits' && !s.conditionId.endsWith('e1') || s.workflow === 'notes-plus-author-edits' && s.conditionId.endsWith('e1')) throw writingFailure('workflow-exemplar-labels-conflict', 'evaluation.stimuli.workflow', 'Workflow/exemplar labels conflict');
   }
   return stimuli;
 }
@@ -145,29 +146,29 @@ export interface EvaluationRatingAssignment { stimulusId: string; judgeId: strin
 export interface EvaluationRatingContext { manifest: EvaluationManifest; stimuli: EvaluationStimulus[]; assignments?: EvaluationRatingAssignment[] }
 function ingestRatings(ratings: EvaluationRating[], context?: EvaluationRatingContext): EvaluationRating[] {
   const parsed = z.array(z.strictObject({ stimulusId: id, authorId: id, judgeId: id, role: z.enum(['author', 'reader']), dimension: z.enum(EVALUATION_DIMENSIONS), value: z.number().finite().nullable(), missingReason: nonempty.optional(), tie: z.boolean() })).parse(ratings);
-  if (!unique(parsed.map(r => JSON.stringify([r.stimulusId, r.judgeId, r.role, r.dimension])))) throw new Error('Duplicate rating observations');
-  if (parsed.some(r => r.value === null && (!r.missingReason || r.tie) || r.value !== null && r.missingReason !== undefined)) throw new Error('Missing ratings require a reason and cannot also be a tie');
+  if (!unique(parsed.map(r => JSON.stringify([r.stimulusId, r.judgeId, r.role, r.dimension])))) throw writingFailure('duplicate-rating-observations', 'evaluation.ratings', 'Duplicate rating observations');
+  if (parsed.some(r => r.value === null && (!r.missingReason || r.tie) || r.value !== null && r.missingReason !== undefined)) throw writingFailure('missing-ratings-require-a-reason-and-cannot-also-be-a-tie', 'evaluation.ratings', 'Missing ratings require a reason and cannot also be a tie');
   if (!context) return parsed;
   const m = parseEvaluationManifest(context.manifest); const stimuli = validateEvaluationStimuli(m, context.stimuli);
   const judges = new Map([...m.judges, ...m.humanJudges].map(j => [j.id, j]));
   const key = (r: EvaluationRatingAssignment) => JSON.stringify([r.stimulusId, r.judgeId, r.role, r.dimension]);
   const validate = (r: EvaluationRatingAssignment) => {
     const stimulus = stimuli.find(s => s.id === r.stimulusId); const judge = judges.get(r.judgeId);
-    if (!stimulus || !judge || judge.role !== r.role || 'authorId' in judge && judge.role === 'author' && judge.authorId !== stimulus.authorId) throw new Error('Unknown or incompatible rating judge, role or stimulus');
+    if (!stimulus || !judge || judge.role !== r.role || 'authorId' in judge && judge.role === 'author' && judge.authorId !== stimulus.authorId) throw writingFailure('unknown-or-incompatible-rating-judge-role-or-stimulus', 'evaluation.ratings', 'Unknown or incompatible rating judge, role or stimulus');
     return stimulus;
   };
-  for (const r of parsed) if (validate(r).authorId !== r.authorId) throw new Error('Rating/stimulus author mismatch');
+  for (const r of parsed) if (validate(r).authorId !== r.authorId) throw writingFailure('rating-stimulus-author-mismatch', 'evaluation.ratings', 'Rating/stimulus author mismatch');
   if (context.assignments !== undefined) {
     const assignments = z.array(z.strictObject({ stimulusId: id, judgeId: id, role: z.enum(['author', 'reader']), dimension: z.enum(EVALUATION_DIMENSIONS) })).parse(context.assignments);
-    if (!unique(assignments.map(key))) throw new Error('Duplicate rating assignments');
+    if (!unique(assignments.map(key))) throw writingFailure('duplicate-rating-assignments', 'evaluation.assignments', 'Duplicate rating assignments');
     for (const assignment of assignments) validate(assignment);
     const expected = new Set(assignments.map(key));
-    if (parsed.some(r => !expected.has(key(r)))) throw new Error('Unassigned rating observation');
+    if (parsed.some(r => !expected.has(key(r)))) throw writingFailure('unassigned-rating-observation', 'evaluation.ratings', 'Unassigned rating observation');
     const received = new Set(parsed.map(key));
     for (const assignment of assignments) if (!received.has(key(assignment))) parsed.push({ ...assignment, authorId: validate(assignment).authorId, value: null, missingReason: 'assigned-rating-not-returned', tie: false });
   }
   const kinds = new Set(parsed.map(r => m.judges.some(j => j.id === r.judgeId) ? 'model' : 'human'));
-  if (kinds.size > 1) throw new Error('Human outcomes and model diagnostics require separate aggregation calls');
+  if (kinds.size > 1) throw writingFailure('human-outcomes-and-model-diagnostics-require-separate-aggregation-calls', 'evaluation.ratings', 'Human outcomes and model diagnostics require separate aggregation calls');
   return parsed;
 }
 export function summarizeEvaluationRatings(ratings: EvaluationRating[], context?: EvaluationRatingContext) {
@@ -186,7 +187,7 @@ function random(seed: string): () => number {
 /** Equal-weight author means, then author-cluster percentile bootstrap; no independent-text pseudo-replication. */
 export function bootstrapAuthorMeans(rows: Array<{ authorId: string; value: number | null }>, options: { seed: string; iterations: number; confidence: number }) {
   z.array(z.strictObject({ authorId: id, value: z.number().finite().nullable() })).parse(rows);
-  if (!options.seed || !Number.isSafeInteger(options.iterations) || options.iterations < 2 || !Number.isFinite(options.confidence) || options.confidence <= 0 || options.confidence >= 1) throw new Error('Invalid bootstrap options');
+  if (!options.seed || !Number.isSafeInteger(options.iterations) || options.iterations < 2 || !Number.isFinite(options.confidence) || options.confidence <= 0 || options.confidence >= 1) throw writingFailure('invalid-bootstrap-options', 'evaluation.bootstrap', 'Invalid bootstrap options');
   const authors = [...new Set(rows.map(r => r.authorId))].sort();
   const means = authors.map(authorId => rows.filter(r => r.authorId === authorId && r.value !== null).map(r => r.value!)).filter(v => v.length).map(v => v.reduce((a, b) => a + b, 0) / v.length);
   const estimate = means.length ? means.reduce((a, b) => a + b, 0) / means.length : null;
@@ -202,7 +203,7 @@ export function reportMetricDisagreement(rows: Array<{ itemId: string; human: 'p
   z.strictObject({ humanReferenceSha256: sha, independentOfFinalData: z.literal(true), decisionRule: nonempty }).parse(calibration);
   const outcome = z.enum(['pass', 'fail', 'tie']).nullable();
   z.array(z.strictObject({ itemId: id, human: outcome, metric: outcome })).parse(rows);
-  if (!unique(rows.map(r => r.itemId))) throw new Error('Duplicate metric comparison IDs');
+  if (!unique(rows.map(r => r.itemId))) throw writingFailure('duplicate-metric-comparison-ids', 'evaluation.metricComparisons', 'Duplicate metric comparison IDs');
   const paired = rows.filter(r => r.human !== null && r.metric !== null); const disagreements = paired.filter(r => r.human !== r.metric);
   return { paired: paired.length, missing: rows.length - paired.length, ties: paired.filter(r => r.human === 'tie' || r.metric === 'tie').length, disagreements: disagreements.map(r => r.itemId), disagreementRate: paired.length ? disagreements.length / paired.length : null, calibration: { ...calibration }, authorshipCertification: false as const };
 }
@@ -211,7 +212,7 @@ export function reportMetricDisagreement(rows: Array<{ itemId: string; human: 'p
 export function evaluationDesignReadiness(manifest: EvaluationManifest, preregistration: EvaluationPreregistration, stimuliInput: EvaluationStimulus[]) {
   const m = parseEvaluationManifest(manifest); const p = preregisterEvaluation(m, preregistration); const stimuli = validateEvaluationStimuli(m, stimuliInput);
   const gaps: string[] = []; const models = new Map(m.models.map(v => [v.id, v]));
-  for (const s of stimuli) if (s.budgetUsed > p.budget.limit || s.tokenizerId !== p.budget.tokenizerId || s.tokenizerVersion !== p.budget.tokenizerVersion) throw new Error('Stimulus violates frozen budget/tokenizer');
+  for (const s of stimuli) if (s.budgetUsed > p.budget.limit || s.tokenizerId !== p.budget.tokenizerId || s.tokenizerVersion !== p.budget.tokenizerVersion) throw writingFailure('stimulus-violates-frozen-budget-tokenizer', 'evaluation.stimuli', 'Stimulus violates frozen budget/tokenizer');
   if (new Set(stimuli.filter(s => s.modelId !== null).map(s => models.get(s.modelId!)!.family)).size < 2) gaps.push('at-least-two-model-families');
   if (m.finalAuthorIds.length < p.plannedAuthors) gaps.push('preregistered-author-count');
   for (const author of m.finalAuthorIds) for (const split of ['enrollment', 'heldout']) if (!m.documents.some(d => d.authorId === author && d.split === split)) gaps.push(`document:${author}:${split}`);
@@ -234,10 +235,10 @@ export function summarizeEvaluationByStratum(manifest: EvaluationManifest, stimu
   const groups = new Map<string, Array<{ authorId: string; value: number | null }>>();
   for (const r of ingested) {
     const s = parsed.find(v => v.id === r.stimulusId);
-    if (!s || s.authorId !== r.authorId) throw new Error('Rating/stimulus author mismatch');
+    if (!s || s.authorId !== r.authorId) throw writingFailure('rating-stimulus-author-mismatch', 'evaluation.ratings', 'Rating/stimulus author mismatch');
     const voluntary = m.voluntaryStrata.find(v => v.authorId === r.authorId);
     const family = s.modelId === null ? 'unassisted' : m.models.find(v => v.id === s.modelId)?.family;
-    if (!family) throw new Error('Unknown model family');
+    if (!family) throw writingFailure('unknown-model-family', 'evaluation.manifest.models', 'Unknown model family');
     const stratum = { condition: s.conditionId, workflow: s.workflow, genre: s.genre, length: s.lengthBand, editingStrength: s.editingStrength, language: voluntary?.language ?? 'not-supplied', proficiency: voluntary?.proficiency ?? 'not-supplied', modelFamily: family };
     for (const [axis, value] of Object.entries(stratum)) {
       const key = JSON.stringify([axis, value, r.role, r.dimension]);

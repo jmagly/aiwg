@@ -1,3 +1,4 @@
+import { writingFailure } from './writing-errors.js';
 import { z } from 'zod';
 import { bootstrapAuthorMeans, parseEvaluationManifest, validateEvaluationStimuli, type EvaluationManifest, type EvaluationStimulus } from './voice-evaluation.js';
 import { evaluationBootstrapSchema } from './voice-evaluation-records.js';
@@ -29,8 +30,8 @@ export function auditEvaluationControls(input: EvaluationManifest, observations:
   const expected = new Set(m.controls.map(controlKey)); const seen = new Set<string>();
   for (const row of rows) {
     const key = controlKey(row);
-    if (seen.has(key)) throw new Error('Duplicate control observations');
-    if (!expected.has(key)) throw new Error('Observation is not a declared control');
+    if (seen.has(key)) throw writingFailure('duplicate-control-observations', 'evaluation.controls', 'Duplicate control observations');
+    if (!expected.has(key)) throw writingFailure('observation-is-not-a-declared-control', 'evaluation.controls', 'Observation is not a declared control');
     seen.add(key);
   }
   const mean = (kind: string) => {

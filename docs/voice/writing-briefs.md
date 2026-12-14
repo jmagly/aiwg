@@ -26,7 +26,7 @@ An `authorClaim` requires approved `author-notes` input and matching wording wit
 
 ## API
 
-- `validateWritingBrief(value)` returns `{ valid, diagnostics }`. Missing reader task, action or propositions yields an `editorial-gap`, requiring supplied information or context lookup. Diagnostics omit source text.
+- `validateWritingBrief(value)` returns `{ valid, diagnostics }`. Each diagnostic includes a category `code`, stable `reason`, affected `field`, fixed `message`, and a safe `referenceId` when available. Missing reader task, action or propositions yields an `editorial-gap`, requiring supplied information or context lookup. Diagnostics omit source text.
 - `parseWritingBrief(value)` returns a validated brief or throws a redacted review error.
 - `prepareWritingBrief(brief, { profileId, channel })` returns a detached plan containing the unchanged brief, target, operation, permissions, brief digest and input lineage. Channels are `article`, `social`, `email`, `engineering` and `conversation`. Selection does not resolve or apply a profile.
 - `validateBriefClaims(brief, proposed)` checks proposed `{ kind, text, groundedIn: [claimId] }` records against supplied propositions or author claims. Changed wording requires review; this is not a semantic paraphrase verifier or an exhaustive scan of arbitrary prose.
@@ -64,6 +64,52 @@ const corrected = applyProofreadCorrections(brief, ['approved-typo']);
 Proofreading also refuses changes to cited source spans and occurrences of declared literal qualifiers, including experimental status, even if a correction was listed. Such edits require a separately reviewed brief/operation. This can reject a harmless correction within a cited passage; the API reports that conservative boundary rather than claiming semantic understanding. It cannot determine whether every correction outside protected spans is factual or merely grammatical; the author must authorize it appropriately.
 
 No output here is a publication approval. Existing artifact and publishing policies still apply.
+
+## Validation errors
+
+`writing plan` and `writing proofread` return exit 1 for invalid inputs. Text errors
+name the check and affected field or ID, for example:
+
+```text
+integrity/sha256-mismatch (inputs.sha256; id=draft): sha256 mismatch.
+protected-content/qualifier-not-in-text (qualifiers; id=support): qualifier not in text.
+```
+
+Add `--json` for `{ "valid": false, "diagnostics": [...] }` on stdout. Successful
+commands retain their existing JSON metadata output. Schema errors use
+`schema-<issue-code>` and a schema-owned field path such as `inputs.0.sha256`;
+unknown keys and rejected values are omitted. Source text, qualifier wording,
+correction text, samples, parser payloads and filesystem paths are never included
+in these errors. Malformed or recognized sensitive IDs are omitted; the field
+still locates the problem. Multiple brief failures are reported together.
+
+| Stable reason | Affected field or ID |
+|---|---|
+| `sha256-mismatch` | Input ID and `inputs.sha256` |
+| `qualifier-not-in-text`, `experimental-qualifier-required` | Proposition/limitation ID and `qualifiers` |
+| `reader-task-required`, `intended-action-required`, `propositions-required` | `reader.task`, `intendedAction`, `propositions` |
+| `duplicate-id` | Duplicate ID and its collection |
+| `evidence-input-not-found`, `invalid-evidence-span` | Claim ID and `evidence.inputId` or `evidence` |
+| `approved-author-notes-required`, `author-claim-not-in-notes` | Author claim ID and evidence/text field |
+| `source-input-not-found`, `existing-draft-required` | `sourceInputId` and selected ID when available |
+| `proofread-permissions`, `continuation-permissions` | `permissions` |
+| `correction-source-mismatch` | Correction ID and `permissions.corrections` |
+| `invalid-correction-id`, `unknown-correction-id`, `duplicate-correction-id` | `correctionIds` and safe ID when available |
+| `overlapping-corrections`, `correction-changes-protected-content` | Correction ID and `permissions.corrections` |
+| `proofread-operation-required`, `correction-requires-proofread` | `operation` or `--correction` |
+| `fidelity-rejected` | `sourceInputId` and selected input ID |
+| `unknown-action`, `invalid-option`, `duplicate-option`, `required-option`, `invalid-profile-id`, `unknown-channel` | Action, known option or `options` |
+| `invalid-json`, `invalid-yaml` | Brief, profile, state or configuration field |
+| `local-export-disabled` | `--output` |
+| `artifact-root-unavailable` | `artifactRoot` |
+| `file-not-found`, `destination-exists`, `permission-denied`, `expected-file`, `expected-directory`, `storage-full`, `read-only-filesystem`, `symlink-loop`, `path-too-long`, `invalid-file-path`, `io-error`, `file-limit-exceeded`, `file-busy` | Failing file-operation field; no path |
+
+Stored writer-profile and output-mode checks also report fixed reasons and fields,
+including profile sample integrity, unusable evidence, mode conflicts and missing
+requirements. Project configuration and receipt failures identify their respective
+fields. The general `Writing operation failed` message is reserved for unexpected
+exceptions (`unexpected-failure` in JSON). A failure during export can leave
+completed canonical artifacts and receipts available; it does not undo them.
 
 ## Historical launch fixtures
 

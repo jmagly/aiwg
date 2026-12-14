@@ -1,3 +1,4 @@
+import { writingFailure } from './writing-errors.js';
 // Render read-only campaign checks for the existing writing CLI entry point.
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -9,7 +10,7 @@ export async function campaignReport(cwd: string, args: string[]): Promise<strin
   const files = new Set<string>();
   const json = args.includes('--json');
   const inputs = args.filter(a => !['--cross', '--structure', '--json', '--arcs'].includes(a));
-  if (!inputs.length || inputs.some(a => a.startsWith('-'))) throw new Error('Expected campaign files or directories');
+  if (!inputs.length || inputs.some(a => a.startsWith('-'))) throw writingFailure('campaign-inputs-required', 'campaign.inputs', 'Expected campaign files or directories');
   const visit = async (file: string): Promise<void> => {
     try {
       const entries = await readdir(file, { withFileTypes: true });
