@@ -250,7 +250,7 @@ async function runCodexDeployer(scriptPath, args, helperRoot, opts) {
     return;
   }
   await new Promise((resolve, reject) => {
-    const child = spawn('node', [scriptPath, ...args], {
+    const child = spawn('node', [fs.realpathSync(scriptPath), ...args], {
       stdio: 'inherit',
       cwd: helperRoot,
       env: opts.deploymentHome ? { ...process.env, HOME: opts.deploymentHome } : process.env,

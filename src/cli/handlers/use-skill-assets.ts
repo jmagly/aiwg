@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { canDeploySkill, sameSkillOwner, extractFrameworkSlug } from '../../providers/skill-ownership.mjs';
 import { resolveOmpPaths } from '../../providers/omp-paths.mjs';
 import { deployedSkillRoots } from '../../providers/deployed-skill-roots.js';
+import { isBackupSource, isStagingSource } from '../../providers/source-paths.mjs';
 import { getFrameworkRoot } from '../../channel/manager.mjs';
 
 async function fileExists(file: string): Promise<boolean> {
@@ -85,6 +86,8 @@ export async function reconcileDeployedSkillAssets(
   provider: string,
   options: { strictReferences?: boolean; scope?: 'user' | 'project'; skipUndeployed?: boolean; force?: boolean } = {},
 ): Promise<void> {
+  if (isStagingSource(bundlePath)) throw new Error('Cannot reconcile assets from an unmapped AIWG staging source.');
+  if (isBackupSource(bundlePath)) throw new Error(`Backup content cannot be deployed: ${bundlePath}`);
   const strictReferences = options.strictReferences ?? true;
   const skillsRoot = path.join(bundlePath, 'skills');
   let skillDirs: string[];
@@ -112,7 +115,10 @@ export async function reconcileDeployedSkillAssets(
       try {
         const manifestPath = path.join(skillDir, '.aiwg-manifest.json');
         const receipt = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
-        if (!canDeploySkill(receipt, sourceSkillDir, options)) continue;
+        if (!canDeploySkill(receipt, sourceSkillDir, options)) {
+          if (/[\\/]\.aiwg[\\/]addons[\\/]/.test(bundlePath)) throw new Error(`Project-local skill '${skillName}' skipped due to ownership collision; resolve the winning source before redeploying.`);
+          continue;
+        }
         if (!sameSkillOwner(receipt, sourceSkillDir)) {
           receipt.skillSource = path.resolve(sourceSkillDir);
           const slug = extractFrameworkSlug(sourceSkillMd);
@@ -122,7 +128,10 @@ export async function reconcileDeployedSkillAssets(
           }
           await fs.writeFile(manifestPath, `${JSON.stringify(receipt, null, 2)}\n`);
         }
-      } catch { /* adapters without shared ownership receipts keep their own contract */ }
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('ownership collision')) throw error;
+        // Adapters without shared ownership receipts keep their own contract.
+      }
       if (await fileExists(path.join(skillDir, 'SKILL.md'))) ownedRoots.push(root);
     }
     if (ownedRoots.length === 0) continue;

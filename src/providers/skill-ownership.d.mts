@@ -31,7 +31,7 @@ export interface SkillRemovalOptions {
 }
 export function extractFrameworkSlug(source: string): string | null;
 export function sameSkillOwner(receipt: SkillReceipt | null, skillSource: string, frameworkSlug?: string | null): boolean;
-export function canDeploySkill(receipt: SkillReceipt | null, skillSource: string, opts?: { force?: boolean; logicalInputPath?: (file: string) => string }): boolean;
+export function canDeploySkill(receipt: SkillReceipt | null, skillSource: string, opts?: { force?: boolean; skillDir?: string; authorizedSkillFiles?: Set<string>; logicalInputPath?: (file: string) => string }): boolean;
 export function pruneRecordedSkillFiles(skillDir: string, managed: SkillReceipt['managed'], desired: Set<string>, opts?: SkillRemovalOptions): void;
 export function releaseSkillOwnership(skillDir: string, owner: { frameworkSlug?: string; skillSource?: string; sourceRoot?: string }, opts?: SkillRemovalOptions): boolean | null;
 export function mergeArtifactOwnership<T extends ArtifactOwnershipRecord>(previous: ArtifactOwnershipRecord | undefined, current: T, owner: string): T & { owners: string[] };

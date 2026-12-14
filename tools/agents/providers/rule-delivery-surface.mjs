@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { importImpl } from '../../_resolve-impl.mjs';
+const { isBackupSource } = await importImpl(import.meta.url, 'providers/source-paths.mjs');
 import {
   addManagedMarker,
   contentHash,
@@ -81,7 +82,7 @@ export function collectDeploymentRuleSources(opts) {
     // Retain earlier behaviors only while their owning bundle is still selected.
     const selected = new Set(collectDeploymentRuleSources({ ...opts, ruleSources: undefined }));
     const behaviors = (opts.previousRuleSources || []).filter(file => path.basename(file) === 'BEHAVIOR.md' && selected.has(file));
-    return [...new Set([...opts.ruleSources, ...behaviors])];
+    return [...new Set([...opts.ruleSources, ...behaviors])].filter(file => !isBackupSource(opts.logicalInputPath?.(file) || file));
   }
   const corpus = resolveAiwgRoot(opts.srcRoot) || opts.srcRoot;
   const bundles = [];
@@ -121,8 +122,9 @@ export function collectDeploymentRuleSources(opts) {
   if (!kernelOnly) for (const framework of getFrameworksForMode(opts.srcRoot, opts.mode === 'all' && names.length ? 'general' : opts.mode)) select(framework.id);
   const roots = [...(!invoked || !kernelOnly ? [opts.srcRoot] : []), ...(opts.additionalSources || []), ...[...selected].map(bundle => bundle.root)];
   for (const entry of Object.values(installed)) if (entry?.localPath) roots.push(path.resolve(opts.target, entry.localPath));
-  const files = roots.flatMap(root => listMdFiles(path.join(root, 'rules'))).filter(file => !structural(file));
-  const behaviors = roots.flatMap(root => walk(path.join(root, 'behaviors')).filter(file => path.basename(file) === 'BEHAVIOR.md'));
+  const sources = roots.filter(root => !isBackupSource(opts.logicalInputPath?.(root) || root));
+  const files = sources.flatMap(root => listMdFiles(path.join(root, 'rules'))).filter(file => !structural(file));
+  const behaviors = sources.flatMap(root => walk(path.join(root, 'behaviors')).filter(file => path.basename(file) === 'BEHAVIOR.md'));
   return [...new Set([...files, ...behaviors])];
 }
 
