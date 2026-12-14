@@ -486,13 +486,13 @@ export async function archiveLegacyPermissionManifests(projectDir: string): Prom
   return archived;
 }
 
-export async function backupConfig(projectDir: string): Promise<string> {
+export async function backupConfig(projectDir: string, plannedTarget?: string): Promise<string> {
   const source = projectControlPath(projectDir, 'aiwg.config');
   const backupDir = projectAiwgPath(projectDir, 'backups');
   await mkdir(backupDir, { recursive: true });
   const content = await readFile(source);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const target = join(backupDir, `aiwg.config.permissions-${stamp}.bak`);
+  const target = plannedTarget ?? join(backupDir, `aiwg.config.permissions-${stamp}.bak`);
   await copyFile(source, target);
   // Ensure the source remained readable before the caller atomically replaces it.
   if (!content.length) throw new Error('Refusing to migrate an empty aiwg.config');

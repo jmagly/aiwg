@@ -41,10 +41,11 @@ export function permissionsUsage(): string {
 
   Usage:
     aiwg steward permissions audit                 Find normalized-model errors and legacy grants
-    aiwg steward permissions migrate --dry-run     Preview legacy permission normalization
-    aiwg steward permissions migrate --apply       Back up and atomically normalize config
+    aiwg steward permissions migrate --dry-run     Show the exact changes; writes nothing
+    aiwg steward permissions migrate --apply       Ask for approval, back up, then convert
 
-  Reads .aiwg/aiwg.config authorization block. Migration backs up before writing.
+  --apply asks a person in the terminal before converting old permissions; --yes does not approve it.
+  If there are none to convert, it adds an empty deny-by-default block without asking.
 `;
 }
 
