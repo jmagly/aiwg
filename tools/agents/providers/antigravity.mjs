@@ -1,3 +1,4 @@
+import { yamlField } from './base-frontmatter.mjs';
 import { deployAntigravityPromptDiscovery } from './antigravity-prompt-discovery.mjs';
 import { withModelWrapper } from './model-wrapper.mjs';
 /** Google Antigravity CLI project resource deployment, reviewed against installed help and built-in customization docs (2026-11-27). */
@@ -54,7 +55,7 @@ function translateAgent(_source, content) {
   const frontmatter = match[1];
   const body = match[2].trim();
   const name = frontmatter.match(/^name:\s*(.+)$/m)?.[1]?.trim();
-  const description = frontmatter.match(/^description:\s*(.+)$/m)?.[1]?.trim();
+  const description = yamlField(frontmatter, 'description');
   const tools = mapTools(frontmatter.match(/^tools:\s*(.+)$/m)?.[1]?.trim());
   return [
     '---',

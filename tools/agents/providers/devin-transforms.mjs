@@ -1,15 +1,16 @@
+import { parseFrontmatter, yamlField } from './base-frontmatter.mjs';
 // Translate Devin agents, commands and rules into native provider formats.
 import path from 'node:path';
 import { withModelWrapper } from './model-wrapper.mjs';
 export const transformAgent = withModelWrapper('devin', translateDevinAgent);
 
 function translateDevinAgent(srcPath, content, opts) {
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
   if (!fmMatch) return content;
 
   const [, frontmatter, body] = fmMatch;
   const name = frontmatter.match(/name:\s*(.+)/)?.[1]?.trim();
-  const description = frontmatter.match(/description:\s*(.+)/)?.[1]?.trim();
+  const description = yamlField(frontmatter, 'description');
   const modelMatch = frontmatter.match(/model:\s*(.+)/)?.[1]?.trim();
   const toolsMatch = frontmatter.match(/tools:\s*(.+)/)?.[1]?.trim();
 
@@ -39,24 +40,24 @@ function translateDevinAgent(srcPath, content, opts) {
  * Transform command content to Devin Desktop workflow format
  */
 export function transformCommand(srcPath, content, opts) {
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
   if (!fmMatch) return content;
 
   const [, frontmatter, body] = fmMatch;
 
   // Extract name and description from frontmatter
   const nameMatch = frontmatter.match(/name:\s*(.+)/);
-  const descMatch = frontmatter.match(/description:\s*(.+)/);
+  const decoded = parseFrontmatter(content).metadata.description;
 
   const name = nameMatch ? nameMatch[1].trim() : 'Workflow';
-  const description = descMatch ? descMatch[1].trim() : '';
+  const description = decoded || '';
 
   // Build workflow format
   const lines = [];
   lines.push(`# ${name}`);
   lines.push('');
   if (description) {
-    lines.push(`> ${description}`);
+    lines.push(`> ${description.replace(/\n/g, '\n> ')}`);
     lines.push('');
   }
   lines.push('## Instructions');
@@ -80,7 +81,7 @@ export function transformCommand(srcPath, content, opts) {
  * lands, the safe default is preserved for rules without explicit globs.
  */
 export function transformRule(srcPath, content, opts) {
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
 
   if (fmMatch) {
     const [, frontmatter, body] = fmMatch;
@@ -111,7 +112,7 @@ export function transformRule(srcPath, content, opts) {
 }
 
 export function transformCommandToSkill(srcPath, content, opts) {
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
 
   let name = path.basename(srcPath, '.md');
   let description = '';
@@ -119,7 +120,7 @@ export function transformCommandToSkill(srcPath, content, opts) {
   if (fmMatch) {
     const [, frontmatter, rest] = fmMatch;
     name = frontmatter.match(/name:\s*(.+)/)?.[1]?.trim() || name;
-    description = frontmatter.match(/description:\s*(.+)/)?.[1]?.trim() || '';
+    description = yamlField(frontmatter, 'description') || '';
     body = rest;
   }
 

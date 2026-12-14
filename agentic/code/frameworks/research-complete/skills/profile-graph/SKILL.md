@@ -2,7 +2,7 @@
 namespace: aiwg
 platforms: [all]
 name: profile-graph
-description: Entity-profile graph edges + embedding similarity for a research corpus — profile→REF edges (first-class adjacency, reconciled against the citation graph) and text-embedding researcher similarity + collaboration link-prediction. Completes the #1501 graph-analytics family (centrality / communities / temporal already shipped). Runs via `aiwg corpus profile-edges` / `aiwg corpus profile-similar`.
+description: "Entity-profile graph edges + embedding similarity for a research corpus — profile→REF edges (first-class adjacency, reconciled against the citation graph) and text-embedding researcher similarity + collaboration link-prediction. Completes the #1501 graph-analytics family (centrality / communities / temporal already shipped). Runs via `aiwg corpus profile-edges` / `aiwg corpus profile-similar`."
 commandHint:
   argumentHint: "profile-edges  |  profile-similar --entity PROF-P-x [--top K] | --predict-collabs [--threshold T]"
   allowedTools: Read, Bash

@@ -1,3 +1,4 @@
+import { yamlScalar } from '../utils/frontmatter.mjs';
 /**
  * Skill→Command Translation Layer
  *
@@ -110,6 +111,11 @@ export interface TranslationResult {
 // Command Generation
 // ============================================
 
+/** An unquoted `[file]` hint is a YAML list; write it back as the text the author typed. */
+function hintScalar(value: unknown): string {
+  return yamlScalar(Array.isArray(value) ? `[${value.join(', ')}]` : value);
+}
+
 /**
  * Generate a command .md file content from parsed skill data.
  *
@@ -128,14 +134,14 @@ export function generateCommandContent(
 
   // description is always included
   if (frontmatter.description) {
-    lines.push(`description: ${frontmatter.description}`);
+    lines.push(`description: ${yamlScalar(frontmatter.description)}`);
   }
 
   const hint = frontmatter.commandHint;
 
   // argument-hint from commandHint
   if (hint?.argumentHint) {
-    lines.push(`argument-hint: ${hint.argumentHint}`);
+    lines.push(`argument-hint: ${hintScalar(hint.argumentHint)}`);
   }
 
   // allowed-tools: prefer commandHint.allowedTools, fall back to top-level allowedTools
@@ -150,7 +156,7 @@ export function generateCommandContent(
     lines.push(`aiwg-model-role: ${modelPolicy.modelRole}`);
     lines.push(`aiwg-model-tier: ${modelPolicy.modelTier}`);
     if (modelPolicy.modelEffort) lines.push(`aiwg-model-effort: ${modelPolicy.modelEffort}`);
-    if (hint?.modelRationale) lines.push(`aiwg-model-rationale: ${hint.modelRationale}`);
+    if (hint?.modelRationale) lines.push(`aiwg-model-rationale: ${yamlScalar(hint.modelRationale)}`);
     if (provider === 'claude') {
       lines.push(`model: ${modelPolicy.legacyModel}`);
       if (modelPolicy.modelEffort) {

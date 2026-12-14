@@ -42,6 +42,7 @@ import os from 'os';
 import { deploySkillDir, getFrameworksForMode, normalizeDeploymentMode, isKernelSkill } from '../agents/providers/base.mjs';
 
 import { writeCodexSkillMetadata } from './codex-skill-metadata.mjs';
+import { parseFrontmatter } from '../agents/providers/base-frontmatter.mjs';
 import { stripWrappingQuotes, transformToCodexSkill } from './codex-skill-transform.mjs';
 const LEGACY_RENAMED_SKILLS = new Set(['aiwg-mcp']);
 
@@ -63,10 +64,7 @@ export function listingEntryChars(name, description) {
 function deployedSkillListing(skillDir) {
   let raw;
   try { raw = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8'); } catch { return null; }
-  const fm = raw.match(/^---\n([\s\S]*?)\n---/)?.[1];
-  if (!fm) return null;
-  const name = stripWrappingQuotes(fm.match(/^\s*name:\s*(.+?)\s*$/m)?.[1] ?? '');
-  const description = stripWrappingQuotes(fm.match(/^\s*description:\s*(.+?)\s*$/m)?.[1] ?? '');
+  const { name, description } = parseFrontmatter(raw).metadata;
   return name ? { name, description } : null;
 }
 

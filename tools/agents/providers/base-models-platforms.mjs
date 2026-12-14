@@ -1,4 +1,6 @@
 // Shared provider models platforms utilities.
+import { importImpl } from '../../_resolve-impl.mjs';
+const { preserveDescription } = await importImpl(import.meta.url, 'utils/frontmatter.mjs');
 import { fileURLToPath } from 'node:url';
 import { resolveAiwgRoot } from './base-inventory.mjs';
 import { createRequire, fs, os, path, yaml } from './base-runtime.mjs';
@@ -223,7 +225,7 @@ export function injectPlatformInContent(content, targetPlatform) {
 
   // Case 1: inline [all] token → replace with target platform
   let updated = fm.replace(/^platforms:\s*\[all\]\n?/m, injected + '\n');
-  if (updated !== fm) return open + updated + close + body;
+  if (updated !== fm) return preserveDescription(content, open + updated + close + body);
 
   // Case 2: inline explicit restriction (not [all]) → leave as-is, do not inject
   if (/^platforms:\s*\[(?!all\])[^\]]+\]/m.test(fm)) {
@@ -232,16 +234,16 @@ export function injectPlatformInContent(content, targetPlatform) {
 
   // Case 3: multi-line list → replace entire block with injected value
   updated = fm.replace(/^platforms:\s*\n(?:[ \t]+-[ \t]+\S[^\n]*\n?)*/m, injected + '\n');
-  if (updated !== fm) return open + updated + close + body;
+  if (updated !== fm) return preserveDescription(content, open + updated + close + body);
 
   // Case 4: bare `platforms:` with no value → replace
   updated = fm.replace(/^platforms:\s*$/m, injected);
-  if (updated !== fm) return open + updated + close + body;
+  if (updated !== fm) return preserveDescription(content, open + updated + close + body);
 
   // Case 5: no platforms: field at all → insert after the first frontmatter line
   const fmLines = fm.split('\n');
-  fmLines.splice(1, 0, injected);
-  return open + fmLines.join('\n') + close + body;
+  fmLines.splice(/^description:[^\n]*\n[ \t]+/.test(fm) ? 0 : 1, 0, injected);
+  return preserveDescription(content, open + fmLines.join('\n') + close + body);
 }
 
 
@@ -287,7 +289,7 @@ export function stripTriggersFromContent(content) {
   if (updated.trim().length === 0) return body.replace(/^\r?\n/, '');
   // Removing a block mid-frontmatter can leave a trailing blank line before the
   // closing fence; the deployed file should not carry it.
-  return open + updated.replace(/\s+$/, '') + close + body;
+  return preserveDescription(content, open + updated.replace(/\s+$/, '') + close + body);
 }
 
 
@@ -310,5 +312,5 @@ export function stripPlatformsFromContent(content) {
   }
 
   if (updated === fm) return content;
-  return open + updated + close + body;
+  return preserveDescription(content, open + updated + close + body);
 }

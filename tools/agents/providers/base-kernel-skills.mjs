@@ -13,7 +13,7 @@ import { deploySkillDir, pruneMissingStandardSkills } from './base-skill-copy.mj
  * skills directory rather than the AIWG-namespaced one. Per epic
  * #1212. A skill opts in by setting `kernel: true` in its frontmatter.
  *
- * Note: `parseFrontmatter` keeps values as strings (no YAML coercion).
+ * Note: `parseFrontmatter` decodes YAML values, including booleans.
  * Accept both the string `"true"` and the boolean `true` so callers
  * are not surprised if a future parser upgrade returns booleans.
  */

@@ -1,3 +1,4 @@
+import { yamlField } from './base-frontmatter.mjs';
 import { withModelWrapper } from './model-wrapper.mjs';
 import { importImpl } from '../../_resolve-impl.mjs';
 /**
@@ -193,14 +194,14 @@ function translateAgent(srcPath, content, opts) {
   const { modelsConfig = {} } = opts;
 
   // Parse existing frontmatter
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
   if (!fmMatch) return content;
 
   const [, frontmatter, body] = fmMatch;
 
   // Extract metadata
   const name = frontmatter.match(/name:\s*(.+)/)?.[1]?.trim();
-  const description = frontmatter.match(/description:\s*(.+)/)?.[1]?.trim();
+  const description = yamlField(frontmatter, 'description');
   const modelMatch = frontmatter.match(/model:\s*(.+)/)?.[1]?.trim();
   const toolsMatch = frontmatter.match(/tools:\s*(.+)/)?.[1]?.trim();
   const categoryMatch = frontmatter.match(/category:\s*(.+)/)?.[1]?.trim();
@@ -242,7 +243,7 @@ export function transformCommand(srcPath, content, opts) {
   const { modelsConfig = {} } = opts;
 
   // Parse existing frontmatter
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
   if (!fmMatch) {
     // No frontmatter, create simple prompt format
     const firstLine = content.split('\n')[0];
@@ -255,7 +256,7 @@ export function transformCommand(srcPath, content, opts) {
   const [, frontmatter, body] = fmMatch;
 
   // Extract metadata
-  const description = frontmatter.match(/description:\s*(.+)/)?.[1]?.trim();
+  const description = yamlField(frontmatter, 'description');
   const argumentHint = frontmatter.match(/argument-hint:\s*(.+)/)?.[1]?.trim()?.replace(/^["']|["']$/g, '');
   const modelMatch = frontmatter.match(/model:\s*(.+)/)?.[1]?.trim();
   const toolsMatch = frontmatter.match(/(?:allowed-tools|tools):\s*(.+)/)?.[1]?.trim();
@@ -299,7 +300,7 @@ export function transformRule(srcPath, content, opts) {
   let frontmatter = '';
   let body = content;
 
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
   if (fmMatch) {
     frontmatter = fmMatch[1];
     body = fmMatch[2];
@@ -313,7 +314,7 @@ export function transformRule(srcPath, content, opts) {
   }
 
   // Extract description from frontmatter or first bold line
-  let description = frontmatter && frontmatter.match(/description:\s*(.+)/)?.[1]?.trim();
+  let description = frontmatter && yamlField(frontmatter, 'description');
   if (!description) {
     const scopeMatch = body.match(/\*\*(?:Scope|Summary)\*\*:\s*(.+)/);
     description = scopeMatch ? scopeMatch[1].trim() : name;

@@ -1,3 +1,4 @@
+import { parseYamlMetadata, replaceYamlField, splitFrontmatter } from '../../utils/frontmatter.mjs';
 /**
  * Namespace-aware Skill Deployment Adapter
  *
@@ -163,45 +164,37 @@ export function mutateFrontmatter(
   adapter: NamespaceAdapter,
   namespace: string
 ): string {
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-  if (!fmMatch) return content;
-
-  let [, frontmatter, body] = fmMatch;
+  const parsed = splitFrontmatter(content);
+  if (parsed.frontmatter === null) return content;
+  let frontmatter = parsed.frontmatter;
+  const metadata = parseYamlMetadata(frontmatter);
   let changed = false;
 
-  // Inject namespace field if missing
-  if (!/^namespace:\s*/m.test(frontmatter)) {
+  if (metadata.namespace === undefined) {
     frontmatter = `namespace: ${namespace}\n${frontmatter}`;
     changed = true;
   }
-
-  // Truncate name
-  if (adapter.maxNameLength) {
-    frontmatter = frontmatter.replace(/^(name:\s*)(.+)$/m, (_, key, val) => {
-      const truncated = val.slice(0, adapter.maxNameLength);
-      if (truncated !== val) changed = true;
-      return `${key}${truncated}`;
-    });
+  if (typeof metadata.name === 'string' && adapter.maxNameLength) {
+    const name = metadata.name.slice(0, adapter.maxNameLength);
+    if (name !== metadata.name) {
+      frontmatter = replaceYamlField(frontmatter, 'name', name);
+      changed = true;
+    }
   }
-
-  // Append to description and/or truncate
-  if (adapter.appendToDescription || adapter.maxDescriptionLength) {
-    frontmatter = frontmatter.replace(/^(description:\s*)(.+)$/m, (_, key, val) => {
-      let desc = val;
-      if (adapter.appendToDescription && !desc.includes(adapter.appendToDescription)) {
-        desc = `${desc} ${adapter.appendToDescription}`;
-        changed = true;
-      }
-      if (adapter.maxDescriptionLength && desc.length > adapter.maxDescriptionLength) {
-        desc = desc.slice(0, adapter.maxDescriptionLength);
-        changed = true;
-      }
-      return `${key}${desc}`;
-    });
+  if (typeof metadata.description === 'string') {
+    let description = metadata.description;
+    if (adapter.appendToDescription && !description.includes(adapter.appendToDescription)) {
+      description = `${description} ${adapter.appendToDescription}`;
+    }
+    if (adapter.maxDescriptionLength) description = description.slice(0, adapter.maxDescriptionLength);
+    if (description !== metadata.description) {
+      frontmatter = replaceYamlField(frontmatter, 'description', description);
+      changed = true;
+    }
   }
 
   if (!changed) return content;
-  return `---\n${frontmatter}\n---\n${body}`;
+  return `---\n${frontmatter}\n---\n${parsed.body}`;
 }
 
 // ============================================

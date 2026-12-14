@@ -1,3 +1,4 @@
+import { yamlField, preserveDescription } from './base-frontmatter.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { withModelWrapper } from './model-wrapper.mjs';
 /**
@@ -300,14 +301,14 @@ function translateAgent(srcPath, content, opts) {
   const { modelsConfig = {} } = opts;
 
   // Parse existing frontmatter
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
   if (!fmMatch) return content;
 
   const [, frontmatter, body] = fmMatch;
 
   // Extract metadata
   const rawName = frontmatter.match(/name:\s*(.+)/)?.[1]?.trim();
-  const description = frontmatter.match(/description:\s*(.+)/)?.[1]?.trim();
+  const description = yamlField(frontmatter, 'description');
   const modelMatch = frontmatter.match(/model:\s*(.+)/)?.[1]?.trim();
   const toolsMatch = frontmatter.match(/tools:\s*(.+)/)?.[1]?.trim();
   const effortMatch = frontmatter.match(/reasoningEffort:\s*(.+)/)?.[1]?.trim();
@@ -449,7 +450,7 @@ export function transformSkillFrontmatter(content, opts) {
   );
 
   if (updated === frontmatter) return content;
-  return `${prefix}---\n${updated}\n---\n${body}`;
+  return preserveDescription(content, `${prefix}---\n${updated}\n---\n${body}`);
 }
 
 /**
@@ -504,14 +505,14 @@ export function filterFactorySkillFrontmatter(frontmatter) {
  */
 export function transformCommand(srcPath, content, opts) {
   // Commands are simpler - just basic frontmatter transformation
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
   if (!fmMatch) return content;
 
   const [, frontmatter, body] = fmMatch;
 
   // Extract metadata
   const rawName = frontmatter.match(/name:\s*(.+)/)?.[1]?.trim();
-  const description = frontmatter.match(/description:\s*(.+)/)?.[1]?.trim();
+  const description = yamlField(frontmatter, 'description');
   const args = frontmatter.match(/args:\s*(.+)/)?.[1]?.trim();
   const argumentHint = frontmatter.match(/argument-hint:\s*(.+)/)?.[1]?.trim();
 

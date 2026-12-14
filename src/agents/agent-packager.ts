@@ -1,3 +1,4 @@
+import { yamlScalar } from '../utils/frontmatter.mjs';
 /**
  * Agent Packager
  *
@@ -28,7 +29,7 @@ export class AgentPackager {
 
   /** Antigravity custom agents use Markdown with provider-native tool identifiers. */
   convertToAntigravityFormat(agent: AgentInfo): string {
-    const lines = ['---', `name: ${agent.metadata.name}`, `description: ${agent.metadata.description}`];
+    const lines = ['---', `name: ${agent.metadata.name}`, `description: ${yamlScalar(agent.metadata.description)}`];
     const toolMap = new Map([
       ['Read', 'view_file'],
       ['Write', 'write_to_file'],
@@ -80,7 +81,7 @@ export class AgentPackager {
     // Add frontmatter
     lines.push('---');
     lines.push(`name: ${metadata.name}`);
-    lines.push(`description: ${metadata.description}`);
+    lines.push(`description: ${yamlScalar(metadata.description)}`);
 
     if (metadata.model) {
       lines.push(`model: ${metadata.model}`);
@@ -152,7 +153,7 @@ export class AgentPackager {
     // Codex uses YAML frontmatter similar to Claude
     lines.push('---');
     lines.push(`agent_name: ${metadata.name}`);
-    lines.push(`description: ${metadata.description}`);
+    lines.push(`description: ${yamlScalar(metadata.description)}`);
 
     if (metadata.tools && metadata.tools.length > 0) {
       lines.push('capabilities:');
@@ -200,7 +201,7 @@ export class AgentPackager {
     // Minimal YAML frontmatter
     lines.push('---');
     lines.push(`name: ${metadata.name}`);
-    lines.push(`description: ${metadata.description}`);
+    lines.push(`description: ${yamlScalar(metadata.description)}`);
 
     if (metadata.version) {
       lines.push(`version: ${metadata.version}`);

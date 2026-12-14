@@ -1,4 +1,5 @@
 // Apply canonical wrapper pins and read-only controls after each provider's native translation.
+import { preserveDescription } from './base-frontmatter.mjs';
 import { load, dump } from 'js-yaml';
 import { importImpl } from '../../_resolve-impl.mjs';
 const { MODEL_WRAPPER_DEFINITIONS } = await importImpl(import.meta.url, 'models/wrapper-definitions.js');
@@ -17,7 +18,7 @@ const { resolveWrapperPin } = await compiled('models/wrapper-enforcement.js');
 
 function parse(content) {
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
-  return match ? { metadata: load(match[1]) || {}, body: match[2] } : null;
+  return match ? { metadata: load(`${match[1]}\n`) || {}, body: match[2] } : null;
 }
 
 /** Ordinary agents retain their provider translator; only the five canonical wrappers opt in. */
@@ -25,7 +26,7 @@ export function withModelWrapper(provider, translate) {
   return (source, content, opts = {}) => {
     const parsed = parse(content);
     const wrapper = MODEL_WRAPPER_DEFINITIONS.find(item => item.name === parsed?.metadata.name);
-    if (!wrapper) return translate(source, content, opts);
+    if (!wrapper) return preserveDescription(content, translate(source, content, opts));
     const catalog = opts.modelCatalog || loadProviderModelCatalog();
     const config = opts.modelsConfig?.[provider]?.[wrapper.role];
     const sourceModel = parsed.metadata.model;

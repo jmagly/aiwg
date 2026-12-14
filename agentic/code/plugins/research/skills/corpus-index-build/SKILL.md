@@ -2,7 +2,7 @@
 namespace: aiwg
 platforms: [all]
 name: corpus-index-build
-description: Render research-corpus markdown index views (by-topic, by-year, authors, citation-network, ...) from corpus state. As of #1490 these are rendered natively by `aiwg index build` — this skill points you at it.
+description: "Render research-corpus markdown index views (by-topic, by-year, authors, citation-network, ...) from corpus state. As of #1490 these are rendered natively by `aiwg index build` — this skill points you at it."
 commandHint:
   argumentHint: "[--graph <view>] [--all] [--force]"
   allowedTools: Read, Bash

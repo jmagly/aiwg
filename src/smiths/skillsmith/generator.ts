@@ -1,3 +1,4 @@
+import { yamlScalar } from '../../utils/frontmatter.mjs';
 /**
  * SkillSmith Skill Generator
  *
@@ -182,7 +183,7 @@ function generateFrontmatter(options: SkillOptions): string {
 
   const fm: SkillFrontmatter = {
     name: options.name,
-    description: options.description.trim(),
+    description: options.description,
     version: options.version || '1.0.0',
     commandHint: {
       modelRole: options.modelRole ?? 'efficiency',
@@ -198,7 +199,7 @@ function generateFrontmatter(options: SkillOptions): string {
   const lines = ['---'];
   lines.push(`name: ${fm.name}`);
   lines.push(`namespace: aiwg`);
-  lines.push(`description: ${fm.description}`);
+  lines.push(`description: ${yamlScalar(fm.description)}`);
   lines.push(`version: ${fm.version}`);
   if (fm.tools) {
     lines.push(`tools: ${fm.tools}`);

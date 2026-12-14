@@ -46,6 +46,22 @@ What this skill does and when it activates.
 Expected output structure.
 ```
 
+Descriptions support YAML plain, single-quoted, double-quoted, folded (`>`), and
+literal (`|`) scalars, including chomping indicators (`-` and `+`). Deployment
+preserves the decoded text, including literal newlines and escaped quotes; the
+serialized YAML spelling may change. Quote descriptions containing `: `.
+Codex retains its existing 500-character description limit.
+
+```yaml
+description: >-
+  Use when the user asks "can I sell this,"
+  or needs help with a similar question.
+```
+
+To repair a description damaged by an earlier deployment, repeat the ordinary
+bundle deployment. Unchanged managed copies update without `--force`;
+operator-edited copies remain protected.
+
 ## Trigger Patterns
 
 Skills activate based on trigger patterns matching user context:
