@@ -494,6 +494,13 @@ describe('Ralph Command Handlers', () => {
       expect(launcher.resumeLoop).not.toHaveBeenCalled();
     });
 
+    it('forwards explicit dangerous reauthorization on resume', async () => {
+      const { ralphResumeHandler } = await import('../../../../src/cli/handlers/ralph.js');
+      const launcher = await import('../../../../src/cli/handlers/ralph-launcher.js');
+      await ralphResumeHandler.execute({ ...mockContext, args: ['--dangerous'] });
+      expect(launcher.resumeLoop).toHaveBeenCalledWith(mockContext.frameworkRoot, process.cwd(), undefined, { maxIterations: undefined, dangerous: true });
+    });
+
     it('forwards exponent resume limits as the complete numeric value', async () => {
       const { ralphResumeHandler } = await import('../../../../src/cli/handlers/ralph.js');
       const launcher = await import('../../../../src/cli/handlers/ralph-launcher.js');

@@ -6,7 +6,7 @@
  *
  * Codex CLI differences from Claude:
  * - Binary: `codex` instead of `claude`
- * - Headless flag: `--dangerously-bypass-approvals-and-sandbox` (full dangerous mode)
+ * - Headless: `exec` with workspace-write; bypass requires --dangerous
  * - Requires `--skip-git-repo-check` for temp/non-git working directories
  * - No stream-json output format (text only)
  * - No session resume capability
@@ -288,8 +288,7 @@ export class CodexAdapter extends ProviderAdapter {
   /**
    * Build args for the main headless session.
    *
-   * Codex uses `--full-auto` for headless operation and has a different
-   * argument structure than Claude.
+   * Codex sessions use a workspace-write sandbox unless explicitly bypassed.
    *
    * @param {import('./provider-adapter.mjs').SessionArgs} options
    * @returns {string[]}
@@ -298,10 +297,7 @@ export class CodexAdapter extends ProviderAdapter {
     const args = [
       // Codex requires the 'exec' subcommand for non-interactive (headless) use.
       'exec',
-      // SECURITY: bypass ALL confirmation prompts and sandboxing.
-      // Required for headless operation in temp directories (UAT, daemon tasks).
-      // Equivalent to Claude's --dangerously-skip-permissions.
-      '--dangerously-bypass-approvals-and-sandbox',
+      ...this.loopPermissionArgs(options),
       // Allow running outside a git repository (temp dirs used by UAT and daemon).
       '--skip-git-repo-check',
     ];
@@ -356,7 +352,7 @@ export class CodexAdapter extends ProviderAdapter {
   buildAnalysisArgs(options) {
     const args = [
       'exec',
-      '--dangerously-bypass-approvals-and-sandbox',
+      ...this.loopPermissionArgs(options, true),
       '--skip-git-repo-check',
     ];
 

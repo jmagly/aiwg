@@ -10,6 +10,8 @@ export async function copyWorkerAdapterRuntime(base, packageRoot) {
   }
   await mkdir(join(base, 'src/config'), { recursive: true, mode: 0o755 });
   await copyFile(resolve('src/config/codex-worker-sandbox.mjs'), join(base, 'src/config/codex-worker-sandbox.mjs'));
+  await mkdir(join(base, 'src/cli'), { recursive: true, mode: 0o755 });
+  await writeFile(join(base, 'src/cli/ralph-permissions.js'), `export * from ${JSON.stringify(resolve('src/cli/ralph-permissions.ts'))};\n`);
   await mkdir(join(base, 'src/models'), { recursive: true, mode: 0o755 });
   await copyFile(resolve('src/models/qualification-digest.mjs'), join(base, 'src/models/qualification-digest.mjs'));
   await copyFile(resolve('src/models/worker-role-controls.mjs'), join(base, 'src/models/worker-role-controls.mjs'));

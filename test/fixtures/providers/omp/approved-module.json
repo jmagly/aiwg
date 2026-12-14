@@ -7,7 +7,7 @@
     "packageVersion": "1",
     "modulePath": "lib/omp-adapter.mjs",
     "interfaceVersion": 1,
-    "sha256": "sha256:d697ac530b542d4cd99e6751a9b5dd2f8541b962211f80ff3632c875e5ab6cbe",
+    "sha256": "sha256:304141fa6e535cd8baded52daa95fb41d1f2ec3286e13d5e0795f0cdbe01fb83",
     "adapterIds": [
       "omp-direct"
     ],

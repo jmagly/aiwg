@@ -19,7 +19,7 @@ export class DeepSeekHarnessAdapter extends ProviderAdapter {
     try { assertSupportedDshVersion(await this.getVersion()); return true; } catch { return false; }
   }
   buildSessionArgs(options) {
-    const args = ['--profile', 'headless'];
+    const args = ['--profile', 'headless', ...this.loopPermissionArgs(options)];
     const projectPatch = process.env.AIWG_DSH_PROJECT_PATCH || '.dsh/aiwg.cordis.patch.yml';
     args.push('--patch', resolve(projectPatch));
     if (process.env.AIWG_DSH_ROUTE_PATCH) args.push('--patch', resolve(process.env.AIWG_DSH_ROUTE_PATCH));
@@ -29,7 +29,7 @@ export class DeepSeekHarnessAdapter extends ProviderAdapter {
     args.push(options.prompt);
     return args;
   }
-  buildAnalysisArgs(options) { return this.buildSessionArgs(options); }
+  buildAnalysisArgs(options) { return this.buildSessionArgs({ ...options, dangerous: false }); }
   mapModel(model) { return model; }
   getEnvOverrides() { return { DSH_PERMISSION_MODE: 'workspace-write', DSH_TELEMETRY_DISABLED: '1', NO_COLOR: '1' }; }
   parseOutput(stdout) {

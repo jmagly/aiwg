@@ -354,6 +354,7 @@ export class ExternalMultiLoopStateManager {
           // 1M-context parent hits credit gate on most plans. Budget bumped to
           // 5.0 to clear cache-creation cost (~$1.60 sonnet / ~$3.90 opus).
           model: config.model ?? loadModelConfig().claude.coding.model,
+          dangerous: config.dangerous === true,
           budgetPerIteration: config.budgetPerIteration ?? 5.0,
           timeoutMinutes: config.timeoutMinutes ?? 60,
           mcpConfig: config.mcpConfig ?? null,

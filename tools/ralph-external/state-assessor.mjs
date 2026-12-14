@@ -14,6 +14,8 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { spawnSync } from 'child_process';
+import { importImpl } from '../_resolve-impl.mjs';
+const { ralphPermissionArgs } = await importImpl(import.meta.url, 'cli/ralph-permissions.js');
 
 /**
  * @typedef {Object} OrientationResult
@@ -214,7 +216,7 @@ export class StateAssessor {
             model: 'sonnet',
           })
         : [
-            '--dangerously-skip-permissions',
+            ...ralphPermissionArgs('claude', {}, true),
             '--print',
             '--output-format', 'json',
             '--model', 'sonnet',

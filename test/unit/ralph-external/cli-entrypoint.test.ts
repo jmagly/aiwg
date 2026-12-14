@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { StateManager } from '../../../tools/ralph-external/state-manager.mjs';
 
 const doubles = vi.hoisted(() => ({ execute: vi.fn(), resume: vi.fn(), shutdown: vi.fn(),
   available: vi.fn(), registered: vi.fn(), watch: vi.fn() }));
@@ -60,20 +61,22 @@ describe('T-OG-05/06 Ralph CLI dispatch and recovery boundaries', () => {
   });
 
   it('resumes without overwriting persisted controls with parser defaults', async () => {
+    new StateManager(root).initialize({ provider: 'claude', dangerous: false });
     await invoke(['--resume']);
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
-    expect(doubles.resume).toHaveBeenCalledExactlyOnceWith({ allowExhaustedResume: false });
+    expect(doubles.resume).toHaveBeenCalledExactlyOnceWith({ allowExhaustedResume: false, dangerous: false });
     expect(doubles.execute).not.toHaveBeenCalled();
   });
 
   it('passes explicit resume overrides through and closes its temporary log', async () => {
+    new StateManager(root).initialize({ provider: 'claude', dangerous: false });
     await invoke(['--resume', '--allow-exhausted-resume', '--max-iterations', '2', '--budget', '1.5',
       '--max-total-tokens', '100', '--exploration-quota', '2', '--budget-stop-policy', 'budget-wins',
       '--log-file', path.join(root, 'run.log')]);
     // vi.waitFor defaults to 1 s; the shared build01 runner needed longer to flush the log (CI run 104028).
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0), { timeout: 10_000 });
     await vi.waitFor(() => expect(readFileSync(path.join(root, 'run.log'), 'utf8')).toContain('Loop ID: fixture'), { timeout: 10_000 });
-    expect(doubles.resume).toHaveBeenCalledWith({ allowExhaustedResume: true, maxIterations: 2,
+    expect(doubles.resume).toHaveBeenCalledWith({ allowExhaustedResume: true, dangerous: false, maxIterations: 2,
       budgetPerIteration: 1.5, budgetLimits: { total_tokens: 100 }, explorationQuota: { enabled: true, k: 2 },
       budgetStopPolicy: 'budget-wins' });
   });

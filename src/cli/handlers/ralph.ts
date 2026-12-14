@@ -1,3 +1,4 @@
+import { RALPH_PERMISSION_HELP } from '../ralph-permissions.js';
 /**
  * Ralph Command Handlers
  *
@@ -319,12 +320,9 @@ LFD LOOP CONTROLS (hard cumulative ceilings; loop stops with a best-output repor
   --gitea-issue           Create/link Gitea issue for tracking
   --loop-id <id>          Use specific loop ID
   --provider <name>       Agent system to use (default: claude)
-                          Spawnable: claude, opencode, codex, hermes
-  --dangerous             Enable unrestricted mode for the selected provider.
-                          Passes the provider's native flag (e.g. --dangerously-skip-permissions
-                          for claude/opencode,
-                          --dangerously-bypass-approvals-and-sandbox for codex). No effect if the
-                          provider doesn't have a dangerous mode flag.
+                          Spawnable: claude, codex, factory, opencode, pi, omp, deepseek-harness (dsh), muse
+  --dangerous             Opt sessions into permission bypass; required again on resume.
+${RALPH_PERMISSION_HELP}
   --params "<args>"       Pass arbitrary args verbatim to the agent binary.
                           Appended after all other flags. Quoted segments preserved.
   --attach                Stay attached to the loop's output after launch.
@@ -491,10 +489,12 @@ export class RalphResumeHandler implements CommandHandler {
     // Parse arguments
     let loopId: string | undefined;
     let maxIterations: number | undefined;
+    let dangerous: true | undefined;
 
     for (let i = 0; i < ctx.args.length; i++) {
       const arg = ctx.args[i];
-      if (arg === '--loop-id' && ctx.args[i + 1]) {
+      if (arg === '--dangerous') { dangerous = true;
+      } else if (arg === '--loop-id' && ctx.args[i + 1]) {
         loopId = ctx.args[++i];
       } else if (arg === '--max-iterations') {
         maxIterations = parsePositiveLimit(ctx.args[++i], true);
@@ -505,7 +505,7 @@ export class RalphResumeHandler implements CommandHandler {
     }
 
     try {
-      const result = await resumeLoop(ctx.frameworkRoot, process.cwd(), loopId, { maxIterations });
+      const result = await resumeLoop(ctx.frameworkRoot, process.cwd(), loopId, { maxIterations, ...(dangerous ? { dangerous } : {}) });
 
       return {
         exitCode: 0,

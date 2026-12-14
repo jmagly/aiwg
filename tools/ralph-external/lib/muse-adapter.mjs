@@ -49,7 +49,7 @@
  *     namespaces on Linux, seatbelt on macOS) that is ON by default; `--yolo`
  *     disables approval AND sandboxing — "use it only on trusted code in a
  *     disposable, isolated container" (extending). The adapter never passes
- *     `--yolo`. See docs/providers/muse-ralph-exec.md for the CI sandbox
+ *     `--yolo` unless --dangerous is explicit. See docs/providers/muse-ralph-exec.md for the CI sandbox
  *     (bubblewrap/user-namespace) requirements this implies.
  *
  * Verified against an installed Muse Code 1.4.0 (2026-09-25):
@@ -228,7 +228,7 @@ export class MuseAdapter extends ProviderAdapter {
    */
   buildSessionArgs(options, { json = true } = {}) {
     // Sub-command-first: options are parsed by `exec`, never by the root.
-    const args = json ? ['exec', '--json'] : ['exec'];
+    const args = [...(json ? ['exec', '--json'] : ['exec']), ...this.loopPermissionArgs(options, !json)];
 
     // Session pin / headless resume (evidenced).
     if (options.sessionId) args.push('--session-id', options.sessionId);
@@ -243,7 +243,7 @@ export class MuseAdapter extends ProviderAdapter {
     if (options.maxTurns) args.push('--max-model-steps', String(options.maxTurns));
 
     // Approval posture is operator opt-in only (evidenced flag, no default).
-    if (options.approvalMode) args.push('--approval-mode', options.approvalMode);
+    if (json && options.approvalMode) args.push('--approval-mode', options.approvalMode);
 
     if (options.budget) this.warnUnsupported('budgetControl', 'Budget control');
     if (options.systemPrompt) this.warnUnsupported('systemPrompt', 'System prompt');

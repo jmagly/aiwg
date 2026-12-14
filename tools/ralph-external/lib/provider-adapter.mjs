@@ -5,6 +5,7 @@ import { createWorkerHealthObserver, observeProviderHealthEvent } from './worker
 import { parseStrictWorkerJson, StrictJsonScanError } from './strict-worker-json.mjs';
 import { classifySessionAttempt } from './session-attempt.mjs';
 
+const { ralphPermissionProfile, ralphPermissionArgs } = await importImpl(import.meta.url, 'cli/ralph-permissions.js');
 const installedOwner = await importImpl(import.meta.url, 'models/worker-installation.mjs');
 export const { workerNegativeFixtureSuite, workerNegativeFixtureDigest, registerProvider, createProvider, listProviders, hasProvider } = installedOwner;
 
@@ -76,6 +77,9 @@ export class ProviderAdapter {
    * Get provider capabilities
    * @returns {ProviderCapabilities}
    */
+  get loopPermissions() { return ralphPermissionProfile(this.getName()); }
+  loopPermissionArgs(options, analysis = false) { return ralphPermissionArgs(this.getName(), options, analysis); }
+
   getCapabilities() {
     throw new Error('Not implemented: getCapabilities()');
   }

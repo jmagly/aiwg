@@ -66,6 +66,7 @@ import { MemoryRetrieval } from './lib/memory-retrieval.mjs';
 import { initializeOverseer, loadResumeState, mustStop, strongestIntervention, stopForOverseer } from './lib/loop-overseer.mjs';
 
 // Multi-Provider Support
+import { configureLoopPermissions } from './lib/loop-permissions.mjs';
 import { createProvider, ensureProvidersRegistered } from './lib/provider-adapter.mjs';
 
 /**
@@ -192,6 +193,7 @@ export class Orchestrator {
     await ensureProvidersRegistered();
     const providerName = config.provider || 'claude';
     this.providerAdapter = createProvider(providerName);
+    config.dangerous = configureLoopPermissions(this.providerAdapter, config);
     this.sessionLauncher.setProviderAdapter(this.providerAdapter);
     this.outputAnalyzer.setProviderAdapter(this.providerAdapter);
     this.stateAssessor.setProviderAdapter(this.providerAdapter);
@@ -216,7 +218,7 @@ export class Orchestrator {
           completionCriteria: config.completionCriteria,
           loopId: config.loopId || config.groupWorker?.managedIntent?.parent?.id || process.env.RALPH_LOOP_ID,
           maxIterations: config.maxIterations || 5,
-          model: config.model,
+          model: config.model, dangerous: config.dangerous,
           budgetPerIteration: config.budgetPerIteration || 2.0,
           budgetLimits: config.budgetLimits || {},
           explorationQuota: config.explorationQuota || { enabled: false },
@@ -247,7 +249,7 @@ export class Orchestrator {
       objective: config.objective,
       completionCriteria: config.completionCriteria,
       maxIterations: config.maxIterations || 5,
-      provider: providerName,
+      provider: providerName, dangerous: config.dangerous,
       loopId: this.registeredLoopId ?? config.loopId ?? config.groupWorker?.managedIntent?.parent?.id,
       groupWorker: config.groupWorker,
       model: config.model, workerTier: config.workerTier, modelElection: config.model ? 'user' : undefined,
@@ -520,6 +522,7 @@ export class Orchestrator {
     await ensureProvidersRegistered();
     const providerName = state.config.provider || 'claude';
     this.providerAdapter = createProvider(providerName);
+    state.config.dangerous = configureLoopPermissions(this.providerAdapter, state.config, overrides);
     this.sessionLauncher.setProviderAdapter(this.providerAdapter);
     this.outputAnalyzer.setProviderAdapter(this.providerAdapter);
     this.stateAssessor.setProviderAdapter(this.providerAdapter);

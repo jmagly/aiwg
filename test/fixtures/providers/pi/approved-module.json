@@ -7,7 +7,7 @@
     "packageVersion": "1",
     "modulePath": "lib/pi-adapter.mjs",
     "interfaceVersion": 1,
-    "sha256": "sha256:3e589f9e9190c097fadefa9cdd4ae9fe9420aa0ccbaf82d4e922fde29bcd70f8",
+    "sha256": "sha256:7c21295c32c31d79b5dda8654e602f98334439b99dac1448a23308d534e0080c",
     "adapterIds": [
       "pi-direct"
     ],

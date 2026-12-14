@@ -407,7 +407,7 @@ describe('CodexAdapter', () => {
     it('uses exec subcommand with dangerous mode and skip-git-repo-check', () => {
       const args = adapter.buildSessionArgs({ prompt: 'task' });
       expect(args[0]).toBe('exec');
-      expect(args).toContain('--dangerously-bypass-approvals-and-sandbox');
+      expect(args).not.toContain('--dangerously-bypass-approvals-and-sandbox');
       expect(args).toContain('--skip-git-repo-check');
       expect(args).not.toContain('--full-auto');
       expect(args).not.toContain('--print');
@@ -457,7 +457,7 @@ describe('CodexAdapter', () => {
     it('uses exec subcommand with dangerous mode and skip-git-repo-check', () => {
       const args = adapter.buildAnalysisArgs({ prompt: 'analyze' });
       expect(args[0]).toBe('exec');
-      expect(args).toContain('--dangerously-bypass-approvals-and-sandbox');
+      expect(args).not.toContain('--dangerously-bypass-approvals-and-sandbox');
       expect(args).toContain('--skip-git-repo-check');
       expect(args).not.toContain('--full-auto');
       expect(args).not.toContain('--quiet');
@@ -716,10 +716,11 @@ describe('FactoryAdapter', () => {
   });
 
   describe('buildSessionArgs', () => {
-    it('uses exec subcommand with --skip-permissions-unsafe', () => {
+    it('uses exec subcommand with --auto low', () => {
       const args = adapter.buildSessionArgs({ prompt: 'task' });
       expect(args[0]).toBe('exec');
-      expect(args).toContain('--skip-permissions-unsafe');
+      expect(args).not.toContain('--skip-permissions-unsafe');
+      expect(args.slice(args.indexOf('--auto'), args.indexOf('--auto') + 2)).toEqual(['--auto', 'low']);
       expect(args).toContain('--output-format');
       expect(args).toContain('stream-json');
       expect(args).not.toContain('--dangerously-skip-permissions');

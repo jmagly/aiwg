@@ -10,6 +10,7 @@
 
 import { spawnSync } from 'child_process';
 import { importImpl } from '../../_resolve-impl.mjs';
+const { ralphPermissionArgs } = await importImpl(import.meta.url, 'cli/ralph-permissions.js');
 
 const { positiveTimeoutMs } = await importImpl(import.meta.url, 'process/bounded-child-process.mjs');
 
@@ -86,7 +87,7 @@ export class ClaudePromptGenerator {
             model: this.model,
           })
         : [
-            '--dangerously-skip-permissions',
+            ...ralphPermissionArgs('claude', {}, true),
             '--print',
             '--output-format', 'json',
             '--model', this.model,

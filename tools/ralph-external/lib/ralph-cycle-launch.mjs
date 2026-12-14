@@ -6,7 +6,7 @@ import { routeRalphWorker, finishRalphTelemetry } from './ralph-delegation.mjs';
 
 export async function launchRalphCycle(owner, state, { prompt, systemPrompt, outputPaths, iterationDir, timeoutMs }) {
   const routing = state.config.groupWorker ? undefined : await routeRalphWorker(owner, state, iterationDir, state.objective ?? prompt);
-  const options = { prompt, model: routing?.resolved_model, budget: state.config.budgetPerIteration,
+  const options = { prompt, dangerous: state.config.dangerous === true, model: routing?.resolved_model, budget: state.config.budgetPerIteration,
     systemPrompt, mcpConfig: state.config.mcpConfig, thinking: state.config.thinking, tools: state.config.tools,
     workingDir: state.config.workingDir, stdoutPath: outputPaths.stdout, stderrPath: outputPaths.stderr,
     outputDir: iterationDir, timeoutMs, verbose: state.config.verbose };

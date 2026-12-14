@@ -100,6 +100,7 @@ export class StateManager {
       giteaIntegration: config.giteaIntegration || null,
       config: {
         provider: config.provider || 'claude',
+        dangerous: config.dangerous === true,
         ...(config.groupWorker ? { groupWorker: config.groupWorker } : {}),
         ...(config.model === undefined ? {} : { model: config.model }),
         ...(config.workerTier === undefined ? {} : { workerTier: config.workerTier }),

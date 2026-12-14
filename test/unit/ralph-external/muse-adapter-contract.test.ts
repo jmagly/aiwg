@@ -121,7 +121,7 @@ describe('T-OG-03 Muse offline argv and settlement contracts', () => {
       systemPrompt: 'system', agent: 'agent', mcpConfig: {} }))
       .toEqual(['exec', '--json', '--prompt-file', brief]);
     expect(warn).toHaveBeenCalledTimes(4);
-    expect(adapter.buildAnalysisArgs({ prompt: 'analyze' })).toEqual(['exec', '--', 'analyze']);
+    expect(adapter.buildAnalysisArgs({ prompt: 'analyze' })).toEqual(['exec', '--disable-write', '--disable-shell', '--', 'analyze']);
   });
 
   it('exports explicit or last sessions, with optional redaction and no assumed transcript path', () => {

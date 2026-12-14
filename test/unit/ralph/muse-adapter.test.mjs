@@ -65,7 +65,7 @@ test('Muse adapter warns on unsupported options and never emits unevidenced flag
   const args = adapter.buildSessionArgs({ prompt: 'p', maxTurns: 3 });
   assert.ok(!args.includes('--max-turns'), 'muse has no --max-turns; the cap is --max-model-steps');
   assert.ok(!args.includes('--yolo'), 'no approval posture is defaulted (#230 out of scope)');
-  assert.deepEqual(adapter.buildAnalysisArgs({ prompt: 'analyze' }), ['exec', '--', 'analyze'],
+  assert.deepEqual(adapter.buildAnalysisArgs({ prompt: 'analyze' }), ['exec', '--disable-write', '--disable-shell', '--', 'analyze'],
     'analysis wants reply text, so --json is not requested');
 });
 
