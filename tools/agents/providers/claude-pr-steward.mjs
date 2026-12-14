@@ -89,7 +89,7 @@ export function renderPrStewardGuidance(config, workspace, resolveDelivery, sour
     lines.push('## Delivery authority (installed delivery-policy)',
       'Read target repository configuration before git or tracker writes; stop on missing or ambiguous authority.',
       `Merge route: ${text(declared.merge || 'tracker')}; never merge or close issues from this watcher.`,
-      `Closure: ${delivery.auto_close_issues ? 'use closure references only for resolved issues' : 'do not auto-close issues'}; ${delivery.mode === 'pr-required' ? 'closure references belong in the PR body' : 'closure references belong in the commit'}.`);
+      `Closure: ${delivery.auto_close_issues ? 'only requested issues after the fix is merged and checked; unresolved blocks_automation labels or human questions block closing' : 'confirm every closure; do not auto-close issues'}; use Closes #N only for authorized requested closure, Refs #N otherwise (including pending post-merge checks); ${delivery.mode === 'pr-required' ? 'closure references belong in the PR body' : 'closure references belong in the commit'}.`);
     if (remotes.tracker_actor) lines.push(`Tracker actor: ${text(remotes.tracker_actor.login)}; forbidden actors: ${(remotes.tracker_actor.forbid_actors || []).map(text).join(', ') || 'none declared'}. Verify the actor before writes.`);
     if (remotes.transport) lines.push(`Push transport: ${text(remotes.transport.login || 'undeclared')} via ${text(remotes.transport.helper || remotes.transport.protocol || 'undeclared')}; remote: ${text(remotes.primary || 'origin')}.`);
   }

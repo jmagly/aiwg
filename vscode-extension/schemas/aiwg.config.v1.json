@@ -595,7 +595,7 @@
         },
         "auto_close_issues": {
           "type": "boolean",
-          "description": "Include 'Closes #N' in PR body. Default true."
+          "description": "Permit closing only requested issues after the fix is merged and checked, without another question. Requested means user-named or matching their filter; discovered/filed issues are excluded. Off: confirm every closure. Report unrequested issues and ask. Unresolved blocks_automation labels or human questions block closing. Reopen requested issues needing work with a reason comment. Use Closes #N only for authorized requested closure, Refs #N otherwise. Default true."
         },
         "issue_comment_on_cycle": {
           "type": "boolean",

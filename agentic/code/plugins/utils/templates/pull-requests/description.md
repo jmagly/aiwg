@@ -49,11 +49,14 @@ before merging and check post-merge CI on main according to delivery policy.
 
 ## Related issues
 
-- Closes #<issue resolved by this PR>
+- Closes #<requested issue resolved by this PR; only when closure gates permit>
 - Refs #<related issue; explain the relationship>
 
-Use closure keywords only for issues this PR resolves, on the configured
-tracker. For direct delivery, put closure references in the commit instead.
+Use `Closes #N` only for requested issues with closure authorized under
+`delivery-policy` Rule 2.1; use `Refs #N` otherwise. Setting off requires
+confirmation; unresolved labels/questions block closure. If required post-merge checks
+remain pending, use `Refs #N` and close after they pass. For direct delivery,
+put permitted closure references in the commit instead.
 
 ## Risk and rollback
 

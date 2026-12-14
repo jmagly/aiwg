@@ -485,7 +485,7 @@ with the per-field defaults below.
 | `signing`                | `SigningConfig` | unset          | Commit-signing format, public key identifier, optional key file/program, and enforcement.  |
 | `release_signing`        | `SigningConfig` | unset          | Distinct annotated release-tag signing identity; do not substitute the commit key.         |
 | `force_push_policy`      | enum (below)    | `never`        | When force-pushes are permitted.                                                           |
-| `auto_close_issues`      | bool            | `true`         | Include `Closes #N` / `Fixes #N` in PR body or commit message when an issue is referenced. |
+| `auto_close_issues`      | bool            | `true`         | Permit closing only requested issues after the fix is merged and checked, without another question. Off: confirm every closure. Report unrequested issues and ask; unresolved `blocks_automation` labels or human questions block closing. Use `Closes #N` only for authorized requested closure, `Refs #N` otherwise. |
 | `issue_comment_on_cycle` | bool            | `true`         | Post AL CYCLE status comments to issue threads from `address-issues` loops.                |
 
 `aiwg-pr merge` checks the PR head through the configured tracker client on both
@@ -795,9 +795,9 @@ runtime default) so users see the policy without having to discover the field ex
 }
 ```
 
-Skills like `address-issues` skip branch-per-issue and PR creation; commits use
-`Closes #N` to auto-close issues. CI on main is still required to be green before
-declaring resolution.
+Skills like `address-issues` skip branch-per-issue and PR creation. Requested means user-named or matching their filter; discovered/filed issues (including Phase 1 audit findings) are excluded. Report them and ask. Reopen requested issues needing work with a reason comment.
+Use `Closes #N` (also `Fixes`/`Resolves`) only for authorized requested closure; use `Refs #N` otherwise, including while required post-merge checks are pending. A pushed feature branch is insufficient; close explicitly after required checks and CI pass.
+Unmet label `resume_when` conditions and human objections also block closing; HITL receipts or sync settings never bypass these gates or the setting-off confirmation requirement.
 
 ### Mirror setup (Gitea primary + GitHub public mirror)
 

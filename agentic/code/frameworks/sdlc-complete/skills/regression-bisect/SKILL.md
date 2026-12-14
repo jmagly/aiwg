@@ -168,7 +168,7 @@ Date:   Mon Jan 15 14:32:00 2026 +0000
     - Validate issuer against whitelist
     - Update token generation to include issuer
 
-    Closes #456
+    Refs #456
 ```
 
 ### Files Changed

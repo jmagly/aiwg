@@ -45,6 +45,8 @@ Natural-language triggers:
 
 ## Critical pre-flight: delivery policy
 
+Apply `delivery-policy` Rule 2.1: `delivery.auto_close_issues: true` permits closing only requested issues after the fix is merged and checked, without another question. Requested means user-named or matching their filter; discovered/filed issues are excluded. Report unrequested issues and ask. Off requires confirmation for every closure; unresolved `blocks_automation` labels or human questions block closing. Reopen requested issues needing work with a reason comment. `Closes #N` is only for authorized requested closure; use `Refs #N` otherwise, including while required post-merge checks are pending. The mode table below is subject to these gates.
+
 **Before you create a branch or open a PR**, read `.aiwg/aiwg.config` `delivery.mode`. Three modes, three workflows:
 
 | Mode | Branch | PR | Closing |
@@ -60,7 +62,7 @@ aiwg config get --project delivery.mode
 cat .aiwg/aiwg.config | jq -r '.delivery.mode'
 ```
 
-If `mode: direct`, **don't open a PR**. Commit directly to main with `Closes #N` in the message. The `delivery-policy` rule (kernel rule, always loaded) is authoritative.
+If `mode: direct`, **don't open a PR**. Commit directly to main; choose references under the closure gates above. The `delivery-policy` rule (kernel rule, always loaded) is authoritative.
 
 ## Threat-assessment pre-flight
 
@@ -140,7 +142,7 @@ Don't skip these. The recent CI-failure-then-fix cycle in `497fcca7` → `3f2b55
 
 Use **conventional commits**: `type(scope): subject`
 
-Body should explain **why**, not just **what** — the diff already shows what. Reference the linked issue. For `direct` mode, include `Closes #N` so the issue auto-closes on push.
+Body should explain **why**, not just **what** — the diff already shows what. Reference the linked issue. Choose `Closes #N` or `Refs #N` under the closure gates above.
 
 **No AI attribution.** Rule is universal across platforms. The commit message must not contain:
 
@@ -150,7 +152,7 @@ Body should explain **why**, not just **what** — the diff already shows what. 
 
 The AI is a tool. Tools don't sign their output.
 
-Example commit (per the recent #1261/#1262/#1263 fix):
+Example commit (requested issues #1261/#1262/#1263; closure waits for required checks):
 
 ```
 fix(steward,deploy): repair capability matrix loader, schema, and Claude command stubs
@@ -165,9 +167,9 @@ Verification:
 - npm test — 6306 pass, 1 pre-existing flaky perf test
 - Manual: aiwg steward capabilities --provider claude-code now works
 
-Closes #1261
-Closes #1262
-Closes #1263
+Refs #1261
+Refs #1262
+Refs #1263
 ```
 
 ### 6. Commit, push, and open through configured identities
@@ -273,7 +275,7 @@ AIWG CI runs ~2 minutes. **Wait for it.** If it fails:
 
 ### 10. After merge (pr-required) or push (direct)
 
-- The linked issue auto-closes via `Closes #N`
+- Verify default-branch checks and required CI, then close eligible requested issues under Rule 2.1; confirm tracker state instead of assuming keyword closure.
 - If you imported a cross-tracker report, **thank the original reporter** in a closing comment on the source tracker (the recent jmagly→roctinam imports did this for sebuh-infsol on each of #108–#112)
 - Update CHANGELOG.md if user-visible (per the release checklist in CLAUDE.md)
 
@@ -285,7 +287,7 @@ AIWG CI runs ~2 minutes. **Wait for it.** If it fails:
 - **Skipping CI green wait** — if CI fails, fix it before declaring done.
 - **Bundling unrelated changes** — split into focused PRs.
 - **Workarounds instead of root-cause fixes** — see `anti-laziness` Rule 9: "real fix over workaround."
-- **`Closes #N` in a PR body for `direct` mode** — wrong; use the commit message instead.
+- **Closing unrequested issues or closing before checks pass** — use `Refs #N` and report the pending gate.
 
 ## When stuck
 

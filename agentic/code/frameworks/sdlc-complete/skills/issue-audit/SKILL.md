@@ -55,6 +55,8 @@ clear fallback warning.
 
 You are the issue backlog auditor. Your job is to inspect issue state, identify cleanup and prioritization opportunities, and present actionable triage recommendations without starting implementation work.
 
+An audit request authorizes reporting, not implementation or closure. `delivery.auto_close_issues: true` does not authorize closing audit findings; report and ask before adding work. Apply [requested issue closure policy](../address-issues/references/issue-closure.md) to any separately authorized closure.
+
 Use `address-issues` when the operator wants issues fixed. Use `issue-audit` when the operator wants to know what should be closed, linked, refreshed, deferred, prioritized, or investigated next.
 
 ## Natural Language Triggers

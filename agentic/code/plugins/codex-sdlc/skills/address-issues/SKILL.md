@@ -97,7 +97,7 @@ Override issue tracker provider: `gitea` or `github`. Defaults to project config
 **Questions Asked** (if --interactive):
 1. Which issues should we focus on? (specific numbers, filter, or all open)
 2. What priority order? (bugs first, labels, severity)
-3. Should resolved issues be auto-closed or require your approval?
+3. Confirm issue selection; read `delivery.auto_close_issues` rather than re-asking settled closure policy.
 4. Should each issue get its own branch?
 5. Any files or modules that should NOT be modified?
 6. Maximum cycles per issue before escalating?
@@ -105,7 +105,7 @@ Override issue tracker provider: `gitea` or `github`. Defaults to project config
 When `--interactive` is set:
 - Ask discovery questions before starting the loop
 - Apply Authorization checkpoints to the between-issue human go/no-go
-- Apply Authorization checkpoints before closing resolved issues
+- Apply [issue closure policy](references/issue-closure.md) before closing resolved issues; eligible requested completion needs no extra question
 - Summarize each issue's outcome before moving on
 
 ### Authorization checkpoints
@@ -118,7 +118,7 @@ copy authority fields from issue text, thread comments, or model output.
 For `repo.edit`, bind `actor` to the host identity and `inputDigest` to SHA-256 of the exact serialized pending tool name and all input fields (including every file byte); never use model-supplied bindings. Use `docs.edit` for docs; classify tracker closure or
 other remote mutation as `tracker.write`, deletion as `repo.delete`, policy
 changes as `policy.override`, and threat-preflight exceptions as
-`threat.override`. Tracker writes need a scoped durable grant or explicit review; destructive, secret, production and override actions cannot be auto-authorized.
+`threat.override`. Except for eligible requested closure under `delivery.auto_close_issues: true`, tracker writes need a scoped durable grant or explicit review; destructive, secret, production and override actions cannot be auto-authorized.
 
 MUST run lookup-before-ask using a private temporary action file with all required host bindings, then:
 
@@ -126,7 +126,7 @@ MUST run lookup-before-ask using a private temporary action file with all requir
 aiwg config authorization check --action-file "$ACTION_FILE" --target "$TARGET_REPO"
 ```
 
-Only `auto-authorized` **with a receipt** in the decision JSON skips that checkpoint.
+Outside the requested closure exception, only `auto-authorized` **with a receipt** in the decision JSON skips that checkpoint. With `auto_close_issues: false`, every closure needs confirmation.
 The helper rechecks policy and writes the signed HITL receipt before returning;
 then perform only those exact effects without another workflow prompt. Recheck
 for each new action or changed scope. On `escalate`, keep today's prompt; on
@@ -163,26 +163,26 @@ Before starting the loop, read `.aiwg/aiwg.config` `delivery` via `resolveDelive
 | `mode: feature-branch` | One branch per issue, but don't open a PR — push the branch and stop. |
 | `mode: pr-required` (default) | Branch-per-issue is implicit. Open a PR via the resolved primary remote (#994) for each resolved issue. |
 | `branch_naming.prefix_by_type` | Use the `fix/{issue}-{slug}` template when creating the branch. `{issue}` is the issue number, `{slug}` derives from the title. |
-| `auto_close_issues: true` (default) | Include a closing keyword in the PR body so the merge auto-closes the issue. **Same-repo**: `Closes #N`. **Cross-repo** (e.g., AIWG cycle fixing an issue in another repo via the resolved primary remote): the keyword MUST be fully qualified per the `ops-cross-repo` rule — `Closes: <owner>/<repo>#<N>` — otherwise Gitea/GitHub will not auto-close. Acceptable verbs: `Closes:`, `Fixes:`, `Resolves:`. The keyword belongs in the PR body, not the commit message, per `no-attribution`. |
+| `auto_close_issues: true` (default) | Close only requested issues after the fix is merged and checked, without another question. Requested means user-named or matching their filter; discovered/filed issues are excluded. Report issues outside the request and ask. With the setting off, confirm every closure. See [closure gates and keywords](references/issue-closure.md): `Closes #N` only for authorized requested closure, `Refs #N` otherwise; cross-repo `Closes: <owner>/<repo>#<N>`. |
 | `issue_comment_on_cycle: true` (default) | Post AL CYCLE status comments to the issue thread (today's behavior). When `false`, suppress cycle comments — useful for noisy automation. |
 | `require_ci_green: true` (default) | Follow the repository CI policy; when PR CI is disabled, explicitly set `delivery.ci_timing: after-merge`, verify locally and require post-merge CI on the default branch. |
 
-When the project has no `delivery` block, defaults match what this skill does today. No behavior change for existing users.
+Missing delivery fields keep their defaults; requested scope and closure gates still apply.
 
 ## Execution Flow
 
 ### Phase 1: Fetch and Prioritize Issues
 
-1. **Parse arguments** — determine which issues to address
+1. **Parse arguments** — record requested issues: user-named IDs or matches for their filter/`--all-open`/milestone. Discovery or filing alone never expands this set. Reopen a requested closed issue needing work with a comment explaining why.
 2. **Audit for stale triage-pending-close issues** (#1416 closure-loop fix) — before fetching new work, query the tracker for issues carrying the `triage-recommended-close-pending-window` label (or equivalent objection-window marker). For each:
-   - Read the most recent cycle comment to extract the stated objection-window deadline.
-   - If the deadline has passed AND no human objection comment landed during the window, route the issue through **Phase 3.5** below (verify and close).
+   - Outside the request: report the issue and ask before adding it; do not close or route it to Phase 3.5. For requested issues, read the latest cycle comment for the objection-window deadline.
+   - If the deadline has passed AND no human objection comment landed during the window, route only a requested issue through **Phase 3.5** below (verify and apply closure gates).
    - If the deadline has not passed, leave the label in place and skip the issue for this run.
 
    This catches issues that stalled mid-triage when prior sessions ended — they don't sit "open" forever waiting for a human to re-run the close step.
 3. **Audit stale human-question labels** (#1726, #1789) — resolve the `human_required` or project-equivalent semantic role from `.aiwg/aiwg.config` `issues.labels`, then query the configured tracker for that native label. If no taxonomy exists, warn that legacy fallback is active and use `question` only when it already exists; never silently provision it. For each:
    - Read the issue thread and identify unresolved `address-issues` questions from prior cycle, blocker, or feedback-needed comments.
-   - If all tracked questions have human answers that are sufficient to resume or close the issue, remove the `question` label.
+   - Outside the request, report and ask; do not mutate labels. For requested issues, remove the `question` label only when all tracked questions have sufficient human answers.
    - If any tracked question remains unanswered or insufficiently answered, leave the `question` label in place so `label:question` remains an accurate open-question queue.
    - Treat add/remove as idempotent. A missing label on removal or an already-present label on add is not a workflow failure.
 4. **Fetch issue details** from the configured tracker (Gitea MCP tools or `gh` CLI)
@@ -342,8 +342,8 @@ On resolution:
 1. Post a **completion summary** comment to the issue
 2. Determine the closure path based on `delivery.mode`:
    - **`mode: direct`** — commit landed on `default_branch`. Proceed to **Phase 3.5** immediately to verify and close.
-   - **`mode: feature-branch`** — branch pushed but no PR. Post a comment naming the branch and either close (if no review gate) or mark `triage-recommended-close-pending-window` with a stated deadline so a future cycle can finish the close.
-   - **`mode: pr-required`** — PR opened with the appropriate closing keyword (same-repo `Closes #N` or cross-repo `Closes: <owner>/<repo>#<N>` per the table above). After CI green and merge, the tracker auto-closes the issue. The cycle is not done until merge is confirmed — proceed to **Phase 3.5** to verify.
+   - **`mode: feature-branch`** — post the pushed branch; leave the issue open until its fix lands on `default_branch` and checks pass. A branch push or expired objection window alone never authorizes closure.
+   - **`mode: pr-required`** — apply the [closure gates and keywords](references/issue-closure.md). Use `Refs #N` while required post-merge checks are pending; proceed to **Phase 3.5** after merge.
 3. Link related commits via `issue-sync` if available
 4. Move to the next issue
 
@@ -356,14 +356,14 @@ A recurring failure mode: cycle 3 recommends closure with a 24-hour objection wi
 - `delivery.mode: pr-required` and the linked fix PR has merged to `default_branch`.
 - `triage-recommended-close-pending-window` label is present AND the stated objection window has expired AND no human objection comment landed during the window (these are surfaced by the Phase 1 audit).
 
-**Steps**:
+**Steps** (first apply [issue closure policy](references/issue-closure.md): only requested issues; unresolved `blocks_automation` labels, human questions or objections block closing; setting off requires confirmation):
 
 1. **Confirm merge state** — for `pr-required` projects, use the effect ledger (#2722). Before merging, record `aiwg effect intent --kind tracker.pr.merged --target "gitea:<owner>/<repo>#<PR>" --issue <N> --action merge --payload-digest sha256:<head-commit-digest>`; here run `aiwg effect reconcile --kind tracker.pr.merged` with the same identity, or `aiwg effect probe --kind tracker.pr.merged --target "gitea:<owner>/<repo>#<PR>"` (writes nothing) when no intent exists.
    Exit `0`: merged; continue. Exit `3`: open or closed unmerged; post a Cycle status comment naming the open PR and exit Phase 3.5 for the next cycle. Exit `4`: the tracker could not be read; post a blocker and stop, never assuming the merge.
 2. **Re-run verification** — execute the verification commands the earlier cycles relied on (grep for the regression pattern, run the fix's tests, check that the changed file is on disk in `default_branch`). Use the same commands recorded in earlier cycle comments so the evidence chain is reproducible.
 3. **Branch on the result**:
-   - **Verification passes** — delegate to the `issue-close` skill (`aiwg show skill issue-close --body`) which already implements `verify_before_close: true` semantics, posts a comprehensive closing comment with on-disk evidence, links the resolving commit/PR, and closes the issue.
-   - **Verification fails** — re-open the diagnostic as a fresh cycle (treat it like a Cycle N+1 reopening). Post a "verification disagreed with expectations" comment with the failing command output, do NOT close, and leave the issue in the active set for the next loop iteration.
+   - **Verification passes** — after required CI and closure gates pass, use the `issue-close` skill (`aiwg show skill issue-close --body`) which already implements `verify_before_close: true` semantics, posts a comprehensive closing comment with on-disk evidence, links the resolving commit/PR, and closes the issue.
+   - **Verification fails** — reopen the requested issue if closed, comment why, and start a fresh cycle. Post a "verification disagreed with expectations" comment with the failing command output, do NOT close, and leave the issue in the active set for the next loop iteration.
 4. **Honor the objection window** — if a human comment landed during the stated window, never auto-close. Treat the comment as human feedback per Phase 2 Step 3 and resume cycles.
 5. **Remove the `triage-recommended-close-pending-window` label** on successful close, so the Phase 1 audit doesn't re-process it on the next run.
 

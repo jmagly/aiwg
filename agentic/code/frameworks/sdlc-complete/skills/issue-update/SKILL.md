@@ -27,6 +27,8 @@ commandHint:
 
 # Issue Update
 
+Apply [requested issue closure policy](../address-issues/references/issue-closure.md) before any close, closing keyword, or reopen: `delivery.auto_close_issues: true` covers only requested issues after the fix is merged and checked; off requires confirmation for every closure. Report unrequested issues and ask. Unresolved `blocks_automation` labels or human questions block closing. Reopen requested issues needing work with a reason comment; use `Closes #N` only for authorized requested closure, `Refs #N` otherwise.
+
 ## Output template
 
 For comments, the matching template is required; fill every required section before posting (mark non-applicable fields with a reason): progress/status — @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/templates/issue-comments/progress-update.md; blocker — @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/templates/issue-comments/blocker-found.md; feedback request — @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/templates/issue-comments/feedback-needed.md; task completion — @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/templates/issue-comments/task-completed.md.

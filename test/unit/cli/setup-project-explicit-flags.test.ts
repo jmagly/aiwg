@@ -71,7 +71,7 @@ describe('aiwg setup project — explicit flags skip their prompts (#3062)', () 
     expect(asked.some((p) => p.includes('Delivery mode'))).toBe(true);
     expect(asked.some((p) => p.includes('Default branch'))).toBe(true);
     expect(asked.some((p) => p.includes('Require CI green'))).toBe(true);
-    expect(asked.some((p) => p.includes('Auto-close linked issues'))).toBe(true);
+    expect(asked.some((p) => p.includes('Let agents close the issues'))).toBe(true);
     expect(asked.some((p) => p.includes('Force-push policy'))).toBe(true);
     expect(asked.some((p) => p.includes('Require signed delivery commits'))).toBe(true);
     expect(asked.some((p) => p.includes('Providers ['))).toBe(true);
@@ -96,7 +96,7 @@ describe('aiwg setup project — explicit flags skip their prompts (#3062)', () 
     // Everything else not supplied is still asked.
     expect(asked.some((p) => p.includes('Issue provider'))).toBe(true);
     expect(asked.some((p) => p.includes('Require CI green'))).toBe(true);
-    expect(asked.some((p) => p.includes('Auto-close linked issues'))).toBe(true);
+    expect(asked.some((p) => p.includes('Let agents close the issues'))).toBe(true);
     expect(asked.some((p) => p.includes('Force-push policy'))).toBe(true);
     expect(asked.some((p) => p.includes('Require signed delivery commits'))).toBe(true);
     expect(asked.some((p) => p.includes('Providers ['))).toBe(true);
