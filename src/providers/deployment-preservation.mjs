@@ -64,6 +64,7 @@ export function preserveDeploymentOutputs(before, roots, opts = {}) {
     || opts.provider === 'flue' && ['skills.ts', 'specialists.ts', 'tools.ts', 'remote-specialist.js', 'remote-specialist.d.ts']
       .some(name => file === path.join(opts.target, 'src/aiwg', name));
   const foreign = (file, record) => {
+    if (opts.authorizedSkillFiles?.has(file)) return false;
     if (opts.force) {
       const claim = claims.get(file);
       const current = claim && parse(fs.existsSync(claim.file) ? fs.readFileSync(claim.file) : null);

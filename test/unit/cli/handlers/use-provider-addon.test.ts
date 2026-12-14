@@ -505,7 +505,7 @@ describe('aiwg use addon requiring aiwg-utils across providers (#3035)', () => {
       expect(readFileSync(join(deployed, 'SKILL.md'), 'utf8')).toContain('synthetic session probe');
       expect(readFileSync(join(deployed, 'session-entry.md'), 'utf8')).toBe('# synthetic entrypoint\n');
       expect(warning).toHaveBeenCalledWith(
-        "Skill deploy collision: 'sess-probe' is owned by aiwg-utils; decision-engine skipped",
+        expect.stringContaining(`${join(sourceRoot, 'agentic/code/addons/aiwg-utils/skills/sess-probe')}; ${join(sourceRoot, 'agentic/code/addons/decision-engine/skills/sess-probe')} skipped; inspect the winning source`),
       );
       expect(JSON.parse(readFileSync(join(deployed, '.aiwg-manifest.json'), 'utf8')).managed['SKILL.md'].frameworkSlug).toBe('aiwg-utils');
       if (provider !== 'pi') {
@@ -574,7 +574,7 @@ describe('aiwg use addon requiring aiwg-utils across providers (#3035)', () => {
     const deployed = join(project, '.pi/.aiwg/skills/sess-probe');
     expect(readFileSync(join(deployed, 'SKILL.md'), 'utf8')).toContain('Forced skill');
     expect(readFileSync(join(deployed, 'templates/forced.md'), 'utf8')).toBe('forced support');
-    expect(warning).toHaveBeenCalledWith("Skill deploy collision: 'sess-probe' is owned by aiwg-utils; decision-engine taking ownership");
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining(`${join(sourceRoot, 'agentic/code/addons/decision-engine/skills/sess-probe')} taking ownership`));
     expect(JSON.parse(readFileSync(join(deployed, '.aiwg-manifest.json'), 'utf8')).managed['SKILL.md'].frameworkSlug).toBe('decision-engine');
   });
 

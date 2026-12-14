@@ -1,4 +1,6 @@
 // Prepare provider deployment against immutable staged inputs.
+import { writeStagedSkillContext, readStagedSkillAuthorizations } from './staged-skill-context.mjs';
+import { deploymentPathNormalizer } from './deployment-path-normalization.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -47,6 +49,7 @@ import {
 import { ruleRemovalReason, inlineStartup, projectRules } from './rule-projection.mjs';
 const { recordDeploymentRemovalBaseline } = await importImpl(import.meta.url, 'providers/deployment-removal-reporting.mjs');
 const { captureDeploymentOutputs, recordDeploymentOutputs } = await importImpl(import.meta.url, 'providers/deployment-ownership.mjs');
+const { isBackupSource, withoutBackupSources } = await importImpl(import.meta.url, 'providers/source-paths.mjs');
 const { preserveDeploymentOutputs } = await importImpl(import.meta.url, 'providers/deployment-preservation.mjs');
 const { withAuthorizedHooks } = await importImpl(import.meta.url, 'cli/hook-installation-plan.js');
 import { retireInlineStartup } from './rule-startup.mjs';
@@ -81,6 +84,10 @@ async function prepareWithInputs(original, provider, deploy) {
   if (!projectConfig) {
     try { projectConfig = JSON.parse(read(path.join(original.target, '.aiwg', 'aiwg.config')) || '{}'); } catch { projectConfig = {}; }
   }
+  if (isBackupSource(original.srcRoot)) throw new Error('Backup content cannot be a deployment source; use .aiwg/addons/<addon>.');
+  projectConfig = withoutBackupSources(projectConfig, original.target);
+  original = { ...original, config: withoutBackupSources(original.config, original.target),
+    ...(original.pinConfigs ? { pinConfigs: { ...original.pinConfigs, project: withoutBackupSources(original.pinConfigs.project, original.target) } } : {}) };
   const artifactRoot = resolveProjectAiwgDir(original.target);
   const userIndexRoot = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'aiwg', 'index');
   const projectGraphFiles = ['.index/metadata.json', '.index/project/metadata.json'].map(name => path.join(artifactRoot, name));
@@ -164,7 +171,7 @@ async function prepareWithInputs(original, provider, deploy) {
     const userSnapshot = frozenFile(userFile, 'user.json', initialPreimages.find(item => item.path === path.resolve(userFile))?.state);
     const registrySnapshot = frozenFile(registryFile, 'registry.json', initialPreimages.find(item => item.path === path.resolve(registryFile))?.state);
     const readConfig = file => fs.existsSync(file) ? JSON.parse(read(file)) : {};
-    const effectiveConfig = structuredClone(original.config || readConfig(projectSnapshot));
+    const effectiveConfig = structuredClone(original.config || withoutBackupSources(readConfig(projectSnapshot), logicalTarget));
     const pinConfigs = structuredClone(original.pinConfigs || { project: effectiveConfig, user: readConfig(userSnapshot) });
     const frozenLocal = Object.values(pinConfigs.project.installed || {}).filter(entry => entry?.localPath)
       .map(entry => path.resolve(logicalTarget, entry.localPath));
@@ -213,11 +220,8 @@ async function prepareWithInputs(original, provider, deploy) {
       // copied into the stage. Keep its logical path so discovery freezes it.
       return unstaged ? absolute : file;
     };
-    const logicalInputPath = file => {
-      let result = file;
-      for (const mapping of [...sourceMappings].sort((a, b) => b.to.length - a.to.length)) result = result.split(mapping.to).join(mapping.from);
-      return result.split(snapshotRoot).join(corpusRoot);
-    };
+    const logicalInputPath = file => deploymentPathNormalizer({ mappings: [], sourceMappings, snapshotRoot, corpusRoot })(file);
+
     original = { ...original, config: effectiveConfig, srcRoot: mapSource(original.srcRoot), pinConfigs, mapInputPath: mapSource, logicalInputPath,
       ...(original.additionalSources ? { additionalSources: original.additionalSources.map(mapSource) } : {}),
       ...(original.ruleSources ? { ruleSources: original.ruleSources.map(mapSource) } : {}),
@@ -366,13 +370,14 @@ async function prepareWithInputs(original, provider, deploy) {
     }
     delivery.bindings = remappedBindings;
     preimages.push(...snapshotPreimages([...delivery.rules.map(rule => rule.file), ...delivery.targets.map(entry => entry.source), path.join(target, '.aiwg', 'aiwg.config')]));
-    const opts = { ...original, writeReceipt: writeContextFileSync, writtenFiles: [], replacedSkillCopies: original.replacedSkillCopies || new Set(), target: stage, dryRun: false, ruleDelivery: delivery, logicalOutputPath: file => logicalProviderOutputPath(file, stage, target, mappings),
+    const opts = { ...original, writeReceipt: writeContextFileSync, writtenFiles: [], authorizedSkillFiles: new Set(), replacedSkillCopies: original.replacedSkillCopies || new Set(), target: stage, dryRun: false, ruleDelivery: delivery, logicalOutputPath: file => logicalProviderOutputPath(file, stage, target, mappings),
       flueDatabaseFile: provider.name === 'flue' ? provider.deploymentFiles(target)[0] : undefined, kernelSkillsPath: kernel, deploymentHome: home, activeWorkspace, hermesLegacySkills, legacyCodexSkills, staging: true };
     const ownershipRoots = [stage, ...mappings.map(mapping => mapping.to)];
     const ownershipBefore = captureDeploymentOutputs(ownershipRoots);
     opts.ownershipBefore = ownershipBefore;
     if (!opts.deferRuleProjection && (opts.kernelOnly || opts.deployRules || opts.rulesOnly ||
       (!opts.skillsOnly && !opts.commandsOnly && (inlineStartup[provider.name] || ['hermes', 'warp'].includes(provider.name))))) retireInlineStartup(opts, provider);
+    writeStagedSkillContext(temp, { mappings, sourceMappings, snapshotRoot, corpusRoot, stage, target, deploySource: opts.deploySource, deployVersion: opts.deployVersion });
     // These writes only construct the owned stage, including rule CLI previews.
     await withAuthorizedHooks(() => deploySelectedSurface(opts, provider, deploy));
     if (!opts.commandsOnly && !opts.skillsOnly && !opts.rulesOnly && opts.deployBehaviors !== false) {
@@ -404,13 +409,10 @@ async function prepareWithInputs(original, provider, deploy) {
       if (opts.kernelOnly || opts.deployRules || opts.rulesOnly || (!opts.skillsOnly && !opts.commandsOnly && (inlineStartup[provider.name] || ['hermes', 'warp'].includes(provider.name)))) projectRules(opts, provider);
       finishBindings(opts, provider);
     }
+    for (const file of readStagedSkillAuthorizations(temp)) opts.authorizedSkillFiles.add(file);
     preserveDeploymentOutputs(ownershipBefore, ownershipRoots, opts);
     // Normalize all generated path wrappers before counting or promoting bytes.
-    const normalize = content => {
-      for (const mapping of [...mappings].sort((a, b) => b.to.length - a.to.length)) content = content.split(mapping.to).join(mapping.from);
-      for (const mapping of [...sourceMappings].sort((a, b) => b.to.length - a.to.length)) content = content.split(mapping.to).join(mapping.from);
-      return content.split(snapshotRoot).join(corpusRoot).split(stage).join(target);
-    };
+    const normalize = deploymentPathNormalizer({ mappings, sourceMappings, snapshotRoot, corpusRoot, stage, target });
     const projected = startupFiles(opts, provider).map(file => ({ path: normalize(file.path), content: normalize(file.content) }));
     const config = effectiveConfig;
     const guarded = guardRulesInlineBudget({ provider: provider.name, files: projected, config, env: budgetEnv,

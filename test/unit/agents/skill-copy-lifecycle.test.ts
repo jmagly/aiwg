@@ -133,7 +133,7 @@ describe('shared skill copier ownership and stale files (#3035)', () => {
     deploySkillDir(framework, destination, {});
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     deploySkillDir(addon, destination, {});
-    expect(warning).toHaveBeenCalledWith(expect.stringContaining('owned by sdlc-complete'));
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining(`owned by ${framework}`));
   });
 
   it('updates the same framework owner after its installation root moves', () => {

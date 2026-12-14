@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { contentHash } from './base.mjs';
+const { isBackupSource } = await importImpl(import.meta.url, 'providers/source-paths.mjs');
 const { RULE_BINDING_TYPES } = await importImpl(import.meta.url, 'rules/activation.mjs');
 
 function isPackageSource(directory, root) {
@@ -131,6 +132,7 @@ export async function resolveDeliveryRuleBindings(opts, rules, configs, root, pa
         for (const id of rule.bound_to[key]) {
           const target = await resolveTarget(type, id, bindingBundleRoot(rule.file, root));
           const source = path.isAbsolute(target.path) ? target.path : path.resolve(target.path.startsWith('agentic/code/') ? root : opts.target, target.path);
+          if (isBackupSource(opts.logicalInputPath?.(source) || source)) throw new Error(`Backup content cannot be a rule binding source: ${source}`);
           if (!fs.existsSync(source)) throw new Error(`${rule.file}: binding target content missing: ${source}`);
           bindings.set(source, [...(bindings.get(source) || []), rule]);
           const key = `${target.type}:${source}`;

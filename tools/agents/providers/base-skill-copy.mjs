@@ -3,6 +3,7 @@ import { canDeploySkill, extractFrameworkSlug, fs, path, pruneRecordedSkillFiles
 import { contentHash, ensureDir, readSidecarManifest, resolveFrameworkWorkspaceRoot, writeSidecarManifest } from './base-files.mjs';
 import { PROVIDER_TO_PLATFORM, injectPlatformInContent, skillMatchesProvider } from './base-models-platforms.mjs';
 import { injectBoundRules } from './base-contract.mjs';
+import { stagedSkillOptions } from './staged-skill-context.mjs';
 import { getFrameworksForMode } from './base-framework-discovery.mjs';
 
 
@@ -42,6 +43,7 @@ export function pruneMissingStandardSkills(destDir, opts) {
  *   - If explicit restriction list → only deploy if opts.provider is in the list; keep list in deployed copy
  */
 export function deploySkillDir(skillDir, destDir, opts) {
+  opts = stagedSkillOptions(destDir, opts);
   if (opts.resolveSkillName) opts = { ...opts, skillName: opts.resolveSkillName(skillDir) };
   const { force = false, dryRun = false, provider, transformSkillMd } = opts;
   const verbose = opts.verbose === true;
@@ -60,7 +62,10 @@ export function deploySkillDir(skillDir, destDir, opts) {
   const destSkillDir = path.join(destDir, skillName);
   const previous = readSidecarManifest(destSkillDir);
   const frameworkSlug = extractFrameworkSlug(opts.logicalInputPath?.(skillMdPath) || skillMdPath);
-  if (!canDeploySkill(previous, skillDir, opts)) return false;
+  if (!canDeploySkill(previous, skillDir, { ...opts, skillDir: destSkillDir })) {
+    if (opts.deploySource === 'project-local') throw new Error(`Project-local skill '${skillName}' skipped due to ownership collision; resolve the winning source before redeploying.`);
+    return false;
+  }
   const managed = {};
   if (!dryRun) ensureDir(destSkillDir);
 
@@ -128,6 +133,7 @@ export function deploySkillDir(skillDir, destDir, opts) {
   for (const [name, record] of Object.entries(previous?.managed || {})) {
     if (!managed[name] && fs.existsSync(path.join(destSkillDir, name))) managed[name] = record;
   }
+  // Projection reads snapshot identity; promotion restores logical receipt paths.
   writeSidecarManifest(destSkillDir, { managed, skillSource: path.resolve(skillDir) }, dryRun);
 
   // Drop a `.aiwg-managed` marker so future cleanup runs can identify

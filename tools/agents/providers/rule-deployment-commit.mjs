@@ -1,8 +1,10 @@
 // Validate and promote staged deployment plans through safe writers.
+import { deploymentPathNormalizer } from './deployment-path-normalization.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { importImpl } from '../../_resolve-impl.mjs';
 const { shouldReportDeploymentRemoval } = await importImpl(import.meta.url, 'providers/deployment-removal-reporting.mjs');
+const { assertLogicalReceiptSources } = await importImpl(import.meta.url, 'providers/source-paths.mjs');
 const { refreshSettingsDigests } = await importImpl(import.meta.url, 'providers/deployment-ownership.mjs');
 const { withProviderDeploymentLock } = await importImpl(import.meta.url, 'providers/deployment-lock.js');
 import {
@@ -53,14 +55,17 @@ export function commitRuleDeploymentPlan(plan) {
     const { target, stage, rootNames } = plan;
     for (const dir of plan.workspaceDirs || []) fs.mkdirSync(path.join(target, dir), { recursive: true });
     const mappings = plan.mappings.map(({ from, to, before }) => ({ from, to, before: new Map(before) }));
-    const normalize = content => {
-      for (const mapping of [...mappings].sort((a, b) => b.to.length - a.to.length)) content = content.split(mapping.to).join(mapping.from);
-      for (const mapping of [...plan.sourceMappings].sort((a, b) => b.to.length - a.to.length)) content = content.split(mapping.to).join(mapping.from);
-      return content.split(plan.snapshotRoot).join(plan.corpusRoot).split(stage).join(target);
-    };
+    const normalize = deploymentPathNormalizer({ ...plan, mappings });
+    // Reject unresolved owners before any staged bytes reach the destination.
+    for (const { to, before } of mappings) for (const file of walk(to)) {
+      if (path.basename(file) === '.aiwg-manifest.json' && before.get(path.relative(to, file)) !== fileDigest(file)) {
+        assertLogicalReceiptSources(JSON.parse(normalize(read(file))));
+      }
+    }
     const normalizeReceipt = (file, output) => {
       if (path.basename(file) !== '.aiwg-manifest.json') return output;
       const receipt = JSON.parse(output.toString('utf8'));
+      assertLogicalReceiptSources(receipt);
       for (const [name, record] of Object.entries(receipt.managed || {})) {
         const base = file === path.join(stage, '.aiwg/.aiwg-manifest.json') && receipt.scope === 'project' ? stage : path.dirname(file);
         const recordedFile = path.resolve(base, name);

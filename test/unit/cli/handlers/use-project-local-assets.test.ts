@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { countDeployedBundleRules } from '../../../../src/cli/handlers/use-bundle-counts.js';
@@ -23,9 +23,9 @@ function skill(body: string): void {
   write('skills/repro-skill/SKILL.md', `---\nname: repro-skill\nplatforms: [all]\ndescription: Synthetic project-local helper.\n---\n\n# Repro skill\n\n${body}\n`);
   write('skills/repro-skill/scripts/helper.py', 'print("ok")\n');
 }
-function use(provider: string) {
+function use(provider: string, extra: string[] = []) {
   const result = spawnSync(process.execPath, [join(repository, 'bin/aiwg.mjs'),
-    'use', 'repro-addon', '--copy-all', '--provider', provider, '--verbose'], {
+    'use', 'repro-addon', '--copy-all', '--provider', provider, '--verbose', ...extra], {
     cwd: project, env: environment, encoding: 'utf8', timeout: 90_000,
   });
   if (result.error) throw result.error;
@@ -134,5 +134,62 @@ describe('project-local addon delivery (#3725, #3726, #3727)', () => {
     expect(missing.output).toContain("WARN Project-local skill asset deployment failed for 'repro-addon'");
     expect(missing.output).toContain("missing skill support asset 'scripts/absent.py' referenced by");
     expect(missing.output).toContain('skills/repro-skill/SKILL.md');
+  });
+});
+
+
+describe('project-local skill redeployment (#4993 / #474)', () => {
+  it.each([['codex', false], ['codex', true], ['claude', false]] as const)('updates %s (subprocess=%s) with backup localPaths, obsolete owners, and --force', { timeout: 240_000 }, (provider, subprocess) => {
+    if (subprocess) environment.AIWG_DEPLOY_SUBPROCESS = '1';
+    skill('Original instructions.');
+    expect(use(provider).status).toBe(0);
+    const backup = join(project, '.aiwg/backups/restore/repro-addon');
+    cpSync(bundle, backup, { recursive: true });
+    const configFile = join(project, '.aiwg/aiwg.config');
+    const config = JSON.parse(readFileSync(configFile, 'utf8'));
+    config.installed['backup-copy'] = { ...config.installed['repro-addon'], localPath: '.aiwg/backups/restore/repro-addon/' };
+    writeFileSync(configFile, JSON.stringify(config));
+    const receiptFile = join(skillRoot(provider), '.aiwg-manifest.json');
+    const receipt = JSON.parse(readFileSync(receiptFile, 'utf8'));
+    receipt.skillSource = 'C:\\Temp\\aiwg-rule-deploy-removed\\local-input\\0\\skills\\repro-skill';
+    writeFileSync(receiptFile, JSON.stringify(receipt));
+    skill('Updated instructions.');
+    const updated = use(provider);
+    expect(updated.status, updated.output).toBe(0);
+    expect(readFileSync(join(skillRoot(provider), 'SKILL.md'), 'utf8')).toContain('Updated instructions.');
+    expect(readFileSync(join(backup, 'skills/repro-skill/SKILL.md'), 'utf8')).toContain('Original instructions.');
+    skill('Forced instructions.');
+    const forced = use(provider, ['--force']);
+    expect(forced.status, forced.output).toBe(0);
+    expect(readFileSync(join(skillRoot(provider), 'SKILL.md'), 'utf8')).toContain('Forced instructions.');
+    const current = JSON.parse(readFileSync(receiptFile, 'utf8'));
+    expect(current.skillSource).toBe(join(bundle, 'skills/repro-skill'));
+    expect(JSON.stringify(current)).not.toMatch(/aiwg-rule-(deploy|input)-/);
+    expect(current.managed['SKILL.md'].sourceHash).toBe(`sha256:${createHash('sha256')
+      .update(readFileSync(join(bundle, 'skills/repro-skill/SKILL.md'))).digest('hex')}`);
+  });
+
+  it('fails a skipped local skill with its live winning source and a next action', { timeout: 120_000 }, () => {
+    skill('Original instructions.');
+    const initial = use('codex');
+    expect(initial.status, initial.output).toBe(0);
+    const foreign = join(project, '.aiwg/addons/other/skills/repro-skill');
+    mkdirSync(foreign, { recursive: true });
+    writeFileSync(join(foreign, 'SKILL.md'), 'Live other addon');
+    const receiptFile = join(skillRoot('codex'), '.aiwg-manifest.json');
+    const receipt = JSON.parse(readFileSync(receiptFile, 'utf8'));
+    receipt.skillSource = foreign;
+    receipt.managed['SKILL.md'].owners = ['other'];
+    writeFileSync(receiptFile, JSON.stringify(receipt));
+    skill('Updated instructions.');
+    const collision = use('codex');
+    expect(collision.status, collision.output).toBe(1);
+    expect(collision.output).toContain(foreign);
+    expect(collision.output).toContain('skipped; inspect the winning source');
+    const message = collision.output.split('\n').find(line => line.includes('Skill deploy collision:'));
+    expect(message).toContain(foreign);
+    expect(message).not.toContain('aiwg-rule-deploy-');
+    expect(collision.output).not.toMatch(/repro-addon.*ready/i);
+    expect(readFileSync(join(skillRoot('codex'), 'SKILL.md'), 'utf8')).toContain('Original instructions.');
   });
 });
