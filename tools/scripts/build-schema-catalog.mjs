@@ -25,9 +25,9 @@ function explicitlyCatalogedPaths() {
 
 function trackedSchemas() {
   const explicit = explicitlyCatalogedPaths();
-  return boundedExecFileSync('git', ['ls-files', '--cached', '--', '*.schema.json'], 'quick', { cwd: root, encoding: 'utf8' })
+  return boundedExecFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', '*.schema.json'], 'quick', { cwd: root, encoding: 'utf8' })
     .split('\n')
-    .filter(Boolean)
+    .filter((path, index, paths) => path && paths.indexOf(path) === index)
     .filter(path => !path.startsWith('schemas/catalog/'))
     .filter(path => !explicit.has(path))
     .sort()
@@ -119,6 +119,7 @@ function authorizationMetadata(path) {
     'schemas/policy/RoleBundle.v1.schema.json': ['effects', 'role-bundle.', 'src/roles/bundle.ts'],
     'schemas/effects/EffectKeyRevocation.v1.schema.json': ['effects', 'key-revocation.', 'src/effects/key-revocation.ts'],
     'schemas/effects/AuthorizationGrant.v2.schema.json': ['effects', 'grant-v2.', 'src/effects/authorization-grant.ts'],
+    'schemas/policy/AuthorizationAdoptionPlan.v1.schema.json': ['policy', 'adoption-plan.', 'src/policy/authorization-adoption-plan.ts'],
     'schemas/policy/HitlPolicy.v1.schema.json': ['policy', 'hitl-policy.', 'src/policy/hitl-validation.ts'],
     'schemas/policy/HitlActionDescriptor.v1.schema.json': ['policy', 'hitl-action.', 'src/policy/hitl.ts'],
     'schemas/policy/HitlReceipt.v1.schema.json': ['policy', 'hitl-receipt.', 'src/policy/hitl-consume.ts'],

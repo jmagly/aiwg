@@ -1,5 +1,9 @@
 # Signed access roles
 
+Moving an older project over? Start with the read-only
+[adoption plan](configuration/hitl-authorization.md#move-an-older-project-to-the-current-authorization-model).
+It shows what you have and what needs approval, and grants nothing.
+
 OpsRole and WorkflowRole access profiles restrict tool use, paths, blast radius,
 HITL categories, gates and audit level. They complement worker selection roles
 (`coding`, `reasoning`, `efficiency`). A selection role chooses a model; a signed

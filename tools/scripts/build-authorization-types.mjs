@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '../..');
 const read = path => JSON.parse(readFileSync(resolve(root, path), 'utf8'));
 const targets = [
+  ['schemas/policy/AuthorizationAdoptionPlan.v1.schema.json', 'AuthorizationAdoptionPlan'],
   ['schemas/effects/AuthorizationGrant.v1.schema.json', 'AuthorizationGrantV1'],
   ['schemas/effects/AuthorizationGrant.v2.schema.json', 'AuthorizationGrantV2'],
   ['schemas/policy/HitlPolicy.v1.schema.json', 'HitlPolicy'],

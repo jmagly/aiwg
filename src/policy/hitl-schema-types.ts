@@ -1,6 +1,78 @@
 // Schema projection; regenerate with node tools/scripts/build-authorization-types.mjs.
 import type { DecisionEffectBinding } from '../effects/decision-binding.js';
 
+export type AuthorizationAdoptionPlan = {
+  "schemaVersion": "aiwg.authorization-adoption-plan.v1";
+  "evaluatedAt": string;
+  "projectDir": string;
+  "policyDigest": string;
+  "evidenceDiscovery": string;
+  "evidenceSelected": number;
+  "digestCoverage": string;
+  "userPolicy": string;
+  "inputs": Array<{
+    "path": string;
+    "kind": "project-config" | "policy-layer" | "artifact-location" | "legacy-manifest" | "evidence";
+    "status": "read" | "absent" | "unreadable" | "unsupported";
+    "sha256"?: string;
+  }>;
+  "preserved": Array<{
+    "source": string;
+    "kind": "deny" | "review-gate";
+    "field": string;
+    "reason": string;
+  }>;
+  "unrepresentable": Array<{
+    "source": string;
+    "field": string;
+    "reason": string;
+  }>;
+  "findings": Array<{
+    "source": string;
+    "kind": "ambiguous" | "stale" | "unsupported";
+    "field": string;
+    "reason": string;
+  }>;
+  "configuration": {
+    "wouldConvert": Array<string>;
+    "diagnostics": Array<string>;
+    "nativeApproval": false;
+    "recommendation": string;
+  };
+  "proposals": Array<{
+    "source": string;
+    "status": "needs-input" | "requires-reapproval";
+    "needsInput": Array<string>;
+    "subjects": Array<string>;
+    "scope"?: {
+      "categories": Array<string>;
+      "targets": Array<string>;
+      "environments": Array<string>;
+      "resources": Array<string>;
+      "verbs": Array<string>;
+    };
+    "expiresAt"?: string;
+    "maxUses"?: number;
+    "maxImpact": "low" | "medium";
+    "digest"?: string;
+    "request"?: {
+      "tool": "aiwg_authorization_grant_request";
+      "arguments": {
+        "categories": Array<string>;
+        "targets": Array<string>;
+        "environments": Array<string>;
+        "resources": Array<string>;
+        "verbs": Array<string>;
+        "maxImpact": "low" | "medium";
+        "expiresAt": string;
+        "maxUses"?: number;
+      };
+    };
+  }>;
+  "grants": Array<never>;
+  "granted": false;
+};
+
 export type AuthorizationGrantV1 = {
   "apiVersion": "authorization-grant.aiwg.io/v1";
   "grantId": string;

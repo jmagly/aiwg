@@ -270,7 +270,8 @@ maybeWarnUnbuiltDist();
 // installation/channel state before the command context exists.
 function isReadOnlyReport(args) {
   // Scaffolding validates its own writes; startup must leave rejected requests untouched.
-  return ['new', '-new', '--new', 'hooks'].includes(args[0])
+  return (['config', 'steward'].includes(args[0]) && args[1] === 'authorization' && args[2] === 'adoption-plan')
+    || ['new', '-new', '--new', 'hooks'].includes(args[0])
     || (args[0] === 'memory' && (['audit', 'cost', 'recommend', 'plan', 'verify'].includes(args[1]) || args.includes('--preview') || args.includes('--help') || args.includes('-h')))
     || (['marketplace', 'market'].includes(args[0]) && args[1] === 'search' && args.includes('--plugins'))
     || (args[0] === 'help' && args[1] === 'memory')
