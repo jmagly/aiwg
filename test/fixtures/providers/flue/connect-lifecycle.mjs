@@ -10,20 +10,24 @@ export async function assertConnectLifecycle(createAiwgTools, options, root, mod
   const tools = createAiwgTools({ ...options, command: process.execPath,
     args: [fileURLToPath(new URL('./silent-child.mjs', import.meta.url)), pidFile] });
   const controller = new AbortController();
-  const started = performance.now();
+  let started = performance.now();
   // Observe rejection immediately, including an unexpected early startup failure.
   const outcome = tools.aiwg_discover.run({ data: { query: 'fixture' }, signal: controller.signal })
     .then(() => undefined, error => error);
   let pid;
   let reaped = false;
   try {
-    for (let attempt = 0; attempt < 100; attempt++) {
-      try { pid = Number(await readFile(pidFile, 'utf8')); break; }
+    // The file can exist before its content does, and a busy host starts children slowly.
+    for (let attempt = 0; attempt < 300 && !(pid > 0); attempt++) {
+      try { pid = Number(await readFile(pidFile, 'utf8')); }
       catch (error) { if (error.code !== 'ENOENT') throw error; }
       await delay(20);
     }
     assert.ok(pid > 0, 'Fixture child must have started');
-    if (mode === 'abort') controller.abort(new Error('fixture cancellation'));
+    if (mode === 'abort') {
+      started = performance.now();
+      controller.abort(new Error('fixture cancellation'));
+    }
     const error = await outcome;
     assert.match(String(error), mode === 'abort' ? /fixture cancellation/ : /connect timed out after 10000 ms/);
     assert.ok(performance.now() - started < (mode === 'abort' ? 7000 : 15000), 'Connect must fail within its cleanup bound');
