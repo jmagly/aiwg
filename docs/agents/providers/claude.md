@@ -220,7 +220,8 @@ node tools/check-claude-catalog-names.mjs
 It compares deployable skill folders and command filenames (including native
 frontmatter names) against `test/fixtures/providers/claude/builtin-names.json`.
 The report separates bundled skills, unshadowable built-in commands, reserved
-folders, and local commands with unverified blocking behaviour. It exits nonzero
+folders, local commands a project skill can replace, and local commands not yet
+checked. It exits nonzero
 when a blocking collision is neither renamed nor rejected by the deployment guard.
 `--root <catalog-root>` and `--fixture <name-list.json>` select alternate inputs.
 
@@ -230,7 +231,12 @@ keep their source names. Neither skill is in either command mirror policy.
 `steward` retains its `aiwg-steward-routing` alias, and `steward`/`babysit`
 remain reserved folders. The local-command names `config`, `skills`, `install`,
 `update`, `export`, `checkpoint`, `session`, and `feedback` are reported without
-renaming until live verification establishes whether they block custom names.
+renaming, because Claude Code does not block them. In an interactive session of
+Claude Code 2.1.346 (2026-12-14), a project skill with each of these names loaded
+without a warning, and typing its name ran the skill instead of the built-in.
+For example, `.claude/skills/config/SKILL.md` makes `/config` run that skill. If
+the built-in has exactly the same name, the menu lists both, so you can still pick
+it there. Avoid these names for your own skills if you use the built-in commands.
 
 After upgrading an installed Claude Code binary, explicitly refresh the fixture:
 

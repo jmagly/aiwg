@@ -46,7 +46,7 @@ export function checkClaudeCatalogNames(entries, inventory) {
     // Skills rewrite native name only when renamed or originally blocking.
     if (deployed === folder && !rejected) deployedNames.add(String(data.name || '').toLowerCase());
     for (const category of CLAUDE_NAME_CATEGORIES) {
-      const blocking = category !== 'unverifiedLocalCommands';
+      const blocking = !category.endsWith('LocalCommands');
       for (const name of inventory[category]) {
         if (!sourceNames.has(name) && !deployedNames.has(name)) continue;
         const handling = rejected ? 'rejected' : !blocking ? 'reported' : deployedNames.has(name) ? 'UNHANDLED' : `renamed to ${deployed}`;

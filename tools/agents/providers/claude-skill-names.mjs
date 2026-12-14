@@ -11,6 +11,8 @@ import { normalizeSkillFrontmatter } from './skill-frontmatter.mjs';
 const inventory = JSON.parse(fs.readFileSync(new URL('./claude-builtins.json', import.meta.url), 'utf8'));
 export const CLAUDE_BUILTINS = new Set([...inventory.bundledSkills, ...inventory.unshadowableCommands, ...inventory.reservedFolders]);
 export const CLAUDE_UNSHADOWABLE_COMMANDS = new Set(inventory.unshadowableCommands);
+// Project skills with these names load and run instead of the built-in command.
+export const CLAUDE_OVERRIDABLE_LOCAL_COMMANDS = new Set(inventory.overridableLocalCommands);
 export const CLAUDE_UNVERIFIED_LOCAL_COMMANDS = new Set(inventory.unverifiedLocalCommands);
 export const CLAUDE_RESERVED_FOLDERS = new Set(inventory.reservedFolders);
 const SKILL_DEPLOY_NAMES = new Map(Object.entries(inventory.skillDeployNames));

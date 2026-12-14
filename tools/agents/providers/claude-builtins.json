@@ -4,11 +4,13 @@
     "docs/migration/skill-namespace-migration.md (help, doctor)",
     "Issue #4380: Claude Code 2.1.331 binary: PR Steward declares readsSkillFolders; ISt=[\".claude/skills/steward/SKILL.md\",\".claude/skills/babysit/SKILL.md\"]; reads the first regular, single-link file as project PR instructions on each watch pass",
     "Issue #4520: Claude Code 2.1.332 excludes folders read by bundled skills from the startup Not loaded check; steward remains reserved for project guidance, not an AIWG skill",
-    "Issue #4381: Claude Code 2.1.331 binary: schedule and run are bundled skills rejected by the same built-in-name Not loaded path as steward; config, skills, install, update, export, checkpoint, session and feedback are local commands whose blocking behaviour remains unverified"
+    "Issue #4381: Claude Code 2.1.331 binary: schedule and run are bundled skills rejected by the same built-in-name Not loaded path as steward; config, skills, install, update, export, checkpoint, session and feedback were then unverified",
+    "Issue #4381: live interactive Claude Code 2.1.346, 2026-12-14: project skills with those eight names load and run instead of the built-in command; none is rejected"
   ],
   "reservedFolders": ["steward", "babysit"],
   "bundledSkills": ["schedule", "run"],
-  "unverifiedLocalCommands": ["config", "skills", "install", "update", "export", "checkpoint", "session", "feedback"],
+  "overridableLocalCommands": ["config", "skills", "install", "update", "export", "checkpoint", "session", "feedback"],
+  "unverifiedLocalCommands": [],
   "skillDeployNames": { "schedule": "aiwg-schedule", "run": "aiwg-run", "steward-quickref": "aiwg-steward-quickref" },
   "unshadowableCommands": [
     "help", "clear", "compact", "review", "init", "doctor",

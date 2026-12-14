@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 
-export const CLAUDE_NAME_CATEGORIES = ['bundledSkills', 'unshadowableCommands', 'reservedFolders', 'unverifiedLocalCommands'];
+export const CLAUDE_NAME_CATEGORIES = ['bundledSkills', 'unshadowableCommands', 'reservedFolders', 'overridableLocalCommands', 'unverifiedLocalCommands'];
 
 export function readClaudeNameInventory(file) {
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -51,7 +51,7 @@ export function refreshClaudeNameInventory(file, binary) {
   const bytes = fs.readFileSync(fs.realpathSync(binary));
   const observed = extractClaudeNames(bytes.toString('utf8'));
   const bundledSkills = [...new Set([...previous.bundledSkills, ...observed.bundled])].sort();
-  const reviewed = new Set([...bundledSkills, ...previous.unshadowableCommands, ...previous.reservedFolders]);
+  const reviewed = new Set([...bundledSkills, ...previous.unshadowableCommands, ...previous.reservedFolders, ...previous.overridableLocalCommands]);
   const updated = { ...previous,
     version: `installed bundle ${path.basename(fs.realpathSync(binary))}`,
     sources: [...previous.sources, `Offline bundle scan sha256:${createHash('sha256').update(bytes).digest('hex')}; local command additions require live behaviour verification`],
