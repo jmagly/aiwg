@@ -40,6 +40,12 @@
   ],
   "hooks": [
     {
+      "id": "aiwg-authorization",
+      "type": "executable",
+      "description": "Opt-in ordinary-session authorization gate; escalates to Claude approval without bypassing permissions",
+      "file": "hooks/aiwg-authorization.cjs"
+    },
+    {
       "id": "aiwg-prompt-discovery",
       "type": "executable",
       "description": "Bounded prompt-time capability discovery and next steps",

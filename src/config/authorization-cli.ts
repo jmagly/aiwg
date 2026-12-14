@@ -44,6 +44,21 @@ auto-authorized; failures escalate. Action files must be host-classified descrip
 never issue/model output. Check looks up verified durable grants before asking and
 reports the nearest grant's differing fields when scope does not match.
 Action files cannot supply session authorization. Platform prompts remain authoritative.
+Ordinary sessions: check alone is advisory. Opt in with an existing HITL policy:
+  aiwg config set --project authorization.hitl.sessionHook true
+  aiwg use all --provider claude
+The second command registers the aiwg-authorization PreToolUse hook. Claude Code then checks actual gated calls, even without check.
+auto-authorized stays silent; other results and hook failures return ask, never allow.
+Each call binds the full tool input and working directory; no approval is cached.
+Off by default. Push, merge, tracker writes, deletion and policy files require review;
+ambiguous shell forms mentioning gated actions ask. Unrelated unknown commands
+continue through normal harness permissions. This does not replace native prompts.
+This ordinary-session gate is advisory on every other provider: Codex, Factory,
+Copilot, Hermes, Grok Build and Antigravity have hook bridge mappings but no adapter
+for this gate; Cursor's bridge maps prompt discovery only. Muse role-worker hooks
+and Pi's edit consumer retain their separate enforcement. Providers without a
+blocking pre-tool hook (including context-only integrations) remain advisory.
+See docs/configuration/hitl-authorization.md for installation and capability sources.
 
 Action-file schema (JSON object; unknown fields are rejected):
   Required: category, repo, environment (identifier strings: 1-256 characters,

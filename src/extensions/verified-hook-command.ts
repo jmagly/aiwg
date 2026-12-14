@@ -59,5 +59,8 @@ export function verifiedHookCommand(root: string, relative: string, bytes: Buffe
     'const m=new M(script);m.filename=script;m.paths=M._nodeModulePaths(p.dirname(script));',
     "m._compile(bytes.toString('utf8'),script);",
   ].join('');
-  return `node -e "${loader}"`;
+  const guarded = relative === '.claude/hooks/aiwg-authorization.cjs'
+    ? `try{${loader}}catch{process.stdout.write(JSON.stringify({hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:'ask',permissionDecisionReason:'AIWG authorization hook unavailable. Review this tool call.'}}));}`
+    : loader;
+  return `node -e "${guarded}"`;
 }

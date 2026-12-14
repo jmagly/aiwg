@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { recordManagedCopy } from '../../../helpers/managed-copy-fixture.js';
-import { installAiwgHooks, managedClaudeHooks } from '../../../../src/extensions/claude-hooks-installer.js';
+import { expectedClaudeHookFiles, installAiwgHooks, managedClaudeHooks } from '../../../../src/extensions/claude-hooks-installer.js';
 import { managedMuseHooks } from '../../../../src/extensions/muse-managed-hooks.js';
 import { refreshUserHooks } from '../../../../src/cli/handlers/refresh-user-hooks.js';
 
@@ -71,7 +71,7 @@ it.each(['claude', 'muse'])('upgrades older anchored %s loaders, backs up and pr
     expect(groups[0].hooks.slice(1)).toEqual(untouched[index++]);
   }
   if (provider === 'claude') {
-    for (const hook of managedClaudeHooks(await fs.readdir(source), home, source, 'user')) {
+    for (const hook of managedClaudeHooks(await expectedClaudeHookFiles(home, await fs.readdir(source)), home, source, 'user')) {
       expect(result.hooks[hook.event][0].hooks[0].command).toBe(hook.command);
     }
   } else {

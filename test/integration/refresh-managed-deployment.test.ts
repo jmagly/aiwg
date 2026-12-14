@@ -16,7 +16,8 @@ import { workerVersionProbeEnvironment } from '../../src/models/worker-installat
 
 const frameworkRoot = path.resolve(import.meta.dirname, '../..');
 const version = JSON.parse(fs.readFileSync(path.join(frameworkRoot, 'package.json'), 'utf8')).version;
-const scripts = fs.readdirSync(path.join(frameworkRoot, 'agentic/code/addons/aiwg-hooks/hooks'));
+// The session authorization gate is deployed only where policy enables it (#4978).
+const scripts = fs.readdirSync(path.join(frameworkRoot, 'agentic/code/addons/aiwg-hooks/hooks')).filter(file => file !== 'aiwg-authorization.cjs');
 let projectRoot: string;
 
 function write(file: string, content: string | object) {

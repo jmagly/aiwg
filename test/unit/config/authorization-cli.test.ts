@@ -22,6 +22,16 @@ async function fixture() {
   return { dir, config };
 }
 describe('authorization config integration', () => {
+  it('sets the opt-in session hook through existing config commands and validates its type', async () => {
+    const { dir } = await fixture();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    for (const value of ['true', 'false']) {
+      await configMain(['set', '--project', '--target', dir, 'authorization.hitl.sessionHook', value]);
+      expect((await readAiwgConfigCandidate(dir))!.authorization!.hitl!.sessionHook).toBe(value === 'true');
+    }
+    await expect(configMain(['set', '--project', '--target', dir, 'authorization.hitl.sessionHook', '"true"']))
+      .rejects.toThrow('authorization.hitl');
+  });
   it('loads the HITL block through the existing config owner and rejects unsafe writes and reads', async () => {
     const { dir, config } = await fixture();
     expect((await readAiwgConfigCandidate(dir))?.authorization?.hitl).toEqual(policy());

@@ -113,6 +113,7 @@ export type AuthorizationGrantV2 = {
 export type HitlPolicy = {
   "version": "1";
   "enabled": boolean;
+  "sessionHook"?: boolean;
   "reviewedAt": string;
   "maxAgeSeconds": number;
   "expiresAt": string;
