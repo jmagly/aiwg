@@ -15,6 +15,9 @@ const constructedImports = {
   ],
 };
 
+// Contribution tooling needs a source checkout; ScriptRunner names that full-package requirement.
+const pathScriptExemptions = new Set(['tools/contrib/start-contribution.mjs']);
+
 export function inspectCliPackageClosure(root, entries) {
   // npm pack returns exact paths; avoid glob matching its entire manifest per edge.
   const exactFiles = new Set(entries);
@@ -48,6 +51,22 @@ export function inspectCliPackageClosure(root, entries) {
     imports.push(...(constructedImports[filename] ?? []));
     const ast = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
     const visit = node => {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+        const method = node.expression.name.text;
+        const first = node.arguments[0];
+        if (method === 'run' && first && ts.isStringLiteralLike(first) && first.text.startsWith('tools/')) {
+          if (!pathScriptExemptions.has(first.text)) imports.push(first.text);
+        }
+        if (['join', 'resolve'].includes(method)) {
+          const parts = node.arguments.map(arg => ts.isStringLiteralLike(arg) ? arg.text : null);
+          const at = parts.findIndex(part => part === 'tools' || part?.startsWith('tools/'));
+          const tail = parts.slice(at);
+          if (at >= 0 && tail.every(part => part !== null)) {
+            const target = path.posix.join(...tail);
+            if (/\.(?:mjs|cjs|js|py|sh)$/.test(target)) imports.push(target);
+          }
+        }
+      }
       if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
         const arg = node.arguments.at(-1);
         if (arg && ts.isStringLiteralLike(arg)) {

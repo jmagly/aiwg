@@ -15,7 +15,7 @@ import path from 'path';
 import { pathToFileURL } from 'node:url';
 import { Console } from 'node:console';
 import { Writable } from 'node:stream';
-import { writeSync } from 'node:fs';
+import { existsSync, readFileSync, writeSync } from 'node:fs';
 import { HandlerResult, ScriptRunner, ScriptRunnerOptions } from './types.js';
 import { providerDeploymentLockEnvironment } from '../../providers/deployment-lock.js';
 import { deploymentAuthorized } from '../deployment-authorization-context.js';
@@ -54,6 +54,14 @@ export class DefaultScriptRunner implements ScriptRunner {
     options: ScriptRunnerOptions = {}
   ): Promise<HandlerResult> {
     const fullPath = path.join(this.frameworkRoot, scriptPath);
+    if (!existsSync(fullPath)) {
+      try {
+        const manifest = JSON.parse(readFileSync(path.join(this.frameworkRoot, 'package.json'), 'utf8'));
+        if (manifest.name === '@aiwg/cli') return { exitCode: 1,
+          message: `This command requires the full aiwg package; @aiwg/cli does not include ${scriptPath}. ` +
+            (scriptPath.startsWith('tools/contrib/') ? 'Use an AIWG source checkout for this maintainer command.' : 'Run: npm install -g aiwg') };
+      } catch { /* Preserve the normal diagnostic for other installations. */ }
+    }
 
     if (scriptPath === 'tools/agents/deploy-agents.mjs'
       && (deploymentAuthorized() || process.env.AIWG_DEPLOY_SUBPROCESS !== '1' && options.env?.AIWG_DEPLOY_SUBPROCESS !== '1')

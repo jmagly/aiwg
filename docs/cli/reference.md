@@ -445,13 +445,20 @@ aiwg -update
 
 - Checks npm registry for newer version
 - Full `aiwg` npm installs preserve the configured stable, next, or nightly channel
-- Lightweight `@aiwg/cli` installs fetch and verify the selected signed web resource release and are never replaced with the full package
+- Lightweight `@aiwg/cli` installs update the CLI program with `@aiwg/cli@latest` (or the selected tag/version), then refresh signed resources. An unavailable resource channel keeps cached resources and prints a notice.
 - Source/dev checkouts receive a non-destructive Git/build workflow
 - Re-deploys installed frameworks and add-ons after the distribution update step
 
 Updates use the canonical installation identity and its recorded absolute
 package-manager executable. A root/method mismatch stops the update before
 re-deployment.
+
+If the program update fails, both `aiwg update` and `aiwg refresh` still try to
+re-deploy the current version, report “Refresh incomplete”, and exit non-zero.
+Use `update --skip-check` or `refresh --skip-update` to re-deploy without updating.
+If AIWG cannot find the npm that manages a lightweight installation, the error
+prints the exact npm command to run, such as `npm install --global @aiwg/cli@latest`.
+`@aiwg/cli` 2026.12.5 and earlier need that command once, because they cannot update themselves.
 
 On Windows, recorded `.cmd` and `.bat` manager wrappers run through `cmd.exe`.
 AIWG quotes the wrapper path and arguments once, then passes that command payload

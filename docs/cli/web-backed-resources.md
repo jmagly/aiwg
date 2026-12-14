@@ -41,6 +41,29 @@ and API code only. It does not contain the default framework/addon corpus. Both
 the installed executable and the package's exported CLI API apply the same
 default, without project configuration.
 
+## Updating the lightweight CLI
+
+Run `aiwg refresh --provider claude` or `aiwg update --provider claude` to update
+`@aiwg/cli` through its recorded npm executable, then re-deploy your project.
+The stable channel installs `@aiwg/cli@latest`; `--channel next`,
+`--channel nightly`, and `--version <version>` choose another program release.
+After installation, the new release takes over the rest of the command.
+
+Signed resources refresh separately after the program update. If the resource
+channel is unavailable or returns HTTP 401, AIWG prints one notice and keeps
+cached resources. That alone does not fail the program update.
+
+Older installations use this same flow. If AIWG cannot find the npm that manages
+this copy, it exits non-zero and prints the exact npm command to run, for
+example `npm install --global @aiwg/cli@latest`.
+
+`@aiwg/cli` 2026.12.5 and earlier cannot update themselves. Run that command once
+to move to a newer release; after that, `aiwg refresh` keeps it up to date.
+
+If the program update fails, AIWG still tries to re-deploy the installed version,
+reports “Refresh incomplete”, and exits non-zero. Use `refresh --skip-update` or
+`update --skip-check` when you only want to re-deploy the installed version.
+
 ## Relocating Project AIWG Artifacts
 
 AIWG project artifacts do not have to live at `./.aiwg`. Maintainer checkouts

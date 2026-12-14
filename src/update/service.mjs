@@ -6,7 +6,7 @@
  * the calling handlers.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { getPackageRoot, loadConfig } from '../channel/manager.mjs';
 import {
@@ -83,9 +83,9 @@ function npmTag(channel) {
 /**
  * Update the active distribution.
  *
- * `web` means the lightweight CLI's signed resource distribution. Its
- * resources resolve the selected signed channel on demand; it must not replace
- * itself with the full global npm package. `source` is intentionally manual.
+ * Both npm packages update their own program through the recorded manager.
+ * Legacy `web` identities also refresh signed resources after the npm update.
+ * `source` is intentionally manual.
  */
 export async function updateInstallation(options = {}) {
   const config = options.config ?? await loadConfig();
@@ -98,43 +98,6 @@ export async function updateInstallation(options = {}) {
   }
   if (options.version && !/^[a-zA-Z0-9][a-zA-Z0-9.+-]*$/.test(options.version)) throw new Error('Invalid requested update version');
 
-  if (detected.mode === 'web') {
-    if (offline) {
-      return {
-        ...detected,
-        channel,
-        status: 'unsupported-offline',
-        changed: false,
-        message: 'Web-backed AIWG cannot refresh signed resources while offline; verified cached resources remain available.',
-      };
-    }
-    if (dryRun) {
-      return {
-        ...detected,
-        channel,
-        status: 'dry-run',
-        changed: false,
-        message: `Would refresh the verified signed '${channel}' web resource release; no global package install would be attempted.`,
-      };
-    }
-    const refreshWebResources = options.refreshWebResources ?? (async (selector) => {
-      const { resolveWebRelease } = await import('../resources/web-release.js');
-      return resolveWebRelease({ selector });
-    });
-    const release = await refreshWebResources(options.version ?? channel);
-    if (detected.identity && detected.identityPersistent && options.persistIdentity !== false) {
-      saveInstallationIdentity({ ...detected.identity, channel }, options);
-    }
-    return {
-      ...detected,
-      channel,
-      version: release.version,
-      status: 'updated',
-      changed: true,
-      message: `Refreshed the verified signed '${channel}' web resource release${release.version ? ` (${release.version})` : ''}; no global package install was attempted.`,
-    };
-  }
-
   if (detected.mode === 'source') {
     return {
       ...detected,
@@ -146,17 +109,22 @@ export async function updateInstallation(options = {}) {
   }
 
   const tag = npmTag(channel);
-  const command = ['install', '--global', `aiwg@${options.version ?? tag}`];
-  const managerExecutable = detected.identity?.managerExecutable;
+  const packageName = detected.packageName === '@aiwg/cli' ? '@aiwg/cli' : 'aiwg';
+  const target = `${packageName}@${options.version ?? tag}`;
+  const command = ['install', '--global', target, ...(offline ? ['--offline'] : [])];
+  const managerExecutable = detected.identity?.managerExecutable
+    ?? (detected.mode === 'web' ? findOwningNpm(detected.packageRoot, options) : null);
   if (!managerExecutable) {
-    throw new Error('Canonical npm installation has no package-manager executable. Run `aiwg installation adopt --manager <absolute-path-to-npm>`.');
+    throw new Error(`Cannot update ${packageName}: no package manager is recorded. Run: npm install --global ${target}`);
   }
   if (!dryRun) {
     executeManagerCommand(managerExecutable, command, options);
     if (detected.identity && detected.identityPersistent && options.persistIdentity !== false) {
-      saveInstallationIdentity({ ...detected.identity, channel }, options);
+      saveInstallationIdentity({ ...detected.identity, managerExecutable, channel }, options);
     }
   }
+  const resourceMessage = !dryRun && detected.mode === 'web'
+    ? await refreshResourcesAfterProgramUpdate(options, channel) : '';
   return {
     ...detected,
     channel,
@@ -164,7 +132,39 @@ export async function updateInstallation(options = {}) {
     changed: !dryRun,
     command: `${managerExecutable} ${command.join(' ')}`,
     message: dryRun
-      ? `Would update the full AIWG npm distribution on the '${tag}' channel.`
-      : `Updated the full AIWG npm distribution on the '${tag}' channel.`,
+      ? `Would update ${target} through the recorded package manager.`
+      : `Updated ${target} through the recorded package manager.${resourceMessage ? `\n${resourceMessage}` : ''}`,
   };
+}
+
+// Releases before 2026.12.6 recorded no package manager for @aiwg/cli. Use the npm a
+// new installation would record, but only when its global folder holds this copy:
+// any other npm would update a different installation and report success.
+function findOwningNpm(packageRoot, options) {
+  const npm = createInstallationIdentity({ ...options, actualRoot: packageRoot, method: 'web' }).managerExecutable;
+  if (!npm) return null;
+  try {
+    const globalRoot = String(executeManagerCommand(npm, ['root', '--global'], {
+      ...options, execOptions: { ...options.execOptions, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30_000 },
+    })).trim();
+    return realpathSync(path.join(globalRoot, '@aiwg/cli')) === realpathSync(packageRoot) ? npm : null;
+  } catch {
+    return null;
+  }
+}
+
+// Resource availability never changes the result of a successful program update.
+async function refreshResourcesAfterProgramUpdate(options, channel) {
+  if (options.offline) return 'Signed resources were not refreshed while offline; keeping cached resources.';
+  try {
+    const refresh = options.refreshWebResources ?? (async selector => {
+      const { resolveWebRelease } = await import('../resources/web-release.js');
+      return resolveWebRelease({ selector });
+    });
+    await refresh(options.version ?? channel);
+    return `Refreshed signed resources for ${options.version ?? channel}.`;
+  } catch (error) {
+    const detail = String(error instanceof Error ? error.message : error).replace(/[\r\n]+/g, ' ');
+    return `Signed resources could not be refreshed (${detail}); keeping cached resources.`;
+  }
 }
