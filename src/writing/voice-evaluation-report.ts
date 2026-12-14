@@ -1,3 +1,4 @@
+import { writingFailure, writingStep } from './writing-errors.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { evaluationDesignReadiness, summarizeEvaluationRatings, summarizeEvaluationByStratum } from './voice-evaluation.js';
@@ -13,11 +14,11 @@ function selectorEvidence(study: EvaluationStudy) {
   if (!evidence.length) return { complete: false, gaps: ['selector-ablation-evidence-not-supplied'] };
   const p = study.preregistration; const identities = new Set<string>();
   for (const row of evidence) {
-    if (!study.manifest.developmentAuthorIds.includes(row.authorId)) throw new Error('Selector tuning requires development authors');
-    if (row.selectorPoliciesSha256 !== p.selectorPoliciesSha256) throw new Error('Selector policy hash mismatch');
-    if (row.budget.limit !== p.budget.limit || row.budget.used > row.budget.limit || row.budget.tokenizerId !== p.budget.tokenizerId || row.budget.tokenizerVersion !== p.budget.tokenizerVersion) throw new Error('Selector ablations require equal frozen budget/tokenizer limits');
+    if (!study.manifest.developmentAuthorIds.includes(row.authorId)) throw writingFailure('selector-tuning-requires-development-authors', 'evaluation.selectorAblations', 'Selector tuning requires development authors');
+    if (row.selectorPoliciesSha256 !== p.selectorPoliciesSha256) throw writingFailure('selector-policy-hash-mismatch', 'evaluation.selectorAblations', 'Selector policy hash mismatch');
+    if (row.budget.limit !== p.budget.limit || row.budget.used > row.budget.limit || row.budget.tokenizerId !== p.budget.tokenizerId || row.budget.tokenizerVersion !== p.budget.tokenizerVersion) throw writingFailure('selector-ablations-require-equal-frozen-budget-tokenizer-limits', 'evaluation.selectorAblations', 'Selector ablations require equal frozen budget/tokenizer limits');
     const key = JSON.stringify([row.authorId, row.sampleCount, row.strategy]);
-    if (identities.has(key)) throw new Error('Duplicate selector ablation cell');
+    if (identities.has(key)) throw writingFailure('duplicate-selector-ablation-cell', 'evaluation.selectorAblations', 'Duplicate selector ablation cell');
     identities.add(key);
   }
   for (const author of [...new Set(evidence.map(r => r.authorId))]) {
@@ -34,7 +35,7 @@ export function analyzeVoiceEvaluation(input: unknown, calibration?: unknown, cu
   const study = evaluationStudySchema.parse(input); const { manifest, stimuli, ratings, assignments, bootstrap } = study;
   const design = evaluationDesignReadiness(manifest, study.preregistration, stimuli);
   const bots = new Set(manifest.judges.map(j => j.id));
-  if ([...ratings, ...assignments].some(r => bots.has(r.judgeId))) throw new Error('Study outcomes require human judges; score model diagnostics through calibration');
+  if ([...ratings, ...assignments].some(r => bots.has(r.judgeId))) throw writingFailure('study-outcomes-require-human-judges-score-model-diagnostics-through-calibration', 'evaluation.ratings/assignments', 'Study outcomes require human judges; score model diagnostics through calibration');
   return evaluationReportSchema.parse({ schemaVersion: 1, status: 'advisory', design, selectorAblations: selectorEvidence(study),
     reevaluation: assessEvaluationFreshness(study, current),
     controls: measureEvaluationControls(manifest), diversity: measureVoiceDiversity(manifest, stimuli, bootstrap),
@@ -52,15 +53,15 @@ export async function voiceEvaluationReport(cwd: string, args: string[]): Promis
   const flags: Record<string, string | boolean> = {};
   for (let i = 0; i < args.length; i++) {
     const key = args[i];
-    if (!['--input', '--calibration', '--current', '--json'].includes(key) || flags[key] !== undefined) throw new Error('Invalid or duplicate evaluation option');
+    if (!['--input', '--calibration', '--current', '--json'].includes(key) || flags[key] !== undefined) throw writingFailure('invalid-or-duplicate-evaluation-option', 'evaluation.options', 'Invalid or duplicate evaluation option');
     if (key === '--json') flags[key] = true;
-    else { const value = args[++i]; if (!value || value.startsWith('-')) throw new Error('Evaluation option requires a file'); flags[key] = value; }
+    else { const value = args[++i]; if (!value || value.startsWith('-')) throw writingFailure('evaluation-option-requires-a-file', key, 'Evaluation option requires a file'); flags[key] = value; }
   }
-  if (!flags['--input']) throw new Error('--input is required');
-  const load = async (file: string | boolean) => JSON.parse(await readFile(path.resolve(cwd, String(file)), 'utf8')) as unknown;
-  const study = await load(flags['--input']);
-  const calibration = flags['--calibration'] ? await load(flags['--calibration']) : undefined;
-  const current = flags['--current'] ? await load(flags['--current']) : undefined;
+  if (!flags['--input']) throw writingFailure('input-is-required', '--input', '--input is required');
+  const load = (field: string) => writingStep(field, async () => JSON.parse(await readFile(path.resolve(cwd, String(flags[field])), 'utf8')) as unknown);
+  const study = await load('--input');
+  const calibration = flags['--calibration'] ? await load('--calibration') : undefined;
+  const current = flags['--current'] ? await load('--current') : undefined;
   const report = analyzeVoiceEvaluation(study, calibration, current);
   if (flags['--json']) return JSON.stringify(report, null, 2);
   return [`Voice evaluation: advisory`, `Design complete: ${report.design.designComplete}; gaps: ${report.design.gaps.length}`,

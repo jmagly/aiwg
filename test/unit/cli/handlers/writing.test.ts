@@ -1,7 +1,11 @@
+import { spawnSync } from 'node:child_process';
+import { childTempEnv } from '../../../helpers/child-temp-env.mjs';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as outputModes from '../../../../src/output-modes/registry.js';
+import * as fidelity from '../../../../src/writing/fidelity.js';
 import { writingHandler } from '../../../../src/cli/handlers/writing.js';
 import { parseWriterProfile } from '../../../../src/writing/writer-profile.js';
 import { WriterProfileStore } from '../../../../src/writing/writer-profile-store.js';
@@ -110,5 +114,206 @@ describe('writing CLI canonical proofread consumer', () => {
     expect(await readFile(metadata.canonical, 'utf8')).toContain('Hello the reader.');
     expect(metadata.presentation).toBeUndefined();
     await expect(access(path.join(cwd, 'canonical', 'provenance', 'artifact-outputs.jsonl'))).rejects.toThrow();
+  });
+});
+
+
+type FixtureBrief = Awaited<ReturnType<typeof setup>>['brief'];
+const invalidBriefs: Array<[string, string, string | undefined, (brief: FixtureBrief) => void]> = [
+  ['sha256-mismatch', 'inputs.sha256', 'draft', b => { b.inputs[0].sha256 = '0'.repeat(64); }],
+  ['qualifier-not-in-text', 'qualifiers', 'support', b => { b.propositions[0].qualifiers = ['PRIVATE-QUALIFIER']; }],
+  ['reader-task-required', 'reader.task', undefined, b => { b.reader.task = ''; }],
+  ['intended-action-required', 'intendedAction', undefined, b => { b.intendedAction = ''; }],
+  ['propositions-required', 'propositions', undefined, b => { b.propositions = []; }],
+  ['duplicate-id', 'inputs', 'draft', b => { b.inputs.push(structuredClone(b.inputs[0])); }],
+  ['duplicate-id', 'propositions/limitations/authorClaims', 'support', b => { b.limitations = [structuredClone(b.propositions[0])] as never[]; }],
+  ['duplicate-id', 'permissions.corrections', 'typo', b => { b.permissions.corrections.push(structuredClone(b.permissions.corrections[0])); }],
+  ['evidence-input-not-found', 'evidence.inputId', 'support', b => { b.propositions[0].evidence[0].inputId = 'missing'; }],
+  ['invalid-evidence-span', 'evidence', 'support', b => { b.propositions[0].evidence[0].end = 10000; }],
+  ['experimental-qualifier-required', 'qualifiers', 'support', b => { b.propositions[0].qualifiers = []; }],
+  ['source-input-not-found', 'sourceInputId', 'missing', b => { b.sourceInputId = 'missing'; }],
+  ['existing-draft-required', 'sourceInputId', 'draft', b => { b.inputs[0].kind = 'source'; }],
+  ['proofread-permissions', 'permissions', undefined, b => { b.permissions.rephrase = true; }],
+  ['continuation-permissions', 'permissions', undefined, b => { b.operation = 'continue-author-text'; }],
+  ['correction-source-mismatch', 'permissions.corrections', 'typo', b => { b.permissions.corrections[0].expected = 'PRIVATE-EXPECTED'; }],
+  ['schema-invalid_type', 'inputs.0.sha256', undefined, b => { delete (b.inputs[0] as Partial<typeof b.inputs[0]>).sha256; }],
+  ['schema-unrecognized_keys', 'brief', undefined, b => { Object.assign(b, { 'PRIVATE-UNKNOWN-KEY': 'PRIVATE-UNKNOWN-VALUE' }); }],
+  ['schema-invalid_value', 'permissions.corrections.0.authorAuthorized', undefined, b => { b.permissions.corrections[0].authorAuthorized = false; }],
+  ['approved-author-notes-required', 'authorClaims.evidence', 'personal', b => { Object.assign(b, { authorClaims: [{ id: 'personal', kind: 'experience', text: 'PRIVATE-PERSONAL', evidence: [{ inputId: 'draft', start: 0, end: 5 }] }] }); }],
+  ['author-claim-not-in-notes', 'authorClaims.text', 'personal', b => { Object.assign(b, { authorClaims: [{ id: 'personal', kind: 'opinion', text: 'PRIVATE-PERSONAL', evidence: [{ inputId: 'draft', start: 0, end: 5 }] }] }); }],
+];
+
+function expectPrivate(message: string, source: string) {
+  for (const hidden of [source, 'Support is experimental.', 'PRIVATE-', 'teh', 'spelling']) expect(message).not.toContain(hidden);
+}
+
+for (const json of [false, true]) describe(`writing validation diagnostics (${json ? 'JSON' : 'text'})`, () => {
+  const format = json ? ['--json'] : [];
+  it.each(invalidBriefs)('locates %s at %s', async (reason, field, referenceId, mutate) => {
+    const { text, brief, file, run, cwd } = await setup();
+    mutate(brief); await writeFile(file, JSON.stringify(brief));
+    const result = await run(['proofread', '--brief', file, '--profile', 'author', ...format]);
+    expect(result.exitCode).toBe(1);
+    expectPrivate(result.message!, text);
+    if (json) {
+      expect(result.rawOutput).toBe(true);
+      expect(JSON.parse(result.message!)).toMatchObject({ valid: false, diagnostics: expect.arrayContaining([expect.objectContaining({ reason, field, ...(referenceId ? { referenceId } : {}) })]) });
+    } else {
+      expect(result.rawOutput).not.toBe(true);
+      expect(result.message).toContain(reason); expect(result.message).toContain(field);
+      if (referenceId) expect(result.message).toContain(`id=${referenceId}`);
+    }
+    await expect(access(path.join(cwd, 'canonical'))).rejects.toThrow();
+  });
+
+  it.each([
+    ['unknown-correction-id', ['--correction', 'missing'], 'missing'],
+    ['duplicate-correction-id', ['--correction', 'typo', '--correction', 'typo'], 'typo'],
+    ['invalid-correction-id', ['--correction', '/outside/PRIVATE-secret'], undefined],
+    ['overlapping-corrections', [], 'overlap'],
+    ['correction-changes-protected-content', ['--correction', 'protected'], 'protected'],
+  ] as const)('names %s without applying corrections', async (reason, selection, id) => {
+    const { text, brief, file, run } = await setup();
+    if (reason === 'overlapping-corrections') brief.permissions.corrections.push({ ...brief.permissions.corrections[0], id: 'overlap' });
+    if (reason === 'correction-changes-protected-content') brief.permissions.corrections.push({ id: 'protected', start: text.indexOf('experimental'), end: text.indexOf('experimental') + 12, expected: 'experimental', replacement: 'PRIVATE-REPLACEMENT', reason: 'PRIVATE-REASON', authorAuthorized: true });
+    await writeFile(file, JSON.stringify(brief));
+    const result = await run(['proofread', '--brief', file, '--profile', 'author', ...selection, ...format]);
+    expect(result.exitCode).toBe(1); expect(result.message).toContain(reason);
+    if (id) expect(result.message).toContain(id);
+    expectPrivate(result.message!, text);
+  });
+
+  it.each([
+    ['unknown-action', ['PRIVATE-action'], 'action'],
+    ['invalid-option', ['proofread', '--PRIVATE-option'], 'options'],
+    ['invalid-option', ['proofread', '--brief'], '--brief'],
+    ['duplicate-option', ['proofread', '--profile', 'author', '--profile', 'other'], '--profile'],
+    ['required-option', ['proofread'], '--brief'],
+    ['duplicate-option', ['proofread', '--json', '--json'], '--json'],
+    ['required-option', ['proofread', '--brief', 'file.json'], '--profile'],
+    ['invalid-profile-id', ['proofread', '--brief', 'file.json', '--profile', '/outside/PRIVATE-profile'], '--profile'],
+    ['unknown-channel', ['proofread', '--brief', 'file.json', '--profile', 'author', '--channel', 'PRIVATE-channel'], '--channel'],
+  ])('reports option validation %s', async (reason, args, field) => {
+    const { run } = await setup();
+    const result = await run([...(args as string[]), ...format]);
+    expect(result.exitCode).toBe(1); expect(result.message).toContain(reason); expect(result.message).toContain(field);
+    expect(result.message).not.toContain('PRIVATE-');
+    if (json) expect(JSON.parse(result.message!).valid).toBe(false);
+  });
+
+  it('reports multiple failures, without input text or private unknown fields', async () => {
+    const { text, brief, file, run } = await setup();
+    brief.inputs[0].sha256 = '0'.repeat(64); brief.propositions[0].qualifiers = ['PRIVATE-QUALIFIER'];
+    await writeFile(file, JSON.stringify(brief));
+    const result = await run(['proofread', '--brief', file, '--profile', 'author', ...format]);
+    for (const needle of ['sha256-mismatch', 'draft', 'qualifier-not-in-text', 'support']) expect(result.message).toContain(needle);
+    expectPrivate(result.message!, text);
+  });
+
+  it('redacts parser errors and external file paths', async () => {
+    const { file, run } = await setup();
+    await writeFile(file, '{"PRIVATE-BROKEN-JSON"');
+    const malformed = await run(['proofread', '--brief', file, '--profile', 'author', ...format]);
+    expect(malformed.message).toContain('invalid-json'); expect(malformed.message).not.toContain('PRIVATE-');
+    const missing = await run(['proofread', '--brief', '/outside/PRIVATE-secret.json', '--profile', 'author', ...format]);
+    expect(missing.message).toContain('file-not-found'); expect(missing.message).not.toContain('/outside');
+  });
+
+  it('names command operation and plan correction checks', async () => {
+    const { brief, file, run } = await setup();
+    const plan = await run(['plan', '--brief', file, '--profile', 'author', '--correction', 'typo', ...format]);
+    expect(plan.message).toContain('correction-requires-proofread');
+    brief.operation = 'edit-existing'; await writeFile(file, JSON.stringify(brief));
+    const proofread = await run(['proofread', '--brief', file, '--profile', 'author', ...format]);
+    expect(proofread.message).toContain('proofread-operation-required');
+  });
+
+  it('names policy denial and an existing export destination', async () => {
+    const { cwd, file, run } = await setup();
+    const output = path.join(cwd, 'PRIVATE-existing.txt'); await mkdir(path.join(cwd, 'canonical')); await writeFile(output, 'PRIVATE-original');
+    const args = ['proofread', '--brief', file, '--profile', 'author', '--output', output, ...format];
+    const exists = await run(args);
+    expect(exists.message).toContain('destination-exists'); expect(exists.message).toContain('--output');
+    expect(exists.message).not.toContain(output); expect(await readFile(output, 'utf8')).toBe('PRIVATE-original');
+    await writeFile(path.join(cwd, '.aiwg', 'aiwg.config'), JSON.stringify({ version: '1', artifact_outputs: { provider_native: 'disabled' } }));
+    const blocked = await run(args); expect(blocked.message).toContain('local-export-disabled');
+  });
+
+  it('names profile, mode-state and external artifact-root failures', async () => {
+    const { cwd, file, run } = await setup();
+    const args = ['proofread', '--brief', file, '--profile', 'author', ...format];
+    expect((await run(args)).message).toContain('artifact-root-unavailable');
+    await writeFile(path.join(cwd, '.aiwg', 'output-modes.yaml'), 'version: 2\nmodes: []\n');
+    const state = await run(args); expect(state.message).toContain('invalid-mode-state'); expect(state.message).not.toContain(cwd);
+    await rm(path.join(cwd, '.aiwg', 'output-modes.yaml'));
+    const profileFile = path.join(cwd, '.aiwg', 'writer-profiles', 'author.json');
+    const profile = JSON.parse(await readFile(profileFile, 'utf8'));
+    profile.samples = [{ id: 'sample', text: 'PRIVATE-SAMPLE', sha256: '0'.repeat(64), approved: true, status: 'active', provenance: { source: 'author', license: 'author-owned' }, rights: { useForVoice: true, shareText: false }, sensitivity: 'private' }];
+    await writeFile(profileFile, JSON.stringify(profile));
+    const result = await run(args); expect(result.message).toContain('sample-sha256-mismatch'); expect(result.message).toContain('profile.samples.sha256'); expect(result.message).not.toContain('PRIVATE-');
+  });
+
+  it('keeps unexpected exceptions redacted and reports the fallback in either format', async () => {
+    const { file, run } = await setup();
+    vi.spyOn(outputModes, 'resolveOutputModes').mockRejectedValueOnce(new Error('/outside/PRIVATE-secret source text'));
+    const result = await run(['proofread', '--brief', file, '--profile', 'author', ...format]);
+    expect(result.exitCode).toBe(1); expect(result.message).toContain('Writing operation failed.');
+    expect(result.message).not.toContain('PRIVATE-'); expect(result.message).not.toContain('/outside');
+    if (json) expect(JSON.parse(result.message!).diagnostics[0].reason).toBe('unexpected-failure');
+  });
+
+  it('accepts --json on a successful dry run', async () => {
+    const { file, run } = await setup();
+    const result = await run(['proofread', '--brief', file, '--profile', 'author', ...format], true);
+    expect(result.exitCode).toBe(0); expect(JSON.parse(result.message!)).toMatchObject({ valid: true, writes: false });
+  });
+
+  it('omits recognized credentials used as identifiers', async () => {
+    const { brief, file, run } = await setup();
+    const credential = 'sk-testSyntheticCredential123456';
+    brief.inputs[0].id = credential; brief.inputs[0].sha256 = '0'.repeat(64);
+    await writeFile(file, JSON.stringify(brief));
+    const result = await run(['proofread', '--brief', file, '--profile', 'author', ...format]);
+    expect(result.message).toContain('sha256-mismatch'); expect(result.message).toContain('inputs.sha256');
+    expect(result.message).not.toContain(credential);
+  });
+
+  it('reports campaign option and evaluation schema/semantic errors', async () => {
+    const { cwd, run } = await setup();
+    const campaign = await run(['--cross', '--PRIVATE-flag', ...format]);
+    expect(campaign.message).toContain('campaign-inputs-required'); expect(campaign.message).not.toContain('PRIVATE-');
+    const invalid = path.join(cwd, 'study.json'); await writeFile(invalid, '{}');
+    const schema = await run(['evaluate', '--input', invalid, ...format]);
+    expect(schema.message).toContain('schema-invalid_type'); expect(schema.message).toContain('evaluation');
+    const study = JSON.parse(await readFile('test/fixtures/writing/evaluation-study.v1.json', 'utf8'));
+    study.manifest.documents[0].sha256 = '0'.repeat(64);
+    await writeFile(invalid, JSON.stringify(study));
+    const semantic = await run(['evaluate', '--input', invalid, ...format]);
+    expect(semantic.message).toContain('document-integrity-mismatch'); expect(semantic.message).toContain('evaluation.manifest.documents');
+    expect(semantic.message).not.toContain(study.manifest.documents[0].text);
+  });
+
+  it('keeps the built CLI stdout/stderr redacted and JSON parseable', async () => {
+    const { cwd, brief, file } = await setup();
+    brief.inputs[0].sha256 = '0'.repeat(64); brief.propositions[0].qualifiers = ['PRIVATE-QUALIFIER'];
+    await writeFile(file, JSON.stringify(brief));
+    const child = spawnSync(process.execPath, [path.resolve('bin/aiwg.mjs'), 'writing', 'proofread', '--brief', file, '--profile', 'author', ...format], {
+      cwd, encoding: 'utf8', timeout: 30000,
+      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: cwd, AIWG_CONFIG: path.join(cwd, 'user'),
+        AIWG_NO_UPDATE_CHECK: '1', AIWG_DECISION_ENABLED: '0', AIWG_SKIP_ACTIVITY_LOG: '1', AIWG_DISABLE_PROCESS_PROVIDER_DETECTION: '1' },
+    });
+    expect(child.error).toBeUndefined(); expect(child.status).toBe(1);
+    const output = child.stdout + child.stderr;
+    expect(output).toContain('sha256-mismatch'); expect(output).toContain('draft');
+    expect(output).toContain('qualifier-not-in-text'); expect(output).toContain('support');
+    expectPrivate(output, brief.inputs[0].text); expect(output).not.toContain(cwd);
+    if (json) { expect(JSON.parse(child.stdout).valid).toBe(false); expect(child.stderr).toBe(''); }
+  });
+
+  it('names the fidelity guard and affected source id', async () => {
+    const { file, run } = await setup();
+    vi.spyOn(fidelity, 'assessWritingFidelity').mockReturnValueOnce({ outcome: 'fail' } as ReturnType<typeof fidelity.assessWritingFidelity>);
+    const result = await run(['proofread', '--brief', file, '--profile', 'author', ...format]);
+    expect(result.message).toContain('fidelity-rejected'); expect(result.message).toContain('draft');
   });
 });

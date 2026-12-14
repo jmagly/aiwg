@@ -1,3 +1,4 @@
+import { writingFailure } from './writing-errors.js';
 import { structureWarnings } from './structure-warnings.js';
 import { createHash } from 'node:crypto';
 import { scanCurrentPatterns, type PatternTier, type CurrentPatternFinding } from './current-patterns.js';
@@ -119,7 +120,7 @@ export function diagnoseWriting(content: string, options: DiagnosticOptions = {}
 /** Async callers may request advisory judgments; the synchronous API remains deterministic. */
 export async function reviewWritingPatterns(content: string, options: DiagnosticOptions = {}, runtime: WritingJudgmentOptions = {}) {
   const contexts = [...(options.contexts ?? []), ...protectedContexts(content), ...protectedRegions(content)];
-  if (contexts.some(s => !validSpan(s, content.length))) throw new Error('Invalid context span');
+  if (contexts.some(s => !validSpan(s, content.length))) throw writingFailure('invalid-context-span', 'campaign.contexts', 'Invalid context span');
   const prose = maskProse(content, contexts.filter(c => c.context !== 'prose' && (c.context !== 'quote' || options.contexts?.includes(c))).map(c => ({ ...c, context: 'code' as const })));
   const assisted = (options.language ?? 'en').split('-')[0] === 'en' ? await modelAssistedPatterns(content, runtime, prose) : [];
   return { assisted, result: diagnoseDocument(content, options, undefined, undefined, undefined, assisted) };
@@ -135,18 +136,18 @@ function diagnoseDocument(content: string, options: DiagnosticOptions, priorPara
   const notices: string[] = [];
   const diagnostics: ContextualDiagnostic[] = [];
   const contexts = [...(options.contexts ?? []), ...protectedContexts(content), ...protectedRegions(content)];
-  if (contexts.some(s => !validSpan(s, content.length))) throw new Error('Invalid context span');
+  if (contexts.some(s => !validSpan(s, content.length))) throw writingFailure('invalid-context-span', 'campaign.contexts', 'Invalid context span');
   const rules = new Map<string, DiagnosticRule>();
   if (language.split('-')[0] === 'en') for (const rule of DEFAULT_RULES) rules.set(rule.id, rule);
   else notices.push(`No built-in phrase rules are qualified for ${language}; only explicit rules and exact repetition are inspected.`);
   for (const rule of [...(options.rules ?? []), ...(options.overrides ?? [])]) {
-    if (!rule.id || (!rule.phrase.trim() && !rule.id.startsWith('repetition:')) || !rule.explanation.trim() || !rule.suggestion.trim()) throw new Error('Diagnostic rules require an ID, phrase, explanation and suggestion');
+    if (!rule.id || (!rule.phrase.trim() && !rule.id.startsWith('repetition:')) || !rule.explanation.trim() || !rule.suggestion.trim()) throw writingFailure('invalid-diagnostic-rule', 'campaign.rules', 'Diagnostic rules require an ID, phrase, explanation and suggestion');
     rules.set(rule.id, rule);
   }
   const exceptions = options.exceptions ?? [];
   for (const exception of exceptions) {
     if (exception.contentHash !== contentHash) { notices.push(`Stale exception for ${exception.ruleId}; review it against the current content.`); continue; }
-    if (!validSpan(exception, content.length) || !exception.reason.trim()) throw new Error('Exceptions require a valid span and a reason');
+    if (!validSpan(exception, content.length) || !exception.reason.trim()) throw writingFailure('invalid-exception', 'campaign.exceptions', 'Exceptions require a valid span and a reason');
   }
   const emit = (span: WritingSpan, rule: DiagnosticRule, context: WritingContext) => {
     const exception = exceptions.find(e => e.contentHash === contentHash && e.ruleId === rule.id && e.start === span.start && e.end === span.end);
@@ -217,7 +218,7 @@ export function diagnoseWritingBatch(documents: Array<{ id: string; content: str
   const declarations = new Map(prepareCampaign(crossDocuments).map(d => [d.id, d.declaredRepeatLines]));
   const campaign = options.cross ? scanCampaignPatterns(crossDocuments) : undefined;
   for (const document of documents) {
-    if (results.has(document.id)) throw new Error(`Duplicate document ID: ${document.id}`);
+    if (results.has(document.id)) throw writingFailure('duplicate-document-id', 'campaign.inputs', 'Duplicate document ID.');
     const result = diagnoseDocument(document.content, options, seen, document.id, campaign?.get(document.id), undefined, declarations.get(document.id));
     results.set(document.id, result);
   }

@@ -1,3 +1,4 @@
+import { writingFailure } from './writing-errors.js';
 import { z } from 'zod';
 import { evaluationHash, createBlindEvaluationPackets, parseEvaluationManifest, validateEvaluationStimuli, bootstrapAuthorMeans, type EvaluationStimulus, type EvaluationManifest } from './voice-evaluation.js';
 import { evaluationBlindSchema, evaluationCalibrationSchema, type EvaluationBlindReview, type EvaluationCalibration } from './voice-evaluation-records.js';
@@ -10,7 +11,7 @@ const ratio = (items: Array<{ text: string }>) => {
 /** Use two-item blocks. Public packets and the private key must be stored/distributed separately. */
 export function buildBlindVoicePairs(stimuli: EvaluationStimulus[], judges: Array<{ id: string; role: 'author' | 'reader' }>, options: { seed: string; maxLengthRatio: number; lengthPolicy: 'flag' | 'drop' }): EvaluationBlindReview {
   z.strictObject({ seed: z.string().min(1), maxLengthRatio: z.number().gte(1), lengthPolicy: z.enum(['flag', 'drop']) }).parse(options);
-  if (stimuli.length !== 2) throw new Error('Pair review requires exactly two stimuli');
+  if (stimuli.length !== 2) throw writingFailure('pair-review-requires-exactly-two-stimuli', 'calibration', 'Pair review requires exactly two stimuli');
   const prepared = createBlindEvaluationPackets(stimuli, judges, options.seed);
   const dropped = options.lengthPolicy === 'drop' && ratio(stimuli) > options.maxLengthRatio;
   const privateKeyMap = dropped ? [] : prepared.privateKeyMap;
@@ -25,9 +26,9 @@ export function voiceReviewPacketHash(blind: EvaluationBlindReview, rubric: Eval
 function checkedLabels(rows: EvaluationCalibration['humanLabels'], ids: Set<string>) {
   const result = new Map<string, string | null>();
   for (const row of rows) {
-    if (result.has(row.packetId)) throw new Error('Duplicate packet labels');
-    if (!ids.has(row.packetId)) throw new Error('Unknown label packet');
-    if (row.choice === null ? !row.missingReason : row.missingReason !== undefined) throw new Error('Missing label requires a reason; observed label cannot have a missing reason');
+    if (result.has(row.packetId)) throw writingFailure('duplicate-packet-labels', 'calibration', 'Duplicate packet labels');
+    if (!ids.has(row.packetId)) throw writingFailure('unknown-label-packet', 'calibration', 'Unknown label packet');
+    if (row.choice === null ? !row.missingReason : row.missingReason !== undefined) throw writingFailure('missing-label-requires-a-reason-observed-label-cannot-have-a-missing-reason', 'calibration', 'Missing label requires a reason; observed label cannot have a missing reason');
     result.set(row.packetId, row.choice);
   }
   return result;
@@ -52,37 +53,37 @@ function summarize(rows: Comparison[], options: EvaluationCalibration['bootstrap
 /** Every result stays advisory. Declared chronology, identities and reference hashes are not authenticated attendance. */
 export function scoreVoiceCalibration(manifest: EvaluationManifest, input: unknown) {
   const m = parseEvaluationManifest(manifest); const record = evaluationCalibrationSchema.parse(input);
-  if (record.manifestSha256 !== evaluationHash(JSON.stringify(m))) throw new Error('Calibration manifest hash mismatch');
-  if (Date.parse(record.createdAt) < Date.parse(record.collectionStartedAt)) throw new Error('Calibration record predates collection');
+  if (record.manifestSha256 !== evaluationHash(JSON.stringify(m))) throw writingFailure('calibration-manifest-hash-mismatch', 'calibration', 'Calibration manifest hash mismatch');
+  if (Date.parse(record.createdAt) < Date.parse(record.collectionStartedAt)) throw writingFailure('calibration-record-predates-collection', 'calibration', 'Calibration record predates collection');
   const t = record.threshold;
-  if (t && (Date.parse(t.registeredAt) >= Date.parse(record.collectionStartedAt) || Date.parse(t.registeredAt) <= Date.parse(t.pilotCompletedAt))) throw new Error('Register thresholds after pilot and before collection');
+  if (t && (Date.parse(t.registeredAt) >= Date.parse(record.collectionStartedAt) || Date.parse(t.registeredAt) <= Date.parse(t.pilotCompletedAt))) throw writingFailure('register-thresholds-after-pilot-and-before-collection', 'calibration', 'Register thresholds after pilot and before collection');
   const { blind } = record;
-  if (blind.privateKeySha256 !== evaluationHash(JSON.stringify(blind.privateKeyMap))) throw new Error('Sealed key hash mismatch');
+  if (blind.privateKeySha256 !== evaluationHash(JSON.stringify(blind.privateKeyMap))) throw writingFailure('sealed-key-hash-mismatch', 'calibration', 'Sealed key hash mismatch');
   const packetHash = voiceReviewPacketHash(blind, record.rubric);
-  if ([record.evidencePacketSha256, record.humanPacketSha256, record.judgePacketSha256].some(h => h !== packetHash)) throw new Error('Human and judge must use the same evidence packet and rubric');
-  if (record.humanReferenceSha256 !== evaluationHash(JSON.stringify(record.humanLabels))) throw new Error('Human reference labels hash mismatch');
+  if ([record.evidencePacketSha256, record.humanPacketSha256, record.judgePacketSha256].some(h => h !== packetHash)) throw writingFailure('human-and-judge-must-use-the-same-evidence-packet-and-rubric', 'calibration', 'Human and judge must use the same evidence packet and rubric');
+  if (record.humanReferenceSha256 !== evaluationHash(JSON.stringify(record.humanLabels))) throw writingFailure('human-reference-labels-hash-mismatch', 'calibration', 'Human reference labels hash mismatch');
   const judge = m.judges.find(j => j.id === record.judgeId);
-  if (!judge) throw new Error('Unknown model judge');
+  if (!judge) throw writingFailure('unknown-model-judge', 'calibration', 'Unknown model judge');
   const family = m.models.find(v => v.id === judge.modelId)!.family;
   const ids = new Set(blind.packets.map(p => p.packetId));
-  if (ids.size !== blind.packets.length || new Set(blind.privateKeyMap.map(p => p.packetId)).size !== blind.privateKeyMap.length || blind.privateKeyMap.length !== ids.size) throw new Error('Duplicate or missing packet keys');
+  if (ids.size !== blind.packets.length || new Set(blind.privateKeyMap.map(p => p.packetId)).size !== blind.privateKeyMap.length || blind.privateKeyMap.length !== ids.size) throw writingFailure('duplicate-or-missing-packet-keys', 'calibration', 'Duplicate or missing packet keys');
   const human = checkedLabels(record.humanLabels, ids), model = checkedLabels(record.judgeLabels, ids);
   const stimuli = new Map<string, EvaluationStimulus>();
   const rows: Comparison[] = blind.privateKeyMap.map(key => {
     const packet = blind.packets.find(p => p.packetId === key.packetId);
-    if (!packet || packet.role !== key.role || JSON.stringify(packet.items) !== JSON.stringify(key.items.map(i => ({ label: i.label, text: i.stimulus.text })))) throw new Error('Public packet/key mismatch');
-    if (JSON.stringify(key.items.map(i => i.label)) !== JSON.stringify(['option-1', 'option-2']) || key.items[0].stimulus.id === key.items[1].stimulus.id) throw new Error('Invalid pair labels or identical stimuli');
+    if (!packet || packet.role !== key.role || JSON.stringify(packet.items) !== JSON.stringify(key.items.map(i => ({ label: i.label, text: i.stimulus.text })))) throw writingFailure('public-packet-key-mismatch', 'calibration', 'Public packet/key mismatch');
+    if (JSON.stringify(key.items.map(i => i.label)) !== JSON.stringify(['option-1', 'option-2']) || key.items[0].stimulus.id === key.items[1].stimulus.id) throw writingFailure('invalid-pair-labels-or-identical-stimuli', 'calibration', 'Invalid pair labels or identical stimuli');
     const humanJudge = m.humanJudges.find(j => j.id === key.judgeId && j.role === key.role);
     const [a, b] = key.items.map(i => i.stimulus);
-    if (!humanJudge || a.authorId !== b.authorId || a.taskId !== b.taskId || a.heldoutDocumentId !== b.heldoutDocumentId || key.role === 'author' && humanJudge.authorId !== a.authorId) throw new Error('Invalid human judge or author/task block');
+    if (!humanJudge || a.authorId !== b.authorId || a.taskId !== b.taskId || a.heldoutDocumentId !== b.heldoutDocumentId || key.role === 'author' && humanJudge.authorId !== a.authorId) throw writingFailure('invalid-human-judge-or-author-task-block', 'calibration', 'Invalid human judge or author/task block');
     for (const { stimulus } of key.items) {
-      if (stimuli.has(stimulus.id) && JSON.stringify(stimuli.get(stimulus.id)) !== JSON.stringify(stimulus)) throw new Error('Conflicting stimulus identities');
+      if (stimuli.has(stimulus.id) && JSON.stringify(stimuli.get(stimulus.id)) !== JSON.stringify(stimulus)) throw writingFailure('conflicting-stimulus-identities', 'calibration', 'Conflicting stimulus identities');
       stimuli.set(stimulus.id, stimulus);
     }
     const expectedLength = { words: key.items.map(i => wordCount(i.stimulus.text)), ratio: ratio(key.items.map(i => i.stimulus)), matched: ratio(key.items.map(i => i.stimulus)) <= blind.maxLengthRatio };
-    if (JSON.stringify(packet.length) !== JSON.stringify(expectedLength)) throw new Error('Packet length metadata mismatch');
+    if (JSON.stringify(packet.length) !== JSON.stringify(expectedLength)) throw writingFailure('packet-length-metadata-mismatch', 'calibration', 'Packet length metadata mismatch');
     const length = ratio(key.items.map(i => i.stimulus)) <= blind.maxLengthRatio ? 'matched' as const : 'unmatched' as const;
-    if (length === 'unmatched' && blind.lengthPolicy === 'drop') throw new Error('Dropped length mismatch retained in packet');
+    if (length === 'unmatched' && blind.lengthPolicy === 'drop') throw writingFailure('dropped-length-mismatch-retained-in-packet', 'calibration', 'Dropped length mismatch retained in packet');
     const hPosition = human.get(key.packetId) ?? null, jPosition = model.get(key.packetId) ?? null;
     const resolve = (label: string | null) => label === null || label === 'tie' ? label : `stimulus:${key.items.find(i => i.label === label)!.stimulus.id}`;
     const own = key.items.filter(i => i.stimulus.modelId !== null && m.models.find(v => v.id === i.stimulus.modelId)?.family === family);
