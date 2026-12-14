@@ -15,6 +15,9 @@ import { authorizeConfigWrite } from './administrative-config.js';
 
 export const authorizationUsage = `aiwg config authorization (also aiwg steward authorization)
   break-glass issue | review (use break-glass --help for flags)
+  adoption-plan [--evidence-file FILE]... [--target DIRECTORY] [--json]
+    [--environment NAME] [--expires-at TIME] [--actor ID] [--resource FILE]...
+    Read-only: inspect legacy config and explicitly selected evidence; grant nothing.
   inspect | validate [--target DIRECTORY]
   preview --action-file FILE [--target DIRECTORY]
   check --action-file FILE [--effect-file FILE] [--receipt-file FILE --effect-id ID] [--target DIRECTORY]
@@ -107,6 +110,10 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
   }
   if (!args.length || args.includes('--help') || args[0] === 'help') { console.log(authorizationUsage); return; }
   const [operation, ...rest] = args;
+  if (operation === 'adoption-plan') {
+    const { authorizationAdoptionCli } = await import('./authorization-adoption-cli.js');
+    await authorizationAdoptionCli(rest, cwd); return;
+  }
   let operand: string | undefined;
   if (['show', 'search', 'revoke'].includes(operation) && rest[0] && !rest[0].startsWith('--')) operand = rest.shift();
   const flags: Record<string, string> = {};

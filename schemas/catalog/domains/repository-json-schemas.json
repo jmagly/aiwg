@@ -2368,6 +2368,43 @@
       "consumers": []
     },
     {
+      "logicalName": "schemas.policy.authorizationadoptionplan.v1",
+      "id": "https://aiwg.io/schemas/policy/AuthorizationAdoptionPlan.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "stable",
+      "owner": {
+        "id": "schema-policy"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/policy/AuthorizationAdoptionPlan.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": [
+        {
+          "id": "schemas.policy.authorizationadoptionplan.v1",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/policy/authorization-adoption-plan.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/policy/valid/adoption-plan.clean.json",
+          "test/fixtures/policy/valid/adoption-plan.reapproval.json"
+        ],
+        "invalid": [
+          "test/fixtures/policy/invalid/adoption-plan.auto-granted.json",
+          "test/fixtures/policy/invalid/adoption-plan.missing-digest.json",
+          "test/fixtures/policy/invalid/adoption-plan.pending-request.json"
+        ]
+      }
+    },
+    {
       "logicalName": "schemas.policy.hitlactiondescriptor.v1",
       "id": "https://aiwg.io/schemas/policy/HitlActionDescriptor.v1.schema.json",
       "version": "1.0.0",

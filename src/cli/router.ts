@@ -236,7 +236,8 @@ export async function run(
     }
   }
   // Listings and read-only memory views cannot invoke hooks or append telemetry.
-  if (readOnlyNew || commandId === 'memory' && (['audit', 'cost', 'recommend', 'plan', 'verify'].includes(commandArgs[0]) || commandArgs.includes('--preview'))) {
+  const readOnlyAuthorizationPlan = ['config', 'steward'].includes(commandId) && commandArgs[0] === 'authorization' && commandArgs[1] === 'adoption-plan';
+  if (readOnlyAuthorizationPlan || readOnlyNew || commandId === 'memory' && (['audit', 'cost', 'recommend', 'plan', 'verify'].includes(commandArgs[0]) || commandArgs.includes('--preview'))) {
     const result = await handler.execute(ctx);
     if (result.message) {
       if (result.exitCode !== 0) ui.error(result.message);
@@ -422,12 +423,13 @@ async function buildContext(
   rawArgs: string[],
   options: { cwd?: string; signal?: AbortSignal }
 ): Promise<HandlerContext> {
+  const readOnlyAuthorizationPlan = ['config', 'steward'].includes(rawArgs[0]) && args[0] === 'authorization' && args[1] === 'adoption-plan';
   const readOnlyRuleInventory = rawArgs[0] === 'rules' && ['inventory', 'list'].includes(args[0]);
   const readOnlyOffloadReport = (['doctor', '-doctor', '--doctor'].includes(rawArgs[0] ?? '') && args.includes('--decision-offload'))
     || (rawArgs[0] === 'steward' && args[0] === 'decision-offload');
   const readOnlyMemoryAudit = rawArgs[0] === 'memory' && (['audit', 'cost', 'recommend', 'plan', 'verify'].includes(args[0]) || args.includes('--preview') || args.includes('--help') || args.includes('-h'));
   const frameworkRoot = await getFrameworkRoot({
-    createIfMissing: (deploymentAuthorized() || !await deploymentGoverningProject(rawArgs[0], args, options.cwd ?? process.cwd())) && !['new', '-new', '--new', 'hooks'].includes(rawArgs[0]) && !args.includes('--dry-run') && !readOnlyRuleInventory && !readOnlyOffloadReport && !readOnlyMemoryAudit,
+    createIfMissing: (deploymentAuthorized() || !await deploymentGoverningProject(rawArgs[0], args, options.cwd ?? process.cwd())) && !['new', '-new', '--new', 'hooks'].includes(rawArgs[0]) && !args.includes('--dry-run') && !readOnlyRuleInventory && !readOnlyOffloadReport && !readOnlyMemoryAudit && !readOnlyAuthorizationPlan,
   });
   const ctx: HandlerContext = {
     args,

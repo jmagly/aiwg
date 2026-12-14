@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "aiwg.authorization-adoption-plan.v1",
+  "evaluatedAt": "2026-12-13T12:00:00Z",
+  "projectDir": "/synthetic/project",
+  "policyDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "evidenceDiscovery": "Evidence is never discovered automatically; only --evidence-file inputs are inspected.",
+  "evidenceSelected": 0,
+  "digestCoverage": "The digest covers scope, including workspace targets. Expiry, uses, impact and subjects are displayed separately and are not in that digest. The native tool binds the confirming human; it cannot restrict an executing actor.",
+  "userPolicy": "loadHitlLayers loads project and governing workspace policies only; no user HITL policy is loaded.",
+  "inputs": [],
+  "preserved": [],
+  "unrepresentable": [],
+  "findings": [],
+  "configuration": {
+    "wouldConvert": [],
+    "diagnostics": [],
+    "nativeApproval": false,
+    "recommendation": "permissions migrate --apply normalizes directly without native reapproval. Do not use normalization to gain permission; review this plan first."
+  },
+  "proposals": [],
+  "grants": [],
+  "granted": false
+}

@@ -11,6 +11,75 @@ If you switched to `delivery.mode: direct` to reduce prompts, restore the delive
 policy you actually want (for example `aiwg config set --project delivery.mode
 pr-required`) and configure HITL separately. Leave threat assessment enabled.
 
+## Move an older project to the current authorization model
+
+Ask your agent:
+
+> Show me what it would take to move this project to AIWG's current
+> authorization model. Don't change anything or grant any permission. Keep every
+> existing denial and review step, and tell me what is unclear or out of date.
+
+If you have an earlier approval you want considered, name the file:
+
+> Also look at `approvals/docs-grant.json` as evidence. Don't look for others.
+
+Your agent runs one read-only command:
+
+```bash
+aiwg config authorization adoption-plan
+```
+
+It changes no files and grants nothing, whatever it finds. The plan shows:
+
+| Section | What it tells you |
+|---|---|
+| Files read | Every configuration and evidence file it looked at. `--json` adds each file's SHA-256 and the places it checked that had no file |
+| Limits that stay in place | Existing denials and review steps. A denial always beats a proposed permission |
+| Needs your attention | Anything unclear, conflicting, expired or revoked, and why |
+| Cannot be carried over | Controls the new model has no exact match for. They stay in your configuration |
+| Ready for a person to review and approve | One exact scope each, with its digest |
+| Waiting for details from you | Permissions that need more detail before anyone can approve them |
+
+### Supply missing details
+
+Old settings don't say who, where, until when or for which files. The plan never
+guesses. Supply the details for the whole plan:
+
+```bash
+aiwg config authorization adoption-plan --actor operator --environment local \
+  --expires-at 2027-01-31T00:00:00Z --resource README.md
+```
+
+Repeat `--resource` for more files.
+
+### Approve a proposal
+
+Ask your agent to send one proposal from the `--json` output to the
+`aiwg_authorization_grant_request` tool. Your AI tool then asks you to confirm.
+Check that the scope digest it shows matches the plan. The digest covers the
+scope only, so check the expiry, number of uses and impact as well. The person
+named with `--actor` is for your information; a grant can't be limited to one actor.
+
+### What it will not propose
+
+- Only an old `read` permission can become a proposal. Push, commit, comment,
+  service and destructive actions stay behind review, and `write` is listed as
+  unclear because it has no exact match.
+- Secrets, production and policy changes are never proposed.
+- An earlier approval counts as evidence only. A person has to approve again, even
+  if the old grant was signed and is still valid.
+- Receipts that hold only a digest, and exported bundles, can't be turned back into
+  a scope. The plan says so.
+
+Evidence must be a regular file of up to 1 MiB, named with `--evidence-file`
+(repeatable). Links, folders, wildcards and duplicates are refused. If a policy is
+invalid, or a file changes while the plan is being made, the command stops with an
+error instead of showing a partial plan.
+
+`aiwg steward permissions migrate --apply` is different: it converts old permissions
+directly, without asking anyone to approve them again. Review this plan first, and
+don't use that command to gain permission.
+
 ## Resolver and precedence
 
 Durable human grants can be captured through the AIWG MCP server's core

@@ -27,10 +27,10 @@ async function canonical(path: string): Promise<string> {
   }
 }
 
-const policyPath = (path: string) => /(^|\/)(aiwg\.config|AGENTS\.md|WORKSPACE\.md|AIWG\.md|CLAUDE\.md)$/.test(path)
+export const policyPath = (path: string) => /(^|\/)(aiwg\.config|AGENTS\.md|WORKSPACE\.md|AIWG\.md|CLAUDE\.md)$/.test(path)
   || /(^|\/)(rules|policies|hooks)(\/|$)/.test(path)
   || /^(\.git|\.claude|\.codex|\.agents|\.github|\.gitea)(\/|$)/.test(path);
-const secretPath = (path: string) => /(^|\/)(\.env(?:\.[^/]*)?|\.ssh|\.aws|credentials?|tokens?|secrets?)(\/|$)/i.test(path);
+export const secretPath = (path: string) => /(^|\/)(\.env(?:\.[^/]*)?|\.ssh|\.aws|credentials?|tokens?|secrets?)(\/|$)/i.test(path);
 
 /** Input is a host descriptor, never an issue, model response, or authorization claim. */
 export async function canonicalHitlAction(projectDir: string, input: unknown): Promise<unknown> {

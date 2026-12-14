@@ -1,0 +1,12 @@
+Tier: standard. Action: repo.read (read).
+Scope digest: __DIGEST__.
+Expiry: 2026-12-13T13:00:00.000Z. Uses: 5.
+Allow AIWG to perform these standard actions within the expiry and use limits below?
+Action categories: "repo.read". Allowed verbs: "read".
+Only these targets (including workspace bindings): "repo:example/repo", "workspace:__WORKSPACE__".
+Only these environments: "local". Resource patterns: "README.md".
+Actions must be reversible with at most low impact.
+Secrets, destructive actions, production and policy overrides are excluded.
+Expires at "2026-12-13T13:00:00.000Z".
+At most 5 uses.
+Confirm to save this scope as a signed authorization grant, or decline to save nothing.

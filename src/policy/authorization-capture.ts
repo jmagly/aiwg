@@ -13,6 +13,7 @@ import { notifyBreakGlass } from './break-glass-notifications.js';
 import { recordBreakGlassReviewSchedule } from './break-glass-review.js';
 import { assertAuthorizationExpiry } from './authorization-expiry.js';
 export { authorizationExpiryRefusal } from './authorization-expiry.js';
+import { authorizationScope, authorizationScopeDigest } from './authorization-scope.js';
 import { hitlPolicyVersion } from './hitl.js';
 
 export interface GrantProposal {
@@ -32,8 +33,7 @@ export async function prepareAuthorizationGrant(projectDir: string, proposal: Gr
   }
   let grant: unknown = {
     apiVersion: 'authorization-grant.aiwg.io/v1', grantId: `grant-${randomUUID()}`,
-    scope: { categories: [...proposal.categories], targets: [...new Set([...proposal.targets, ...[...workspaces].map(path => `workspace:${path}`)])],
-      environments: [...proposal.environments], resources: [...proposal.resources], verbs: [...proposal.verbs] },
+    scope: authorizationScope(proposal as AuthorizationGrant['scope'], [...workspaces]),
     constraints: { reversible: true, maxImpact: proposal.maxImpact,
       exclusions: ['secrets', 'destructive', 'production', 'policy-override'], conditions: [],
       ...(proposal.maxUses === undefined ? {} : { maxUses: proposal.maxUses }) },
@@ -69,7 +69,7 @@ export function authorizationGrantSummary(grant: AuthorizationGrant) {
   const digest = grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.actionDigest : undefined;
   return [
     `Tier: ${tier}. Action: ${grant.scope.categories.join(', ')} (${grant.scope.verbs.join(', ')}).`,
-    `${digest ? 'Action' : 'Scope'} digest: ${digest ?? payloadDigest(JSON.stringify(grant.scope))}.`,
+    `${digest ? 'Action' : 'Scope'} digest: ${digest ?? authorizationScopeDigest(grant.scope)}.`,
     `Expiry: ${grant.expiresAt}. Uses: ${grant.constraints.maxUses ?? 'unlimited'}.`,
   ];
 }
