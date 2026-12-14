@@ -58,7 +58,7 @@ it.each(providers.flatMap(provider => events.flatMap(([event, id]) =>
   if (provider === 'claude') {
     expect(duplicate).toHaveLength(1);
     expect(duplicate[0]).toMatchObject({ provider: 'claude', severity: 'advisory' });
-    expect(result.outcome).toBe('degraded');
+    expect(result.outcome).toBe('ready-restart-required');
   } else {
     expect(duplicate).toEqual([]);
     expect(result.findings).toEqual(baseline.findings);

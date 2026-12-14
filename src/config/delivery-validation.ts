@@ -4,6 +4,7 @@ import type { AiwgConfig } from './aiwg-config.js';
 export function validateDeliverySettings(config: Pick<AiwgConfig, 'delivery' | 'remotes'>): string[] {
   const errors: string[] = [];
   const delivery = config.delivery;
+  if (delivery?.ci_timing !== undefined && !['before-merge', 'after-merge'].includes(delivery.ci_timing)) errors.push('delivery.ci_timing must be before-merge or after-merge');
   if (delivery?.pr_steward_guidance !== undefined && typeof delivery.pr_steward_guidance !== 'boolean') {
     errors.push('delivery.pr_steward_guidance must be a boolean');
   }

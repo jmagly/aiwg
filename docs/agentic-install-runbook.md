@@ -13,8 +13,9 @@ the public [`SetupManifest`](../setup.aiwg.yaml). A user can paste:
 ```text
 Install or repair AIWG for this project by following
 https://aiwg.io/setup.aiwg.yaml
-Explain the plan before changing anything, preserve my existing work, and ask
-me only for choices you cannot safely determine.
+Inspect without changing anything, then show the plan and wait for my approval.
+Preserve my existing work. After approval, run the guided setup interview,
+review my choices, and wait for my approval before applying the saved plan.
 ```
 
 The manifest is the canonical flow. It requires inspection before mutation,
@@ -29,6 +30,8 @@ Give it to a supported AI provider; do not run it with `aiwg setup-run`.
 `setup-run` is the deterministic runner for script-first application manifests.
 This distinction is intentional: AIWG installation repair must reason about
 existing checkouts, duplicate binaries, provider state, and user-authored files.
+
+For ongoing updates, use the [update prompt](getting-started/install-connect-verify.md#a-prompt-for-updates).
 
 ### Which path applies?
 

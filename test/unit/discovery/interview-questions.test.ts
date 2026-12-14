@@ -25,7 +25,7 @@ describe('guided interview question contract', () => {
     expect(questions.find(q => q.topic === 'scan-opt-in')).toMatchObject({ default: [], optional: true });
     expect(questions.find(q => q.topic === 'credential-source')).toMatchObject({ default: null, provider: 'codex' });
     expect(questions.find(q => q.topic === 'signing')).toMatchObject({ default: false, optional: true });
-    expect(questions.find(q => q.topic === 'delivery')?.default).toEqual({ mode: 'pr-required', force_push_policy: 'never' });
+    expect(questions.find(q => q.topic === 'delivery')?.default).toBe(false);
     expect(questions.some(q => q.topic === 'install-method')).toBe(false);
   });
 
@@ -35,15 +35,15 @@ describe('guided interview question contract', () => {
     expect(questions.find(q => q.topic === 'jev')).toMatchObject({ optional: true, default: false });
     expect(questions.find(q => q.topic === 'jev')?.explanation).toMatch(/external service.*charges/);
     expect(questions.find(q => q.topic === 'worker-dispatch')).toMatchObject({ block: 'capabilities', default: false });
-    expect(questions.find(q => q.topic === 'worker-dispatch')?.explanation).toContain('installed-not-qualified');
+    expect(questions.find(q => q.topic === 'worker-dispatch')?.explanation).toContain('installed; still needs a setup check');
     expect(questions.some(q => q.topic === 'worker-config' || q.provider === 'jev')).toBe(false);
     const declined = { ...selected, [questionId('tools', 'worker-dispatch', root)]: answer('decline', 'existing-setting') };
     expect(interviewQuestions(context, declined).some(q => q.topic === 'worker-dispatch')).toBe(false);
     const enabled = { ...selected, [questionId('tools', 'worker-dispatch', root)]: answer('enable', 'interview'),
       [questionId('capabilities', 'jev', root)]: answer('enable', 'interview') };
     const qualified = interviewQuestions({ ...context, qualifiedWorkers: { [root]: ['codex'] } }, enabled);
-    expect(qualified.find(q => q.topic === 'worker-dispatch')?.explanation).toContain('codex: qualified (recorded evidence');
-    expect(qualified.find(q => q.topic === 'worker-dispatch')?.explanation).toContain('claude: installed-not-qualified');
+    expect(qualified.find(q => q.topic === 'worker-dispatch')?.explanation).toContain('codex: checked previously');
+    expect(qualified.find(q => q.topic === 'worker-dispatch')?.explanation).toContain('claude: installed; still needs a setup check');
     expect(qualified.some(q => q.topic === 'worker-config')).toBe(true);
     expect(qualified.find(q => q.provider === 'jev' && q.input === 'credential')?.default).toBeNull();
     const plan = buildInterviewPlan(context, enabled, INTERVIEW_TIME);

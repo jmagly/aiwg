@@ -307,6 +307,8 @@ it('compiles delivery and tracker config schemas strictly and accepts only store
     expect(validate({ delivery: { merge }, remotes: { tracker_actor: { credential: { store: 'fixture' } } } }), JSON.stringify(validate.errors)).toBe(true);
     expect(validate({ delivery: { merge }, remotes: { tracker_actor: { credential: { env: 'PROJECT_TOKEN' } } } })).toBe(true);
   }
+  for (const ci_timing of ['before-merge', 'after-merge']) expect(validate({ delivery: { ci_timing } })).toBe(true);
+  expect(validate({ delivery: { ci_timing: 'auto' } })).toBe(false);
   expect(validate({ delivery: { merge: 'other' } })).toBe(false);
   for (const credential of [{}, { token: 'literal' }, { env: 'BAD-NAME' }, { store: 'fixture', env: 'PROJECT_TOKEN' }]) {
     expect(validate({ remotes: { tracker_actor: { credential } } })).toBe(false);
@@ -324,4 +326,68 @@ it('accepts empty successful tracker merge responses and refuses an explicit mer
   expect(await mergePr(cwd, config, empty, '1')).toEqual({});
   fetchFn.mockImplementation(async (url: string) => url.endsWith('/merge') ? new Response(JSON.stringify({ merged: false })) : fetch(url));
   await expect(mergePr(cwd, config, empty, '1')).rejects.toThrow('Tracker refused');
+});
+
+// #4979: exercise both delivery routes against the real tracker client and local git fixtures.
+for (const provider of ['gitea', 'github'] as const) {
+  for (const route of ['tracker', 'local'] as const) {
+    it.each(['green', 'failing', 'pending', 'missing', 'api-error'])(`${provider}/${route} CI gate: %s`, async state => {
+      config.delivery.merge = route;
+      tracker.state.head = commit(); git('push', 'origin', 'feature');
+      client = new LiveIssueClient({ provider, repo: 'acme/project', apiUrl: tracker.url, token });
+      tracker.state.ci = state === 'missing' ? { state: 'pending', total_count: 0, statuses: [] }
+        : { state: state === 'green' ? 'success' : state === 'failing' ? 'failure' : 'pending', total_count: 1 };
+      tracker.state.ciError = state === 'api-error';
+      const before = git('rev-parse', 'origin/main');
+      if (state === 'green') {
+        await mergePr(cwd, config, client, '1');
+        expect(tracker.calls.some(call => call.method !== 'GET')).toBe(true);
+        expect(tracker.calls.filter(call => call.path.endsWith('/status'))).toHaveLength(route === 'local' ? 2 : 1);
+      } else {
+        await expect(mergePr(cwd, config, client, '1')).rejects.toThrow(`CI state=${state} for commit ${tracker.state.head}; merge refused by delivery.require_ci_green=true and delivery.ci_timing=before-merge`);
+        expect(tracker.calls.every(call => call.method === 'GET')).toBe(true);
+        expect(git('rev-parse', 'origin/main')).toBe(before);
+      }
+      expect(tracker.calls.some(call => call.path.endsWith(`/commits/${tracker.state.head}/status`))).toBe(true);
+      expect(git('worktree', 'list', '--porcelain')).not.toContain('aiwg-merge-');
+    });
+
+    it.each(['disabled', 'after-merge'])(`${provider}/${route} explicitly permits %s CI`, async setting => {
+      config.delivery.merge = route;
+      config.delivery.require_ci_green = setting !== 'disabled';
+      config.delivery.ci_timing = setting === 'after-merge' ? 'after-merge' : 'before-merge';
+      tracker.state.head = commit(); git('push', 'origin', 'feature');
+      tracker.state.ciError = true;
+      client = new LiveIssueClient({ provider, repo: 'acme/project', apiUrl: tracker.url, token });
+      await mergePr(cwd, config, client, '1');
+      expect(tracker.calls.some(call => call.path.includes('/commits/'))).toBe(false);
+    });
+
+    it(`${provider}/${route} refuses a head change after the CI request`, async () => {
+      config.delivery.merge = route;
+      tracker.state.head = commit(); git('push', 'origin', 'feature');
+      client = new LiveIssueClient({ provider, repo: 'acme/project', apiUrl: tracker.url, token });
+      let reads = 0;
+      tracker.state.onRead = async () => { if (++reads === 2) tracker.state.head = 'a'.repeat(40); };
+      await expect(mergePr(cwd, config, client, '1')).rejects.toThrow('PR changed during merge');
+      expect(tracker.calls.some(call => call.path.endsWith('/status'))).toBe(true);
+      expect(tracker.calls.every(call => call.method === 'GET')).toBe(true);
+    });
+  }
+}
+
+it.each(['failure', 'pending', 'missing', 'api-error'])('rechecks local CI before pushing: %s', async state => {
+  tracker.state.head = commit(); git('push', 'origin', 'feature');
+  const before = git('rev-parse', 'origin/main');
+  let checks = 0;
+  tracker.state.onStatus = async () => {
+    if (++checks !== 2) return;
+    tracker.state.ci = { state, total_count: state === 'missing' ? 0 : 1 };
+    tracker.state.ciError = state === 'api-error';
+  };
+  await expect(mergePr(cwd, config, client, '1')).rejects.toThrow(/CI state=/);
+  expect(checks).toBe(2);
+  expect(tracker.calls.every(call => call.method === 'GET')).toBe(true);
+  expect(git('rev-parse', 'origin/main')).toBe(before);
+  expect(git('worktree', 'list', '--porcelain')).not.toContain('aiwg-merge-');
 });

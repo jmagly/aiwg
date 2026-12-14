@@ -13,6 +13,7 @@
  * the plan, in receipts, or in rendered output. Only the reference
  * (`env:NAME`, `file:PATH`, `store:NAME`, `stdin`) is ever rendered or persisted.
  */
+import { questionLabel, reviewChoices } from './question-presentation.js';
 import { relative, resolve, sep, isAbsolute, join } from 'node:path';
 import { resolveSensitiveInput } from '../auth/sensitive-input.js';
 import { revalidateSetupPlan, remainingPlanActions } from './plan-store.js';
@@ -106,6 +107,7 @@ export interface PlanReview {
   deferred: string[];
   /** Unanswered questions still gating actions. */
   unanswered: string[];
+  skipped: string[];
   stale: ActionRevalidation[];
   conflicts: PlanActionConflict[];
 }
@@ -409,10 +411,7 @@ export async function reviewGuidedPlan(plan: SetupPlan, fresh: DiscoveryInventor
         : 'Workers installed; qualification pending. Apply runs doctor --probe-workers --qualify.';
     }
   }
-  const deferred = plan.unresolvedChoices.filter(choice => choice.deferredAt).map(choice => choice.questionId);
-  const unanswered = plan.unresolvedChoices
-    .filter(choice => !Object.hasOwn(plan.answers, choice.questionId))
-    .map(choice => choice.questionId);
+  const { deferred, skipped, unanswered } = reviewChoices(plan);
   return {
     schema: 'aiwg.setup.review.v1',
     planId: plan.id,
@@ -421,7 +420,7 @@ export async function reviewGuidedPlan(plan: SetupPlan, fresh: DiscoveryInventor
     actions: previews,
     readiness,
     deferred,
-    unanswered,
+    unanswered, skipped,
     stale,
     conflicts: previews.flatMap(preview => preview.conflicts),
   };
@@ -458,10 +457,11 @@ export function renderHumanReview(review: PlanReview): string {
   }
   if (review.deferred.length > 0) {
     lines.push('');
-    lines.push(`deferred questions (asked first next session): ${review.deferred.join(', ')}`);
+    lines.push(`deferred questions (asked first next session): ${review.deferred.map(questionLabel).join(', ')}`);
   }
+  if (review.skipped.length > 0) lines.push(`skipped questions: ${review.skipped.map(questionLabel).join(', ')}`);
   if (review.unanswered.length > 0) {
-    lines.push(`unanswered questions: ${review.unanswered.join(', ')}`);
+    lines.push(`unanswered questions: ${review.unanswered.map(questionLabel).join(', ')}`);
   }
   return lines.join('\n');
 }

@@ -478,7 +478,8 @@ with the per-field defaults below.
 | `branch_naming`          | `BranchNaming`  | see below      | Per-type branch prefix templates with `{issue}` and `{slug}` interpolation.                |
 | `merge_style`            | enum (below)    | `rebase-merge` | Preferred merge strategy. Matches Gitea/GitHub/GitLab API values.                          |
 | `delete_branch_on_merge` | bool            | `true`         | Delete feature branch after merge.                                                         |
-| `require_ci_green`       | bool            | `true`         | Agents must wait for CI green on `remotes.ci` before declaring done.                       |
+| `require_ci_green`       | bool            | `true`         | Require green CI at `ci_timing`; missing results and API errors refuse pre-merge delivery.                       |
+| `ci_timing`              | enum            | `before-merge` | `before-merge` gates both PR merge routes on the head commit; `after-merge` requires agents to verify default-branch CI after merging. |
 | `require_signed_commits` | bool            | `false`        | Require GPG/SSH-signed commits.                                                            |
 | `committer`              | object          | unset          | Git `name` and `email` identity agents must use for delivery commits.                      |
 | `signing`                | `SigningConfig` | unset          | Commit-signing format, public key identifier, optional key file/program, and enforcement.  |
@@ -486,6 +487,23 @@ with the per-field defaults below.
 | `force_push_policy`      | enum (below)    | `never`        | When force-pushes are permitted.                                                           |
 | `auto_close_issues`      | bool            | `true`         | Include `Closes #N` / `Fixes #N` in PR body or commit message when an issue is referenced. |
 | `issue_comment_on_cycle` | bool            | `true`         | Post AL CYCLE status comments to issue threads from `address-issues` loops.                |
+
+`aiwg-pr merge` checks the PR head through the configured tracker client on both
+merge routes when `require_ci_green` is true and `ci_timing` is `before-merge`.
+Gitea uses combined commit status; GitHub combines commit status and all latest
+check runs, including paginated results. Every check that ran must succeed:
+failing, pending, missing, unknown and API errors refuse the merge. Skipped and
+neutral GitHub checks are ignored, so they are never green on their own. GitHub checks alone or commit statuses alone
+can establish green; an empty source is never itself green. The PR head is
+rechecked before merging, and local merges recheck CI before pushing.
+
+For projects that run CI only after merge, explicitly configure
+`"delivery": { "require_ci_green": true, "ci_timing": "after-merge" }`.
+Use `aiwg config set --project delivery.ci_timing after-merge` or
+`aiwg setup project --ci-timing after-merge`. Verify locally before merging,
+then have the delivery agent wait for green CI on the default branch before
+reporting done. The merge command does not wait for this post-merge run.
+`require_ci_green: false` disables the CI gate regardless of timing.
 
 #### `mode` values
 

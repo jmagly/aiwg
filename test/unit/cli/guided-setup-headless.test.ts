@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guidedInventory } from '../../helpers/guided-setup-fixture.js';
 import { guidedHarness, withoutAnswerMetadata } from '../../helpers/guided-setup-harness.js';
 
+vi.mock('../../../src/discovery/question-presentation.js', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../src/discovery/question-presentation.js')>();
+  return { ...actual, presentInterviewQuestion: vi.fn(actual.presentInterviewQuestion) };
+});
+import { presentInterviewQuestion } from '../../../src/discovery/question-presentation.js';
 vi.mock('../../../src/cli/env.js', () => ({ isInteractive: vi.fn() }));
 vi.mock('../../../src/cli/prompt-utils.js', async importOriginal => ({ ...await importOriginal<object>(), askString: vi.fn(), createPromptInterface: vi.fn() }));
 vi.mock('../../../src/discovery/index.js', async importOriginal => ({ ...await importOriginal<object>(), discoverInventory: vi.fn() }));
@@ -28,6 +33,7 @@ function stored(): SetupPlan {
   return JSON.parse(readFileSync(join(harness.artifacts, 'setup', 'plans', `setup-${workspaceSlug(harness.project)}.json`), 'utf8'));
 }
 beforeEach(() => {
+  vi.mocked(presentInterviewQuestion).mockClear();
   harness = guidedHarness('aiwg-guided-headless-'); inventory = guidedInventory(harness.project);
   vi.mocked(isInteractive).mockReturnValue(false);
   vi.mocked(discoverInventory).mockImplementation(async () => structuredClone(inventory));
@@ -128,7 +134,7 @@ describe('guided setup headless contract', () => {
     vi.mocked(isInteractive).mockReturnValue(true);
     vi.mocked(createPromptInterface).mockReturnValue({ close: vi.fn() } as never);
     vi.mocked(askString).mockImplementation(async () => {
-      const lastQuestion = vi.mocked(console.log).mock.calls.filter(([line]) => typeof line === 'string' && line.startsWith('capabilities.tracker.')).at(-1);
+      const lastQuestion = vi.mocked(presentInterviewQuestion).mock.calls.at(-1)?.[0].topic === 'tracker';
       return lastQuestion ? 'gitea' : 'skip';
     });
     await setupHandler.execute(harness.ctx(['--jev', 'decline', '--scope', 'project', '--primary', 'origin']));

@@ -165,7 +165,7 @@ Before starting the loop, read `.aiwg/aiwg.config` `delivery` via `resolveDelive
 | `branch_naming.prefix_by_type` | Use the `fix/{issue}-{slug}` template when creating the branch. `{issue}` is the issue number, `{slug}` derives from the title. |
 | `auto_close_issues: true` (default) | Include a closing keyword in the PR body so the merge auto-closes the issue. **Same-repo**: `Closes #N`. **Cross-repo** (e.g., AIWG cycle fixing an issue in another repo via the resolved primary remote): the keyword MUST be fully qualified per the `ops-cross-repo` rule — `Closes: <owner>/<repo>#<N>` — otherwise Gitea/GitHub will not auto-close. Acceptable verbs: `Closes:`, `Fixes:`, `Resolves:`. The keyword belongs in the PR body, not the commit message, per `no-attribution`. |
 | `issue_comment_on_cycle: true` (default) | Post AL CYCLE status comments to the issue thread (today's behavior). When `false`, suppress cycle comments — useful for noisy automation. |
-| `require_ci_green: true` (default) | Follow the repository CI policy; when PR CI is disabled, verify locally and require post-merge CI on the default branch. |
+| `require_ci_green: true` (default) | Follow the repository CI policy; when PR CI is disabled, explicitly set `delivery.ci_timing: after-merge`, verify locally and require post-merge CI on the default branch. |
 
 When the project has no `delivery` block, defaults match what this skill does today. No behavior change for existing users.
 

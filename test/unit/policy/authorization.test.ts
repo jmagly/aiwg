@@ -140,6 +140,9 @@ describe('legacy normalization', () => {
 
   it('does not flag the tool-written delivery default as a legacy permission source (#3635)', async () => {
     expect(isDefaultDeliveryPolicy(emptyConfig().delivery)).toBe(true);
+    const { ci_timing: _added, ...earlierDefault } = emptyConfig().delivery!;
+    expect(isDefaultDeliveryPolicy(earlierDefault)).toBe(true);
+    expect(isDefaultDeliveryPolicy({ ...emptyConfig().delivery, ci_timing: 'after-merge' })).toBe(false);
     const dir = await mkdtemp(join(tmpdir(), 'aiwg-auth-delivery-default-'));
     try {
       const config = { ...emptyConfig(), delivery: emptyConfig().delivery };

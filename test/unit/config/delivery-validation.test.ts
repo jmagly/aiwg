@@ -71,3 +71,14 @@ describe('validateDeliverySettings', () => {
     ]);
   });
 });
+
+// #4979: loader validation must reject accidental implicit CI bypasses.
+it('validates explicit CI timing and resolves the pre-merge default', async () => {
+  const { resolveDelivery } = await import('../../../src/config/aiwg-config.js');
+  expect(resolveDelivery(undefined).ci_timing).toBe('before-merge');
+  for (const ci_timing of ['before-merge', 'after-merge'] as const) {
+    expect(validateDeliverySettings({ delivery: { ci_timing } })).toEqual([]);
+    expect(resolveDelivery({ ci_timing }).ci_timing).toBe(ci_timing);
+  }
+  for (const ci_timing of ['auto', null, false]) expect(validateDeliverySettings({ delivery: { ci_timing } } as never)).toEqual(['delivery.ci_timing must be before-merge or after-merge']);
+});

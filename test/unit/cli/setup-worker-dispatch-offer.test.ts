@@ -44,7 +44,7 @@ function readConfig(dir: string): Record<string, unknown> {
 /**
  * Fake readline interface that answers the fixed, known sequence of
  * `applyInteractivePrompts` questions (primary, issueProvider, issueTracker,
- * ci, deliveryMode, defaultBranch, requireCiGreen, autoCloseIssues,
+ * ci, deliveryMode, defaultBranch, requireCiGreen, ciTiming, autoCloseIssues,
  * forcePushPolicy, requireSignedCommits, providersRaw), then answers the
  * final (conditional) worker-dispatch question with `workerDispatchAnswer`.
  * Every answer except `primary`/`issueTracker`/`ci`/`defaultBranch` is '' so
@@ -53,7 +53,7 @@ function readConfig(dir: string): Record<string, unknown> {
  * explicit non-empty value to satisfy `validateSetupConfig`.
  */
 function fixedPromptQueue(): string[] {
-  return ['origin', '', 'origin', 'origin', '', 'main', '', '', '', '', ''];
+  return ['origin', '', 'origin', 'origin', '', 'main', '', '', '', '', '', ''];
 }
 
 function fakeRl(workerDispatchAnswer: string): ReadlineInterface {

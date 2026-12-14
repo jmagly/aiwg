@@ -29,6 +29,7 @@ import { sameSkillOwner } from '../../providers/skill-ownership.mjs';
 import { resolveOmpPaths } from '../../providers/omp-paths.mjs';
 import YAML from 'yaml';
 import { CommandHandler, HandlerContext, HandlerResult } from './types.js';
+import { withDeploymentRemovalReporting } from '../../providers/deployment-removal-reporting.mjs';
 import { createScriptRunner } from './script-runner.js';
 import { finalizePreparedProvider, prepareProviderDeployments } from '../services/provider-prepare-coordinator.js';
 import { deployEachProvider, resultForProvider } from './use-provider-results.js';
@@ -2663,7 +2664,7 @@ export class UseHandler implements CommandHandler {
     return { exitCode: 0, message: USE_HELP, rawOutput: true };
   }
 
-  execute = withDeploymentAuthorization('use', async (ctx: HandlerContext): Promise<HandlerResult> => {
+  execute = withDeploymentAuthorization('use', withDeploymentRemovalReporting(async (ctx: HandlerContext): Promise<HandlerResult> => {
     const selectedCopy = await executeCopySelection(ctx, next => this.execute(next));
     if (selectedCopy) return selectedCopy;
     if (ctx.args.includes('--declare')) return (await import('./bundle-declaration.js')).declareBundle(ctx);
@@ -2713,7 +2714,7 @@ export class UseHandler implements CommandHandler {
         journal?.dispose();
       }
     });
-  });
+  }));
 
   private async executeDeployment(ctx: HandlerContext): Promise<HandlerResult> {
     // Normalize the physical framework directory just as addon folder aliases

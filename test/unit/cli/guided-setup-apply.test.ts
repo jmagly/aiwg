@@ -270,7 +270,7 @@ describe('guided setup review and apply', () => {
   it.each([false, true])('writes explicit %s delivery policy answers instead of their defaults', async answer => {
     const answers: SetupPlan['answers'] = {};
     const put = (id: string, value: PlanValue) => { answers[id] = { value, source: 'interview', answeredAt: INTERVIEW_TIME }; };
-    const delivery = { require_ci_green: answer, auto_close_issues: answer, issue_comment_on_cycle: answer };
+    const delivery = { ci_timing: answer ? 'before-merge' : 'after-merge', require_ci_green: answer, auto_close_issues: answer, issue_comment_on_cycle: answer };
     put(questionId('targets', 'workspaces', harness.project), [harness.project]);
     put(questionId('tools', 'provider', harness.project, 'codex'), true);
     put(questionId('capabilities', 'delivery', harness.project), delivery);

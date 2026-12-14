@@ -20,8 +20,9 @@ The simplest setup is to paste this into a supported AI provider:
 ```text
 Install or repair AIWG for this project by following
 https://aiwg.io/setup.aiwg.yaml
-Explain the plan before changing anything, preserve my existing work, and ask
-me only for choices you cannot safely determine.
+Inspect without changing anything, then show the plan and wait for my approval.
+Preserve my existing work. After approval, run the guided setup interview,
+review my choices, and wait for my approval before applying the saved plan.
 ```
 
 The installer detects old, broken, duplicate, and development-mode installs,

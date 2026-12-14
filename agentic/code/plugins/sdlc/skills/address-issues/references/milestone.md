@@ -166,7 +166,8 @@ delivery gate as pending; worker completion alone never satisfies it.
 
 Use the **Verification oracle checklist** PR evidence block. Include required
 local checks and counts. When PR CI is disabled, local verification precedes
-merge; `delivery.require_ci_green` gates the post-merge run on the default branch.
+merge; explicitly set `delivery.ci_timing: after-merge` so
+`delivery.require_ci_green` gates the post-merge run on the default branch.
 
 ## 6. Close with merge evidence
 

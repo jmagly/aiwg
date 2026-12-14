@@ -558,9 +558,15 @@
           "type": "boolean",
           "description": "Delete the feature branch after merge. Default true."
         },
+        "ci_timing": {
+          "type": "string",
+          "enum": ["before-merge", "after-merge"],
+          "default": "before-merge",
+          "description": "When CI must be green: before-merge checks the PR head; after-merge requires agents to verify the default branch after merging."
+        },
         "require_ci_green": {
           "type": "boolean",
-          "description": "Agent must wait for CI green before declaring done. Default true."
+          "description": "Require green CI at delivery.ci_timing before declaring done; before-merge refuses missing status and API errors. Default true."
         },
         "require_signed_commits": {
           "type": "boolean",

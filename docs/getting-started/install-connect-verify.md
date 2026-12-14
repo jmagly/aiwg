@@ -17,8 +17,10 @@ Install or repair AIWG for this project by following
 https://aiwg.io/setup.aiwg.yaml
 
 First identify the project root and provider. Inspect the current installation
-without changing it, explain the plan and files that may change, preserve my
-existing work, and ask me only for choices you cannot safely determine. Use the
+without changing it, then show the plan and wait for my approval. Explain the
+files that may change and preserve my existing work. After approval, run the
+guided setup interview, review my choices, and wait for my approval before
+applying the saved plan. Use the
 complete supported AIWG setup unless this project already declares a narrower
 policy. When finished, verify the engagement state and report the evidence in
 plain language.
@@ -28,6 +30,19 @@ The linked installer is designed for agent use. It recognizes healthy,
 outdated, incomplete, duplicate, and source-checkout installations. A healthy
 installation should not be replaced merely because the agent was asked to
 check it.
+
+## A prompt for updates
+
+In the project where AIWG is already installed, paste:
+
+```text
+Update AIWG in this project. Inspect the current installation without changing
+anything, then show the plan and wait for my approval. Preserve my existing
+project settings and work. After approval, run `aiwg refresh`, read its result,
+and report what changed and whether AIWG is ready. If it reports
+`Refresh incomplete`, say so clearly, explain the remaining steps, and do not
+claim the update succeeded.
+```
 
 ## What the agent should do
 

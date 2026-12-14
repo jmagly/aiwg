@@ -201,6 +201,19 @@ aiwg run skill aiwg-pr -- merge <number> --mirror <remote>
 ```
 
 `delivery.merge` selects `tracker` (the default), `local`, or `local-signed`.
+When `delivery.require_ci_green` is true (default), `delivery.ci_timing`
+defaults to `before-merge`. Both routes require green CI for the exact PR head:
+Gitea combined statuses; GitHub combined statuses plus all latest check runs.
+Missing, pending, failing, unknown and API-error results refuse the merge and
+name the commit and governing settings. Only successful check conclusions count
+as green. The head is rechecked before merge; local delivery rechecks CI before
+push. `require_ci_green: false` preserves delivery without CI checks.
+
+Projects running CI only after merge must explicitly set
+`delivery.ci_timing: after-merge` (setup: `--ci-timing after-merge`), verify
+locally, merge, then wait for green default-branch CI before declaring done.
+The merge command does not wait for the post-merge run.
+
 Unsigned projects need no signing setup. Signed local merges are recommended
 where repository policy permits them: run `aiwg steward signed-merges` for a
 preview and setup instructions, or `--skip` to preserve current settings.
@@ -238,14 +251,16 @@ git fetch origin
 
 Only `ready=true` (up-to-date plus fresh verification) may be reported as
 ready to merge. Where PRs do not run CI, the required verification is the
-project's local verification; CI status then applies to the post-merge run.
+project's local verification; explicitly set `delivery.ci_timing: after-merge`
+to apply CI status to the post-merge run.
 
 ### 9. CI green before done
 
 A commit isn't done until CI is green. After push:
 
 Inspect the latest run on the configured `remotes.ci` tracker. Where PRs do
-not run CI, this check applies to the post-merge run on the default branch.
+not run CI, explicitly configure `delivery.ci_timing: after-merge`; this
+check then applies to the post-merge run on the default branch.
 
 AIWG CI runs ~2 minutes. **Wait for it.** If it fails:
 
