@@ -1,6 +1,7 @@
 // Transform AIWG skill instructions and metadata for Codex deployment.
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseFrontmatter } from '../agents/providers/base-frontmatter.mjs';
 import { skillMatchesProvider } from '../agents/providers/base.mjs';
 
 const MAX_NAME_LENGTH = 100;
@@ -18,11 +19,7 @@ export function stripWrappingQuotes(value) {
 }
 
 function yamlDoubleQuoted(value) {
-  return String(value ?? '')
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\r?\n/g, ' ')
-    .trim();
+  return JSON.stringify(String(value ?? '')).slice(1, -1);
 }
 
 function codexDisplayName(skillName) {
@@ -73,21 +70,8 @@ function resolveSkillModelPolicy(frontmatter) {
  */
 function parseSkillContent(content, skillName) {
   // Try YAML frontmatter format first
-  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-  if (fmMatch) {
-    const [, frontmatter, body] = fmMatch;
-    const metadata = {};
-
-    // Parse YAML-like frontmatter
-    for (const line of frontmatter.split('\n')) {
-      const colonIdx = line.indexOf(':');
-      if (colonIdx > 0) {
-        const key = line.slice(0, colonIdx).trim();
-        const value = line.slice(colonIdx + 1).trim();
-        metadata[key] = stripWrappingQuotes(value);
-      }
-    }
-
+  const { frontmatter, metadata, body } = parseFrontmatter(content);
+  if (frontmatter !== null) {
     return { metadata, body, modelPolicy: resolveSkillModelPolicy(frontmatter) };
   }
 
@@ -170,8 +154,8 @@ export function transformToCodexSkill(skillDir) {
   const { metadata, body, modelPolicy } = parsed;
 
   // Validate and truncate
-  const name = (metadata.name || path.basename(skillDir)).slice(0, MAX_NAME_LENGTH);
-  let description = metadata.description || '';
+  const name = String(metadata.name || path.basename(skillDir)).slice(0, MAX_NAME_LENGTH);
+  let description = String(metadata.description ?? '');
 
   // Codex REQUIRES a non-empty description — it rejects SKILL.md files that
   // lack one. Fail loudly rather than silently writing `description: ""`

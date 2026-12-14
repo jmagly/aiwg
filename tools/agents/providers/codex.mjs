@@ -172,10 +172,10 @@ export function renderAgentToml(srcPath, content, models) {
   if (!frontmatter) {
     throw new Error(`Codex agent ${srcPath} is missing YAML frontmatter`);
   }
-  const metadata = loadYaml(frontmatter) || {};
+  const metadata = loadYaml(`${frontmatter}\n`) || {};
 
   const name = cleanYamlScalar(metadata.name) || path.basename(srcPath, '.md');
-  const description = cleanYamlScalar(metadata.description);
+  const description = String(metadata.description ?? '');
   const instructions = body.trim();
   if (!description) throw new Error(`Codex agent ${srcPath} is missing description`);
   if (!instructions) throw new Error(`Codex agent ${srcPath} has no developer instructions`);

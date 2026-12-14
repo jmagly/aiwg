@@ -1,3 +1,4 @@
+import { yamlScalar } from '../../utils/frontmatter.mjs';
 /**
  * Command generation and deployment
  */
@@ -193,7 +194,7 @@ export async function generateCommand(options: CommandOptions): Promise<Generate
   const skillContent = `---
 name: ${options.name}
 namespace: aiwg
-description: ${options.description}
+description: ${yamlScalar(options.description)}
 commandHint:
   modelRole: ${modelRole}
   modelTier: ${modelTier}

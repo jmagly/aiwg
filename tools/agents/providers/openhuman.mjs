@@ -1,3 +1,4 @@
+import { preserveDescription } from './base-frontmatter.mjs';
 /**
  * OpenHuman provider (tinyhumansai/openhuman) — Tier-1 deployment.
  *
@@ -119,7 +120,7 @@ export function transformSkillFrontmatter(content) {
     .replace(/^platforms:\s*\[[^\]]*\]\n?/m, '')
     .replace(/^platforms:\s*\n(?:[ \t]+-[ \t]+\S[^\n]*\n?)*/m, '');
 
-  return `---\n${fm.trimEnd()}\n${body}`;
+  return preserveDescription(content, `---\n${fm.trimEnd()}\n${body}`);
 }
 
 // ============================================================================

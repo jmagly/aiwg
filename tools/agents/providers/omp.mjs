@@ -17,7 +17,7 @@ export const capabilities = { skills: true, rules: true, yamlFormat: true, aggre
 const hash = value => createHash('sha256').update(value).digest('hex');
 function parse(content) {
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
-  return match ? { metadata: YAML.parse(match[1]) || {}, body: match[2] } : { metadata: {}, body: content };
+  return match ? { metadata: YAML.parse(`${match[1]}\n`) || {}, body: match[2] } : { metadata: {}, body: content };
 }
 const render = (metadata, body) => `---\n${YAML.stringify(metadata)}---\n\n${body.trim()}\n`;
 function diagnostic(opts, message) { opts.diagnostics?.push(message); if (!opts.quiet) console.warn(`OMP: ${message}`); }

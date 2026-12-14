@@ -1,3 +1,4 @@
+import { preserveDescription } from './base-frontmatter.mjs';
 import { importImpl } from '../../_resolve-impl.mjs';
 /**
  * Hermes Agent Provider
@@ -160,7 +161,7 @@ export function transformHermesSkillContent(content) {
 
   let frontmatter;
   try {
-    frontmatter = parseYaml(match[1]);
+    frontmatter = parseYaml(`${match[1]}\n`);
   } catch {
     return stripped;
   }
@@ -179,7 +180,7 @@ export function transformHermesSkillContent(content) {
   metadata.hermes = { tags };
 
   const body = stripped.slice(match[0].length);
-  return `---\n${stringifyYaml(frontmatter).trimEnd()}\n---\n${body}`;
+  return preserveDescription(content, `---\n${stringifyYaml(frontmatter).trimEnd()}\n---\n${body}`);
 }
 
 // ============================================================================

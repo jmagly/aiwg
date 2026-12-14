@@ -1,3 +1,4 @@
+import { preserveDescription } from './base-frontmatter.mjs';
 import { deployCursorPromptDiscovery } from './cursor-prompt-discovery.mjs';
 import { withModelWrapper } from './model-wrapper.mjs';
 /**
@@ -176,11 +177,11 @@ export function transformRule(srcPath, content, opts) {
         mergedFm += `\nglobs: '${globValue}'`;
       }
       mergedFm += '\nalwaysApply: false';
-      return `---\n${mergedFm}\n---\n${body}`;
+      return preserveDescription(content, `---\n${mergedFm}\n---\n${body}`);
     }
 
     const updatedFm = existingFm.trimEnd() + '\nalwaysApply: true';
-    return `---\n${updatedFm}\n---\n${body}`;
+    return preserveDescription(content, `---\n${updatedFm}\n---\n${body}`);
   }
 
   // No (proper) frontmatter — prepend a minimal MDC block.

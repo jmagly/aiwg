@@ -1,3 +1,4 @@
+import { parseFrontmatter } from './base-frontmatter.mjs';
 /**
  * OpenClaw behavior → hook translator (PUW-008 / #1109, PUW-009 / #1110).
  *
@@ -34,90 +35,12 @@ import * as path from 'node:path';
  * Parse YAML frontmatter from BEHAVIOR.md. Returns null when no frontmatter
  * is present or the parse fails — the caller skips translation in that case.
  *
- * Lightweight parser that handles the subset of YAML used in BEHAVIOR.md
- * frontmatter (key:value, lists, nested maps). For broader YAML support a
- * library would be needed, but the format is constrained.
  */
 function parseBehaviorFrontmatter(content) {
-  const match = /^---\s*\n([\s\S]*?)\n---/.exec(content);
-  if (!match) return null;
-
-  const fmRaw = match[1];
-  const lines = fmRaw.split('\n');
-  const frontmatter = {};
-
-  // Top-level fields we care about
-  let inHooks = false;
-  let currentEvent = null;
-  let currentEntry = null;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (!line.trim()) continue;
-
-    // Top-level fields (no indentation)
-    if (!/^\s/.test(line)) {
-      inHooks = false;
-      currentEvent = null;
-      currentEntry = null;
-
-      const nameMatch = /^name:\s*(.+)/.exec(line);
-      if (nameMatch) { frontmatter.name = nameMatch[1].trim(); continue; }
-
-      const versionMatch = /^version:\s*(.+)/.exec(line);
-      if (versionMatch) { frontmatter.version = versionMatch[1].trim(); continue; }
-
-      const descMatch = /^description:\s*(.+)?/.exec(line);
-      if (descMatch) {
-        // Multi-line descriptions continue until next top-level key.
-        let desc = (descMatch[1] || '').trim();
-        let j = i + 1;
-        while (j < lines.length && /^\s+/.test(lines[j]) && !/^\s+\w+:/.test(lines[j])) {
-          desc += ' ' + lines[j].trim();
-          j++;
-        }
-        frontmatter.description = desc;
-        i = j - 1;
-        continue;
-      }
-
-      if (/^hooks:/.test(line)) {
-        inHooks = true;
-        frontmatter.hooks = {};
-        continue;
-      }
-      continue;
-    }
-
-    // Inside `hooks:` block
-    if (inHooks) {
-      // Event key (one level of indentation, ends with colon, no list dash)
-      const eventMatch = /^\s{2,4}([a-z_][a-z0-9_]*):\s*$/i.exec(line);
-      if (eventMatch) {
-        currentEvent = eventMatch[1];
-        frontmatter.hooks[currentEvent] = [];
-        currentEntry = null;
-        continue;
-      }
-
-      // List entry start (dash with field)
-      const listStart = /^\s+-\s*(\w+):\s*(.+)?/.exec(line);
-      if (listStart && currentEvent) {
-        currentEntry = { [listStart[1]]: (listStart[2] || '').trim().replace(/^['"]|['"]$/g, '') };
-        frontmatter.hooks[currentEvent].push(currentEntry);
-        continue;
-      }
-
-      // Continuation field within a list entry
-      const fieldMatch = /^\s+(\w+):\s*(.+)/.exec(line);
-      if (fieldMatch && currentEntry) {
-        currentEntry[fieldMatch[1]] = fieldMatch[2].trim().replace(/^['"]|['"]$/g, '');
-        continue;
-      }
-    }
-  }
-
-  return frontmatter;
+  try {
+    const { frontmatter, metadata } = parseFrontmatter(content);
+    return frontmatter === null ? null : metadata;
+  } catch { return null; }
 }
 
 /** Encode a complete YAML double-quoted scalar. */

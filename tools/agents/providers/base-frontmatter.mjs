@@ -1,5 +1,8 @@
 // Shared provider frontmatter utilities.
 import { path } from './base-runtime.mjs';
+import { importImpl } from '../../_resolve-impl.mjs';
+const { splitFrontmatter, parseYamlMetadata, yamlField, yamlScalar, preserveDescription } = await importImpl(import.meta.url, 'utils/frontmatter.mjs');
+export { yamlField, yamlScalar, preserveDescription };
 
 
 /**
@@ -7,22 +10,12 @@ import { path } from './base-runtime.mjs';
  * Returns { frontmatter: string, body: string, metadata: object }
  */
 export function parseFrontmatter(content) {
-  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
-  if (!fmMatch) {
-    return { frontmatter: null, body: content, metadata: {} };
-  }
-
-  const [, rawFrontmatter, body] = fmMatch;
+  const { frontmatter: rawFrontmatter, body } = splitFrontmatter(content);
+  if (rawFrontmatter === null) return { frontmatter: null, body, metadata: {} };
   const frontmatter = rawFrontmatter.replace(/\r\n/g, '\n');
-
-  // Parse simple YAML key-value pairs
-  const metadata = {};
-  for (const line of frontmatter.split('\n')) {
-    const match = line.match(/^(\w+):\s*(.+)$/);
-    if (match) {
-      metadata[match[1]] = match[2].trim();
-    }
-  }
+  // Preserve the public metadata projection's word-key contract.
+  const metadata = Object.fromEntries(Object.entries(parseYamlMetadata(frontmatter))
+    .filter(([key]) => /^\w+$/.test(key)));
 
   return { frontmatter, body, metadata };
 }
@@ -35,7 +28,7 @@ export function stringifyFrontmatter(metadata, body) {
   const lines = ['---'];
   for (const [key, value] of Object.entries(metadata)) {
     if (value !== undefined && value !== null) {
-      lines.push(`${key}: ${value}`);
+      lines.push(`${key}: ${yamlScalar(value)}`);
     }
   }
   lines.push('---');
@@ -142,6 +135,7 @@ export function inferAgentCategory(name, body) {
  */
 export function parseTools(toolsString) {
   if (!toolsString) return [];
+  if (Array.isArray(toolsString)) return toolsString;
 
   if (toolsString.startsWith('[')) {
     try {

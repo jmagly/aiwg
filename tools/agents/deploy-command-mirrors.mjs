@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { yamlScalar } from "./providers/base-frontmatter.mjs";
 import { addManagedMarker, collectFrameworkArtifacts, contentHash, extractFrameworkSlug, getAddonSkillDirs, listSkillDirs, parseFrontmatter, updateSidecarManifest } from "./providers/base.mjs";
 
 const MIRRORED_STANDARD_COMMAND_SKILLS = new Set([
@@ -152,7 +153,7 @@ function parseSkillCommandHint(raw) {
   return hint;
 }
 
-function skillToCommandContent(skillDir) {
+export function skillToCommandContent(skillDir) {
   const skillName = path.basename(skillDir);
   const skillPath = path.join(skillDir, 'SKILL.md');
   const raw = fs.readFileSync(skillPath, 'utf8');
@@ -166,7 +167,7 @@ function skillToCommandContent(skillDir) {
     ...(policy.modelRationale ? [`aiwg-model-rationale: ${policy.modelRationale}`] : []),
   ] : [];
 
-  return `---\nname: ${skillName}\ndescription: ${description}\n${policyLines.join('\n')}${policyLines.length ? '\n' : ''}---\n\n${body.trim()}\n`;
+  return `---\nname: ${skillName}\ndescription: ${yamlScalar(description)}\n${policyLines.join('\n')}${policyLines.length ? '\n' : ''}---\n\n${body.trim()}\n`;
 }
 
 export function mirrorSkillsAsCommands(provider, target, srcRoot, opts) {

@@ -1,3 +1,4 @@
+import { yamlField } from './base-frontmatter.mjs';
 /**
  * Pi Coding Agent provider.
  *
@@ -69,7 +70,7 @@ export function transformCommand(_srcPath, content) {
 
   const frontmatter = match[1];
   const body = match[2].trim();
-  const description = frontmatter.match(/^description:\s*(.+)$/m)?.[1]?.trim()
+  const description = yamlField(frontmatter, 'description')
     || body.split(/\r?\n/).find(line => line.trim())?.trim()
     || 'AIWG prompt template';
   const argumentHint = frontmatter.match(/^argument-hint:\s*(.+)$/m)?.[1]?.trim();

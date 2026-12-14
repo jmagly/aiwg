@@ -1,3 +1,4 @@
+import { yamlScalar } from '../../utils/frontmatter.mjs';
 /**
  * Command templates for different command types
  */
@@ -45,8 +46,8 @@ export function generateFrontmatter(
 
 return `---
 name: ${name}
-description: ${description}
-args: ${argsString}
+description: ${yamlScalar(description)}
+args: ${yamlScalar(argsString)}
 commandHint:
   modelRole: ${modelRole}
   modelTier: ${modelTier}
