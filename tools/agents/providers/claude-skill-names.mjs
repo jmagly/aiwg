@@ -6,6 +6,7 @@ import { migrateSkillName } from './base-skill-migration.mjs';
 import { parseFrontmatter } from './base-frontmatter.mjs';
 import { skillMatchesProvider } from './base-models-platforms.mjs';
 import { isPrStewardGuidance } from './claude-pr-steward.mjs';
+import { normalizeSkillFrontmatter } from './skill-frontmatter.mjs';
 
 const inventory = JSON.parse(fs.readFileSync(new URL('./claude-builtins.json', import.meta.url), 'utf8'));
 export const CLAUDE_BUILTINS = new Set([...inventory.bundledSkills, ...inventory.unshadowableCommands, ...inventory.reservedFolders]);
@@ -28,8 +29,9 @@ export function validateClaudeCommands(files) {
     assertAvailable(metadata(fs.readFileSync(file, 'utf8')).name, file);
   }
 }
-export function resolveClaudeSkillName(dir) {
-  const content = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+export function resolveClaudeSkillName(dir, opts = {}) {
+  const file = path.join(dir, 'SKILL.md');
+  const content = normalizeSkillFrontmatter(fs.readFileSync(file, 'utf8'), opts.logicalInputPath?.(file) || file);
   const slug = path.basename(dir);
   if (!skillMatchesProvider(content, 'claude')) return slug;
   const data = metadata(content);
@@ -55,7 +57,7 @@ export function claudeKernelNames(names) {
 }
 export function prepareClaudeSkills(dirs, standard, kernel, opts, transform) {
   // Validate the entire batch before any writes, including index-only skills.
-  const names = new Map(dirs.map(dir => [dir, resolveClaudeSkillName(dir)]));
+  const names = new Map(dirs.map(dir => [dir, resolveClaudeSkillName(dir, opts)]));
   const renamed = new Set([...names].filter(([dir, name]) => name !== path.basename(dir)).map(([, name]) => name));
   migrateClaudeReservedSkills(kernel, opts);
   migrateClaudeReservedSkills(standard, opts);

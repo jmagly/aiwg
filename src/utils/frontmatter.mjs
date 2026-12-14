@@ -44,6 +44,26 @@ export function parseYamlMetadata(frontmatter) {
   return typeof metadata === 'object' && !Array.isArray(metadata) ? metadata : recoverMetadata(frontmatter);
 }
 
+/** Repair only plain prose fields; every other byte must remain valid YAML. */
+export function repairYamlFields(frontmatter, keys) {
+  const fields = topLevelFields(frontmatter);
+  const metadata = parseYamlMetadata(frontmatter);
+  let repaired = frontmatter;
+  for (const { key, lines } of fields) {
+    if (!keys.includes(key)) continue;
+    try { parse(`${lines.join('\n')}\n`); continue; } catch { /* recover prose below */ }
+    const raw = lines[0].slice(key.length + 1).trim();
+    if (!raw || /^[\[\]{},'"|>&*!%@`]/.test(raw)
+      || lines.slice(1).some(line => line.trim() && !/^\s*#/.test(line))) {
+      throw new Error(`cannot safely recover ${key}; quote the value with YAML double quotes`);
+    }
+    // Replace the exact field span, preserving unknown keys, comments and restrictions.
+    repaired = repaired.replace(lines.join('\n'), () => `${key}: ${yamlScalar(metadata[key])}\n`);
+  }
+  parse(`${repaired}\n`); // Reject duplicate keys, damaged restrictions and ambiguous structure.
+  return repaired;
+}
+
 export function yamlScalar(value, original) {
   // Retain a correct single-line spelling, including existing quote style.
   if (original && !/[\r\n]/.test(original)) {

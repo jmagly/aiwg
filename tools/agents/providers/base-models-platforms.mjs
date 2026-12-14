@@ -4,6 +4,7 @@ const { preserveDescription } = await importImpl(import.meta.url, 'utils/frontma
 import { fileURLToPath } from 'node:url';
 import { resolveAiwgRoot } from './base-inventory.mjs';
 import { createRequire, fs, os, path, yaml } from './base-runtime.mjs';
+import { normalizeSkillFrontmatter } from './skill-frontmatter.mjs';
 
 
 // ============================================================================
@@ -191,7 +192,8 @@ export function parseSkillPlatforms(content) {
  * Returns true if a skill (given its source content) should be deployed to the given provider.
  * If no provider is specified, always returns true.
  */
-export function skillMatchesProvider(content, provider) {
+export function skillMatchesProvider(content, provider, source) {
+  if (source) content = normalizeSkillFrontmatter(content, source);
   if (!provider) return true;
 
   const platforms = parseSkillPlatforms(content);

@@ -1052,6 +1052,19 @@ export function buildDryRunUseResult(options: {
   };
 }
 
+export interface ProjectLocalFailure { provider: string; message: string }
+
+/** Keep a finished deployment, but never call it ready while a project bundle was left out. */
+export function withProjectLocalFailures(
+  result: ProviderDeploymentVerification, failures: ProjectLocalFailure[],
+): ProviderDeploymentVerification {
+  if (!failures.length) return result;
+  return { ...result,
+    outcome: result.outcome === 'failed' ? 'failed' : 'degraded',
+    findings: [...result.findings, ...failures.map(failure => finding(result.provider, 'project-local-not-deployed',
+      'advisory', failure.message, 'Correct the file named above, then run the same aiwg use command again.'))] };
+}
+
 export function aggregateUseDeploymentResult(options: {
   projectRoot: string;
   frameworkRoot: string;

@@ -4,6 +4,7 @@ import { contentHash, ensureDir, readSidecarManifest, resolveFrameworkWorkspaceR
 import { PROVIDER_TO_PLATFORM, injectPlatformInContent, skillMatchesProvider } from './base-models-platforms.mjs';
 import { injectBoundRules } from './base-contract.mjs';
 import { stagedSkillOptions } from './staged-skill-context.mjs';
+import { normalizeSkillFrontmatter } from './skill-frontmatter.mjs';
 import { getFrameworksForMode } from './base-framework-discovery.mjs';
 
 
@@ -53,7 +54,7 @@ export function deploySkillDir(skillDir, destDir, opts) {
   const skillMdPath = path.join(skillDir, 'SKILL.md');
   if (provider && fs.existsSync(skillMdPath)) {
     const skillContent = fs.readFileSync(skillMdPath, 'utf8');
-    if (!skillMatchesProvider(skillContent, provider)) {
+    if (!skillMatchesProvider(skillContent, provider, opts.logicalInputPath?.(skillMdPath) || skillMdPath)) {
       if (verbose) console.log(`skip (platform restricted): ${skillName}`);
       return;
     }
@@ -84,6 +85,7 @@ export function deploySkillDir(skillDir, destDir, opts) {
 
         // Inject target platform into SKILL.md — replaces [all] token with [provider-name]
         if (entry.name === 'SKILL.md' && provider) {
+          srcContent = normalizeSkillFrontmatter(srcContent, opts.logicalInputPath?.(srcPath) || srcPath);
           const platformName = PROVIDER_TO_PLATFORM[provider] || provider;
           srcContent = injectPlatformInContent(srcContent, platformName);
 
