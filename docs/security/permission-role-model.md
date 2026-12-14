@@ -54,14 +54,20 @@ tracker-cycle comments, and commit-signing enforcement. It never infers an
 undeclared repository action. Existing normalized configuration is returned
 unchanged, making repeated runs idempotent.
 
-Apply creates a timestamped `.aiwg/backups/aiwg.config.permissions-*.bak`, then
-uses the config writer's same-directory atomic rename. To recover, inspect the
-backup and replace `.aiwg/aiwg.config`; then rerun audit. Conflicting or unknown
-references remain errors and authorization stays fail-closed.
+`--dry-run` prints every file it would write and a digest of the whole change, and
+changes nothing. `--apply` prints the same change and asks a person in the terminal
+to approve it. Without a terminal it stops, and `--yes` does not approve it. It also
+stops when a policy requires signed approval: use
+[`aiwg config authorization adoption-plan`](../configuration/hitl-authorization.md)
+there. If a file changes while you are deciding, nothing is written. A project with no
+old permissions gets an empty deny-by-default block, which grants nothing and needs no
+approval.
 
-Legacy standalone YAML manifests are reported rather than silently deleted.
-Normalize their grants into the project config, verify the audit, and remove the
-obsolete file in a separately reviewed change.
+After approval, the old config is saved as
+`.aiwg/backups/aiwg.config.permissions-<digest>.bak` and old standalone manifests are
+renamed to `*.migrated.bak`. To go back, restore the backup over `.aiwg/aiwg.config`
+and run the audit again. Conflicting or unknown references stay errors, and access
+stays denied.
 
 ## Commit signer
 

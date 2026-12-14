@@ -76,9 +76,11 @@ Evidence must be a regular file of up to 1 MiB, named with `--evidence-file`
 invalid, or a file changes while the plan is being made, the command stops with an
 error instead of showing a partial plan.
 
-`aiwg steward permissions migrate --apply` is different: it converts old permissions
-directly, without asking anyone to approve them again. Review this plan first, and
-don't use that command to gain permission.
+`aiwg steward permissions migrate --apply` is a different, one-step route: it converts
+all old permissions at once. It shows every change and asks you to approve in the
+terminal before it writes anything. Without a terminal it stops, and `--yes` does not
+approve it. If a policy requires signed approval, use this plan instead. Preview the
+conversion with `--dry-run`.
 
 ## Resolver and precedence
 

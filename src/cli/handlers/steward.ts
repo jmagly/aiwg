@@ -28,13 +28,9 @@ import {
   type ProviderCapabilities,
   type FeatureKey,
 } from '../../providers/capability-matrix.js';
-import { getProjectDir, readAiwgConfig, writeAiwgConfig } from '../../config/aiwg-config.js';
-import {
-  auditLegacyPermissions,
-  archiveLegacyPermissionManifests,
-  backupConfig,
-  normalizeProjectPermissions,
-} from '../../policy/authorization.js';
+import { getProjectDir, readAiwgConfig } from '../../config/aiwg-config.js';
+import { auditLegacyPermissions } from '../../policy/authorization.js';
+import { migrateStewardPermissions } from './steward-permissions-migrate.js';
 import { capabilityProviderId, normalizeProviderId, resolveActiveProvider } from '../provider-resolution.js';
 import {
   discoverProjectLocalBundles,
@@ -148,8 +144,8 @@ async function handleSteward(args: string[], ctx?: HandlerContext): Promise<void
                                                   Emit a capability-bound wrapper launch envelope
     aiwg steward authorization                    HITL policy and grants: inspect/validate/preview/enable/revoke/list/show/search/explain/verify
     aiwg steward permissions audit                Find normalized-model errors and legacy grants
-    aiwg steward permissions migrate --dry-run    Preview legacy permission normalization
-    aiwg steward permissions migrate --apply      Back up and atomically normalize config
+    aiwg steward permissions migrate --dry-run    Show the exact changes; writes nothing
+    aiwg steward permissions migrate --apply      Ask for approval, back up, then convert
 
   Providers:
     antigravity (agy), claude-code, codex, copilot, cursor, deepseek-harness (dsh), factory, opencode, pi, omp, warp, devin, hermes, openclaw
@@ -195,6 +191,7 @@ async function handleSteward(args: string[], ctx?: HandlerContext): Promise<void
       return;
     }
     const projectDir = ctx ? getProjectDir(ctx, args) : process.cwd();
+    if (operation === 'migrate') return migrateStewardPermissions(projectDir, args.slice(2), ctx);
     const config = await readAiwgConfig(projectDir);
     if (!config) throw new AiwgError({
       code: 'ERR_CONFIG_NOT_FOUND',
@@ -211,38 +208,6 @@ async function handleSteward(args: string[], ctx?: HandlerContext): Promise<void
         hint: 'Correct the reported references; authorization remains fail-closed.',
         exitCode: EXIT_CODES.CONFIG,
       });
-      return;
-    }
-    if (operation === 'migrate') {
-      const apply = args.includes('--apply');
-      const dryRun = args.includes('--dry-run');
-      if (apply === dryRun) throw new AiwgError({
-        code: 'ERR_USAGE_PERMISSION_MIGRATION_MODE',
-        message: 'Choose exactly one of --dry-run or --apply.',
-        exitCode: EXIT_CODES.USAGE,
-      });
-      const normalized = await normalizeProjectPermissions(projectDir, config);
-      if (normalized === config) {
-        console.log('  ✓ Permission model is already normalized; no changes needed.');
-        return;
-      }
-      const diagnostics = await auditLegacyPermissions(projectDir, config);
-      const legacyCount = diagnostics.filter(d => d.code.startsWith('legacy-')).length;
-      if (legacyCount === 0 && !config.authorization) {
-        // Nothing legacy to convert: the only work is writing the initial
-        // default-deny block, which is what clears doctor's warning (#2563).
-        console.log(`  ${dryRun ? 'Would write' : 'Writing'} an initial default-deny authorization block (no legacy permission sources found).`);
-      } else {
-        console.log(`  ${dryRun ? 'Would normalize' : 'Normalizing'} ${legacyCount} legacy permission source(s).`);
-      }
-      console.log(`  Result: ${Object.keys(normalized.authorization?.permissions ?? {}).length} permissions, ${Object.keys(normalized.authorization?.roles ?? {}).length} roles, ${normalized.authorization?.assignments.length ?? 0} assignments; default deny.`);
-      if (apply) {
-        const backup = await backupConfig(projectDir);
-        await writeAiwgConfig(projectDir, normalized);
-        const archived = await archiveLegacyPermissionManifests(projectDir);
-        console.log(`  ✓ Migration applied atomically. Backup: ${backup}`);
-        if (archived.length) console.log(`  ✓ Archived legacy manifests: ${archived.join(', ')}`);
-      }
       return;
     }
     throw new AiwgError({

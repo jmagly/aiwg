@@ -44,7 +44,7 @@ export async function authorizationAdoptionPlan(target: string, options: Adoptio
     userPolicy: 'loadHitlLayers loads project and governing workspace policies only; no user HITL policy is loaded.',
     inputs: inputs.inputs, preserved: [], unrepresentable: [], findings: [], proposals: [], grants: [], granted: false,
     configuration: { wouldConvert: [], diagnostics: [], nativeApproval: false,
-      recommendation: '`aiwg steward permissions migrate --apply` converts old permissions without asking anyone to approve them again. Review this plan first, and do not use that command to gain permission.' },
+      recommendation: '`aiwg steward permissions migrate --dry-run` shows what would be converted. `--apply` asks a person in the terminal before it converts old permissions, and does not work under a policy that requires signed approval. Use the proposals in this plan there.' },
   };
   const configs = new Map<string, AiwgConfig>();
   const configByDir = new Map<string, AiwgConfig | null>();
