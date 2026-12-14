@@ -2,7 +2,8 @@
   "version": "2.1.331",
   "sources": [
     "Issues #4380 and #4381: Claude Code 2.1.331 binary inventory and confirmed bundled-skill Not loaded rejection",
-    "tools/agents/providers/claude-builtins.json: inherited command inventory; local-command behaviour remains unverified"
+    "tools/agents/providers/claude-builtins.json: inherited command inventory",
+    "Issue #4381: live interactive Claude Code 2.1.346: the eight overridable local commands never block a project skill"
   ],
   "bundledSkills": ["schedule", "run"],
   "unshadowableCommands": [
@@ -10,5 +11,6 @@
     "memory", "settings", "logout", "login", "mcp", "migrate"
   ],
   "reservedFolders": ["steward", "babysit"],
-  "unverifiedLocalCommands": ["config", "skills", "install", "update", "export", "checkpoint", "session", "feedback"]
+  "overridableLocalCommands": ["config", "skills", "install", "update", "export", "checkpoint", "session", "feedback"],
+  "unverifiedLocalCommands": []
 }

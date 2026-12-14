@@ -10,7 +10,7 @@ import { deploySkillDir } from '../../../tools/agents/providers/base-skill-copy.
 import { extractTriggers } from '../../../src/artifacts/index-builder.js';
 import { findShowMatches } from '../../../src/artifacts/query-engine-matching.js';
 import { recordManagedCopy } from '../../helpers/managed-copy-fixture.js';
-import { CLAUDE_BUILTINS, CLAUDE_RESERVED_FOLDERS, CLAUDE_UNVERIFIED_LOCAL_COMMANDS, migrateClaudeReservedSkills, migrateClaudeSteward } from '../../../tools/agents/providers/claude-skill-names.mjs';
+import { CLAUDE_BUILTINS, CLAUDE_RESERVED_FOLDERS, CLAUDE_OVERRIDABLE_LOCAL_COMMANDS, migrateClaudeReservedSkills, migrateClaudeSteward } from '../../../tools/agents/providers/claude-skill-names.mjs';
 import { captureDeploymentOutputs, recordDeploymentOutputs } from '../../../src/providers/deployment-ownership.mjs';
 
 const source = path.resolve('agentic/code/addons/aiwg-utils/skills/steward');
@@ -40,7 +40,7 @@ describe('Claude reserved skill names (#4380)', () => {
     expect([...CLAUDE_RESERVED_FOLDERS]).toEqual(['steward', 'babysit']);
     expect(CLAUDE_BUILTINS.has('schedule')).toBe(true);
     expect(CLAUDE_BUILTINS.has('run')).toBe(true);
-    for (const name of CLAUDE_UNVERIFIED_LOCAL_COMMANDS) expect(CLAUDE_BUILTINS.has(name)).toBe(false);
+    for (const name of CLAUDE_OVERRIDABLE_LOCAL_COMMANDS) expect(CLAUDE_BUILTINS.has(name)).toBe(false);
   });
 
   it.each(['schedule', 'run'])('deploys %s under its Claude name, including refresh cleanup', async name => {
@@ -83,7 +83,7 @@ describe('Claude reserved skill names (#4380)', () => {
     expect(fs.existsSync(path.join(standard, `aiwg-${name}`, 'SKILL.md'))).toBe(true);
   });
 
-  it.each([...CLAUDE_UNVERIFIED_LOCAL_COMMANDS])('leaves unverified local command %s unchanged', name => {
+  it.each([...CLAUDE_OVERRIDABLE_LOCAL_COMMANDS])('leaves overridable local command %s unchanged', name => {
     const dir = path.join(root, 'skills', name);
     write(path.join(dir, 'SKILL.md'), `---\nname: ${name}\nkernel: true\n---\nFixture\n`);
     deploySkills([dir], target, opts());

@@ -40,7 +40,7 @@ describe('Claude catalog name check', () => {
       expect.objectContaining({ name: 'babysit', handling: 'rejected' }),
     ]));
     expect(result.collisions.unshadowableCommands).toEqual([expect.objectContaining({ name: 'help', handling: 'rejected' })]);
-    expect(result.collisions.unverifiedLocalCommands).toEqual(expect.arrayContaining([
+    expect(result.collisions.overridableLocalCommands).toEqual(expect.arrayContaining([
       expect.objectContaining({ name: 'config', handling: 'reported' }),
       expect.objectContaining({ name: 'skills', handling: 'reported' }),
     ]));
@@ -88,7 +88,7 @@ describe('Claude catalog name check', () => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     const run = (file: string) => main(['--root', root, '--fixture', file]);
     expect(run(fixture)).toBe(0);
-    expect(output).toHaveBeenCalledWith('unverifiedLocalCommands: 2 collision(s)');
+    expect(output).toHaveBeenCalledWith('overridableLocalCommands: 2 collision(s)');
     const inventory = readClaudeNameInventory(fixture);
     inventory.bundledSkills.push('safe');
     const next = path.join(root, 'next.json');
@@ -107,7 +107,7 @@ describe('Claude catalog name check', () => {
     fs.copyFileSync(fixture, next);
     const refreshed = refreshClaudeNameInventory(next, binary);
     expect(refreshed.bundledSkills).toContain('new-bundled');
-    expect(refreshed.unverifiedLocalCommands).toContain('new-local');
+    expect(refreshed.unverifiedLocalCommands).toEqual(['new-local']);
     expect(refreshed.unshadowableCommands).toEqual(readClaudeNameInventory(fixture).unshadowableCommands);
     expect(refreshed.reservedFolders).toEqual(['steward', 'babysit']);
     expect(refreshed.sources.at(-1)).toMatch(/Offline bundle scan sha256:[a-f0-9]{64}/);
