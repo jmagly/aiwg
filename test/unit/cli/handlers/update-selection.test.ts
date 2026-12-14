@@ -170,7 +170,7 @@ describe('update installed authority', () => {
     expect((await updateHandler.execute(ctx)).exitCode).toBe(0);
     expect(await snapshot(root)).toEqual(before);
     expect(update).toHaveBeenCalledWith({ dryRun: true, offline: false });
-    expect(output(log)).toContain('Would update the full AIWG npm distribution');
+    expect(output(log)).toContain('Would update aiwg@latest through the recorded package manager.');
     expect(output(log)).toContain('aiwg use sdlc');
     expect(deploy).not.toHaveBeenCalled();
   });

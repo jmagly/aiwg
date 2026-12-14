@@ -35,6 +35,15 @@ describe('DefaultScriptRunner', () => {
     return 'tools/agents/deploy-agents.mjs';
   }
 
+  it('explains why contribution tooling needs the full package before spawning', async () => {
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: '@aiwg/cli' }));
+    const result = await runner.run('tools/contrib/start-contribution.mjs', [], { capture: true });
+    expect(result.exitCode).toBe(1);
+    expect(result.message).toContain('requires the full aiwg package');
+    expect(result.message).toContain('Use an AIWG source checkout');
+    expect(result.message).not.toContain('Cannot find module');
+  });
+
   it.each([false, true])('surfaces Flue preservation warnings from captured successful deployment (subprocess=%s)', async subprocess => {
     const warning = 'Flue (experimental): keeping /project/src/db.ts (copy mode); remove this file manually.';
     const file = deployer(`

@@ -83,6 +83,7 @@ export const updateHandler: CommandHandler = {
       ? ['--provider', args[providerIdx + 1]]
       : [];
 
+    let updateFailure: string | undefined;
     // Step 1: Check for package updates (unless --skip-check)
     if (!skipCheck) {
       try {
@@ -102,7 +103,8 @@ export const updateHandler: CommandHandler = {
           || (error as { code?: string }).code === 'AIWG_INSTALLATION_INVALID') {
           return { exitCode: 78, message: error instanceof Error ? error.message : String(error) };
         }
-        console.error(`Warning: Update check failed: ${error instanceof Error ? error.message : String(error)}`);
+        updateFailure = (error instanceof Error ? error.message : String(error)) || 'Unknown program update failure';
+        console.error(`Warning: Program update failed: ${updateFailure}`);
         console.log('Continuing with re-deployment...\n');
       }
     }
@@ -147,7 +149,8 @@ export const updateHandler: CommandHandler = {
       : bundleProviders(installed, fw, providerArgs[1]).map(provider => ({ fw, args: ['--provider', provider, ...bundleCopyArgs(installed, fw, provider)] })));
     if (installedFrameworks.length === 0) {
       console.log('No installed frameworks to re-deploy. Use aiwg use <framework> to install one.');
-      return { exitCode: pruneFailures ? 1 : 0 };
+      return { exitCode: updateFailure || pruneFailures ? 1 : 0,
+        ...(updateFailure ? { message: `Refresh incomplete: program update failed: ${updateFailure}` } : {}) };
     }
 
     // Report what will be updated
@@ -159,7 +162,8 @@ export const updateHandler: CommandHandler = {
       for (const { fw, args } of deployments) {
         console.log(`  - aiwg use ${[fw, ...args].join(' ')}`);
       }
-      return { exitCode: pruneFailures ? 1 : 0 };
+      return { exitCode: updateFailure || pruneFailures ? 1 : 0,
+        ...(updateFailure ? { message: `Refresh incomplete: program update failed: ${updateFailure}` } : {}) };
     }
 
     // Step 3: Re-deploy each installed framework
@@ -193,7 +197,7 @@ export const updateHandler: CommandHandler = {
 
     // Step 4: Report summary
     console.log('');
-    console.log('Update Summary:');
+    console.log(updateFailure ? 'Refresh incomplete: program update failed; re-deployment continued.' : 'Update Summary:');
     const succeeded = results.filter(r => r.exitCode === 0);
     const failed = results.filter(r => r.exitCode !== 0);
 
@@ -206,8 +210,9 @@ export const updateHandler: CommandHandler = {
     console.log(`Updated: ${succeeded.length}/${results.length}`);
 
     return {
-      exitCode: failed.length > 0 || pruneFailures || cleanupFailed ? 1 : 0,
-      message: failed.length > 0
+      exitCode: updateFailure || failed.length > 0 || pruneFailures || cleanupFailed ? 1 : 0,
+      message: updateFailure ? `Refresh incomplete: program update failed: ${updateFailure}`
+        : failed.length > 0
         ? `Some frameworks failed to update: ${failed.map(f => f.framework).join(', ')}`
         : cleanupFailed ? 'Deployment input cleanup failed'
         : `Successfully updated ${succeeded.length} framework(s)`,

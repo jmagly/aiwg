@@ -439,12 +439,12 @@ describe('syncHandler.execute — deployment resilience', () => {
     });
 
     const result = await syncHandler.execute(makeCtx());
-    expect(result.exitCode).toBe(0);
+    expect(result.exitCode).not.toBe(0);
     expect(mockUseExecute).toHaveBeenCalled();
     expect(mockRun.mock.calls.map(([script]: [string]) => script)).toContain('tools/cli/doctor.mjs');
     expect(ui.warn).toHaveBeenCalledWith(expect.stringContaining('Installation update failed'));
     expect(ui.warn).toHaveBeenCalledWith(
-      expect.stringContaining('Refresh completed with installation update failure (exit 1)'),
+      expect.stringContaining('Refresh incomplete: installation update failed (exit 1)'),
     );
     expect(ui.success).not.toHaveBeenCalledWith('Refresh complete');
   });
@@ -458,7 +458,7 @@ describe('syncHandler.execute — deployment resilience', () => {
 
     try {
       const result = await syncHandler.execute(makeCtx(['--quiet']));
-      expect(result.exitCode).toBe(0);
+      expect(result.exitCode).not.toBe(0);
       const output = consoleSpy.mock.calls
         .map(([value]) => value)
         .find((value) => typeof value === 'string' && value.startsWith('{'));

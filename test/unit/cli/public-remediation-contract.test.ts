@@ -20,6 +20,8 @@ const EXEMPTIONS: Exemption[] = [
   { path: /^src\/channel\/manager\.mjs$/, text: /npm (?:run build|install -g aiwg)/, classification: 'bootstrap', rationale: 'channel switching and source checkout builds are the distribution mechanism' },
   { path: /^src\/update\/checker\.mjs$/, text: /npm install -g aiwg/, classification: 'bootstrap', rationale: 'self-update fallback repairs the base package itself' },
   { path: /^src\/update\/service\.mjs$/, text: /npm ci && npm run build/, classification: 'contributor', rationale: 'a source checkout must be built by its owner' },
+  { path: /^src\/update\/service\.mjs$/, text: /^throw new Error\(`Cannot update \$\{packageName\}: no package manager is recorded\. Run: npm install --global/, classification: 'bootstrap', rationale: 'AIWG cannot update itself until it knows which package manager installed it (#4986)' },
+  { path: /^src\/cli\/handlers\/script-runner\.ts$/, text: /'Run: npm install -g aiwg'/, classification: 'bootstrap', rationale: 'moving from @aiwg/cli to the full package requires package installation (#4986)' },
   { path: /^src\/artifacts\/prebuilt-relations\.ts$/, text: /npm run release:fortemi-index/, classification: 'contributor', rationale: 'immutable relationship tables are release-package outputs regenerated only from a source checkout' },
   { path: /^src\/cli\/handlers\/session\.ts$/, text: /npm install -g aiwg/, classification: 'bootstrap', rationale: 'session recovery can repair a broken base install' },
   { path: /^src\/cli\/handlers\/use\.ts$/, text: /^'  npm install -g aiwg',$/, classification: 'bootstrap', rationale: 'switching from the corpus-free @aiwg/cli distribution to full aiwg requires package installation; self-update retains the current distribution' },

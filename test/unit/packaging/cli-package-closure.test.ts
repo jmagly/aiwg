@@ -48,6 +48,19 @@ describe('CLI package dependency closure (default lane)', () => {
     ]);
   });
 
+  it.each([
+    "runner.run('tools/cli/update.mjs', []);",
+    "path.join(root, 'tools', 'cli', 'update.mjs');",
+    "path.resolve(root, 'tools/cli/update.mjs');",
+  ])('finds scripts started by path: %s', async statement => {
+    const root = await fixture({ 'src/entry.ts': statement, 'tools/cli/update.mjs': '' });
+    const result = inspectCliPackageClosure(root, ['dist/src/']);
+    expect(result.violations).toEqual([
+      'tools/cli/update.mjs imported by dist/src/entry.js: absent from packages/cli/package.json "files"',
+    ]);
+    expect(inspectCliPackageClosure(root, ['dist/src/', 'tools/cli/update.mjs']).violations).toEqual([]);
+  });
+
   it('walks every shipped entry, directory entries, cycles, and transitive imports', async () => {
     const root = await fixture({
       'bin/entry.mjs': "import '../tools/first.mjs';",

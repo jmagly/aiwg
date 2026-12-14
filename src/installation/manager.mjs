@@ -124,7 +124,7 @@ export function createInstallationIdentity(options) {
   const channel = requestedChannel === 'latest'
     ? 'stable'
     : ['alpha', 'beta', 'rc'].includes(requestedChannel) ? 'next' : requestedChannel;
-  const executableName = method === 'npm' ? 'npm' : method === 'source' ? 'git' : null;
+  const executableName = method === 'source' ? 'git' : 'npm';
   return {
     schemaVersion: INSTALLATION_IDENTITY_VERSION,
     runMode,

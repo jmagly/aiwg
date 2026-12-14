@@ -988,7 +988,7 @@ export const refreshHandler: CommandHandler = {
         ui.info('Dry run complete — no changes made');
       } else if (updateFailure) {
         ui.warn(
-          `Refresh completed with installation update failure (exit ${updateFailure.exitCode}); ` +
+          `Refresh incomplete: installation update failed (exit ${updateFailure.exitCode}); ` +
           're-deployment continued, but AIWG may still be on the previous version.',
         );
       } else if (deploymentFailures.length > 0) {
@@ -1022,6 +1022,7 @@ export const refreshHandler: CommandHandler = {
       console.log(output);
     }
 
+    if (updateFailure) return { exitCode: updateFailure.exitCode, message: 'Refresh incomplete: installation update failed; re-deployment continued.' };
     if (deploymentFailures.length > 0) {
       return {
         exitCode: 1,

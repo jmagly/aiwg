@@ -5,10 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import type { HandlerContext } from '../../../../src/cli/handlers/types.js';
 
-const { mockUseExecute } = vi.hoisted(() => ({ mockUseExecute: vi.fn() }));
+const { mockUseExecute, mockUpdateInstallation } = vi.hoisted(() => ({ mockUseExecute: vi.fn(), mockUpdateInstallation: vi.fn() }));
 vi.mock('../../../../src/cli/handlers/use.js', () => ({ useHandler: { execute: mockUseExecute } }));
 vi.mock('../../../../src/update/service.mjs', () => ({
-  updateInstallation: vi.fn().mockResolvedValue({ message: 'Updated test installation.' }),
+  updateInstallation: mockUpdateInstallation,
 }));
 import { updateHandler } from '../../../../src/cli/handlers/update.js';
 
@@ -18,6 +18,7 @@ describe('Utility Command Handlers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseExecute.mockResolvedValue({ exitCode: 0 });
+    mockUpdateInstallation.mockResolvedValue({ message: 'Updated test installation.' });
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'aiwg-utilities-update-'));
     roots.push(cwd);
     mockContext = { args: [], rawArgs: [], cwd, frameworkRoot: cwd };
@@ -95,15 +96,16 @@ describe('Utility Command Handlers', () => {
       expect(mockUseExecute).not.toHaveBeenCalled();
     });
 
-    it('should handle errors from the update service gracefully', async () => {
+    it.each(['Network error', ''])('reports update failure after re-deploying the current version (%s)', async message => {
       const { updateInstallation } = await import('../../../../src/update/service.mjs');
-      (updateInstallation as any).mockRejectedValueOnce(new Error('Network error'));
+      (updateInstallation as any).mockRejectedValueOnce(new Error(message));
 
       // Should still proceed with re-deployment
       const result = await updateHandler.execute(mockContext);
 
       expect(mockUseExecute).toHaveBeenCalled();
-      expect(result.exitCode).toBe(0);
+      expect(result.exitCode).toBe(1);
+      expect(result.message).toContain('Refresh incomplete');
     });
 
     it('should fail safely on canonical installation drift', async () => {
