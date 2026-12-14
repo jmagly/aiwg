@@ -28,7 +28,18 @@ describe('canonical role compilation and existing permission resolution', () => 
       expect(resolveRoleAction(role, { tool: 'Read', paths: [path], blastRadius: 'low' }, brief).decision).toBe('deny');
     }
     expect(resolveRoleAction(role, { tool: 'Read', paths: ['docs/a.md'], blastRadius: 'low' }, brief))
-      .toEqual({ decision: 'escalate', reason: "Role 'research': gate approval required" });
+      .toEqual({ decision: 'escalate', reason: "Role 'research': gate approval required; missing grant: approval for a low-impact action" });
+  });
+  it('names the missing grant in every refusal', () => {
+    const role = compileAccessRole(roleYaml('ops') + '  restrictions:\n    allowed_paths: [docs]\n');
+    const reason = (action: object, scope = brief) => resolveRoleAction(role, { tool: 'Read', paths: ['docs/a.md'], blastRadius: 'low', ...action } as any, scope).reason;
+    expect(reason({ tool: 'Unknown' })).toBe("Role 'ops': tool Unknown is outside role permissions; missing grant: tool Unknown");
+    expect(reason({ blastRadius: 'critical' })).toContain('missing grant: critical-impact actions');
+    expect(reason({ category: 'production' })).toContain('missing grant: category production');
+    expect(reason({ paths: ['src/a'] })).toContain('missing grant: path "src/a" in the role and the brief');
+    expect(reason({ paths: ['src/a'] }, { ...brief, allowedPaths: ['**'] })).toContain('missing grant: path "src/a" in the role');
+    expect(reason({ paths: ['docs/private/a.md'] })).toContain('missing grant: path "docs/private/a.md", which the brief forbids');
+    expect(reason({ paths: ['src/__aiwg_scope__'] })).toContain('missing grant: path "src" in the role');
   });
   it('checks explicit deny precedence, prefix boundaries and blast radius ceiling', () => {
     const role = compileAccessRole(roleYaml('ops') + '  restrictions:\n    allowed_paths: [docs]\n');
@@ -67,9 +78,9 @@ describe('canonical role compilation and existing permission resolution', () => 
         profile: { categories: ['repo.read', 'repo.edit'], repos: ['example/repo'], environments: ['local'], resources: ['**'],
           reversible: true, maxImpact: 'medium', expiresAt: '2026-12-11T00:00:00Z' } } };
     const action: any = { actor: 'researcher', inputDigest: 'sha256:' + 'a'.repeat(64), category: 'repo.edit', repo: 'example/repo', environment: 'local', resources: ['docs/a'], reversible: true, impact: 'low' };
-    expect(resolveHitlAuthorization(action, context)).toMatchObject({ decision: 'deny', reason: "Role 'research': HITL category outside role" });
+    expect(resolveHitlAuthorization(action, context)).toMatchObject({ decision: 'deny', reason: "Role 'research': HITL category outside role; missing grant: category repo.edit" });
     action.category = 'repo.read';
-    expect(resolveHitlAuthorization(action, context)).toMatchObject({ decision: 'escalate', reason: "Role 'research': gate approval required" });
+    expect(resolveHitlAuthorization(action, context)).toMatchObject({ decision: 'escalate', reason: "Role 'research': gate approval required; missing grant: approval for a low-impact action" });
     action.impact = 'medium';
     expect(resolveHitlAuthorization(action, context).reason).toContain('blast-radius');
   });
