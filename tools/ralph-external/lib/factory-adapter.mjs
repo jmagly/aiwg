@@ -292,7 +292,7 @@ export class FactoryAdapter extends ProviderAdapter {
   /**
    * Build args for the main headless session.
    *
-   * Factory uses `droid exec --skip-permissions-unsafe` for headless operation.
+   * Factory sessions use `--auto low` unless explicitly bypassed.
    *
    * @param {import('./provider-adapter.mjs').SessionArgs} options
    * @returns {string[]}
@@ -300,9 +300,7 @@ export class FactoryAdapter extends ProviderAdapter {
   buildSessionArgs(options) {
     const args = [
       'exec',
-      // SECURITY: --skip-permissions-unsafe bypasses ALL permission prompts
-      // Equivalent to Claude's --dangerously-skip-permissions
-      '--skip-permissions-unsafe',
+      ...this.loopPermissionArgs(options),
       '--output-format', 'stream-json',
     ];
 

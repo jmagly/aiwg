@@ -13,6 +13,8 @@
 import { readFileSync, existsSync } from 'fs';
 import { spawnSync } from 'child_process';
 import PromptGenerator from './prompt-generator.mjs';
+import { importImpl } from '../_resolve-impl.mjs';
+const { ralphPermissionArgs } = await importImpl(import.meta.url, 'cli/ralph-permissions.js');
 
 /**
  * @typedef {Object} AnalysisResult
@@ -131,7 +133,7 @@ export class OutputAnalyzer {
             agent: 'ralph-output-analyzer',
           })
         : [
-            '--dangerously-skip-permissions',
+            ...ralphPermissionArgs('claude', {}, true),
             '--print',
             '--output-format', 'json',
             '--model', options.model || 'sonnet',

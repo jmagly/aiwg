@@ -60,7 +60,7 @@ describe('T-OG-14 packaged managed one-shot entry point', () => {
       await mkdir(dirname(join(root, 'dist/src', file)), { recursive: true });
       await copyFile(join(source, 'src', file), join(root, 'dist/src', file));
     }
-    for (const file of ['roles/audit.js', 'roles/launch.js', 'roles/worker.js', 'roles/tool-hook.js', 'policy/hitl-check.js', 'models/worker-invocation-policy.js']) {
+    for (const file of ['cli/ralph-permissions.js', 'roles/audit.js', 'roles/launch.js', 'roles/worker.js', 'roles/tool-hook.js', 'policy/hitl-check.js', 'models/worker-invocation-policy.js']) {
       await mkdir(dirname(join(root, 'dist/src', file)), { recursive: true });
       await copyFile(join(source, 'dist/src', file), join(root, 'dist/src', file));
     }

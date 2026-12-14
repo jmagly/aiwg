@@ -246,8 +246,9 @@ plain mode (no `--json`), where stdout is only the final answer text.
   `isAvailable()` checks only that `muse --version` exits 0 — no
   qualified-version list exists yet.
 - **Other flags** such as `--user-input-auto-resolve` or
-  `--no-foreign-personal-context` are not emitted. `--yolo` is never emitted either (`#230` out of scope);
-  it disables approval **and** sandboxing (see below).
+  `--no-foreign-personal-context` are not emitted. External loop sessions emit
+  `--yolo` only with explicit `--dangerous`; analysis instead disables write and shell
+  tools and never inherits bypass. `--yolo` disables approval **and** sandboxing.
 
 ## Model discovery and worker approval
 
@@ -278,7 +279,8 @@ on Linux, seatbelt on macOS) that is **on by default**. Consequences for CI:
   them fails at spawn time — that is a host prerequisite, not an adapter bug.
 - Never pass `--yolo` in CI: Meta documents it as disabling approval *and*
   the sandbox, "use it only on trusted code in a disposable, isolated
-  container". The adapter has no code path that emits it.
+  container". External loop sessions emit it only with explicit `--dangerous`;
+  the direct worker profile never emits it.
 - `--disable-approval` keeps the sandbox on (Meta docs) and is the
   unattended-safe posture — but the adapter does not default it; the operator
   opts in via the `approvalMode` session option.

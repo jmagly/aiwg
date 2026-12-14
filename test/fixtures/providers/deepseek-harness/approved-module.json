@@ -7,7 +7,7 @@
     "packageVersion": "1",
     "modulePath": "lib/deepseek-harness-adapter.mjs",
     "interfaceVersion": 1,
-    "sha256": "sha256:80aed1bf651a9678237ab280bd50281886a9c6c4ae0c6df20e3ec057af69b546",
+    "sha256": "sha256:2889efe6ca8f6b91996b4f06097d6ef69b8ef9d0b972ddf9356a58520d77f1ad",
     "adapterIds": ["deepseek-harness-direct"],
     "platforms": ["linux"]
   }

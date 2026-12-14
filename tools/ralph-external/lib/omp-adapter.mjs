@@ -139,8 +139,8 @@ export class OmpAdapter extends ProviderAdapter {
   getName() { return 'omp'; }
   getBinary() { return process.env.AIWG_OMP_BIN || 'omp'; }
   getCapabilities() { return { streamJson: true, sessionResume: true, budgetControl: false, systemPrompt: true, agentMode: false, mcpConfig: false, maxTurns: false, rpcAbort: true }; }
-  buildSessionArgs(options) {
-    const args = ['--mode', 'json'];
+  buildSessionArgs(options, analysis = false) {
+    const args = ['--mode', 'json', ...this.loopPermissionArgs(options, analysis)];
     if (options.profile) args.push('--profile', options.profile);
     for (const config of options.config ?? []) args.push('--config', config);
     if (options.model) args.push('--model', this.mapModel(options.model));
@@ -155,7 +155,7 @@ export class OmpAdapter extends ProviderAdapter {
     args.push('--', options.prompt);
     return args;
   }
-  buildAnalysisArgs(options) { return this.buildSessionArgs(options); }
+  buildAnalysisArgs(options) { return this.buildSessionArgs({ ...options, tools: undefined, config: [], profile: undefined }, true); }
 
   /**
    * Driver-owned argv after the binary for the version-bound direct-shell

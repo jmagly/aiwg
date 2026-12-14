@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { importImpl } from '../../_resolve-impl.mjs';
 
+const { ralphPermissionArgs } = await importImpl(import.meta.url, 'cli/ralph-permissions.js');
 const { qualificationDigest } = await importImpl(import.meta.url, 'models/qualification-digest.mjs');
 const validSession = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$/.test(value);
 
@@ -39,9 +40,10 @@ export function prepareNativeAttempt(owner, state, options) {
   const sessionId = prior?.sessionId ?? (state.currentIteration > 1 ? state.sessionId : null);
   const bindings = { provider: adapter.getName(), model, sessionId,
     policyDigest: qualificationDigest({ budget: options.budget, maxTurns: options.maxTurns,
-      mcpConfig: options.mcpConfig, tools: options.tools, thinking: options.thinking,
+      mcpConfig: options.mcpConfig, tools: options.tools, thinking: options.thinking, dangerous: options.dangerous === true,
       workingDir: options.workingDir }) };
   const attempt = { attemptId: randomUUID(), previousAttemptId: state.currentAttempt?.attemptId ?? null,
+    permissions: { dangerous: options.dangerous === true, args: ralphPermissionArgs(adapter.getName(), options) },
     ...adapter.classifySessionAttempt({ sessionId, original: prior?.originalBindings,
       current: bindings, sessionValid: prior?.valid === true }), status: 'prepared' };
   // Only Claude/Muse accept a caller-created session id. Other CLIs must

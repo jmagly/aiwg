@@ -6,21 +6,7 @@
  *
  * @implements @.aiwg/working/issue-ralph-external-completion.md
  * @issue #275
- * @security docs/ralph-external-security.md
- *
- * SECURITY WARNING
- * ================
- * This module launches Claude Code sessions with --dangerously-skip-permissions.
- * Spawned sessions can read/write ANY file and execute ANY command without
- * user confirmation. Sessions run as detached daemons for extended periods
- * without human oversight.
- *
- * BEFORE USING:
- * - Read docs/ralph-external-security.md
- * - Understand all security implications
- * - Set appropriate limits (budget, iterations, timeout)
- * - Ensure clean git state for rollback capability
- * - Have monitoring and abort procedures ready
+ * Permission bypass requires an explicit dangerous election.
  */
 
 import { spawn, ChildProcess } from 'child_process';
@@ -29,7 +15,7 @@ import {
   existsSync, mkdirSync, writeFileSync, readFileSync, rmSync, readdirSync, copyFileSync,
   statSync, openSync, readSync, closeSync,
 } from 'fs';
-import { getProviderConfig } from '../agent-spawn.js';
+import { validateRalphDangerous, requireRalphResumeOptIn } from '../ralph-permissions.js';
 import { AiwgError, EXIT_CODES } from '../errors.js';
 import { projectAiwgPath } from '../../config/project-artifacts.js';
 
@@ -64,7 +50,7 @@ export interface RalphLaunchOptions {
   loopId?: string;
   force?: boolean;
   provider?: string;
-  /** Enable dangerous/unrestricted mode — passed to the orchestrator via env + flag */
+  /** Enable dangerous/unrestricted mode — passed to the orchestrator via the recorded flag */
   dangerous?: boolean;
   /** Raw args to append verbatim to the agent invocation inside the loop */
   params?: string;
@@ -108,6 +94,7 @@ export interface LoopRegistryEntry {
   sessionStderrFile?: string;
   promptFile?: string;
   provider?: string;
+  dangerous?: boolean;
   managedAdmission?: { requestId: string; generation: number; execution?: { pid: number; startedAt: string }; processIdentity?: Record<string, unknown> };
   managedWorker?: { invocationPath: string; runDir: string };
 }
@@ -280,6 +267,7 @@ export async function launchExternalRalph(
   projectRoot: string,
   options: RalphLaunchOptions
 ): Promise<RalphLaunchResult> {
+  validateRalphDangerous(options.provider ?? 'claude', options.dangerous);
   const orchestratorPath = options.managedWorker
     ? join(frameworkRoot, 'tools', 'ralph-external', 'session-launcher.mjs')
     : getOrchestratorPath(frameworkRoot);
@@ -343,10 +331,6 @@ export async function launchExternalRalph(
       RALPH_LOOP_ID: loopId,
       RALPH_DETACHED: 'true',
       ...(options.provider ? { RALPH_PROVIDER: options.provider } : {}),
-      ...(options.dangerous ? {
-        RALPH_DANGEROUS: 'true',
-        RALPH_DANGEROUS_FLAG: getProviderConfig(options.provider ?? 'claude').dangerousFlag ?? '',
-      } : {}),
       ...(options.params ? { RALPH_EXTRA_PARAMS: options.params } : {}),
     },
   });
@@ -403,7 +387,7 @@ export async function launchExternalRalph(
     sessionStdoutFile,
     sessionStderrFile,
     promptFile,
-    provider: options.provider,
+    provider: options.provider, dangerous: options.dangerous === true,
     ...(managedAdmission ? { managedAdmission } : {}),
     ...(options.managedWorker ? { managedWorker: { ...options.managedWorker } } : {}),
   };
@@ -608,7 +592,7 @@ export async function resumeLoop(
   frameworkRoot: string,
   projectRoot: string,
   loopId?: string,
-  overrides?: { maxIterations?: number }
+  overrides?: { maxIterations?: number; dangerous?: boolean }
 ): Promise<RalphLaunchResult> {
   const orchestratorPath = getOrchestratorPath(frameworkRoot);
 
@@ -623,6 +607,7 @@ export async function resumeLoop(
 
   // Build resume arguments
   const args = ['--resume'];
+  if (overrides?.dangerous) args.push('--dangerous');
   if (overrides?.maxIterations) {
     args.push('--max-iterations', String(overrides.maxIterations));
   }
@@ -664,6 +649,9 @@ export async function resumeLoop(
   if (entry.managedAdmission) throw new Error('Managed loops require policy and admission reconciliation before resume');
 
   const loopDir = join(registryDir, 'loops', targetLoopId);
+  const saved = JSON.parse(readFileSync(join(loopDir, 'session-state.json'), 'utf8'));
+  requireRalphResumeOptIn(saved.config?.dangerous === true || entry.dangerous === true, overrides?.dangerous);
+  validateRalphDangerous(saved.config?.provider ?? entry.provider ?? 'claude', overrides?.dangerous);
   const outputFile = join(loopDir, 'daemon-output.log');
 
   // Create output file descriptor
@@ -696,6 +684,7 @@ export async function resumeLoop(
   }
 
   // Update registry
+  entry.dangerous = overrides?.dangerous === true;
   entry.pid = pid;
   entry.status = 'running';
   entry.lastUpdate = new Date().toISOString();

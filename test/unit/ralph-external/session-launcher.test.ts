@@ -135,7 +135,8 @@ describe('SessionLauncher', () => {
     it('should include required flags and prompt', () => {
       const args = launcher.buildArgs(baseOptions);
 
-      expect(args).toContain('--dangerously-skip-permissions');
+      expect(args).not.toContain('--dangerously-skip-permissions');
+      expect(args[args.indexOf('--permission-mode') + 1]).toBe('dontAsk');
       expect(args).toContain('--print');
       expect(args).toContain('--output-format');
       expect(args).toContain('stream-json');

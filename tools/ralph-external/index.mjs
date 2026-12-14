@@ -17,6 +17,7 @@
 
 import { resolve, join } from 'path';
 import { createWriteStream, existsSync, readFileSync } from 'fs';
+import { RALPH_PERMISSION_HELP, loopStartupProvider } from './lib/loop-permissions.mjs';
 import { Orchestrator } from './orchestrator.mjs';
 import { StateManager } from './state-manager.mjs';
 import { isClaudeAvailable, getClaudeVersion } from './session-launcher.mjs';
@@ -148,7 +149,7 @@ function parseArgs(args) {
     timeoutMinutes: 60,
     mcpConfig: null,
     giteaIssue: false,
-    resume: false,
+    resume: false, dangerous: false,
     status: false,
     abort: false,
     help: false,
@@ -189,6 +190,8 @@ function parseArgs(args) {
 
     if (arg === '--help' || arg === '-h') {
       options.help = true;
+    } else if (arg === '--dangerous') {
+      options.dangerous = true;
     } else if (arg === '--resume' || arg === '-r') {
       options.resume = true;
     } else if (arg === '--status' || arg === '-s') {
@@ -339,25 +342,8 @@ Exactly one private run directory/root is required. Watch timeout stops watching
 --observe requires --watch and atomically writes owner scratch; concurrent or lost owners require
 reconciliation. Workers without run metadata are sampled in conductor context.
 
-================================================================================
-                           SECURITY WARNING
-================================================================================
-This tool spawns Claude Code with --dangerously-skip-permissions, which
-BYPASSES ALL PERMISSION PROMPTS. Sessions can:
-
-  - Read/write ANY file without confirmation
-  - Execute ANY shell command without approval
-  - Run for hours without human oversight
-
-BEFORE USING: Read docs/ralph-external-security.md
-
-REQUIRED PRECAUTIONS:
-  - Clean git state (for rollback)
-  - Set budget limits (--budget)
-  - Set iteration limits (--max-iterations)
-  - Monitor session progress
-  - Be ready to abort if needed
-================================================================================
+PERMISSIONS:
+${RALPH_PERMISSION_HELP}
 
 USAGE:
   ralph-external "<objective>" --completion "<criteria>" [options]
@@ -796,7 +782,7 @@ export async function main(args = process.argv.slice(2)) {
 
   // Check provider availability
   await ensureProvidersRegistered();
-  const providerName = options.provider || 'claude';
+  const providerName = loopStartupProvider(projectRoot, options);
   if (!hasProvider(providerName)) {
     console.error(`Error: Unknown provider '${providerName}'. Available: claude, codex, opencode, factory, pi, omp, deepseek-harness (dsh), muse (optional adapter; disable: AIWG_MUSE_RALPH_ENABLED=0)`);
     process.exit(1);
@@ -855,7 +841,7 @@ export async function main(args = process.argv.slice(2)) {
       // passing parse-time defaults here used to silently clobber the loop's
       // persisted budget/quota configuration on every resume (#1765).
       const resumeOverrides = {
-        allowExhaustedResume: options.allowExhaustedResume,
+        allowExhaustedResume: options.allowExhaustedResume, dangerous: options.dangerous,
       };
       if (options._explicit.has('maxIterations')) {
         resumeOverrides.maxIterations = options.maxIterations;
@@ -899,7 +885,7 @@ export async function main(args = process.argv.slice(2)) {
         executionMode: readExecutionMode(projectRoot),
         mcpConfig: options.mcpConfig,
         giteaIntegration: options.giteaIssue ? { enabled: true } : null,
-        provider: options.provider,
+        provider: options.provider, dangerous: options.dangerous,
         thinking: options.thinking,
         tools: options.tools,
         verbose: options.verbose,

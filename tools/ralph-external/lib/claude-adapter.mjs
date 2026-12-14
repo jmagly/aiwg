@@ -213,8 +213,7 @@ export class ClaudeAdapter extends ProviderAdapter {
    */
   buildSessionArgs(options) {
     const args = [
-      '--permission-mode', 'dontAsk',
-      '--permission-prompts', 'none',
+      ...this.loopPermissionArgs(options),
       '--print',
       '--output-format', 'stream-json',
       // stream-json always requires --verbose (CLI enforces this)
@@ -270,8 +269,7 @@ export class ClaudeAdapter extends ProviderAdapter {
    */
   buildAnalysisArgs(options) {
     const args = [
-      '--permission-mode', 'dontAsk',
-      '--permission-prompts', 'none',
+      ...this.loopPermissionArgs(options, true),
       '--print',
       '--output-format', 'json',
     ];

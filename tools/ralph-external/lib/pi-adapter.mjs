@@ -116,7 +116,7 @@ export class PiAdapter extends ProviderAdapter {
     return isSupportedPiVersion(await this.getVersion());
   }
   buildSessionArgs(options) {
-    const args = ['--mode', 'json', '--no-approve'];
+    const args = ['--mode', 'json', '--no-approve', ...this.loopPermissionArgs(options)];
     if (options.model) args.push('--model', this.mapModel(options.model));
     if (options.thinking) args.push('--thinking', options.thinking);
     if (options.sessionId) args.push('--session', options.sessionId);
@@ -128,7 +128,7 @@ export class PiAdapter extends ProviderAdapter {
     args.push(options.prompt);
     return args;
   }
-  buildAnalysisArgs(options) { return this.buildSessionArgs(options); }
+  buildAnalysisArgs(options) { return this.buildSessionArgs({ ...options, dangerous: false }); }
 
   /**
    * Driver-owned argv after the binary for the version-bound direct-shell

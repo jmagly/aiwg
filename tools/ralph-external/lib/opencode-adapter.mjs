@@ -253,6 +253,7 @@ export class OpenCodeAdapter extends ProviderAdapter {
    * @returns {string[]}
    */
   buildSessionArgs(options) {
+    this.loopPermissionArgs(options);
     const args = [
       'run',
       '--format', 'json',

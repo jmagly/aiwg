@@ -46,7 +46,7 @@ describe('OMP JSON and frames', () => {
   });
   it('uses OMP flags and requires terminal assistant plus zero exit', () => {
     const adapter = new OmpAdapter(); const args = adapter.buildSessionArgs({ prompt: '--hello', model: 'p/m', tools: [] });
-    expect(args).toEqual(['--mode', 'json', '--model', 'p/m', '--no-tools', '--', '--hello']);
+    expect(args).toEqual(['--mode', 'json', '--approval-mode', 'write', '--model', 'p/m', '--no-tools', '--', '--hello']);
     const output = jsonl({ type: 'message_end', message }, { type: 'agent_end', messages: [message] });
     expect(adapter.parseOutput(output).success).toBe(true);
     expect(adapter.parseOutput(output, { exitCode: 1 }).success).toBe(false);
