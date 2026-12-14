@@ -859,7 +859,7 @@ export interface DeliveryConfig {
   /** Distinct signing metadata for annotated release tags. */
   release_signing?: SigningConfig;
   force_push_policy?: ForcePushPolicy;
-  /** Include "Closes #N" / "Fixes #N" in PR body when an issue is referenced. */
+  /** Permit closing only requested issues after merged fixes pass checks; off requires confirmation. Unresolved blocks_automation labels/human questions block closure. */
   auto_close_issues?: boolean;
   /** Post AL CYCLE status comments to issue threads from address-issues loops. */
   issue_comment_on_cycle?: boolean;

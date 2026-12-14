@@ -173,8 +173,9 @@ merge; explicitly set `delivery.ci_timing: after-merge` so
 
 Use Phase 3.5/effect reconciliation to prove the commit and PR actually landed.
 Post merge SHA, PR and verification evidence; invoke `issue-close` only under
-the resolved closure policy. Gitea does not auto-close issues for local merges:
-explicitly confirm closure instead of relying on the PR closing keyword.
+the [requested issue closure policy](issue-closure.md), after required CI passes.
+Verify tracker state after local merges; if still open, close explicitly under
+that policy without another question when `auto_close_issues: true` permits it.
 Reconcile existing effects on resume before repeating any tracker mutation.
 
 ## 7. Watch post-merge CI and fix forward

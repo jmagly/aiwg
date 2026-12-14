@@ -46,6 +46,8 @@ When the operator passes a full PR URL (`<pr_link_or_number>`), parse the host o
 
 ## Delivery Policy Resolution (#995)
 
+Before approval/merge, check PR closing keywords against [requested issue closure policy](../address-issues/references/issue-closure.md). Reviewing a PR does not authorize closing its linked issues. `Closes #N` requires authorized requested closure; use `Refs #N` otherwise, including while required post-merge checks are pending. Report unrequested issue references and ask; unresolved `blocks_automation` labels or human questions block closure.
+
 When approving and merging, consult `.aiwg/aiwg.config` `delivery` via `resolveDelivery()`. The resolved policy controls **how** the merge happens:
 
 | Field | Effect on this skill |

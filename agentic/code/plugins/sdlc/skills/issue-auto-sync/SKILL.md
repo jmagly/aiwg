@@ -8,6 +8,8 @@ description: Detect issue references in commits and artifacts and automatically 
 
 # issue-auto-sync
 
+Apply [requested issue closure policy](../address-issues/references/issue-closure.md) before any close, closing keyword, or reopen: `delivery.auto_close_issues: true` covers only requested issues after the fix is merged and checked; off requires confirmation for every closure. Report unrequested issues and ask. Unresolved `blocks_automation` labels or human questions block closing. Reopen requested issues needing work with a reason comment; use `Closes #N` only for authorized requested closure, `Refs #N` otherwise.
+
 Automatically detect and update linked issues after commits or artifact changes.
 
 ## Triggers

@@ -53,7 +53,7 @@ This skill orchestrates the following corpus skills per issue:
     │   │   ├── scan thread for feedback (incorporate next cycle)
     │   │   └── repeat until resolved or max-cycles reached
     │   ├── issue-sync    — link commits to issue
-    │   └── issue-close   — close if resolved
+    │   └── issue-close   — close requested, merged and checked issues under closure policy
     └── aggregate report
 ```
 

@@ -258,7 +258,7 @@ reference when configured; never switch to a different actor to bypass a 401.
 ## Anti-patterns to flag
 
 - **"While I'm at it"** — adding unrelated changes to a bug report. Split into separate issues.
-- **Bundling fixes into the report** — if you have a fix, file the issue first, then submit the PR with `Closes #N`. Don't mix.
+- **Bundling fixes into the report** — if you have a fix, file the issue first, then submit the PR with `Refs #N`; filing alone does not make it requested work. Use `Closes #N` only for authorized requested closure under `delivery-policy` Rule 2.1. Don't mix.
 - **Re-filing duplicates** — always run duplicate detection first.
 - **Vague titles** — `type(scope): subject` form is required.
 - **Missing environment** — bug reports without OS/version/platform get clarified before action.

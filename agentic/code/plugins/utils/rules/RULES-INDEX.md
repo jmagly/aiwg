@@ -69,7 +69,7 @@ Core meta-utility rules for agent coordination, context management, and platform
 **Full rule**: @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/human-authorization.md
 
 #### delivery-policy
-**Summary**: AIWG projects declare their git workflow in `.aiwg/aiwg.config` `delivery` block (`mode`: direct / feature-branch / pr-required, `default_branch`, `require_ci_green`, `force_push_policy`, `auto_close_issues`).
+**Summary**: Read target repo `delivery` policy. `auto_close_issues: true` permits closing only requested issues after merged fixes pass checks; otherwise confirm. Report unrequested issues; unresolved labels/questions block closure. Use `Closes #N` only for authorized requested closure, `Refs #N` otherwise.
 **Full rule**: @$AIWG_ROOT/agentic/code/addons/aiwg-utils/rules/delivery-policy.md
 
 #### artifact-output-policy

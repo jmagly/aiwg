@@ -78,7 +78,7 @@ Before they click "Submit", confirm:
    segments for separable policy conflicts, and make no write for blocked
    drafts.
 
-1. **Delivery policy**: read `.aiwg/aiwg.config` `delivery.mode`. If `direct`, the fix will land with `Closes #N` in the commit (no PR). If `pr-required`, they'll need a feature branch. If `feature-branch`, branch only. Tell them what to expect.
+1. **Delivery policy**: read `.aiwg/aiwg.config` `delivery.mode`. If `direct`, the fix lands directly (no PR); issue references follow Rule 2.1 closure gates. If `pr-required`, they'll need a feature branch. If `feature-branch`, branch only. Tell them what to expect.
 
 2. **No AI attribution**: if they're using an AI tool to help draft, the commit/PR must not include `Co-Authored-By: <AI>` lines or "Generated with" markers. This is the project's no-attribution rule, applied universally.
 
@@ -94,7 +94,7 @@ aiwg run skill issue-create -- "<title>" --provider gitea --labels "bug"
 
 (Or invoke the relevant template manually via the Gitea web UI — both are fine.)
 
-For PRs that close issues, ensure the body contains `Closes #N` (or `Refs #N` if it doesn't fully close).
+Use `Closes #N` only for requested issues with closure authorized under `delivery-policy` Rule 2.1 (`auto_close_issues: true`, merged fix checked, no unresolved labels/questions); setting off requires confirmation. Use `Refs #N` otherwise, including while post-merge checks are pending. Report unrequested issues and ask.
 
 ## Anti-patterns to flag
 

@@ -193,7 +193,7 @@ Each mode has a specific workflow. Agents MUST follow it without substituting th
 - Commit directly to `default_branch` after CI verification
 - Do NOT create feature branches
 - Do NOT open pull requests
-- Reference issues with `Closes #N` / `Fixes #N` syntax in commit messages so they auto-close on push
+- Apply Rule 2.1 before `Closes #N` / `Fixes #N` in commit messages; use `Refs #N` otherwise
 - Still wait for CI green if `require_ci_green: true`
 - Still confirm with user before destructive operations (force-push, history rewrites)
 
@@ -202,7 +202,7 @@ Each mode has a specific workflow. Agents MUST follow it without substituting th
 - Create a feature branch off `default_branch`
 - Push the branch to `remotes.primary`
 - No pull request required
-- Issues closed via commit message or manual closure
+- Issues close only after landing on `default_branch` and passing Rule 2.1
 - CI still gates the merge
 
 **`delivery.mode: pr-required`** (shared repos, formal review):
@@ -211,7 +211,28 @@ Each mode has a specific workflow. Agents MUST follow it without substituting th
 - Push to `remotes.primary`
 - Open a pull request against `default_branch`
 - Wait for review and CI green before merging
-- Use `Closes #N` in PR body to link issues
+- Apply Rule 2.1 before `Closes #N` in the PR body; use `Refs #N` otherwise
+
+### Rule 2.1: Close Only Requested, Verified Issues
+
+`delivery.auto_close_issues: true` (default) authorizes closing requested issues
+after the fix is merged and checked, without another question. Requested means
+named by the user or matching their filter (such as “all open bugs”). Issues
+discovered or filed along the way are outside the request: report them and ask,
+including Phase 1 pending-close audit findings. With the setting off, every
+closure needs confirmation; HITL receipts and sync settings do not bypass this.
+
+Unresolved `blocks_automation` labels, unmet `resume_when` conditions, human
+questions or objections block closing. Verify the default-branch fix, regression
+checks and required CI. A pushed feature branch is insufficient. A requested
+issue already closed but needing work may be reopened with a comment saying why.
+
+Use `Closes #N` (also `Fixes`/`Resolves`) only for requested issues with closure
+authorized; use `Refs #N` otherwise. Cross-repo closing references must be fully
+qualified (`Closes: <owner>/<repo>#<N>`). If automatic closure on merge/push would
+precede required checks, use `Refs #N`, then close explicitly through `issue-close`
+after checks pass. This includes required post-merge checks
+(`ci_timing: after-merge`). PR closure and “not planned” decisions keep their checkpoints.
 
 ### Rule 2.5: Keep Backup Mirrors Current
 
@@ -271,7 +292,7 @@ Read-only tracker operations may use any available credential, including an MCP 
 
 When the policy is already declared, do NOT use `AskUserQuestion` (or equivalent interactive prompt) to ask the user "feature branch or direct to main?" — the answer is already in the config. Instead:
 
-- Surface the configured mode in your status update ("Per `delivery.mode: direct`, I'll commit straight to main and use `Closes #N`")
+- Surface the configured mode and applicable closure gates in your status update
 - Only ask if there's a *specific reason to deviate* (e.g., the change is unusually large or risky), and explicitly frame it as a one-time exception.
 
 ### Rule 5: Respect Force-Push Policy

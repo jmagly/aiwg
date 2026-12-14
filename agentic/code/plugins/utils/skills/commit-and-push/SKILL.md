@@ -78,7 +78,7 @@ Component or area affected. Project-specific scopes for AIWG:
 ### Footer (Optional)
 
 - Breaking changes: `BREAKING CHANGE: <description>`
-- Issue references: `Closes #123`, `Fixes #456`, `Refs #789`
+- Issue references follow `delivery-policy` Rule 2.1: `Closes #N` / `Fixes #N` only for authorized requested closure after merged-fix checks; `Refs #N` otherwise. `auto_close_issues: false` requires confirmation; unresolved labels/questions block closing.
 
 ## CRITICAL: No AI Attribution
 
@@ -150,7 +150,7 @@ Body paragraph explaining the change.
 - Bullet point 1
 - Bullet point 2
 
-Closes #123
+Refs #123
 EOF
 )"
 ```

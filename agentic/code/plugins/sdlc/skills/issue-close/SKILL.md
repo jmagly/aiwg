@@ -14,6 +14,8 @@ commandHint:
 
 # Issue Close
 
+Apply [requested issue closure policy](../address-issues/references/issue-closure.md) before any close, closing keyword, or reopen: `delivery.auto_close_issues: true` covers only requested issues after the fix is merged and checked; off requires confirmation for every closure. Report unrequested issues and ask. Unresolved `blocks_automation` labels or human questions block closing. Reopen requested issues needing work with a reason comment; use `Closes #N` only for authorized requested closure, `Refs #N` otherwise.
+
 ## Output template
 
 Required for the task completion comment: @$AIWG_ROOT/agentic/code/frameworks/sdlc-complete/templates/issue-comments/task-completed.md. Fill every required section; explain non-applicable fields and unrun checks.
@@ -57,7 +59,7 @@ Closes with custom reason/summary.
 ```bash
 /issue-close 17 --no-verify
 ```
-Skips verification checks (use with caution).
+Skips optional checks only; never bypasses requested scope, merged-fix verification, required CI, label/question gates, or setting-off confirmation.
 
 ### Close and Link Artifacts
 ```bash
@@ -627,7 +629,7 @@ Suggestions:
 
 ### When to Close
 
-**Close immediately when**:
+**Close only after the requested issue closure policy above permits it and**:
 - All acceptance criteria met
 - Tests passing
 - Code reviewed and merged

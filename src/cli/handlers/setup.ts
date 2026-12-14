@@ -560,7 +560,7 @@ export async function applyInteractivePrompts(
     ?? await askYesNo(rl, 'Require CI green before done? [Y/n]: ', current.delivery?.require_ci_green ?? true, signal);
   const ciTiming = supplied.ciTiming ?? await askChoice(rl, 'CI timing (before-merge/after-merge): ', ['before-merge', 'after-merge'], current.delivery?.ci_timing ?? 'before-merge', signal);
   const autoCloseIssues = supplied.autoCloseIssues
-    ?? await askYesNo(rl, 'Auto-close linked issues from delivery? [Y/n]: ', current.delivery?.auto_close_issues ?? true, signal);
+    ?? await askYesNo(rl, 'Let agents close the issues you asked them to fix, once the fix is merged and checked? [Y/n]: ', current.delivery?.auto_close_issues ?? true, signal);
   const forcePushPolicy = supplied.forcePushPolicy
     ?? await askChoice(rl, `Force-push policy (${FORCE_PUSH_POLICIES.join('/')}): `, FORCE_PUSH_POLICIES, current.delivery?.force_push_policy as ForcePushPolicy, signal);
   const requireSignedCommits = supplied.requireSignedCommits
