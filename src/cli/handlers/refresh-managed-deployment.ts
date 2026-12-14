@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { lt, valid } from 'semver';
-import { managedClaudeHooks } from '../../extensions/claude-hooks-installer.js';
+import { expectedClaudeHookFiles, managedClaudeHooks } from '../../extensions/claude-hooks-installer.js';
 import { verifiedHookCommand } from '../../extensions/verified-hook-command.js';
 import { managedMuseHooks } from '../../extensions/muse-managed-hooks.js';
 import { managedHookScriptState } from '../../extensions/managed-hook-script-state.js';
@@ -105,7 +105,7 @@ async function staleHooks(projectRoot: string, frameworkRoot: string, provider: 
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;
     }
-    for (const hook of managedClaudeHooks(sourceFiles, projectRoot, source)) {
+    for (const hook of managedClaudeHooks(await expectedClaudeHookFiles(projectRoot, sourceFiles), projectRoot, source)) {
       const candidates = groups(doc, hook.event).flatMap(group =>
         Array.isArray(group?.hooks) ? group.hooks : [])
         .filter(entry => entry && (entry._aiwg_id === hook.hookId ||
@@ -167,7 +167,7 @@ async function staleHookScripts(projectRoot: string, frameworkRoot: string, prov
     let files: string[];
     try { files = await fs.readdir(source); }
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []; throw error; }
-    for (const hook of managedClaudeHooks(files)) scripts.set(hook.script, path.join(source, path.basename(hook.script)));
+    for (const hook of managedClaudeHooks(await expectedClaudeHookFiles(projectRoot, files))) scripts.set(hook.script, path.join(source, path.basename(hook.script)));
   } else if (provider === 'muse') {
     scripts.set('.muse/hooks/aiwg-prompt-discovery.cjs', path.join(source, 'aiwg-prompt-discovery.cjs'));
   } else if (provider === 'antigravity') {

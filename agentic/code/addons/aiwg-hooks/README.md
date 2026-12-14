@@ -1,5 +1,14 @@
 # AIWG Hooks
 
+The separate `aiwg-authorization.cjs` PreToolUse handler provides the opt-in
+Claude ordinary-session gate. With an existing HITL policy, set
+`authorization.hitl.sessionHook` to `true` through `aiwg config set --project`.
+It is off by default, and the hook is registered only after you turn it on and
+deploy again. Automatic decisions remain silent; unapproved gated calls
+and hook failures request Claude's approval prompt without returning `allow`.
+See [HITL authorization](../../../../docs/configuration/hitl-authorization.md#ordinary-session-claude-code-gate-4978)
+for installation, exact-input binding, shell coverage and provider limitations.
+
 Evidence status: design intent.
 
 Claude Code hook templates for workflow tracing, permissions, and session management.

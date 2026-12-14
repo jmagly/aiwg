@@ -212,6 +212,13 @@ or extending workspace scope. Expiry, revocation and use limits still apply.
 
 ## Workflow consumption
 
+### Ordinary-session Claude Code gate (#4978)
+
+`check` alone is advisory. The opt-in `authorization.hitl.sessionHook` gate binds
+actual Claude calls to their input and working directory, escalating to native
+approval without returning `allow`. See [installation, coverage and provider
+limitations](session-authorization-hook.md). It is off by default.
+
 ```bash
 aiwg config authorization check --action-file action.json --target /path/to/repo
 ```

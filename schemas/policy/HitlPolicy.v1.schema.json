@@ -24,6 +24,11 @@
         "enabled": {
           "type": "boolean"
         },
+        "sessionHook": {
+          "type": "boolean",
+          "default": false,
+          "description": "Opt in to the Claude Code ordinary-session PreToolUse authorization gate. Never bypasses native permissions."
+        },
         "reviewedAt": {
           "type": "string",
           "format": "date-time"

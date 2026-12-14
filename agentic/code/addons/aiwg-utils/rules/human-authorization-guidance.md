@@ -181,3 +181,7 @@ days), unverifiable grants and index drift. Never infer action permission from
 an active inventory count. Shell-free harnesses can use the read-only
 `aiwg_authorization_grant_lookup` MCP tool (list/search/explain). Capturing a new
 grant still requires native confirmation through `aiwg_authorization_grant_request`.
+
+## Enforcement in ordinary sessions
+
+In ordinary sessions, `check` alone is advisory. Claude Code can enforce it with `authorization.hitl.sessionHook: true` (off by default): gated calls without automatic authorization go to the normal approval prompt. Elsewhere it stays advisory. See `$AIWG_ROOT/docs/configuration/session-authorization-hook.md`.

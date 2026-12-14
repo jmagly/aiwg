@@ -3,6 +3,7 @@ export const CLAUDE_HOOK_SCRIPTS: ReadonlyArray<{
   file: string;
   events: Readonly<Record<string, string | undefined>>;
 }> = [
+  { file: 'aiwg-authorization.cjs', events: { PreToolUse: undefined } },
   { file: 'aiwg-permissions.cjs', events: { PermissionRequest: undefined } },
   { file: 'aiwg-session.cjs', events: { SessionStart: undefined } },
   { file: 'aiwg-prompt-discovery.cjs', events: { UserPromptSubmit: undefined } },

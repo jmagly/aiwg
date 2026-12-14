@@ -1,4 +1,5 @@
 import { authorizeHookInstallation, hooksAuthorized, withAuthorizedHooks, type HookInstallationOptions, type PlannedHookWrite } from '../cli/hook-installation-plan.js';
+import { loadHitlLayers } from '../policy/hitl-config.js';
 import { administrativeTierConfigured } from '../policy/admin-plan.js';
 import { deploymentAuthorized } from '../cli/deployment-authorization-context.js';
 /**
@@ -51,6 +52,26 @@ export function managedClaudeHooks(sourceFiles: readonly string[], root?: string
         : `node ${path.posix.join('.claude', 'hooks', file)}${argument ? ` ${argument}` : ''}`,
     })),
   );
+}
+
+const SESSION_GATE = 'aiwg-authorization.cjs';
+
+/**
+ * The session gate fails closed, so it may run only where the operator asked for it (#4978).
+ * Returns undefined when the policy cannot be read; callers then keep the current state.
+ */
+export async function sessionGateEnabled(project: string): Promise<boolean | undefined> {
+  try { return (await loadHitlLayers(project)).layers.some(layer => layer.policy?.sessionHook === true); }
+  catch { return undefined; }
+}
+
+/** Hook sources that belong in this project; an opt-out or unreadable policy never reports the gate as missing. */
+export async function expectedClaudeHookFiles(project: string, files: readonly string[]): Promise<string[]> {
+  return await sessionGateEnabled(project) === true ? [...files] : files.filter(file => file !== SESSION_GATE);
+}
+
+function isSessionGate(hook: HookEntry): boolean {
+  return hook?._aiwg_managed === true && hook._aiwg_id === SESSION_GATE.replace(/\.cjs$/, '');
 }
 
 interface HookEntry {
@@ -221,6 +242,15 @@ async function installHooks(opts: InstallOptions, writes?: PlannedHookWrite[]): 
     warnings: [],
   };
 
+  // The gate is registered only where policy enables it; an unreadable policy keeps what is there.
+  let gate = opts.hooks === false ? false : await sessionGateEnabled(opts.commandRoot ?? opts.projectPath);
+  if (gate === undefined) {
+    const current = await fs.readFile(result.settingsPath, 'utf8').then(JSON.parse).catch(() => ({}));
+    gate = Object.values(normalizeHooks(current?.hooks)[0]).flat().some(group => group?.hooks?.some?.(isSessionGate));
+    result.warnings.push(`Authorization policy could not be read; the session authorization hook stays ${gate ? 'registered' : 'unregistered'}`);
+  }
+  if (!gate) sourceFiles = sourceFiles.filter(file => file !== SESSION_GATE);
+
   // 1. Copy hook scripts to .claude/hooks/
   const claudeHooksDir = path.join(opts.projectPath, '.claude', 'hooks');
   if (!opts.dryRun && opts.hooks !== false) {
@@ -228,6 +258,7 @@ async function installHooks(opts: InstallOptions, writes?: PlannedHookWrite[]): 
   }
 
   for (const { file } of opts.hooks === false ? [] : HOOK_SCRIPTS) {
+    if (file === SESSION_GATE && !gate) continue;
     if (!sourceFiles.includes(file)) {
       result.warnings.push(`hook script not found in addon source: ${file}`);
       continue;
@@ -297,6 +328,13 @@ async function installHooks(opts: InstallOptions, writes?: PlannedHookWrite[]): 
       );
     }
     settings.hooks = hooksObj;
+    if (!gate && Array.isArray(hooksObj.PreToolUse)) {
+      for (const group of hooksObj.PreToolUse) {
+        if (Array.isArray(group?.hooks)) group.hooks = group.hooks.filter(hook => !isSessionGate(hook));
+      }
+      hooksObj.PreToolUse = hooksObj.PreToolUse.filter(group => !Array.isArray(group?.hooks) || group.hooks.length > 0);
+      if (hooksObj.PreToolUse.length === 0) delete hooksObj.PreToolUse;
+    }
 
     for (const { event, script, hookId, command } of managedClaudeHooks(sourceFiles, opts.commandRoot ?? opts.projectPath, sourceHooksDir, opts.scope)) {
       if (!hooksObj[event]) hooksObj[event] = [];

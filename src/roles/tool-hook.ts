@@ -13,6 +13,7 @@ import { projectAiwgWritePath, resolveProjectAiwgDir } from '../config/project-a
 import { ensurePrivateDirectory } from '../storage/protected-files.js';
 import { parseRolePatch } from './patch.js';
 import { signWorkerRoleAudit } from './audit.js';
+import { fileTools, toolFileTarget, type PreToolEvent } from './tool-input.js';
 
 type Brief = { allowedPaths: string[]; forbiddenPaths: string[] };
 type Decision = { decision: 'allow' | 'deny'; reason: string };
@@ -37,13 +38,12 @@ export async function prepareWorkerRoleReceiptPaths(cwd: string): Promise<string
   await ensurePrivateDirectory(receipts, 'Role receipt directory must be private');
   return [ledger.paths().root, receipts];
 }
-const fileTools = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'apply_patch'];
 /** Never accept category, impact, approval or blast radius from a tool payload. */
 export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessRole, brief: Brief,
   payload: unknown, assignment = { repo: 'worker', environment: 'local', agent: 'worker' },
   inheritedAllowedPaths?: string[], verifiedCodexBoundary = false): Promise<{ decision: Decision; action?: RoleAction }> {
   const deny = (reason: string) => ({ decision: { decision: 'deny' as const, reason: `Role '${role.name}': ${reason}` } });
-  const event = payload as { hook_event_name?: string; tool_name?: string; tool_input?: Record<string, unknown> };
+  const event = payload as PreToolEvent;
   if (event?.hook_event_name !== 'PreToolUse' || !fileTools.includes(event.tool_name ?? '') || !event.tool_input) {
     return deny('unsupported or malformed PreToolUse action; administrative actions require their existing reviewed consumer');
   }
@@ -59,11 +59,9 @@ export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessR
     catch { return deny('unparseable apply_patch; no files authorized'); }
     tool = 'Edit';
   }
-  const search = tool === 'Grep' || tool === 'Glob';
-  const inputPath = patchPaths?.[0] ?? event.tool_input[search ? 'path' : 'file_path'] ?? (search ? cwd : undefined);
-  if (typeof inputPath !== 'string' || !inputPath || inputPath.includes('\0')) return deny('missing bounded file path');
-  const target = resolve(cwd, inputPath), path = relative(cwd, target);
-  const paths = patchPaths?.map(file => relative(cwd, resolve(cwd, file))) ?? [path];
+  const parsed = toolFileTarget(cwd, tool, event.tool_input, patchPaths);
+  if (!parsed) return deny('missing bounded file path');
+  const { search, target, path, paths } = parsed;
   const action: RoleAction = { tool, paths, blastRadius: tool === 'Read' || search ? 'low' : 'medium',
     category: tool === 'Read' || search ? 'repo.read' : paths.every(file => file.startsWith('docs/')) ? 'docs.edit' : 'repo.edit' };
   if (search) {
