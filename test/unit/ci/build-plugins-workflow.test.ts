@@ -31,22 +31,22 @@ describe('required plugin tag validation', () => {
     for (const step of steps.slice(3, 6)) expect(step.run).toContain('exit 1');
   });
 
-  it('runs only two bounded native shards with all prerequisite gates', () => {
-    expect(shards.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } });
+  it('runs only four bounded native shards with all prerequisite gates', () => {
+    expect(shards.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4] } });
     expect(shards.needs).toBe('build');
     expect(shards['timeout-minutes']).toBe(40);
-    expect(lane.run).toBe('node tools/ci/run-with-hang-report.mjs --timeout 20m -- npm test -- --shard=${{ matrix.shard }}/2 --maxWorkers=4');
+    expect(lane.run).toBe('node tools/ci/run-with-hang-report.mjs --timeout 20m -- npm test -- --shard=${{ matrix.shard }}/4 --maxWorkers=4');
     expect(lane.env).toEqual({
       AIWG_PERF_BUDGET_VERSION_MS: '300', AIWG_PERF_BUDGET_HELP_MS: '750', AIWG_PERF_SAMPLE_COUNT: '7',
     });
     const commands = shards.steps.map((step: { run?: string }) => step.run ?? '');
     expect(commands).toEqual(expect.arrayContaining([
-      'npm ci', 'npm run typecheck', 'npm run build:cli', 'node tools/testing/check-native-shards.mjs 2',
+      'npm ci', 'npm run typecheck', 'npm run build:cli', 'node tools/testing/check-native-shards.mjs 4',
     ]));
     expect(commands.find((run: string) => run.includes('better-sqlite3@12.8.0'))).toContain("require('better-sqlite3')");
     expect(commands.indexOf('npm run typecheck')).toBeLessThan(commands.indexOf(lane.run));
     expect(commands.indexOf('npm run build:cli')).toBeLessThan(commands.indexOf(lane.run));
-    expect(commands.indexOf('node tools/testing/check-native-shards.mjs 2')).toBeLessThan(commands.indexOf(lane.run));
+    expect(commands.indexOf('node tools/testing/check-native-shards.mjs 4')).toBeLessThan(commands.indexOf(lane.run));
     const scripts = load('package.json').scripts;
     expect(scripts.test).toBe('node tools/testing/run-default-lane.mjs');
     expect(scripts['test:deployment']).toBe('node tools/testing/run-default-lane.mjs --config config/vitest.deployment.config.js');
@@ -68,12 +68,12 @@ describe('required plugin tag validation', () => {
     }
   });
 
-  it.each([0, 1, 2])('propagates failed shard %i through the tag workflow success gate', failedShard => {
+  it.each([0, 1, 2, 3, 4])('propagates failed shard %i through the tag workflow success gate', failedShard => {
     const directory = mkdtempSync(path.join(tmpdir(), 'aiwg-plugin-contract-'));
     try {
       // Exercise the workflow shell and watchdog; substitute only the expensive
       // npm child with a synthetic assertion failure for one matrix member.
-      writeExecutableSync(path.join(directory, 'npm'), `#!${process.execPath}\nprocess.exit(process.argv.includes('--shard=' + process.env.FAILED_SHARD + '/2') ? 7 : 0);\n`);
+      writeExecutableSync(path.join(directory, 'npm'), `#!${process.execPath}\nprocess.exit(process.argv.includes('--shard=' + process.env.FAILED_SHARD + '/4') ? 7 : 0);\n`);
       const statuses = shards.strategy.matrix.shard.map((index: number) => {
         const command = lane.run.replaceAll('${{ matrix.shard }}', String(index));
         const result = spawnSync('/bin/sh', ['-eu', '-c', command], {
@@ -96,7 +96,7 @@ describe('required plugin tag validation', () => {
     }
   });
 
-  it.each(['failure', 'cancelled', 'skipped'])('rejects %s deployment even when both shards pass', status => {
+  it.each(['failure', 'cancelled', 'skipped'])('rejects %s deployment even when all shards pass', status => {
     const command = gate.run
       .replaceAll('${{ needs.build.result }}', 'success')
       .replaceAll('${{ needs.test-shards.result }}', 'success')
