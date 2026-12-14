@@ -26,6 +26,7 @@ export interface RepoAccessEntry {
   actions: RepoAccessAction[];
   provider?: 'gitea' | 'github' | 'gitlab';
   notes?: string;
+  approval?: import('./admin-plan.js').AdminPlanApproval;
 }
 
 export interface RepoAccessManifest {
@@ -161,6 +162,7 @@ function normalizeRepoEntry(entry: unknown, index: number, projectRoot: string):
       ? entry.provider as RepoAccessEntry['provider']
       : undefined,
     notes: typeof entry.notes === 'string' ? entry.notes : undefined,
+    approval: isObject(entry.approval) ? entry.approval as unknown as RepoAccessEntry['approval'] : undefined,
   };
 }
 

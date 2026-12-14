@@ -95,7 +95,22 @@ aiwg repo-access audit   # git repos under the workspace root with no manifest e
 ```
 
 Registration is the operator's decision: propose the exact command, do not run it
-on your own authority. For every listed member, load that member's own
+on your own authority. Preview with `--dry-run`. New entries, additional actions,
+path changes and provider changes require direct terminal consent or the existing
+administrative approval path (`--grant ID` or `--authorize DIGEST`). Without a
+terminal and valid approval, `add` prints the exact change and digest, changes
+nothing and exits non-zero. `--yes` is not approval. Narrowing/removal may proceed
+without approval. Inspect the recorded approval with `repo-access explain`.
+
+A digest alone does not prove a person approved; never echo a preview digest as
+human authority. To require signed grants, configure the existing
+`authorization.hitl.tiers.administrative` ceiling for `admin.policy.write` in
+every governing policy, then request the exact preview action through
+`aiwg_authorization_grant_request` and obtain native MCP human confirmation.
+Both selectors use existing signed grants; terminal input cannot bypass that
+ceiling. Terminal-only audit records are not cryptographic identity proof.
+
+For every listed member, load that member's own
 `.aiwg/aiwg.config`; never reuse the workspace root's delivery, remotes, tracker
 actor, or signing policy.
 

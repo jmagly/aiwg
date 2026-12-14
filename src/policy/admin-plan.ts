@@ -4,8 +4,23 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { administrativeAction, requireAdministrativeAction, type AdminActionAuthority } from './admin-action.js';
 import { loadHitlLayers } from './hitl-config.js';
 import { hitlDigest } from './hitl.js';
+import { userInfo } from 'node:os';
+import { isInteractive } from '../cli/env.js';
+import { askConsent, createPromptInterface } from '../cli/prompt-utils.js';
 
-export interface AdminPlanOptions extends AdminActionAuthority { dryRun?: boolean }
+export interface AdminPlanOptions extends AdminActionAuthority {
+  dryRun?: boolean;
+  /** Always require direct consent, even without an administrative policy ceiling. */
+  requireApproval?: boolean;
+  signal?: AbortSignal;
+}
+export interface AdminPlanApproval {
+  method: 'terminal' | 'administrative';
+  actor: string;
+  at: string;
+  inputDigest: string;
+  receipt?: { file: string; effectId: string };
+}
 export interface AdminFileInput { file: string; before: string | null }
 
 /** A configured ceiling keeps enforcing even after revocation/expiry. The resolver names the refusal. */
@@ -39,12 +54,31 @@ export async function recheckAdminFiles(inputs: AdminFileInput[]): Promise<void>
 export async function authorizeAdminPlan(project: string, category: string, plan: unknown,
   resources: string[], options: AdminPlanOptions = {}) {
   const inputDigest = hitlDigest(plan);
-  if (!await administrativeTierConfigured(project)) return { inputDigest, enforced: false };
+  const configured = await administrativeTierConfigured(project);
+  if (!configured && !options.requireApproval) return { inputDigest, enforced: false };
   const action = await administrativeAction(project, category, inputDigest, resources);
+  if (!configured) {
+    if (options.dryRun) return { inputDigest, enforced: true, action };
+    // A digest selects reviewed input; neither it nor --yes proves human consent.
+    if (options.digest !== undefined && options.digest !== inputDigest) throw new Error('administrative-digest-mismatch');
+    if (options.grantId || options.digest || !isInteractive()) {
+      throw new Error('Administrative approval required. Review the change and digest; confirm in a terminal or configure an administrative ceiling and request a signed grant through native MCP confirmation.');
+    }
+    const prompt = createPromptInterface();
+    try {
+      const consent = await askConsent(prompt, `Approve ${category} (${inputDigest})? [y/N] `, undefined, options.signal);
+      if (consent.kind !== 'answered' || !consent.value) throw new Error('Administrative approval declined or unavailable');
+    } finally { prompt.close(); }
+    const approval: AdminPlanApproval = { method: 'terminal', actor: userInfo().username,
+      at: new Date().toISOString(), inputDigest };
+    return { inputDigest, enforced: true, action, approval };
+  }
   if (options.dryRun) return { inputDigest, enforced: true, action };
   try {
     const checked = await requireAdministrativeAction(project, category, inputDigest, resources, options);
-    return { inputDigest, enforced: true, action, receipt: checked.receipt };
+    const approval: AdminPlanApproval = { method: 'administrative', actor: 'signed-grant (see receipt)',
+      at: new Date().toISOString(), inputDigest, receipt: checked.receipt };
+    return { inputDigest, enforced: true, action, receipt: checked.receipt, approval };
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : String(error)} Review with --dry-run; action: ${JSON.stringify(action)}`);
   }

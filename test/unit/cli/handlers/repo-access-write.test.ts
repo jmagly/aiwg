@@ -10,6 +10,9 @@ import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { repoAccessHandler } from '../../../../src/cli/handlers/repo-access.js';
+import * as environment from '../../../../src/cli/env.js';
+import * as prompts from '../../../../src/cli/prompt-utils.js';
+import { readAiwgConfig } from '../../../../src/config/aiwg-config.js';
 import type { HandlerContext } from '../../../../src/cli/handlers/types.js';
 
 let root: string;
@@ -23,6 +26,10 @@ async function readConfig(): Promise<{ repos?: Array<{ name: string; path: strin
 }
 
 beforeEach(async () => {
+  vi.spyOn(environment, 'isInteractive').mockReturnValue(true);
+  vi.spyOn(prompts, 'createPromptInterface').mockReturnValue({ close() {} } as ReturnType<typeof prompts.createPromptInterface>);
+  vi.spyOn(prompts, 'askConsent').mockResolvedValue({ kind: 'answered', value: true });
+  vi.spyOn(console, 'log').mockImplementation(() => {});
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'aiwg-repo-access-'));
   await fs.mkdir(path.join(root, '.aiwg'), { recursive: true });
   await fs.writeFile(
@@ -35,9 +42,84 @@ beforeEach(async () => {
   );
 });
 
-afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
+afterEach(async () => { vi.restoreAllMocks(); await fs.rm(root, { recursive: true, force: true }); });
 
-describe('repo-access add (#2531)', () => {
+describe('repo-access add (#2531, #4980)', () => {
+  const add = ['add', '--path', './c', '--name', 'c', '--allow', 'read'];
+  const file = () => path.join(root, '.aiwg/aiwg.config');
+
+  it('refuses headless registration and digest replay without changing bytes', async () => {
+    vi.mocked(environment.isInteractive).mockReturnValue(false);
+    const before = await fs.readFile(file(), 'utf8');
+    expect((await repoAccessHandler.execute(ctx(add))).exitCode).toBe(1);
+    const review = JSON.parse(String(vi.mocked(console.log).mock.calls.at(-1)![0]));
+    expect(review.plan.entry).toMatchObject({ name: 'c', allowed: ['read'] });
+    expect(review.inputDigest).toMatch(/^sha256:[a-f0-9]{64}$/);
+    expect((await repoAccessHandler.execute(ctx([...add, '--authorize', review.inputDigest]))).exitCode).toBe(1);
+    expect((await repoAccessHandler.execute(ctx([...add, '--yes']))).exitCode).toBe(1);
+    expect(await fs.readFile(file(), 'utf8')).toBe(before);
+    expect(prompts.askConsent).not.toHaveBeenCalled();
+  });
+
+  it('previews without prompting or writing', async () => {
+    const before = await fs.readFile(file(), 'utf8');
+    expect((await repoAccessHandler.execute(ctx([...add, '--dry-run']))).exitCode).toBe(0);
+    expect(await fs.readFile(file(), 'utf8')).toBe(before);
+    expect(prompts.askConsent).not.toHaveBeenCalled();
+  });
+
+  it.each([{ kind: 'answered', value: false }, { kind: 'timeout' }, { kind: 'closed' }] as const)(
+    'preserves bytes on consent outcome %j', async outcome => {
+      vi.mocked(prompts.askConsent).mockResolvedValue(outcome);
+      const before = await fs.readFile(file(), 'utf8');
+      expect((await repoAccessHandler.execute(ctx(add))).exitCode).toBe(1);
+      expect(await fs.readFile(file(), 'utf8')).toBe(before);
+    });
+
+  it('requires approval for widening and repointing but permits narrowing', async () => {
+    expect((await repoAccessHandler.execute(ctx([...add.slice(0, -1), 'read,write,push,destructive']))).exitCode).toBe(0);
+    vi.mocked(prompts.askConsent).mockClear();
+    vi.mocked(environment.isInteractive).mockReturnValue(false);
+    expect((await repoAccessHandler.execute(ctx(add))).exitCode).toBe(0);
+    const before = await fs.readFile(file(), 'utf8');
+    expect((await repoAccessHandler.execute(ctx([...add.slice(0, -1), 'read,push']))).exitCode).toBe(1);
+    expect((await repoAccessHandler.execute(ctx(['add', '--path', './elsewhere', '--name', 'c', '--allow', 'read']))).exitCode).toBe(1);
+    expect(await fs.readFile(file(), 'utf8')).toBe(before);
+    expect(prompts.askConsent).not.toHaveBeenCalled();
+  });
+
+  it('creates a readable workspace block and records terminal approval in explain', async () => {
+    await fs.writeFile(file(), JSON.stringify({ version: '1', providers: ['claude'], installed: {} }));
+    expect((await repoAccessHandler.execute(ctx(add))).exitCode).toBe(0);
+    const config = await readAiwgConfig(root);
+    expect(config?.workspace).toEqual({ name: path.basename(root), root: '.' });
+    expect(config?.repos?.[0].approval).toMatchObject({ method: 'terminal', actor: expect.any(String), inputDigest: expect.stringMatching(/^sha256:/) });
+    expect((await repoAccessHandler.execute(ctx(['explain', '--path', './c']))).exitCode).toBe(0);
+    expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toContain('"method":"terminal"');
+  });
+
+  it('rejects a member back-reference and duplicate paths before consent, preserving bytes', async () => {
+    await fs.writeFile(file(), JSON.stringify({ workspace: { member_of: '..' } }));
+    const before = await fs.readFile(file(), 'utf8');
+    expect((await repoAccessHandler.execute(ctx(add))).message).toContain('member back-references');
+    expect(await fs.readFile(file(), 'utf8')).toBe(before);
+    expect(prompts.askConsent).not.toHaveBeenCalled();
+    await fs.writeFile(file(), JSON.stringify({ workspace: { name: 'test' }, repos: [{ name: 'other', path: './c', allowed: ['read'] }] }));
+    const duplicateBefore = await fs.readFile(file(), 'utf8');
+    expect((await repoAccessHandler.execute(ctx(add))).message).toContain('duplicate member path');
+    expect(await fs.readFile(file(), 'utf8')).toBe(duplicateBefore);
+  });
+
+  it('rejects changes made during the consent prompt', async () => {
+    const changed = JSON.stringify({ workspace: { name: 'changed' } });
+    vi.mocked(prompts.askConsent).mockImplementation(async () => {
+      await fs.writeFile(file(), changed);
+      return { kind: 'answered', value: true };
+    });
+    expect((await repoAccessHandler.execute(ctx(add))).message).toContain('administrative-plan-stale');
+    expect(await fs.readFile(file(), 'utf8')).toBe(changed);
+  });
+
   it('registers the first repo with no manifest present', async () => {
     const result = await repoAccessHandler.execute(
       ctx(['add', '--path', './nested/child', '--name', 'child', '--allow', 'read,write']),

@@ -52,12 +52,21 @@ aiwg config set --project rules.inline_budget_tokens 32000 --dry-run
 aiwg config authorization enable --policy-file policy.json --dry-run
 aiwg config authorization revoke --profile bounded --dry-run
 aiwg config authorization delegate --next-root-file next.json --delegation-ref child --dry-run
+aiwg repo-access add --path ../other --name other --allow read,write --dry-run
 ```
 
 Repeat the same command without `--dry-run`, adding `--grant ID` or
 `--authorize DIGEST`. Neither selector creates a grant. Policy changes authorize
 against the current policy before publishing the new one. The digest includes
 both config copies and their previous bytes.
+
+Repository additions and widening always require approval. Without an
+administrative ceiling, `repo-access add` requires direct terminal consent;
+headless use refuses. To require signed approval even at a terminal, configure
+`tiers.administrative` for `admin.policy.write` and use the native grant flow
+above. `--authorize DIGEST` only selects an existing signed grant: a digest alone
+does not prove a person approved. Narrowing and removal remain unprompted.
+`repo-access explain` displays the recorded terminal identity or signed receipt.
 
 When providers are configured, rule pin/unpin/group writes require `--no-deploy`
 under this ceiling. Automatic projection refuses before writing with
