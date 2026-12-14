@@ -101,9 +101,11 @@ export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessR
   if (!classified || classified.category !== action.category
     || action.category === 'docs.edit' && classified.resources.some(path => !path.startsWith('docs/'))) return deny('protected action requires its existing reviewed consumer');
   const gate = await checkHitlAuthorization(cwd, descriptor, { accessRole: { role, brief } });
+  const refusal = scoped.decision === 'escalate' ? scoped.reason.replace(`Role '${role.name}': `, '') : gate.reason;
+  const missing = refusal.includes('missing grant: ') ? '' : `; missing grant: ${action.category}`;
   return { decision: gate.decision === 'auto-authorized' && scoped.decision === 'allow'
     ? { decision: 'allow', reason: `Role '${role.name}': within role and brief; ${gate.reason}` }
-    : { decision: 'deny', reason: `Role '${role.name}': ${scoped.decision === 'escalate' ? scoped.reason : gate.reason}; approval required` }, action };
+    : { decision: 'deny', reason: `Role '${role.name}': ${refusal}${missing}; approval required` }, action };
 }
 
 /** All levels retain decisions. Detail increases without recording tool input

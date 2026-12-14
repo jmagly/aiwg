@@ -107,9 +107,10 @@ trust flag vets the host command, and supplies no role or operational authority.
 
 Saved dispatch plans re-resolve the bundle. Shell handoffs refresh the bundle
 and signed ledger immediately before starting the worker. A tampered bundle
-prevents invocation construction or launch. Action refusals explain their scope,
-for example `Role 'research': tool Write is outside role permissions` or
-`Role 'research': path outside role or brief`.
+prevents invocation construction or launch. When a role refuses an action, the
+message names the role and the grant that is missing, for example
+`Role 'research': tool Write is outside role permissions; missing grant: tool Write` or
+`Role 'ops': path outside role or brief; missing grant: path "src/a" in the role`.
 
 When `--authorization-bundle` and `--authorization-trust-root` accompany a role
 binding, the existing worker authorization gate requires the proof's selected
