@@ -1,3 +1,4 @@
+import { repositoryDeliveryDefaults } from '../../config/repository-delivery-defaults.js';
 import { boundedSpawnSync } from '../../process/bounded-child-process.mjs';
 import { helperEnvironment, HELPER_ENV_ALLOWLIST } from '../../process/cli-command.mjs';
 import { readPrivateValueFile } from '../../auth/sensitive-input.js';
@@ -93,6 +94,7 @@ export interface SetupProjectOptions {
   deliveryMode?: DeliveryMode;
   defaultBranch?: string;
   requireCiGreen?: boolean;
+  ciTiming?: DeliveryConfig['ci_timing'];
   autoCloseIssues?: boolean;
   issueCommentOnCycle?: boolean;
   forcePushPolicy?: ForcePushPolicy;
@@ -218,6 +220,7 @@ export function parseSetupProjectOptions(ctx: HandlerContext): SetupProjectOptio
     deliveryMode: parseEnum(flagValue(args, '--delivery-mode'), DELIVERY_MODES, '--delivery-mode'),
     defaultBranch: flagValue(args, '--default-branch'),
     requireCiGreen: parseBooleanFlag(args, '--require-ci-green'),
+    ciTiming: parseEnum(flagValue(args, '--ci-timing'), ['before-merge', 'after-merge'] as const, '--ci-timing'),
     autoCloseIssues: parseBooleanFlag(args, '--auto-close-issues'),
     issueCommentOnCycle: parseBooleanFlag(args, '--issue-comment-on-cycle'),
     forcePushPolicy: parseEnum(flagValue(args, '--force-push-policy'), FORCE_PUSH_POLICIES, '--force-push-policy'),
@@ -262,23 +265,6 @@ export function detectGitRemotes(projectDir: string): GitRemoteInfo[] {
     byName.set(name, current);
   }
   return [...byName.values()];
-}
-
-function detectDefaultBranch(projectDir: string): string {
-  const symbolic = boundedSpawnSync('git', ['-C', projectDir, 'symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'], 'quick', {
-    env: helperEnvironment(),
-    encoding: 'utf-8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-  const fromOrigin = symbolic.stdout.trim().replace(/^origin\//, '');
-  if (symbolic.status === 0 && fromOrigin) return fromOrigin;
-
-  const branch = boundedSpawnSync('git', ['-C', projectDir, 'branch', '--show-current'], 'quick', {
-    env: helperEnvironment(),
-    encoding: 'utf-8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-  return branch.stdout.trim() || 'main';
 }
 
 function gitConfig(projectDir: string, key: string): string | undefined {
@@ -445,9 +431,10 @@ export async function buildSetupProjectPlan(options: SetupProjectOptions): Promi
   const existingDelivery = base.delivery ?? {};
   const delivery: DeliveryConfig = {
     ...existingDelivery,
-    mode: options.deliveryMode ?? existingDelivery.mode ?? 'pr-required',
-    default_branch: options.defaultBranch ?? existing?.delivery?.default_branch ?? detectDefaultBranch(options.projectDir),
+    mode: options.deliveryMode ?? existing?.delivery?.mode ?? repositoryDeliveryDefaults(options.projectDir, primary).mode,
+    default_branch: options.defaultBranch ?? existing?.delivery?.default_branch ?? repositoryDeliveryDefaults(options.projectDir, primary).default_branch,
     require_ci_green: options.requireCiGreen ?? existingDelivery.require_ci_green ?? true,
+    ci_timing: options.ciTiming ?? existingDelivery.ci_timing ?? 'before-merge',
     auto_close_issues: options.autoCloseIssues ?? existingDelivery.auto_close_issues ?? true,
     issue_comment_on_cycle: options.issueCommentOnCycle ?? existingDelivery.issue_comment_on_cycle ?? true,
     require_signed_commits: options.requireSignedCommits ?? existingDelivery.require_signed_commits ?? false,
@@ -571,6 +558,7 @@ export async function applyInteractivePrompts(
     ?? await askDefault(`Default branch [${current.delivery?.default_branch}]: `, current.delivery?.default_branch ?? 'main');
   const requireCiGreen = supplied.requireCiGreen
     ?? await askYesNo(rl, 'Require CI green before done? [Y/n]: ', current.delivery?.require_ci_green ?? true, signal);
+  const ciTiming = supplied.ciTiming ?? await askChoice(rl, 'CI timing (before-merge/after-merge): ', ['before-merge', 'after-merge'], current.delivery?.ci_timing ?? 'before-merge', signal);
   const autoCloseIssues = supplied.autoCloseIssues
     ?? await askYesNo(rl, 'Auto-close linked issues from delivery? [Y/n]: ', current.delivery?.auto_close_issues ?? true, signal);
   const forcePushPolicy = supplied.forcePushPolicy
@@ -608,7 +596,7 @@ export async function applyInteractivePrompts(
     ci,
     deliveryMode,
     defaultBranch,
-    requireCiGreen,
+    requireCiGreen, ciTiming,
     autoCloseIssues,
     forcePushPolicy,
     requireSignedCommits,
@@ -642,7 +630,7 @@ function printPlan(plan: SetupProjectPlan): void {
 const LEGACY_SETUP_POLICY_FLAGS = [
   '--primary', '--issue-tracker', '--customer-issue-tracker', '--ci',
   '--issue-provider', '--customer-issue-provider', '--delivery-mode', '--default-branch',
-  '--require-ci-green', '--auto-close-issues', '--issue-comment-on-cycle', '--force-push-policy',
+  '--ci-timing', '--require-ci-green', '--auto-close-issues', '--issue-comment-on-cycle', '--force-push-policy',
   '--require-signed-commits', '--committer-name', '--committer-email', '--signing-format',
   '--signing-key', '--signing-enforce', '--tracker-actor-login', '--tracker-actor-via',
   '--customer-tracker-actor-login', '--customer-tracker-actor-via', '--worker-dispatch', '--providers',
@@ -684,6 +672,7 @@ async function writeGuidedProjectConfig(plan: SetupPlan, action: PlannedAction):
     providers: guidedProviders(plan, action.workspace),
     ...(string(delivery.mode) ? { deliveryMode: string(delivery.mode) as SetupProjectOptions['deliveryMode'] } : {}),
     ...(string(delivery.default_branch) ? { defaultBranch: string(delivery.default_branch) } : {}),
+    ...(string(delivery.ci_timing) ? { ciTiming: string(delivery.ci_timing) as SetupProjectOptions['ciTiming'] } : {}),
     ...(boolean(delivery.require_ci_green) !== undefined ? { requireCiGreen: boolean(delivery.require_ci_green) } : {}),
     ...(boolean(delivery.auto_close_issues) !== undefined ? { autoCloseIssues: boolean(delivery.auto_close_issues) } : {}),
     ...(boolean(delivery.issue_comment_on_cycle) !== undefined ? { issueCommentOnCycle: boolean(delivery.issue_comment_on_cycle) } : {}),
@@ -982,6 +971,7 @@ Options:
   --delivery-mode <mode>          Delivery policy
   --default-branch <branch>        Default branch
   --require-ci-green <boolean>    Require passing CI
+  --ci-timing <timing>            before-merge (default) or after-merge
   --auto-close-issues <boolean>   Close delivered issues
   --issue-comment-on-cycle <boolean>  Report issue cycles
   --force-push-policy <policy>    Force-push policy
@@ -1087,7 +1077,7 @@ Options:
         ['customer_tracker_actor_login', options.customerTrackerActorLogin], ['customer_tracker_actor_via', options.customerTrackerActorVia],
       ]);
       const delivery = selected([
-        ['mode', options.deliveryMode], ['default_branch', options.defaultBranch], ['require_ci_green', options.requireCiGreen],
+        ['mode', options.deliveryMode], ['default_branch', options.defaultBranch], ['require_ci_green', options.requireCiGreen], ['ci_timing', options.ciTiming],
         ['auto_close_issues', options.autoCloseIssues], ['issue_comment_on_cycle', options.issueCommentOnCycle], ['force_push_policy', options.forcePushPolicy],
       ]);
       const signing = options.requireSignedCommits === false ? false : selected([

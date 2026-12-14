@@ -29,6 +29,7 @@ export interface SetupRecommendation {
 export interface UnresolvedChoice {
   questionId: string;
   deferredAt?: string;
+  skippedAt?: string;
   options: Array<{ label: string; value: PlanValue }>;
   default: PlanValue;
   whyItMatters: string;

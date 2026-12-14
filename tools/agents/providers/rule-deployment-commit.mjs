@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { importImpl } from '../../_resolve-impl.mjs';
+const { shouldReportDeploymentRemoval } = await importImpl(import.meta.url, 'providers/deployment-removal-reporting.mjs');
 const { refreshSettingsDigests } = await importImpl(import.meta.url, 'providers/deployment-ownership.mjs');
 const { withProviderDeploymentLock } = await importImpl(import.meta.url, 'providers/deployment-lock.js');
 import {
@@ -84,7 +85,7 @@ export function commitRuleDeploymentPlan(plan) {
       const after = new Set(walk(to).map(file => path.relative(to, file)).filter(rel => !delegated(from, rel)));
       for (const rel of before.keys()) if (!delegated(from, rel) && !after.has(rel)) {
         const reason = ruleRemovalReason(path.join(from, rel));
-        if (reason) console.warn(`Removing ${path.join(from, rel)}${reason}`);
+        if (reason && shouldReportDeploymentRemoval(path.join(from, rel))) console.warn(`Removing ${path.join(from, rel)}${reason}`);
         fs.rmSync(path.join(from, rel), { force: true });
         // A pruned managed skill must disappear as a directory too. Remove
         // only empty parents absent from the staged result; preserve siblings.

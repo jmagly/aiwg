@@ -349,7 +349,7 @@ describe.sequential('deployment verification contract (#2069)', () => {
   it('keeps explicit context opt-out advisory-only', async () => {
     const fixture = await readyCodexFixture();
     const result = await verifyFixture(fixture.projectRoot, fixture.frameworkRoot, { contextOptOut: true });
-    expect(result.outcome).toBe('degraded');
+    expect(result.outcome).toBe('ready');
     expect(result.findings).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'context-opt-out', severity: 'advisory' }),
     ]));
@@ -489,8 +489,13 @@ describe.sequential('deployment verification contract (#2069)', () => {
     const stableResult = await verifyFixture(stable.projectRoot, stable.frameworkRoot, {
       reportMissingReceipt: false,
     });
+    const probe = await buildDeploymentStatusProbe(stable.projectRoot, stable.frameworkRoot);
+    expect(probe).toMatchObject({ status: 'ready', checks: { health: 'healthy' }, problems: [] });
+    expect(probe.advisories).toEqual(expect.arrayContaining([expect.objectContaining({
+      id: 'provider-drift:source-evidence-unavailable:0', severity: 'advisory',
+    })]));
     expect(stableResult).toMatchObject({
-      outcome: 'degraded',
+      outcome: 'ready',
       findings: expect.arrayContaining([expect.objectContaining({
         id: 'provider-drift:source-evidence-unavailable:0',
         severity: 'advisory',

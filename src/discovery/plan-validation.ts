@@ -49,7 +49,7 @@ const planSchema = z.strictObject({
   recommendations: z.array(z.strictObject({ questionId: text, value: valueSchema, reason: text })),
   unresolvedChoices: z.array(z.strictObject({ questionId: text,
     options: z.array(z.strictObject({ label: text, value: valueSchema })).min(1),
-    default: valueSchema, whyItMatters: text, deferredAt: timestamp.optional() })),
+    default: valueSchema, whyItMatters: text, deferredAt: timestamp.optional(), skippedAt: timestamp.optional() })),
   actions: z.array(z.strictObject({ id: text, workspace: text, provider: text, scope: z.enum(['project', 'user']),
     kind: text, dependsOn: z.array(factSchema) })),
   receipts: z.array(z.strictObject({ workspace: text, actions: z.record(z.string(), z.strictObject({

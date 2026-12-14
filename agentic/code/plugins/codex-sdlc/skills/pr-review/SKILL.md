@@ -52,7 +52,7 @@ When approving and merging, consult `.aiwg/aiwg.config` `delivery` via `resolveD
 |-------|----------------------|
 | `merge_style` (default `rebase-merge`) | Pass through to the PR API on merge. Allowed: `rebase-merge` / `squash` / `merge` / `fast-forward-only` |
 | `delete_branch_on_merge` (default `true`) | Pass `delete_branch: true` to the merge call so the feature branch is cleaned up |
-| `require_ci_green` (default `true`) | Block approval until CI is green on the PR's head SHA. Don't approve a red PR even if the diff looks fine. |
+| `require_ci_green` (default `true`) | With `delivery.ci_timing: before-merge` (default), block approval until CI is green on the PR's head SHA. Projects with CI only after merge must explicitly set `ci_timing: after-merge` and verify locally, then require green default-branch CI. Don't approve a red PR even if the diff looks fine. |
 | `require_signed_commits` (default `false`) | When `true`, reject the PR if any commit on the head ref is unsigned |
 
 When no `delivery` block is configured, `resolveDelivery(undefined)` returns the conservative defaults — same behavior this skill exhibits today.

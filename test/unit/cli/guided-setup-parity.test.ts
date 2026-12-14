@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guidedInventory, INTERVIEW_TIME } from '../../helpers/guided-setup-fixture.js';
 import { guidedHarness, withoutAnswerMetadata } from '../../helpers/guided-setup-harness.js';
 
+vi.mock('../../../src/discovery/question-presentation.js', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../src/discovery/question-presentation.js')>();
+  return { ...actual, presentInterviewQuestion: vi.fn(actual.presentInterviewQuestion) };
+});
+import { presentInterviewQuestion } from '../../../src/discovery/question-presentation.js';
 vi.mock('../../../src/cli/env.js', () => ({ isInteractive: vi.fn() }));
 vi.mock('../../../src/cli/prompt-utils.js', async importOriginal => ({ ...await importOriginal<object>(), askString: vi.fn(), createPromptInterface: vi.fn() }));
 vi.mock('../../../src/discovery/index.js', async importOriginal => ({ ...await importOriginal<object>(), discoverInventory: vi.fn() }));
@@ -24,7 +29,7 @@ let inventory: ReturnType<typeof guidedInventory>;
 function planPath(): string { return join(harness.artifacts, 'setup', 'plans', `setup-${workspaceSlug(harness.project)}.json`); }
 function stored(): SetupPlan { return JSON.parse(readFileSync(planPath(), 'utf8')); }
 function currentQuestion(): string {
-  return vi.mocked(console.log).mock.calls.flatMap(([line]) => typeof line === 'string' && /^(targets|intent|tools|locations|capabilities)\./.test(line) ? [line.split(': ')[0]] : []).at(-1)!;
+  return vi.mocked(presentInterviewQuestion).mock.calls.at(-1)![0].questionId;
 }
 function applyIO(): PlanApplyIO {
   const owner = async ({ action }: { action: SetupPlan['actions'][number] }) => `${action.kind} ${action.scope} ${action.workspace}`;
@@ -36,6 +41,7 @@ function applyIO(): PlanApplyIO {
   };
 }
 beforeEach(() => {
+  vi.mocked(presentInterviewQuestion).mockClear();
   harness = guidedHarness('aiwg-guided-parity-'); inventory = guidedInventory(harness.project);
   inventory.tools = ['codex', 'claude'].map(executable => ({ ...inventory.tools[0], executable, path: `/example/bin/${executable}` }));
   vi.mocked(isInteractive).mockReturnValue(false);

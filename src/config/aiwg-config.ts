@@ -849,6 +849,7 @@ export interface DeliveryConfig {
   delete_branch_on_merge?: boolean;
   /** When true, agents must wait for CI green before declaring done. */
   require_ci_green?: boolean;
+  ci_timing?: 'before-merge' | 'after-merge';
   require_signed_commits?: boolean;
   /** Git identity to use for delivery commits. Defaults to git config when unset. */
   committer?: CommitterIdentity;
@@ -875,6 +876,7 @@ export interface ResolvedDelivery {
   merge: 'local-signed' | 'local' | 'tracker';
   delete_branch_on_merge: boolean;
   require_ci_green: boolean;
+  ci_timing: 'before-merge' | 'after-merge';
   require_signed_commits: boolean;
   committer?: CommitterIdentity;
   signing?: SigningConfig;
@@ -917,6 +919,7 @@ export function resolveDelivery(delivery: DeliveryConfig | undefined): ResolvedD
     merge: delivery?.merge ?? 'tracker',
     delete_branch_on_merge: delivery?.delete_branch_on_merge ?? true,
     require_ci_green: delivery?.require_ci_green ?? true,
+    ci_timing: delivery?.ci_timing ?? 'before-merge',
     require_signed_commits: delivery?.require_signed_commits ?? false,
     committer: delivery?.committer,
     signing: delivery?.signing,
@@ -1724,6 +1727,7 @@ export function emptyConfig(providers: string[] = ['claude']): AiwgConfig {
       mode: 'pr-required',
       default_branch: 'main',
       require_ci_green: true,
+      ci_timing: 'before-merge',
       auto_close_issues: true,
       issue_comment_on_cycle: true,
       force_push_policy: 'never',

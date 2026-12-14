@@ -16,7 +16,7 @@ Each section starts with what you can ask your assistant, then gives the command
 
 > "I answered something wrong. Take me back to that question without losing the saved plan."
 
-Your assistant runs the guided interview, writes the plan beneath the configured AIWG artifact root, and lets you revisit answers with `back` or `edit`.
+Your assistant runs the guided interview, writes the plan beneath the configured AIWG artifact root, and lets you revisit answers with `back` or `edit <number>`.
 
 Replace `claude` with your provider, or use a comma-separated list such as
 `claude,codex`. Explicit flags win over saved answers and existing settings.
@@ -27,12 +27,13 @@ is derived from the current workspace. `aiwg init --scope project` also enters
 the guided interview; plain `aiwg setup project` retains repository-policy
 setup behavior. Include `--scope` to select the guided flow explicitly.
 
-Use `back` to revisit a question or `edit <question-id>` for an answered
-question. Change an explicit flag to edit its answer. `skip` leaves an optional
-choice unanswered; `defer` prioritizes it on resume. `cancel` leaves the last
+Use `back` to revisit a question or `edit <number>` for an answered
+question. Change an explicit flag to edit its answer. `skip` records a choice as
+skipped in the review; `defer` prioritizes it on resume. `cancel` leaves the last
 saved plan intact; answers since the last saved question block may be lost.
 Run the interview again to continue. Existing settings are preserved unless
-explicitly changed; `--force` starts the interview answers again.
+explicitly changed; `--force` starts the interview answers again. Skipped choices
+are offered again when you resume; they never enable an optional integration.
 
 The scope flag controls provider deployment: `project` targets project files;
 `user` targets the provider's user configuration. Project policy and registry

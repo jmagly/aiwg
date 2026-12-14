@@ -272,6 +272,7 @@ const DEFAULT_DELIVERY_POLICY: Record<string, unknown> = {
   mode: 'pr-required',
   default_branch: 'main',
   require_ci_green: true,
+  ci_timing: 'before-merge',
   auto_close_issues: true,
   issue_comment_on_cycle: true,
   force_push_policy: 'never',
@@ -280,7 +281,8 @@ const DEFAULT_DELIVERY_POLICY: Record<string, unknown> = {
 /** True when the delivery block is exactly what the tool writes for a fresh project. */
 export function isDefaultDeliveryPolicy(delivery: unknown): boolean {
   if (!delivery || typeof delivery !== 'object') return false;
-  const actual = delivery as Record<string, unknown>;
+  // Projects set up before ci_timing existed keep their untouched defaults (#4979).
+  const actual: Record<string, unknown> = { ci_timing: 'before-merge', ...delivery };
   const actualKeys = Object.keys(actual);
   return actualKeys.length === Object.keys(DEFAULT_DELIVERY_POLICY).length
     && actualKeys.every((key) => actual[key] === DEFAULT_DELIVERY_POLICY[key]);

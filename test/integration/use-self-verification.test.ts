@@ -298,7 +298,7 @@ describe.sequential('aiwg use self-verifying provider deployment (#2069)', () =>
     expect(existsSync(path.join(projectRoot, '.cursor', 'skills'))).toBe(true);
   }, 30_000);
 
-  it('reports the home-scope OpenClaw context limitation as degraded, not failed', () => {
+  it('reports the home-scope OpenClaw context limitation as an advisory, not a failure', () => {
     const projectRoot = isolatedRoot('aiwg-use-verify-openclaw-project-');
     const homeRoot = isolatedRoot('aiwg-use-verify-openclaw-home-');
     const repoSkillsRoot = path.join(REPO_ROOT, '.agents', 'skills');
@@ -306,7 +306,7 @@ describe.sequential('aiwg use self-verifying provider deployment (#2069)', () =>
     const result = runUse(projectRoot, homeRoot, ['--provider', 'openclaw']);
 
     expect(result.exitCode, result.stderr || result.stdout).toBe(0);
-    expect(result.payload.outcome).toBe('degraded');
+    expect(result.payload.outcome).toBe('ready-restart-required');
     expect(result.payload.providers[0]).toMatchObject({ provider: 'openclaw', scope: 'user' });
     expect(result.payload.findings).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'context-provider-unsupported', severity: 'advisory' }),

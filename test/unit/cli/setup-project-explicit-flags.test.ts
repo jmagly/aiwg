@@ -116,6 +116,7 @@ describe('aiwg setup project — explicit flags skip their prompts (#3062)', () 
       deliveryMode: 'direct' as const,
       defaultBranch: 'main',
       requireCiGreen: true,
+      ciTiming: 'before-merge' as const,
       autoCloseIssues: true,
       forcePushPolicy: 'never' as const,
       requireSignedCommits: false,

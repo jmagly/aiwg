@@ -89,6 +89,7 @@ Located at `.aiwg/aiwg.config` (top level), the `delivery` block contains:
       "enforce": "tags"
     },
     "require_ci_green": true,
+    "ci_timing": "before-merge" | "after-merge",
     "force_push_policy": "never" | "own-branch-only" | "allowed",
     "require_signed_commits": true,
     "auto_close_issues": true,
@@ -287,6 +288,15 @@ Agents MUST NOT force-push outside the declared policy.
 
 If `require_ci_green: true` (default), an action is not complete until the relevant CI run on `remotes.ci` is green. This applies regardless of mode. Agents must wait, check, and report.
 
+`delivery.ci_timing` defaults to `before-merge`: both `aiwg-pr merge` routes
+require successful CI on the exact PR head, refusing missing, pending, failing,
+unknown or API-error results. GitHub includes commit statuses and check runs;
+Gitea uses combined commit status. The head is rechecked before merge and local
+merges recheck CI before push. Projects running CI only after merge must set
+`ci_timing: after-merge` explicitly, verify locally before merging, then wait
+for green default-branch CI before declaring done. The merge command does not
+wait for that post-merge run. `require_ci_green: false` disables the CI gate.
+
 ### Rule 6.5: Sync With Current Main Before Ready-To-Merge (#2654)
 
 Before declaring a PR ready to merge, the workflow MUST check whether the
@@ -307,7 +317,8 @@ git fetch <primary-remote>
   blocked; report the conflict and next steps instead of marking ready.
 
 Where PRs do not run CI, the required verification is the project's local
-verification and `require_ci_green` applies to the post-merge run. Never force
+verification; explicitly set `delivery.ci_timing: after-merge` so
+`require_ci_green` applies to the post-merge run. Never force
 a rebase-only policy where a project requires merge commits.
 
 ## Detection Heuristics for Reviewers

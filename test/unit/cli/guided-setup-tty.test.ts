@@ -3,6 +3,11 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guidedInventory, INTERVIEW_TIME } from '../../helpers/guided-setup-fixture.js';
 import { guidedHarness } from '../../helpers/guided-setup-harness.js';
+vi.mock('../../../src/discovery/question-presentation.js', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../src/discovery/question-presentation.js')>();
+  return { ...actual, presentInterviewQuestion: vi.fn(actual.presentInterviewQuestion) };
+});
+import { presentInterviewQuestion } from '../../../src/discovery/question-presentation.js';
 vi.mock('../../../src/cli/env.js', () => ({ isInteractive: vi.fn() }));
 vi.mock('../../../src/cli/prompt-utils.js', async importOriginal => ({ ...await importOriginal<object>(), askString: vi.fn(), createPromptInterface: vi.fn() }));
 vi.mock('../../../src/discovery/index.js', async importOriginal => ({ ...await importOriginal<object>(), discoverInventory: vi.fn() }));
@@ -31,10 +36,11 @@ function scripted(values: string[]): void {
   });
 }
 function promptedIds(): string[] {
-  return vi.mocked(console.log).mock.calls.flatMap(([line]) => typeof line === 'string' && /^(targets|intent|tools|locations|capabilities)\./.test(line) ? [line.split(': ')[0]] : []);
+  return vi.mocked(presentInterviewQuestion).mock.calls.map(([question]) => question.questionId);
 }
 beforeEach(() => {
   harness = guidedHarness('aiwg-guided-tty-'); close = vi.fn();
+  vi.mocked(presentInterviewQuestion).mockClear();
   vi.mocked(isInteractive).mockReturnValue(true);
   vi.mocked(discoverInventory).mockResolvedValue(guidedInventory(harness.project));
   vi.mocked(readAiwgConfig).mockResolvedValue(null);
@@ -77,10 +83,21 @@ describe('progressive guided setup TTY', () => {
     await initHandler.execute(harness.ctx([...flags, ...(mode === 'flag' ? ['--jev', 'defer'] : [])]));
     expect(unansweredPlanChoices(stored()).find(q => q.questionId === jevId)?.deferredAt).toBe(INTERVIEW_TIME);
     expect(stored().actions.some(a => a.kind === 'configure-jev')).toBe(false);
-    vi.mocked(console.log).mockClear();
+    vi.mocked(console.log).mockClear(); vi.mocked(presentInterviewQuestion).mockClear();
     await initHandler.execute(harness.ctx(flags));
     expect(promptedIds()[0]).toBe(jevId);
     expect(vi.mocked(console.log).mock.calls.flat().join(' ')).toContain('external service');
+  });
+
+  it('replaces a saved Jev skip when explicitly deferred by flag', async () => {
+    const flags = ['--scope', 'project', '--providers', 'codex', '--worker-dispatch', 'decline', '--default-scripts', 'true'];
+    vi.mocked(askString).mockResolvedValue('skip');
+    await initHandler.execute(harness.ctx(flags));
+    const jevId = questionId('capabilities', 'jev', harness.project);
+    expect(stored().unresolvedChoices.find(q => q.questionId === jevId)?.skippedAt).toBe(INTERVIEW_TIME);
+    await initHandler.execute(harness.ctx([...flags, '--jev', 'defer']));
+    expect(stored().unresolvedChoices.find(q => q.questionId === jevId)).toMatchObject({ deferredAt: INTERVIEW_TIME });
+    expect(stored().unresolvedChoices.find(q => q.questionId === jevId)?.skippedAt).toBeUndefined();
   });
 
   it('does not re-offer a worker decline loaded from the existing config field', async () => {
@@ -123,7 +140,7 @@ describe('progressive guided setup TTY', () => {
     const credentialId = questionId('locations', 'credential-source', harness.project, 'codex');
     expect(unansweredPlanChoices(stored()).find(q => q.questionId === credentialId)?.deferredAt).toBe(INTERVIEW_TIME);
     const expected = unansweredPlanChoices(stored()).map(q => q.questionId).sort();
-    vi.mocked(console.log).mockClear();
+    vi.mocked(console.log).mockClear(); vi.mocked(presentInterviewQuestion).mockClear();
     scripted(['stdin', 'skip', 'skip', 'skip']);
     await initHandler.execute(harness.ctx(flags));
     expect(promptedIds()[0]).toBe(credentialId);
@@ -181,7 +198,7 @@ describe('progressive guided setup TTY', () => {
     await initHandler.execute(harness.ctx(flags));
     const deliveryId = questionId('capabilities', 'delivery', harness.project);
     expect(stored().answers[deliveryId].source).toBe('existing-setting');
-    vi.mocked(console.log).mockClear();
+    vi.mocked(console.log).mockClear(); vi.mocked(presentInterviewQuestion).mockClear();
     scripted([harness.project, 'skip', 'solo', '', 'skip', 'false', 'false', 'skip']);
     await initHandler.execute(harness.ctx([...flags, '--force']));
     expect(promptedIds()).toContain(deliveryId);
@@ -195,7 +212,7 @@ describe('progressive guided setup TTY', () => {
     const deliveryId = questionId('capabilities', 'delivery', harness.project);
     scripted([harness.project, 'skip', 'solo', '', 'skip', `edit ${deliveryId}`, '{"mode":"feature-branch","force_push_policy":"never"}', 'skip']);
     await initHandler.execute(harness.ctx(flags));
-    vi.mocked(console.log).mockClear();
+    vi.mocked(console.log).mockClear(); vi.mocked(presentInterviewQuestion).mockClear();
     scripted(['skip', 'skip', 'skip']);
     await initHandler.execute(harness.ctx(flags));
     expect(promptedIds()).not.toContain(deliveryId);

@@ -1,3 +1,5 @@
+import { repositoryDeliveryDefaults } from '../../config/repository-delivery-defaults.js';
+import { interviewNavigation, presentInterviewQuestion } from '../../discovery/question-presentation.js';
 import { stat } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 import { decisionCapabilities } from '../../decision/driver.js';
@@ -7,7 +9,7 @@ import type { AiwgConfig } from '../../config/aiwg-config.js';
 import { readAiwgConfig, validateParallelismConfig } from '../../config/aiwg-config.js';
 import { projectAiwgPath } from '../../config/project-artifacts.js';
 import { discoverInventory } from '../../discovery/index.js';
-import { buildInterviewPlan, credentialEnvName, credentialReference, INSTALL_METHOD_EXPLANATION,
+import { buildInterviewPlan, credentialReference, INSTALL_METHOD_EXPLANATION,
   interviewProviders, interviewQuestions, mergeSetupAnswers, questionId, workspaceSlug,
   type InterviewContext, type InterviewQuestion } from '../../discovery/interview.js';
 import { readSetupPlan, unansweredPlanChoices, writeSetupPlan } from '../../discovery/plan-store.js';
@@ -160,7 +162,7 @@ function answersFromValues(context: InterviewContext, values: GuidedSuppliedValu
 
 function missingChoice(question: InterviewQuestion): Error {
   return new AiwgError({ code: 'ERR_MISSING_SETUP_CHOICE', exitCode: EXIT_CODES.USAGE,
-    message: `Missing required choice '${question.questionId}': re-run with ${question.flag}` });
+    message: `Missing setup choice: ${question.explanation} Re-run with ${question.flag}` });
 }
 /** Jev uses the existing decision setup option names, with no credential bytes. */
 export function validateJevOptions(value: PlanValue): void {
@@ -198,6 +200,9 @@ export function parseInterviewAnswer(question: InterviewQuestion, raw: string): 
         Object.values(value.scripts).every(command => typeof command === 'string')) return value as PlanValue;
     }
   } else if (question.input === 'policy') {
+    if (question.topic === 'delivery' && ['direct', 'feature-branch', 'pr-required'].includes(raw)) {
+      return { ...(question.default && typeof question.default === 'object' ? question.default : {}), mode: raw };
+    }
     if (['false', 'no', 'n', 'decline'].includes(raw)) return false;
     if (question.topic === 'signing' && ['true', 'yes', 'y'].includes(raw)) return true;
     if (question.topic === 'tracker' && ['gitea', 'github', 'local'].includes(raw)) return { issue_provider: raw };
@@ -217,7 +222,7 @@ export function parseInterviewAnswer(question: InterviewQuestion, raw: string): 
       }
     }
   } else if (question.options.some(o => o.value === raw)) return raw;
-  throw new Error(`Invalid answer for '${question.questionId}'; use one of the displayed options.`);
+  throw new Error('Invalid answer; use one of the displayed options.');
 }
 
 export interface InterviewSessionOptions {
@@ -225,7 +230,7 @@ export interface InterviewSessionOptions {
   answers: SetupPlan['answers'];
   previous?: SetupPlan;
   interactive: boolean;
-  ask: (question: InterviewQuestion, current?: SetupAnswer) => Promise<string>;
+  ask: (question: InterviewQuestion, current: SetupAnswer | undefined, questions: InterviewQuestion[]) => Promise<string>;
   save: (plan: SetupPlan) => Promise<unknown>;
   now?: () => string;
   scan?: (roots: string[]) => Promise<InterviewContext['inventory']>;
@@ -264,9 +269,12 @@ export async function conductInterview(options: InterviewSessionOptions): Promis
       if (!question.optional) {
         plan.answers[question.questionId] = { value: question.default, source: 'default', answeredAt: now() };
         dirty = true;
+      } else {
+        const choice = plan.unresolvedChoices.find(q => q.questionId === question.questionId)!;
+        if (!choice.deferredAt) { choice.skippedAt ??= now(); dirty = true; }
       }
     } else {
-      const raw = (await options.ask(question, plan.answers[question.questionId])).trim();
+      const raw = (await options.ask(question, plan.answers[question.questionId], questions)).trim();
       if (raw === 'cancel') return { plan, cancelled: true };
       if (raw === 'back') {
         active = history.pop();
@@ -274,15 +282,18 @@ export async function conductInterview(options: InterviewSessionOptions): Promis
       }
       if (raw.startsWith('edit ')) {
         const id = raw.slice(5).trim();
-        if (!Object.hasOwn(plan.answers, id) || !questions.some(q => q.questionId === id)) throw new Error('Edit requires an answered question ID.');
+        if (!Object.hasOwn(plan.answers, id) || !questions.some(q => q.questionId === id)) throw new Error('Choose the number of an answered question to edit.');
         if (plan.answers[id].source === 'explicit-flag') throw new Error('An explicit flag takes precedence; change the flag to edit this answer.');
         active = id;
         continue;
       }
       if (raw === 'skip' || raw === 'defer' || (raw === '' && question.optional)) {
         // Revisiting an answered question and skipping keeps its previous answer.
-        if (raw === 'defer' && !Object.hasOwn(plan.answers, question.questionId)) {
-          plan.unresolvedChoices.find(q => q.questionId === question.questionId)!.deferredAt = now();
+        if (!Object.hasOwn(plan.answers, question.questionId)) {
+          const choice = plan.unresolvedChoices.find(q => q.questionId === question.questionId)!;
+          delete choice.skippedAt; delete choice.deferredAt;
+          if (raw === 'defer') choice.deferredAt = now();
+          else choice.skippedAt = now();
           dirty = true;
         }
       } else {
@@ -339,6 +350,7 @@ export async function runGuidedSetup(ctx: HandlerContext, flags: GuidedSetupFlag
     values: existingValues(force ? null : await readAiwgConfig(project.root)) })));
   const context: InterviewContext = { inventory, workspaceRoot, unknownRemote, trackerRecommendation,
     providers: [...new Set([...settings.flatMap(s => s.values.providers ?? []), ...(supplied.providers ?? []), ...Object.keys(flags.credentials).filter(p => p !== 'jev')])] };
+  context.deliveryDefaults = Object.fromEntries(inventory.projects.map(project => [project.root, repositoryDeliveryDefaults(project.root)]));
   context.jevStatus = {};
   context.qualifiedWorkers = {};
   // Observe existing metadata for A1's roots only. No driver import, auth read, or CLI probe.
@@ -391,7 +403,9 @@ export async function runGuidedSetup(ctx: HandlerContext, flags: GuidedSetupFlag
   if (flags.jev === 'defer') {
     for (const project of inventory.projects) delete answers[questionId('capabilities', 'jev', project.root)];
     previous = buildInterviewPlan(context, answers, timestamp, previous);
-    for (const choice of previous.unresolvedChoices) if (choice.questionId.startsWith('capabilities.jev.')) choice.deferredAt = timestamp;
+    for (const choice of previous.unresolvedChoices) if (choice.questionId.startsWith('capabilities.jev.')) {
+      delete choice.skippedAt; choice.deferredAt = timestamp;
+    }
   }
   let destination: string | undefined;
   const dryRun = ctx.dryRun || ctx.args.includes('--dry-run');
@@ -408,16 +422,9 @@ export async function runGuidedSetup(ctx: HandlerContext, flags: GuidedSetupFlag
         return mergeSetupAnswers(...added.map(setting => answersFromValues(context, setting.values, undefined, 'existing-setting', new Date().toISOString(), [setting.root])),
           answersFromValues(context, supplied, flags, 'explicit-flag', new Date().toISOString())).answers;
       },
-      ask: async (question, current) => {
-        console.log(`${question.questionId}: ${question.explanation}`);
-        if (question.topic === 'provider') {
-          const tool = context.inventory.tools.find(t => t.executable === question.provider);
-          console.log(`${question.provider}: installed=${tool?.installed ?? 'unknown'}, configured=${tool?.configured ?? 'unknown'}, authenticated=${tool?.authenticated ?? 'unknown'}, qualified=${tool?.qualified ?? 'unknown'}`);
-        }
-        if (question.input === 'credential') console.log(`${question.provider}: A4 provider credential; env:NAME (name suggestion ${credentialEnvName(question.provider!)}), file:/absolute/path, stdin [skip] [defer]`);
-        else console.log(`Options: ${question.options.map(o => o.label).join(', ')}; default: ${JSON.stringify(question.default)}`);
-        if (current) console.log(`Current: ${JSON.stringify(current.value)}`);
-        const response = await askString(rl!, '[back | edit <question-id> | skip | defer | cancel] > ', 'cancel', ctx.signal);
+      ask: async (question, current, questions) => {
+        for (const line of presentInterviewQuestion(question, current, questions)) console.log(line);
+        const response = interviewNavigation(await askString(rl!, '[back | edit <number> | skip | defer | cancel] > ', 'cancel', ctx.signal), questions);
         if (question.topic === 'tracker' && incompleteTracker && ['gitea', 'github', 'local'].includes(response)) {
           return JSON.stringify({ ...incompleteTracker, issue_provider: response });
         }

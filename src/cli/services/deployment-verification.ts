@@ -405,7 +405,7 @@ function classifyOutcome(
   restartRequired: boolean,
 ): Exclude<DeploymentOutcome, 'planned'> {
   if (findings.some((item) => item.severity === 'blocking')) return 'failed';
-  if (findings.some((item) => item.severity === 'advisory')) return 'degraded';
+  // Advisory findings do not prevent a verified deployment from being ready.
   return restartRequired ? 'ready-restart-required' : 'ready';
 }
 
@@ -1217,6 +1217,8 @@ export async function buildDeploymentStatusProbe(
     },
     provider_deployments: result.providers,
     deployment_verification: result,
+    advisories: result.findings.filter(item => item.severity === 'advisory'),
+    problems: result.findings.filter(item => item.severity === 'blocking'),
   };
 }
 
@@ -1279,7 +1281,7 @@ function wrapParagraph(text: string, width: number, indent = '    '): string[] {
 function outcomeHeading(result: UseDeploymentResult): string {
   if (result.outcome === 'ready') return 'AIWG ready';
   if (result.outcome === 'ready-restart-required') return 'AIWG ready — provider reload required';
-  if (result.outcome === 'degraded') return 'AIWG ready with advisories';
+  if (result.outcome === 'degraded') return 'AIWG deployment needs attention';
   return 'AIWG needs repair';
 }
 

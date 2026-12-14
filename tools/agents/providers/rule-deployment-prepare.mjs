@@ -45,6 +45,7 @@ import {
   verifyInputPool,
 } from './rule-deployment-state.mjs';
 import { ruleRemovalReason, inlineStartup, projectRules } from './rule-projection.mjs';
+const { recordDeploymentRemovalBaseline } = await importImpl(import.meta.url, 'providers/deployment-removal-reporting.mjs');
 const { captureDeploymentOutputs, recordDeploymentOutputs } = await importImpl(import.meta.url, 'providers/deployment-ownership.mjs');
 const { preserveDeploymentOutputs } = await importImpl(import.meta.url, 'providers/deployment-preservation.mjs');
 const { withAuthorizedHooks } = await importImpl(import.meta.url, 'cli/hook-installation-plan.js');
@@ -232,6 +233,7 @@ async function prepareWithInputs(original, provider, deploy) {
       if (fs.existsSync(from)) materializeInput(from, to);
       const before = new Map(walk(to).map(file => [path.relative(to, file), fileDigest(file)]));
       if (JSON.stringify(capturePreimage(to)) !== JSON.stringify(materializedPreimage(mountPreimage.state))) throw new Error(`Deployment input changed while preparing snapshot: ${from}`);
+      recordDeploymentRemovalBaseline(from, [...before.keys()]);
       mappings.push({ from, to, before });
     };
     // Mount directories independently so only provider-owned surfaces are promoted.

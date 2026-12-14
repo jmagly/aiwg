@@ -5,6 +5,9 @@ export async function fakeTracker() {
   const calls: Call[] = [];
   const state = { login: 'operator', head: '', title: 'Fixture change', body: 'Fixture body', prState: 'open', base: 'main', reflect: false, reject: false,
     labels: [{ id: 2, name: 'bug' }], milestones: { open: [], closed: [] } as Record<string, Array<{ id: number; number?: number; title: string }>>,
+    ci: { state: 'success', total_count: 1, statuses: [{ state: 'success' }] } as unknown,
+    checks: { total_count: 0, check_runs: [] } as unknown, ciError: false,
+    onStatus: undefined as (() => Promise<void>) | undefined,
     onRead: undefined as (() => Promise<void>) | undefined };
   const server: Server = createServer(async (request, response) => {
     const chunks = [];
@@ -16,6 +19,11 @@ export async function fakeTracker() {
     if (state.reject) { response.writeHead(400); response.end(JSON.stringify({ error: request.headers.authorization })); return; }
     let result: unknown;
     if (request.url === '/user') result = { login: state.login };
+    else if (request.url?.includes('/commits/')) {
+      if (state.onStatus) await state.onStatus();
+      if (state.ciError) { response.writeHead(503); response.end('{}'); return; }
+      result = request.url.includes('/check-runs') ? state.checks : state.ci;
+    }
     else if (request.url?.includes('/pulls/')) {
       if (request.method === 'GET') {
         if (state.onRead) await state.onRead();

@@ -60,6 +60,7 @@ describe('aiwg setup project', () => {
       mode: 'pr-required',
       default_branch: 'master',
       require_ci_green: true,
+      ci_timing: 'before-merge',
       auto_close_issues: true,
       force_push_policy: 'never',
       committer: { name: 'Test User', email: 'test@example.com' },
@@ -224,4 +225,18 @@ describe('aiwg setup project', () => {
     });
     expect(existsSync(getConfigPath(tmp))).toBe(false);
   });
+});
+
+it('plans and preserves explicit CI timing from setup flags', async () => {
+  const { mkdtempSync } = await import('node:fs');
+  const tmp = mkdtempSync(join(tmpdir(), 'aiwg-ci-timing-'));
+  try {
+    const parsed = parseSetupProjectOptions({ args: ['--ci-timing', 'after-merge'], cwd: tmp } as never);
+    expect(parsed.ciTiming).toBe('after-merge');
+    const plan = await buildSetupProjectPlan({ ...parsed, projectDir: tmp, yes: true });
+    expect(plan.next.delivery?.ci_timing).toBe('after-merge');
+    await writeAiwgConfig(tmp, plan.next);
+    expect((await buildSetupProjectPlan({ projectDir: tmp, yes: true })).next.delivery?.ci_timing).toBe('after-merge');
+    expect(() => parseSetupProjectOptions({ args: ['--ci-timing', 'auto'], cwd: tmp } as never)).toThrow('--ci-timing');
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
 });

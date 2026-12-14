@@ -8,6 +8,7 @@ import { sensitiveInputOptions } from '../auth/sensitive-input.js';
 import { deliveryTracker } from './tracker.js';
 import { commitOptions, git, push, signingEnabled, verifyCommit } from './git.js';
 import type { LiveIssueClient } from '../issues/live.js';
+import { requireGreenCi } from './ci.js';
 import { warnTemplateSections } from './template-sections.js';
 
 interface PullRequest {
@@ -49,6 +50,11 @@ export async function openPr(cwd: string, config: AiwgConfig, client: LiveIssueC
   return client.repositoryRequest('POST', '/pulls', { title: options.title, body: options.body ?? '', head, base: policy.default_branch });
 }
 
+async function unchangedPr(client: LiveIssueClient, number: string, pr: PullRequest): Promise<void> {
+  const latest = await client.repositoryRequest<PullRequest>('GET', `/pulls/${number}`);
+  if (latest.state !== 'open' || latest.head.sha !== pr.head.sha || latest.base.ref !== pr.base.ref) throw new Error('PR changed during merge; retry after verification');
+}
+
 export async function mergePr(cwd: string, config: AiwgConfig, client: LiveIssueClient, number: string, options: PrOptions = {}): Promise<unknown> {
   if (!/^[1-9][0-9]*$/.test(number)) throw new Error('merge requires a positive PR number');
   const policy = resolveDelivery(config.delivery);
@@ -63,7 +69,9 @@ export async function mergePr(cwd: string, config: AiwgConfig, client: LiveIssue
   if (pr.state !== 'open') throw new Error('PR is not open');
   if (pr.base.ref !== policy.default_branch) throw new Error('PR must target the configured default branch');
   if (!/^[a-f0-9]{40,64}$/.test(pr.head.sha)) throw new Error('Tracker returned an invalid head SHA');
+  await requireGreenCi(client, pr.head.sha, policy);
   if (policy.merge === 'tracker') {
+    await unchangedPr(client, number, pr);
     const style = policy.merge_style;
     const method = style === 'squash' ? 'squash' : style === 'rebase-merge' ? 'rebase' : 'merge';
     if (client.provider === 'github' && style === 'fast-forward-only') throw new Error('GitHub does not support tracker fast-forward-only merges; use delivery.merge=local');
@@ -91,8 +99,8 @@ export async function mergePr(cwd: string, config: AiwgConfig, client: LiveIssue
     if (await tree(merged) !== await tree(pr.head.sha)) throw new Error('Merge tree differs from verified PR head');
     await verifyCommit(worktree, merged, config.delivery, cwd);
     // Refuse a changed PR or main before push; the ordinary push also rejects a concurrent non-fast-forward update.
-    const latest = await client.repositoryRequest<PullRequest>('GET', `/pulls/${number}`);
-    if (latest.state !== 'open' || latest.head.sha !== pr.head.sha || latest.base.ref !== pr.base.ref) throw new Error('PR changed during merge; retry after verification');
+    await requireGreenCi(client, pr.head.sha, policy);
+    await unchangedPr(client, number, pr);
     await git(cwd, 'fetch', remotes.primary);
     if (await git(cwd, 'rev-parse', mainRef) !== main) throw new Error('Main changed during merge; synchronize and verify first');
     await push(worktree, cwd, config, remotes.primary, `${merged}:refs/heads/${policy.default_branch}`);
