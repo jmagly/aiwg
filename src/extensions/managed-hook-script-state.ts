@@ -5,9 +5,11 @@ import { createHash } from 'node:crypto';
 
 export type ManagedHookScriptState = 'missing' | 'outdated' | 'unreadable' | 'operator-edited';
 
+export function managedHookScriptState(projectRoot: string, file: string, expected: Buffer): Promise<ManagedHookScriptState | undefined>;
+export function managedHookScriptState(projectRoot: string, file: string): Promise<ManagedHookScriptState | 'unowned' | undefined>;
 export async function managedHookScriptState(
-  projectRoot: string, file: string, expected: Buffer,
-): Promise<ManagedHookScriptState | undefined> {
+  projectRoot: string, file: string, expected?: Buffer,
+): Promise<ManagedHookScriptState | 'unowned' | undefined> {
   const target = path.resolve(projectRoot, file);
   let actual: Buffer;
   try { actual = await fs.readFile(target); }
@@ -22,6 +24,7 @@ export async function managedHookScriptState(
     receipts.push(path.join(dir, '.aiwg-manifest.json'));
   }
   receipts.push(projectReceipt);
+  let verified = false;
   for (const receipt of receipts) {
     let doc;
     try { doc = JSON.parse(await fs.readFile(receipt, 'utf8')); }
@@ -35,7 +38,8 @@ export async function managedHookScriptState(
     const record = doc.managed?.[name];
     if (record?.hash && record.hash !== digest) return 'operator-edited';
     // A nearer receipt supersedes an older ancestor claim.
-    if (record) break;
+    if (record) { verified = record.hash === digest; break; }
   }
+  if (!expected) return verified ? undefined : 'unowned';
   return actual.equals(expected) ? undefined : 'outdated';
 }

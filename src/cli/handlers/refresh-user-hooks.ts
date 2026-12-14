@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { managedClaudeHooks } from '../../extensions/claude-hooks-installer.js';
 import { managedMuseHooks } from '../../extensions/muse-managed-hooks.js';
+import { planRetiredClaudeHooks, deleteRetiredClaudeHooks } from '../../extensions/retired-claude-hooks.js';
 import { managedHookScriptState } from '../../extensions/managed-hook-script-state.js';
 import { isUnguardedUserHookCommand } from '../../extensions/verified-hook-command.js';
 import { CLAUDE_HOOK_EVENTS } from '../../extensions/claude-hook-definitions.js';
@@ -37,6 +38,9 @@ export async function refreshUserHooks(options: {
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
     if (!Array.isArray(sidecar.hooks)) throw new Error(`${sidecarFile}: invalid hook receipt`);
   }
+  const warnings: string[] = [];
+  const retired = provider === 'claude' ? await planRetiredClaudeHooks(home, doc, warnings) : { changed: false, files: [] };
+  for (const warning of warnings) ui.warn(warning);
   const source = path.join(frameworkRoot, 'agentic/code/addons/aiwg-hooks/hooks');
   const files = await fs.readdir(source);
   const canonical = provider === 'claude'
@@ -78,13 +82,14 @@ export async function refreshUserHooks(options: {
       }
     }
   }
-  if (!count) return;
+  if (!count && !retired.changed && !retired.files.length) return;
   // Validate every script before making any writes or blessing a new digest.
   for (const [script, bytes] of scripts) {
     const state = await managedHookScriptState(home, script, bytes);
     if (state === 'operator-edited' || state === 'unreadable') throw new Error(`${script}: kept (${state}); user hook migration needs review`);
   }
   await authorizeHookInstallation(options.authorizationProject ?? process.cwd(), 'refresh-user-hooks', [
+    ...retired.files.map(file => ({ file, operation: 'delete' as const })),
     ...[...scripts].map(([script, content]) => ({ file: path.join(home, script), content })),
     { file, content: JSON.stringify(doc, null, 2) + '\n' }, { file, operation: 'backup' },
     ...(provider === 'muse' ? [{ file: sidecarFile, content: JSON.stringify(sidecar, null, 2) + '\n' }] : []),
@@ -107,6 +112,9 @@ export async function refreshUserHooks(options: {
     if (provider === 'muse') await fs.writeFile(sidecarFile, JSON.stringify(sidecar, null, 2) + '\n');
     await fs.writeFile(temporary, JSON.stringify(doc, null, 2) + '\n');
     await fs.rename(temporary, file);
+    const removalWarnings: string[] = [];
+    await deleteRetiredClaudeHooks(home, retired.files, removalWarnings);
+    for (const warning of removalWarnings) ui.warn(warning);
   } finally { await fs.rm(temporary, { force: true }); }
   recordDeploymentOutputs(before, [directory], { frameworkSlug: 'aiwg-hooks',
     writtenFiles: [file, ...(provider === 'muse' ? [sidecarFile] : []), ...[...scripts.keys()].map(script => path.join(home, script))] });

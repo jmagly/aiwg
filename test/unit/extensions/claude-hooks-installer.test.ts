@@ -36,13 +36,13 @@ type HooksField = Record<string, HookGroup[]>;
 async function makeAddonHooks(root: string): Promise<void> {
   const dir = path.join(root, 'agentic', 'code', 'addons', 'aiwg-hooks', 'hooks');
   await fs.mkdir(dir, { recursive: true });
-  for (const file of ['aiwg-permissions.cjs', 'aiwg-session.cjs', 'aiwg-trace.cjs']) {
+  for (const file of ['aiwg-session.cjs', 'aiwg-trace.cjs']) {
     await fs.writeFile(path.join(dir, file), '#!/usr/bin/env node\n', 'utf8');
   }
 }
 
 function expectedCommand(event: string) {
-  return managedClaudeHooks(['aiwg-session.cjs', 'aiwg-permissions.cjs', 'aiwg-trace.cjs'], projectPath,
+  return managedClaudeHooks(['aiwg-session.cjs', 'aiwg-trace.cjs'], projectPath,
     path.join(frameworkRoot, 'agentic/code/addons/aiwg-hooks/hooks')).find(hook => hook.event === event)!.command;
 }
 
@@ -78,10 +78,10 @@ describe('installAiwgHooks', () => {
     expect(r).not.toBeNull();
     const claudeHooksDir = path.join(projectPath, '.claude', 'hooks');
     const installed = await fs.readdir(claudeHooksDir);
-    expect(installed).toContain('aiwg-permissions.cjs');
+    expect(installed).not.toContain('aiwg-permissions.cjs');
     expect(installed).toContain('aiwg-session.cjs');
     expect(installed).toContain('aiwg-trace.cjs');
-    for (const file of ['aiwg-permissions.cjs', 'aiwg-session.cjs', 'aiwg-trace.cjs']) {
+    for (const file of ['aiwg-session.cjs', 'aiwg-trace.cjs']) {
       expect(await fs.readFile(path.join(claudeHooksDir, file))).toEqual(
         await fs.readFile(path.join(frameworkRoot, 'agentic/code/addons/aiwg-hooks/hooks', file)),
       );
@@ -100,7 +100,7 @@ describe('installAiwgHooks', () => {
 
     const hooks = settings.hooks as HooksField;
     expect(Object.keys(hooks).sort()).toEqual(
-      ['PermissionRequest', 'SessionStart', 'SubagentStart', 'SubagentStop'],
+      ['SessionStart', 'SubagentStart', 'SubagentStop'],
     );
 
     // Each event holds an array of groups; each group has a hooks array
@@ -157,8 +157,8 @@ describe('installAiwgHooks', () => {
     const settings = await readSettings();
     expect(settings.customField).toBe('preserved');
     const permGroups = settings.hooks?.PermissionRequest ?? [];
-    // Operator group plus AIWG group
-    expect(permGroups).toHaveLength(2);
+    // The operator group remains after retiring the permissions hook
+    expect(permGroups).toHaveLength(1);
     const operatorGroup = permGroups.find((g) =>
       g.hooks.some((h) => h.command === 'operator-script.sh'),
     );
@@ -166,7 +166,7 @@ describe('installAiwgHooks', () => {
     const aiwgGroup = permGroups.find((g) =>
       g.hooks.some((h) => h._aiwg_managed === true),
     );
-    expect(aiwgGroup).toBeDefined();
+    expect(aiwgGroup).toBeUndefined();
   });
 
   it('migrates legacy array-shaped hooks field to object shape (#107)', async () => {
@@ -199,23 +199,23 @@ describe('installAiwgHooks', () => {
     expect(typeof settings.hooks).toBe('object');
 
     const permGroups = settings.hooks?.PermissionRequest ?? [];
-    // Operator entry preserved + AIWG entry added
+    // Operator entry preserved without a retired AIWG entry
     const allHandlers = permGroups.flatMap((g) => g.hooks);
     expect(allHandlers.some((h) => h.command === 'operator-script.sh')).toBe(true);
     expect(
       allHandlers.some((h) => h._aiwg_managed === true && h._aiwg_id === 'aiwg-permissions'),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('is idempotent — re-running does not duplicate entries', async () => {
     await installAiwgHooks({ projectPath, frameworkRoot });
     await installAiwgHooks({ projectPath, frameworkRoot });
     const settings = await readSettings();
-    const permGroups = settings.hooks?.PermissionRequest ?? [];
+    const permGroups = settings.hooks?.SessionStart ?? [];
     // Single AIWG-managed group with one handler
     const aiwgHandlers = permGroups
       .flatMap((g) => g.hooks)
-      .filter((h) => h._aiwg_id === 'aiwg-permissions');
+      .filter((h) => h._aiwg_id === 'aiwg-session');
     expect(aiwgHandlers).toHaveLength(1);
   });
 

@@ -3,7 +3,7 @@
   "type": "addon",
   "name": "AIWG Hooks",
   "version": "1.1.0",
-  "description": "Claude Code hook templates for workflow tracing, permissions, session management, context injection, and quality gates",
+  "description": "Claude Code hook templates for workflow tracing, session management, context injection, and quality gates",
   "core": false,
   "autoInstall": true,
   "author": "AIWG Contributors",
@@ -13,7 +13,6 @@
     "aiwg",
     "hooks",
     "trace",
-    "permissions",
     "session",
     "observability",
     "context-injection",
@@ -58,12 +57,6 @@
       "file": "hooks/aiwg-trace.cjs"
     },
     {
-      "id": "aiwg-permissions",
-      "type": "executable",
-      "description": "Tool permission validation and enforcement",
-      "file": "hooks/aiwg-permissions.cjs"
-    },
-    {
       "id": "aiwg-session",
       "type": "executable",
       "description": "Session state management and context preservation",
@@ -106,8 +99,8 @@
       "hooks": ["aiwg-trace", "aiwg-session"]
     },
     "security": {
-      "description": "Tool permissions and security pattern enforcement",
-      "hooks": ["aiwg-permissions", "bash-security-guard", "security-gate"]
+      "description": "Security pattern enforcement",
+      "hooks": ["bash-security-guard", "security-gate"]
     },
     "context-injection": {
       "description": "Smart context loading at point of tool use",

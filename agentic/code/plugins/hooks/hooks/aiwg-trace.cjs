@@ -10,15 +10,15 @@
  *
  * Hook Events:
  * - SubagentStart: Log agent spawn with metadata
- * - SubagentStop: Capture transcript path, duration, outcome
- * - ToolCall: Track tool invocations (optional, verbose)
+ * - SubagentStop: Capture agent ID/type and transcript path
+ * - PreToolUse/PostToolUse: Track tool invocations (optional, verbose)
  *
  * Usage:
  * Add to .claude/settings.local.json:
  * {
  *   "hooks": {
- *     "SubagentStart": ["node", "/path/to/aiwg-trace.cjs", "start"],
- *     "SubagentStop": ["node", "/path/to/aiwg-trace.cjs", "stop"]
+ *     "SubagentStart": [{"hooks":[{"type":"command","command":"node /path/to/aiwg-trace.cjs start"}]}],
+ *     "SubagentStop": [{"hooks":[{"type":"command","command":"node /path/to/aiwg-trace.cjs stop"}]}]
  *   }
  * }
  */
@@ -131,7 +131,7 @@ async function handleStart(input) {
   appendTrace({
     type: 'agent_start',
     agent_id: input.agent_id,
-    subagent_type: input.subagent_type,
+    subagent_type: input.agent_type ?? input.subagent_type,
     parent_id: input.parent_id,
     model: input.model,
     tools: input.tools,
@@ -144,8 +144,9 @@ async function handleStop(input) {
   appendTrace({
     type: 'agent_stop',
     agent_id: input.agent_id,
-    subagent_type: input.subagent_type,
+    subagent_type: input.agent_type ?? input.subagent_type,
     transcript_path: input.agent_transcript_path,
+    // Optional legacy fields; Claude Code does not supply duration or outcome.
     duration_ms: input.duration_ms,
     outcome: input.outcome, // success, error, timeout
     error: input.error,
@@ -166,15 +167,15 @@ async function handleStop(input) {
   }
 }
 
-// Handle ToolCall (optional verbose mode)
+// Handle PreToolUse/PostToolUse (optional verbose mode; retains raw input logging)
 async function handleTool(input) {
   if (!VERBOSE) return;
 
   appendTrace({
     type: 'tool_call',
     agent_id: input.agent_id,
-    tool: input.tool,
-    parameters: input.parameters,
+    tool: input.tool_name ?? input.tool,
+    parameters: input.tool_input ?? input.parameters,
     workflow_id: process.env.AIWG_WORKFLOW_ID
   });
 }

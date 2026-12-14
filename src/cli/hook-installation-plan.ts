@@ -15,7 +15,7 @@ export interface PlannedHookWrite {
   file: string;
   content?: string | Buffer;
   mode?: number;
-  operation?: 'merge-hooks' | 'record-ownership' | 'backup';
+  operation?: 'merge-hooks' | 'record-ownership' | 'backup' | 'delete';
 }
 const digest = (bytes: string | Buffer) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 async function state(file: string) {

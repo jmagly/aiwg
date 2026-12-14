@@ -399,7 +399,8 @@ it('global bootstrap installs verified Claude and Muse scripts that run from an 
     const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
     const commands = Object.values(doc.hooks).flatMap((groups: any) => groups.flatMap((group: any) => group.hooks))
       .filter((hook: any) => hook.command.startsWith('node '));
-    expect(commands).toHaveLength(provider === 'claude' ? 5 : 1);
+    expect(commands).toHaveLength(provider === 'claude' ? 4 : 1);
+    expect(JSON.stringify(commands)).not.toContain('aiwg-permissions');
     for (const hook of commands) {
       expect(hook.command).toMatch(/[a-f0-9]{64}/);
       const output = execSync(hook.command, {

@@ -35,7 +35,7 @@ afterEach(async () => { vi.unstubAllEnvs(); vi.restoreAllMocks(); await fs.rm(ro
 async function fixture(provider: string) {
   const file = path.join(home, `.${provider}`, provider === 'claude' ? 'settings.json' : 'hooks.json');
   const registrations = provider === 'claude' ? [
-    ['SessionStart', 'aiwg-session', ''], ['PermissionRequest', 'aiwg-permissions', ''],
+    ['SessionStart', 'aiwg-session', ''],
     ['SubagentStart', 'aiwg-trace', ' start'], ['SubagentStop', 'aiwg-trace', ' stop'],
   ] : [['UserPromptSubmit', 'aiwg-prompt-discovery', '']];
   const operator = { type: 'command', command: 'node ./operator.cjs', timeout: 7 };
@@ -79,7 +79,7 @@ it('dry-run reports the repair without changing user settings or creating backup
   await refresh('claude', true);
   expect(await fs.readFile(file, 'utf8')).toBe(original);
   expect(await fs.readdir(path.dirname(file))).toEqual(['settings.json']);
-  expect(info).toHaveBeenCalledWith(expect.stringContaining('Would anchor 4 claude user hook'));
+  expect(info).toHaveBeenCalledWith(expect.stringContaining('Would anchor 3 claude user hook'));
 });
 
 it('preserves unrelated AIWG-named commands, quoted arguments, and malformed groups', async () => {
