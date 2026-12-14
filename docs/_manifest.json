@@ -205,6 +205,7 @@
     "references/REF-003-agentic-development-antipatterns",
     "references/REF-066-mcp-specification-2025",
     "releases",
+    "releases/v2026.12.6-announcement",
     "releases/v2026.12.5-announcement",
     "releases/v2026.12.4-announcement",
     "releases/v2026.12.3-announcement",
@@ -1844,6 +1845,13 @@
       "title": "Releases",
       "summary": "Release notes and changelog",
       "collapsed": true
+    },
+    {
+      "id": "releases/v2026.12.6-announcement",
+      "title": "v2026.12.6 — Clearer Limits for Your Agents",
+      "summary": "Agent loops run inside limits, wider repository access needs a person, and older projects get a read-only plan for current permissions.",
+      "file": "releases/v2026.12.6-announcement.md",
+      "parent": "releases"
     },
     {
       "id": "releases/v2026.12.5-announcement",

@@ -7,6 +7,39 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+## [2026.12.6] - 2026-12-13
+
+An approvals release. Agent loops no longer bypass permission limits unless you say so, wider repository access needs a person, and older projects get a read-only plan for moving to the current permission model. It also fixes two skill deployment bugs reported by [@BreezBlox](https://github.com/BreezBlox).
+
+### Added
+
+- **Adoption plan for older permissions (#4995).** `aiwg config authorization adoption-plan` shows what a project has today and what needs approval to move to the current authorization model. It changes no files and grants nothing. It keeps every denial and review step, flags unclear or expired approvals, and gives the exact scope and digest of each proposal. Approval evidence is read only from files named with `--evidence-file`. Only an old `read` permission can become a proposal; other actions are listed for review. See [bounded project HITL authorization](docs/configuration/hitl-authorization.md#move-an-older-project-to-the-current-authorization-model).
+- **Approval checks in ordinary Claude Code sessions (#4978).** With `authorization.hitl.sessionHook: true` and a redeploy, Claude Code prompts before pushes, merges, deletions and similar actions, and for other checked actions that have no matching approval. The hook can only ask, never allow. It is off by default, and other tools stay advisory.
+- `delivery.ci_timing` (`before-merge` or `after-merge`) for projects that run CI only after merging (#4979).
+
+### Changed
+
+- **External agent loops run inside permission limits (#4977).** Codex and Factory loops always bypassed approvals, and `--dangerous` had no effect. Loops now bypass them only with `--dangerous`, and resuming such a loop needs the flag again. Nobody is there to answer a prompt, so a step beyond the limits is refused. Analysis steps never use the bypass. OpenCode, Pi and DeepSeek Harness use their own settings. See [external loop permissions](docs/ralph-external-permissions.md) for each tool.
+- **`aiwg repo-access add` needs approval (#4980).** New repositories, extra actions, and changed paths or providers now ask a person, or need a signed grant where policy requires one. Without a terminal the command stops and changes nothing; `--yes` does not approve it. Narrowing and removing access still work without asking.
+- **`aiwg-pr merge` waits for green CI (#4979).** With `require_ci_green`, which is on by default, missing, pending or failed checks stop the merge. If your project runs CI only after merging, set `delivery.ci_timing` to `after-merge`.
+- **Agents may close the issues you asked them to finish (#4994).** With `delivery.auto_close_issues`, on by default, an agent closes a requested issue once the fix is merged and checked, and may reopen it if more work is needed. It reports any other issue and asks. With the setting off, it asks before every closure.
+- **An install with only minor notes is `ready` (#4984).** It was reported as `degraded`. Scripts that look for `degraded` need updating. Notes are listed separately, as `advisories` in JSON.
+- First-time setup asks its questions in plain language and detects the repository's default branch (#4984).
+
+### Fixed
+
+- **Skill descriptions (#4992, GitHub #473).** Deployed skills could show `>` as their description or gain extra backslashes around quotes, in Codex and several other tools. Thanks to [@BreezBlox](https://github.com/BreezBlox).
+- **Old skill text after redeploying (#4993, GitHub #474).** On Windows, AIWG saved a temporary folder as the owner of a project skill and then refused updates from the real one. On any system, a renamed or copied project kept the old text and still reported success. If you edited a deployed copy by hand, it is kept and the deploy reports an error. The Windows fix was tested with simulated paths, not on a Windows machine. Thanks to [@BreezBlox](https://github.com/BreezBlox).
+- **`@aiwg/cli` updates itself (#4986).** It could not, and reported success. Version 2026.12.5 and earlier need `npm install --global @aiwg/cli@latest` once.
+- **Repository access could write a config AIWG refused to read (#4980)** when the project had no `workspace` block.
+- **`aiwg writing proofread` and `plan`** name the check and the field that failed; `--json` lists them all (#4985).
+- **Grok Build (#2577, GitHub #467).** Removing it also removes AIWG's unedited rules and agents. The live check now covers rules and agents.
+
+### Known limits
+
+- `aiwg steward permissions migrate --apply` still converts old permissions without asking for approval. Review the adoption plan first.
+- A project skill whose header is not valid YAML, such as an unquoted description containing `: `, is not deployed, and AIWG does not say so. Quote the description.
+
 ## [2026.12.5] - 2026-12-13
 
 A fix release. Updating AIWG from an earlier release works again in one step, and three controls that did less than they claimed now do what they say.
