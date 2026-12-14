@@ -12,6 +12,8 @@ import { resolveWorkspace } from '../../config/workspace.js';
 import {
   getProjectDir,
   readAiwgConfig,
+  readAiwgConfigCandidate,
+  getConfigPath,
   writeAiwgConfig,
   WORKSPACE_REPO_ACTIONS,
   type WorkspaceRepoAction,
@@ -19,6 +21,10 @@ import {
 } from '../../config/aiwg-config.js';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import * as nodePath from 'node:path';
+import { projectAiwgPath } from '../../config/project-artifacts.js';
+import { administrativeResource, authorizeAdminPlan, captureAdminFile,
+  parseAdminPlanOptions, recheckAdminFiles } from '../../policy/admin-plan.js';
+import { hitlDigest } from '../../policy/hitl.js';
 
 function valueAfter(args: string[], flag: string): string | null {
   const index = args.indexOf(flag);
@@ -36,6 +42,7 @@ function usage(): string {
     aiwg repo-access explain --path <repo-or-file>
     aiwg repo-access check --path <repo-or-file> --action <read|write|commit|push|issue-comment|service-action|destructive>
     aiwg repo-access add --path <p> --name <n> --allow <a,b,c> [--provider <gitea|github|gitlab>] [--notes "..."]
+      [--grant ID | --authorize DIGEST] [--dry-run]
     aiwg repo-access remove --name <n>
     aiwg repo-access audit
 
@@ -57,6 +64,8 @@ function printHelp(): void {
  * ("ask for a manifest update") had no supported way to be carried out (#2531).
  */
 async function addRepo(ctx: HandlerContext, args: string[]): Promise<HandlerResult> {
+  const parsed = parseAdminPlanOptions(args);
+  args = parsed.args;
   const repoPath = valueAfter(args, '--path');
   const name = valueAfter(args, '--name');
   const allowRaw = valueAfter(args, '--allow');
@@ -85,6 +94,10 @@ async function addRepo(ctx: HandlerContext, args: string[]): Promise<HandlerResu
   if (manifestPath?.replace(/\\/g, '/').endsWith(`/${WORKSPACE_SPEC_PATH}`)) {
     return { exitCode: 2, message: workspaceSpecEdit(manifestPath, name, nodePath.resolve(projectDir, repoPath), allowed) };
   }
+  const files = [getConfigPath(projectDir)];
+  const copy = projectAiwgPath(projectDir, 'aiwg.config');
+  if (!files.includes(copy) && existsSync(nodePath.dirname(copy))) files.push(copy);
+  const inputs = await Promise.all(files.map(captureAdminFile));
   const config = await readAiwgConfig(projectDir);
   if (!config) return { exitCode: 2, message: `No .aiwg/aiwg.config found in ${projectDir}` };
 
@@ -98,13 +111,41 @@ async function addRepo(ctx: HandlerContext, args: string[]): Promise<HandlerResu
   };
 
   const existingIndex = repos.findIndex((repo) => repo.name === name);
+  const previous = repos[existingIndex];
+  const expands = !previous || previous.path !== entry.path
+    || (entry.provider !== undefined && entry.provider !== previous.provider)
+    || allowed.some(action => !previous.allowed.includes(action as WorkspaceRepoAction));
   if (existingIndex >= 0) {
     repos[existingIndex] = { ...repos[existingIndex], ...entry };
   } else {
     repos.push(entry);
   }
 
-  await writeAiwgConfig(projectDir, { ...config, repos });
+  const next = { ...config, workspace: config.workspace ?? { name: nodePath.basename(projectDir), root: '.' }, repos };
+  if (!next.workspace.name && !next.workspace.member_of) next.workspace = { ...next.workspace, name: nodePath.basename(projectDir) };
+  const dryRun = ctx.dryRun || args.includes('--dry-run');
+  await writeAiwgConfig(projectDir, next, async candidate => {
+    // Run the same loader against the in-memory candidate before approval or publication.
+    await readAiwgConfigCandidate(projectDir, structuredClone(candidate));
+    await recheckAdminFiles(inputs);
+    const plan = { operation: 'repo-access.add', expands, previous: previous ?? null, entry: repos[existingIndex < 0 ? repos.length - 1 : existingIndex],
+      writes: inputs.map(({ file, before }) => ({ file, beforeDigest: hitlDigest(before), config: candidate })),
+      approvalRecord: expands ? 'append approval metadata after confirmation' : 'preserve previous approval' };
+    const options = { ...parsed.options, dryRun, requireApproval: true, signal: ctx.signal };
+    if (expands) {
+      const preview = await authorizeAdminPlan(projectDir, 'admin.policy.write', plan,
+        files.map(file => administrativeResource(projectDir, file)), { ...options, dryRun: true });
+      console.log(JSON.stringify({ ...preview, plan }, null, 2));
+      if (dryRun) return true;
+      const checked = await authorizeAdminPlan(projectDir, 'admin.policy.write', plan,
+        files.map(file => administrativeResource(projectDir, file)), options);
+      repos[existingIndex < 0 ? repos.length - 1 : existingIndex].approval = checked.approval;
+    }
+    if (dryRun) { console.log(JSON.stringify({ plan, inputDigest: hitlDigest(plan) }, null, 2)); return true; }
+    await recheckAdminFiles(inputs);
+    return false;
+  });
+  if (dryRun) return { exitCode: 0 };
   console.log(`${existingIndex >= 0 ? 'Updated' : 'Registered'} ${name}: ${repoPath} [${allowed.join(', ')}]`);
   return { exitCode: 0 };
 }
@@ -203,7 +244,10 @@ async function handleRepoAccess(ctx: HandlerContext): Promise<HandlerResult> {
 
   // Canonical add/remove must work before any manifest
   // exists — registering the first repo is exactly the bootstrap case (#2531).
-  if (subcommand === 'add') return await addRepo(ctx, args);
+  if (subcommand === 'add') {
+    try { return await addRepo(ctx, args); }
+    catch (error) { return { exitCode: 1, message: error instanceof Error ? error.message : String(error) }; }
+  }
   if (subcommand === 'remove') return await removeRepo(ctx, args);
   if (subcommand === 'audit') return await auditRepos(ctx, args);
 
@@ -250,6 +294,7 @@ async function handleRepoAccess(ctx: HandlerContext): Promise<HandlerResult> {
       }
       console.log(`Path: ${requestedPath}`);
       console.log(`Matched repo: ${formatRepoAccessEntry(entry)}`);
+      console.log(`Approval: ${entry.approval ? JSON.stringify(entry.approval) : 'not recorded (legacy or manual entry)'}`);
       return { exitCode: 0 };
     }
 

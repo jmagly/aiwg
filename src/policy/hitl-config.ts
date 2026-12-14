@@ -1,7 +1,9 @@
 // Loads governing workspace/member policies without merging or broadening their grants.
-import { realpath } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
 import { getConfigPath, readAiwgConfigCandidate, type AiwgConfig } from '../config/aiwg-config.js';
+import { projectAiwgPath } from '../config/project-artifacts.js';
 import type { AuthorizationConfig } from './authorization.js';
 import type { HitlLayer } from './hitl-types.js';
 
@@ -25,14 +27,22 @@ async function canonicalDirectory(path: string): Promise<string> {
 export async function loadHitlLayers(start: string): Promise<{ projectDir: string; layers: HitlLayer[] }> {
   const layers: HitlLayer[] = [];
   const seen = new Set<string>();
+  const sources = new Set<string>();
   let current = await canonicalDirectory(resolve(start));
   let projectDir: string | undefined;
   let child: string | undefined;
   while (true) {
     if (seen.has(current)) throw new Error('Cyclic HITL workspace membership');
     seen.add(current);
-    const config = await readAiwgConfigCandidate(current);
+    const local = getConfigPath(current);
+    const source = existsSync(local) ? local : projectAiwgPath(current, 'aiwg.config');
+    // A global artifact override must not invent a copy of one policy at every ancestor.
+    const config = sources.has(source) ? null : await readAiwgConfigCandidate(current);
     if (config) {
+      sources.add(source);
+      const copy = projectAiwgPath(current, 'aiwg.config');
+      if (copy !== source && existsSync(copy)
+        && await readFile(copy, 'utf8') === await readFile(source, 'utf8')) sources.add(copy);
       projectDir ??= current;
       if (child && config.repos) {
         const root = await canonicalDirectory(resolve(current, config.workspace?.root ?? '.'));
@@ -41,7 +51,7 @@ export async function loadHitlLayers(start: string): Promise<{ projectDir: strin
           throw new Error('HITL workspace does not declare this member');
         }
       }
-      layers.unshift({ source: getConfigPath(current), policy: config.authorization?.hitl });
+      layers.unshift({ source, policy: config.authorization?.hitl });
       child = current;
       if (config.workspace?.member_of) {
         current = await canonicalDirectory(resolve(current, config.workspace.member_of));

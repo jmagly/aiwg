@@ -340,6 +340,7 @@ export interface WorkspaceRepoConfig {
    */
   provider?: 'gitea' | 'github' | 'gitlab';
   notes?: string;
+  approval?: import('../policy/admin-plan.js').AdminPlanApproval;
 }
 
 /**
@@ -1782,14 +1783,14 @@ export function getProjectDir(
  * candidate here, then call `validateWorkerConfigCandidate` themselves and
  * handle its failure explicitly. `readAiwgConfig` below is the composition
  * of both steps for callers that want the original all-or-nothing contract.
- * Returns null if the file does not exist.
+ * Returns null if the file does not exist; an in-memory candidate uses the same validation without publication.
  */
-export async function readAiwgConfigCandidate(projectDir: string): Promise<AiwgConfig | null> {
+export async function readAiwgConfigCandidate(projectDir: string, candidate?: AiwgConfig): Promise<AiwgConfig | null> {
   const localPath = getConfigPath(projectDir);
   const artifactPath = projectAiwgPath(projectDir, CONFIG_FILENAME);
   let filePath = localPath;
   try {
-    await access(localPath);
+    if (candidate === undefined) await access(localPath);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     if (artifactPath === localPath) return null;
@@ -1801,9 +1802,7 @@ export async function readAiwgConfigCandidate(projectDir: string): Promise<AiwgC
       return null;
     }
   }
-
-  const content = await readFile(filePath, 'utf-8');
-  const parsed = JSON.parse(content) as AiwgConfig;
+  const parsed = candidate ?? JSON.parse(await readFile(filePath, 'utf-8')) as AiwgConfig;
 
   // Ensure required fields exist (forward-compat)
   normalizeAiwgConfigCandidate(parsed);
@@ -1972,8 +1971,8 @@ async function writeAiwgConfigUnlocked(projectDir: string, config: AiwgConfig, b
   const localPath = getConfigPath(projectDir);
   const artifactDir = resolveProjectAiwgDir(projectDir);
   const artifactPath = join(artifactDir, CONFIG_FILENAME);
-  const content = JSON.stringify(config, null, 2) + '\n';
   if (beforeWrite && await beforeWrite(config)) return;
+  const content = JSON.stringify(config, null, 2) + '\n';
   const writeAtomic = (file: string) => atomicConfigWrite(file, content);
   await writeAtomic(localPath);
   if (artifactPath !== localPath) {

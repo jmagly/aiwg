@@ -115,10 +115,59 @@ in an existing project config:
 
 ```bash
 aiwg repo-access add --path /srv/ops/sysops --name sysops --allow read,issue-comment
+aiwg repo-access add --path /srv/ops/sysops --name sysops --allow read,issue-comment --dry-run
 ```
 
 `add` writes `repos` entries to `.aiwg/aiwg.config`; it does not create a legacy
 YAML manifest. The config must already exist. Grant only the authorized actions.
+
+### Approval before registration or widening
+
+New entries, additional actions (including `read` and `destructive`), path changes,
+and provider changes require approval. `add` prints the exact candidate change,
+previous file digests and an `inputDigest` before approval. Without a terminal or
+valid approval it exits non-zero and leaves the config unchanged. `--dry-run`
+previews without writing or prompting; narrowing actions and `remove` need no
+approval. `--yes` does not approve repository access.
+
+With an interactive terminal and no administrative ceiling, AIWG asks the person
+directly, defaulting to no. A timeout, EOF, cancellation or decline grants nothing.
+The entry records the local OS account, time, method and digest in `approval`;
+`repo-access explain --path <repo>` shows that record. This terminal record is an
+audit note, not cryptographic proof of identity; a process with a pseudo-terminal
+can imitate terminal input.
+
+To **require a signed grant**, configure the existing
+`authorization.hitl.tiers.administrative` ceiling to cover `admin.policy.write`
+in every governing workspace/member policy, with its pinned trust root and
+administrative delegation. Preview with `--dry-run`, request
+`aiwg_authorization_grant_request` with tier `administrative`, the returned
+`action` scope and `actionDigest: inputDigest`, then have the person accept the
+native MCP confirmation. Repeat the identical command with `--grant ID` or
+`--authorize DIGEST`. Both selectors resolve existing signed grants; neither
+creates one. A digest alone does not prove a person approved. Under a configured
+ceiling a terminal answer cannot replace the signed grant, and disabled or expired
+policies still refuse. See [administrative authorization](../cli/administrative-authorization.md).
+
+The shared administrative resolver checks the current policy, exact digest,
+scope, signature, expiry, revocation and use count. The entry records its approval
+receipt; the signed receipt links the approving principal/grant. Narrowing retains
+the previous approval as history. Legacy/manual entries report approval as
+unrecorded. Editing an audit note by hand does not create a signed approval.
+
+The existing config loader validates the complete candidate before publication.
+When no workspace block exists, the preview includes a new block with the project
+directory name and `root: "."`. Member back-references cannot register repos;
+use the workspace root. Invalid candidates leave the file byte-identical.
+
+Caller trace: the private `addRepo` function is called only by the `repo-access
+add` dispatcher, which always enters this approval path. Setup project/guided
+setup and workspace status/migration do not call it or register canonical `repos`;
+they retain their existing approvals. Scripts or setup manifests invoking
+`repo-access add` get the same prompt or signed-grant requirement; a surrounding
+`--yes` does not transfer approval. The ops registry adapter is a compatibility
+inventory, not a canonical registration caller or an additional authorization
+source. Itops edits remain operator-managed as described below.
 
 ## Itops control workspaces
 
