@@ -37,6 +37,7 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { captureDeploymentOutputs, recordDeploymentOutputs } from '../providers/deployment-ownership.mjs';
 import { mergeClaudeAttribution, undoClaudeAttribution } from './claude-attribution.js';
+import { planRetiredClaudeHooks, deleteRetiredClaudeHooks } from './retired-claude-hooks.js';
 import { managedHookScriptState } from './managed-hook-script-state.js';
 import { CLAUDE_HOOK_SCRIPTS as HOOK_SCRIPTS } from './claude-hook-definitions.js';
 
@@ -124,6 +125,7 @@ export interface InstallOptions extends HookInstallationOptions {
 
 export interface InstallResult {
   installedScripts: string[];
+  retiredScripts?: string[];
   settingsPath: string;
   backupPath?: string;
   registeredEvents: string[];
@@ -316,6 +318,9 @@ async function installHooks(opts: InstallOptions, writes?: PlannedHookWrite[]): 
     }
   }
 
+  const retired = await planRetiredClaudeHooks(opts.projectPath, settings, result.warnings);
+  result.retiredScripts = retired.files;
+  writes?.push(...retired.files.map(file => ({ file, operation: 'delete' as const })));
   if (opts.attribution !== false) mergeClaudeAttribution(settings, result.warnings);
 
   if (opts.hooks !== false) {
@@ -343,7 +348,7 @@ async function installHooks(opts: InstallOptions, writes?: PlannedHookWrite[]): 
       // Find any existing AIWG-managed entry for this hookId and refresh
       // its `command` to the current script path/extension. Required for
       // users upgrading from pre-`.cjs` installs where the registered
-      // command still references `aiwg-{session,trace,permissions}.js` —
+      // command still references `aiwg-{session,trace}.js` —
       // those files no longer exist on disk after refresh, causing
       // `MODULE_NOT_FOUND` at `node:internal/modules/cjs/loader` on every
       // hook invocation. (Fixes regression report on Claude Code 2.1.157.)
@@ -395,6 +400,7 @@ async function installHooks(opts: InstallOptions, writes?: PlannedHookWrite[]): 
   if (!opts.dryRun) {
     await fs.mkdir(path.dirname(result.settingsPath), { recursive: true });
     await atomicWrite(result.settingsPath, JSON.stringify(settings, null, 2) + '\n');
+    await deleteRetiredClaudeHooks(opts.projectPath, retired.files, result.warnings);
   }
 
   if (ownershipBefore) {

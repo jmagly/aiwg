@@ -11,7 +11,12 @@ for installation, exact-input binding, shell coverage and provider limitations.
 
 Evidence status: design intent.
 
-Claude Code hook templates for workflow tracing, permissions, and session management.
+Claude Code hook templates for workflow tracing and session management.
+
+The `aiwg-permissions` hook is retired. To reduce prompts, use Claude Code's
+own narrow permission rules for specific operations you trust. Refresh or
+deploy removes the old AIWG entry and a receipt-verified unchanged copy.
+Edited or unverifiable copies and their entries stay in place with a warning.
 
 ## Research Foundation
 
@@ -37,8 +42,8 @@ cp -r aiwg-hooks/hooks/* ~/.config/claude/hooks/
 Captures multi-agent workflow execution traces.
 
 **Events Captured:**
-- `SubagentStart` - Agent spawn with metadata (type, model, tools)
-- `SubagentStop` - Completion with outcome, duration, transcript path
+- `SubagentStart` - Agent ID and type (`agent_id`, `agent_type`)
+- `SubagentStop` - Agent ID, type, and transcript path (`agent_transcript_path`)
 
 **Configuration:**
 
@@ -47,11 +52,21 @@ Add to `.claude/settings.local.json`:
 ```json
 {
   "hooks": {
-    "SubagentStart": ["node", "~/.config/claude/hooks/aiwg-trace.cjs", "start"],
-    "SubagentStop": ["node", "~/.config/claude/hooks/aiwg-trace.cjs", "stop"]
+    "SubagentStart": [{"hooks":[{"type":"command","command":"node /absolute/path/aiwg-trace.cjs start"}]}],
+    "SubagentStop": [{"hooks":[{"type":"command","command":"node /absolute/path/aiwg-trace.cjs stop"}]}]
   }
 }
 ```
+
+The trace keeps its `subagent_type` output field, taking `agent_type` first
+and the older name as a fallback. Duration, outcome, model, and tools are
+optional legacy metadata; Claude Code does not guarantee them. The stop hook
+does not log `last_assistant_message` or use `stop_hook_active` to infer success.
+See [Claude Code hook inputs](https://code.claude.com/docs/en/hooks#subagentstart).
+
+The optional `tool` command reads `tool_name` and `tool_input`, falling back
+to `tool` and `parameters`. Verbose tracing logs raw tool input, which can
+contain secrets. Stop tracing also copies the subagent transcript, as before.
 
 **Environment Variables:**
 
@@ -59,14 +74,14 @@ Add to `.claude/settings.local.json`:
 |----------|---------|-------------|
 | `AIWG_TRACE_DIR` | `.aiwg/traces` | Trace output directory |
 | `AIWG_TRACE_FILE` | `current-trace.jsonl` | Trace filename |
-| `AIWG_TRACE_VERBOSE` | `false` | Log to stderr |
+| `AIWG_TRACE_VERBOSE` | `false` | Enable raw tool-input traces and stderr logging |
 | `AIWG_WORKFLOW_ID` | (auto) | Workflow identifier |
 
 **Trace Format (JSONL):**
 
 ```json
-{"timestamp":"2025-01-15T10:30:00.000Z","type":"agent_start","agent_id":"abc123","subagent_type":"security-architect","model":"sonnet"}
-{"timestamp":"2025-01-15T10:30:45.000Z","type":"agent_stop","agent_id":"abc123","outcome":"success","duration_ms":45000}
+{"timestamp":"2025-01-15T10:30:00.000Z","type":"agent_start","agent_id":"abc123","subagent_type":"security-architect"}
+{"timestamp":"2025-01-15T10:30:45.000Z","type":"agent_stop","agent_id":"abc123","subagent_type":"security-architect","transcript_path":"/path/to/agent.jsonl"}
 ```
 
 ## Scripts

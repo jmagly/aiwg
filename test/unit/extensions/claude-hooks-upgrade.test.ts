@@ -37,13 +37,13 @@ type HooksField = Record<string, HookGroup[]>;
 async function makeAddonHooks(root: string): Promise<void> {
   const dir = path.join(root, 'agentic', 'code', 'addons', 'aiwg-hooks', 'hooks');
   await fs.mkdir(dir, { recursive: true });
-  for (const file of ['aiwg-permissions.cjs', 'aiwg-session.cjs', 'aiwg-trace.cjs']) {
+  for (const file of ['aiwg-session.cjs', 'aiwg-trace.cjs']) {
     await fs.writeFile(path.join(dir, file), '#!/usr/bin/env node\n', 'utf8');
   }
 }
 
 function expectedCommand(event: string) {
-  return managedClaudeHooks(['aiwg-session.cjs', 'aiwg-permissions.cjs', 'aiwg-trace.cjs'], projectPath,
+  return managedClaudeHooks(['aiwg-session.cjs', 'aiwg-trace.cjs'], projectPath,
     path.join(frameworkRoot, 'agentic/code/addons/aiwg-hooks/hooks')).find(hook => hook.event === event)!.command;
 }
 
@@ -117,11 +117,11 @@ describe('Claude hook upgrades', () => {
 
     const permHooks = (settings.hooks?.PermissionRequest ?? []).flatMap((g) => g.hooks);
     const permEntry = permHooks.find((h) => h._aiwg_id === 'aiwg-permissions');
-    expect(permEntry?.command).toContain('aiwg-permissions.cjs');
+    expect(permEntry).toBeUndefined();
 
     // Should not duplicate — exactly one entry per event.
     expect(sessionHooks.filter((h) => h._aiwg_id === 'aiwg-session')).toHaveLength(1);
-    expect(permHooks.filter((h) => h._aiwg_id === 'aiwg-permissions')).toHaveLength(1);
+    expect(permHooks.filter((h) => h._aiwg_id === 'aiwg-permissions')).toHaveLength(0);
 
     // And it should surface the refresh in warnings so refresh CLI users
     // see what changed.

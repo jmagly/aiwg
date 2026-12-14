@@ -10,7 +10,7 @@ import { managedMuseHooks } from '../../../src/extensions/muse-managed-hooks.js'
 import { userHookDeferral } from '../../../src/extensions/verified-hook-command.js';
 
 const events = [
-  ['PermissionRequest', 'aiwg-permissions', ''], ['SessionStart', 'aiwg-session', ''],
+  ['SessionStart', 'aiwg-session', ''],
   ['UserPromptSubmit', 'aiwg-prompt-discovery', ''], ['SubagentStart', 'aiwg-trace', 'start'],
   ['SubagentStop', 'aiwg-trace', 'stop'],
 ];

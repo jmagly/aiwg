@@ -2,11 +2,10 @@
 namespace: aiwg
 name: aiwg-hooks
 platforms: [all]
-description: Install, configure, and inspect AIWG lifecycle hooks for tracing, permissions, session management, context injection, and quality gates.
+description: Install, configure, and inspect AIWG lifecycle hooks for tracing, session management, context injection, and quality gates.
 triggers:
   - enable AIWG hooks
   - configure workflow tracing hooks
-  - install AIWG permission hooks
   - inspect AIWG hook traces
 ---
 
@@ -22,9 +21,12 @@ Hook support differs by provider. Explain the resolved provider behavior and
 do not manually copy or enable hook scripts when the deployment command can
 manage them.
 
-The addon includes tracing, permission, session, context, and quality-gate
+The addon includes tracing, session, context, and quality-gate
 hooks. After deployment, use the provider-specific hook configuration and the
 bundled trace viewer to confirm that the selected hooks loaded.
+
+The `aiwg-permissions` hook is retired. For fewer prompts, use Claude Code's
+own narrow permission rules for the specific operations you trust.
 
 ## References
 

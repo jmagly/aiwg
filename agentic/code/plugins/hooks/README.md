@@ -12,12 +12,15 @@ Claude Code hooks for workflow tracing and observability.
 ## Hooks
 
 - `SessionStart`: Initialize tracing on session start
-- `PostToolUse`: Capture tool execution results
-- `AgentComplete`: Record agent completion status
+- `SubagentStart`: Record agent ID and type
+- `SubagentStop`: Capture agent transcript path
 
 ## Quick Start
 
-Install the plugin and hooks are automatically active.
+The aiwg-permissions hook is retired. For fewer prompts, use Claude Code's own narrow permission rules.
+Verbose tool tracing logs raw tool input; stop tracing copies subagent transcripts.
+
+Deploy the addon with `aiwg use aiwg-hooks --provider claude` to manage hook registration.
 
 Traces are written to `.aiwg/traces/` in JSONL format.
 

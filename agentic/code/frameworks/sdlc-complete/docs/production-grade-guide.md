@@ -209,17 +209,15 @@ node ~/.local/share/ai-writing-guide/agentic/code/addons/aiwg-hooks/scripts/trac
 node ~/.local/share/ai-writing-guide/agentic/code/addons/aiwg-hooks/scripts/trace-viewer.mjs timeline
 ```
 
-### Permission Hook
+### Permission Rules
 
-Auto-approve trusted operations to reduce prompts:
+The `aiwg-permissions` hook is retired. To reduce prompts, use Claude Code's
+own narrow permission rules for the specific operations you trust. Review each
+rule before enabling it.
 
-```javascript
-// .claude/hooks/aiwg-permissions.cjs
-// Auto-approves:
-// - Write to .aiwg/**
-// - Read from ai-writing-guide/**
-// - Git operations on AIWG branches
-```
+Refresh removes AIWG's old registration and an unchanged installed copy when
+its receipt hash verifies ownership. Edited or unverifiable copies and their
+entries are kept with a warning so you can review them.
 
 ### Session Hook
 

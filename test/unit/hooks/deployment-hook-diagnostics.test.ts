@@ -41,7 +41,7 @@ async function verify(provider: typeof providers[number]) {
 }
 
 const events = [
-  ['PermissionRequest', 'aiwg-permissions'], ['SessionStart', 'aiwg-session'],
+  ['SessionStart', 'aiwg-session'],
   ['SubagentStart', 'aiwg-trace'], ['SubagentStop', 'aiwg-trace'], ['UserPromptSubmit', 'aiwg-prompt-discovery'],
 ];
 it.each(providers.flatMap(provider => events.flatMap(([event, id]) =>

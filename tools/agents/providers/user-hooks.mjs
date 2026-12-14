@@ -19,9 +19,10 @@ export async function installUserHooks(provider, cfg) {
     const files = [path.join(directory, provider === 'claude' ? 'settings.json' : 'hooks.json'),
       path.join(directory, '.aiwg-manifest.json')];
     if (provider === 'muse') files.push(path.join(directory, '.aiwg-hooks.json'));
-    for (const name of ['aiwg-prompt-discovery.cjs', ...(provider === 'claude' ? ['aiwg-session.cjs', 'aiwg-trace.cjs', 'aiwg-permissions.cjs'] : [])]) {
+    for (const name of ['aiwg-prompt-discovery.cjs', ...(provider === 'claude' ? ['aiwg-session.cjs', 'aiwg-trace.cjs'] : [])]) {
       files.push(path.join(directory, 'hooks', name));
     }
+    files.push(...(result?.retiredScripts || []));
     return { result, files };
   }, () => installHooks(provider, cfg));
 }
