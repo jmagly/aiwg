@@ -3,10 +3,13 @@
  * credential store, the test-only environment key, and key-material
  * containment. Offline only: native helpers are replaced by a recorded runner.
  */
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { inspect } from 'node:util';
 import { createPublicKey, verify } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { MemorySecretStore, type CommandRunner } from '../../../src/auth/credential-store.js';
+import { FileSecretStore, MemorySecretStore, type CommandRunner } from '../../../src/auth/credential-store.js';
 import {
   DEFAULT_LEDGER_KEY_SERVICE,
   EffectLedgerError,
@@ -16,6 +19,7 @@ import {
   environmentTestKeyProvider,
   generateLedgerKeySecret,
 } from '../../../src/effects/index.js';
+import { keyStoreError } from '../../../src/effects/keys.js';
 import { testKey, testKeySeedHex } from './helpers.js';
 
 describe('ledger key providers', () => {
@@ -36,6 +40,32 @@ describe('ledger key providers', () => {
     const first = await credentialStoreKeyProvider({ account: 'ledger/a', store, provisionIfMissing: true }).load();
     const second = await credentialStoreKeyProvider({ account: 'ledger/a', store }).load();
     expect(second.keyid).toBe(first.keyid);
+  });
+
+  it('EFF-KEY-02a the file provider names the key file and the cause, never the secret service or the key', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'aiwg-key-file-'));
+    try {
+      const file = join(root, 'ledger.key');
+      const load = () => credentialStoreKeyProvider({ account: 'ledger/a', store: new FileSecretStore(file, true) }).load().then(() => '', error => `${error.code}: ${error.message}`);
+      expect(await load()).toBe(`key-unavailable: Effect ledger key file ${JSON.stringify(file)} does not exist or is empty; restore it, or for a new ledger run aiwg effect keys init`);
+      const secret = testKeySeedHex('file');
+      writeFileSync(file, secret, { mode: 0o600 });
+      expect(await load()).toBe('');
+      if (process.platform !== 'win32') {
+        chmodSync(file, 0o644);
+        const refused = await load();
+        expect(refused).toContain(JSON.stringify(file));
+        expect(refused).toContain('mode 0600');
+        expect(refused).not.toMatch(/secret service/);
+        expect(refused).not.toContain(secret);
+      }
+      rmSync(file); mkdirSync(file);
+      expect(await load()).toContain('must be a regular file');
+      const store = new FileSecretStore(file, true);
+      expect(keyStoreError(store, 'store', Object.assign(new Error(secret), { code: 'EACCES' })).message).toBe(`Effect ledger key file ${JSON.stringify(file)} could not be written (EACCES)`);
+      expect(keyStoreError(store, 'read', Object.assign(new Error(secret), { code: secret })).message).not.toContain(secret);
+      expect(keyStoreError(new MemorySecretStore(), 'read').message).toBe('Effect ledger key could not be read from the host secret service');
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
   it('EFF-KEY-03 helper failures and malformed material surface fixed messages that never echo the secret', async () => {
