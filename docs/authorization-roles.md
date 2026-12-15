@@ -21,6 +21,36 @@ required gates still escalate, and existing platform/HITL restrictions still app
 
 ## Review and approve
 
+Check signing setup before requesting approval:
+
+```bash
+aiwg effect keys status
+aiwg effect keys status --repo roctinam/aiwg --subsystem custom --json
+```
+
+The approval key uses the `custom` ledger. The worker check key uses `delivery`
+and is separate by default. Status shows where each key is stored, whether it
+is readable and active, any unfinished rotation, and which approval tiers the
+pinned trust root currently allows. Each delegation lists its repositories,
+categories, environments and earliest expiry in its delegation chain. Without
+`--repo`, trusted means the key can approve at least one tier somewhere;
+`--repo <owner/name>` checks only that repository, independently of the effects
+project identifier. Text shows shortened public fingerprints;
+`--verbose` or `--json` shows the full ones. Private keys are never printed.
+The command creates, signs and repairs nothing; a system keychain may ask to
+be unlocked. Exit 0 means the project can sign approvals; exit 1 means setup
+needs attention (with `--repo`, the answer is limited to that repository).
+A specific role still needs its exact delegation scope.
+
+If the approval key is missing, create it with
+`aiwg effect keys init --subsystem custom`. If rotation was interrupted, finish
+it with `aiwg effect keys rotate --subsystem custom`. Trust is `unknown` when
+there is no pinned root, the trust file has expired or its recorded state does
+not match; restore current pinned trust before approving roles. `not trusted`
+means the pinned trust file grants this key no current approval authority;
+`revoked` includes the effective date. A new or rotated key needs an authorized
+delegation in the trust file before it can approve roles.
+
 Preview a role without recording any authority:
 
 ```bash

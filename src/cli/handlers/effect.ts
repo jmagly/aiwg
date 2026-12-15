@@ -66,6 +66,7 @@ import {
   type EffectVerifierRegistry,
 } from '../../effects/index.js';
 import { runDecisionVerify } from '../../effects/decision-cli.js';
+import { runKeyStatus } from '../../effects/key-status.js';
 import { keyStoreError, parseLedgerPrivateKey } from '../../effects/keys.js';
 import { JsonlOperatorDecisionStore, verifyDecisionChain, type OperatorDecisionRecord } from '../../audit/operator-decision.js';
 import { readConfig, readGitRemoteUrls } from '../../tracker/project-inputs.js';
@@ -94,6 +95,9 @@ export function effectUsage(): string {
     '  aiwg effect checkpoint',
     '  aiwg effect kinds',
     '  aiwg effect keys       list | init | rotate [--reason scheduled|custody-change|compromise]',
+    '  aiwg effect keys status [--repo <owner/name>] [--subsystem <name>] [--json] [--verbose]',
+    '    Read-only; text by default, full fingerprints with --json or --verbose; --repo filters approval authority.',
+    '    Exit 0 when this project can sign approvals, 1 otherwise. Keychains may ask to unlock.',
     '  aiwg effect recover-lock [--lock <name> --authorize]',
     '',
     'Identity:',
@@ -132,7 +136,7 @@ export function effectUsage(): string {
 // Argument parsing
 // ---------------------------------------------------------------------------
 
-const BOOLEAN_FLAGS = new Set(['json', 'unverified', 'verify', 'signed', 'authorize', 'decisions']);
+const BOOLEAN_FLAGS = new Set(['json', 'unverified', 'verify', 'signed', 'authorize', 'decisions', 'verbose']);
 const REPEATABLE_FLAGS = new Set(['ctx', 'link', 'trusted-keyid']);
 
 const COMMON = ['project-dir', 'subsystem', 'format', 'json'];
@@ -150,7 +154,7 @@ const ALLOWED: Record<Subcommand, Set<string>> = {
   verify: new Set([...COMMON, 'trusted-keyid', 'with-decisions', 'decisions', 'scope-ended-at']),
   checkpoint: new Set(COMMON),
   kinds: new Set(COMMON),
-  keys: new Set([...COMMON, 'reason']),
+  keys: new Set([...COMMON, 'reason', 'verbose', 'repo']),
   'recover-lock': new Set([...COMMON, 'lock', 'authorize', 'link']),
 };
 
@@ -657,8 +661,10 @@ async function runKinds(session: Session): Promise<Rendered> {
 async function runKeys(session: Session, parsed: ParsedArgs): Promise<Rendered> {
   const action = parsed.positionals[0] ?? 'list';
   if (parsed.positionals.length > 1) throw usage('aiwg effect keys takes one action', 'unexpected-argument');
-  if (!['list', 'init', 'rotate'].includes(action)) throw usage(`Unknown keys action: ${action}`, 'unknown-subcommand');
+  if (!['list', 'init', 'rotate', 'status'].includes(action)) throw usage(`Unknown keys action: ${action}`, 'unknown-subcommand');
   if (parsed.values.has('reason') && action !== 'rotate') throw usage('--reason applies to keys rotate only', 'unknown-flag');
+  if (parsed.values.has('repo') && action !== 'status') throw usage('--repo applies to keys status only', 'unknown-flag');
+  if (action === 'status') return runKeyStatus(session, parsed.values.has('subsystem') ? session.scope.subsystem : undefined, parsed.booleans.has('verbose'), one(parsed, 'repo'));
   const provider = describeKeyProvider(session);
   const base = { schema: 'aiwg.effect.keys.v1', action, scope: session.scope, keyProvider: provider };
   const ledger = openLedger(session);
@@ -773,7 +779,7 @@ async function runRecoverLock(session: Session, parsed: ParsedArgs): Promise<Ren
 async function execute(ctx: HandlerContext, deps: EffectCliDeps): Promise<HandlerResult> {
   const args = ctx.args ?? [];
   const wantsText = args.includes('--format') && args[args.indexOf('--format') + 1] === 'text';
-  const format: 'json' | 'text' = wantsText || args.includes('--format=text') ? 'text' : 'json';
+  const format: 'json' | 'text' = wantsText || args.includes('--format=text') || (args[0] === 'keys' && args[1] === 'status' && !args.includes('--json') && !args.some(arg => arg.startsWith('--format'))) ? 'text' : 'json';
   if (args.length === 0 || args[0] === 'help' || args.includes('--help') || args.includes('-h')) {
     return { exitCode: 0, message: effectUsage(), rawOutput: true };
   }

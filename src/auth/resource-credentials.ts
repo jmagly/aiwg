@@ -28,7 +28,8 @@ export function createResourceCredentialProvider(
     } catch (error) {
       // A workstation without the platform keychain helper must retain access
       // to public releases. Invalid/corrupt stored credentials still fail loud.
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      // An unreachable keychain (for example no session bus over SSH or in CI) is the same case.
+      if (["ENOENT", "CREDENTIAL_STORE_UNAVAILABLE"].includes(String((error as NodeJS.ErrnoException).code))) return null;
       throw error;
     }
   };
