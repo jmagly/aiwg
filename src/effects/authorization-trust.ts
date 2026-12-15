@@ -3,10 +3,10 @@ import { access, readFile } from 'node:fs/promises';
 import { projectAiwgPath } from '../config/project-artifacts.js';
 import { parseTrustRoot, parseTrustState, publicKeyFingerprint, sha256, scopeMatches,
   type ArtifactTrustRoot } from '../security/artifact-trust.js';
-import { authorizationScopeContains } from '../security/authorization-scope.js';
+import { authorizationScopeContains, type AuthorizationDelegationScope } from '../security/authorization-scope.js';
 import { effectKeyRevokedAt } from './keyring.js';
 import { integrityError, usageError } from './errors.js';
-import type { AuthorizationGrant } from './authorization-grant.js';
+import type { AuthorizationGrant, AuthorizationGrantV2 } from './authorization-grant.js';
 import type { EffectLedger } from './ledger.js';
 
 /** Load the existing digest/version pin; bundle verification classifies root time windows itself. */
@@ -37,22 +37,33 @@ export async function readOptionalAuthorizationTrust(projectDir: string, now: st
   return present ? readAuthorizationTrust(projectDir, now) : undefined;
 }
 
-export function grantKeyRevocationFailure(root: ArtifactTrustRoot, grant: AuthorizationGrant,
-  actualKeyId: string, signedAt: string, now: string): string | null {
-  const tier = grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.tier : 'standard';
-  const repos = grant.scope.targets.filter(target => target.startsWith('repo:')).map(target => target.slice(5));
-  return root.signed.revocations.some(revocation => {
+/** Shared revocation selection for a proposed approval, using repository namespaces. */
+export function approvalKeyRevocations(root: ArtifactTrustRoot, scope: Pick<AuthorizationDelegationScope, 'tiers' | 'repos'>,
+  actualKeyId: string, signedAt: string, now: string) {
+  return root.signed.revocations.filter(revocation => {
     const identity = root.signed.identities.find(entry => entry.id === revocation.identityId);
     const keyId = revocation.keyId ?? (identity?.kind === 'public-key' ? `sha256:${publicKeyFingerprint(identity.publicKey)}` : undefined);
     return keyId === actualKeyId
-      && repos.some(namespace => scopeMatches(revocation.scope, { assetType: 'authorization-grant', namespace, channel: tier }))
-      && effectKeyRevokedAt(revocation, signedAt, now);
-  }) ? 'key-revoked' : null;
+      && scope.repos.some(namespace => scope.tiers.some(channel => scopeMatches(revocation.scope, {
+        assetType: 'authorization-grant', namespace, channel,
+      }))) && effectKeyRevokedAt(revocation, signedAt, now);
+  });
 }
 
-export function grantDelegationFailure(root: ArtifactTrustRoot, grant: AuthorizationGrant,
+export function grantKeyRevocationFailure(root: ArtifactTrustRoot, grant: AuthorizationGrant,
   actualKeyId: string, signedAt: string, now: string): string | null {
-  if (grant.apiVersion === 'authorization-grant.aiwg.io/v1') return grantKeyRevocationFailure(root, grant, actualKeyId, signedAt, now);
+  const tiers: AuthorizationDelegationScope['tiers'] = [grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.tier : 'standard'];
+  const repos = grant.scope.targets.filter(target => target.startsWith('repo:')).map(target => target.slice(5));
+  return approvalKeyRevocations(root, { tiers, repos }, actualKeyId, signedAt, now).length
+    ? 'key-revoked' : null;
+}
+
+type ApprovalDelegationRequest = Pick<AuthorizationGrantV2, 'keyId' | 'signer' | 'delegationRef' | 'tier' | 'createdAt'>
+  & { scope: AuthorizationDelegationScope };
+
+/** One decision for real grant signing and read-only diagnostics of proposed approvals. */
+export function approvalDelegationFailure(root: ArtifactTrustRoot, grant: ApprovalDelegationRequest,
+  actualKeyId: string, signedAt: string, now: string): string | null {
   const fail = (reason: string) => `delegation '${grant.delegationRef}': ${reason}`;
   const principal = root.signed.identities.find(identity => identity.id === grant.signer.principal);
   if (!principal || principal.kind !== 'public-key' || principal.algorithm !== 'ed25519'
@@ -81,15 +92,22 @@ export function grantDelegationFailure(root: ArtifactTrustRoot, grant: Authoriza
     if (current.parent === 'root') break;
     current = root.signed.delegations.find(entry => entry.id === current.parent)!;
   }
+  if (!grant.scope.repos.length || !delegation.authorizationScope
+    || !authorizationScopeContains(delegation.authorizationScope, grant.scope)) return fail(`scope-does-not-cover-${grant.tier}`);
+  // Emergency authority ends at effective key revocation, even for an older valid signature.
+  const revoked = approvalKeyRevocations(root, grant.scope, actualKeyId, signedAt, now).length
+    || (grant.tier === 'break-glass' && approvalKeyRevocations(root, grant.scope, actualKeyId, now, now).length);
+  return revoked ? fail('key-revoked') : null;
+}
+
+export function grantDelegationFailure(root: ArtifactTrustRoot, grant: AuthorizationGrant,
+  actualKeyId: string, signedAt: string, now: string): string | null {
+  if (grant.apiVersion === 'authorization-grant.aiwg.io/v1') return grantKeyRevocationFailure(root, grant, actualKeyId, signedAt, now);
   const repos = grant.scope.targets.filter(target => target.startsWith('repo:')).map(target => target.slice(5));
-  if (!repos.length || !delegation.authorizationScope || !authorizationScopeContains(delegation.authorizationScope, {
+  return approvalDelegationFailure(root, { ...grant, scope: {
     tiers: [grant.tier], categories: grant.scope.categories, repos,
     environments: grant.scope.environments, resources: grant.scope.resources,
-  })) return fail(`scope-does-not-cover-${grant.tier}`);
-  // Emergency authority ends at effective key revocation, even for an older valid signature.
-  const revoked = grantKeyRevocationFailure(root, grant, actualKeyId, signedAt, now)
-    ?? (grant.tier === 'break-glass' ? grantKeyRevocationFailure(root, grant, actualKeyId, now, now) : null);
-  return revoked ? fail(revoked) : null;
+  } }, actualKeyId, signedAt, now);
 }
 
 /** Called at the final ledger signing boundary, including generic effect writers. */

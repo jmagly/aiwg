@@ -52,6 +52,14 @@ describe("resource credential precedence", () => {
     await expect(createResourceCredentialProvider({}, store)()).rejects.toThrow('corrupt credentials');
   });
 
+  it('keeps public access when the Linux keychain cannot be reached (#5037)', async () => {
+    const { LinuxSecretServiceStore } = await import("../../../src/auth/credential-store.js");
+    const unreachable = new LinuxSecretServiceStore(async () => ({ stdout: '', stderr: 'Could not connect: No such file or directory', exitCode: 1 }));
+    await expect(createResourceCredentialProvider({}, unreachable)()).resolves.toBeNull();
+    const broken = new LinuxSecretServiceStore(async () => ({ stdout: '', stderr: 'unexpected', exitCode: 2 }));
+    await expect(createResourceCredentialProvider({}, broken)()).rejects.toThrow(/read failed/);
+  });
+
   it('selects the five sources in standard order, once, before all compatibility sources', async () => {
     const sources = { interactive: true, stdin: true, file: 'unused', store: 'release', env: 'RELEASE' };
     const deps = { isTTY: true, stdinIsTTY: false, prompt: vi.fn(async () => 'prompt-fixture'), readStdin: vi.fn(async () => 'stdin-fixture'), readFile: vi.fn(async () => 'file-fixture'), readStore: vi.fn(async () => 'store-fixture') };

@@ -5444,6 +5444,7 @@ aiwg effect verify     [--trusted-keyid <keyid>]... [--with-decisions <audit.jso
 aiwg effect checkpoint
 aiwg effect kinds
 aiwg effect keys       list | init | rotate [--reason scheduled|custody-change|compromise]
+aiwg effect keys status [--repo <owner/name>] [--subsystem <name>] [--json] [--verbose]
 aiwg effect recover-lock [--lock <name> --authorize]
 ```
 
@@ -5494,6 +5495,37 @@ the pinned `tracker_actor`.
 `delivery`), `--project-dir <dir>`, and `--format json|text`. Output is JSON by
 default, and every JSON document has a `schema` member (for example
 `aiwg.effect.record.v1` or `aiwg.effect.error.v1`).
+
+**Signing key status.** `aiwg effect keys status` starts with whether this
+project can sign approvals, then shows the approval key (`custom`) first,
+followed by the worker check key and existing ledgers. `--subsystem <name>` limits the other
+ledger shown; the approval key is always checked. Worker checks use `delivery`,
+which has a separate key by default. Status reports the configured file's full
+path or keychain service and account, readability, public fingerprint, active
+key match, staged rotation and purpose. Each usable approval delegation reports
+its tiers, repositories, categories, environments and earliest chain expiry.
+`--repo <owner/name>` filters approval authority to that repository using its
+authorization scope. Without `--repo`, trusted means the key can approve at least
+one tier somewhere, and status lists where; the effects project identifier is
+not treated as an authorization repository. Text lists at most three repositories
+per delegation, then `and N more`; `*` appears as `any repository`.
+Text abbreviates fingerprints; `--verbose` and `--json` show full fingerprints.
+This action defaults to text; `--json` (or `--format json`) emits the same
+information as JSON. Existing `keys list` output and JSON are unchanged.
+
+Status creates no keys or files, signs no records and repairs nothing. A system
+keychain may ask you to unlock it. Missing keys, unreadable or malformed keys,
+unsafe file permissions, active-key mismatches and unfinished rotations are
+reported separately. Rerun `aiwg effect keys rotate --subsystem <name>` to
+finish an interrupted rotation; status never runs it for you.
+Trust is `trusted`, `not trusted`, `revoked` or `unknown`. No pinned root,
+expired trust or a mismatch with recorded trust state means `unknown` with a
+reason. A trusted tier still has the delegation's category, repository,
+environment and resource restrictions; status grants no authority.
+Status exits **0** when the approval key is ready and has current approval
+authority (for the specified repository when `--repo` is given), **1** otherwise
+(argument errors retain exit 2). A ready worker check
+key alone does not make approvals ready.
 
 **Host configuration.** Scope and key custody come from the `effects` block of
 `.aiwg/aiwg.config` in the project, never from command arguments:

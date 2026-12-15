@@ -125,7 +125,11 @@ export class LinuxSecretServiceStore extends NativeCredentialStore {
   readonly metadata = { provider: "linux-secret-service", location: `SecretService:${this.service}/${this.account}` } as const;
   protected async loadRaw() {
     const result = await this.run("secret-tool", ["lookup", "service", this.service, "account", this.account]);
-    return result.exitCode === 1 ? null : result.exitCode === 0 ? result.stdout : Promise.reject(new Error("Linux Secret Service read failed"));
+    if (result.exitCode === 0) return result.stdout;
+    // secret-tool exits 1 both for "no entry" (silent) and for "can't reach the keychain" (stderr text).
+    if (result.exitCode === 1 && !result.stderr.trim()) return null;
+    throw Object.assign(new Error("Linux Secret Service read failed"),
+      { code: result.exitCode === 1 ? "CREDENTIAL_STORE_UNAVAILABLE" : "CREDENTIAL_STORE_READ_FAILED" });
   }
   protected async saveRaw(value: string) {
     const result = await this.run("secret-tool", ["store", `--label=AIWG ${this.service}`, "service", this.service, "account", this.account], value);
