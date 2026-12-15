@@ -1,5 +1,6 @@
 // Mirror provider artifacts while retaining only evidenced native ownership.
 import * as path from 'node:path';
+import { createHash } from 'node:crypto';
 import type { ArtifactMirrorResult } from './scope-resolver.js';
 const SIDECAR = '.aiwg-manifest.json';
 const object = (value: unknown): Record<string, any> => value && typeof value === 'object' && !Array.isArray(value)
@@ -107,6 +108,10 @@ export async function mirrorArtifactDir(src: string, dst: string, ownedThisCall:
       try {
         const existing = await fs.lstat(d);
         if (!ownedThisCall.has(entry.name) && !await isAiwgManagedEntry(d, existing.isDirectory())) continue;
+        if (!ownedThisCall.has(entry.name) && existing.isDirectory() && await editedSkillTarget(d)) {
+          console.warn(`${d}: kept (operator-edited or unverifiable skill receipt)`);
+          continue;
+        }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') continue;
       }
@@ -136,6 +141,22 @@ export async function mirrorArtifactDir(src: string, dst: string, ownedThisCall:
   // handles flat files, and never adopts an unrecorded legacy/operator file.
   recordDeploymentOutputs(before, [dst], { onlyDeclared: true });
   return { count, targetDir: dst, entries };
+}
+
+// A preserved legacy skill must survive the subsequent project-to-user mirror too.
+async function editedSkillTarget(directory: string): Promise<boolean> {
+  const fs = await import('node:fs/promises');
+  if (!await fs.lstat(path.join(directory, 'SKILL.md')).catch(() => null)) return false;
+  const data = receipt(await fs.readFile(path.join(directory, SIDECAR)).catch(() => undefined));
+  if (!data.managed?.['SKILL.md']?.hash) return true;
+  for (const [relative, record] of Object.entries(data.managed) as Array<[string, { hash?: string }]>) {
+    const file = path.resolve(directory, relative);
+    if (!file.startsWith(`${path.resolve(directory)}${path.sep}`)) return true;
+    const stat = await fs.lstat(file).catch(() => null);
+    const bytes = stat?.isFile() ? await fs.readFile(file).catch(() => null) : null;
+    if (!bytes || record?.hash !== `sha256:${createHash('sha256').update(bytes).digest('hex')}`) return true;
+  }
+  return false;
 }
 
 // PR watcher instructions belong to the repository, including when already deployed.

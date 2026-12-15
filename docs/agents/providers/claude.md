@@ -229,14 +229,30 @@ Claude Code 2.1.331 rejects the bundled skill names `schedule` and `run`.
 AIWG deploys them as `aiwg-schedule` and `aiwg-run` on Claude; other providers
 keep their source names. Neither skill is in either command mirror policy.
 `steward` retains its `aiwg-steward-routing` alias, and `steward`/`babysit`
-remain reserved folders. The local-command names `config`, `skills`, `install`,
-`update`, `export`, `checkpoint`, `session`, and `feedback` are reported without
-renaming, because Claude Code does not block them. In an interactive session of
+remain reserved folders. AIWG's own skills named `config`, `skills`, `install`,
+`update`, `export`, `checkpoint`, `session`, and `feedback` deploy as `aiwg-<name>`
+on Claude, in both `--copy` and `--copy-all` mode. Use `/aiwg-config`,
+`/aiwg-skills`, `/aiwg-install`, `/aiwg-update`, `/aiwg-export`, `/aiwg-checkpoint`,
+`/aiwg-session`, or `/aiwg-feedback` for those AIWG skills. Project-local skills
+keep their folder names. In an interactive session of
 Claude Code 2.1.346 (2026-12-14), a project skill with each of these names loaded
 without a warning, and typing its name ran the skill instead of the built-in.
 For example, `.claude/skills/config/SKILL.md` makes `/config` run that skill. If
 the built-in has exactly the same name, the menu lists both, so you can still pick
 it there. Avoid these names for your own skills if you use the built-in commands.
+
+Refresh migrates old unchanged AIWG copies only after verifying their ownership
+receipts and file hashes, retaining originals in `.aiwg-backup-<name>`. Edited,
+unrecorded, and foreign copies stay with a warning. This applies at project and
+user scope; dry runs leave both untouched. Discovery, show, removal, and the index
+keep source names (`aiwg show skill config`, `aiwg remove aiwg-utils`); removal
+uses receipts to find deployed aliases. Other providers keep their current names.
+
+An existing `aiwg-<name>` destination needs a matching ownership receipt.
+Deployment stops and preserves an unmanaged or foreign destination. Migration
+also stops for review if merging an old copy would alter an edited destination.
+Receipts from another installed AIWG prefix are accepted after verifying that
+package's identity, provider entrypoint, and corpus boundary.
 
 After upgrading an installed Claude Code binary, explicitly refresh the fixture:
 

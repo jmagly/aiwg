@@ -384,9 +384,10 @@ async function mainUnlocked(args, internal) {
     if (preparationActive) return;
 
     if (provider.name === 'claude') {
-      const { migrateClaudeReservedSkills } = await import('./providers/claude-skill-names.mjs');
+      const { migrateClaudeReservedSkills, migrateClaudeSkillCopies } = await import('./providers/claude-skill-names.mjs');
       migrateClaudeReservedSkills(path.join(cfg.target, '.claude', 'skills'), opts);
       migrateClaudeReservedSkills(path.join(os.homedir(), '.claude', 'skills'), opts);
+      for (const dir of ['skills', '.aiwg/skills']) migrateClaudeSkillCopies(path.join(os.homedir(), '.claude', dir), opts);
     }
 
     // User settings are outside staging: write only after a real promotion.

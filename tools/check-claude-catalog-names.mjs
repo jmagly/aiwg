@@ -49,7 +49,7 @@ export function checkClaudeCatalogNames(entries, inventory) {
       const blocking = !category.endsWith('LocalCommands');
       for (const name of inventory[category]) {
         if (!sourceNames.has(name) && !deployedNames.has(name)) continue;
-        const handling = rejected ? 'rejected' : !blocking ? 'reported' : deployedNames.has(name) ? 'UNHANDLED' : `renamed to ${deployed}`;
+        const handling = rejected ? 'rejected' : !deployedNames.has(name) ? `renamed to ${deployed}` : blocking ? 'UNHANDLED' : 'reported';
         collisions[category].push({ name, kind: entry.kind, source: entry.source, handling });
       }
     }

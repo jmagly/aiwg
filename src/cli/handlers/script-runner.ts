@@ -25,9 +25,14 @@ import { RUNNING_RELEASE } from '../running-release.js';
 // complete invocation (including import), and restore them even after failure.
 let deploymentQueue: Promise<unknown> = Promise.resolve();
 
+// One command deploys many bundles in separate processes, each reporting the same kept copy.
+const reportedSkillAliases = new Set<string>();
 function reportDeploymentWarnings(message: string, sink = console): void {
   for (const line of message.split(/\r?\n/)) {
-    if (line.startsWith('Flue (experimental):')
+    if (line.startsWith('Notice: Claude Code skill alias: ')) {
+      if (!reportedSkillAliases.has(line)) sink.warn(line);
+      reportedSkillAliases.add(line);
+    } else if (line.startsWith('Flue (experimental):')
       || line.startsWith("Notice: Claude Code's built-in /steward (PR Steward) reads ")) sink.warn(line);
     else if (/^Removing .+ \((?:critical )?rule retired because /.test(line)) process.stderr.write(`${line}\n`);
   }

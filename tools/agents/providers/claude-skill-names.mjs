@@ -7,6 +7,9 @@ import { parseFrontmatter } from './base-frontmatter.mjs';
 import { skillMatchesProvider } from './base-models-platforms.mjs';
 import { isPrStewardGuidance } from './claude-pr-steward.mjs';
 import { normalizeSkillFrontmatter } from './skill-frontmatter.mjs';
+import { readSidecarManifest } from './base-files.mjs';
+import { stagedSkillOptions } from './staged-skill-context.mjs';
+import { isAiwgSkillCopy, isAiwgSkillSource, migrateClaudeOwnedSkills } from './claude-skill-ownership.mjs';
 
 const inventory = JSON.parse(fs.readFileSync(new URL('./claude-builtins.json', import.meta.url), 'utf8'));
 export const CLAUDE_BUILTINS = new Set([...inventory.bundledSkills, ...inventory.unshadowableCommands, ...inventory.reservedFolders]);
@@ -35,17 +38,19 @@ export function resolveClaudeSkillName(dir, opts = {}) {
   const file = path.join(dir, 'SKILL.md');
   const content = normalizeSkillFrontmatter(fs.readFileSync(file, 'utf8'), opts.logicalInputPath?.(file) || file);
   const slug = path.basename(dir);
+  const deployName = CLAUDE_OVERRIDABLE_LOCAL_COMMANDS.has(slug.toLowerCase()) && !isAiwgSkillSource(dir, opts)
+    ? slug : SKILL_DEPLOY_NAMES.get(slug.toLowerCase()) || slug;
   if (!skillMatchesProvider(content, 'claude')) return slug;
   const data = metadata(content);
   if (!CLAUDE_BUILTINS.has(slug.toLowerCase()) && !CLAUDE_BUILTINS.has(String(data.name).toLowerCase())) {
-    const mapped = SKILL_DEPLOY_NAMES.get(slug.toLowerCase()) || slug;
+    const mapped = deployName;
     assertAvailable(mapped, dir);
     return mapped;
   }
   const alias = [data.name, ...(Array.isArray(data.aliases) ? data.aliases : [])].find(name =>
     typeof name === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(name) && !CLAUDE_BUILTINS.has(name));
   if (alias) return alias;
-  const mapped = SKILL_DEPLOY_NAMES.get(slug.toLowerCase());
+  const mapped = deployName !== slug && deployName;
   if (mapped) { assertAvailable(mapped, dir); return mapped; }
   assertAvailable(slug, dir);
   assertAvailable(data.name, dir);
@@ -55,14 +60,16 @@ export function claudeKernelNames(names) {
   // Keep the source slug too: namespace-only, unmarked operator copies are not migrations.
   if (names == null) return names;
   const aliases = [...names].flatMap(name => SKILL_DEPLOY_NAMES.get(name) || []);
-  return [...new Set([...names, ...aliases, STEWARD, ...CLAUDE_RESERVED_FOLDERS])];
+  return [...new Set([...names, ...aliases, STEWARD, ...CLAUDE_RESERVED_FOLDERS, ...CLAUDE_OVERRIDABLE_LOCAL_COMMANDS])];
 }
 export function prepareClaudeSkills(dirs, standard, kernel, opts, transform) {
+  opts = stagedSkillOptions(kernel || standard, opts);
   // Validate the entire batch before any writes, including index-only skills.
   const names = new Map(dirs.map(dir => [dir, resolveClaudeSkillName(dir, opts)]));
   const renamed = new Set([...names].filter(([dir, name]) => name !== path.basename(dir)).map(([, name]) => name));
   migrateClaudeReservedSkills(kernel, opts);
   migrateClaudeReservedSkills(standard, opts);
+  migrateClaudeOwnedSkills(names, [kernel, standard], opts);
   return { ...opts, resolveSkillName: dir => names.get(dir), transformSkillMd: (content, options) => {
     const name = options.skillName;
     const rendered = name && (renamed.has(name) || CLAUDE_BUILTINS.has(String(metadata(content).name).toLowerCase()))
@@ -73,6 +80,23 @@ export function prepareClaudeSkills(dirs, standard, kernel, opts, transform) {
 
 export function migrateClaudeSteward(skills, opts = {}) {
   return migrateSkillName(skills, 'steward', STEWARD, opts);
+}
+
+// Finalize user-scope legacy copies only after staged project writes are promoted.
+export function migrateClaudeSkillCopies(skills, opts = {}) {
+  if (!fs.existsSync(skills)) return;
+  const names = new Map();
+  for (const entry of fs.readdirSync(skills, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !CLAUDE_OVERRIDABLE_LOCAL_COMMANDS.has(entry.name)
+      || !isAiwgSkillCopy(path.join(skills, entry.name))) continue;
+    const source = readSidecarManifest(path.join(skills, entry.name))?.skillSource;
+    if (!source || !isAiwgSkillSource(source, opts)) {
+      console.warn(`Notice: Claude Code skill alias: ${path.join(skills, entry.name)}: kept, because AIWG cannot confirm it made this copy. Typing /${entry.name} runs it instead of Claude Code's command.`);
+      continue;
+    }
+    names.set(source, resolveClaudeSkillName(source, opts));
+  }
+  migrateClaudeOwnedSkills(names, [skills], opts);
 }
 
 function isManagedFolder(dir) {

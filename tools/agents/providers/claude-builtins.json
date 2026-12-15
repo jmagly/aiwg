@@ -11,7 +11,7 @@
   "bundledSkills": ["schedule", "run"],
   "overridableLocalCommands": ["config", "skills", "install", "update", "export", "checkpoint", "session", "feedback"],
   "unverifiedLocalCommands": [],
-  "skillDeployNames": { "schedule": "aiwg-schedule", "run": "aiwg-run", "steward-quickref": "aiwg-steward-quickref" },
+  "skillDeployNames": { "schedule": "aiwg-schedule", "run": "aiwg-run", "steward-quickref": "aiwg-steward-quickref", "config": "aiwg-config", "skills": "aiwg-skills", "install": "aiwg-install", "update": "aiwg-update", "export": "aiwg-export", "checkpoint": "aiwg-checkpoint", "session": "aiwg-session", "feedback": "aiwg-feedback" },
   "unshadowableCommands": [
     "help", "clear", "compact", "review", "init", "doctor",
     "memory", "settings", "logout", "login", "mcp", "migrate"
