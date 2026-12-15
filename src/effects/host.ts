@@ -95,7 +95,7 @@ export function keyStore(session: Session, role: 'current' | 'next'): SecretStor
 export function keyProvider(session: Session): LedgerKeyProvider {
   const store = keyStore(session, 'current');
   if (!store) return environmentTestKeyProvider(session.env);
-  return credentialStoreKeyProvider({ account: session.account, store });
+  return credentialStoreKeyProvider({ account: session.account, store, subsystem: session.scope.subsystem });
 }
 
 export function describeKeyProvider(session: Session): Record<string, string> {

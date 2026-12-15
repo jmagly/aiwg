@@ -710,7 +710,7 @@ async function runKeys(session: Session, parsed: ParsedArgs): Promise<Rendered> 
     catch (error) { throw keyStoreError(store, 'store', error); }
   };
   const prior = await loadKey(current);
-  if (!prior) throw keyStoreError(current, 'missing');
+  if (!prior) throw keyStoreError(current, 'missing', undefined, session.scope.subsystem);
   await initLedgerKeyring(openLedger(session)).catch(error => {
     if (!(error instanceof EffectLedgerError && error.reason === 'key-not-active')) throw error;
   });

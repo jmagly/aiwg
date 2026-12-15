@@ -97,19 +97,23 @@ export interface CredentialStoreKeyProviderOptions {
   pathname?: string;
   /** Inject a store directly (tests, embedding hosts). */
   store?: SecretStore;
+  /** Ledger this key signs for, named in the `keys init` hint. */
+  subsystem?: string;
 }
 
 /**
  * Name the configured key store and what to fix. Only the store kind, the configured file path and a
  * system error code are shown, never the underlying error text, which a store could build from its input.
  */
-export function keyStoreError(store: Pick<SecretStore, 'metadata'>, problem: 'read' | 'store' | 'missing', cause?: unknown): EffectLedgerError {
+export function keyStoreError(store: Pick<SecretStore, 'metadata'>, problem: 'read' | 'store' | 'missing', cause?: unknown, subsystem?: string): EffectLedgerError {
   const { provider, location } = store.metadata;
+  // `keys init` without --subsystem creates the delivery key, so name the ledger that failed.
+  const init = `aiwg effect keys init${subsystem && /^[a-z]+$/.test(subsystem) ? ` --subsystem ${subsystem}` : ''}`;
   if (provider !== 'file') return keyUnavailable(problem === 'missing'
-    ? 'Effect ledger key is not provisioned in the host secret service; for a new ledger, run aiwg effect keys init'
+    ? `Effect ledger key is not provisioned in the host secret service; for a new ledger, run ${init}`
     : `Effect ledger key could not be ${problem === 'read' ? 'read from' : 'stored in'} the host secret service`);
   const file = JSON.stringify(location);
-  if (problem === 'missing') return keyUnavailable(`Effect ledger key file ${file} does not exist or is empty; restore it, or for a new ledger run aiwg effect keys init`);
+  if (problem === 'missing') return keyUnavailable(`Effect ledger key file ${file} does not exist or is empty; restore it, or for a new ledger run ${init}`);
   const code = (cause as NodeJS.ErrnoException | undefined)?.code;
   const detail = typeof code === 'string' && /^E[A-Z]+$/.test(code) ? ` (${code})` : '';
   return keyUnavailable(problem === 'store' ? `Effect ledger key file ${file} could not be written${detail}`
@@ -136,7 +140,7 @@ export function credentialStoreKeyProvider(options: CredentialStoreKeyProviderOp
       try { secret = await store.loadSecret(); }
       catch (error) { throw keyStoreError(store, 'read', error); }
       if (!secret) {
-        if (!options.provisionIfMissing) throw keyStoreError(store, 'missing');
+        if (!options.provisionIfMissing) throw keyStoreError(store, 'missing', undefined, options.subsystem);
         secret = generateLedgerKeySecret();
         try { await store.saveSecret(secret); }
         catch (error) { throw keyStoreError(store, 'store', error); }
