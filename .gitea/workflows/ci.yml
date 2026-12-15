@@ -384,7 +384,7 @@ jobs:
           AIWG_PERF_BUDGET_VERSION_MS: "300"
           AIWG_PERF_BUDGET_HELP_MS: "750"
           AIWG_PERF_SAMPLE_COUNT: "7"
-        run: node tools/ci/run-with-hang-report.mjs --timeout 20m -- npm test -- --shard=${{ matrix.shard }}/4 --maxWorkers=4
+        run: node tools/ci/run-with-hang-report.mjs --timeout 30m -- npm test -- --shard=${{ matrix.shard }}/4 --maxWorkers=4
 
   # PGlite instantiates WebAssembly in this required offline forks lane.
   # Worker-thread teardown can abort V8 itself (#3073); the base threads

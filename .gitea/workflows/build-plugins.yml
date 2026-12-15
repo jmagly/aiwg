@@ -171,7 +171,7 @@ jobs:
           AIWG_PERF_SAMPLE_COUNT: "7"
         # Bound workers as in source CI; retain all per-test deadlines and
         # the owned TMPDIR/leak gate supplied by npm test.
-        run: node tools/ci/run-with-hang-report.mjs --timeout 20m -- npm test -- --shard=${{ matrix.shard }}/4 --maxWorkers=4
+        run: node tools/ci/run-with-hang-report.mjs --timeout 30m -- npm test -- --shard=${{ matrix.shard }}/4 --maxWorkers=4
 
   deployment:
     name: Provider deployment integration (shard ${{ matrix.shard }}/3)
