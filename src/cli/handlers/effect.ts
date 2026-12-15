@@ -66,7 +66,7 @@ import {
   type EffectVerifierRegistry,
 } from '../../effects/index.js';
 import { runDecisionVerify } from '../../effects/decision-cli.js';
-import { parseLedgerPrivateKey } from '../../effects/keys.js';
+import { keyStoreError, parseLedgerPrivateKey } from '../../effects/keys.js';
 import { JsonlOperatorDecisionStore, verifyDecisionChain, type OperatorDecisionRecord } from '../../audit/operator-decision.js';
 import { readConfig, readGitRemoteUrls } from '../../tracker/project-inputs.js';
 import type { CommandHandler, HandlerContext, HandlerResult } from './types.js';
@@ -678,10 +678,10 @@ async function runKeys(session: Session, parsed: ParsedArgs): Promise<Rendered> 
     if (store) {
       let existing: string | null;
       try { existing = await store.loadSecret(); }
-      catch { throw new EffectLedgerError('key-unavailable', 'Effect ledger key could not be read from the host secret service', 'key-unavailable'); }
+      catch (error) { throw keyStoreError(store, 'read', error); }
       if (!existing) {
         try { await store.saveSecret(generateLedgerKeySecret()); }
-        catch { throw new EffectLedgerError('key-unavailable', 'Effect ledger key could not be stored in the host secret service', 'key-unavailable'); }
+        catch (error) { throw keyStoreError(store, 'store', error); }
         provisioned = true;
       }
     }
@@ -702,15 +702,15 @@ async function runKeys(session: Session, parsed: ParsedArgs): Promise<Rendered> 
   const loadKey = async (store: SecretStore): Promise<LedgerSigningKey | null> => {
     let secret: string | null;
     try { secret = await store.loadSecret(); }
-    catch { throw new EffectLedgerError('key-unavailable', 'Effect ledger key could not be read from the host secret service', 'key-unavailable'); }
+    catch (error) { throw keyStoreError(store, 'read', error); }
     return secret ? new LedgerSigningKey(parseLedgerPrivateKey(secret)) : null;
   };
   const saveSecret = async (store: SecretStore, secret: string) => {
     try { await store.saveSecret(secret); }
-    catch { throw new EffectLedgerError('key-unavailable', 'Effect ledger key could not be stored in the host secret service', 'key-unavailable'); }
+    catch (error) { throw keyStoreError(store, 'store', error); }
   };
   const prior = await loadKey(current);
-  if (!prior) throw new EffectLedgerError('key-unavailable', 'Effect ledger key is not provisioned; run aiwg effect keys init', 'key-unavailable');
+  if (!prior) throw keyStoreError(current, 'missing');
   await initLedgerKeyring(openLedger(session)).catch(error => {
     if (!(error instanceof EffectLedgerError && error.reason === 'key-not-active')) throw error;
   });

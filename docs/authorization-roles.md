@@ -358,7 +358,7 @@ These controls are recorded inside the existing
 adapter metadata and runtime closure. Mapping metadata or renderer changes
 therefore invalidate the recorded qualification. Native mappings
 are help-evidenced only at the listed versions; another version requires review.
-A passing bwrap probe records the boundary identity `aiwg:role-hooks-bwrap-host-v3` with
+A passing bwrap probe records the boundary identity `aiwg:role-hooks-bwrap-proxy-v4` with
 `kind: os`, the runtime identity and digest, and controls including sandbox.
 The existing operator-approved Claude renderer is accepted only with that exact
 boundary; it does not become a native sandbox renderer. A failed namespace

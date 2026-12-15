@@ -6,6 +6,18 @@ identities. Thresholds count independent identity groups, not signature count.
 Delegations may narrow—but never expand—their parent's asset type, namespace,
 and channel scope.
 
+## First root
+
+AIWG can install and check a trust root, but it has no command that creates or
+signs one yet. Prepare and sign the version 1 file outside AIWG, then:
+
+1. Put the signed file at `.aiwg/security/artifact-trust-root.json` in the project.
+2. Get its SHA-256 fingerprint from the person who signed it, over a separate channel.
+3. Run `aiwg verify trust bootstrap --root .aiwg/security/artifact-trust-root.json
+   --fingerprint <sha256>`, with the fingerprint in lowercase. It refuses a file
+   that does not match.
+4. Check the result with `aiwg verify trust status`.
+
 ## Routine rotation
 
 1. Produce root version `N+1`; never skip a version.
@@ -14,7 +26,11 @@ and channel scope.
    thresholds.
 4. Test with a copy of production public state and test-only private keys.
 5. Run `aiwg verify trust update --current root-N.json --next root-N+1.json`.
-6. Distribute the new root and preserve the prior root/state for audit.
+   This updates the recorded trust state only; it does not copy the new root.
+6. Replace `.aiwg/security/artifact-trust-root.json` with `root-N+1.json`. Until
+   you do, signed approvals and roles are refused, because the file no longer
+   matches the recorded state.
+7. Distribute the new root and preserve the prior root/state for audit.
 
 ## Lost root or release key
 

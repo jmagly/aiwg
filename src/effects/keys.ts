@@ -99,6 +99,24 @@ export interface CredentialStoreKeyProviderOptions {
   store?: SecretStore;
 }
 
+/**
+ * Name the configured key store and what to fix. Only the store kind, the configured file path and a
+ * system error code are shown, never the underlying error text, which a store could build from its input.
+ */
+export function keyStoreError(store: Pick<SecretStore, 'metadata'>, problem: 'read' | 'store' | 'missing', cause?: unknown): EffectLedgerError {
+  const { provider, location } = store.metadata;
+  if (provider !== 'file') return keyUnavailable(problem === 'missing'
+    ? 'Effect ledger key is not provisioned in the host secret service; for a new ledger, run aiwg effect keys init'
+    : `Effect ledger key could not be ${problem === 'read' ? 'read from' : 'stored in'} the host secret service`);
+  const file = JSON.stringify(location);
+  if (problem === 'missing') return keyUnavailable(`Effect ledger key file ${file} does not exist or is empty; restore it, or for a new ledger run aiwg effect keys init`);
+  const code = (cause as NodeJS.ErrnoException | undefined)?.code;
+  const detail = typeof code === 'string' && /^E[A-Z]+$/.test(code) ? ` (${code})` : '';
+  return keyUnavailable(problem === 'store' ? `Effect ledger key file ${file} could not be written${detail}`
+    : detail ? `Effect ledger key file ${file} could not be read${detail}`
+      : `Effect ledger key file ${file} must be a regular file, not a link, that only its owner can access (mode 0600)`);
+}
+
 /** The production provider: the host secret service through the configurable credential store. */
 export function credentialStoreKeyProvider(options: CredentialStoreKeyProviderOptions): LedgerKeyProvider {
   const service = options.service ?? DEFAULT_LEDGER_KEY_SERVICE;
@@ -116,12 +134,12 @@ export function credentialStoreKeyProvider(options: CredentialStoreKeyProviderOp
       } catch { throw keyUnavailable('Effect ledger key store is unavailable on this host'); }
       let secret: string | null;
       try { secret = await store.loadSecret(); }
-      catch { throw keyUnavailable('Effect ledger key could not be read from the host secret service'); }
+      catch (error) { throw keyStoreError(store, 'read', error); }
       if (!secret) {
-        if (!options.provisionIfMissing) throw keyUnavailable('Effect ledger key is not provisioned in the host secret service');
+        if (!options.provisionIfMissing) throw keyStoreError(store, 'missing');
         secret = generateLedgerKeySecret();
         try { await store.saveSecret(secret); }
-        catch { throw keyUnavailable('Effect ledger key could not be stored in the host secret service'); }
+        catch (error) { throw keyStoreError(store, 'store', error); }
       }
       cached = new LedgerSigningKey(parseLedgerPrivateKey(secret));
       return cached;

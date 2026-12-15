@@ -5458,7 +5458,7 @@ aiwg effect recover-lock [--lock <name> --authorize]
 | `verify` | Checks the keyring, every signature and key window, the hash chain, the index and the latest checkpoint. `--with-decisions <audit.jsonl>` also verifies the #1567 operator-decision chain and that every linked `operatorDecisionEventId` (and `operatorDecisionRecordHash`) exists in it; a broken chain or a missing event exits 6 |
 | `checkpoint` | Signs a checkpoint over every writer's segment head and publishes it to the independent sink (a git ref by default) |
 | `kinds` | Lists every kind the verifier registry holds, with its version and whether it can report `absent` |
-| `keys` | `list` shows key IDs and public keys only. `init` provisions the ledger key in the host secret service and writes the genesis keyring. `rotate` stages a successor key, signs the rotation with both keys and promotes the successor |
+| `keys` | `list` shows key IDs and public keys only. `init` provisions the ledger key in the configured key store (the host secret service, or a file) and writes the genesis keyring. Each `--subsystem` has its own ledger and, by default, its own key, so run `init` once for each one you use. `rotate` stages a successor key, signs the rotation with both keys and promotes the successor |
 | `recover-lock` | Without `--lock`, inspects the ledger locks. With `--lock <name> --authorize`, removes a stale lock left by a dead writer and records the recovery in the ledger |
 
 **Identity.** `--kind <kind> --target <scheme:ref>` plus context members from
@@ -5496,7 +5496,7 @@ default, and every JSON document has a `schema` member (for example
 `aiwg.effect.record.v1` or `aiwg.effect.error.v1`).
 
 **Host configuration.** Scope and key custody come from the `effects` block of
-`aiwg.config`, never from command arguments:
+`.aiwg/aiwg.config` in the project, never from command arguments:
 
 ```json
 {
@@ -5512,7 +5512,8 @@ default, and every JSON document has a `schema` member (for example
 The ledger key lives in the host secret service under the account
 `ledger/<tenant>/<project>/<subsystem>` unless `keyProvider.account` overrides
 it. `"type": "file"` with a `path` selects an explicit mode-0600 file fallback
-for hosts without a secret service. The private key is never printed.
+for hosts without a secret service. If that file is missing or other users can
+read it, the error names the file and what to fix. The private key is never printed.
 
 **Stale lock recovery.** A crashed writer can leave a lock under
 `effects/<subsystem>/locks/`. Later writers wait and then fail rather than take

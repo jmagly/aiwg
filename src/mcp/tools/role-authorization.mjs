@@ -8,7 +8,7 @@ export function registerRoleAuthorizationTool(server, { projectRoot, authorizati
     principal: z.string().min(1).max(256), delegationRef: z.string().min(1).max(256), expiresAt: z.string().min(1) });
   const connectionId = `role-session:${randomUUID()}`;
   server.registerTool('aiwg_role_grant_request', { title: 'Request a signed access role assignment',
-    description: 'Ask the person through native form elicitation to approve exact role YAML and its agent assignment as a standard-tier grant. Wider roles escalate for administrative authorization.',
+    description: 'Ask the person through native form elicitation to approve exact role YAML and its agent assignment as a standard-tier grant. A role wider than its delegation is refused; no grant, including an administrative one, can widen it. Narrow the role, or extend the delegation in a new trust root version.',
     inputSchema: schema, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } }, async (args, extra) => {
     let api;
     try {

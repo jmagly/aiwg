@@ -35,7 +35,7 @@ export async function assertRoleDelegation(ledger: EffectLedger, role: CompiledA
   if (!delegation.authorizationScope || !authorizationScopeContains(delegation.authorizationScope, roleAuthorityScope(role, assignment))) {
     // admin-action consumes a single-use receipt; recurring bundle verification needs a
     // durable widening attestation with revocation/expiry semantics before it can reuse it.
-    throw new RoleAuthorizationError(role.name, 'authorization-tier-unavailable: wider role requires an administrative grant');
+    throw new RoleAuthorizationError(role.name, 'authorization-tier-unavailable: the role needs more than its delegation allows, and no grant can widen it; narrow the role, or extend the delegation in a new signed trust root');
   }
 }
 export async function compileRoleBundle(ledger: EffectLedger, roleYaml: string, assignment: RoleAssignment, grantId: string): Promise<RoleBundle> {
