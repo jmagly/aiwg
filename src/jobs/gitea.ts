@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs';
+import { trackerPages } from '../tracker/pages.js';
 import type { ExternalJobFlow, JobComment, JobIssue, WorkItemClient } from './types.js';
 
 interface GiteaUser { login: string }
@@ -57,12 +58,10 @@ export class GiteaWorkItemClient implements WorkItemClient {
 
   async listOpenIssues(labels: string[], signal?: AbortSignal): Promise<JobIssue[]> {
     const issues: GiteaIssuePayload[] = [];
-    for (let page = 1; ; page += 1) {
+    for await (const batch of trackerPages(page => {
       const query = new URLSearchParams({ state: 'open', type: 'issues', limit: '100', page: String(page) });
-      const batch = await this.#request<GiteaIssuePayload[]>(this.#repoRoute(`/issues?${query}`), {}, signal);
-      issues.push(...batch);
-      if (batch.length < 100) break;
-    }
+      return this.#request<GiteaIssuePayload[]>(this.#repoRoute(`/issues?${query}`), {}, signal);
+    }, issue => issue.number)) issues.push(...batch);
     return issues
       .map(issue => ({
         number: issue.number,
@@ -76,14 +75,10 @@ export class GiteaWorkItemClient implements WorkItemClient {
 
   async listComments(issue: number, signal?: AbortSignal): Promise<JobComment[]> {
     const comments: GiteaCommentPayload[] = [];
-    for (let page = 1; ; page += 1) {
+    for await (const batch of trackerPages(page => {
       const query = new URLSearchParams({ limit: '100', page: String(page) });
-      const batch = await this.#request<GiteaCommentPayload[]>(
-        this.#repoRoute(`/issues/${issue}/comments?${query}`), {}, signal,
-      );
-      comments.push(...batch);
-      if (batch.length < 100) break;
-    }
+      return this.#request<GiteaCommentPayload[]>(this.#repoRoute(`/issues/${issue}/comments?${query}`), {}, signal);
+    }, comment => comment.id)) comments.push(...batch);
     return comments.map(comment => ({
       id: comment.id,
       author: comment.user.login,

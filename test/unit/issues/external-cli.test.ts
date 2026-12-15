@@ -134,6 +134,22 @@ describe('external issue metadata through the verified tracker', () => {
     }
   });
 
+  it('finds labels and milestones past the first page when the server caps pages below the requested size', async () => {
+    tracker.state.pageCap = 50;
+    tracker.state.labels = [...Array.from({ length: 91 }, (_, i) => ({ id: i + 100, name: `label-${i}` })), { id: 2, name: 'bug' }];
+    tracker.state.milestones.open = [...Array.from({ length: 60 }, (_, i) => ({ id: i + 100, number: i + 200, title: `m-${i}` })), { id: 21, number: 7, title: 'Next' }];
+    await run(['create', '--title', 'Ordinary issue', '--label', 'bug', '--milestone', 'Next']);
+    expect(writes()[0].body).toMatchObject({ labels: [2], milestone: 21 });
+    await expect(run(['create', '--title', 'Ordinary issue', '--label', 'absent'])).rejects.toThrow(/Unknown issue label/);
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('does not search existing issues when the new issue carries no split marker', async () => {
+    await run(['create', '--title', 'Ordinary issue', '--body', 'Clarify docs']);
+    expect(writes()).toHaveLength(1);
+    expect(tracker.calls.filter(call => call.path.includes('/issues?'))).toEqual([]);
+  });
+
   it.each(['gitea', 'github'])('accepts numeric milestone identifiers directly for %s', async provider => {
     config.remotes.issue_provider = provider;
     await save();
