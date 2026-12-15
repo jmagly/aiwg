@@ -311,7 +311,9 @@ export async function executeIssuePlan(plan, adapter, options = {}) {
   const created = [];
   for (const [index, segment] of plan.segments.entries()) {
     try {
-      const existing = adapter.findByMarker ? await adapter.findByMarker(segment.marker) : null;
+      // Only split issues carry the marker, so searching for an unsplit one can never match.
+      const existing = adapter.findByMarker && segment.body.includes(segment.marker)
+        ? await adapter.findByMarker(segment.marker) : null;
       const issue = existing ?? await adapter.create({
         title: segment.title,
         body: segment.body,

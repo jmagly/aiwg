@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { readAiwgConfig } from '../config/aiwg-config.js';
 import { sensitiveInputOptions } from '../auth/sensitive-input.js';
 import { deliveryTracker, trackerLabels, trackerMilestone } from '../delivery/tracker.js';
+import { trackerPages } from '../tracker/pages.js';
 import { editIssue, type IssueComposition } from './edit.js';
 import type { ParsedArgs } from './args.js';
 import { requireIssuePlanAuthorization } from './policy.js';
@@ -30,12 +31,12 @@ export async function externalIssues(args: ExternalArgs, cwd: string,
     const resolvedLabels = await trackerLabels(client, [...new Set<string>(plan.segments.flatMap((segment: { labels: string[] }) => segment.labels))]);
     result = await composer.executeIssuePlan(plan, {
       async findByMarker(marker: string) {
-        for (let page = 1; ; page++) {
-          const entries = await client.repositoryRequest<Array<{ number: number; body?: string }>>('GET', `/issues?state=all&per_page=100&limit=100&page=${page}`);
+        for await (const entries of trackerPages(page => client.repositoryRequest<Array<{ number: number; body?: string }>>(
+          'GET', `/issues?state=all&per_page=100&limit=100&page=${page}`), issue => issue.number)) {
           const entry = entries.find(issue => issue.body?.includes(marker));
           if (entry) return { id: String(entry.number), reference: `#${entry.number}`, body: entry.body };
-          if (entries.length < 100) return null;
         }
+        return null;
       },
       async create(draft: Record<string, unknown>) {
         const labels = (draft.labels as string[]).map(name => client.provider === 'gitea' ? resolvedLabels.find(label => label.name === name)!.id : name);
