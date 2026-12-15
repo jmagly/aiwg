@@ -1,11 +1,36 @@
 // Structural validation for the existing signed artifact trust root.
 import {
   ARTIFACT_TRUST_ROOT_MEDIA_TYPE, ARTIFACT_TRUST_ROOT_SCHEMA_VERSION,
-  publicKeyObject, publicKeyFingerprint, scopeContains, isRecord,
+  publicKeyObject, publicKeyFingerprint, scopeContains, isRecord, sha256,
   type ArtifactScope, type ArtifactTrustRoot, type ArtifactTrustRole, type ArtifactTrustIdentity, type ArtifactDelegation,
 } from './artifact-trust.js';
 import { assertAuthorizationScope, authorizationScopeContains } from './authorization-scope.js';
 import { isEffectSchemaValid } from '../effects/schema.js';
+
+/**
+ * Identify the key itself, whatever form its file uses. The same key can have
+ * several valid SPKI encodings (compressed or uncompressed EC points, RSA or
+ * RSA-PSS identifiers), so `publicKeyFingerprint` alone cannot prove two keys differ.
+ */
+export function publicKeyAuthority(publicKey: string): string {
+  const key = publicKeyObject(publicKey);
+  if (key.asymmetricKeyType === 'ec') {
+    const { crv, x, y } = key.export({ format: 'jwk' });
+    return `ec:${crv}:${x}:${y}`;
+  }
+  const spki = key.export({ format: 'der', type: 'spki' });
+  if (key.asymmetricKeyType !== 'rsa' && key.asymmetricKeyType !== 'rsa-pss') return `spki:${sha256(spki)}`;
+  // SubjectPublicKeyInfo is SEQUENCE { algorithm, BIT STRING }; only the algorithm differs between RSA forms.
+  const contents = (offset: number): { start: number; end: number } => {
+    const first = spki[offset + 1];
+    const size = first < 0x80 ? 0 : first & 0x7f;
+    const start = offset + 2 + size;
+    return { start, end: start + (size ? spki.readUIntBE(offset + 2, size) : first) };
+  };
+  const algorithm = contents(contents(0).start);
+  const bits = contents(algorithm.end);
+  return `rsa:${sha256(spki.subarray(bits.start, bits.end))}`;
+}
 
 export function assertKeys(value: Record<string, unknown>, allowed: readonly string[], label: string): void {
   const unknown = Object.keys(value).filter(key => !allowed.includes(key));
@@ -85,7 +110,7 @@ export function validateTrustRoot(root: ArtifactTrustRoot): void {
         throw new Error(`identity '${identity.id}' has unsupported algorithm`);
       }
       publicKeyObject(identity.publicKey);
-      const authority = `public-key:${publicKeyFingerprint(identity.publicKey)}`;
+      const authority = `public-key:${publicKeyAuthority(identity.publicKey)}`;
       if (authorities.has(authority)) throw new Error(`identity '${identity.id}' duplicates cryptographic authority '${authorities.get(authority)}'`);
       authorities.set(authority, identity.id);
     } else if (identity.kind === 'sigstore') {

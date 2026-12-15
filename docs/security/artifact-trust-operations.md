@@ -3,6 +3,7 @@
 The trust root is a signed, versioned policy. Root keys are offline public-key
 identities; release identities may be public keys or Sigstore certificate
 identities. Thresholds count independent identity groups, not signature count.
+The same key listed twice is refused, even when it is written in another format.
 Delegations may narrow—but never expand—their parent's asset type, namespace,
 and channel scope.
 

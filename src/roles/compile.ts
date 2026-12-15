@@ -64,6 +64,10 @@ export function parseAccessRole(yaml: string): AccessRole {
       || prefix.split('/').some(part => !part || part === '.' || part === '..')) {
       throw new Error(`Role '${role.metadata.name}': allowed_paths must be relative path prefixes`);
     }
+    // Delegations list role digests beside paths, so a path in that form would also delegate another role.
+    if (prefix.startsWith('role:')) {
+      throw new Error(`Role '${role.metadata.name}': allowed_paths cannot start with 'role:', which names a role`);
+    }
   }
   return role;
 }

@@ -14,7 +14,7 @@ execution permissions, brief scope and HITL resolver. Deny wins over allow.
 Existing approval settings remain in force. Incompatible external sandbox
 combinations refuse rather than replace the existing sandbox.
 `read_only` and `no_mutations` remove Write, Edit, MultiEdit and Bash. An absent
-tool allow list allows no tools. `allowed_paths` contains relative path prefixes;
+tool allow list allows no tools. `allowed_paths` contains relative path prefixes, which cannot start with `role:`;
 worker brief `allowedPaths` globs narrow those prefixes further. Symlink targets
 must satisfy the same path ceilings. The signed management grant covers only role changes and assignments, plus an opaque role digest. It confers no operational effect authority. Roles do not authorize actions automatically:
 required gates still escalate, and existing platform/HITL restrictions still apply.
