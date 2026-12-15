@@ -374,6 +374,18 @@ describe('aiwg-config', () => {
       )).toEqual([]);
     });
 
+    it('accepts worktrees none or a list of actions, and rejects anything else (#5038)', () => {
+      const ws = { name: 'home', root: '~/dev' };
+      const repo = (worktrees: unknown) => [{ name: 'r', path: './r', allowed: ['read', 'write'], worktrees } as never];
+      expect(validateWorkspaceConfig(ws, repo('none'))).toEqual([]);
+      expect(validateWorkspaceConfig(ws, repo(['read']))).toEqual([]);
+      expect(validateWorkspaceConfig(ws, repo(undefined))).toEqual([]);
+      for (const bad of ['all', ['read', 'teleport'], [7], { read: true }]) {
+        expect(validateWorkspaceConfig(ws, repo(bad))).toEqual(
+          expect.arrayContaining([expect.stringContaining('.worktrees: must be none or an array of repo access actions')]));
+      }
+    });
+
     it('rejects malformed authorization, duplicates, and ambiguous back-references', () => {
       expect(validateWorkspaceConfig(
         { name: 'home', member_of: '..' },

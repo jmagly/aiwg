@@ -77,6 +77,28 @@ Allowed operations:
 - `service-action`
 - `destructive`
 
+## Linked git worktrees
+
+Linked worktrees of listed repositories inherit the main entry's access, including
+read and write when allowed there. Commit, push, tracker, service and destructive
+actions still require the main entry's explicit `allowed` permission. Worker and
+mission worktrees use this same rule without separate manifest entries.
+
+Set `"worktrees": "none"` on a repo entry to disable inheritance, or
+`"worktrees": ["read"]` to permit only reads in its worktrees. An action list is
+intersected with the main entry's `allowed` list; repo-local instructions may
+narrow access further. An empty list denies all worktree actions.
+
+Checks resolve symlinks and validate the worktree's `.git` file, the main
+repository's `.git/worktrees/<id>/gitdir` back-link, and its `commondir` using
+file reads only, without executing git or reading repository configuration.
+Missing or malformed links and worktrees of unlisted repositories stay denied.
+The decision names both the entry and worktree, for example
+`repo 'aiwg' (worktree /var/tmp/aiwg-wt-feature) allows write`.
+A check started inside a linked worktree can discover its main checkout's manifest;
+workspace back-references and `AIWG_WORKSPACE` also remain available. MCP worker
+requests retain their separate served-root and conductor-worktree boundaries.
+
 ## External member discovery
 
 An absolute member can be resolved when a command starts from the workspace root
@@ -172,10 +194,13 @@ source. Itops edits remain operator-managed as described below.
 ## Itops control workspaces
 
 A control workspace can instead declare `config/workspace.yaml` with
-`apiVersion: workspace.aiwg.io/v1`, `kind: WorkspaceSpec`, and a `repos[]`
-list of `name`/`path` objects. If present, `config/repository-routing.yaml`
-contributes its `repositories[]` entries in the same shape. Paths resolve from
-the control workspace root. Canonical `.aiwg/aiwg.config` repos take precedence.
+`apiVersion: workspace.aiwg.io/v1`, `kind: WorkspaceSpec`, and
+`spec.repositories[]` entries with `name`, `remote`, and `role`. Member paths
+default to `spec.layout.repoRoot` (default `repos`) joined with each name,
+relative to the control workspace root. Explicit entry paths are also accepted.
+The older top-level `repos[]` list of `name`/`path` objects remains supported.
+If present, `config/repository-routing.yaml` contributes `repositories[]`
+entries with `name`/`path`. Canonical `.aiwg/aiwg.config` repos take precedence.
 
 Declared members default to `read,write`. Explicit `allowed` actions narrow or
 replace that default; when both files describe a member, their permissions are

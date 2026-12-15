@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from 'fs';
 import { homedir } from 'os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'path';
+import { dirname, isAbsolute, join, resolve } from 'path';
 import { load as loadYaml } from 'js-yaml';
 import {
   WORKSPACE_REPO_ACTIONS,
   type WorkspaceRepoAction,
 } from '../config/aiwg-config.js';
+import { accessRealPath, isSameOrInside, linkedAccessWorktree } from './repo-access-worktrees.js';
 import { resolveProjectAiwgDir } from '../config/project-artifacts.js';
 import { mergeSpecRepos, readWorkspaceSpec, workspaceSpecPath, WORKSPACE_SPEC_PATH } from './repo-access-workspace-spec.js';
 
@@ -24,6 +25,7 @@ export interface RepoAccessEntry {
   name: string;
   path: string;
   actions: RepoAccessAction[];
+  worktrees?: 'none' | RepoAccessAction[];
   provider?: 'gitea' | 'github' | 'gitlab';
   notes?: string;
   approval?: import('./admin-plan.js').AdminPlanApproval;
@@ -125,7 +127,10 @@ export function findRepoAccessManifest(startDir = process.cwd()): string | null 
       if (existsSync(candidate)) return candidate;
     }
     const parent = dirname(current);
-    if (parent === current) return null;
+    if (parent === current) {
+      const worktree = linkedAccessWorktree(startDir);
+      return worktree ? findRepoAccessManifest(worktree.mainRoot) : null;
+    }
     current = parent;
   }
 }
@@ -151,6 +156,10 @@ function normalizeRepoEntry(entry: unknown, index: number, projectRoot: string):
   if (!Array.isArray(rawActions) || rawActions.length === 0) {
     throw new Error(`repos[${index}].actions must be a non-empty array`);
   }
+  if (entry.worktrees !== undefined && entry.worktrees !== 'none'
+    && (!Array.isArray(entry.worktrees) || entry.worktrees.some(action => typeof action !== 'string' || !ACTION_SET.has(action)))) {
+    throw new Error(`repos[${index}].worktrees must be none or an array of repo access actions`);
+  }
   const resolvedPath = isAbsolute(repoPath)
     ? resolve(repoPath)
     : resolve(projectRoot, repoPath);
@@ -158,6 +167,7 @@ function normalizeRepoEntry(entry: unknown, index: number, projectRoot: string):
     name: name.trim(),
     path: resolvedPath,
     actions: rawActions.map(normalizeAction),
+    worktrees: entry.worktrees as RepoAccessEntry['worktrees'],
     provider: ['gitea', 'github', 'gitlab'].includes(String(entry.provider))
       ? entry.provider as RepoAccessEntry['provider']
       : undefined,
@@ -226,17 +236,27 @@ export function loadRepoAccessManifest(startDir = process.cwd()): RepoAccessMani
   };
 }
 
-function isSameOrInside(candidate: string, root: string): boolean {
-  const rel = relative(root, candidate);
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+function matchRepoAccess(manifest: RepoAccessManifest, requestedPath: string, cwd: string): {
+  entry: RepoAccessEntry; worktree?: string;
+} | null {
+  const resolved = accessRealPath(resolve(cwd, requestedPath));
+  if (!resolved) return null;
+  const matches = manifest.repos.flatMap(entry => {
+    const root = accessRealPath(entry.path);
+    return root && isSameOrInside(resolved, root) ? [{ entry, root }] : [];
+  }).sort((a, b) => b.root.length - a.root.length);
+  if (matches[0]) return { entry: matches[0].entry };
+  const worktree = linkedAccessWorktree(resolved);
+  if (!worktree) return null;
+  const entry = manifest.repos.find(repo => {
+    const root = accessRealPath(repo.path);
+    return root === worktree.mainRoot && accessRealPath(join(root, '.git')) === worktree.commonDir;
+  });
+  return entry ? { entry, worktree: worktree.root } : null;
 }
 
 export function findRepoEntry(manifest: RepoAccessManifest, requestedPath: string, cwd = process.cwd()): RepoAccessEntry | null {
-  const resolved = isAbsolute(requestedPath) ? resolve(requestedPath) : resolve(cwd, requestedPath);
-  const matches = manifest.repos
-    .filter((entry) => isSameOrInside(resolved, entry.path))
-    .sort((a, b) => b.path.length - a.path.length);
-  return matches[0] ?? null;
+  return matchRepoAccess(manifest, requestedPath, cwd)?.entry ?? null;
 }
 
 export function checkRepoAccess(
@@ -247,7 +267,8 @@ export function checkRepoAccess(
 ): RepoAccessDecision {
   const normalizedAction = normalizeAction(action);
   const resolved = isAbsolute(requestedPath) ? resolve(requestedPath) : resolve(cwd, requestedPath);
-  const matchedRepo = findRepoEntry(manifest, resolved, cwd);
+  const match = matchRepoAccess(manifest, resolved, cwd);
+  const matchedRepo = match?.entry ?? null;
   if (!matchedRepo) {
     return {
       allowed: false,
@@ -257,13 +278,16 @@ export function checkRepoAccess(
       reason: 'unlisted repo/path defaults to denied',
     };
   }
-  if (!matchedRepo.actions.includes(normalizedAction)) {
+  const label = `repo '${matchedRepo.name}'${match?.worktree ? ` (worktree ${match.worktree})` : ''}`;
+  const worktreeAllowed = !match?.worktree || matchedRepo.worktrees === undefined
+    || (Array.isArray(matchedRepo.worktrees) && matchedRepo.worktrees.includes(normalizedAction));
+  if (!matchedRepo.actions.includes(normalizedAction) || !worktreeAllowed) {
     return {
       allowed: false,
       action: normalizedAction,
       requestedPath: resolved,
       matchedRepo,
-      reason: `repo '${matchedRepo.name}' does not allow ${normalizedAction}`,
+      reason: `${label} does not allow ${normalizedAction}`,
     };
   }
   return {
@@ -271,7 +295,7 @@ export function checkRepoAccess(
     action: normalizedAction,
     requestedPath: resolved,
     matchedRepo,
-    reason: `repo '${matchedRepo.name}' allows ${normalizedAction}`,
+    reason: `${label} allows ${normalizedAction}`,
   };
 }
 

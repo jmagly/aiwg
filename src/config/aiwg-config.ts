@@ -334,6 +334,7 @@ export interface WorkspaceRepoConfig {
   path: string;
   /** Explicit workspace capabilities. Missing actions are denied. */
   allowed: WorkspaceRepoAction[];
+  worktrees?: 'none' | WorkspaceRepoAction[];
   /**
    * Optional provider hint for self-hosted domains that cannot be identified
    * from a remote URL alone. Detectable remotes always take precedence.
@@ -1458,6 +1459,10 @@ export function validateWorkspaceConfig(
           errors.push(`${where}.allowed: invalid operation '${String(action)}'`);
         }
       }
+    }
+    if (repo.worktrees !== undefined && repo.worktrees !== 'none' && (!Array.isArray(repo.worktrees)
+      || repo.worktrees.some(action => typeof action !== 'string' || !allowedActions.has(action)))) {
+      errors.push(`${where}.worktrees: must be none or an array of repo access actions`);
     }
     if (repo.provider !== undefined && !['gitea', 'github', 'gitlab'].includes(String(repo.provider))) {
       errors.push(`${where}.provider: must be gitea, github, or gitlab`);

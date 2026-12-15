@@ -1,0 +1,14 @@
+apiVersion: workspace.aiwg.io/v1
+kind: WorkspaceSpec
+metadata:
+  name: aiwg-workspace
+spec:
+  layout:
+    repoRoot: repos
+  repositories:
+    - name: aiwg
+      remote: git@example.invalid:fixture/aiwg.git
+      role: development
+    - name: docs
+      remote: git@example.invalid:fixture/docs.git
+      role: documentation
