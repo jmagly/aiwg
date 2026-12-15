@@ -116,7 +116,10 @@ afterEach(async () => {
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
 
-function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, timeoutMs = 5000, stdinData = ''): Promise<any> {
+// Runs that should succeed get a generous budget so a loaded CI host cannot turn them into kills;
+// only the hang cases pass a short budget, because they test the kill itself.
+const SUCCESS_BUDGET_MS = 30_000;
+function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, timeoutMs = SUCCESS_BUDGET_MS, stdinData = ''): Promise<any> {
   return new Promise(resolve => {
     const child = spawn(command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
     children.add(child);
@@ -183,7 +186,7 @@ async function execute(f: Awaited<ReturnType<typeof fixture>>, scenario: string)
   await writeFile(config, JSON.stringify({ scenario, recordPath: record }), { mode: 0o600 });
   const invocation = f.plan.invocation!;
   const result = await run(invocation.argv[0], invocation.argv.slice(1), f.cwd, { AIWG_FAKE_WORKER_CONFIG: config },
-    ['hang', 'no-handshake'].includes(scenario) ? 500 : 5000, f.payload);
+    ['hang', 'no-handshake'].includes(scenario) ? 500 : SUCCESS_BUDGET_MS, f.payload);
   const { existsSync } = await import('node:fs');
   return { ...result, record: existsSync(record) ? JSON.parse(await readFile(record, 'utf8')) : null };
 }
