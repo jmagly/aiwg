@@ -92,7 +92,8 @@ function deploymentEnvironment() {
     AIWG_NO_UPDATE_CHECK: '1', NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' };
 }
 
-function cli(provider: string, quiet = false, dryRun = true, timeout = 30_000) {
+// One full refresh takes 10-30 s on a loaded shared runner; leave room above that.
+function cli(provider: string, quiet = false, dryRun = true, timeout = 90_000) {
   return execFileSync(process.execPath, [path.join(frameworkRoot, 'bin/aiwg.mjs'), 'refresh',
     ...(dryRun ? ['--dry-run'] : ['--skip-update']),
     '--provider', provider, ...(quiet ? ['--quiet'] : [])], {
@@ -149,7 +150,10 @@ it('leaves no stale warnings after refreshing otherwise current agents and comma
   for (const provider of ['claude', 'codex', 'muse']) expect(cli(provider)).not.toMatch(/Stale (?:claude|codex) deployment:/);
 }, 480_000);
 
-describe.each(['claude', 'muse', 'factory'])('%s managed deployment drift', provider => {
+// These tests run full `aiwg refresh` processes, up to two per test; the 30 s default is too short on a busy runner.
+const CLI_TEST = { timeout: 200_000 };
+
+describe.each(['claude', 'muse', 'factory'])('%s managed deployment drift', CLI_TEST, provider => {
   it('names prompt discovery when its registration is missing despite current manifest state', async () => {
     currentFixture(provider);
     changeHooks(provider, doc => { delete doc.hooks.UserPromptSubmit; });
@@ -230,7 +234,7 @@ describe.each(['claude', 'muse', 'factory'])('%s managed deployment drift', prov
   });
 });
 
-describe.each(['claude', 'muse', 'codex', 'factory'])('%s managed script bytes', provider => {
+describe.each(['claude', 'muse', 'codex', 'factory'])('%s managed script bytes', CLI_TEST, provider => {
   const script = `.${provider}/hooks/aiwg-prompt-discovery.cjs`;
   const old = '// previous AIWG release\n';
   const edited = '// operator customization\n';

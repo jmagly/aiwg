@@ -186,7 +186,7 @@ describe('required provider deployment lane', () => {
       env?: Record<string, string>;
       'continue-on-error'?: boolean;
     }>;
-    const command = 'node tools/ci/run-with-hang-report.mjs --timeout 20m -- npm test -- --shard=${{ matrix.shard }}/4 --maxWorkers=4';
+    const command = 'node tools/ci/run-with-hang-report.mjs --timeout 30m -- npm test -- --shard=${{ matrix.shard }}/4 --maxWorkers=4';
     const shard = steps.find(step => step.name === 'Run default test shard');
     expect(shard).toMatchObject({
       run: command,
