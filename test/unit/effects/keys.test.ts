@@ -65,6 +65,11 @@ describe('ledger key providers', () => {
       expect(keyStoreError(store, 'store', Object.assign(new Error(secret), { code: 'EACCES' })).message).toBe(`Effect ledger key file ${JSON.stringify(file)} could not be written (EACCES)`);
       expect(keyStoreError(store, 'read', Object.assign(new Error(secret), { code: secret })).message).not.toContain(secret);
       expect(keyStoreError(new MemorySecretStore(), 'read').message).toBe('Effect ledger key could not be read from the host secret service');
+      // A bare `keys init` creates the delivery key, so the hint names the ledger that failed.
+      rmSync(file, { recursive: true });
+      const approvals = await credentialStoreKeyProvider({ account: 'ledger/a', store: new FileSecretStore(file, true), subsystem: 'custom' }).load().then(() => '', error => error.message);
+      expect(approvals).toMatch(/for a new ledger run aiwg effect keys init --subsystem custom$/);
+      expect(keyStoreError(new MemorySecretStore(), 'missing', undefined, 'custom').message).toMatch(/run aiwg effect keys init --subsystem custom$/);
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
