@@ -1,0 +1,18 @@
+# Shape written by itops srv-workspace (RepositoryRouting).
+apiVersion: workspace.aiwg.io/v1
+kind: RepositoryRouting
+metadata:
+  workspace: example
+spec:
+  workTracker: example/aiwg
+  repositories:
+  - name: aiwg
+    role: product control
+    status: active
+    path: repos/aiwg
+  - name: docs
+    status: active
+    path: repos/docs
+    allowed: [read]
+  defaults:
+    newRepositories: deny

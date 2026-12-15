@@ -121,6 +121,9 @@ actor, or signing policy.
 - The effective permission is the intersection of workspace `allowed`, the member config, and narrower repo-local instructions.
 - Resolve providers/domains from each member's configured git remotes. Sibling repositories may route to different forges.
 - Reject tracker writes by logins in the target member's `remotes.tracker_actor.forbid_actors`.
+- Linked git worktrees, including worker and mission worktrees, inherit their listed repository's read/write access and its explicit allowed list for commit, push, issue-comment, service-action, and destructive actions. No separate registration is needed.
+- Worktree inheritance requires matching `.git` gitdir, admin `gitdir` back-link, and `commondir` metadata, compared after resolving symlinks using file reads only. A forged or malformed link and worktrees of unlisted repos remain denied.
+- An entry's optional `worktrees: none` disables inheritance; `worktrees: [read]` (or another action list) narrows the main entry's allowed actions. Worktrees never widen the main entry's access.
 - Repo-local instructions may narrow access, but they cannot expand beyond the manifest.
 - Newer operator instructions may narrow permissions immediately and should be reflected in the manifest.
 - Adjacent repos may be handoff-only: for example `read` and `issue-comment` allowed, `write` denied.

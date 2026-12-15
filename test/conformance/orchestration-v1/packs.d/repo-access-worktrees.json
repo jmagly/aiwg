@@ -1,0 +1,8 @@
+{
+  "T-OG-17": {
+    "testFiles": [
+      "test/unit/mcp/worker-invoke-repo-access.test.ts",
+      "test/unit/policy/repo-access-worktrees.test.ts"
+    ]
+  }
+}

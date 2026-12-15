@@ -27,6 +27,18 @@ afterEach(async () => {
 });
 
 describe('itops workspace spec (#4282)', () => {
+  it('reads the real spec.repositories shape and intersects routing restrictions (#5039)', async () => {
+    await cp(resolve('test/fixtures/repo-access/itops-spec'), root, { recursive: true });
+    expect((await run(['check', '--path', 'repos/aiwg', '--action', 'write'])).exitCode).toBe(0);
+    expect((await run(['check', '--path', 'repos/aiwg', '--action', 'push'])).exitCode).toBe(1);
+    expect((await run(['check', '--path', 'repos/docs', '--action', 'write'])).exitCode).toBe(1);
+    const spec = join(root, 'config/workspace.yaml');
+    await writeFile(spec, (await readFile(spec, 'utf8')).replace('repoRoot: repos', 'repoRoot: checkouts'));
+    await rm(join(root, 'config/repository-routing.yaml'));
+    expect((await run(['check', '--path', 'checkouts/aiwg/new', '--action', 'write'])).exitCode).toBe(0);
+    expect((await run(['check', '--path', 'repos/aiwg', '--action', 'write'])).exitCode).toBe(1);
+  });
+
   it('lists both spec sources and checks read/write while denying ungranted actions', async () => {
     expect((await run(['list'])).exitCode).toBe(0);
     expect(output()).toContain('aiwg.io');

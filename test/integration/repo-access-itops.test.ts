@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { repoAccessWorktree } from '../helpers/repo-access-worktree.js';
 import { join, resolve } from 'node:path';
 
 const cli = resolve('bin/aiwg.mjs');
@@ -23,6 +24,23 @@ beforeEach(async () => {
 afterEach(async () => { await rm(home, { recursive: true, force: true }); });
 
 describe('built repo-access CLI with itops specs (#4282)', () => {
+  it('checks real itops members and their linked worker trees through the built CLI', async () => {
+    await cp(resolve('test/fixtures/repo-access/itops-spec'), root, { recursive: true });
+    const worktree = join(home, 'worker');
+    repoAccessWorktree(join(root, 'repos/aiwg'), worktree);
+    const inherited = run('check', '--path', worktree, '--action', 'write');
+    expect(inherited.status, inherited.stderr).toBe(0);
+    expect(inherited.stdout).toContain(`repo 'aiwg' (worktree ${worktree}) allows write`);
+    expect(run('check', '--path', worktree, '--action', 'push').status).toBe(1);
+    expect(run('check', '--path', 'repos/docs', '--action', 'write').status).toBe(1);
+    const spec = join(root, 'config/workspace.yaml');
+    const { readFile } = await import('node:fs/promises');
+    const original = await readFile(spec, 'utf8');
+    await writeFile(spec, original.replace('      role: development', '      role: development\n      worktrees: none'));
+    expect(run('check', '--path', worktree, '--action', 'write').status).toBe(1);
+    expect(run('check', '--path', 'repos/aiwg', '--action', 'write').status).toBe(0);
+  });
+
   it('lists and checks declared members without a canonical manifest', () => {
     const listed = run('list');
     expect(listed.status, listed.stderr).toBe(0);
