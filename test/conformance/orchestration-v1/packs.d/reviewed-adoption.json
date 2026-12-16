@@ -1,6 +1,6 @@
 {
   "T-OG-13": {
     "mechanismOwners": ["B-OG-24"],
-    "testFiles": ["test/unit/config/worker-adoption.test.ts", "test/unit/config/worker-adoption-recovery.test.ts", "test/unit/config/worker-owner-lock.test.ts"]
+    "testFiles": ["test/unit/config/worker-adoption.test.ts", "test/unit/config/worker-adoption-recovery.test.ts", "test/unit/config/worker-owner-lock.test.ts", "test/unit/config/worker-adoption-captured.test.ts"]
   }
 }

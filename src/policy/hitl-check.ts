@@ -1,3 +1,4 @@
+import { withRenewalAction } from '../effects/host-registry/renewal-signing.js';
 // Checks host-classified effects and requires a verified signed receipt before suppressing a workflow prompt.
 import { lstat, realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
@@ -9,6 +10,7 @@ import { resolveHitlAuthorization, validHitlAction } from './hitl.js';
 import type { HitlAction, HitlContext, HitlResolution } from './hitl-types.js';
 import type { DecisionEffectBinding } from '../effects/decision-binding.js';
 import { refreshDurableAuthorization } from './hitl-durable-store.js';
+import { hostActionResource } from './host-resource.js';
 
 export interface HitlCheck extends HitlResolution {
   receipt?: { file: string; effectId: string };
@@ -38,6 +40,10 @@ export async function canonicalHitlAction(projectDir: string, input: unknown): P
   const root = await realpath(projectDir);
   const resources: string[] = [];
   for (const path of input.resources) {
+    if (path.startsWith('host:')) {
+      if (!hostActionResource(path, input.category)) return null;
+      resources.push(path); continue;
+    }
     const resource = relative(root, await canonical(resolve(root, path))).split('\\').join('/');
     if (!resource || resource === '..' || resource.startsWith('../') || isAbsolute(resource)) return null;
     resources.push(resource);
@@ -59,8 +65,11 @@ export async function checkHitlAuthorization(projectDir: string, input: unknown,
   if (process.env.AIWG_ROLE_BOUNDARY) return { ...resolveHitlAuthorization(null, context), decision: 'escalate',
     reason: 'role-boundary-signing-unavailable: signed HITL receipts require the host consumer' };
   try {
+    return await withRenewalAction(projectDir, input, async () => {
     const loaded = await loadHitlLayers(projectDir);
-    context = { ...context, layers: loaded.layers };
+    const { acceptedActionLayers } = await import('./accepted-action-layers.js');
+    const layers = async () => acceptedActionLayers(projectDir, (await loadHitlLayers(projectDir)).layers);
+    context = { ...context, layers: await layers() };
     const action = await canonicalHitlAction(loaded.projectDir, input);
     const ledger = openLedger(await effectSession(loaded.projectDir, 'custom', { clock: () => options.now === undefined ? Date.now() : Date.parse(context.now) }));
     context = await refreshDurableAuthorization(ledger, context);
@@ -71,16 +80,17 @@ export async function checkHitlAuthorization(projectDir: string, input: unknown,
     const decision = resolveHitlAuthorization(action, context);
     if (decision.decision !== 'auto-authorized') return decision;
     // Reload policies and the clock at consumption time, including expiry and revocation.
-    context = { ...context, now: options.now ?? new Date().toISOString(), layers: (await loadHitlLayers(projectDir)).layers,
+    context = { ...context, now: options.now ?? new Date().toISOString(), layers: await layers(),
       expectedPolicyVersion: options.expectedPolicyVersion ?? decision.policyVersion };
     const recorded = await recordHitlAuthorization(ledger, action, context, options.decisionEffect);
     if (recorded.resolution.decision !== 'auto-authorized') return recorded.resolution;
     if (recorded.reconciled.result.verification.result !== 'present') throw new Error('Unverified HITL receipt');
     const receipt = { file: recorded.file, effectId: recorded.intent.effectId };
-    context = { ...context, now: options.now ?? new Date().toISOString(), layers: (await loadHitlLayers(projectDir)).layers,
+    context = { ...context, now: options.now ?? new Date().toISOString(), layers: await layers(),
       expectedPolicyVersion: options.expectedPolicyVersion };
     const consumed = await consumeHitlAuthorization(ledger, action, context, receipt);
     return consumed.decision === 'auto-authorized' ? { ...consumed, receipt } : consumed;
+    });
   } catch {
     return { ...resolveHitlAuthorization(null, context), decision: 'escalate', reason: 'authorization-check-unavailable' };
   }

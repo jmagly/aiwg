@@ -1,4 +1,5 @@
 // Attach verified profiles to existing worker execution controls and qualification.
+import { assertSigningPlatform } from '../effects/host-registry/environment.mjs';
 import { isAbsolute } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { payloadDigest } from '../effects/identity.js';
@@ -71,6 +72,7 @@ export function assertWorkerRoleControls(role: CompiledAccessRole, driver: Worke
 export async function recheckWorkerRoleBinding(invocation: Pick<WorkerResolvedInvocation, 'accessRole' | 'cwd' | 'briefPath'>) {
   const binding = invocation.accessRole;
   if (!binding) return;
+  assertSigningPlatform();
   if (!invocation.cwd || !invocation.briefPath) throw new RoleAuthorizationError(binding.name, 'worker scope unavailable');
   const ledger = await authorizationReadLedger(invocation.cwd);
   const bytes = await readFile(binding.bundlePath);

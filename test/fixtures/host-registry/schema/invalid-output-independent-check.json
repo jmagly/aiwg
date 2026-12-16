@@ -1,0 +1,31 @@
+{
+  "acceptedRoot": {
+    "rootSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "version": 1
+  },
+  "adminPolicy": "terminal-or-grant",
+  "adoptArgv": [],
+  "approvalPolicy": "legacy-bound",
+  "diagnostic": "No independent check.",
+  "earlierApprovalsPreserved": true,
+  "exitCode": 0,
+  "independentCheck": "not-performed",
+  "localAuthority": true,
+  "operation": "adopt",
+  "operatorActionRequired": false,
+  "projectId": "fixture",
+  "reapprovalRequired": [],
+  "reason": "OK",
+  "redacted": false,
+  "remediationArgv": [],
+  "rootSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "rootVersion": 1,
+  "schemaVersion": "aiwg.host-key-result.v1",
+  "status": "adopted",
+  "authoring": null,
+  "administrativePaths": [],
+  "pendingTransaction": null,
+  "planDigest": null,
+  "attemptId": null,
+  "proposal": null
+}

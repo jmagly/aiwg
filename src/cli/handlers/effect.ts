@@ -66,6 +66,8 @@ import {
   type EffectVerifierRegistry,
 } from '../../effects/index.js';
 import { runDecisionVerify } from '../../effects/decision-cli.js';
+import { HostRegistryError } from '../../effects/host-registry/errors.mjs';
+import { registryKeysCommand } from './effect-registry.js';
 import { runKeyStatus } from '../../effects/key-status.js';
 import { keyStoreError, parseLedgerPrivateKey } from '../../effects/keys.js';
 import { JsonlOperatorDecisionStore, verifyDecisionChain, type OperatorDecisionRecord } from '../../audit/operator-decision.js';
@@ -95,9 +97,11 @@ export function effectUsage(): string {
     '  aiwg effect checkpoint',
     '  aiwg effect kinds',
     '  aiwg effect keys       list | init | rotate [--reason scheduled|custody-change|compromise]',
-    '  aiwg effect keys status [--repo <owner/name>] [--subsystem <name>] [--json] [--verbose]',
-    '    Read-only; text by default, full fingerprints with --json or --verbose; --repo filters approval authority.',
-    '    Exit 0 when this project can sign approvals, 1 otherwise. Keychains may ask to unlock.',
+    '  aiwg effect keys status --workspace ABS [--format text|json]',
+    '    Read-only registry state; no private key is loaded.',
+    '    Exit 0 ready, 2 not enrolled or no accepted root, 5 pending transaction.',
+    '  aiwg effect keys rebind --workspace ABS --project-id ID --expected-record-digest sha256:HEX --expected-registry-digest sha256:HEX',
+    '    --subsystem S --routine-ref ID [--key-path ABS] [--dry-run] [--format text|json] [--interactive | --authorize DIGEST | --grant ID]',
     '  aiwg effect recover-lock [--lock <name> --authorize]',
     '',
     'Identity:',
@@ -420,7 +424,7 @@ function expectationsFrom(parsed: ParsedArgs): { expected: EffectVerifierExpecta
 // Output
 // ---------------------------------------------------------------------------
 
-type Output = { schema: string; exitCode: number } & Record<string, unknown>;
+type Output = { exitCode: number } & Record<string, unknown>;
 
 interface Rendered { output: Output; text: string }
 
@@ -432,6 +436,7 @@ function emit(rendered: Rendered, format: 'json' | 'text'): HandlerResult {
 }
 
 function errorOutput(error: unknown): Output {
+  if (error instanceof HostRegistryError) return { schema: 'aiwg.effect.error.v1', exitCode: error.exitCode, error: { code: error.code, reason: error.code, message: error.message } };
   if (error instanceof EffectLedgerError) {
     const safe = containsRestrictedMaterial(error.message) ? 'Effect command failed' : error.message;
     return { schema: 'aiwg.effect.error.v1', exitCode: error.exitCode, error: { code: error.code, ...(error.reason ? { reason: error.reason } : {}), message: safe } };
@@ -784,6 +789,8 @@ async function execute(ctx: HandlerContext, deps: EffectCliDeps): Promise<Handle
     return { exitCode: 0, message: effectUsage(), rawOutput: true };
   }
   try {
+    const registryResult = await registryKeysCommand(ctx, deps);
+    if (registryResult) return registryResult;
     const sub = args[0] as Subcommand;
     if (!(EFFECT_SUBCOMMANDS as readonly string[]).includes(sub)) throw usage(`Unknown effect subcommand: ${args[0]}`, 'unknown-subcommand');
     const parsed = parseArgs(args.slice(1));

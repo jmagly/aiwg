@@ -1,0 +1,47 @@
+name: Host isolation qualification
+on:
+  workflow_dispatch:
+  # A slice that changes the isolation lane is qualified before merge by pushing it
+  # to a branch under this prefix; workflow_dispatch needs the file on the default branch.
+  push:
+    branches:
+      - 'qualification/host-isolation/**'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install bubblewrap
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: npm ci
+      - run: npm run build:cli
+      # The lane trusts only root- or owner-owned runtime files that no group or
+      # other user can write; the hosted tool cache does not meet that, so the lane
+      # runs on an owner-only copy of the same Node binary.
+      - name: Owner-only Node runtime
+        run: |
+          src="$(readlink -f "$(command -v node)")"
+          stat -c 'tool cache node: owner=%U mode=%a' "$src"
+          install -D -m 0755 "$src" "$RUNNER_TEMP/trusted-node/node"
+      - name: Record qualification
+        run: |
+          "$RUNNER_TEMP/trusted-node/node" tools/testing/host-isolation-qualification.mjs --lane-id github-ubuntu --evidence-dir "$RUNNER_TEMP/host-isolation-evidence"
+      - name: Show lane output on failure
+        if: failure()
+        run: |
+          "$RUNNER_TEMP/trusted-node/node" tools/testing/run-host-isolation.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: host-isolation-qualification
+          path: ${{ runner.temp }}/host-isolation-evidence/*.json
+          if-no-files-found: error

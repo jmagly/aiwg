@@ -1,3 +1,4 @@
+import { installAccountSigning } from './account-signing.js';
 // Exercises the command that text-based workflow consumers use, against synthetic signed local effects.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -21,7 +22,7 @@ export function hitlConsumerCases(name: string, adapterGate?: AdapterGate) {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date('2026-10-27T01:00:00Z'));
       vi.stubEnv('NODE_ENV', 'test');
-      vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+      installAccountSigning('a'.repeat(64));
       dir = await mkdtemp(join(tmpdir(), 'aiwg-hitl-consumer-'));
       await mkdir(join(dir, '.aiwg'));
       config = emptyConfig();

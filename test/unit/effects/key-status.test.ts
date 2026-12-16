@@ -1,7 +1,7 @@
 // Offline status coverage: real file/native provider adapters, pinned trust, and mutation canaries.
 import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as stores from '../../../src/auth/credential-store.js';
 import { createEffectHandler } from '../../../src/cli/handlers/effect.js';
@@ -22,6 +22,14 @@ const fingerprint = (label = 'a') => new LedgerSigningKey(testKey(label)).keyid;
 let env: Env;
 beforeEach(() => { env = makeEnv(); env.deps.clock = () => Date.parse(now); });
 afterEach(() => { vi.restoreAllMocks(); rmSync(env.root, { recursive: true, force: true }); });
+
+function adapterDeps() {
+  const provider = JSON.parse(readFileSync(join(env.project, '.aiwg/aiwg.config'), 'utf8')).effects.keyProvider ?? {};
+  return { env: {}, keyStore: (role: 'current' | 'next', account: string) => stores.createSecretStore({
+    service: provider.service ?? 'effects.aiwg.io', account: role === 'next' ? `${account}.next` : account,
+    ...(provider.type === 'file' ? { useFile: true, allowFile: true, pathname: role === 'next' ? `${resolve(env.project, provider.path)}.next` : resolve(env.project, provider.path) } : {}),
+  }) };
+}
 
 function configure(provider: Record<string, string>) {
   const path = join(env.project, '.aiwg', 'aiwg.config');
@@ -88,7 +96,7 @@ describe('keys status plain answer table', () => {
     const store = new stores.FileSecretStore(path, true);
     vi.spyOn(store, 'loadSecret').mockRejectedValue(Object.assign(new Error(secret()), { code: 'EACCES' }));
     vi.spyOn(stores, 'createSecretStore').mockImplementation(options => options.pathname === path ? store : new stores.MemorySecretStore());
-    const result = await env.run(['keys', 'status'], { keyStore: undefined, env: {} });
+    const result = await env.run(['keys', 'status'], adapterDeps());
     expect(first(result.raw)).toBe(`This project can't sign approvals: AIWG can't read the key file at ${path}. ${keyStoreError(store, 'read', { code: 'EACCES' }).message}`);
     expect(result.exitCode).toBe(1);
   });
@@ -124,7 +132,7 @@ describe('keys status plain answer table', () => {
 describe('file provider diagnostics', () => {
   it.each(['ready', 'missing', 'empty', 'malformed', 'wrong-mode', 'directory', 'symlink', 'wrong-active'] as const)('%s', async situation => {
     const path = join(env.project, 'approval.key'); configure({ type: 'file', path: './approval.key' });
-    const deps = { keyStore: undefined, env: {} };
+    const deps = adapterDeps();
     if (situation !== 'missing') writeFileSync(path, secret(), { mode: 0o600 });
     if (situation === 'wrong-active') {
       expect((await env.run(['keys', 'init', '--subsystem', 'custom'], deps)).exitCode).toBe(0);
@@ -161,7 +169,7 @@ describe.each(['macos', 'linux'] as const)('%s native provider diagnostics', pla
       };
       return platform === 'macos' ? new stores.MacOsKeychainStore(runner, options) : new stores.LinuxSecretServiceStore(runner, options);
     });
-    const deps = { keyStore: undefined, env: {} };
+    const deps = adapterDeps();
     const account = 'ledger/local/example/repo/custom';
     if (situation !== 'missing') values.set(account, situation === 'malformed' ? 'PRIVATE_KEY_CANARY' : secret());
     if (situation === 'wrong-active') {
@@ -387,9 +395,9 @@ describe('rotation, selection and compatibility', () => {
 
   it('documents the status options and exit codes in keys help', async () => {
     const result = await env.run(['keys', '--help']);
-    expect(result.raw).toContain('keys status [--repo <owner/name>] [--subsystem <name>] [--json] [--verbose]');
-    expect(result.raw).toContain('Exit 0 when this project can sign approvals, 1 otherwise.');
-    expect(result.raw).toContain('Keychains may ask to unlock');
+    expect(result.raw).toContain('keys status --workspace ABS [--format text|json]');
+    expect(result.raw).toContain('Exit 0 ready, 2 not enrolled or no accepted root, 5 pending transaction.');
+    expect(result.raw).toContain('no private key is loaded');
   });
 });
 
@@ -426,7 +434,7 @@ describe('read only and secret suppression', () => {
   it('does not create missing file keys or their staged files', async () => {
     const path = join(env.project, 'keys', 'approval.key'); configure({ type: 'file', path });
     const before = snapshot(env.root);
-    await env.run(['keys', 'status', '--json'], { keyStore: undefined, env: {} });
+    await env.run(['keys', 'status', '--json'], adapterDeps());
     expect(snapshot(env.root)).toEqual(before);
   });
 
@@ -448,7 +456,7 @@ describe('keys init with an unreachable keychain (#5037)', () => {
       commands.push([cmd, ...args]);
       return { stdout: '', stderr: 'Could not connect: No such file or directory', exitCode: 1 };
     }, options));
-    const result = await env.run(['keys', 'init', '--subsystem', 'custom'], { keyStore: undefined, env: {} });
+    const result = await env.run(['keys', 'init', '--subsystem', 'custom'], adapterDeps());
     expect(result.exitCode).not.toBe(0);
     expect(commands.length).toBeGreaterThan(0);
     expect(commands.every(call => call[1] === 'lookup')).toBe(true);

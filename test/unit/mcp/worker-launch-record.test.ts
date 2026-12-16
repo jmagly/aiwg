@@ -1,3 +1,4 @@
+import { accountCliArgs, writeCliTestAccount } from '../../helpers/cli-test-account.mjs';
 import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Prove the returned MCP run directory is real launcher authority for installed verification and delivery.
 import { spawnSync } from 'node:child_process';
@@ -35,10 +36,10 @@ it.each(['accepted', 'blocked', 'rejected'])('T-OG-17 MCP launch returns owned r
     }
     const chosen = outcome === 'accepted' ? 'auto' : path.join(root, 'chosen-run');
     const result = spawnSync(process.execPath, ['--import', path.join(clients, 'inputs.mjs'),
-      path.join(fixtures, 'mcp-launch-deliver.mjs'), root, chosen, outcome], {
+      ...accountCliArgs(writeCliTestAccount(root, '42'.repeat(32)), [root, chosen, outcome], path.join(fixtures, 'mcp-launch-deliver.mjs'))], {
       cwd: root, encoding: 'utf8', timeout: 20000,
       env: { ...childTempEnv(), NODE_ENV: 'test', CI: 'true', HOME: root, PATH: clients + path.delimiter + process.env.PATH,
-        AIWG_EFFECT_LEDGER_TEST_KEY: '42'.repeat(32), AIWG_RESOLVE_IMPL_FROM: 'dist',
+        AIWG_RESOLVE_IMPL_FROM: 'dist',
         AIWG_CONDUCTOR_PROBE_ARTIFACT: outcome === 'accepted' ? '1' : '0',
         AIWG_CONDUCTOR_PROBE_INPUTS: path.join(fixtures, 'conductor-worker-inputs.mjs') },
     });

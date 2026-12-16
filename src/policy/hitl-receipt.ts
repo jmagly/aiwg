@@ -1,3 +1,6 @@
+import { withRenewalAction } from '../effects/host-registry/renewal-signing.js';
+import { withReceiptIssuance } from '../effects/receipt-clock.js';
+import { protectedRenewal } from './renewal-authority.js';
 // Records a credential-free decision artifact through existing effect intent/reconcile receipts.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -15,6 +18,12 @@ import { refreshDurableAuthorization } from './hitl-durable-store.js';
 
 /** Resolve again at receipt time. A preview result supplied by an agent is never trusted. */
 export async function recordHitlAuthorization(ledger: EffectLedger, action: unknown, context: HitlContext, decisionEffect?: DecisionEffectBinding) {
+  if (validHitlAction(action) && action.policyRenewal) return withRenewalAction(ledger.projectDir, action, () => withReceiptIssuance(ledger, at => recordReceipt(ledger, action, { ...context, now: at }, decisionEffect)));
+  return recordReceipt(ledger, action, context, decisionEffect);
+}
+async function recordReceipt(ledger: EffectLedger, action: unknown, context: HitlContext, decisionEffect?: DecisionEffectBinding) {
+  await ledger.signingPreflight();
+  if (validHitlAction(action)) protectedRenewal(action, context.layers, context.now);
   if (decisionEffect !== undefined) assertDecisionEffectBinding(decisionEffect);
   context = await refreshDurableAuthorization(ledger, context);
   const resolution = resolveHitlAuthorization(action, context);

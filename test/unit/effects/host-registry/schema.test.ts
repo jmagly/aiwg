@@ -1,0 +1,28 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import Ajv2020 from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
+import { validateRegistry } from '../../../../src/effects/host-registry/schema.mjs';
+const root = new URL('../../../../', import.meta.url);
+const read = (path: string) => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
+const ajv = new Ajv2020({ strict: true, allErrors: true }); addFormats(ajv);
+for (const domain of ['effects', 'policy', 'security']) for (const file of readdirSync(new URL(`schemas/${domain}/`, root)).filter(f => f.endsWith('.schema.json'))) {
+  const schema = read(`schemas/${domain}/${file}`);
+  if (schema.$schema?.includes('2020-12') && !ajv.schemas[schema.$id]) ajv.addSchema(schema);
+}
+const base = 'https://aiwg.io/schemas/effects/HostKeyRegistry.v1.schema.json';
+const manifest = read('test/fixtures/host-registry/schema/manifest.json');
+describe('authoritative v4 schema examples (shape validity is not qualification)', () => {
+  it.each(manifest)('$file', ({ file, definition, schemaValid }: any) => {
+    const id = definition === 'artifact-v2' ? 'https://aiwg.io/schemas/security/aiwg-artifact-verification-result.v2.schema.json'
+      : definition === 'artifact-v1' ? 'https://aiwg.io/schemas/security/aiwg-artifact-verification-result.v1.schema.json'
+      : definition === 'action-v2' ? 'https://aiwg.io/schemas/policy/HitlActionDescriptor.v2.schema.json'
+      : `${base}#/$defs/${definition}`;
+    const validate = ajv.getSchema(id);
+    expect(validate, `validator for ${definition}`).toBeDefined();
+    expect(validate!(read(`test/fixtures/host-registry/schema/${file}`)), JSON.stringify(validate!.errors)).toBe(schemaValid);
+  });
+  it.each(manifest.filter((x: any) => x.semanticFailure && x.definition === 'registry'))('semantically refuses $file', ({ file }: any) => {
+    expect(() => validateRegistry(read(`test/fixtures/host-registry/schema/${file}`))).toThrow('REGISTRY_SEMANTIC_INVALID');
+  });
+});

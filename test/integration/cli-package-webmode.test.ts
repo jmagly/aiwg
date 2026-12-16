@@ -368,12 +368,15 @@ describe('@aiwg/cli packaged web distribution', () => {
     expect(verified.code).toBe(27);
     expect(verified.stderr).toBe('');
     expect(JSON.parse(verified.stdout)).toMatchObject({
-      schemaVersion: 'aiwg.verify.result.v1',
+      schemaVersion: 'aiwg.verify.result.v2',
+      independentCheck: false,
+      diagnostic: 'No independent check.',
       status: 'malformed',
       exitCode: 27,
       artifact: { name: 'missing-artifact.bin' },
       diagnostics: [{ code: 'CLI_INPUT_ERROR' }],
     });
+    expect(JSON.parse(verified.stdout)).not.toHaveProperty('nextState');
   });
 
   it('defaults to signed stable web discover and show without flags or a bundled corpus', async () => {

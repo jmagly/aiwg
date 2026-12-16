@@ -1,3 +1,4 @@
+import { openEffectLedger } from '../../helpers/open-effect-ledger.js';
 /**
  * D16 opt-in resolver out of `execution-unknown` (#2722). Offline only: the
  * provider is a counted fake, the job store is in memory, D03 receipts are in
@@ -22,7 +23,7 @@ import { OfflineJobWorker } from '../../../src/decision/job-worker.js';
 import { MemoryDecisionReceiptStore } from '../../../src/decision/receipts.js';
 import type { DecisionAdapter, DecisionBinding, DecisionDefinition, DecisionRuleset } from '../../../src/decision/types.js';
 import { artifactDigest } from '../../../src/decision/validate.js';
-import { lookupEffect, openEffectLedger, payloadDigest, recordIntent, staticKeyProvider, type EffectLedger } from '../../../src/effects/index.js';
+import { lookupEffect, payloadDigest, recordIntent, staticKeyProvider, type EffectLedger } from '../../../src/effects/index.js';
 
 const fixture = <T>(name: string): T => JSON.parse(readFileSync(`agentic/code/addons/decision-engine/examples/${name}`, 'utf8')) as T;
 const scope = { tenantId: 't', projectId: 'p', workspaceId: 'workspace', principalId: 'principal' };

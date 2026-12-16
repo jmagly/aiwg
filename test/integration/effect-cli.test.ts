@@ -1,6 +1,6 @@
 /**
  * `aiwg effect` through the real entry point (bin/aiwg.mjs), with a temporary
- * project, a temporary external artifact root and the test-only ledger key
+ * project, a temporary external artifact root and a synthetic account signing store
  * (#2720). Requires `npm run build:cli`. Offline only.
  */
 import { createHash } from 'node:crypto';
@@ -15,20 +15,21 @@ import { recordAuthorizationGrant, readAuthorizationGrants } from '../../src/eff
 import { grantFixture } from '../fixtures/effects/build-grant-fixtures.js';
 
 const repo = resolve('.');
-const bin = resolve(repo, 'bin/aiwg.mjs');
+import { accountCliArgs, writeCliTestAccount } from '../helpers/cli-test-account.mjs';
 const missingBuild = !existsSync(resolve(repo, 'dist/src/cli/handlers/effect.js'));
 const seed = createHash('sha256').update('aiwg-effect-cli-integration-test-key').digest('hex');
 
 let root = '';
 let project = '';
+let accountFile = '';
 
 function run(args: string[], cwd = project, command = 'effect'): { status: number | null; json: any; stdout: string } {
-  const result = spawnSync(process.execPath, [bin, command, ...args], {
+  const result = spawnSync(process.execPath, accountCliArgs(accountFile, [command, ...args]), {
     cwd, encoding: 'utf8', timeout: 60_000,
     env: {
       ...process.env, HOME: join(root, 'home'), USERPROFILE: join(root, 'home'), XDG_CONFIG_HOME: join(root, 'home', '.config'),
       AIWG_LOG_DISABLE: '1', NO_UPDATE_NOTIFIER: '1', AIWG_NO_UPDATE_CHECK: '1', NO_COLOR: '1',
-      VITEST: 'true', AIWG_EFFECT_LEDGER_TEST_KEY: seed, AIWG_ARTIFACTS_PATH: '',
+      VITEST: 'true', AIWG_ARTIFACTS_PATH: '',
     },
   });
   let json: any = null;
@@ -50,6 +51,7 @@ function makeProject(name: string, artifactRoot: string | null): string {
 describe.skipIf(missingBuild)('aiwg effect via bin/aiwg.mjs', () => {
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), 'aiwg-effect-bin-'));
+    accountFile = writeCliTestAccount(root, seed);
     mkdirSync(join(root, 'artifacts'));
     project = makeProject('project', join(root, 'artifacts'));
   });

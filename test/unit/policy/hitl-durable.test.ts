@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Exercises durable authorization through real temporary projects and signed ledgers.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -28,7 +29,7 @@ describe('lookup before ask', () => {
   let dir: string;
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-27T01:00:00Z'));
-    vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+    vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
     dir = await mkdtemp(join(tmpdir(), 'aiwg-hitl-durable-'));
     await mkdir(join(dir, '.aiwg'));
     await writeFile(join(dir, '.aiwg', 'aiwg.config'), JSON.stringify(emptyConfig()));

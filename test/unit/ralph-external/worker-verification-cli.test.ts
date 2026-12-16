@@ -1,3 +1,4 @@
+import { accountCliArgs, writeCliTestAccount } from '../../helpers/cli-test-account.mjs';
 import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Exercise the installed worker CLI with synthetic launcher records and clients.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -24,6 +25,7 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: 
 const quote = (s: string) => "'" + s.replaceAll("'", "'\"'\"'") + "'";
 function fixture(mode = 'enforced') {
   const root = mkdtempSync(path.join(tmpdir(), 'aiwg-verify-cli-')); roots.push(root);
+  const accountFile = writeCliTestAccount(root, '42'.repeat(32));
   const worktree = path.join(root, 'worker'), run = path.join(root, 'run'), clients = path.join(root, 'clients');
   for (const dir of [worktree, run, clients]) mkdirSync(dir, { mode: 0o700 });
   mkdirSync(path.join(clients, 'proc'));
@@ -44,10 +46,10 @@ function fixture(mode = 'enforced') {
   }
   const check = (code = 'if (JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).status !== "completed") process.exit(1)') => JSON.stringify({ id: 'unit', command: process.execPath, args: ['-e', code, artifact] });
   const invoke = (extra: string[] = ['--check', check()], mcp = false, artifactPath: string | null = artifact) => {
-    const result = spawnSync(process.execPath, ['--import', inputsFixture, path.join(repo, mcp ? 'test/fixtures/ralph-external/mcp-verify-deliver.mjs' : 'tools/ralph-external/index.mjs'),
-      '--verify-worker', ...(extra.includes('--delivery-status') ? [] : ['--run-dir', run, ...(artifactPath ? ['--artifact', artifactPath] : [])]), '--json', ...extra], {
+    const result = spawnSync(process.execPath, ['--import', inputsFixture, ...accountCliArgs(accountFile, [
+      '--verify-worker', ...(extra.includes('--delivery-status') ? [] : ['--run-dir', run, ...(artifactPath ? ['--artifact', artifactPath] : [])]), '--json', ...extra], path.join(repo, mcp ? 'test/fixtures/ralph-external/mcp-verify-deliver.mjs' : 'tools/ralph-external/index.mjs'))], {
       cwd: worktree, timeout: 15_000, encoding: 'utf8',
-      env: { ...childTempEnv(), NODE_ENV: 'test', AIWG_EFFECT_LEDGER_TEST_KEY: '42'.repeat(32), HOME: root, PATH: clients + path.delimiter + process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' },
+      env: { ...childTempEnv(), NODE_ENV: 'test', HOME: root, PATH: clients + path.delimiter + process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' },
     });
     expect(result.error).toBeUndefined();
     expect(result.stdout, result.stderr).not.toBe('');

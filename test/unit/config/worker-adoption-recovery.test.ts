@@ -1,3 +1,5 @@
+import { accountCli, writeCliTestAccount } from '../../helpers/cli-test-account.mjs';
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Regressions for the three #2928 reviewer reproductions and dead-owner retries.
 import { AsyncResource } from 'node:async_hooks';
 import { fork, type ChildProcess } from 'node:child_process';
@@ -24,7 +26,7 @@ const bytes = (files: string[]) => Promise.all(files.map(file => readFile(file, 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'aiwg-adoption-recovery-')); roots.push(root);
   for (const dir of ['install/agentic/code/frameworks/sdlc-complete/config', 'user', 'corpus']) await mkdir(join(root, dir), { recursive: true });
-  vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  installAccountSigning(testKeySeedHex('a'));
   vi.stubEnv('AIWG_HOME', join(root, 'install'));
   vi.stubEnv('AIWG_CONFIG', join(root, 'user'));
   vi.stubEnv('AIWG_ARTIFACTS_PATH', join(root, 'corpus'));
@@ -36,11 +38,12 @@ async function fixture() {
 }
 async function paused(root: string, action: string, step: string, proposal: unknown) {
   const file = join(root, 'review.json'); await writeFile(file, JSON.stringify(proposal));
-  const child = fork(new URL('../../fixtures/worker-adoption/interrupted-owner.mts', import.meta.url), [root, action, step, file], {
+  const child = fork(accountCli, [writeCliTestAccount(root, testKeySeedHex('a')), '--entry', new URL('../../fixtures/worker-adoption/interrupted-owner.mts', import.meta.url).pathname, root, action, step, file], {
     execArgv: ['--import', 'tsx'], stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
+  let errors = ''; child.stderr?.on('data', bytes => { errors += bytes; });
   children.push(child);
-  const message = await Promise.race([once(child, 'message').then(([value]) => value), once(child, 'exit').then(([code]) => { throw new Error(`fixture exited before checkpoint: ${code}`); })]);
+  const message = await Promise.race([once(child, 'message').then(([value]) => value), once(child, 'exit').then(([code]) => { throw new Error(`fixture exited before checkpoint: ${code}: ${errors}`); })]);
   expect(message).toEqual({ step });
   return child;
 }

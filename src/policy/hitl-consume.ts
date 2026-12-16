@@ -1,3 +1,6 @@
+import { administrativeUseDigest } from './rebind-use.js';
+import { withRenewalAction } from '../effects/host-registry/renewal-signing.js';
+import { protectedRenewal } from './renewal-authority.js';
 // Verifies a persisted HITL receipt against the exact host effect and current authority.
 import { notifyBreakGlass } from './break-glass-notifications.js';
 import { readFile } from 'node:fs/promises';
@@ -19,15 +22,19 @@ export interface HitlReceiptRef { file: string; effectId: string }
 /** Receipt existence is historical evidence; only this fresh comparison authorizes dispatch. */
 export async function consumeHitlAuthorization(ledger: EffectLedger, action: unknown, context: HitlContext,
   reference: HitlReceiptRef): Promise<HitlResolution> {
+  return withRenewalAction(ledger.projectDir, action, async () => {
+  await ledger.signingPreflight();
   await ensureLedgerDirectories(ledger.paths());
   return withLedgerLock(ledger.paths(), 'authorization-index', ledger.lockTimeoutMs,
     () => consumeCurrentAuthorization(ledger, action, context, reference));
+  });
 }
 
 async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown, context: HitlContext,
   reference: HitlReceiptRef): Promise<HitlResolution> {
   if (validHitlAction(action) && action.category.startsWith('admin.')) {
-    context = { ...context, now: ledger.now(), layers: (await loadHitlLayers(ledger.projectDir)).layers };
+    const { acceptedActionLayers } = await import('./accepted-action-layers.js');
+    context = { ...context, now: ledger.now(), layers: await acceptedActionLayers(ledger.projectDir, (await loadHitlLayers(ledger.projectDir)).layers) };
   }
   context = await refreshDurableAuthorization(ledger, context);
   const resolution = resolveHitlAuthorization(action, context);
@@ -59,6 +66,13 @@ async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown
   if (!Number.isFinite(now)) return refuse('invalid-clock');
   const expiry = receipt.expiresAt === undefined ? NaN : Date.parse(receipt.expiresAt);
   if (!Number.isFinite(expiry) || now >= expiry) return refuse('approval-expired');
+  if (action.policyRenewal) {
+    try { protectedRenewal(action, context.layers, context.now); } catch { return refuse('invalid-protected-renewal'); }
+    if (receipt.evaluatedAtDigest !== hitlDigest(intent.recordedAt) || expiry !== Math.min(Date.parse(intent.recordedAt) + 120_000,
+      ...context.durableAuthorization!.grants.filter(g => receipt.authorizationGrants?.some(link => link.effectId === g.effectId)).map(g => Date.parse(g.grant.expiresAt)))
+      || Date.parse(resolution.expiresAt ?? '') < expiry) return refuse('renewal-receipt-deadline-mismatch');
+    resolution.expiresAt = receipt.expiresAt;
+  }
   if (resolution.decision !== 'auto-authorized') return resolution;
   if (receipt.policyVersion !== resolution.policyVersion || receipt.sessionGrantDigest !== hitlDigest(context.sessionAuthorization ?? null)) {
     return refuse('stale-policy-version');
@@ -67,7 +81,7 @@ async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown
   if (JSON.stringify(receipt.authorizationGrants) !== JSON.stringify(resolution.authorizationGrants)) return refuse('approval-grant-mismatch');
   if (receipt.provenance !== resolution.provenance
     || JSON.stringify(receipt.authorizationGrant) !== JSON.stringify(resolution.authorizationGrant)) return refuse('approval-grant-mismatch');
-  if (resolution.provenance === 'durable-user') await recordDurableUse(ledger, resolution, reference.effectId, resolution.tier === 'administrative' || resolution.tier === 'break-glass' ? action.inputDigest : undefined);
+  if (resolution.provenance === 'durable-user') await recordDurableUse(ledger, resolution, reference.effectId, resolution.tier === 'administrative' || resolution.tier === 'break-glass' ? action.inputDigest : undefined, action.category.startsWith('admin.') ? administrativeUseDigest(action) : undefined);
   if (resolution.tier === 'break-glass') {
     await notifyBreakGlass(ledger, context.layers, 'use', resolution.authorizationGrant!.grantId, reference.effectId);
   }

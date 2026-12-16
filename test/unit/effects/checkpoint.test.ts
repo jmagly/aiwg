@@ -1,3 +1,4 @@
+import { openEffectLedger } from '../../helpers/open-effect-ledger.js';
 /**
  * Signed checkpoints and the default git-ref sink (a local temporary
  * repository, no remote). Offline only.
@@ -8,7 +9,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   gitRefCheckpointSink,
-  openEffectLedger,
   recordIntent,
   staticKeyProvider,
   verifyLedger,

@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import { readAiwgConfig, type InstalledEntry } from '../config/aiwg-config.js';
 import { readUserRegistry, type UserScopeProviderDeploy } from '../config/user-registry.js';
-import type { ArtifactVerificationResult } from '../security/artifact-verifier.js';
+import type { ReadableArtifactResult } from '../security/artifact-result.js';
 import { USER_SCOPE_PATHS } from '../cli/scope-resolver.js';
 import {
   getProviderDefinition,
@@ -40,7 +40,7 @@ export interface ProviderReceiptIntegrationOptions {
   requestedBundles: string[];
   generatedAt?: string;
   /** Verifier results keyed by installed bundle name. Required for receipt issuance. */
-  sourceVerifications?: Readonly<Record<string, ArtifactVerificationResult>>;
+  sourceVerifications?: Readonly<Record<string, ReadableArtifactResult>>;
   /** Explicit reason a verified source handoff is unavailable. */
   sourceDisposition?: 'local-source' | 'source-unavailable' | 'verification-failed';
 }

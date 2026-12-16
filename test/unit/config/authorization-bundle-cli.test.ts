@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Flag-only offline verification retains the artifact verifier exit code vocabulary.
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -38,7 +39,7 @@ it('verifies with only a bundle, pinned root and time in an empty directory', as
 });
 it('exports through the CLI and verifies against the installed pinned root without ledger access', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'bundle-export-cli-')); dirs.push(dir);
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning(testKeySeedHex('a'));
   const ledger = openLedger(await effectSession(dir, 'custom', { sink: memoryCheckpointSink() }));
   await installAuthorizationRoot(dir, authorizationRoot(), ledger.now());
   const decoded = decodeSegmentLine(JSON.stringify(bundleFixture().inclusion.segments[0].lines[0]));

@@ -1,3 +1,5 @@
+import '../../helpers/account-signing.js';
+import { installRegisteredAccountSigning } from '../../helpers/registered-source-signing.js';
 // Native MCP confirmation cannot be replaced by model-supplied approval fields.
 import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -12,22 +14,26 @@ import { readAuthorizationGrants } from '../../../src/effects/authorization-stor
 import { authorizationReadLedger } from '../../../src/policy/authorization-operations.js';
 import { authorizationRoot, installAuthorizationRoot } from '../../fixtures/effects/authorization-trust.js';
 import { harness, testKeySeedHex } from '../effects/helpers.js';
+import { compileAccessRole } from '../../../src/roles/compile.js';
+import { roleAuthorityScope } from '../../../src/roles/bundle.js';
 let cleanup: (() => void) | undefined; let client: Client; let server: any;
 afterEach(async () => { await client?.close(); await server?.close(); vi.restoreAllMocks(); vi.unstubAllEnvs(); cleanup?.(); });
 async function connect(form = true) {
   const h = harness(); cleanup = h.cleanup;
   vi.stubEnv('HOME', h.dir); vi.stubEnv('XDG_CONFIG_HOME', join(h.dir, '.config'));
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  vi.stubEnv('NODE_ENV', 'test'); installRegisteredAccountSigning(testKeySeedHex('a'));
   await mkdir(join(h.dir, '.aiwg'), { recursive: true }); await writeFile(join(h.dir, '.aiwg/aiwg.config'), JSON.stringify(emptyConfig()));
-  await installAuthorizationRoot(h.dir, authorizationRoot(), new Date().toISOString());
+  const proposal = { roleYaml: readFileSync('agentic/code/frameworks/ops-complete/templates/roles/research.yaml', 'utf8').replace('  restrictions:', '  restrictions:\n    allowed_paths: [docs]'),
+    agent: 'researcher', repo: 'example/repo', environment: 'local' as const, principal: 'operator@example.test', delegationRef: 'operator-standard', expiresAt: 'until-revoked' };
+  const root = authorizationRoot();
+  root.signed.delegations[0].authorizationScope = roleAuthorityScope(compileAccessRole(proposal.roleYaml), proposal);
+  await installAuthorizationRoot(h.dir, root, new Date().toISOString());
   const questions: string[] = []; let response: any = { action: 'accept', content: { confirm: 'confirm' } };
   server = await createServer({ projectDir: h.dir });
   client = new Client({ name: 'synthetic-role-client', version: '1' }, { capabilities: form ? { elicitation: { form: {} } } : {} });
   if (form) client.setRequestHandler(ElicitRequestSchema, async request => { questions.push(request.params.message); return response; });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await server.connect(b); await client.connect(a);
-  const proposal = { roleYaml: readFileSync('agentic/code/frameworks/ops-complete/templates/roles/research.yaml', 'utf8'),
-    agent: 'researcher', repo: 'example/repo', environment: 'local', principal: 'operator@example.test', delegationRef: 'operator-standard', expiresAt: 'until-revoked' };
   const call = (args: any = proposal) => client.callTool({ name: 'aiwg_role_grant_request', arguments: args });
   return { h, proposal, call, questions, respond: (value: any) => { response = value; } };
 }

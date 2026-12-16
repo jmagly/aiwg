@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Offline Codex OS-boundary model: no real HOME, user manager or inference.
 import { mkdtemp, mkdir, writeFile, readFile, readdir, readlink, rm, symlink } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -159,7 +160,7 @@ describe('Codex isolated home and running boundary proof', () => {
   it('disables nesting only in the verified executor payload and refuses changed argv', async () => {
     const f = await signedRoleFixture('ops', new Date().toISOString(), undefined, true);
     try {
-      vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+      vi.stubEnv('NODE_ENV', 'test'); installAccountSigning(testKeySeedHex('a'));
       const good: any = { mode: 'bwrap', backend: 'bwrap', ...Object.fromEntries(['writeConfinement', 'homeReadIsolation', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced'])) };
       vi.spyOn(namespaceProbe, 'probeVerificationIsolationCapabilities').mockReturnValue(good);
       await mkdir(join(f.h.dir, 'docs')); await writeFile(join(f.h.dir, 'docs/a'), 'alpha');

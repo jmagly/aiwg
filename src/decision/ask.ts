@@ -463,7 +463,7 @@ export async function askDecision(input: DecisionAskInput, options: DecisionAskR
   };
   let credential: Awaited<ReturnType<typeof lookupJevCredential>>;
   try { credential = await lookupJevCredential(options); }
-  catch (error) { return finish(error instanceof JevReferenceUnavailable ? 'credential-unavailable' : 'not-configured'); }
+  catch (error) { return finish(error instanceof JevReferenceUnavailable ? error.registryReason ? `${error.registryReason}; inspect the account registry with its administrator.` : 'credential-unavailable' : 'not-configured'); }
   if (!credential?.enabled || !credential.token) return finish('not-configured');
   const def = definition(input);
   const rules = ruleset(def);

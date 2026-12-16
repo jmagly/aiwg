@@ -1,9 +1,12 @@
+import { requiresHostAcceptance } from './host-registry/host-acceptance.js';
 // Binds v2 grants to the existing artifact trust root and pinned lifecycle state.
 import { access, readFile } from 'node:fs/promises';
 import { projectAiwgPath } from '../config/project-artifacts.js';
-import { parseTrustRoot, parseTrustState, publicKeyFingerprint, sha256, scopeMatches,
+import { parseTrustRoot, parseTrustState, publicKeyFingerprint, sha256, scopeMatches, validateTrustRoot,
   type ArtifactTrustRoot } from '../security/artifact-trust.js';
 import { authorizationScopeContains, type AuthorizationDelegationScope } from '../security/authorization-scope.js';
+import { CustodianLabelError } from '../security/custodian-label.js';
+import { roleGrantFailure } from '../security/exact-role-authority.js';
 import { effectKeyRevokedAt } from './keyring.js';
 import { integrityError, usageError } from './errors.js';
 import type { AuthorizationGrant, AuthorizationGrantV2 } from './authorization-grant.js';
@@ -44,14 +47,21 @@ export function approvalKeyRevocations(root: ArtifactTrustRoot, scope: Pick<Auth
     const identity = root.signed.identities.find(entry => entry.id === revocation.identityId);
     const keyId = revocation.keyId ?? (identity?.kind === 'public-key' ? `sha256:${publicKeyFingerprint(identity.publicKey)}` : undefined);
     return keyId === actualKeyId
-      && scope.repos.some(namespace => scope.tiers.some(channel => scopeMatches(revocation.scope, {
-        assetType: 'authorization-grant', namespace, channel,
-      }))) && effectKeyRevokedAt(revocation, signedAt, now);
+      // With no repository, only a revocation covering every namespace applies.
+      && (scope.repos.length
+        ? scope.repos.some(namespace => scope.tiers.some(channel => scopeMatches(revocation.scope, {
+          assetType: 'authorization-grant', namespace, channel,
+        })))
+        : revocation.scope.namespaces.includes('*') && scope.tiers.some(channel => scopeMatches(revocation.scope, {
+          assetType: 'authorization-grant', namespace: '', channel,
+        })))
+      && effectKeyRevokedAt(revocation, signedAt, now);
   });
 }
 
 export function grantKeyRevocationFailure(root: ArtifactTrustRoot, grant: AuthorizationGrant,
   actualKeyId: string, signedAt: string, now: string): string | null {
+  validateTrustRoot(root);
   const tiers: AuthorizationDelegationScope['tiers'] = [grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.tier : 'standard'];
   const repos = grant.scope.targets.filter(target => target.startsWith('repo:')).map(target => target.slice(5));
   return approvalKeyRevocations(root, { tiers, repos }, actualKeyId, signedAt, now).length
@@ -59,11 +69,12 @@ export function grantKeyRevocationFailure(root: ArtifactTrustRoot, grant: Author
 }
 
 type ApprovalDelegationRequest = Pick<AuthorizationGrantV2, 'keyId' | 'signer' | 'delegationRef' | 'tier' | 'createdAt'>
-  & { scope: AuthorizationDelegationScope };
+  & { scope: AuthorizationDelegationScope; /** The real grant being signed; role grants need its exact shape. */ grant?: AuthorizationGrant };
 
 /** One decision for real grant signing and read-only diagnostics of proposed approvals. */
 export function approvalDelegationFailure(root: ArtifactTrustRoot, grant: ApprovalDelegationRequest,
   actualKeyId: string, signedAt: string, now: string): string | null {
+  validateTrustRoot(root);
   const fail = (reason: string) => `delegation '${grant.delegationRef}': ${reason}`;
   const principal = root.signed.identities.find(identity => identity.id === grant.signer.principal);
   if (!principal || principal.kind !== 'public-key' || principal.algorithm !== 'ed25519'
@@ -74,6 +85,8 @@ export function approvalDelegationFailure(root: ArtifactTrustRoot, grant: Approv
   }
   const delegation = root.signed.delegations.find(entry => entry.id === grant.delegationRef);
   if (!delegation || !delegation.keyIds.includes(principal.id)) return fail('principal-not-delegated');
+  const roleFailure = grant.grant ? roleGrantFailure(delegation.authorizationScope, grant.grant) : null;
+  if (roleFailure) return fail(roleFailure);
   // One ledger signature cannot satisfy a role requiring multiple independent principals.
   if (delegation.threshold !== 1) return fail('threshold-unavailable');
   if (grant.tier === 'break-glass') {
@@ -104,7 +117,7 @@ export function grantDelegationFailure(root: ArtifactTrustRoot, grant: Authoriza
   actualKeyId: string, signedAt: string, now: string): string | null {
   if (grant.apiVersion === 'authorization-grant.aiwg.io/v1') return grantKeyRevocationFailure(root, grant, actualKeyId, signedAt, now);
   const repos = grant.scope.targets.filter(target => target.startsWith('repo:')).map(target => target.slice(5));
-  return approvalDelegationFailure(root, { ...grant, scope: {
+  return approvalDelegationFailure(root, { ...grant, grant, scope: {
     tiers: [grant.tier], categories: grant.scope.categories, repos,
     environments: grant.scope.environments, resources: grant.scope.resources,
   } }, actualKeyId, signedAt, now);
@@ -114,11 +127,25 @@ export function grantDelegationFailure(root: ArtifactTrustRoot, grant: Authoriza
 export async function assertGrantSigningAuthority(ledger: EffectLedger, grant: AuthorizationGrant | undefined,
   keyId: string, signedAt: string): Promise<void> {
   if (!grant) return;
+  const { assertRenewalGrant } = await import('../policy/renewal-grant.js');
+  await assertRenewalGrant(ledger.projectDir, grant, signedAt);
+  const { assertMaintenanceGrant } = await import('./host-registry/trust-maintenance.js');
+  assertMaintenanceGrant(ledger.projectDir, grant, signedAt);
+  if (requiresHostAcceptance(ledger)) {
+    const { readHostGrantContext, hostGrantFailure } = await import('./host-registry/grant-policy.js');
+    const context = readHostGrantContext(ledger.projectDir, signedAt);
+    const failure = hostGrantFailure(context.project, grant, keyId, signedAt) ?? grantDelegationFailure(context.root, grant, keyId, signedAt, signedAt);
+    if (failure) throw usageError(failure, 'grant-delegation-invalid');
+    return;
+  }
   const reference = grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.delegationRef : 'legacy-standard';
   let root: ArtifactTrustRoot | undefined;
   try { root = grant.apiVersion === 'authorization-grant.aiwg.io/v2'
     ? await readAuthorizationTrust(ledger.projectDir, signedAt) : await readOptionalAuthorizationTrust(ledger.projectDir, signedAt); }
-  catch { throw usageError(`delegation '${reference}': authorization trust unavailable`, 'grant-delegation-invalid'); }
+  catch (error) {
+    if (error instanceof CustodianLabelError) throw error;
+    throw usageError(`delegation '${reference}': authorization trust unavailable`, 'grant-delegation-invalid');
+  }
   if (!root) return;
   const failure = grantDelegationFailure(root, grant, keyId, signedAt, signedAt);
   if (failure) throw usageError(failure, 'grant-delegation-invalid');

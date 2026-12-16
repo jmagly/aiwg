@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Covers path containment, protected effects, platform precedence and fail-closed receipt consumption.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
@@ -12,7 +13,7 @@ describe('HITL consumer check', () => {
   let dir: string;
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-27T01:00:00Z'));
-    vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+    vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
     dir = await mkdtemp(join(tmpdir(), 'aiwg-hitl-check-'));
     await mkdir(join(dir, '.aiwg'));
     const config = emptyConfig();

@@ -1,6 +1,8 @@
 // Schema projection; regenerate with node tools/scripts/build-authorization-types.mjs.
 import type { DecisionEffectBinding } from '../effects/decision-binding.js';
 
+import type { HostPolicyRenewal } from '../effects/host-registry/schema-types.js';
+
 export type AuthorizationAdoptionPlan = {
   "schemaVersion": "aiwg.authorization-adoption-plan.v1";
   "evaluatedAt": string;
@@ -267,13 +269,15 @@ export type HitlAction = {
   "category": string;
   "repo": string;
   "environment": string;
-  "resources": Array<string>;
+  "resources": Array<(string | string)>;
   "reversible": boolean;
   "impact": "low" | "medium" | "high";
   "actor"?: string;
   "inputDigest"?: string;
   "target"?: string;
   "verb"?: string;
+  "projectId"?: string;
+  "policyRenewal"?: HostPolicyRenewal;
 };
 
 export type HitlReceipt = {

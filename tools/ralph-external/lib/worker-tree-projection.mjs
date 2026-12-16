@@ -53,11 +53,9 @@ export async function projectionPlan({ tree, gitDir, source, git }) {
   const baseConfig = await readRegular(path.join(tree, '.aiwg/aiwg.config'));
   const config = baseConfig === null ? { version: '1' } : JSON.parse(baseConfig);
   config.parallelism = source.config.parallelism;
-  const provider = source.config.effects?.keyProvider ?? {};
-  config.effects = { ...source.config.effects, project: `worker-tree-${id.slice(0, 24)}`,
-    keyProvider: { type: provider.type ?? 'credential-store', account: `worker-tree/${id}`,
-      ...(provider.service ? { service: provider.service } : {}),
-      ...(provider.type === 'file' ? { path: path.join(gitDir, 'aiwg-worker-key') } : {}) } };
+  config.effects = { ...source.config.effects, project: `worker-tree-${id.slice(0, 24)}` };
+  delete config.effects.keyProvider;
+  delete config.effects.approvalSigner;
   const outputs = { '.aiwg/aiwg.config': `${JSON.stringify(config, null, 2)}\n`, 'models.json': source.models };
   const files = [];
   for (const [relative, content] of Object.entries(outputs)) {

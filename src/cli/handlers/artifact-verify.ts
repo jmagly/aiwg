@@ -1,17 +1,22 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { createPublicState, updatePublicState, publicStateTarget } from '../../security/trust-public-state.js';
+import { parsePublicTrustState } from '../../effects/host-registry/trust-state.js';
+import { existsSync, statSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 
 import {
   bootstrapTrustRoot,
-  parseTrustState,
   verifyRootTransition,
-  writeTrustState,
 } from '../../security/artifact-trust.js';
 import { verifyArtifact, type ArtifactVerificationResult } from '../../security/artifact-verifier.js';
+import { publicArtifactResult } from '../../security/artifact-result.js';
+import { verificationHostContext, PublicHostReadError, publicWorkerChannel } from '../../security/trust-host-read.mjs';
+import { hostResult } from '../../security/trust-authoring-report.js';
+import { readPublicFile, parsePublicJson } from '../../security/trust-public-io.js';
+import { parsePublicTrustRoot, inspectionProgress, validateNextBody } from '../../security/trust-authoring.js';
+import { projectControlPath } from '../../config/project-artifacts-runtime.mjs';
 import type { CommandHandler, HandlerContext, HandlerResult } from './types.js';
 
 const MAX_BYTES = 32 * 1024 * 1024;
-const DEFAULT_STATE = '.aiwg/security/artifact-trust-state.json';
 
 function usage(): string {
   return [
@@ -21,12 +26,14 @@ function usage(): string {
     '  aiwg verify <artifact> --attestation <file-or-https-url> --policy <root.json>',
     '      [--state <file>] [--root-fingerprint <sha256>] [--material <uri>=<file>]...',
     '      [--asset-type <type> --namespace <name> --channel <name>]',
-    '      [--offline] [--json] [--allow-policy-exempt] [--no-write-state]',
+    '      [--offline] [--json] [--allow-policy-exempt] [--no-write-state] [--host-accepted]',
     '  aiwg verify trust bootstrap --root <file> --fingerprint <sha256> [--state <file>]',
-    '  aiwg verify trust update --current <file> --next <file> [--state <file>]',
+    '  aiwg verify trust update --current <file> --next <file> [--state <file>] --archive-dir <dir> [--dry-run]',
     '  aiwg verify trust status [--state <file>] [--json]',
     '',
     'Trust is never inferred from DSSE keyid or embedded outer public keys.',
+    'Generic verify never writes trust state. No independent check.',
+    'Public authoring: draft-init, draft-next, export-signing-bytes, attach-signature, inspect-file, inspect-bytes.',
   ].join('\n');
 }
 
@@ -40,9 +47,12 @@ function resolve(cwd: string, file: string): string {
 }
 
 function checkedRead(file: string): Buffer {
-  const bytes = readFileSync(file);
-  if (bytes.length > MAX_BYTES) throw new Error(`${file} exceeds the ${MAX_BYTES}-byte safety limit`);
-  return bytes;
+  return readPublicFile(file);
+}
+function fileAliases(a: string, b: string): boolean {
+  if (a === b) return true;
+  try { const x = statSync(a), y = statSync(b); return x.ino === y.ino && x.dev === y.dev; }
+  catch { return false; }
 }
 
 async function readLocation(location: string, cwd: string, offline: boolean, signal?: AbortSignal): Promise<Buffer> {
@@ -66,41 +76,87 @@ function renderHuman(outcome: ArtifactVerificationResult): string {
     `  Identities: ${outcome.identities.join(', ') || 'none'}`,
     `  Root version: ${outcome.rootVersion ?? 'unavailable'}`,
     ...outcome.diagnostics.map(diagnostic => `  ${diagnostic.code}: ${diagnostic.message}`),
+    'No independent check.',
   ].join('\n');
 }
 
 async function trustCommand(ctx: HandlerContext): Promise<HandlerResult> {
+  const { trustAuthoringCommand } = await import('./trust-authoring.js');
+  const authored = await trustAuthoringCommand(ctx);
+  if (authored) return authored;
   const action = ctx.args[1];
-  const stateFile = resolve(ctx.cwd, valueAfter(ctx.args, '--state') ?? DEFAULT_STATE);
+  if (['bootstrap', 'update'].includes(action) && publicWorkerChannel()) throw new PublicHostReadError('ROLE_BOUNDARY_HOST_AUTHORITY_UNAVAILABLE', 7);
+  const workspace = resolve(ctx.cwd, valueAfter(ctx.args, '--workspace') ?? ctx.cwd);
+  const stateFile = resolve(ctx.cwd, valueAfter(ctx.args, '--state') ?? projectControlPath(workspace, 'security/artifact-trust-state.json'));
   if (action === 'status') {
-    if (!existsSync(stateFile)) return { exitCode: 1, message: `Trust state not found: ${stateFile}` };
-    const state = parseTrustState(checkedRead(stateFile));
+    const json = ctx.args.includes('--json');
+    if (!existsSync(stateFile)) {
+      const absent = hostResult('status', 'TRUST_STATE_MISSING', 3); absent.status = 'no-root';
+      return { exitCode: absent.exitCode, message: json ? JSON.stringify(absent, null, 2) : 'Trust state is missing.\nNo independent check.', rawOutput: json };
+    }
+    const state = parsePublicTrustState(checkedRead(stateFile));
+    const result = hostResult('status', 'PUBLIC_TRUST_STATE');
+    result.rootVersion = state.rootVersion; result.rootSha256 = state.rootSha256;
+    const liveRoot = projectControlPath(workspace, 'security/artifact-trust-root.json');
+    if (existsSync(liveRoot) && !valueAfter(ctx.args, '--state')) {
+      const { context } = verificationHostContext(workspace, liveRoot, stateFile, checkedRead(liveRoot), state);
+      if (context) {
+        result.projectId = context.project.id; result.acceptedRoot = context.project.acceptedRoot;
+        result.adminPolicy = context.project.adminPolicy; result.approvalPolicy = context.project.approvalPolicy;
+      }
+    }
     return {
       exitCode: 0,
-      message: ctx.args.includes('--json') ? JSON.stringify(state, null, 2) : `Root v${state.rootVersion} ${state.rootSha256}\nTrusted time: ${state.trustedTime}\nChannels: ${Object.keys(state.channels).length}`,
-      rawOutput: ctx.args.includes('--json'),
+      message: json ? JSON.stringify(result, null, 2) : `Root v${state.rootVersion} ${state.rootSha256}\nTrusted time: ${state.trustedTime}\nChannels: ${Object.keys(state.channels).length}\nNo independent check.`,
+      rawOutput: json,
     };
+  }
+  if (action === 'bootstrap' || action === 'update') {
+    const liveRoot = projectControlPath(workspace, 'security/artifact-trust-root.json');
+    const liveState = projectControlPath(workspace, 'security/artifact-trust-state.json');
+    const control = (file: string): boolean => {
+      let actual = file;
+      try { actual = realpathSync(file); } catch { actual = publicStateTarget(file); }
+      return /(?:^|\/)\.aiwg\/security(?:\/|$)/.test(file) || /(?:^|\/)\.aiwg\/security(?:\/|$)/.test(actual);
+    };
+    if (!valueAfter(ctx.args, '--state') || ctx.args.includes('--workspace') || fileAliases(stateFile, liveState) || control(stateFile)
+      || ['--root', '--current', '--next'].some(flag => { const file = valueAfter(ctx.args, flag); return file && (fileAliases(resolve(ctx.cwd, file), liveRoot) || control(resolve(ctx.cwd, file))); })) {
+      const { installAcceptedTrust } = await import('../../security/trust-paired-installer.js');
+      const installed = await installAcceptedTrust({ operation: action, workspace, args: ctx.args });
+      const json = ctx.args.includes('--json');
+      return { exitCode: installed.exitCode, message: json ? JSON.stringify(installed, null, 2) : `${installed.reasonDetail ?? installed.reason}\n${installed.diagnostic}`, rawOutput: json };
+    }
   }
   if (action === 'bootstrap') {
     const rootFile = valueAfter(ctx.args, '--root');
     const fingerprint = valueAfter(ctx.args, '--fingerprint');
-    if (!rootFile || !fingerprint) return { exitCode: 1, message: 'trust bootstrap requires --root and --fingerprint' };
-    const bootstrapped = bootstrapTrustRoot(checkedRead(resolve(ctx.cwd, rootFile)), fingerprint);
-    writeTrustState(stateFile, bootstrapped.state);
-    return { exitCode: 0, message: `Bootstrapped trust root v${bootstrapped.root.signed.version} at ${stateFile}` };
+    if (!rootFile || !fingerprint) throw new Error('trust bootstrap requires --root and --fingerprint');
+    if (existsSync(stateFile)) throw new Error('Generic bootstrap requires absent non-live state');
+    const bytes = checkedRead(resolve(ctx.cwd, rootFile)), root = parsePublicTrustRoot(bytes);
+    const progress = inspectionProgress(root);
+    if (!progress.newQuorum?.satisfied || root.signed.root.keyIds.some(id => !progress.newQuorum?.validIdentityIds.includes(id))) throw new Error('Initial trust requires every root member signature');
+    const bootstrapped = bootstrapTrustRoot(bytes, fingerprint);
+    createPublicState(stateFile, bootstrapped.state);
+    return { exitCode: 0, message: `Bootstrapped public state for root v${bootstrapped.root.signed.version} at ${stateFile}. State only; root not installed for authorization.\nNo independent check.` };
   }
   if (action === 'update') {
     const current = valueAfter(ctx.args, '--current');
     const next = valueAfter(ctx.args, '--next');
-    if (!current || !next) return { exitCode: 1, message: 'trust update requires --current and --next' };
-    if (!existsSync(stateFile)) return { exitCode: 1, message: `Trust state not found: ${stateFile}` };
+    if (!current || !next) throw new Error('trust update requires --current and --next');
+    if (!existsSync(stateFile)) throw new Error('Trust state is missing');
+    const currentBytes = checkedRead(resolve(ctx.cwd, current)), nextBytes = checkedRead(resolve(ctx.cwd, next));
+    const currentRoot = parsePublicTrustRoot(currentBytes), candidate = parsePublicTrustRoot(nextBytes);
+    validateNextBody(currentRoot, candidate.signed);
+    const progress = inspectionProgress(candidate, currentRoot);
+    if (!progress.oldQuorum?.satisfied || !progress.newQuorum?.satisfied || progress.missingPossession.length) throw new Error('Transition requires both normalized quorums and joining-member signatures');
     const transition = verifyRootTransition(
-      checkedRead(resolve(ctx.cwd, current)),
-      checkedRead(resolve(ctx.cwd, next)),
-      parseTrustState(checkedRead(stateFile)),
+      currentBytes,
+      nextBytes,
+      parsePublicTrustState(checkedRead(stateFile)),
     );
-    writeTrustState(stateFile, transition.state);
-    return { exitCode: 0, message: `Updated trust root to v${transition.state.rootVersion} at ${stateFile}` };
+    const preview = updatePublicState(stateFile, transition.state, valueAfter(ctx.args, '--archive-dir') ? resolve(ctx.cwd, valueAfter(ctx.args, '--archive-dir')!) : undefined, ctx.args.includes('--dry-run'));
+    if (ctx.args.includes('--dry-run')) return { exitCode: 0, message: JSON.stringify({ ...preview, independentCheck: false }), rawOutput: true };
+    return { exitCode: 0, message: `Updated public state to v${transition.state.rootVersion} at ${stateFile}. State only; root not installed for authorization.\nNo independent check.` };
   }
   return { exitCode: 1, message: usage() };
 }
@@ -120,22 +176,34 @@ export const artifactVerifyHandler: CommandHandler = {
     if (ctx.args.includes('--help') || ctx.args.includes('-h') || ctx.args.length === 0) return { exitCode: 0, message: usage() };
     try {
       if (ctx.args[0] === 'trust') return await trustCommand(ctx);
-      const artifactLocation = ctx.args[0];
+      const explicitArtifact = valueAfter(ctx.args, '--artifact');
+      const positionalArtifact = ctx.args[0].startsWith('--') ? undefined : ctx.args[0];
+      if (explicitArtifact && positionalArtifact) throw new Error('Choose --artifact or one positional artifact');
+      const artifactLocation = explicitArtifact ?? positionalArtifact;
+      if (!artifactLocation) throw new Error('An artifact is required');
       const rootFile = valueAfter(ctx.args, '--policy');
-      if (!rootFile) return { exitCode: 1, message: `--policy <root.json> is required\n\n${usage()}` };
+      if (!rootFile) throw new Error('--policy <root.json> is required');
       const offline = ctx.args.includes('--offline');
       const attestationLocation = valueAfter(ctx.args, '--attestation') ?? `${artifactLocation}.aiwg-attestation.json`;
+      const workspace = resolve(ctx.cwd, valueAfter(ctx.args, '--workspace') ?? ctx.cwd);
+      const rootPath = resolve(ctx.cwd, rootFile);
+      const rootBytes = checkedRead(rootPath);
+      parsePublicTrustRoot(rootBytes);
+      const stateFile = resolve(ctx.cwd, valueAfter(ctx.args, '--state') ?? projectControlPath(workspace, 'security/artifact-trust-state.json'));
+      let state = existsSync(stateFile) ? parsePublicTrustState(checkedRead(stateFile)) : undefined;
+      const fingerprint = valueAfter(ctx.args, '--root-fingerprint');
+      if (fingerprint) {
+        if (!ctx.args.includes('--no-write-state') || !valueAfter(ctx.args, '--state')
+          || fileAliases(rootPath, projectControlPath(workspace, 'security/artifact-trust-root.json'))
+          || fileAliases(stateFile, projectControlPath(workspace, 'security/artifact-trust-state.json'))
+          || ctx.args.includes('--host-accepted')) throw new Error('Memory bootstrap requires explicit non-live --state and --no-write-state');
+        if (!state) state = bootstrapTrustRoot(rootBytes, fingerprint).state;
+      }
+      const host = verificationHostContext(workspace, rootPath, stateFile, rootBytes, state, ctx.args.includes('--host-accepted'));
       const [artifactBytes, attestationBytes] = await Promise.all([
         readLocation(artifactLocation, ctx.cwd, offline, ctx.signal),
         readLocation(attestationLocation, ctx.cwd, offline, ctx.signal),
       ]);
-      const rootBytes = checkedRead(resolve(ctx.cwd, rootFile));
-      const stateFile = resolve(ctx.cwd, valueAfter(ctx.args, '--state') ?? DEFAULT_STATE);
-      let state = existsSync(stateFile) ? parseTrustState(checkedRead(stateFile)) : undefined;
-      if (!state && !offline) {
-        const fingerprint = valueAfter(ctx.args, '--root-fingerprint');
-        if (fingerprint) state = bootstrapTrustRoot(rootBytes, fingerprint).state;
-      }
       const materials = new Map<string, Uint8Array>();
       for (let index = 0; index < ctx.args.length; index += 1) {
         if (ctx.args[index] !== '--material') continue;
@@ -147,7 +215,7 @@ export const artifactVerifyHandler: CommandHandler = {
       const outcome = await verifyArtifact({
         artifactBytes,
         artifactName: /^https:\/\//.test(artifactLocation) ? new URL(artifactLocation).pathname.split('/').pop() ?? artifactLocation : path.basename(artifactLocation),
-        attestation: JSON.parse(attestationBytes.toString('utf8')),
+        attestation: parsePublicJson(attestationBytes),
         rootBytes,
         state,
         materials,
@@ -162,17 +230,25 @@ export const artifactVerifyHandler: CommandHandler = {
         ),
         offline,
       });
-      if (outcome.status === 'verified' && outcome.nextState && !ctx.args.includes('--no-write-state')) writeTrustState(stateFile, outcome.nextState);
+      // Recheck host acceptance after asynchronous input reads; verification has no writer path.
+      verificationHostContext(workspace, rootPath, stateFile, rootBytes, state, host.mode === 'host-accepted');
       const json = ctx.args.includes('--json');
-      const processExit = outcome.status === 'policy-exempt' && ctx.args.includes('--allow-policy-exempt') ? 0 : outcome.exitCode;
-      return { exitCode: processExit, message: json ? JSON.stringify(outcome, null, 2) : renderHuman(outcome), rawOutput: json };
+      const publicResult = publicArtifactResult(outcome, host.mode, ctx.args.includes('--allow-policy-exempt'));
+      return { exitCode: publicResult.exitCode, message: json ? JSON.stringify(publicResult, null, 2) : renderHuman(outcome), rawOutput: json };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      if (error instanceof PublicHostReadError || (error instanceof Error && 'exitCode' in error && 'code' in error)) {
+        const code = Number((error as PublicHostReadError).exitCode) as 2 | 3 | 5 | 6 | 7;
+        const result = hostResult(ctx.args[0] === 'trust' && ctx.args[1] === 'status' ? 'status' : 'verify', (error as PublicHostReadError).code, code);
+        result.redacted = publicWorkerChannel();
+        return { exitCode: code, message: ctx.args.includes('--json') ? JSON.stringify(result, null, 2) : `${result.reason}\nNo independent check.`, rawOutput: ctx.args.includes('--json') };
+      }
       return { exitCode: 27, message: ctx.args.includes('--json') ? JSON.stringify({
-        schemaVersion: 'aiwg.verify.result.v1', status: 'malformed', exitCode: 27,
+        schemaVersion: 'aiwg.verify.result.v2', status: 'malformed', exitCode: 27,
+        independentCheck: false, diagnostic: 'No independent check.', localAuthority: false, verificationMode: 'public-read-only',
         artifact: { name: ctx.args[0] ? path.basename(ctx.args[0]) : 'unknown', sha256: '0'.repeat(64) },
         identities: [], diagnostics: [{ code: 'CLI_INPUT_ERROR', message }],
-      }, null, 2) : `malformed: ${message}`, rawOutput: ctx.args.includes('--json') };
+      }, null, 2) : `malformed: ${message}\nNo independent check.`, rawOutput: ctx.args.includes('--json') };
     }
   },
 };

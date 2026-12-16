@@ -1,3 +1,4 @@
+import { openEffectLedger } from '../../helpers/open-effect-ledger.js';
 /**
  * Multi-process first-writer-wins: separate Node processes race on the same
  * effect IDs (and on the genesis keyring and index key). Exactly one index
@@ -8,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { memoryCheckpointSink, openEffectLedger, staticKeyProvider, verifyLedger } from '../../../src/effects/index.js';
+import { memoryCheckpointSink, staticKeyProvider, verifyLedger } from '../../../src/effects/index.js';
 import { harness, scope, testKey, testKeySeedHex, type Harness } from './helpers.js';
 
 type Result = { index: number; effectId?: string; writer?: string; seq?: number; idempotent?: boolean; code?: string; exitCode?: number };

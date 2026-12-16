@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Covers operator discovery and revocation using only a temporary signed project ledger.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -18,7 +19,7 @@ it.each(['invalid-date', '', 'Infinity'])('marks direct malformed expiry %j expi
     Date.parse('2026-12-06T00:00:00Z'))[0].status).toBe('expired');
 });
 beforeEach(async () => {
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
   dir = await mkdtemp(join(tmpdir(), 'aiwg-grant-operations-'));
   output = vi.spyOn(console, 'log').mockImplementation(() => {});
   const grant = grantFixture(); grant.scope.targets.push(`workspace:${dir}`);

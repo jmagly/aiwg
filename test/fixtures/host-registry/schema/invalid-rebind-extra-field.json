@@ -1,0 +1,46 @@
+{
+  "acceptedAfter": {
+    "rootSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "version": 2
+  },
+  "acceptedBefore": {
+    "rootSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "version": 1
+  },
+  "categories": [
+    "admin.delegation.write"
+  ],
+  "configDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "publications": [],
+  "inputPreimages": [],
+  "operation": "rebind",
+  "policyPreimages": [],
+  "projectId": "fixture",
+  "reapprovalRequired": [],
+  "registryAfter": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "registryBefore": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "resources": [
+    ".aiwg/security/artifact-trust-root.json",
+    ".aiwg/security/artifact-trust-state.json"
+  ],
+  "attemptId": "a6c67928-70ec-49c6-85e4-4c8b91c9e92c",
+  "createdAt": "2026-12-15T12:00:00Z",
+  "affectedProjects": [],
+  "renewal": null,
+  "retirement": null,
+  "rebind": {
+    "previousIdentities": [
+      {
+        "path": "/srv/fixture",
+        "identity": {
+          "path": "/srv/fixture",
+          "filesystemProfile": "linux-ext4-v1",
+          "filesystemUuid": "12345678-1234-4234-8234-123456789abc",
+          "inode": "123",
+          "birthtimeNs": "123456789"
+        }
+      }
+    ],
+    "waivePolicy": true
+  }
+}

@@ -1,0 +1,304 @@
+{
+  "credentialInputs": [
+    {
+      "id": "token",
+      "kind": "private-file",
+      "path": "/opt/fixture-keys/token"
+    },
+    {
+      "account": "input/session",
+      "id": "session",
+      "kind": "native",
+      "service": "aiwg.effect-signing.inputs",
+      "toolRef": "secret-tool"
+    }
+  ],
+  "jevRefusals": [
+    {
+      "kind": "kv-path",
+      "mount": "kv",
+      "origin": "https://vault.example",
+      "path": "signing/key"
+    }
+  ],
+  "projects": [
+    {
+      "acceptedRoot": null,
+      "adminPolicy": "terminal-or-grant",
+      "approvalPolicy": "legacy-bound",
+      "approvals": [],
+      "artifactRoot": {
+        "birthtimeNs": "1797350400000000000",
+        "filesystemUuid": "12345678-1234-4234-8234-123456789abc",
+        "inode": "3",
+        "path": "/srv/fixture/.aiwg",
+        "filesystemProfile": "linux-ext4-v1"
+      },
+      "ceilingPreimages": [],
+      "formatFloors": [
+        {
+          "minimumBundleVersion": 1,
+          "minimumGrantVersion": 1,
+          "subsystem": "custom",
+          "v3RecordVersion": 1
+        }
+      ],
+      "gitDir": {
+        "birthtimeNs": "1797350400000000000",
+        "filesystemUuid": "12345678-1234-4234-8234-123456789abc",
+        "inode": "2",
+        "path": "/srv/fixture/.git",
+        "filesystemProfile": "linux-ext4-v1"
+      },
+      "id": "fixture",
+      "project": "fixture",
+      "retiredApprovals": [],
+      "routine": {
+        "custom": {
+          "legacySelector": {
+            "kind": "file",
+            "path": "/opt/fixture-keys/routine"
+          },
+          "providerRef": "routine"
+        }
+      },
+      "tenant": "local",
+      "workspace": {
+        "birthtimeNs": "1797350400000000000",
+        "filesystemUuid": "12345678-1234-4234-8234-123456789abc",
+        "inode": "1",
+        "path": "/srv/fixture",
+        "filesystemProfile": "linux-ext4-v1"
+      },
+      "archivedTrust": [
+        {
+          "archiveId": "archive-fixture",
+          "rootDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "stateDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "reason": "EXPIRED_ROOT",
+          "historyDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "highestRootVersion": 1,
+          "discoveredFiles": [
+            {
+              "sourcePath": "/srv/fixture/external-state.json",
+              "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "archiveName": "../elsewhere"
+            }
+          ]
+        }
+      ],
+      "dormantSubsystems": []
+    }
+  ],
+  "providers": [
+    {
+      "access": "managed",
+      "encoding": "legacy-auto",
+      "escrowLocations": [],
+      "id": "routine",
+      "interaction": "none",
+      "kind": "file",
+      "path": "/opt/fixture-keys/routine",
+      "publicSpkiDer": "MCowBQYDK2VwAyEAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "qualification": null
+    },
+    {
+      "access": "managed",
+      "account": "ledger/local/fixture/custom",
+      "encoding": "legacy-auto",
+      "escrowLocations": [],
+      "id": "native",
+      "interaction": "none",
+      "kind": "keychain",
+      "publicSpkiDer": "MCowBQYDK2VwAyEAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "qualification": null,
+      "service": "effects.aiwg.io",
+      "toolRef": "secret-tool"
+    },
+    {
+      "auth": {
+        "inputRef": "token",
+        "method": "token-file",
+        "policyEvidence": {
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "caFile": "/opt/fixture-keys/ca.pem",
+      "encoding": "pkcs8-base64",
+      "escrowLocations": [],
+      "field": "key",
+      "id": "kv",
+      "interaction": "none",
+      "kind": "vault-kv-v2",
+      "kvVersion": 1,
+      "mount": "kv",
+      "origin": "https://vault.example",
+      "path": "signing/key",
+      "publicSpkiDer": "MCowBQYDK2VwAyEAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "qualification": null
+    },
+    {
+      "blobDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "blobPath": "/opt/fixture-keys/tpm.cred",
+      "encoding": "pkcs8-base64",
+      "escrowLocations": [],
+      "id": "tpm",
+      "interaction": "none",
+      "kind": "tpm-credential",
+      "name": "fixture",
+      "parsedProfile": {
+        "pcrBank": "sha256",
+        "pcrMask": "128",
+        "profileId": "systemd259-user-host-tpm2-pcr7-sha256.v1",
+        "scope": "user",
+        "scopeFlags": "7",
+        "seal": "host+tpm2",
+        "sealId": "ef4ac136-79a9-480e-a7db-68897f9f165d"
+      },
+      "publicSpkiDer": "MCowBQYDK2VwAyEAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "qualification": null,
+      "toolRef": "systemd-creds",
+      "uid": 1000
+    },
+    {
+      "accountId": "a1",
+      "configDir": "/opt/fixture-keys/op",
+      "dedicatedSigningVault": true,
+      "encoding": "pkcs8-base64",
+      "escrowLocations": [],
+      "fieldId": "f1",
+      "id": "op",
+      "interaction": "required",
+      "itemId": "i1",
+      "kind": "onepassword",
+      "publicSpkiDer": "MCowBQYDK2VwAyEAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "qualification": null,
+      "session": {
+        "mode": "desktop"
+      },
+      "toolRef": "op-tool",
+      "vaultId": "v1"
+    },
+    {
+      "dedicatedSigningAccount": true,
+      "encoding": "pkcs8-base64",
+      "escrowLocations": [],
+      "field": "password",
+      "id": "bw",
+      "interaction": "none",
+      "itemId": "i1",
+      "kind": "bitwarden",
+      "publicSpkiDer": "MCowBQYDK2VwAyEAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "qualification": null,
+      "server": "https://bw.example",
+      "sessionInputRef": "session",
+      "stateDir": "/opt/fixture-keys/bw",
+      "toolRef": "bw-tool",
+      "userId": "u1"
+    },
+    {
+      "auth": {
+        "inputRef": "token",
+        "method": "token-file",
+        "policyEvidence": {
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "caFile": "/opt/fixture-keys/ca.pem",
+      "escrowLocations": [],
+      "id": "transit",
+      "interaction": "none",
+      "key": "approval",
+      "keyVersion": 1,
+      "kind": "transit",
+      "mount": "transit",
+      "origin": "https://vault.example",
+      "publicSpkiDer": "MCowBQYDK2VwAyEAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "qualification": null
+    },
+    {
+      "args": [
+        "--profile",
+        "fixture"
+      ],
+      "escrowLocations": [],
+      "id": "plugin",
+      "interaction": "none",
+      "kind": "plugin",
+      "maxMessageBytes": 1024,
+      "protocol": "aiwg-signer.v1",
+      "publicSpkiDer": "MCowBQYDK2VwAyEAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "qualification": null,
+      "toolRef": "plugin-tool"
+    },
+    {
+      "escrowLocations": [],
+      "id": "hardware",
+      "interaction": "required",
+      "kind": "hardware",
+      "maxMessageBytes": 1024,
+      "moduleRef": "piv-module",
+      "pinPolicy": "always",
+      "protocol": "aiwg-signer.v1",
+      "publicSpkiDer": "MCowBQYDK2VwAyEAAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "qualification": null,
+      "serial": "fixture123",
+      "slot": "9c",
+      "toolRef": "piv-tool",
+      "touchPolicy": "always"
+    }
+  ],
+  "revision": 1,
+  "schemaVersion": "aiwg.host-key-registry.v1",
+  "tombstones": [],
+  "tools": [
+    {
+      "dependencies": [],
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "secret-tool",
+      "path": "/usr/bin/secret-tool",
+      "version": "fixture-1"
+    },
+    {
+      "dependencies": [],
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "systemd-creds",
+      "path": "/usr/bin/systemd-creds",
+      "version": "fixture-1"
+    },
+    {
+      "dependencies": [],
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "op-tool",
+      "path": "/usr/bin/op-tool",
+      "version": "fixture-1"
+    },
+    {
+      "dependencies": [],
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "bw-tool",
+      "path": "/usr/bin/bw-tool",
+      "version": "fixture-1"
+    },
+    {
+      "dependencies": [],
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "plugin-tool",
+      "path": "/usr/bin/plugin-tool",
+      "version": "fixture-1"
+    },
+    {
+      "dependencies": [],
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "piv-tool",
+      "path": "/usr/bin/piv-tool",
+      "version": "fixture-1"
+    },
+    {
+      "dependencies": [],
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "piv-module",
+      "path": "/usr/bin/piv-module",
+      "version": "fixture-1"
+    }
+  ]
+}

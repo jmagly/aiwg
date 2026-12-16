@@ -1,3 +1,5 @@
+import { writeCliTestAccount } from './cli-test-account.mjs';
+import { installAccountSigning } from './account-signing.js';
 // Real native-confirmation capture with synthetic offline keys and temp HOME only.
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -18,7 +20,7 @@ export async function adminConsumerFixture(roots: string[], enabled = true) {
   vi.stubEnv('HOME', join(project, 'user'));
   vi.stubEnv('AIWG_CONFIG', join(project, 'user'));
   vi.stubEnv('AIWG_ARTIFACTS_PATH', join(project, '.aiwg'));
-  vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  installAccountSigning(testKeySeedHex('a'));
   const config = emptyConfig();
   if (enabled) {
     const policy = adminPolicy(); policy.tiers.administrative.maxUses = 1;
@@ -29,7 +31,8 @@ export async function adminConsumerFixture(roots: string[], enabled = true) {
   const ledger = openLedger(await effectSession(project, 'custom'));
   const root = authorizationRoot(['administrative', 'standard']);
   if (enabled) await installAuthorizationRoot(project, root, ledger.now());
-  return { project, config, root, ledger };
+  const accountFile = writeCliTestAccount(project, testKeySeedHex('a'));
+  return { project, config, root, ledger, accountFile };
 }
 
 export async function nativeAdminApproval(project: string, action: HitlAction) {

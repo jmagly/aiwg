@@ -1,0 +1,106 @@
+{
+  "acceptedRoot": {
+    "rootSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "version": 1
+  },
+  "adminPolicy": "terminal-or-grant",
+  "adoptArgv": [],
+  "approvalPolicy": "legacy-bound",
+  "diagnostic": "No independent check.",
+  "earlierApprovalsPreserved": true,
+  "exitCode": 0,
+  "independentCheck": false,
+  "localAuthority": false,
+  "operation": "inspect-bytes",
+  "operatorActionRequired": false,
+  "projectId": "fixture",
+  "reapprovalRequired": [],
+  "reason": "SIGNING_BODY_VALID",
+  "redacted": false,
+  "remediationArgv": [],
+  "rootSha256": null,
+  "rootVersion": 1,
+  "schemaVersion": "aiwg.host-key-result.v1",
+  "status": "valid",
+  "authoring": {
+    "kind": "inspect-bytes",
+    "inputKind": "signing-bytes",
+    "report": {
+      "lead": "Key Joe may approve the role identified below in example/repo (local) until 14 March 2027, 00:00 UTC.",
+      "authorities": [
+        {
+          "principal": "joe",
+          "keyFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "sentence": "Key Joe may approve this exact role.",
+          "roleDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "roleName": null,
+          "abilities": [
+            "Read and search docs/."
+          ],
+          "agent": null,
+          "repo": "example/repo",
+          "environment": "local",
+          "expiresAt": "2027-03-14T00:00:00Z"
+        }
+      ],
+      "agentStatement": "No agent approval is installed by this trust file. Each agent needs its own approval.",
+      "fingerprintAdvice": "Signatures and final trust file fingerprint are unavailable for signing bytes.",
+      "sections": [
+        {
+          "kind": "root-members",
+          "facts": []
+        },
+        {
+          "kind": "identities",
+          "facts": []
+        },
+        {
+          "kind": "ceilings",
+          "facts": []
+        },
+        {
+          "kind": "delegations",
+          "facts": []
+        },
+        {
+          "kind": "policy",
+          "facts": []
+        },
+        {
+          "kind": "exemptions",
+          "facts": []
+        },
+        {
+          "kind": "marketplace",
+          "facts": []
+        },
+        {
+          "kind": "sigstore",
+          "facts": []
+        },
+        {
+          "kind": "revocations",
+          "facts": []
+        },
+        {
+          "kind": "changes",
+          "facts": []
+        }
+      ]
+    },
+    "rawScopes": null,
+    "payload": {
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "byteLength": 1234
+    },
+    "finalFingerprint": null,
+    "signaturesAvailable": false,
+    "progress": null,
+    "createdOutput": null
+  },
+  "administrativePaths": [],
+  "pendingTransaction": null,
+  "planDigest": null,
+  "attemptId": null,
+  "proposal": null
+}

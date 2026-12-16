@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { projectAiwgWritePath } from '../config/project-artifacts.js';
 import { canonicalJson, parseTrustRoot, parseTrustState, sha256, verifyRootTransition } from '../security/artifact-trust.js';
 import { readAuthorizationTrust } from '../effects/authorization-trust.js';
+import { isPureRevocationAppend } from '../security/trust-root-diff.js';
 import { integrityError, usageError } from '../effects/errors.js';
 import { ensureLedgerDirectories, replaceFile, withLedgerLock } from '../effects/store.js';
 import { authorizationReadLedger } from './authorization-operations.js';
@@ -20,6 +21,12 @@ export async function authorizationPrincipals(projectDir: string) {
 /** The candidate is signed offline by the root authorities; the CLI never fabricates principal approval. */
 export async function updateAuthorizationTrust(projectDir: string, operation: 'delegate' | 'revoke-key',
   nextRootFile: string, reference: string, authority: AdminPlanOptions = {}) {
+  const { readPublicHostContext } = await import('../security/trust-host-read.mjs');
+  const enrolled = readPublicHostContext(projectDir);
+  if (enrolled) {
+    const { updateEnrolledAuthorizationTrust } = await import('./enrolled-trust-operation.js');
+    return updateEnrolledAuthorizationTrust(projectDir, operation, nextRootFile, reference, authority);
+  }
   const ledger = await authorizationReadLedger(projectDir);
   const paths = ledger.paths();
   await ensureLedgerDirectories(paths);
@@ -44,11 +51,9 @@ export async function updateAuthorizationTrust(projectDir: string, operation: 'd
       if (!added) throw usageError('Candidate must add the requested effect key revocation', 'key-revocation-missing');
     }
     const transition = verifyRootTransition(currentBytes, nextBytes, state);
-    const standardChanged = [...current.signed.delegations, ...next.signed.delegations]
-      .some(entry => entry.authorizationScope?.tiers.includes('standard')
-        && canonicalJson(current.signed.delegations.find(prior => prior.id === entry.id) ?? null)
-          !== canonicalJson(next.signed.delegations.find(candidate => candidate.id === entry.id) ?? null));
-    if (standardChanged) {
+    const pureRevocation = isPureRevocationAppend(current, next);
+    const warnings = pureRevocation ? ['Revocation may end the last usable administrative path.'] : [];
+    if (!pureRevocation) {
       // trustedTime is monotonic execution metadata, not a caller-controlled policy change.
       const { trustedTime: _trustedTime, ...stateAfter } = transition.state;
       const plan = { operation, reference, rootBefore: sha256(currentBytes), stateBefore: state,
@@ -57,10 +62,10 @@ export async function updateAuthorizationTrust(projectDir: string, operation: 'd
         [rootFile, stateFile].map(file => administrativeResource(projectDir, file)), authority);
       if (authority.dryRun) return { ...checked, plan };
       await recheckAdminFiles(inputs);
-    } else if (authority.dryRun) return { operation, reference, rootVersion: next.signed.version, dryRun: true };
+    } else if (authority.dryRun) return { operation, reference, rootVersion: next.signed.version, dryRun: true, warnings };
     // A crash between replacements leaves a digest mismatch and fails closed.
     await replaceFile(dirname(rootFile), rootFile, nextBytes.toString('utf8'));
     await replaceFile(dirname(stateFile), stateFile, `${JSON.stringify(transition.state, null, 2)}\n`);
-    return { operation, reference, rootVersion: next.signed.version, rootSha256: transition.rootSha256 };
+    return { operation, reference, rootVersion: next.signed.version, rootSha256: transition.rootSha256, warnings };
   });
 }

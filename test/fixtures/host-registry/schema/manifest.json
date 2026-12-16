@@ -1,0 +1,488 @@
+[
+  {
+    "file": "valid-rebind-plan.json",
+    "definition": "plan",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-rebind-operation.json",
+    "definition": "plan",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-rebind-zero-birthtime.json",
+    "definition": "plan",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-rebind-extra-field.json",
+    "definition": "plan",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-discovery-archive.json",
+    "definition": "registry",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-discovery-archive-name.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-forward-plan.json",
+    "definition": "plan",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-forward-operation.json",
+    "definition": "plan",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-first-adopt-renewal-spaces.json",
+    "definition": "preEnrollmentAdminRepair",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-ordinary-renewal-spaces.json",
+    "definition": "action-v2",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-renewal-missing-preparedAt.json",
+    "definition": "preEnrollmentAdminRepair",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-all-providers.json",
+    "definition": "registry",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-empty.json",
+    "definition": "registry",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-strict-transit.json",
+    "definition": "registry",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-strict-plugin.json",
+    "definition": "registry",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-strict-hardware.json",
+    "definition": "registry",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-unknown-field.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-missing-birthtime.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-uid-header-field.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-hardware-no-touch.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-provider-kind.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-native-namespace.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-root-digest-prefix.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-prototype-id.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-unknown-version.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "semantic-invalid-dangling-ref.json",
+    "definition": "registry",
+    "schemaValid": true,
+    "semanticFailure": "DANGLING_REFERENCE"
+  },
+  {
+    "file": "semantic-invalid-duplicate-id.json",
+    "definition": "registry",
+    "schemaValid": true,
+    "semanticFailure": "DUPLICATE_ID"
+  },
+  {
+    "file": "semantic-invalid-provider-in-workspace.json",
+    "definition": "registry",
+    "schemaValid": true,
+    "semanticFailure": "AUTHORITY_PATH_OVERLAP"
+  },
+  {
+    "file": "semantic-invalid-strict-same-key.json",
+    "definition": "registry",
+    "schemaValid": true,
+    "semanticFailure": "APPROVAL_ROUTINE_KEY_REUSE"
+  },
+  {
+    "file": "valid-output.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-output-independent-check.json",
+    "definition": "output",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-qualification-shape-only.json",
+    "definition": "qualification",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-journal-shape-only.json",
+    "definition": "journal",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-journal-phase.json",
+    "definition": "journal",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-output-equal-values.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-output-repeated-delegation.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-output-repeated-env-unset.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-zero-birthtimeNs.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-zero-inode.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-apfs-shape-only.json",
+    "definition": "registry",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-plan-missing-attemptId.json",
+    "definition": "journal",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-plan-missing-createdAt.json",
+    "definition": "journal",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-newer-journal.json",
+    "definition": "journal",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-newer-output.json",
+    "definition": "output",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-partial-draft.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-draft-next.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-export-signing-bytes.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-finalized-attachment.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-file-inspection.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-bytes-inspection.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-bytes-final-fingerprint.json",
+    "definition": "output",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-bytes-invented-quorum.json",
+    "definition": "output",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-authoring-operation-mismatch.json",
+    "definition": "output",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-report-unknown-field.json",
+    "definition": "output",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-inspect-show-scopes.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-archive-invalid-key-only.json",
+    "definition": "registry",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-artifact-result-v2.json",
+    "definition": "artifact-v2",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-artifact-exempt-explicit-zero.json",
+    "definition": "artifact-v2",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-artifact-missing-disclosure.json",
+    "definition": "artifact-v2",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-artifact-emitted-next-state.json",
+    "definition": "artifact-v2",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-artifact-v1-extra-disclosure.json",
+    "definition": "artifact-v1",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-other-project-pending.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-dormant-subsystems.json",
+    "definition": "registry",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-pre-enrollment-admin-repair.json",
+    "definition": "preEnrollmentAdminRepair",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-admin-repair-unknown-field.json",
+    "definition": "preEnrollmentAdminRepair",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-administrative-plan-output.json",
+    "definition": "output",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-renewal-journal.json",
+    "definition": "journal",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-free-operation.json",
+    "definition": "journal",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-renewal-no-body.json",
+    "definition": "journal",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-renewal-bashrc.json",
+    "definition": "journal",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-renewal-authority-field.json",
+    "definition": "journal",
+    "schemaValid": false
+  },
+  {
+    "file": "semantic-invalid-uncaptured-policy.json",
+    "definition": "journal",
+    "schemaValid": true,
+    "semanticFailure": "SOURCE_NOT_CAPTURED"
+  },
+  {
+    "file": "valid-two-layer-renewal.json",
+    "definition": "journal",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-retirement-journal.json",
+    "definition": "journal",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-journal-operation-mismatch.json",
+    "definition": "journal",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-archive-no-history.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-malformed-archive-cutoff.json",
+    "definition": "registry",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-malformed-archive-no-cutoff.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-windows-public-read-only.json",
+    "definition": "artifact-v2",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-public-local-authority.json",
+    "definition": "artifact-v2",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-renewal-action.json",
+    "definition": "action-v2",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-waiver-other-category.json",
+    "definition": "action-v2",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-waiver-flag.json",
+    "definition": "action-v2",
+    "schemaValid": false
+  },
+  {
+    "file": "semantic-invalid-archived-version-reset.json",
+    "definition": "registry",
+    "schemaValid": true,
+    "semanticFailure": "ARCHIVED_ROOT_FLOOR"
+  },
+  {
+    "file": "invalid-archived-version-one.json",
+    "definition": "registry",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-renewal-copy-bashrc.json",
+    "definition": "preEnrollmentAdminRepair",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-unknown-host-resource.json",
+    "definition": "action-v2",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-deletion.json",
+    "definition": "fileSnapshot",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-deletion-half-null-digest.json",
+    "definition": "fileSnapshot",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-deletion-half-null-copy.json",
+    "definition": "fileSnapshot",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-deletion-absent-before.json",
+    "definition": "fileSnapshot",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-deletion-absent-before-copy.json",
+    "definition": "fileSnapshot",
+    "schemaValid": false
+  },
+  {
+    "file": "valid-retirement-terminal-plan.json",
+    "definition": "plan",
+    "schemaValid": true
+  },
+  {
+    "file": "valid-retirement-sibling-plan.json",
+    "definition": "plan",
+    "schemaValid": true
+  },
+  {
+    "file": "invalid-retirement-authority-missing-sibling.json",
+    "definition": "plan",
+    "schemaValid": false
+  },
+  {
+    "file": "invalid-retirement-authority-extra.json",
+    "definition": "plan",
+    "schemaValid": false
+  }
+]

@@ -390,3 +390,27 @@ describe('trust-root lifecycle (#2088)', () => {
       .toThrow(/both old and new independent signature thresholds/);
   });
 });
+
+
+it('counts repeated custodians once at artifact delegation verification', async () => {
+  const f = unsignedRoot(); const ann = keyPair();
+  f.root.signed.identities.forEach(identity => { identity.independenceGroup = 'Joe'; });
+  f.root.signed.identities.push({ id: 'ann', independenceGroup: 'Ann', kind: 'public-key', algorithm: 'ed25519', publicKey: ann.publicKey });
+  f.root.signed.delegations[0].keyIds = ['root-1', 'release-1', 'ann'];
+  f.root.signed.delegations[0].threshold = 2;
+  const rootBytes = encodeRoot(f.root, f.rootKey);
+  const evidence = attestation(f.releaseKey);
+  const bytes = dssePae(evidence.envelope.payloadType, Buffer.from(evidence.envelope.payload, 'base64url'));
+  evidence.envelope.signatures.push({ keyid: 'root-1', sig: sign(null, bytes, f.rootKey.privateKey).toString('base64url') });
+  const verify = () => verifyArtifact({ artifactBytes: ARTIFACT, artifactName: ARTIFACT_NAME,
+    rootBytes, state: bootstrapTrustRoot(rootBytes, sha256(rootBytes), NOW).state, attestation: evidence, now: NOW });
+  expect((await verify()).diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'SIGNATURE_THRESHOLD' })]));
+  evidence.envelope.signatures.push({ keyid: 'ann', sig: sign(null, bytes, ann.privateKey).toString('base64url') });
+  expect((await verify()).status).toBe('verified');
+  f.root.signed.identities[1].independenceGroup = 'joe ';
+  const invalid = await verifyArtifact({ artifactBytes: ARTIFACT, artifactName: ARTIFACT_NAME,
+    rootBytes: encodeRoot(f.root, f.rootKey), attestation: evidence, now: NOW });
+  expect(invalid.status).toBe('malformed');
+  expect(invalid.diagnostics[0].message).toContain('"Joe"');
+  expect(invalid.diagnostics[0].message).toContain('"joe "');
+});

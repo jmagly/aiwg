@@ -1,3 +1,4 @@
+import { installAccountSigning, installReloadedAccountSigning } from '../../helpers/account-signing.js';
 // Replays signed approvals through the real Pi edit gate using only fixed-time disk state.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -25,7 +26,7 @@ const edit = () => describeAiwgPiEdit(h.dir, 'edit', input);
 
 beforeEach(async () => {
   h = harness(); h.clock.now = Date.parse(now);
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning(testKeySeedHex('a'));
   await mkdir(join(h.dir, '.aiwg')); await mkdir(join(h.dir, 'src'));
   config = emptyConfig();
   const p = policy(); p.profiles.testnet.repos = [basename(h.dir)]; p.profiles.testnet.environments = ['local'];
@@ -77,6 +78,7 @@ describe('exact repo.edit approval consumption', () => {
       expect(JSON.parse(await readFile(revoked.file, 'utf8')).reason).toBe('policy-revoked');
       expect((await lookupEffect(ledger(), revoked.intent.effectId)).status).toBe('completed');
       vi.resetModules();
+      await installReloadedAccountSigning(testKeySeedHex('a'));
     }
     const restarted = await import('../../../src/policy/hitl-check.js');
     const confirm = vi.fn(async () => true);

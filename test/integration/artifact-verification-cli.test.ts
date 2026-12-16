@@ -17,7 +17,7 @@ import {
 } from '../../src/security/artifact-trust.js';
 
 describe('aiwg verify CLI integration (#2087/#2088)', () => {
-  it('bootstraps explicit trust, verifies a local sidecar, and persists freshness state', async () => {
+  it('bootstraps trust in memory and verifies a local sidecar without persisting state', async () => {
     const cwd = mkdtempSync(path.join(tmpdir(), 'aiwg-artifact-verify-'));
     try {
       const rootKey = generateKeyPairSync('ed25519');
@@ -67,12 +67,13 @@ describe('aiwg verify CLI integration (#2087/#2088)', () => {
       writeFileSync(path.join(cwd, 'root.json'), rootBytes);
 
       const response = await artifactVerifyHandler.execute({
-        args: ['asset.txt', '--attestation', 'asset.attestation.json', '--policy', 'root.json', '--root-fingerprint', sha256(rootBytes), '--json'],
+        args: ['asset.txt', '--attestation', 'asset.attestation.json', '--policy', 'root.json', '--root-fingerprint', sha256(rootBytes), '--state', 'public-state.json', '--no-write-state', '--json'],
         rawArgs: [], cwd, frameworkRoot: cwd,
       });
       expect(response.exitCode, response.message).toBe(0);
-      expect(JSON.parse(response.message ?? '{}')).toMatchObject({ status: 'verified', identities: ['release'] });
-      expect(existsSync(path.join(cwd, '.aiwg/security/artifact-trust-state.json'))).toBe(true);
+      expect(JSON.parse(response.message ?? '{}')).toMatchObject({ schemaVersion: 'aiwg.verify.result.v2', status: 'verified', identities: ['release'], independentCheck: false, localAuthority: false });
+      expect(existsSync(path.join(cwd, '.aiwg/security/artifact-trust-state.json'))).toBe(false);
+      expect(existsSync(path.join(cwd, 'public-state.json'))).toBe(false);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

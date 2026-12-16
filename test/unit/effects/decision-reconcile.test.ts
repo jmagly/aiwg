@@ -1,3 +1,4 @@
+import { accountSigningDeps } from '../../helpers/account-signing.js';
 // Exercises both decision obligations with signed local receipts and synthetic native verifiers.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -190,7 +191,7 @@ describe('effect verify --decisions CLI', () => {
   async function run(args: string[]) {
     await mkdir(join(h.dir, '.aiwg'), { recursive: true });
     await writeFile(join(h.dir, '.aiwg', 'aiwg.config'), JSON.stringify({ version: '1', effects: { project: scope.project } }));
-    return createEffectHandler({ env: { NODE_ENV: 'test', AIWG_EFFECT_LEDGER_TEST_KEY: testKeySeedHex('a') },
+    return createEffectHandler({ ...accountSigningDeps(testKeySeedHex('a')),
       clock: h.clock.read, sink: h.sink, verifiers: [registry().get('x.test.native')!] }).execute({ args, cwd: h.dir } as HandlerContext);
   }
   it.each(scenarios)('CLI: $name', async scenario => {

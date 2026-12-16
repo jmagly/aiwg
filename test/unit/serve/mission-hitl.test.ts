@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Regression #2310: missionId to A2A task/prompt response correlation.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { ExecutorRegistry } from '../../../src/serve/executor-registry.js';
@@ -140,7 +141,7 @@ it.each([true, false])('mission observer looks up a grant before emitting HITL (
   const projectDir = join(testState, present ? 'with-grant' : 'without-grant');
   await mkdir(join(projectDir, '.aiwg'), { recursive: true });
   await writeFile(join(projectDir, '.aiwg/aiwg.config'), JSON.stringify(emptyConfig()));
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
   try {
     if (present) await processGrant(projectDir);
     const authorization = { projectDir, bindings: new Map([[promptId, boundApproval(s.prompt as any)]]) };

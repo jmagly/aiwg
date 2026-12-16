@@ -4,7 +4,7 @@ import {
   publicKeyObject, publicKeyFingerprint, scopeContains, isRecord, sha256,
   type ArtifactScope, type ArtifactTrustRoot, type ArtifactTrustRole, type ArtifactTrustIdentity, type ArtifactDelegation,
 } from './artifact-trust.js';
-import { assertAuthorizationScope, authorizationScopeContains } from './authorization-scope.js';
+import { assertAuthorizationScope, authorizationScopeContains, normalizeCustodianLabel, assertCanonicalCustodianLabels } from './authorization-scope.js';
 import { isEffectSchemaValid } from '../effects/schema.js';
 
 /**
@@ -77,7 +77,7 @@ function validateRole(
     const identity = identities.get(id);
     if (!identity) throw new Error(`${label} references unknown identity '${id}'`);
     if (requirePublicKeys && identity.kind !== 'public-key') throw new Error(`${label} root identities must use public keys`);
-    groups.add(identity.independenceGroup);
+    groups.add(normalizeCustodianLabel(identity.independenceGroup));
   }
   if (role.threshold > groups.size) {
     throw new Error(`${label}.threshold exceeds the number of independent identities`);
@@ -96,6 +96,10 @@ export function validateTrustRoot(root: ArtifactTrustRoot): void {
   const expiresAt = assertIsoDate(root.signed.expiresAt, 'root.expiresAt');
   if (expiresAt <= issuedAt) throw new Error('root expiry must be after issuance');
   if (!Array.isArray(root.signed.identities) || root.signed.identities.length === 0) throw new Error('root identities must not be empty');
+  if (root.signed.identities.some(identity => typeof identity?.independenceGroup !== 'string')) {
+    throw new Error('each identity requires independenceGroup');
+  }
+  assertCanonicalCustodianLabels(root.signed.identities.map(identity => identity.independenceGroup));
   const identities = new Map<string, ArtifactTrustIdentity>();
   const authorities = new Map<string, string>();
   for (const identity of root.signed.identities) {

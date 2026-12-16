@@ -2447,6 +2447,26 @@
       }
     },
     {
+      "logicalName": "schemas.policy.hitlactiondescriptor.v2",
+      "id": "https://aiwg.io/schemas/policy/HitlActionDescriptor.v2.schema.json",
+      "version": "2.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "stable",
+      "owner": {
+        "id": "schema-policy"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/policy/HitlActionDescriptor.v2.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": []
+    },
+    {
       "logicalName": "schemas.policy.hitlpolicy.v1",
       "id": "https://aiwg.io/schemas/policy/HitlPolicy.v1.schema.json",
       "version": "1.0.0",
@@ -2655,6 +2675,26 @@
       "authority": {
         "kind": "canonical",
         "path": "schemas/security/aiwg-artifact-verification-result.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "unknown"
+      },
+      "consumers": []
+    },
+    {
+      "logicalName": "schemas.security.aiwg.artifact.verification.result.v2",
+      "id": "https://aiwg.io/schemas/security/aiwg-artifact-verification-result.v2.schema.json",
+      "version": "2.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "stable",
+      "owner": {
+        "id": "schema-security"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/security/aiwg-artifact-verification-result.v2.schema.json"
       },
       "compatibility": {
         "mode": "unknown"

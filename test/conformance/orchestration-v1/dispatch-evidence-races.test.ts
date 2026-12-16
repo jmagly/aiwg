@@ -57,8 +57,9 @@ const {
   loadSupervisorEvidence,
 } = await import('../../../src/effects/dispatch-verifier.js');
 const {
-  createVerifierRegistry, openEffectLedger, recordIntent, reconcileEffect, staticKeyProvider,
+  createVerifierRegistry, recordIntent, reconcileEffect, staticKeyProvider,
 } = await import('../../../src/effects/index.js');
+const { openEffectLedger } = await import('../../helpers/open-effect-ledger.js');
 const { harness: effectHarness, scope: effectScope, testKey } = await import('../../unit/effects/helpers.js');
 
 const digestOf = (bytes: Buffer | string) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;

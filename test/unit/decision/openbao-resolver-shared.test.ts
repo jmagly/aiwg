@@ -2,6 +2,7 @@ import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, symlink } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
@@ -152,6 +153,9 @@ describe('both live-run paths delegate to the one implementation (#2798)', () =>
         await copyFile(new URL(`../../../${relative}`, import.meta.url), join(dir, relative));
       }
       await copyFile(new URL('../../../src/decision/openbao-kv-resolver.mjs', import.meta.url), join(dir, 'dist', 'src', 'decision', 'openbao-kv-resolver.mjs'));
+      await cp(new URL('../../../src/effects/host-registry', import.meta.url), join(dir, 'dist', 'src', 'effects', 'host-registry'), { recursive: true });
+      await cp(new URL('../../../src/process', import.meta.url), join(dir, 'dist', 'src', 'process'), { recursive: true });
+      await symlink(new URL('../../../node_modules', import.meta.url).pathname, join(dir, 'node_modules'), 'dir');
       const script = 'const module=await import(process.argv[1]);process.stdout.write(typeof module.createOpenBaoKvResolver);';
       const result = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script,
         pathToFileURL(join(dir, 'tools', 'decision', 'openbao-kv-credential-resolver.mjs')).href], {

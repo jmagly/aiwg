@@ -1,3 +1,4 @@
+import { accountCliArgs } from '../../helpers/cli-test-account.mjs';
 // Exercise startup and router effects with a compiled CLI and isolated user settings.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -7,7 +8,6 @@ import { adminConsumerFixture, nativeAdminApproval } from '../../helpers/admin-c
 import { writeAiwgConfig } from '../../../src/config/aiwg-config.js';
 
 const roots: string[] = [];
-const cli = path.resolve('bin/aiwg.mjs');
 afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const root of roots.splice(0)) await fs.rm(root, { recursive: true, force: true }); });
 async function fixture() {
   const f = await adminConsumerFixture(roots);
@@ -15,7 +15,7 @@ async function fixture() {
   await writeAiwgConfig(f.project, f.config); return f;
 }
 function invoke(project: string, args: string[]) {
-  return execFileSync(process.execPath, [cli, ...args], { cwd: project, timeout: 120_000, encoding: 'utf8',
+  return execFileSync(process.execPath, accountCliArgs(path.join(project, 'test-account.json'), args), { cwd: project, timeout: 120_000, encoding: 'utf8',
     env: { ...process.env, AIWG_UPDATE_CHECK: '0', npm_config_offline: 'true' }, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 async function tree(root: string): Promise<unknown> {

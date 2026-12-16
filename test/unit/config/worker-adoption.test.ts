@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 import { AsyncResource } from 'node:async_hooks';
 import { createMcAdmissionScheduler } from '../../../src/cli/handlers/mc-admission.js';
 import { bindManagedAdmissionPolicy, FileAdmissionStore, managedProjectAdmissionPolicy, projectAdmissionAuthority } from '../../../src/serve/shared-host-scheduler.js';
@@ -38,7 +39,7 @@ async function fixture() {
   const user = join(root, 'user');
   const compatibility = join(root, 'corpus');
   await mkdir(user); await mkdir(compatibility);
-  vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  installAccountSigning(testKeySeedHex('a'));
   vi.stubEnv('AIWG_HOME', join(root, 'install'));
   vi.stubEnv('AIWG_CONFIG', user);
   vi.stubEnv('AIWG_ARTIFACTS_PATH', compatibility);

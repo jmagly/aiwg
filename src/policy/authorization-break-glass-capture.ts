@@ -1,3 +1,8 @@
+import { requiresHostAcceptance } from '../effects/host-registry/host-acceptance.js';
+import { readHostGrantContext as hostGrantContext } from '../effects/host-registry/grant-policy.js';
+import { renewalForDigest, protectedRenewal } from './renewal-authority.js';
+import { hostAction } from '../effects/host-registry/administrative.js';
+import { readHostGrantContext } from '../effects/host-registry/grant-policy.js';
 import { assertAuthorizationExpiry } from './authorization-expiry.js';
 // Adds emergency bounds to the existing native-confirmation capture and trust-root signing boundary.
 import { effectSession, openLedger } from '../effects/host.js';
@@ -22,14 +27,21 @@ export async function prepareBreakGlassGrant(project: string, base: Authorizatio
   assertAuthorizationExpiry(base.expiresAt, base.createdAt, Math.min(...ceilings.map(c => c!.maxLifetimeSeconds ?? 14400)));
   if (ceilings.some(c => (base.constraints.maxUses ?? 1) > (c!.maxUses ?? 1))) throw new Error('break-glass-use-ceiling-exceeded');
   const evaluatedAt = Date.now();
-  if (layers.some(l => !l.policy?.enabled || Date.parse(l.policy.expiresAt) <= evaluatedAt
+  const material = renewalForDigest(proposal.actionDigest);
+  if (material) {
+    const record = readHostGrantContext(project, base.createdAt).project;
+    const affected = material.plan.affectedProjects.find(p => p.projectId === record.id);
+    if (!affected) throw new Error('RENEWAL_GRANT_CONSUMER_MISMATCH');
+    protectedRenewal({ ...hostAction(record, 'admin.policy.write', proposal.actionDigest, affected.resources), policyRenewal: material.plan.renewal! }, layers, base.createdAt);
+  }
+  if (layers.some(l => !l.policy?.enabled || !material && (Date.parse(l.policy.expiresAt) <= evaluatedAt
     || Date.parse(l.policy.reviewedAt) > evaluatedAt
-    || evaluatedAt - Date.parse(l.policy.reviewedAt) >= l.policy.maxAgeSeconds * 1000)) {
+    || evaluatedAt - Date.parse(l.policy.reviewedAt) >= l.policy.maxAgeSeconds * 1000))) {
     throw new Error('break-glass-policy-expired-or-revoked');
   }
   const ledger = openLedger(await effectSession(project, 'custom'));
   const keyId = (await ledger.signingKey()).keyid;
-  const root = await readAuthorizationTrust(project, base.createdAt);
+  const root = requiresHostAcceptance(ledger) ? hostGrantContext(project, base.createdAt).root : await readAuthorizationTrust(project, base.createdAt);
   const principal = root.signed.identities.find(p => p.kind === 'public-key' && `sha256:${publicKeyFingerprint(p.publicKey)}` === keyId);
   if (!principal) throw new Error('break-glass-signer-unavailable');
   const grant: AuthorizationGrantV2 = { ...base, apiVersion: 'authorization-grant.aiwg.io/v2', tier: 'break-glass',
