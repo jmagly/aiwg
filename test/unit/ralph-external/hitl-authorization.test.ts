@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Resuming a critical overseer pause is a safety override, never an ordinary repo action.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { rm } from 'node:fs/promises';
@@ -7,7 +8,7 @@ import { processGrant, processProject } from '../../fixtures/policy/process-auth
 
 let dir: string;
 beforeEach(async () => {
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
   vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src'); dir = await processProject();
 });
 afterEach(async () => { vi.unstubAllEnvs(); vi.restoreAllMocks(); await rm(dir, { recursive: true, force: true }); });

@@ -1,0 +1,127 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "category",
+    "repo",
+    "environment",
+    "resources",
+    "reversible",
+    "impact"
+  ],
+  "properties": {
+    "category": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "repo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "environment": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!/)(?!.*:)(?!.*[\\\\\\u0000-\\u0020*?\\[\\]{}!])(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)(?!.*\\/$).+$"
+          },
+          {
+            "type": "string",
+            "pattern": "^host:(?:effect-key-registry|effect-key-(?:provider|input|tool):[A-Za-z0-9][A-Za-z0-9._-]{0,127}|effect-policy:[A-Za-z0-9][A-Za-z0-9._-]{0,127})$"
+          }
+        ]
+      },
+      "minItems": 1
+    },
+    "reversible": {
+      "type": "boolean"
+    },
+    "impact": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "actor": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "inputDigest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@#=-]{0,255}$"
+    },
+    "verb": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$"
+    },
+    "projectId": {
+      "$ref": "https://aiwg.io/schemas/effects/HostKeyRegistry.v1.schema.json#/$defs/id"
+    },
+    "policyRenewal": {
+      "$ref": "https://aiwg.io/schemas/effects/HostKeyRegistry.v1.schema.json#/$defs/policyRenewal"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/policy/HitlActionDescriptor.v2.schema.json",
+  "title": "HITL action descriptor v2 \u2014 design only",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "category": {
+            "const": "repo.edit"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "actor",
+          "inputDigest"
+        ],
+        "properties": {
+          "actor": true,
+          "inputDigest": true
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "policyRenewal": true
+        },
+        "required": [
+          "policyRenewal"
+        ]
+      },
+      "then": {
+        "properties": {
+          "inputDigest": true,
+          "projectId": true,
+          "category": {
+            "const": "admin.policy.write"
+          },
+          "verb": {
+            "const": "write"
+          }
+        },
+        "required": [
+          "inputDigest",
+          "verb",
+          "projectId"
+        ]
+      }
+    }
+  ]
+}

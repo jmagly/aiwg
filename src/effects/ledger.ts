@@ -1,3 +1,4 @@
+import { receiptRecordedAt, assertRecordClock } from './receipt-clock.js';
 /**
  * The effect ledger: intent, outcome, reconcile and lookup over per-writer
  * signed segments, with exclusive-create index files for cross-writer
@@ -127,6 +128,8 @@ export class EffectLedger {
     return new Date(value).toISOString();
   }
 
+  async signingPreflight(): Promise<void> { await this.keyProvider?.preflight?.(); }
+
   async signingKey(): Promise<LedgerSigningKey> {
     if (!this.keyProvider) throw new EffectLedgerError('key-unavailable', 'Effect ledger writes need a key provider', 'key-unavailable');
     return this.keyProvider.load();
@@ -166,6 +169,7 @@ export interface EffectReceipt {
 // ---------------------------------------------------------------------------
 
 async function prepareWrite(ledger: EffectLedger): Promise<{ paths: LedgerPaths; indexKey: Buffer }> {
+  await ledger.signingPreflight();
   const paths = ledger.paths();
   await ensureLedgerDirectories(paths);
   return { paths, indexKey: await loadIndexKey(paths) };
@@ -205,7 +209,6 @@ async function repairPending(paths: LedgerPaths, writer: string, keyring: Effect
   }
   await clearPending(paths, writer);
 }
-
 interface AppendPlan {
   role?: IndexRole;
   build(seq: number, prev: string | null, recordedAt: string): EffectPredicate;
@@ -223,12 +226,14 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
     // Read the clock after the keyring exists, so a genesis keyring published by
     // a concurrent process is never newer than this record.
     const keyring = await ensureKeyring(ledger, paths, key, ledger.now());
-    const recordedAt = ledger.now();
+    const recordedAt = receiptRecordedAt(ledger) ?? ledger.now();
     assertSigningKeyActive(keyring, key, recordedAt);
     await repairPending(paths, ledger.writer, keyring, ledger.scope);
     const head = await segmentHead(paths, ledger.writer, keyring, ledger.scope);
+    await ledger.signingPreflight();
     const predicate = plan.build(head.count, head.hash, recordedAt);
     await assertGrantSigningAuthority(ledger, predicate.authorizationGrant, key.keyid, recordedAt);
+    assertRecordClock(ledger, recordedAt, head.recordedAt);
     const line = signSegmentLine(statementFor(predicate), key);
     if (plan.role) {
       const name = indexName(indexKey, ledger.scope, effectIdValue, plan.role);

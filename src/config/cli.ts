@@ -726,7 +726,7 @@ async function projectConfigReset(key: string | undefined, args: string[]): Prom
       max_parallel_mc_missions: defaults.max_parallel_mc_missions,
       rationale: `Reset to provider default for ${primary ?? 'unknown'}`,
     };
-    await writeAiwgConfig(projectDir, cfg);
+    await writeAiwgConfig(projectDir, cfg, candidate => authorizeConfigWrite(projectDir, key, candidate));
     console.log(`Reset --project parallelism to provider default (${primary ?? 'unknown'})`);
     warnStaleParallelism(cfg, projectDir, key, before);
     return;
@@ -740,7 +740,7 @@ async function projectConfigReset(key: string | undefined, args: string[]): Prom
       let current = cfg.parallelism as Record<string, any> | undefined;
       for (const part of parts) current = current?.[part];
       if (current) delete current[last];
-      await writeAiwgConfig(projectDir, cfg);
+      await writeAiwgConfig(projectDir, cfg, candidate => authorizeConfigWrite(projectDir, key, candidate));
       console.log(`Reset --project ${key}`);
       warnStaleParallelism(cfg, projectDir, key, before);
       return;
@@ -750,7 +750,7 @@ async function projectConfigReset(key: string | undefined, args: string[]): Prom
     if (field in defaults) {
       cfg.parallelism = cfg.parallelism ?? {};
       (cfg.parallelism as Record<string, unknown>)[field] = defaults[field];
-      await writeAiwgConfig(projectDir, cfg);
+      await writeAiwgConfig(projectDir, cfg, candidate => authorizeConfigWrite(projectDir, key, candidate));
       console.log(`Reset --project ${key} to provider default (${defaults[field]})`);
       warnStaleParallelism(cfg, projectDir, key, before);
       return;

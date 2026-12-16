@@ -368,7 +368,7 @@ describe('reviews persisted before the effect ledger', () => {
 describe('LedgerReviewEffectJournal construction', () => {
   it('REV-EFF-CTOR-01 requires the review subsystem', async () => {
     const ctx = await setup();
-    const { openEffectLedger } = await import('../../../src/effects/index.js');
+    const { openEffectLedger } = await import('../../helpers/open-effect-ledger.js');
     const delivery = openEffectLedger({ projectDir: ctx.dir, scope: { tenant: 'tenant-e', project: 'project-e', subsystem: 'delivery' }, writer: 'w' });
     expect(() => new LedgerReviewEffectJournal(delivery)).toThrow(/review subsystem/);
   });

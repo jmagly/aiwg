@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Runs the deployed native edit hook through a synthetic installed-CLI transport.
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir, userInfo } from 'node:os';
@@ -26,7 +27,7 @@ import bridge from '../../../agentic/code/providers/pi/aiwg-bridge.js';
 
 let dir: string;
 beforeEach(async () => {
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
   dir = await mkdtemp(join(tmpdir(), 'aiwg-pi-edit-')); await mkdir(join(dir, '.aiwg'));
   const config = emptyConfig(); const p = policy();
   p.profiles.testnet.repos = [basename(dir)]; p.profiles.testnet.environments = ['local'];

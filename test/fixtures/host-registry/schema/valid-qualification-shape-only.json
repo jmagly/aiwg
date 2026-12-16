@@ -1,0 +1,34 @@
+{
+  "acceptedAt": "2026-12-15T12:00:00Z",
+  "brokerVersion": "fixture",
+  "budgetMs": 8000,
+  "clientVersion": "fixture",
+  "kernelVersion": "fixture",
+  "manifestDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "measuredMaxMs": 5000,
+  "outcomes": [
+    {
+      "durationMs": 2,
+      "evidenceDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "wrong-uid",
+      "status": "passed"
+    }
+  ],
+  "parsedProfile": {
+    "pcrBank": "sha256",
+    "pcrMask": "128",
+    "profileId": "systemd259-user-host-tpm2-pcr7-sha256.v1",
+    "scope": "user",
+    "scopeFlags": "7",
+    "seal": "host+tpm2",
+    "sealId": "ef4ac136-79a9-480e-a7db-68897f9f165d"
+  },
+  "providerConfigDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "providerId": "tpm",
+  "runtimeVersion": "fixture",
+  "schemaVersion": "aiwg.host-key-qualification.v1",
+  "toolClosureDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "uidVerification": "authenticated-decrypt",
+  "wrongNameRefused": true,
+  "wrongUidRefused": true
+}

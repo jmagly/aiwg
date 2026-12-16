@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "aiwg.verify.result.v1",
+  "status": "verified",
+  "exitCode": 0,
+  "artifact": {
+    "name": "fixture",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "identities": [
+    "joe"
+  ],
+  "diagnostics": [
+    {
+      "code": "VERIFIED",
+      "message": "Public signatures verified."
+    }
+  ],
+  "independentCheck": false,
+  "diagnostic": "No independent check."
+}

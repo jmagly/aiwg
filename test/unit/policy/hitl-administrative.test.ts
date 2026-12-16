@@ -57,6 +57,8 @@ describe('administrative authorization resolver', () => {
     second.signer.principal = 'bob';
     c.durableAuthorization!.principalGroups = { alice: 'same-human', bob: 'same-human' };
     expect(resolveHitlAuthorization(a, c).reason).toContain('threshold-not-met:1/2');
+    c.durableAuthorization!.principalGroups = { alice: 'Joe', bob: 'joe ' };
+    expect(resolveHitlAuthorization(a, c).reason).toContain('threshold-not-met:1/2');
     c.durableAuthorization!.principalGroups.bob = 'other-human';
     expect(resolveHitlAuthorization(a, c)).toMatchObject({ decision: 'auto-authorized', tier: 'administrative',
       authorizationGrants: [{ grantId: 'admin-1' }, { grantId: 'admin-2' }] });

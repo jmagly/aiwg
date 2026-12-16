@@ -1,3 +1,4 @@
+import { grantFixture } from '../../fixtures/effects/build-grant-fixtures.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import { compileRoleBundle, verifyRoleBundle, assertRoleDelegation } from '../../../src/roles/bundle.js';
@@ -61,4 +62,12 @@ describe('signed standard-tier role bundles', () => {
     await f.installed.transition(root, f.ledger.now());
     await expect(assertRoleDelegation(f.ledger, f.role, f.assignment, 'operator-standard')).rejects.toThrow('authorization-tier-unavailable');
   });
+});
+
+
+it('refuses attempted v1 role use because signer-bound role evidence is absent', async () => {
+  const f = await fixture();
+  const legacy = { ...grantFixture(), grantId: 'legacy-role', scope: structuredClone(f.grant.scope) };
+  await recordAuthorizationGrant(f.ledger, legacy);
+  await expect(compileRoleBundle(f.ledger, f.yaml, f.assignment, legacy.grantId)).rejects.toThrow('active signer-bound grant required');
 });

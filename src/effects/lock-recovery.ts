@@ -1,3 +1,4 @@
+import { bindHostAcceptance, requiresHostAcceptance } from './host-registry/host-acceptance.js';
 /**
  * Operator-authorized recovery of a stale effect ledger lock.
  *
@@ -199,14 +200,14 @@ export function ledgerLockRecoveryVerifier(options: { projectDir: string }): Eff
 }
 
 /** A handle on the same ledger that appends under another writer, so recovering our own writer lock never deadlocks. */
-function recoveryWriter(ledger: EffectLedger, lock: string): EffectLedger {
+export function recoveryWriter(ledger: EffectLedger, lock: string): EffectLedger {
   if (lock !== `writer-${ledger.writer}`) return ledger;
   const writer = ledger.writer === 'lock-recovery' ? 'lock-recovery-alt' : 'lock-recovery';
-  return new EffectLedger({
+  return bindHostAcceptance(new EffectLedger({
     projectDir: ledger.projectDir, scope: ledger.scope, writer,
-    keyProvider: { name: 'delegated', load: () => ledger.signingKey() },
+    keyProvider: { name: 'delegated', load: () => ledger.signingKey(), preflight: () => ledger.signingPreflight() },
     clock: () => Date.parse(ledger.now()), sink: ledger.sink, verifiers: ledger.verifiers, lockTimeoutMs: ledger.lockTimeoutMs,
-  });
+  }), requiresHostAcceptance(ledger));
 }
 
 /**

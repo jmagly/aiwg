@@ -1,3 +1,4 @@
+import { accountCliArgs, writeCliTestAccount } from '../../helpers/cli-test-account.mjs';
 import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 // Exercise zero-worker publication, placement and signed receipt failures offline.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -102,8 +103,8 @@ describe('T-OG-04 zero-worker typed-stop publication', () => {
   });
   it('publishes through MCP and reports typed-stop via the installed delivery-status CLI', () => {
     const fixture = fileURLToPath(new URL('../../fixtures/ralph-external/mcp-typed-stop-deliver.mjs', import.meta.url));
-    const result = spawnSync(process.execPath, [fixture, h.dir], { cwd: h.dir, encoding: 'utf8', timeout: 15000,
-      env: { ...childTempEnv(), NODE_ENV: 'test', HOME: h.dir, PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist', AIWG_EFFECT_LEDGER_TEST_KEY: '42'.repeat(32) } });
+    const result = spawnSync(process.execPath, accountCliArgs(writeCliTestAccount(h.dir, '42'.repeat(32)), [h.dir], fixture), { cwd: h.dir, encoding: 'utf8', timeout: 15000,
+      env: { ...childTempEnv(), NODE_ENV: 'test', HOME: h.dir, PATH: process.env.PATH, AIWG_RESOLVE_IMPL_FROM: 'dist' } });
     expect(result.error).toBeUndefined(); expect(result.status, result.stderr).toBe(0);
     const output = JSON.parse(result.stdout);
     expect(output.published).toMatchObject({ status: 'accepted', kind: 'typed-stop', deliveryRecord: { phase: 'completed' } });

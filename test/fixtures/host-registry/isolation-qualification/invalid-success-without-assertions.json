@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "aiwg.host-isolation-qualification.v1",
+  "runId": "12345678-1234-4234-8234-123456789abc",
+  "startedAt": "2026-12-16T00:00:00.000Z",
+  "finishedAt": "2026-12-16T00:00:01.000Z",
+  "runnerId": "synthetic-shape-only",
+  "hostnameHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "os": {
+    "type": "Linux",
+    "kernel": "synthetic",
+    "version": "synthetic"
+  },
+  "appArmor": {
+    "status": "unconfined",
+    "profileHash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "bwrapVersion": "bubblewrap 0.11.1",
+  "argvHash": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "bindListHash": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "fixture": {
+    "filesystemUuid": "12345678-1234-4234-8234-123456789abc",
+    "profile": "linux-ext4-v1",
+    "inode": "1",
+    "birthtimeNs": "1",
+    "resolution": "resolved-host-and-asserted-sandbox"
+  },
+  "assertions": null,
+  "lane": {
+    "exitCode": 0,
+    "passed": 1,
+    "failed": 0,
+    "pending": 0,
+    "total": 1
+  },
+  "packageVersion": "0.0.0",
+  "gitCommit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "qualificationPassed": true,
+  "failures": []
+}

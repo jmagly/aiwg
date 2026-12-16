@@ -25,6 +25,7 @@ import { resolveWorkerInvocation, type WorkerInvocationDriver } from '../../../s
 import { assertValidWorkerPayload } from '../../../src/mission-protocol/index.js';
 import { buildShellStopControl, waitForUnitTermination } from '../../../src/mcp/tools/worker-shell-control.mjs';
 import { loadRecoveryModuleGraph } from '../../helpers/recovery-module-graph.mjs';
+import { accountContext } from '../../../src/effects/host-registry/account-context.mjs';
 import { workerSigningFixture } from '../../helpers/worker-qualification-signing.js';
 import { workerResolutionFixture } from '../../fixtures/worker-resolution.js';
 import { systemdClientFixture } from '../../fixtures/systemd-client.js';
@@ -5625,7 +5626,7 @@ describe('review 11 populated default driver equivalence', () => {
         binding.boundary = { kind: 'os', identity: 'fixture:host', digest: qualificationDigest('fixture:host'), controls };
         const configDir = path.join(root, baseline ? 'baseline' : 'current');
         await mkdir(configDir, { mode: 0o700 });
-        vi.stubEnv('AIWG_CONFIG', configDir);
+        vi.stubEnv('AIWG_CONFIG', path.join(accountContext().home, '.config/aiwg'));
         const adapterPath = path.resolve(baseline ? 'test/fixtures/ralph-recovery-baseline/codex-adapter.mjs' : 'tools/ralph-external/lib/codex-adapter.mjs');
         // Preserve the adapter body; only route its relative imports from the
         // private installed copy back to the current/frozen dependency graph.
@@ -5651,9 +5652,9 @@ describe('review 11 populated default driver equivalence', () => {
           verifiedAt: new Date().toISOString(), evidenceRef: 'fixture:synthetic-host-only' };
         installation.evidence = { ...profile.installationQualification,
           cases: Object.fromEntries(Object.keys(owner.workerNegativeFixtureSuite.cases).map(name => [name, 'passed'])) };
-        const signing = await workerSigningFixture(configDir, cwd);
+        const signing = await workerSigningFixture(root, cwd, true);
         f.snapshot.config.effects = JSON.parse(await readFile(path.join(cwd, '.aiwg/aiwg.config'), 'utf8')).effects;
-        await writeFile(path.join(configDir, 'worker-installations.json'), JSON.stringify({ version: 1,
+        await writeFile(path.join(process.env.AIWG_CONFIG!, 'worker-installations.json'), JSON.stringify({ version: 1,
           registrations: [signing.sign({ cli: 'codex', binding, adapter, installation })] }), { mode: 0o600 });
         const config = baseline ? await import('../../fixtures/ralph-recovery-baseline/src/config/aiwg-config.js') : current.config;
         const { ConfigLoader } = baseline ? await import('../../fixtures/ralph-recovery-baseline/src/models/config-loader.js') : current.configLoader;

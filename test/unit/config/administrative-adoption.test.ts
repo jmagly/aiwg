@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Real signed grants, receipts and one-use consumption on the config apply boundary.
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -28,7 +29,7 @@ async function fixture(threshold = 1) {
   for (const dir of ['install/agentic/code/frameworks/sdlc-complete/config', 'user']) await mkdir(join(root, dir), { recursive: true });
   vi.stubEnv('HOME', join(root, 'user'));
   vi.stubEnv('AIWG_HOME', join(root, 'install')); vi.stubEnv('AIWG_CONFIG', join(root, 'user'));
-  vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  installAccountSigning(testKeySeedHex('a'));
   vi.stubEnv('AIWG_ARTIFACTS_PATH', join(root, '.aiwg'));
   const policy = adminPolicy(); policy.tiers.administrative.threshold = threshold; policy.tiers.administrative.maxUses = 1;
   await writeFile(join(root, 'install/agentic/code/frameworks/sdlc-complete/config/models-v2.json'), JSON.stringify({ version: '2.0', defaults: { provider: 'codex', tier: 'standard' }, tiers: {}, providers: {} }));
@@ -124,7 +125,7 @@ describe('administrative config adoption', () => {
     await installAuthorizationRoot(f.root, root, f.ledger.now());
     const grantId = await approve(f.root, f.proposal.digest);
     await rotateKey(f.ledger, staticKeyProvider(testKey('b')));
-    vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('b'));
+    installAccountSigning(testKeySeedHex('b'));
     await approve(f.root, f.proposal.digest);
     await expect(requireAdministrativeAction(f.root, 'admin.config.apply', f.proposal.digest, resources, { grantId })).rejects.toThrow('threshold-not-met:1/2');
     root.signed.identities.find(p => p.id === 'bob')!.independenceGroup = 'bob';

@@ -1,0 +1,10 @@
+{
+  "purpose": "A6: only packaged-upgrade real OS account lookup remains a manual disposable-account merge gate.",
+  "files": [
+    {
+      "path": "unit/effects/host-registry/packaged-upgrade-real-account.test.ts",
+      "digest": "sha256:af57eee5635e0b0b83b9e9c861bb3d48432867faa8cfa9e25136a2c2bc5f2b89",
+      "reason": "Packaged-upgrade real OS account lookup requires a disposable OS account; named placeholder, enabled only by AIWG_DISPOSABLE_ACCOUNT_GATE=1."
+    }
+  ]
+}

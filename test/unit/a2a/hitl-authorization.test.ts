@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Verifies real lookup-before-ask behavior at the A2A prompt delivery seam.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFile, rm } from 'node:fs/promises';
@@ -8,7 +9,7 @@ import { approvalPrompt, boundApproval, processGrant, processProject } from '../
 describe('host-bound A2A approval lookup', () => {
   let dir: string;
   beforeEach(async () => {
-    vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+    vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
     dir = await processProject();
   });
   afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); await rm(dir, { recursive: true, force: true }); });

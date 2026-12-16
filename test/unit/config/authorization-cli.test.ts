@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Covers schema-loader validation, config/steward entry points and nested workspace boundaries.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
@@ -148,7 +149,7 @@ describe('authorization config integration', () => {
     const file = join(dir, 'action.json');
     await writeFile(file, JSON.stringify(action()));
     vi.stubEnv('NODE_ENV', 'test');
-    vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+    installAccountSigning('a'.repeat(64));
     const before = await readFile(join(dir, '.aiwg', 'aiwg.config'), 'utf8');
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     await authorizationCli(['receipt', '--action-file', file], dir);
@@ -176,7 +177,7 @@ describe('authorization config integration', () => {
 describe('authorization check CLI', () => {
   it('prints the verified receipt decision as JSON and requires an action file', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-27T01:00:00Z'));
-    vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+    vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
     try {
       const { dir } = await fixture(); const file = join(dir, 'action.json'); await writeFile(file, JSON.stringify(action()));
       const output = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -206,7 +207,7 @@ describe('authorization check CLI', () => {
 describe('optional decision effect binding', () => {
   it('records bindings through receipt and check, rejects malformed input and rebinding', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(context().now));
-    vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+    vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
     try {
       const { dir } = await fixture();
       const actionFile = join(dir, 'action.json'); const effectFile = join(dir, 'effect.json');

@@ -1,0 +1,7 @@
+{
+  "path": "/srv/fixture/.aiwg/security/artifact-trust-root.json",
+  "beforeDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "beforeCopy": "/fixture-home/.config/aiwg/security/transactions/tx/root-before",
+  "afterDigest": null,
+  "afterCopy": "/fixture-home/.config/aiwg/security/transactions/tx/after"
+}

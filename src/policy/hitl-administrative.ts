@@ -1,3 +1,6 @@
+import { administrativeUseDigest } from './rebind-use.js';
+import { protectedRenewal } from './renewal-authority.js';
+import { normalizeCustodianLabel } from '../security/custodian-label.js';
 // Administrative authority uses verified grants and the existing receipt/use ledger.
 import type { HitlAction, HitlContext, HitlResolution } from './hitl-types.js';
 import { matchDurableAuthorization } from './hitl-durable.js';
@@ -8,14 +11,16 @@ export function resolveAdministrativeAuthorization(action: HitlAction, context: 
     tier, matchedProfile: null, provenance: 'durable-user' });
   if (!action.inputDigest) return refuse('administrative-action-digest-missing');
   if (context.expectedPolicyVersion && context.expectedPolicyVersion !== policyVersion) return refuse('stale-policy-version');
+  let renewal: { createdAt: string } | null;
+  try { renewal = protectedRenewal(action, context.layers, context.now); } catch { return refuse('invalid-protected-renewal'); }
   const now = Date.parse(context.now);
   const ceilings = context.layers.map(layer => layer.policy?.tiers?.[tier]);
   if (!ceilings.length || ceilings.some(c => !c)) return refuse('administrative-policy-ceiling-missing');
   for (const { policy: p } of context.layers) {
     if (tier === 'break-glass' && !p?.tiers?.['break-glass']?.notifications?.length) return refuse('break-glass-notifications-missing');
     if (!p?.enabled) return refuse('policy-revoked');
-    if (now >= Date.parse(p.expiresAt)) return refuse('policy-expired');
-    if (Date.parse(p.reviewedAt) > now || now - Date.parse(p.reviewedAt) >= p.maxAgeSeconds * 1000) return refuse('stale-policy-review');
+    if (!renewal && now >= Date.parse(p.expiresAt)) return refuse('policy-expired');
+    if (!renewal && (Date.parse(p.reviewedAt) > now || now - Date.parse(p.reviewedAt) >= p.maxAgeSeconds * 1000)) return refuse('stale-policy-review');
     if (!p.tiers![tier]!.categories.includes(action.category)) return refuse('administrative-category-outside-policy');
     if (tier === 'administrative' && p.requireReview.some(s => (!s.categories || s.categories.includes(action.category))
       && (!s.repos || s.repos.includes(action.repo)) && (!s.environments || s.environments.includes(action.environment))
@@ -23,8 +28,10 @@ export function resolveAdministrativeAuthorization(action: HitlAction, context: 
   }
   const snapshot = context.durableAuthorization;
   if (!snapshot) return refuse('administrative-grant-missing');
+  let useDigest: string;
+  try { useDigest = administrativeUseDigest(action)!; } catch { return refuse('invalid-protected-administrative-action'); }
   const maxUses = Math.min(...ceilings.map(c => c!.maxUses ?? 1));
-  if (snapshot.usageUnavailable || snapshot.historyUnavailable || (snapshot.digestUses?.[action.inputDigest] ?? 0) >= maxUses) {
+  if (snapshot.usageUnavailable || snapshot.historyUnavailable || (snapshot.digestUses?.[useDigest] ?? 0) >= maxUses) {
     return refuse('administrative-digest-already-used');
   }
   const lifetime = Math.min(...ceilings.map(c => (c!.maxLifetimeSeconds ?? 14400))) * 1000;
@@ -41,7 +48,8 @@ export function resolveAdministrativeAuthorization(action: HitlAction, context: 
     if (g.apiVersion !== 'authorization-grant.aiwg.io/v2' || g.actionDigest !== action.inputDigest) return 'administrative-digest-mismatch';
     if (tier === 'break-glass' && (g.tier !== 'break-glass' || !g.reason?.trim() || !g.reviewRequiredBy)) return 'break-glass-reason-or-review-missing';
     if (g.expiresAt === 'until-revoked' || Date.parse(g.expiresAt) - Date.parse(g.createdAt) > lifetime) return 'administrative-lifetime-exceeded';
-    if (g.constraints.maxUses !== undefined && (snapshot.digestUses?.[action.inputDigest!] ?? 0) >= g.constraints.maxUses) return 'administrative-digest-already-used';
+    if (g.constraints.maxUses !== undefined && (snapshot.digestUses?.[useDigest] ?? 0) >= g.constraints.maxUses) return 'administrative-digest-already-used';
+    if (renewal && Date.parse(g.createdAt) < Date.parse(renewal.createdAt)) return 'renewal-grant-predates-attempt';
     if (now >= Date.parse(g.expiresAt)) return 'administrative-grant-expired';
     // A broad standard scope cannot become an administrative capability.
     if (tier === 'administrative' && (g.scope.categories.length !== 1 || g.scope.verbs.length !== 1 || g.scope.environments.length !== 1
@@ -58,7 +66,7 @@ export function resolveAdministrativeAuthorization(action: HitlAction, context: 
   if (!selected) return refuse(eligible(primary[0])!);
   const approvals = [selected];
   const principals = new Set([selected.grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? selected.grant.signer.principal : '']);
-  const group = (principal: string) => snapshot.principalGroups?.[principal] ?? principal;
+  const group = (principal: string) => normalizeCustodianLabel(snapshot.principalGroups?.[principal] ?? principal);
   const groups = new Set([...principals].map(group));
   const keys = new Set([selected.grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? selected.grant.keyId : '']);
   for (const entry of candidates) {
@@ -69,8 +77,8 @@ export function resolveAdministrativeAuthorization(action: HitlAction, context: 
   }
   if (approvals.length < threshold) return refuse(`administrative-threshold-not-met:${approvals.length}/${threshold}`);
   const link = (e: typeof selected) => ({ grantId: e.grant.grantId, effectId: e.effectId, recordHash: e.recordHash });
-  const expiry = Math.min(...approvals.map(e => Date.parse(e.grant.expiresAt)), ...context.layers.flatMap(({ policy: p }) =>
-    [Date.parse(p!.expiresAt), Date.parse(p!.reviewedAt) + p!.maxAgeSeconds * 1000]));
+  const expiry = Math.min(...approvals.map(e => Date.parse(e.grant.expiresAt)), ...(renewal ? [now + 120_000] : context.layers.flatMap(({ policy: p }) =>
+    [Date.parse(p!.expiresAt), Date.parse(p!.reviewedAt) + p!.maxAgeSeconds * 1000])));
   return { decision: 'auto-authorized', reason: `${tier}-grant-authorization`, tier,
     policyVersion, matchedProfile: null, provenance: 'durable-user', expiresAt: new Date(expiry).toISOString(),
     authorizationGrant: link(selected), authorizationGrants: approvals.map(link) };

@@ -2,7 +2,8 @@
 import { readFile, realpath } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
-import { getConfigPath, readAiwgConfigCandidate, type AiwgConfig } from '../config/aiwg-config.js';
+import type { readAiwgConfigCandidate, AiwgConfig } from '../config/aiwg-config.js';
+import { getConfigPath } from '../config/control-config-path.js';
 import { projectAiwgPath } from '../config/project-artifacts.js';
 import type { AuthorizationConfig } from './authorization.js';
 import type { HitlLayer } from './hitl-types.js';
@@ -30,7 +31,7 @@ export interface HitlLayerReader {
 }
 /** Each config boundary narrows grants. A member without HITL policy cannot inherit approval. */
 export async function loadHitlLayers(start: string, reader: HitlLayerReader = {}): Promise<{ projectDir: string; layers: HitlLayer[] }> {
-  const readConfig = reader.readConfig ?? readAiwgConfigCandidate;
+  const readConfig = reader.readConfig ?? (await import('../config/aiwg-config.js')).readAiwgConfigCandidate;
   const readText = reader.readText ?? (file => readFile(file, 'utf8'));
   const layers: HitlLayer[] = [];
   const seen = new Set<string>();

@@ -1,7 +1,8 @@
+import { readCaptureAuthorizationTrust } from './authorization-capture-trust.js';
 // Prepare a v2 role grant for the existing native confirmation recorder.
 import { realpath } from 'node:fs/promises';
 import { effectSession, openLedger } from '../effects/host.js';
-import { grantDelegationFailure, readAuthorizationTrust } from '../effects/authorization-trust.js';
+import { grantDelegationFailure } from '../effects/authorization-trust.js';
 import { assertAuthorizationGrant, type AuthorizationGrantV2 } from '../effects/authorization-grant.js';
 import { payloadDigest } from '../effects/identity.js';
 import { compileAccessRole } from '../roles/compile.js';
@@ -25,7 +26,7 @@ export async function prepareRoleAuthorizationGrant(projectDir: string, proposal
     keyId, signer: { keyId, principal: proposal.principal, delegationRef: proposal.delegationRef }, delegationRef: proposal.delegationRef,
     actionDigest: roleBindingDigest(role, assignment, await realpath(projectDir)) };
   assertAuthorizationGrant(grant);
-  const root = await readAuthorizationTrust(projectDir, ledger.now());
+  const root = await readCaptureAuthorizationTrust(ledger);
   const failure = grantDelegationFailure(root, grant, keyId, ledger.now(), ledger.now());
   if (failure) throw new RoleAuthorizationError(role.name, failure);
   const question = [authorizationGrantQuestion(grant), `Role: ${role.name}. YAML digest: ${role.digest}.`,

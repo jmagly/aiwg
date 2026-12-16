@@ -1,3 +1,4 @@
+import { accountSigningDeps } from '../../helpers/account-signing.js';
 // Exercises signed HITL decision receipts against real local effect-ledger primitives.
 import { describe, expect, it } from 'vitest';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -38,7 +39,7 @@ describe('HITL effect receipts', () => {
       expect(again.intent.effectId).toBe(result.intent.effectId);
       await mkdir(join(h.dir, '.aiwg'), { recursive: true });
       await writeFile(join(h.dir, '.aiwg', 'aiwg.config'), JSON.stringify({ ...emptyConfig(), effects: { project: 'example/repo' } }));
-      const handler = createEffectHandler({ env: { NODE_ENV: 'test', AIWG_EFFECT_LEDGER_TEST_KEY: testKeySeedHex('a') }, clock: h.clock.read });
+      const handler = createEffectHandler({ ...accountSigningDeps(testKeySeedHex('a')), clock: h.clock.read });
       const response = await handler.execute({ args: ['reconcile', result.intent.effectId, '--subsystem', 'delivery'], cwd: h.dir } as HandlerContext);
       expect(response.exitCode).toBe(0);
     } finally { h.cleanup(); }

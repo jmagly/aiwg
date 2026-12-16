@@ -116,7 +116,7 @@ export function mergeOrder(a: DecodedLine, b: DecodedLine): number {
 }
 
 /** Read and authenticate the head before appending or recovering a pending append. */
-interface SegmentHead { count: number; hash: string | null }
+interface SegmentHead { count: number; hash: string | null; recordedAt?: string }
 
 export async function segmentHead(paths: LedgerPaths, writer: string, keyring: EffectKeyring, scope: EffectScope): Promise<SegmentHead> {
   const segment = await readSegment(paths, writer);
@@ -129,7 +129,7 @@ export async function segmentHead(paths: LedgerPaths, writer: string, keyring: E
   // Reuse the reader's checks, including tombstone hashes and signing-time key windows.
   const failures = lineFailures(keyring, scope, writer, segment.lines.length - 1, last, last.statement.predicate.prev);
   if (failures.length) throw integrityError(failures[0], 'Effect ledger segment head failed verification; run verify');
-  return { count: segment.lines.length, hash: last.line.recordHash };
+  return { count: segment.lines.length, hash: last.line.recordHash, recordedAt: last.statement.predicate.recordedAt };
 }
 
 

@@ -1,3 +1,6 @@
+import { requiresHostAcceptance } from './host-registry/host-acceptance.js';
+import { readHostGrantContext, hostGrantFailure } from './host-registry/grant-policy.js';
+import { CustodianLabelError, normalizeCustodianLabel } from '../security/custodian-label.js';
 // Stores grants in the existing signed ledger; the private descriptor index is derived only.
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -43,12 +46,14 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
   const reviewGrants: StoredAuthorizationGrant[] = [];
   let trust: Awaited<ReturnType<typeof readAuthorizationTrust>> | undefined;
   const now = ledger.now();
-  if (segments.some(s => s.lines.some(r => r.decoded?.statement.predicate.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v2'))) {
+  const host = requiresHostAcceptance(ledger) ? readHostGrantContext(ledger.projectDir, now) : null;
+  if (host) trust = host.root;
+  else if (segments.some(s => s.lines.some(r => r.decoded?.statement.predicate.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v2'))) {
     try { trust = await readAuthorizationTrust(ledger.projectDir, now); }
-    catch { return { grants: [], failures: [{ reason: 'authorization-trust-unavailable' }] }; }
+    catch (error) { return { grants: [], failures: [{ reason: error instanceof CustodianLabelError ? error.message : 'authorization-trust-unavailable' }] }; }
   } else {
     try { trust = await readOptionalAuthorizationTrust(ledger.projectDir, now); }
-    catch { return { grants: [], failures: [{ reason: 'authorization-trust-unavailable' }] }; }
+    catch (error) { return { grants: [], failures: [{ reason: error instanceof CustodianLabelError ? error.message : 'authorization-trust-unavailable' }] }; }
   }
   const failures: LedgerVerifyFailure[] = [];
   const rejected: LedgerVerifyFailure[] = [];
@@ -70,7 +75,8 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
         if (trust) {
           const keyId = line.envelope.signatures[0].keyid;
           // An authority-invalid grant is unusable, but does not erase earlier valid history.
-          const reason = grantDelegationFailure(trust!, grant, keyId, predicate.recordedAt, now);
+          const reason = (host ? hostGrantFailure(host.project, grant, keyId, predicate.recordedAt) : null)
+            ?? grantDelegationFailure(trust!, grant, keyId, predicate.recordedAt, now);
           if (reason) { rejected.push({ reason, writer: segment.writer, seq: read.index }); continue; }
         }
         grants.push({ grant: readAuthorizationGrant(predicate.authorizationGrant!), effectId: predicate.effectId, recordHash: line.recordHash });
@@ -83,7 +89,7 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
   return { grants: failures.length ? [] : grants.filter(entry => !tombstoned.has(entry.effectId))
     .sort((a, b) => a.effectId.localeCompare(b.effectId)), failures, ...(rejected.length ? { rejected } : {}),
     reviewGrants: failures.length ? [] : reviewGrants,
-    ...(trust ? { principalGroups: Object.fromEntries(trust.signed.identities.map(p => [p.id, p.independenceGroup])) } : {}) };
+    ...(trust ? { principalGroups: Object.fromEntries(trust.signed.identities.map(p => [p.id, normalizeCustodianLabel(p.independenceGroup)])) } : {}) };
 }
 
 const indexPath = (ledger: EffectLedger) => join(ledger.paths().root, 'authorization-index.json');
@@ -97,19 +103,20 @@ const indexBytes = (ledger: EffectLedger, entries: StoredAuthorizationGrant[]) =
 
 /** Trusted host API only: it records supplied human evidence, and does not authenticate a user. */
 export async function recordAuthorizationGrant(ledger: EffectLedger, value: unknown, links: EffectLinks = {}) {
+  await ledger.signingPreflight();
   assertAuthorizationGrant(value);
   const grant = structuredClone(value);
   const paths = ledger.paths();
   await ensureLedgerDirectories(paths);
   return withLedgerLock(paths, 'authorization-index', ledger.lockTimeoutMs, async () => {
     const before = await readAuthorizationGrants(ledger);
-    if (before.failures.length) throw integrityError('authorization-ledger-invalid');
+    if (before.failures.length) throw integrityError('authorization-ledger-invalid', before.failures.map(failure => failure.reason).join('; '));
     const receipt = await recordIntent(ledger, {
       ...authorizationGrantIdentity(grant.grantId), authorizationGrant: grant,
       payloadDigest: payloadDigest(canonicalJson(grant)), links,
     });
     const after = await readAuthorizationGrants(ledger);
-    if (after.failures.length) throw integrityError('authorization-ledger-invalid');
+    if (after.failures.length) throw integrityError('authorization-ledger-invalid', after.failures.map(failure => failure.reason).join('; '));
     await replaceFile(paths.root, indexPath(ledger), indexBytes(ledger, after.grants));
     return receipt;
   });

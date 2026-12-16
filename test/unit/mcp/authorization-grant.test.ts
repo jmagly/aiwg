@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Exercises grant capture through a real in-memory MCP connection and temporary signed ledger.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -54,7 +55,7 @@ const call = (args: any = proposal(), options?: any) => client.callTool({ name: 
 const ledger = async () => openLedger(await effectSession(dir, 'custom'));
 const stored = async () => readAuthorizationGrants(await ledger());
 beforeEach(async () => {
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
   dir = await mkdtemp(join(tmpdir(), 'aiwg-grant-capture-'));
   vi.stubEnv('HOME', dir); vi.stubEnv('XDG_CONFIG_HOME', join(dir, '.config'));
   await mkdir(join(dir, '.aiwg'));
@@ -69,7 +70,7 @@ afterEach(async () => {
 
 describe('native confirmed authorization grants (#4002)', () => {
   it.each(['confirm', 'decline', 'unsupported'])('administrative grant capture requires native %s', async mode => {
-    vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+    installAccountSigning(testKeySeedHex('a'));
     const cfg = { ...emptyConfig(), authorization: { version: '1', default_effect: 'deny', resources: {}, permissions: {}, roles: {}, assignments: [], hitl: adminPolicy() } };
     await writeFile(join(dir, '.aiwg/aiwg.config'), JSON.stringify(cfg));
     const l = await ledger(); await installAuthorizationRoot(dir, authorizationRoot(['administrative']), l.now());

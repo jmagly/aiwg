@@ -1,3 +1,6 @@
+import { installHostRegistryUnitAccount } from '../helpers/host-registry-account.mjs';
+import { accountCliArgs, writeCliTestAccount } from '../helpers/cli-test-account.mjs';
+import { installAccountSigning } from '../helpers/account-signing.js';
 /**
  * UAT: one operator journey per vendor CLI with a signed role (#4936)
  *
@@ -91,7 +94,11 @@ async function roleProject(provider: Vendor) {
   await exec('git', ['init', '-q', signed.h.dir], { timeout: 20_000 });
   const ledger = signed.h.ledger({ scope: signed.ledger.scope, sink: gitRefCheckpointSink({ repoDir: signed.h.dir, subsystem: signed.ledger.scope.subsystem }) });
   const f = { ...signed, ledger };
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  const accountHome = join(f.h.dir, 'account-home'); await mkdir(accountHome, { mode: 0o700 });
+  cleanup.push(installHostRegistryUnitAccount(accountHome, undefined, { allowTmpfs: true }));
+  const { runtime } = await import('../../dist/src/effects/host-registry/runtime.mjs');
+  cleanup.push(installHostRegistryUnitAccount(accountHome, runtime, { allowTmpfs: true }));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning(testKeySeedHex('a'));
   const cwd = f.h.dir, now = new Date().toISOString(), expiresAt = new Date(Date.now() + 86400_000).toISOString();
   vi.spyOn(operations, 'authorizationReadLedger').mockResolvedValue(f.ledger);
   const config = emptyConfig(); config.effects = { tenant: 'local', project: 'example/repo', writer: 'fixture' } as any;
@@ -174,8 +181,9 @@ describe.each(selected)('UAT: %s worker with a signed role', provider => {
       MUSE_AUTH_PATH: join(realHome, '.config/muse/auth.json') };
     const invocation: any = { ...base, selected: selection, argv: [executable, ...args], isolation: 'systemd-unit', limits: { wallSeconds: 240 }, envNames: ['PATH', 'HOME'] };
     const boundary = await prepareRoleBoundary(invocation, { env });
+    const accountFile = writeCliTestAccount(cwd, testKeySeedHex('a'));
     const run = await new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
-      const child = spawn(boundary.argv[0], boundary.argv.slice(1), { stdio: ['pipe', 'pipe', 'pipe'], env });
+      const child = spawn(boundary.argv[0], accountCliArgs(accountFile, boundary.argv.slice(2), boundary.argv[1]), { stdio: ['pipe', 'pipe', 'pipe'], env });
       let stdout = '', stderr = '';
       child.stdout.on('data', chunk => { stdout += chunk; }); child.stderr.on('data', chunk => { stderr += chunk; });
       const timer = setTimeout(() => child.kill('SIGTERM'), 240_000);

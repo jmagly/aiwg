@@ -1,0 +1,45 @@
+{
+  "acceptedRoot": {
+    "rootSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "version": 1
+  },
+  "adminPolicy": "terminal-or-grant",
+  "adoptArgv": [],
+  "approvalPolicy": "legacy-bound",
+  "diagnostic": "No independent check.",
+  "earlierApprovalsPreserved": true,
+  "exitCode": 5,
+  "independentCheck": false,
+  "localAuthority": true,
+  "operation": "adopt",
+  "operatorActionRequired": true,
+  "projectId": "fixture",
+  "reapprovalRequired": [],
+  "reason": "PENDING_OTHER_PROJECT",
+  "redacted": false,
+  "remediationArgv": [],
+  "rootSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "rootVersion": 1,
+  "schemaVersion": "aiwg.host-key-result.v1",
+  "status": "pending",
+  "authoring": null,
+  "administrativePaths": [],
+  "pendingTransaction": {
+    "id": "tx-other",
+    "projectId": "other-project",
+    "resumeArgv": [
+      "aiwg",
+      "verify",
+      "trust",
+      "update",
+      "--workspace",
+      "/srv/other-project",
+      "--retry",
+      "--transaction-id",
+      "tx-other"
+    ]
+  },
+  "planDigest": null,
+  "attemptId": null,
+  "proposal": null
+}

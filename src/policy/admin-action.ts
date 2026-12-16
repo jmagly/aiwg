@@ -1,4 +1,5 @@
 // Shared meta-admin consumer: hosts supply the category, exact input digest and affected paths.
+import { renewalForDigest } from './renewal-authority.js';
 import { effectSession } from '../effects/host.js';
 import { checkHitlAuthorization, type HitlCheck } from './hitl-check.js';
 import type { HitlAction } from './hitl-types.js';
@@ -9,8 +10,12 @@ export async function administrativeAction(projectDir: string, category: string,
   if (!/^admin\.[a-z][a-z0-9.-]*$/.test(category) || !/^sha256:[a-f0-9]{64}$/.test(inputDigest)) {
     throw new Error('Invalid administrative action descriptor');
   }
+  const { readPublicHostContext } = await import('../security/trust-host-read.mjs');
+  const { maintenanceContext } = await import('../effects/host-registry/trust-maintenance.js');
+  const host = maintenanceContext(projectDir) ?? readPublicHostContext(projectDir);
   const session = await effectSession(projectDir, 'custom');
-  return { category, repo: session.scope.project, target: `repo:${session.scope.project}`,
+  const renewal = renewalForDigest(inputDigest);
+  return { ...(host ? { projectId: host.project.id } : {}), ...(renewal ? { policyRenewal: renewal.plan.renewal! } : {}), category, repo: session.scope.project, target: `repo:${session.scope.project}`,
     environment: 'local', resources: [...new Set(resources)].sort(), reversible: true, impact: 'medium',
     verb: category.split('.').at(-1)!, inputDigest };
 }

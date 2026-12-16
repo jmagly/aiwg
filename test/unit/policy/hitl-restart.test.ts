@@ -1,3 +1,4 @@
+import { installAccountSigning, installReloadedAccountSigning } from '../../helpers/account-signing.js';
 // Keep persisted deny, revoke and expiry authoritative when old receipts are replayed.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -18,7 +19,7 @@ beforeEach(async () => {
   vi.setSystemTime(new Date('2026-10-27T01:00:00Z'));
   h.clock.now = Date.now();
   vi.stubEnv('NODE_ENV', 'test');
-  vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  installAccountSigning(testKeySeedHex('a'));
   await mkdir(join(h.dir, '.aiwg'));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); h.cleanup(); });
@@ -70,6 +71,7 @@ describe('HITL authorization restart persistence', () => {
     expect(await readFile(approved.file, 'utf8')).toBe(approvedBytes);
 
     vi.resetModules();
+    await installReloadedAccountSigning(testKeySeedHex('a'));
     const { checkHitlAuthorization } = await import('../../../src/policy/hitl-check.js');
     for (let attempt = 0; attempt < 2; attempt++) {
       const checked = await checkHitlAuthorization(h.dir, action());

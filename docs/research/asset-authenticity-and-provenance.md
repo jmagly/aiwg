@@ -231,9 +231,12 @@ Proposed command surface:
 aiwg verify <artifact> [--attestation <path-or-url>] [--policy <name>] [--offline] [--json]
 ```
 
-JSON returns `schemaVersion: aiwg.verify.result.v1`, `status`, subject digest,
+Current cryptographic JSON outcomes return `schemaVersion: aiwg.verify.result.v2`, `status`, subject digest,
 matched policy, authorized identities, root version, sequence/freshness state,
-and diagnostics. Human output must not collapse non-verified states into a
+and diagnostics, with `independentCheck: false` and `diagnostic: "No independent check."`.
+Readers retain historical v1 support without treating those results as live local
+authority. V2 does not emit `nextState` or instruct consumers to persist trust state.
+Human output must not collapse non-verified states into a
 generic warning.
 
 | Exit | Status | Meaning |

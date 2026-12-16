@@ -62,6 +62,7 @@ export async function purgeEffect(ledger: EffectLedger, id: string, options: Pur
   if (Date.parse(purgedAt) - newest < rule.retentionMs) throw refused('retention-not-elapsed', 'The D10 receipt retention period has not elapsed for this effect');
 
   const paths = ledger.paths();
+  await ledger.signingPreflight();
   await ensureLedgerDirectories(paths);
   const key = await ledger.signingKey();
   const writers = [...new Set(live.map(record => record.writer))].sort();

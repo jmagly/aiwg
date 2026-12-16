@@ -115,7 +115,7 @@ export async function lookupJevCredential(options: JevCredentialOptions = {}): P
           region: environment.AIWG_DECISION_JEV_REGION?.trim() || JEV_DEFAULT_REGION,
           ...(environment.AIWG_DECISION_JEV_ENDPOINT?.trim() ? { endpoint: environment.AIWG_DECISION_JEV_ENDPOINT.trim() } : {}) };
       }
-    } catch { throw new JevReferenceUnavailable(); }
+    } catch (error) { throw error instanceof JevReferenceUnavailable ? error : new JevReferenceUnavailable(); }
   }
   const fileRecord = envToken && (forced === '0' || forced === '1') ? null : await readCredentialFile(options);
   const enablement = resolveDecisionEnablement(options);

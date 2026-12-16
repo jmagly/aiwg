@@ -40,6 +40,8 @@ function authorizationDomain() {
   const filename = resolve(root, 'schemas/catalog/domains/effects.json');
   const domain = JSON.parse(readFileSync(filename, 'utf8'));
   const specs = [
+    ['schemas/effects/HostIsolationQualification.v1.schema.json', 'effects.host-isolation-qualification', '1.0.0'],
+    ['schemas/effects/HostKeyRegistry.v1.schema.json', 'effects.host-key-registry', '1.0.0'],
     ['schemas/effects/AuthorizationBundle.v1.schema.json', 'effects.authorization-bundle', '1.0.0'],
     ['schemas/policy/RoleBundle.v1.schema.json', 'effects.role-bundle', '1.0.0'],
     ['schemas/effects/AuthorizationGrant.v2.schema.json', 'effects.authorization-grant-v2', '2.0.0'],
@@ -114,6 +116,23 @@ for (const record of records) {
 // New authorization authorities carry their consumers and fixture registrations in
 // the generated inventory; domain catalog JSON is never edited by hand.
 function authorizationMetadata(path) {
+  if (path === 'schemas/effects/HostIsolationQualification.v1.schema.json') {
+    const directory = 'test/fixtures/host-registry/isolation-qualification';
+    return { fixtures: { valid: [`${directory}/valid-refusal.json`, `${directory}/valid-shape-only-success.json`],
+      invalid: [`${directory}/invalid-success-without-assertions.json`] },
+    consumers: [{ id: 'host-isolation-qualification', boundary: 'Named host lane public qualification record', path: 'tools/testing/host-isolation-qualification.mjs' }] };
+  }
+  if (path === 'schemas/effects/HostKeyRegistry.v1.schema.json') {
+    const directory = 'test/fixtures/host-registry/schema';
+    const manifest = JSON.parse(readFileSync(resolve(root, directory, 'manifest.json'), 'utf8'));
+    const registry = manifest.filter(entry => entry.definition === 'registry');
+    return {
+      dependencies: [{ id: 'https://aiwg.io/schemas/security/aiwg-artifact-trust-root.v1.schema.json' }],
+      fixtures: Object.fromEntries(['valid', 'invalid'].map(kind => [kind, registry
+        .filter(entry => entry.schemaValid === (kind === 'valid')).map(entry => `${directory}/${entry.file}`)])),
+      consumers: [{ id: 'host-registry', boundary: 'Closed host authority reader', path: 'src/effects/host-registry/schema.mjs' }],
+    };
+  }
   const specs = {
     'schemas/effects/AuthorizationBundle.v1.schema.json': ['effects', 'bundle.', 'src/effects/authorization-bundle-verifier.ts'],
     'schemas/policy/RoleBundle.v1.schema.json': ['effects', 'role-bundle.', 'src/roles/bundle.ts'],
