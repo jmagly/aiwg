@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Checks grant health, status probes and doctor presentation with a temporary project and keyring.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mkdtemp, readdir, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
@@ -13,7 +14,7 @@ import * as grantStore from '../../../src/effects/authorization-store.js';
 let dir: string;
 const now = Date.parse('2026-11-09T12:00:00Z');
 beforeEach(async () => {
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
   vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
   dir = await mkdtemp(join(tmpdir(), 'aiwg-grant-health-'));
 });

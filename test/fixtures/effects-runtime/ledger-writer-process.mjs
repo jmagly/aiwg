@@ -1,7 +1,8 @@
+import { openEffectLedger } from '../../helpers/open-effect-ledger.ts';
 // Child process for the effect ledger multi-process race tests. Offline only.
 //   node --import tsx ledger-writer-process.mjs <projectDir> <writer> <seedHex> <digestSalt> <count> [first]
 // Prints "ready", waits for one stdin line, records <count> intents, then prints one JSON result line.
-import { memoryCheckpointSink, openEffectLedger, payloadDigest, recordIntent, staticKeyProvider } from '../../../src/effects/index.ts';
+import { memoryCheckpointSink, payloadDigest, recordIntent, staticKeyProvider } from '../../../src/effects/index.ts';
 
 const [projectDir, writer, seedHex, digestSalt, count, first = '0'] = process.argv.slice(2);
 const ledger = openEffectLedger({

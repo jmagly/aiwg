@@ -1,3 +1,5 @@
+import { accountCliArgs, writeCliTestAccount } from '../helpers/cli-test-account.mjs';
+import { installAccountSigning } from '../helpers/account-signing.js';
 // Real bwrap, host sockets and numeric-only injected connectors. Never external I/O.
 import { spawn } from 'node:child_process';
 import { mkdtemp, writeFile, mkdir, copyFile, rm, readdir, readFile, chmod } from 'node:fs/promises';
@@ -34,7 +36,7 @@ let unavailable = '';
 try { requireRoleIsolation('network'); } catch (error) { unavailable = String(error); }
 async function fixture(extra: any = {}, network = 'allow') {
   const f = await signedRoleFixture('ops', new Date().toISOString(), undefined, true); cleanup.push(f.h.cleanup);
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning(testKeySeedHex('a'));
   const config = emptyConfig(); config.effects = { tenant: 'local', project: 'example/repo' };
   await writeFile(join(f.h.dir, '.aiwg/aiwg.config'), JSON.stringify(config));
   await mkdir(join(f.h.dir, 'docs'));
@@ -49,8 +51,9 @@ async function fixture(extra: any = {}, network = 'allow') {
   const invocation = { ...base, argv: [process.execPath, vendor, '--settings', settings], limits: { wallSeconds: extra.deadline ?? 30 }, envNames: ['PATH','HOME'] };
   const context = { ...await readRoleHookSettings(invocation), checkScript: resolve('tools/ralph-external/lib/worker-role-boundary-check.mjs'), ...extra };
   invocation.argv.push('argument with spaces', 'literal-$()', Buffer.from(JSON.stringify(context)).toString('base64'));
-  const root = await mkdtemp(join(tmpdir(), 'role-network-host-')); cleanup.push(() => rm(root, { recursive: true, force: true }));
-  return { boundary: await prepareRoleBoundary(invocation), context, root };
+  const root = await mkdtemp(join(tmpdir(), 'rn-')); cleanup.push(() => rm(root, { recursive: true, force: true }));
+  const boundary = { ...await prepareRoleBoundary(invocation), accountFile: writeCliTestAccount(f.h.dir, testKeySeedHex('a')) };
+  return { boundary, context, root };
 }
 async function localServer(host: string | null, path?: string) {
   let hits = 0;
@@ -116,7 +119,7 @@ describe.skipIf(Boolean(unavailable))('private role network with host egress', (
   }, 120000);
   it.each([false, true])('preserves stdin/stderr and SIGTERM termination (vendor handles=%s) and removes sockets', async handleSignal => {
     const f = await fixture({ hold: true, handleSignal });
-    const child = spawn(f.boundary.argv[0], f.boundary.argv.slice(1), { env: { ...process.env, TMPDIR: f.root }, stdio: ['pipe','pipe','pipe'] });
+    const child = spawn(f.boundary.argv[0], accountCliArgs(f.boundary.accountFile, f.boundary.argv.slice(2), f.boundary.argv[1]), { env: { ...process.env, TMPDIR: f.root }, stdio: ['pipe','pipe','pipe'] });
     cleanup.push(() => child.kill('SIGKILL'));
     let stdout = '', stderr = '';
     child.stderr.on('data', bytes => { stderr += bytes; });
@@ -145,7 +148,7 @@ describe.skipIf(Boolean(unavailable))('private role network with host egress', (
     const run = promisify(execFile), unit = `aiwg-role-network-deadline-${randomUUID()}`;
     const manager = { ...buildSystemdClientEnv({ envNames: [] }), XDG_RUNTIME_DIR: `/run/user/${process.getuid!()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid!()}/bus`, TMPDIR: f.root };
     cleanup.push(() => run(resolveSystemdClient('systemctl'), ['--user','reset-failed',unit], { env: manager, timeout: 10000 }).catch(() => {}));
-    const args = buildWorkerIsolationArgs({ unit, memoryMaxGb: 1, attached: true, command: f.boundary.argv[0], args: f.boundary.argv.slice(1), cwd: f.context.cwd,
+    const args = buildWorkerIsolationArgs({ unit, memoryMaxGb: 1, attached: true, command: f.boundary.argv[0], args: accountCliArgs(f.boundary.accountFile, f.boundary.argv.slice(2), f.boundary.argv[1]), cwd: f.context.cwd,
       extraProperties: [...f.boundary.properties, `Environment=TMPDIR=${f.root}`], envNames: [] });
     await expect(run(resolveSystemdRun(), args.slice(1), { env: manager, timeout: 15000 })).rejects.toThrow();
     const status = await run(resolveSystemdClient('systemctl'), ['--user','show',unit,'-p','Result','-p','MainPID'], { env: manager, timeout: 10000 });
@@ -154,7 +157,7 @@ describe.skipIf(Boolean(unavailable))('private role network with host egress', (
   }, 120000);
   it('reaps a SIGKILLed host parent socket directory on the next launch', async () => {
     const f = await fixture({ hold: true });
-    const child = spawn(f.boundary.argv[0], f.boundary.argv.slice(1), { env: { ...process.env, TMPDIR: f.root }, stdio: ['pipe','pipe','pipe'] });
+    const child = spawn(f.boundary.argv[0], accountCliArgs(f.boundary.accountFile, f.boundary.argv.slice(2), f.boundary.argv[1]), { env: { ...process.env, TMPDIR: f.root }, stdio: ['pipe','pipe','pipe'] });
     cleanup.push(() => child.kill('SIGKILL')); let stdout = '', stderr = '';
     child.stderr.on('data', bytes => { stderr += bytes; });
     const closed = new Promise<any>(resolve => child.once('close', (code, signal) => resolve({ code, signal })));

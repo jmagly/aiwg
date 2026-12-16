@@ -1977,6 +1977,8 @@ async function writeAiwgConfigUnlocked(projectDir: string, config: AiwgConfig, b
   const artifactDir = resolveProjectAiwgDir(projectDir);
   const artifactPath = join(artifactDir, CONFIG_FILENAME);
   if (beforeWrite && await beforeWrite(config)) return;
+  const { gateCapturedConfigWrite } = await import('./captured-config-gate.js');
+  await gateCapturedConfigWrite(projectDir, config);
   const content = JSON.stringify(config, null, 2) + '\n';
   const writeAtomic = (file: string) => atomicConfigWrite(file, content);
   await writeAtomic(localPath);

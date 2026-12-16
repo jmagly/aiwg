@@ -266,6 +266,117 @@
       }
     },
     {
+      "logicalName": "effects.host-isolation-qualification",
+      "id": "https://aiwg.io/schemas/effects/HostIsolationQualification.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/effects/HostIsolationQualification.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "host-isolation-qualification",
+          "boundary": "Named host lane public qualification record",
+          "path": "tools/testing/host-isolation-qualification.mjs"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/host-registry/isolation-qualification/valid-refusal.json",
+          "test/fixtures/host-registry/isolation-qualification/valid-shape-only-success.json"
+        ],
+        "invalid": [
+          "test/fixtures/host-registry/isolation-qualification/invalid-environmentCleared.json",
+          "test/fixtures/host-registry/isolation-qualification/invalid-noCredentials.json",
+          "test/fixtures/host-registry/isolation-qualification/invalid-noRepositoryMetadata.json",
+          "test/fixtures/host-registry/isolation-qualification/invalid-success-without-assertions.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "effects.host-key-registry",
+      "id": "https://aiwg.io/schemas/effects/HostKeyRegistry.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/effects/HostKeyRegistry.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "host-registry",
+          "boundary": "Closed host authority reader",
+          "path": "src/effects/host-registry/schema.mjs"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/host-registry/schema/valid-discovery-archive.json",
+          "test/fixtures/host-registry/schema/valid-all-providers.json",
+          "test/fixtures/host-registry/schema/valid-empty.json",
+          "test/fixtures/host-registry/schema/valid-strict-transit.json",
+          "test/fixtures/host-registry/schema/valid-strict-plugin.json",
+          "test/fixtures/host-registry/schema/valid-strict-hardware.json",
+          "test/fixtures/host-registry/schema/semantic-invalid-dangling-ref.json",
+          "test/fixtures/host-registry/schema/semantic-invalid-duplicate-id.json",
+          "test/fixtures/host-registry/schema/semantic-invalid-provider-in-workspace.json",
+          "test/fixtures/host-registry/schema/semantic-invalid-strict-same-key.json",
+          "test/fixtures/host-registry/schema/valid-apfs-shape-only.json",
+          "test/fixtures/host-registry/schema/valid-archive-invalid-key-only.json",
+          "test/fixtures/host-registry/schema/valid-dormant-subsystems.json",
+          "test/fixtures/host-registry/schema/valid-malformed-archive-cutoff.json",
+          "test/fixtures/host-registry/schema/semantic-invalid-archived-version-reset.json"
+        ],
+        "invalid": [
+          "test/fixtures/host-registry/schema/invalid-discovery-archive-name.json",
+          "test/fixtures/host-registry/schema/invalid-unknown-field.json",
+          "test/fixtures/host-registry/schema/invalid-missing-birthtime.json",
+          "test/fixtures/host-registry/schema/invalid-uid-header-field.json",
+          "test/fixtures/host-registry/schema/invalid-hardware-no-touch.json",
+          "test/fixtures/host-registry/schema/invalid-provider-kind.json",
+          "test/fixtures/host-registry/schema/invalid-native-namespace.json",
+          "test/fixtures/host-registry/schema/invalid-root-digest-prefix.json",
+          "test/fixtures/host-registry/schema/invalid-prototype-id.json",
+          "test/fixtures/host-registry/schema/invalid-unknown-version.json",
+          "test/fixtures/host-registry/schema/invalid-zero-birthtimeNs.json",
+          "test/fixtures/host-registry/schema/invalid-zero-inode.json",
+          "test/fixtures/host-registry/schema/invalid-archive-no-history.json",
+          "test/fixtures/host-registry/schema/invalid-malformed-archive-no-cutoff.json",
+          "test/fixtures/host-registry/schema/invalid-archived-version-one.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      },
+      "dependencies": [
+        {
+          "id": "https://aiwg.io/schemas/security/aiwg-artifact-trust-root.v1.schema.json"
+        }
+      ]
+    },
+    {
       "logicalName": "effects.authorization-bundle",
       "id": "https://aiwg.io/schemas/effects/AuthorizationBundle.v1.schema.json",
       "version": "1.0.0",

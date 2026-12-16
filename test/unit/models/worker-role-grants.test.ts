@@ -1,3 +1,4 @@
+import { rejectedSigningEnvironmentName } from '../../helpers/account-signing.js';
 // Authority controls: real files/sockets and descriptor integrity, no vendor or model calls.
 import { mkdtemp, mkdir, writeFile, readFile, symlink, link, rm, truncate } from 'node:fs/promises';
 import { writeFileSync } from 'node:fs';
@@ -31,7 +32,7 @@ describe('role named grants and bootstrap', () => {
   });
   it('drops all authority and loader handles while retaining only explicitly named ordinary variables', () => {
     const context = { envNames: ['PATH', 'API_KEY', 'SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR', 'DOCKER_HOST',
-      'CONTAINER_HOST', 'GPG_AGENT_INFO', 'AIWG_EFFECT_LEDGER_TEST_KEY', 'NODE_OPTIONS', 'LD_PRELOAD', 'AIWG_RESOLVE_IMPL_FROM'] };
+      'CONTAINER_HOST', 'GPG_AGENT_INFO', rejectedSigningEnvironmentName, 'NODE_OPTIONS', 'LD_PRELOAD', 'AIWG_RESOLVE_IMPL_FROM'] };
     const env = Object.fromEntries(context.envNames.map(name => [name, 'synthetic']));
     const observed = roleEnvironment(context, env, '/private/home');
     expect(observed.API_KEY).toBe('synthetic');

@@ -32,6 +32,8 @@ export async function refreshDurableAuthorization(ledger: EffectLedger, context:
           if (typeof p.context?.receiptEffectId === 'string') snapshot.receiptUses!.push(p.context.receiptEffectId);
           const actionDigest = p.context?.actionDigest;
           if (typeof actionDigest === 'string') snapshot.digestUses![actionDigest] = (snapshot.digestUses![actionDigest] ?? 0) + 1;
+          const actionUseDigest = p.context?.actionUseDigest;
+          if (typeof actionUseDigest === 'string' && actionUseDigest !== actionDigest) snapshot.digestUses![actionUseDigest] = (snapshot.digestUses![actionUseDigest] ?? 0) + 1;
           const grantEffectId = p.context?.grantEffectId;
           if (typeof grantEffectId !== 'string') snapshot.usageUnavailable = true;
           else snapshot.uses[grantEffectId] = (snapshot.uses[grantEffectId] ?? 0) + 1;
@@ -48,10 +50,10 @@ export async function refreshDurableAuthorization(ledger: EffectLedger, context:
 }
 
 /** Caller holds authorization-index lock, shared with grant recording and other consumers. */
-export async function recordDurableUse(ledger: EffectLedger, resolution: HitlResolution, receiptEffectId: string, actionDigest?: string) {
+export async function recordDurableUse(ledger: EffectLedger, resolution: HitlResolution, receiptEffectId: string, actionDigest?: string, actionUseDigest?: string) {
   const grant = resolution.authorizationGrant!;
   const context = { grantId: grant.grantId, grantEffectId: grant.effectId, grantRecordHash: grant.recordHash,
-    receiptEffectId, ...(actionDigest ? { actionDigest } : {}),
+    receiptEffectId, ...(actionDigest ? { actionDigest } : {}), ...(actionUseDigest && actionUseDigest !== actionDigest ? { actionUseDigest } : {}),
     ...(resolution.authorizationGrants ? { approvalDigest: payloadDigest(JSON.stringify(resolution.authorizationGrants)) } : {}), useId: randomUUID() };
   return recordIntent(ledger, { kind: AUTHORIZATION_USE_KIND, target: `x-authorization-use:${grant.grantId}`,
     context, payloadDigest: payloadDigest(JSON.stringify(context)) });

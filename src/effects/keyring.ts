@@ -108,7 +108,7 @@ export function activeKey(keyring: EffectKeyring): EffectKeyringKey {
   return keyring.keys.find(key => key.keyid === keyid)!;
 }
 
-export function createGenesisKeyring(scope: EffectScope, key: LedgerSigningKey, validFrom: string): EffectKeyring {
+export function createGenesisKeyring(scope: EffectScope, key: Pick<LedgerSigningKey, 'keyid' | 'publicKey'>, validFrom: string): EffectKeyring {
   return {
     schemaVersion: KEYRING_SCHEMA_VERSION,
     scope: structuredClone(scope),

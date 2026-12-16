@@ -1,3 +1,5 @@
+import { accountCliArgs, writeCliTestAccount } from '../../helpers/cli-test-account.mjs';
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Offline vendor-hook payloads use real signed roles and filesystem ceilings.
 import { readFileSync, readlinkSync } from 'node:fs';
 import { mkdir, readFile, writeFile, symlink, rm, chmod } from 'node:fs/promises';
@@ -115,9 +117,9 @@ describe('Claude per-launch role enforcement', () => {
     const encoded = Buffer.from(JSON.stringify(context)).toString('base64');
     const invoke = (payload: unknown, provider = 'claude') => new Promise<any>((resolve, reject) => {
       const encoded = Buffer.from(JSON.stringify({ ...context, provider })).toString('base64');
-      const child = execFile(process.execPath, ['tools/ralph-external/lib/worker-role-hook.mjs', encoded, payloadDigest(encoded)],
+      const child = execFile(process.execPath, accountCliArgs(writeCliTestAccount(context.cwd, testKeySeedHex('a')), [encoded, payloadDigest(encoded)], 'tools/ralph-external/lib/worker-role-hook.mjs'),
         { timeout: 20_000, env: { ...childTempEnv(), HOME: context.cwd, AIWG_CONFIG: join(context.cwd, '.config'), PATH: process.env.PATH,
-          NODE_ENV: 'test', AIWG_EFFECT_LEDGER_TEST_KEY: testKeySeedHex('a') } },
+          NODE_ENV: 'test' } },
         (error, stdout, stderr) => error && (error as any).code !== 2 ? reject(error) : resolve(stdout ? JSON.parse(stdout) : {
           hookSpecificOutput: { permissionDecision: 'deny', permissionDecisionReason: stderr } }));
       child.stdin!.end(JSON.stringify(payload));
@@ -175,11 +177,12 @@ describe('Claude per-launch role enforcement', () => {
     for (const payload of [null, {}, event('Bash'), event('Admin'), event('Read', ''), { ...event(), tool_input: {} }]) {
       expect((await resolveWorkerToolAction(context.cwd, role, scope, payload)).decision.decision).toBe('deny');
     }
-    expect((await resolveWorkerToolAction(context.cwd, role, { ...scope, allowedPaths: ['**'], forbiddenPaths: [] }, event('Read', '.env'))).decision.reason).toContain('protected action');
+    const broadRole = { ...role, permissions: { ...role.permissions, allowedPaths: ['**', '.env'] } };
+    expect((await resolveWorkerToolAction(context.cwd, broadRole, { ...scope, allowedPaths: ['**', '.env'], forbiddenPaths: [] }, event('Read', '.env'))).decision.reason).toContain('protected action');
     await expect(readRoleHookContext('bad', 'sha256:' + 'a'.repeat(64))).rejects.toThrow('digest mismatch');
     const encoded = Buffer.from(JSON.stringify({ ...context, scriptDigest: 'sha256:' + 'b'.repeat(64) })).toString('base64');
     await expect(readRoleHookContext(encoded, payloadDigest(encoded))).rejects.toThrow('hook changed');
-    await expect(promisify(execFile)(process.execPath, ['tools/ralph-external/lib/worker-role-hook.mjs', 'bad', 'bad'],
+    await expect(promisify(execFile)(process.execPath, accountCliArgs(writeCliTestAccount(context.cwd, testKeySeedHex('a')), ['bad', 'bad'], 'tools/ralph-external/lib/worker-role-hook.mjs'),
       { timeout: 10000, env: { ...childTempEnv(), HOME: context.cwd, PATH: process.env.PATH } })).rejects.toMatchObject({ code: 2 });
   });
   it('decodes chunked UTF-8 without changing the path being authorized and blocks oversized input', async () => {
@@ -241,7 +244,7 @@ describe('Claude per-launch role enforcement', () => {
 describe('probed OS role boundary and installation binding', () => {
   it('keeps host audit/receipt records outside a bounded unit after a successful probe', async () => {
     const { context } = await fixture(false, true);
-    vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+    vi.stubEnv('NODE_ENV', 'test'); installAccountSigning(testKeySeedHex('a'));
     const good: any = { mode: 'bwrap', backend: 'bwrap', ...Object.fromEntries(['writeConfinement', 'homeReadIsolation', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced'])) };
     const probe = vi.spyOn(namespaceProbe, 'probeVerificationIsolationCapabilities').mockReturnValue(good);
     const settings = await prepareRoleHookSettings(context);

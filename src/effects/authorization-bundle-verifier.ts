@@ -1,4 +1,5 @@
 // Pure offline verification: no filesystem, ledger reads, signing provider or network calls.
+import { CustodianLabelError } from '../security/custodian-label.js';
 import { canonicalJson, parseTrustRoot, publicKeyFingerprint, trustRootSigningBytes, verifyThresholdSignatures,
   type ArtifactTrustRoot } from '../security/artifact-trust.js';
 import { ARTIFACT_VERIFICATION_EXIT_CODES, type ArtifactVerificationStatus } from '../security/artifact-verifier.js';
@@ -44,7 +45,7 @@ export function verifyAuthorizationBundle(value: unknown, pinnedRoot: ArtifactTr
     if (canonicalJson(root) !== canonicalJson(bundle.trustRoot) || bundle.rootVersion !== root.signed.version) {
       return result('mismatched', 'TRUST_ROOT_MISMATCH');
     }
-  } catch { return result('malformed', 'MALFORMED_TRUST_ROOT'); }
+  } catch (error) { return result('malformed', error instanceof CustodianLabelError ? error.message : 'MALFORMED_TRUST_ROOT'); }
   if (!verifyThresholdSignatures(trustRootSigningBytes(root), root.signatures, root.signed.root.keyIds,
     root.signed.root.threshold, root.signed.identities).satisfied) return result('unknown-signer', 'TRUST_ROOT_SIGNATURE_INVALID');
   const now = Date.parse(at);

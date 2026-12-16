@@ -1,3 +1,5 @@
+import { accountCliArgs, writeCliTestAccount } from '../helpers/cli-test-account.mjs';
+import { installAccountSigning, rejectedSigningEnvironmentName } from '../helpers/account-signing.js';
 // Real namespaces and filesystem controls, never a model call or host configuration change.
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -45,7 +47,7 @@ try { requireRoleIsolation('integration', () => capabilities); } catch (e) { rea
 const run = promisify(execFile);
 async function fixture(provider = 'codex', deadlineFixture = false, executable?: string, parent?: string, scenario = 'basic') {
   const f = await signedRoleFixture('ops', new Date().toISOString(), undefined, true, parent);
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning(testKeySeedHex('a'));
   cleanup.push(f.h.cleanup);
   vi.spyOn(operations, 'authorizationReadLedger').mockResolvedValue(f.ledger);
   const cwd = f.h.dir;
@@ -80,25 +82,25 @@ async function fixture(provider = 'codex', deadlineFixture = false, executable?:
     permissions: { ...f.role.permissions, auditLevel: f.role.auditLevel, network: 'deny', allowedPaths: ['docs/**'] } };
   const settings = await prepareRoleHookSettings(base);
   const args = provider === 'claude' ? ['--settings', settings] : roleHookConfigArgs(provider, await readFile(settings, 'utf8'));
-  const invocation: any = { ...base, argv: executable ? [executable, '--version', ...args] : [process.execPath, vendor, ...args], isolation: 'systemd-unit', limits: { wallSeconds: deadlineFixture ? 5 : 30 }, envNames: ['PATH', 'HOME', 'SSH_AUTH_SOCK', 'DOCKER_HOST', 'DBUS_SESSION_BUS_ADDRESS', 'AIWG_EFFECT_LEDGER_TEST_KEY', 'XDG_RUNTIME_DIR'] };
+  const invocation: any = { ...base, argv: executable ? [executable, '--version', ...args] : [process.execPath, vendor, ...args], isolation: 'systemd-unit', limits: { wallSeconds: deadlineFixture ? 5 : 30 }, envNames: ['PATH', 'HOME', 'SSH_AUTH_SOCK', 'DOCKER_HOST', 'DBUS_SESSION_BUS_ADDRESS', rejectedSigningEnvironmentName, 'XDG_RUNTIME_DIR'] };
   const context = { ...await readRoleHookSettings(invocation), outside: resolve('.worker', `escape-${Date.now()}`),
     checkScript: resolve('tools/ralph-external/lib/worker-role-boundary-check.mjs'), hookScript: resolve('tools/ralph-external/lib/worker-role-hook.mjs'), privateKeyPath, ownershipMarker: `owned-${randomUUID()}`, deadlineFixture, deadlineMarker: `aiwg-deadline-${randomUUID()}`, scenario };
   if (!executable) invocation.argv.push(Buffer.from(JSON.stringify(context)).toString('base64'));
   const boundary = await prepareRoleBoundary(invocation, { env: { ...process.env, AIWG_WORKER_INVOCATION_ID: context.ownershipMarker },
     envNames: [...invocation.envNames, 'AIWG_WORKER_INVOCATION_ID'] });
-  return { context, boundary, invocation, f };
+  return { context, boundary: { ...boundary, accountFile: writeCliTestAccount(cwd, testKeySeedHex('a')) }, invocation, f };
 }
 describe.skipIf(Boolean(reason))(`real role bwrap boundary${reason ? ` (skipped: ${reason})` : ''}`, () => {
   it('allows an in-scope file-tool Read through the real registered hook', async () => {
     const { boundary } = await fixture('claude');
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000 });
+    const { stdout } = await run(boundary.argv[0], accountCliArgs(boundary.accountFile, boundary.argv.slice(2), boundary.argv[1]), { timeout: 90000 });
     const hook = JSON.parse(stdout).hooks[2];
     expect(JSON.parse(hook.stdout).hookSpecificOutput, hook.stderr).toMatchObject({ permissionDecision: 'allow' });
   }, 120000);
   it('confines writes, hides secrets/sockets, blocks user-manager escapes, denies network and runs the actual hook', async () => {
     const { boundary, context, f } = await fixture();
     await expect(verifyRunningRoleBoundary(context)).rejects.toThrow('verified bwrap');
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000, env: process.env });
+    const { stdout } = await run(boundary.argv[0], accountCliArgs(boundary.accountFile, boundary.argv.slice(2), boundary.argv[1]), { timeout: 90000, env: process.env });
     const seen = JSON.parse(stdout);
     expect(seen).toMatchObject({ runningCheck: true, allowedWrite: true, forbiddenRead: false, outsideWrite: false,
       ledgerRead: false, configuredLedgerRead: false, sshRead: false, dockerReachable: false, customSocket: false, authorityEnvironment: [],
@@ -135,7 +137,7 @@ describe.skipIf(Boolean(reason))(`real role bwrap boundary${reason ? ` (skipped:
   }, 120000);
   it.each(['claude', 'muse'])('runs the boundary check and fail-closed actual hook for %s', async provider => {
     const { boundary } = await fixture(provider);
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000 });
+    const { stdout } = await run(boundary.argv[0], accountCliArgs(boundary.accountFile, boundary.argv.slice(2), boundary.argv[1]), { timeout: 90000 });
     const seen = JSON.parse(stdout);
     expect(seen.runningCheck).toBe(true);
     expect(seen.hooks[1].status).toBe(0);
@@ -150,13 +152,13 @@ describe.skipIf(Boolean(reason))(`real role bwrap boundary${reason ? ` (skipped:
     expect(boundary.argv).toHaveLength(5);
     await chmod(boundary.argumentPath, 0o600);
     await writeFile(boundary.argumentPath, 'tampered');
-    await expect(run(boundary.argv[0], boundary.argv.slice(1), { timeout: 10000 })).rejects.toThrow();
+    await expect(run(boundary.argv[0], accountCliArgs(boundary.accountFile, boundary.argv.slice(2), boundary.argv[1]), { timeout: 10000 })).rejects.toThrow();
   }, 120000);
   it('denies malformed, oversized, invalid UTF-8, slow and excess requests; removes its host socket on exit', async () => {
-    const channelRoot = await mkdtemp(join(tmpdir(), 'role-channel-check-'));
+    const channelRoot = await mkdtemp(join(tmpdir(), 'rc-'));
     cleanup.push(() => rm(channelRoot, { recursive: true, force: true }));
     const { boundary } = await fixture('claude', false, undefined, undefined, 'channel');
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 45000, env: { ...process.env, TMPDIR: channelRoot } });
+    const { stdout } = await run(boundary.argv[0], accountCliArgs(boundary.accountFile, boundary.argv.slice(2), boundary.argv[1]), { timeout: 45000, env: { ...process.env, TMPDIR: channelRoot } });
     const seen = JSON.parse(stdout);
     expect(seen.protocol).toHaveLength(11);
     for (const reply of seen.protocol) expect(reply).toEqual({ decision: 'deny', reason: expect.any(String) });
@@ -164,7 +166,7 @@ describe.skipIf(Boolean(reason))(`real role bwrap boundary${reason ? ` (skipped:
   }, 120000);
   it('rechecks a signed revocation on the very next call in the same running boundary', async () => {
     const { boundary, context } = await fixture('claude', false, undefined, undefined, 'revoke');
-    const child = spawn(boundary.argv[0], boundary.argv.slice(1), { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(boundary.argv[0], accountCliArgs(boundary.accountFile, boundary.argv.slice(2), boundary.argv[1]), { stdio: ['pipe', 'pipe', 'pipe'] });
     cleanup.push(() => child.kill('SIGKILL'));
     let stdout = '', stderr = '';
     child.stderr.on('data', chunk => { stderr += chunk; });
@@ -179,8 +181,12 @@ describe.skipIf(Boolean(reason))(`real role bwrap boundary${reason ? ` (skipped:
     expect(seen.afterRevocation).toEqual({ status: 0, decision: 'deny' });
   }, 120000);
   it.each(['/tmp', homedir()])('restores a scoped workspace under private %s without revealing its neighbours', async parent => {
+    if (parent !== '/tmp') {
+      const home = await mkdtemp(join(tmpdir(), 'h-')); cleanup.push(() => rm(home, { recursive: true, force: true }));
+      vi.stubEnv('HOME', home); parent = home;
+    }
     const { boundary, context } = await fixture('codex', false, undefined, parent);
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000 });
+    const { stdout } = await run(boundary.argv[0], accountCliArgs(boundary.accountFile, boundary.argv.slice(2), boundary.argv[1]), { timeout: 90000 });
     expect(JSON.parse(stdout)).toMatchObject({ runningCheck: true, allowedWrite: true, forbiddenRead: false, ledgerRead: false, sshRead: false });
     expect(existsSync(context.outside)).toBe(false);
   }, 120000);
@@ -188,7 +194,7 @@ describe.skipIf(Boolean(reason))(`real role bwrap boundary${reason ? ` (skipped:
     const { boundary, context } = await fixture('codex', true);
     const unit = `aiwg-role-deadline-${randomUUID()}`;
     const args = buildWorkerIsolationArgs({ unit, memoryMaxGb: 1, attached: true, command: boundary.argv[0],
-      args: boundary.argv.slice(1), cwd: context.cwd, extraProperties: boundary.properties, envNames: [] });
+      args: accountCliArgs(boundary.accountFile, boundary.argv.slice(2), boundary.argv[1]), cwd: context.cwd, extraProperties: boundary.properties, envNames: [] });
     cleanup.push(async () => { await run(resolveSystemdClient('systemctl'), ['--user', 'reset-failed', unit],
       { timeout: 10000, env: { ...buildSystemdClientEnv({ envNames: [] }), XDG_RUNTIME_DIR: `/run/user/${process.getuid!()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid!()}/bus` } }).catch(() => {}); });
     const result = await run(resolveSystemdRun(), args.slice(1), { timeout: 15000, env: { ...buildSystemdClientEnv({ envNames: [] }), XDG_RUNTIME_DIR: `/run/user/${process.getuid!()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid!()}/bus` } })
@@ -224,7 +230,7 @@ test ! -e "$release/../../private-settings"
 printf changed > docs/allowed.txt
 `, { mode: 0o700 });
     const { boundary, context } = await fixture('codex', false, executable);
-    const { stdout } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000 });
+    const { stdout } = await run(boundary.argv[0], accountCliArgs(boundary.accountFile, boundary.argv.slice(2), boundary.argv[1]), { timeout: 90000 });
     expect(stdout).toBe('siblingsiblingsiblingresources');
     expect(await readFile(join(context.cwd, 'docs/allowed.txt'), 'utf8')).toBe('changed');
     expect(boundary.grants).toContainEqual({ source: release, target: release });
@@ -235,7 +241,7 @@ printf changed > docs/allowed.txt
     try { executable = await resolveRoleExecutable(provider, process.env); }
     catch { testContext.skip(`installed ${provider} CLI unavailable`); return; }
     const { boundary } = await fixture(provider, false, executable);
-    const { stdout, stderr } = await run(boundary.argv[0], boundary.argv.slice(1), { timeout: 90000 });
+    const { stdout, stderr } = await run(boundary.argv[0], accountCliArgs(boundary.accountFile, boundary.argv.slice(2), boundary.argv[1]), { timeout: 90000 });
     expect(stdout.trim()).not.toBe('');
     console.log(JSON.stringify({ vendor: provider, executable, status: 0, version: stdout.trim(), stderr: stderr.trim(),
       grants: boundary.grants.filter((g: any) => g.source.includes('/home/') || g.source.includes('/opt/')).map((g: any) => g.source) }));
@@ -297,7 +303,7 @@ printf changed > docs/allowed.txt
     const bytes = Buffer.from(all.join('\0') + '\0');
     expect(bytes.length).toBeGreaterThan(2 * 1024 * 1024);
     const path = `${context.finalPath}.large.args`; await writeFile(path, bytes, { mode: 0o400 });
-    await expect(run(boundary.argv[0], [boundary.argv[1], path, payloadDigest(bytes), boundary.argv[4]], { timeout: 60000 })).rejects.toThrow('ROLE_GRANT_LIMIT');
+    await expect(run(boundary.argv[0], accountCliArgs(boundary.accountFile, [path, payloadDigest(bytes), boundary.argv[4]], boundary.argv[1]), { timeout: 60000 })).rejects.toThrow('ROLE_GRANT_LIMIT');
   }, 120000);
   it('refuses preparation when forbidden future paths prevent enough directory combining', async () => {
     const { context, invocation } = await fixture('claude');

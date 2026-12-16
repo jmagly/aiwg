@@ -1,4 +1,6 @@
 // Resolve Jev references through the shared KV policy and host native secret store.
+import { HostRegistryError } from '../effects/host-registry/errors.mjs';
+import { guardJevCredential } from '../effects/host-registry/jev-guard.mjs';
 import { request as httpsRequest } from 'node:https';
 import { readFile } from 'node:fs/promises';
 import { createSecretStore } from '../auth/credential-store.js';
@@ -7,10 +9,11 @@ import type { JevOpenBaoReference } from '../config/jev-credential-reference.js'
 import { createOpenBaoKvResolver } from './openbao-kv-resolver.mjs';
 
 export class JevReferenceUnavailable extends Error {
-  constructor() { super('credential-unavailable'); }
+  constructor(readonly registryReason?: string) { super(registryReason ? `${registryReason}; inspect the account registry with its administrator.` : 'credential-unavailable'); }
 }
 
 const cache = new Map<string, Promise<string>>();
+let cacheRevision: string | undefined;
 const safeToken = (value: unknown): value is string => typeof value === 'string' && /^[\x21-\x7e]{1,4096}$/.test(value);
 
 /** Fixed diagnostics, no redirects, bounded body and deadline, verified TLS only. */
@@ -46,14 +49,23 @@ export async function resolveOpenBaoJev(ref: JevOpenBaoReference, env: NodeJS.Pr
     const addr = new URL(env.BAO_ADDR?.trim() || ref.addr || '');
     if (addr.protocol !== 'https:' || addr.username || addr.password || addr.search || addr.hash || addr.pathname !== '/'
       || env.NODE_TLS_REJECT_UNAUTHORIZED === '0' || process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') throw new JevReferenceUnavailable();
-    const key = JSON.stringify([addr.href, env.BAO_CACERT, ref]);
+    const [mount, , ...segments] = ref.path.split('/');
+    const coordinates = { origin: addr.origin, role: ref.auth.role, mount, path: segments.join('/') };
+    const revision = await guardJevCredential(coordinates);
+    if (cacheRevision !== revision) { cache.clear(); cacheRevision = revision; }
+    const key = JSON.stringify([revision, addr.href, env.BAO_CACERT, ref]);
     let pending = cache.get(key);
     if (!pending) {
-      pending = resolveReference(ref, addr, env).catch(() => { cache.delete(key); throw new JevReferenceUnavailable(); });
+      pending = resolveReference(ref, addr, env).catch(error => { cache.delete(key); throw error instanceof HostRegistryError ? error : new JevReferenceUnavailable(); });
       cache.set(key, pending);
     }
-    return await pending;
-  } catch { throw new JevReferenceUnavailable(); }
+    const result = await pending;
+    if (await guardJevCredential(coordinates) !== revision) { cache.delete(key); throw new JevReferenceUnavailable(); }
+    return result;
+  } catch (error) {
+    cache.clear();
+    throw error instanceof HostRegistryError ? new JevReferenceUnavailable(error.code) : error instanceof JevReferenceUnavailable ? error : new JevReferenceUnavailable();
+  }
 }
 
 async function resolveReference(ref: JevOpenBaoReference, addr: URL, env: NodeJS.ProcessEnv): Promise<string> {
@@ -66,6 +78,7 @@ async function resolveReference(ref: JevOpenBaoReference, addr: URL, env: NodeJS
       const read = (suffix: string) => createSecretStore({ service: 'aiwg.openbao', account: `${addr.origin}/${ref.auth.role}:${suffix}` }).loadSecret();
       const [roleId, secretId] = await Promise.all([read('role-id'), read('secret-id')]);
       if (!safeToken(roleId) || !safeToken(secretId)) throw new JevReferenceUnavailable();
+      await guardJevCredential({ origin: addr.origin, role: ref.auth.role, mount, path: segments.join('/') });
       const result = await requestJson(new URL('/v1/auth/approle/login', addr), 'POST', { 'content-type': 'application/json' }, ca,
         JSON.stringify({ role_id: roleId, secret_id: secretId }));
       const token = result.json?.auth?.client_token;

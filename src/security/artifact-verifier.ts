@@ -1,3 +1,4 @@
+import { normalizeCustodianLabel } from './custodian-label.js';
 import {
   ARTIFACT_TRUST_STATE_SCHEMA_VERSION,
   canonicalJson,
@@ -452,7 +453,7 @@ export async function verifyArtifact(input: ArtifactVerificationInput): Promise<
   const satisfied = scopedDelegations.find(delegation => {
     const groups = new Set(authenticated
       .filter(identity => delegation.keyIds.includes(identity.id))
-      .map(identity => identity.independenceGroup));
+      .map(identity => normalizeCustodianLabel(identity.independenceGroup)));
     return groups.size >= delegation.threshold;
   });
   const identities = authenticated.map(identity => identity.id).sort();

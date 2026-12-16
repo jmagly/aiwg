@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Ordinary calls bind their actual input, escalate conservatively, and never bypass native permissions.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
@@ -23,7 +24,7 @@ describe('ordinary-session authorization', () => {
   }
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-27T01:00:00Z'));
-    vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+    vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
     dir = await mkdtemp(join(tmpdir(), 'aiwg-session-hook-'));
     await mkdir(join(dir, '.aiwg')); await setting(true);
   });

@@ -1,8 +1,11 @@
+import { requiresHostAcceptance } from '../effects/host-registry/host-acceptance.js';
 // Role bundles reference the existing signed grant ledger, never a second authorization store.
 import { realpath, readFile } from 'node:fs/promises';
 import { authorizationEntries } from '../policy/authorization-operations.js';
 import { canonicalJson } from '../security/artifact-trust.js';
 import { authorizationScopeContains, type AuthorizationDelegationScope } from '../security/authorization-scope.js';
+import { exactRoleResource } from '../security/exact-role-authority.js';
+import { readHostGrantContext } from '../effects/host-registry/grant-policy.js';
 import { readAuthorizationTrust } from '../effects/authorization-trust.js';
 import { refreshDurableAuthorization } from '../policy/hitl-durable-store.js';
 import { isEffectSchemaValid } from '../effects/schema.js';
@@ -29,13 +32,14 @@ export function roleAuthorityScope(role: CompiledAccessRole, assignment: RoleAss
     resources: [`role:${role.digest}`, ...role.permissions.allowedPaths!.map(path => path === '**' ? '*' : path.replace(/\*\*$/, '*'))] };
 }
 export async function assertRoleDelegation(ledger: EffectLedger, role: CompiledAccessRole, assignment: RoleAssignment, delegationRef: string) {
-  const root = await readAuthorizationTrust(ledger.projectDir, ledger.now());
+  const root = requiresHostAcceptance(ledger) ? readHostGrantContext(ledger.projectDir, ledger.now()).root : await readAuthorizationTrust(ledger.projectDir, ledger.now());
   const delegation = root.signed.delegations.find(entry => entry.id === delegationRef);
   if (!delegation) throw new RoleAuthorizationError(role.name, `unknown delegation '${delegationRef}'`);
-  if (!delegation.authorizationScope || !authorizationScopeContains(delegation.authorizationScope, roleAuthorityScope(role, assignment))) {
+  if (!exactRoleResource(delegation.authorizationScope, `role:${role.digest}`)
+    || !delegation.authorizationScope || !authorizationScopeContains(delegation.authorizationScope, roleAuthorityScope(role, assignment))) {
     // admin-action consumes a single-use receipt; recurring bundle verification needs a
     // durable widening attestation with revocation/expiry semantics before it can reuse it.
-    throw new RoleAuthorizationError(role.name, 'authorization-tier-unavailable: the role needs more than its delegation allows, and no grant can widen it; narrow the role, or extend the delegation in a new signed trust root');
+    throw new RoleAuthorizationError(role.name, 'authorization-tier-unavailable: delegation does not bind this role and assignment or its permissions; narrow the role, or extend the delegation in a new signed trust root');
   }
 }
 export async function compileRoleBundle(ledger: EffectLedger, roleYaml: string, assignment: RoleAssignment, grantId: string): Promise<RoleBundle> {

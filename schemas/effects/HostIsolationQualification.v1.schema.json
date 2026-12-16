@@ -1,0 +1,348 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/effects/HostIsolationQualification.v1.schema.json",
+  "title": "Named host isolation qualification record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "runId",
+    "startedAt",
+    "finishedAt",
+    "runnerId",
+    "hostnameHash",
+    "os",
+    "appArmor",
+    "bwrapVersion",
+    "argvHash",
+    "bindListHash",
+    "fixture",
+    "assertions",
+    "lane",
+    "packageVersion",
+    "gitCommit",
+    "qualificationPassed",
+    "failures"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "aiwg.host-isolation-qualification.v1"
+    },
+    "runId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finishedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "runnerId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$"
+    },
+    "hostnameHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "os": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "kernel",
+        "version"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "kernel": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "appArmor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "profileHash"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "unknown",
+            "unconfined",
+            "confined"
+          ]
+        },
+        "profileHash": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "bwrapVersion": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "argvHash": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bindListHash": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fixture": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "filesystemUuid",
+            "profile",
+            "inode",
+            "birthtimeNs",
+            "resolution"
+          ],
+          "properties": {
+            "filesystemUuid": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "profile": {
+              "enum": [
+                "linux-ext4-v1",
+                "linux-xfs-v1"
+              ]
+            },
+            "inode": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            },
+            "birthtimeNs": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            },
+            "resolution": {
+              "const": "resolved-host-and-asserted-sandbox"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "assertions": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "identityMetadataReadOnly",
+            "noExposedBlockNodes",
+            "noRealHome",
+            "noCredentials",
+            "environmentCleared",
+            "noRepositoryMetadata",
+            "nestedNamespaceRefused",
+            "inode",
+            "birthtimeNs",
+            "filesystemUuid"
+          ],
+          "properties": {
+            "identityMetadataReadOnly": {
+              "const": true
+            },
+            "noExposedBlockNodes": {
+              "const": true
+            },
+            "noRealHome": {
+              "const": true
+            },
+            "noCredentials": {
+              "const": true
+            },
+            "environmentCleared": {
+              "const": true
+            },
+            "noRepositoryMetadata": {
+              "const": true
+            },
+            "nestedNamespaceRefused": {
+              "const": true
+            },
+            "inode": {
+              "type": "string"
+            },
+            "birthtimeNs": {
+              "type": "string"
+            },
+            "filesystemUuid": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exitCode",
+        "passed",
+        "failed",
+        "pending",
+        "total"
+      ],
+      "properties": {
+        "exitCode": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "packageVersion": {
+      "type": "string"
+    },
+    "gitCommit": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "qualificationPassed": {
+      "type": "boolean"
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z_]+$"
+      },
+      "maxItems": 16,
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "qualificationPassed": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "fixture": {
+            "type": "object"
+          },
+          "assertions": {
+            "type": "object"
+          },
+          "bwrapVersion": {
+            "type": "string"
+          },
+          "argvHash": {
+            "type": "string"
+          },
+          "bindListHash": {
+            "type": "string"
+          },
+          "gitCommit": {
+            "type": "string"
+          },
+          "failures": {
+            "maxItems": 0,
+            "type": "array"
+          },
+          "lane": {
+            "type": "object",
+            "properties": {
+              "exitCode": {
+                "const": 0
+              },
+              "failed": {
+                "const": 0
+              },
+              "pending": {
+                "const": 0
+              },
+              "total": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "passed": {
+                "minimum": 1,
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

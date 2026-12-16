@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Host-side role launch without real namespaces: hosts and CI containers that
 // lack bwrap must still exercise preparation, refusals, exits and signals.
 import { spawn } from 'node:child_process';
@@ -38,7 +39,7 @@ const enforced: any = { mode: 'bwrap', backend: 'bwrap', reason: 'fixture', ...O
 
 async function signed() {
   const f = await signedRoleFixture('ops', new Date().toISOString(), undefined, true); cleanup.push(f.h.cleanup);
-  vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', testKeySeedHex('a'));
+  vi.stubEnv('NODE_ENV', 'test'); installAccountSigning(testKeySeedHex('a'));
   for (const name of proxyNames) vi.stubEnv(name, undefined);
   const cwd = f.h.dir, config = emptyConfig(); config.effects = { tenant: 'local', project: 'example/repo' };
   await writeFile(join(cwd, '.aiwg/aiwg.config'), JSON.stringify(config));

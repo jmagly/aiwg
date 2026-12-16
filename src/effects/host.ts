@@ -1,8 +1,10 @@
 /** Shared host configuration for the effect ledger and its signing consumers. */
 import { basename, resolve } from 'node:path';
-import { createSecretStore, type SecretStore } from '../auth/credential-store.js';
-import { readAiwgConfig } from '../config/aiwg-config.js';
-import { DEFAULT_LEDGER_KEY_SERVICE, LEDGER_TEST_KEY_ENV, credentialStoreKeyProvider, environmentTestKeyProvider, type LedgerKeyProvider } from './keys.js';
+import { type SecretStore } from '../auth/credential-store.js';
+import { credentialStoreKeyProvider, type LedgerKeyProvider } from './keys.js';
+import { bindHostAcceptance } from './host-registry/host-acceptance.js';
+import { registeredStore, registeredKeyProvider } from './host-registry/selection.js';
+import { assertSigningPlatform } from './host-registry/environment.mjs';
 import { EffectLedgerError, usageError as usage } from './errors.js';
 import { openEffectLedger, type EffectLedger } from './ledger.js';
 import type { CheckpointSink } from './checkpoint-sinks.js';
@@ -12,7 +14,8 @@ import type { TrackerVerifierOptions } from './verifiers/tracker.js';
 
 export interface EffectKeyProviderConfig {
   /** `credential-store` (default): the host secret service. `file`: an explicit mode-0600 file fallback. */
-  type?: 'credential-store' | 'file';
+  type?: 'credential-store' | 'file' | 'registered';
+  ref?: string;
   service?: string;
   /** Defaults to `ledger/<tenant>/<project>/<subsystem>`. */
   account?: string;
@@ -53,16 +56,12 @@ function defaultProject(projectDir: string): string {
 
 async function hostConfig(projectDir: string): Promise<EffectHostConfig> {
   let config: unknown;
-  try { config = await readAiwgConfig(projectDir); }
+  try { config = await (await import('../config/aiwg-config.js')).readAiwgConfig(projectDir); }
   catch { throw new EffectLedgerError('usage', 'aiwg.config could not be read', 'config-unreadable'); }
   const effects = (config as { effects?: unknown } | null)?.effects;
   if (effects === undefined || effects === null) return {};
   if (typeof effects !== 'object' || Array.isArray(effects)) throw usage('aiwg.config effects must be an object', 'config-invalid');
   return effects as EffectHostConfig;
-}
-
-function testContext(env: NodeJS.ProcessEnv): boolean {
-  return env.VITEST === 'true' || env.NODE_ENV === 'test' || env.CI === 'true' || env.CI === '1';
 }
 
 export interface Session {
@@ -75,46 +74,38 @@ export interface Session {
 }
 
 export function keyStore(session: Session, role: 'current' | 'next'): SecretStore | null {
-  const { deps, config, account } = session;
-  if (deps.keyStore) return deps.keyStore(role, account);
-  if (session.env[LEDGER_TEST_KEY_ENV] && testContext(session.env)) return null;
-  const provider = config.keyProvider ?? {};
-  try {
-    if (provider.type === 'file') {
-      if (!provider.path) throw new Error('missing path');
-      const pathname = resolve(session.projectDir, provider.path);
-      return createSecretStore({ useFile: true, allowFile: true, pathname: role === 'next' ? `${pathname}.next` : pathname, service: DEFAULT_LEDGER_KEY_SERVICE, account });
-    }
-    if (provider.type !== undefined && provider.type !== 'credential-store') throw new Error('unknown provider');
-    return createSecretStore({ service: provider.service ?? DEFAULT_LEDGER_KEY_SERVICE, account: role === 'next' ? `${account}.next` : account });
-  } catch {
-    throw new EffectLedgerError('key-unavailable', 'Effect ledger key provider is not configured correctly on this host', 'key-provider-invalid');
-  }
+  assertSigningPlatform();
+  if (session.deps.keyStore) return session.deps.keyStore(role, session.account);
+  return registeredStore(session, role);
 }
 
 export function keyProvider(session: Session): LedgerKeyProvider {
-  const store = keyStore(session, 'current');
-  if (!store) return environmentTestKeyProvider(session.env);
-  return credentialStoreKeyProvider({ account: session.account, store, subsystem: session.scope.subsystem });
+  if (session.deps.keyStore) return { name: 'injected', async preflight() { assertSigningPlatform(); }, async load() {
+    assertSigningPlatform();
+    return credentialStoreKeyProvider({ account: session.account, store: session.deps.keyStore!('current', session.account), subsystem: session.scope.subsystem }).load();
+  } };
+  return registeredKeyProvider(session);
 }
 
 export function describeKeyProvider(session: Session): Record<string, string> {
-  if (session.deps.keyStore) return { type: 'injected', account: session.account };
-  if (session.env[LEDGER_TEST_KEY_ENV] && testContext(session.env)) return { type: 'environment-test-key' };
-  const provider = session.config.keyProvider ?? {};
-  if (provider.type === 'file') return { type: 'file', account: session.account };
-  return { type: 'credential-store', service: provider.service ?? DEFAULT_LEDGER_KEY_SERVICE, account: session.account };
+  if (session.deps.keyStore) {
+    const provider = session.config.keyProvider;
+    if (provider?.type === 'file') return { type: 'file', account: session.account };
+    if (provider?.type === 'credential-store') return { type: 'credential-store', service: provider.service ?? 'effects.aiwg.io', account: session.account };
+    return { type: 'injected', account: session.account };
+  }
+  return { type: 'registered', subsystem: session.scope.subsystem };
 }
 
 export function openLedger(session: Session, registry?: EffectVerifierRegistry): EffectLedger {
   const writer = session.config.writer ?? 'cli';
-  return openEffectLedger({
+  return bindHostAcceptance(openEffectLedger({
     projectDir: session.projectDir, scope: session.scope, writer, keyProvider: keyProvider(session),
     ...(session.deps.clock ? { clock: session.deps.clock } : {}),
     ...(session.deps.sink ? { sink: session.deps.sink } : {}),
     ...(registry ? { verifiers: registry } : {}),
     ...(session.deps.lockTimeoutMs ? { lockTimeoutMs: session.deps.lockTimeoutMs } : {}),
-  });
+  }), !session.deps.keyStore);
 }
 
 /** Resolve the same host scope and key provider for CLI and qualification evidence. */

@@ -25,7 +25,7 @@ export function authorizationRoot(tiers: AuthorizationTier[] = ['standard'], lab
       delegations: [{ id: 'operator-standard', parent: 'root', keyIds: ['operator@example.test'], threshold: 1,
         scope, authorizationScope: structuredClone(authorizationScope), notBefore: '2026-01-01T00:00:00Z', expiresAt: '2027-01-01T00:00:00Z' }],
       revocations: [], policy: { name: 'synthetic', requireMaterialDigests: false, maxFreezeSeconds: 86400, allowPolicyExempt: [] },
-    }, signatures: [],
+    }, signatures: [{ sig: 'unsigned-synthetic-placeholder' }],
   };
 }
 
@@ -39,8 +39,8 @@ export async function installAuthorizationRoot(projectDir: string, root: Artifac
   const stateFile = projectAiwgWritePath(projectDir, 'security', 'artifact-trust-state.json');
   const bytes = signedRoot(root);
   let state = bootstrapTrustRoot(bytes, sha256(bytes), now).state;
-  await mkdir(dirname(rootFile), { recursive: true });
-  await writeFile(rootFile, bytes); await writeFile(stateFile, JSON.stringify(state));
+  await mkdir(dirname(rootFile), { recursive: true, mode: 0o755 });
+  await writeFile(rootFile, bytes, { mode: 0o644 }); await writeFile(stateFile, JSON.stringify(state), { mode: 0o600 });
   return { rootFile, stateFile, async transition(next: ArtifactTrustRoot, at: string) {
     const nextBytes = signedRoot(next);
     state = verifyRootTransition(bytes, nextBytes, state, at).state;

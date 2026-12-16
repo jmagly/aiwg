@@ -9,8 +9,6 @@
  * - `credentialStoreKeyProvider`: the host secret service through the
  *   configurable credential store (`src/auth/credential-store.ts`). This is the
  *   production provider.
- * - `environmentTestKeyProvider`: a key injected through
- *   `AIWG_EFFECT_LEDGER_TEST_KEY`, honoured only under a test runner or CI.
  * - `staticKeyProvider`: an in-process key object, for embedding hosts and tests.
  */
 
@@ -55,6 +53,8 @@ export interface LedgerKeyProvider {
   /** A non-secret label for diagnostics. */
   readonly name: string;
   load(): Promise<LedgerSigningKey>;
+  /** Public host registration check before any persistent signing side effect. */
+  preflight?(): Promise<void>;
 }
 
 /** Parse a PKCS#8 PEM, base64 PKCS#8 DER, or 32-byte hex seed into an Ed25519 key. */
@@ -147,23 +147,6 @@ export function credentialStoreKeyProvider(options: CredentialStoreKeyProviderOp
       }
       cached = new LedgerSigningKey(parseLedgerPrivateKey(secret));
       return cached;
-    },
-  };
-}
-
-function testContext(env: NodeJS.ProcessEnv): boolean {
-  return env.VITEST === 'true' || env.NODE_ENV === 'test' || env.CI === 'true' || env.CI === '1';
-}
-
-/** Tests and CI only: a key injected through `AIWG_EFFECT_LEDGER_TEST_KEY`. */
-export function environmentTestKeyProvider(env: NodeJS.ProcessEnv = process.env): LedgerKeyProvider {
-  return {
-    name: 'environment-test-key',
-    async load() {
-      if (!testContext(env)) throw keyUnavailable(`${LEDGER_TEST_KEY_ENV} is honoured only under a test runner or CI`);
-      const value = env[LEDGER_TEST_KEY_ENV];
-      if (!value) throw keyUnavailable(`${LEDGER_TEST_KEY_ENV} is not set`);
-      return new LedgerSigningKey(parseLedgerPrivateKey(value));
     },
   };
 }

@@ -20,6 +20,8 @@ import { orchestrationConformanceFiles } from './test-lanes.mjs';
 export default defineConfig({
   root: path.resolve(import.meta.dirname, '..'),
   test: {
+    globalSetup: ['./test/helpers/default-home-setup.mjs'],
+    setupFiles: ['./test/helpers/default-home-isolation.mjs'],
     include: [
       'test/conformance/executor-v1/**/*.test.mjs',
       'test/conformance/fleet-workload-v1/**/*.test.mjs',

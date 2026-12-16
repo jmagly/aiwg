@@ -1,0 +1,84 @@
+{
+  "acceptedAfter": {
+    "rootSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "version": 2
+  },
+  "acceptedBefore": {
+    "rootSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "version": 1
+  },
+  "authorization": {
+    "at": "2026-12-15T12:00:00Z",
+    "method": "administrative",
+    "planDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "receiptEffectIds": [
+      "eff-fixture"
+    ]
+  },
+  "createdAt": "2026-12-15T12:00:00Z",
+  "files": [
+    {
+      "afterCopy": "/opt/fixture-journal/after-root",
+      "afterDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "beforeCopy": "/opt/fixture-journal/before-root",
+      "beforeDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "path": "/srv/fixture/.aiwg/security/artifact-trust-root.json"
+    }
+  ],
+  "id": "tx-fixture",
+  "operation": "policy-renew",
+  "phase": "prepared",
+  "plan": {
+    "acceptedAfter": {
+      "rootSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "version": 2
+    },
+    "acceptedBefore": {
+      "rootSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "version": 1
+    },
+    "categories": [
+      "admin.delegation.write"
+    ],
+    "configDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "publications": [],
+    "inputPreimages": [],
+    "operation": "policy-renew",
+    "policyPreimages": [],
+    "projectId": "fixture",
+    "reapprovalRequired": [],
+    "registryAfter": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "registryBefore": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "resources": [
+      ".aiwg/security/artifact-trust-root.json",
+      ".aiwg/security/artifact-trust-state.json"
+    ],
+    "attemptId": "a6c67928-70ec-49c6-85e4-4c8b91c9e92c",
+    "createdAt": "2026-12-15T12:00:00Z",
+    "affectedProjects": [],
+    "renewal": {
+      "preparedAt": "2026-12-15T18:00:00.000Z",
+      "sources": [
+        {
+          "source": {
+            "sourceId": "workspace-policy",
+            "sourcePath": "/home/someone/.bashrc",
+            "beforeDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "copyPaths": []
+          },
+          "beforeReviewedAt": "2026-10-01T00:00:00.000Z",
+          "beforeExpiresAt": "2026-10-31T00:00:00.000Z",
+          "afterReviewedAt": "2026-12-15T18:00:00.000Z",
+          "afterExpiresAt": "2027-01-14T18:00:00.000Z"
+        }
+      ]
+    },
+    "retirement": null
+  },
+  "projectId": "fixture",
+  "registryAfter": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "registryBefore": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "revisionAfter": 2,
+  "revisionBefore": 1,
+  "schemaVersion": "aiwg.host-key-transaction.v1"
+}

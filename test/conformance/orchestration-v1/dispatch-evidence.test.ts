@@ -1,3 +1,4 @@
+import { openEffectLedger } from '../../helpers/open-effect-ledger.js';
 /**
  * T-OG-09/10 S1 dispatch-evidence checkpoint (#2891, epic #2875).
  *
@@ -52,7 +53,6 @@ import {
   dispatchEffectTarget,
   hasSupervisorEvidence,
   loadSupervisorEvidence,
-  openEffectLedger,
   reconcileEffect,
   recordIntent,
   staticKeyProvider,

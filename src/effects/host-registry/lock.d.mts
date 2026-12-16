@@ -1,0 +1,3 @@
+// Typed internal lock callback; runtime ownership checks stay inside the registry library.
+import type { AccountRegistryPaths } from './files.mjs';
+export function withRegistryLock<T>(paths: AccountRegistryPaths, callback: (assertOwned: () => void) => T | Promise<T>): Promise<T>;

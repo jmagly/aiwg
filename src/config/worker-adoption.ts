@@ -184,6 +184,8 @@ export async function applyWorkerAdoption(project: string, proposal: WorkerPropo
       const next = await adoptedCandidate(proposal, options);
       const { digests, configBytes, modelsBytes } = next;
       const configCopies = [inputs[0], ...inputs.slice(4)];
+      const { gateCapturedConfigWrite } = await import('./captured-config-gate.js');
+      await gateCapturedConfigWrite(project, next.config);
       await requireAdministrativeAction(project, 'admin.config.apply', proposal.digest, resources,
         authority && ('grantId' in authority || 'digest' in authority) ? authority : {});
       // Keep the validated bytes durably before the first participating write.

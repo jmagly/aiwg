@@ -18,6 +18,7 @@ export * from '../memory/index.js';
 export * from '../storage/index.js';
 export * from '../security/threat-assessment-config.js';
 export * from '../security/artifact-verifier.js';
+export * from '../security/artifact-result.js';
 export * from '../security/artifact-attestation.js';
 export * from '../providers/transformation-receipt.js';
 export * from '../providers/transformation-receipt-integration.js';

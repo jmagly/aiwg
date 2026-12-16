@@ -24,7 +24,11 @@ const fixtureDir = 'test/fixtures/effects';
 const read = (file: string) => JSON.parse(readFileSync(path.join(rootDir, file), 'utf8'));
 const readText = (file: string) => readFileSync(path.join(rootDir, file), 'utf8');
 const manifest = read('schemas/catalog/domains/effects.json');
-const compiled = compileSchemaCatalog({ schemaVersion: '1', domains: [manifest] }, [manifest], { rootDir, inventoryRoots: [] });
+const repositorySchemas = read('schemas/catalog/domains/repository-json-schemas.json');
+const trustDependency = { ...repositorySchemas, artifacts: repositorySchemas.artifacts.filter((entry: any) =>
+  entry.id === 'https://aiwg.io/schemas/security/aiwg-artifact-trust-root.v1.schema.json') };
+const domains = [manifest, trustDependency];
+const compiled = compileSchemaCatalog({ schemaVersion: '1', domains }, domains, { rootDir, inventoryRoots: [] });
 const validator = new SchemaValidator(new SchemaResolver(compiled.catalog!, { rootDir }), { rootDir });
 const sha256Hex = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const listDir = (kind: 'valid' | 'invalid') => readdirSync(path.join(rootDir, fixtureDir, kind)).filter(f => f.endsWith('.json')).sort().map(f => `${fixtureDir}/${kind}/${f}`);
@@ -67,16 +71,26 @@ describe('effect ledger v1 schema catalog', () => {
   it('EFF-CAT-01 registers the effects domain with all versioned authorities', () => {
     expect(compiled.valid, JSON.stringify(compiled.diagnostics)).toBe(true);
     expect(read('schemas/catalog/catalog.json').domains).toContain('domains/effects.json');
-    expect(manifest.artifacts.map((entry: any) => entry.logicalName).sort()).toEqual(Object.values(ARTIFACTS).sort());
+    expect(manifest.artifacts.map((entry: any) => entry.logicalName).sort()).toEqual([...Object.values(ARTIFACTS), 'effects.host-key-registry', 'effects.host-isolation-qualification'].sort());
     expect(readdirSync(path.join(rootDir, 'schemas/effects')).sort()).toEqual([
       'AuthorizationBundle.v1.schema.json',
-      'AuthorizationGrant.v1.schema.json', 'AuthorizationGrant.v2.schema.json', 'EffectCheckpoint.v1.schema.json', 'EffectDecisionReconcile.v1.schema.json', 'EffectKeyRevocation.v1.schema.json', 'EffectKeyring.v1.schema.json', 'EffectRecord.v1.schema.json', 'EffectVerifierResult.v1.schema.json',
+      'AuthorizationGrant.v1.schema.json', 'AuthorizationGrant.v2.schema.json', 'EffectCheckpoint.v1.schema.json', 'EffectDecisionReconcile.v1.schema.json', 'EffectKeyRevocation.v1.schema.json', 'EffectKeyring.v1.schema.json', 'EffectRecord.v1.schema.json', 'EffectVerifierResult.v1.schema.json', 'HostIsolationQualification.v1.schema.json', 'HostKeyRegistry.v1.schema.json',
     ]);
   });
 
   it('EFF-CAT-02 lists every fixture file exactly once under its routed artifact', () => {
     for (const kind of ['valid', 'invalid'] as const) {
-      const listed = manifest.artifacts.flatMap((entry: any) => entry.fixtures[kind].map((file: string) => {
+      const host = manifest.artifacts.find((entry: any) => entry.logicalName === 'effects.host-key-registry');
+      const hostFixtures = read('test/fixtures/host-registry/schema/manifest.json').filter((entry: any) => entry.definition === 'registry' && entry.schemaValid === (kind === 'valid'))
+        .map((entry: any) => `test/fixtures/host-registry/schema/${entry.file}`).sort();
+      expect([...host.fixtures[kind]].sort()).toEqual(hostFixtures);
+      expect(new Set(host.fixtures[kind]).size).toBe(host.fixtures[kind].length);
+      const qualification = manifest.artifacts.find((entry: any) => entry.logicalName === 'effects.host-isolation-qualification');
+      const directory = 'test/fixtures/host-registry/isolation-qualification';
+      const expected = readdirSync(path.join(rootDir, directory)).filter(file => file.startsWith(kind === 'valid' ? 'valid-' : 'invalid-')).map(file => `${directory}/${file}`).sort();
+      expect([...qualification.fixtures[kind]].sort()).toEqual(expected);
+      for (const file of expected) expect(validator.validate('effects.host-isolation-qualification', read(file)).valid, file).toBe(kind === 'valid');
+      const listed = manifest.artifacts.filter((entry: any) => !['effects.host-key-registry', 'effects.host-isolation-qualification'].includes(entry.logicalName)).flatMap((entry: any) => entry.fixtures[kind].map((file: string) => {
         expect(artifactFor(file), file).toBe(entry.logicalName);
         return file;
       })).sort();

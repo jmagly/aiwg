@@ -10,14 +10,14 @@ import { workerSigningFixture } from './worker-qualification-signing.js';
 import { writeExecutable } from './write-executable.js';
 
 const exec = promisify(execFile);
-export async function doctorWorkerCliFixture() {
+export async function doctorWorkerCliFixture(registeredSelection = false) {
   const root = await mkdtemp(path.join(tmpdir(), 'aiwg-doctor-exit-'));
-  const installed = await workerInstalledFixture(root);
+  const installed = await workerInstalledFixture(root, process.cwd(), registeredSelection);
   const project = path.join(root, 'project');
-  const config = path.join(root, 'config');
+  const config = registeredSelection ? path.join(root, 'signing-fixture-account/.config/aiwg') : path.join(root, 'config');
   const bin = path.join(root, 'fake-bin');
   await mkdir(path.join(project, '.aiwg'), { recursive: true });
-  await mkdir(config, { mode: 0o700 });
+  await mkdir(config, { mode: 0o700, recursive: true });
   await mkdir(bin);
   // Installation identity must not depend on npm_execpath or npm beside the host Node.
   // Keep this offline manager outside PATH so provider discovery stays isolated.
@@ -44,7 +44,7 @@ else process.exit(90);
       accountScope: 'synthetic-account', quotaScope: 'synthetic-quota' } }, groups: { workers: { maxParallel: 1,
       execution: { sandbox: 'workspace-write', approval: 'never', transport: 'shell' },
       members: [{ id: 'primary', cli: 'codex', model: 'synthetic-model', roles: ['coding'] }] } } } }));
-  await workerSigningFixture(root, project);
+  await workerSigningFixture(root, project, registeredSelection);
   await mkdir(path.join(project, '.aiwg/frameworks'));
   await writeFile(path.join(project, '.aiwg/AIWG.md'), '# Synthetic workspace context\n');
   await writeFile(path.join(project, '.aiwg/frameworks/registry.json'), JSON.stringify({ version: '1', frameworks: [] }));

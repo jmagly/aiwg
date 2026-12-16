@@ -67,6 +67,17 @@ async function qualificationSnapshot(tree) {
   });
 }
 
+async function signingReady(tree) {
+  const { effectSession, openLedger, keyProvider } = await importImpl(import.meta.url, 'effects/host.js');
+  const { readLedgerKeyring } = await importImpl(import.meta.url, 'effects/ledger.js');
+  const session = await effectSession(tree);
+  const { selectedProvider } = await importImpl(import.meta.url, 'effects/host-registry/selection.js');
+  // Production preflight refuses an unregistered or uninitialized tree with its
+  // reviewed adopt/init command, before the legacy provisioning call can run.
+  await selectedProvider(session, true);
+  return !!await readLedgerKeyring(openLedger(session));
+}
+
 export async function prepareDispatchTree({ target, branch, base, repo = process.cwd(), from = process.cwd() }, runCli = cli) {
   const control = await realpath(from);
   repo = await realpath(treeGit(repo, ['rev-parse', '--show-toplevel']));
@@ -123,6 +134,7 @@ export async function prepareDispatchTree({ target, branch, base, repo = process
     managed = true;
     await checkProjection(tree, receipt.files, !receipt.ready);
     if (receipt.ready) {
+      await signingReady(tree);
       if (await qualificationSnapshot(tree) !== receipt.qualification) throw new Error('qualification drift: signing trust or approvals changed');
       const excluded = await readRegular(path.resolve(tree, treeGit(tree, ['rev-parse', '--git-path', 'info/exclude']))) ?? '';
       if (runtimeExcludes.some(line => !excluded.split(/\r?\n/).includes(line))) throw new Error('exclude drift; retained worktree');
@@ -133,7 +145,7 @@ export async function prepareDispatchTree({ target, branch, base, repo = process
     }
     await ensureExcludes(tree, treeGit);
     await applyProjection(tree, receipt.files, treeGit);
-    await runCli(tree, ['effect', 'keys', 'init', '--json']);
+    if (!await signingReady(tree)) await runCli(tree, ['effect', 'keys', 'init', '--json']);
     const report = await runCli(tree, ['doctor', '--probe-workers', '--qualify', '--yes', '--json']);
     if (report.qualification?.status !== 'recorded') throw new Error(`qualification blocked: ${JSON.stringify(report.qualification)}`);
     receipt.ready = true;
@@ -183,7 +195,19 @@ export async function removeDispatchTree({ target, repo: requestedRepo, from = p
     // Capture the configured store while its config still exists; no key values are read.
     const { effectSession, keyStore } = await importImpl(import.meta.url, 'effects/host.js');
     const session = await effectSession(tree);
-    const stores = ['current', 'next'].map(role => keyStore(session, role)).filter(Boolean);
+    let stores = [];
+    if (session.deps.keyStore) stores = ['current', 'next'].map(role => keyStore(session, role)).filter(Boolean);
+    else {
+      const { readPublicHostContext } = await importImpl(import.meta.url, 'security/trust-host-read.mjs');
+      let context;
+      try { context = readPublicHostContext(tree); }
+      catch (error) { if (error.code !== 'HOST_PROJECT_RETIRED') throw error; }
+      if (context) {
+        const argv = ['aiwg', 'effect', 'keys', 'unenroll', '--workspace', tree, '--expected-registry-digest', context.digest,
+          '--reason', 'remove the prepared worktree', context.project.adminPolicy === 'grant-required' ? '--dry-run' : '--interactive'];
+        throw new Error(`HOST_PROJECT_UNENROLL_REQUIRED: ${argv.map(word => `'${word.replaceAll("'", "'\\''")}'`).join(' ')}; then retry removal. Registered key material is retained.`);
+      }
+    }
     const { listWorkerApprovals, forgetWorkerApproval } = await importImpl(import.meta.url, 'models/worker-installation-store.mjs');
     if ((await listWorkerApprovals({ cwd: control })).some(row => row.workspace === tree)) {
       await forgetWorkerApproval({ cwd: control, workspace: tree, yes: true });

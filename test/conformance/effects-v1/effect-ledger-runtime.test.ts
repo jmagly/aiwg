@@ -1,3 +1,4 @@
+import { openEffectLedger } from '../../helpers/open-effect-ledger.js';
 /**
  * Effect ledger v1 runtime conformance (offline).
  *
@@ -19,7 +20,6 @@ import {
   keyringFailure,
   lookupEffect,
   memoryCheckpointSink,
-  openEffectLedger,
   verifyLedger,
   type EffectCheckpoint,
   type EffectKeyring,

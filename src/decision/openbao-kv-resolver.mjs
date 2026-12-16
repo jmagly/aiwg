@@ -1,3 +1,4 @@
+import { guardJevCredential } from '../effects/host-registry/jev-guard.mjs';
 // Shared exact-path OpenBao KV policy for runtime and qualification callers.
 export class CredentialResolutionError extends Error {
   constructor(category) {
@@ -45,6 +46,14 @@ export function createOpenBaoKvResolver(rawConfig, seams) {
   let token;
   let disposed = false;
   let seq = 0;
+  let guardRevision;
+  const guard = async target => {
+    let revision;
+    try { revision = await guardJevCredential({ origin: config.addr, role: config.appRole, mount: config.mount, path: target.path }); }
+    catch (error) { for (const bytes of cache.values()) bytes.fill(0); cache.clear(); throw error; }
+    if (guardRevision !== revision) { for (const bytes of cache.values()) bytes.fill(0); cache.clear(); guardRevision = revision; }
+    return revision;
+  };
   const record = (op, ref, outcome, httpStatus) => { entries.push({ seq: ++seq, op, ref, outcome, httpStatus }); };
   const login = () => {
     token ??= tokenProvider().then(value => { record('login', null, 'granted', null); return value; },
@@ -56,8 +65,10 @@ export function createOpenBaoKvResolver(rawConfig, seams) {
       if (disposed) throw new CredentialResolutionError('failed');
       const target = typeof ref === 'string' && REF.test(ref) ? config.refs[ref] : undefined;
       if (!target || !Object.hasOwn(config.refs, ref)) { record('read', REF.test(String(ref)) ? ref : 'invalid-ref', 'configuration', null); throw new CredentialResolutionError('configuration'); }
+      const revision = await guard(target);
       if (cache.has(ref)) return new Uint8Array(cache.get(ref));
       const value = await login();
+      if (await guard(target) !== revision) throw new CredentialResolutionError('configuration');
       const url = new URL(`/v1/${config.mount}/data/${target.path}`, config.addr);
       let response;
       try { response = await request(url, { 'X-Vault-Token': value, accept: 'application/json' }); }
@@ -70,6 +81,7 @@ export function createOpenBaoKvResolver(rawConfig, seams) {
       const field = target.field ?? (keys.length === 1 ? keys[0] : undefined);
       const secret = field !== undefined && data ? data[field] : undefined;
       if (typeof secret !== 'string' || !secret) { record('read', ref, status === 200 ? 'configuration' : 'failed', status); throw new CredentialResolutionError(status === 200 ? 'configuration' : 'failed'); }
+      if (await guard(target) !== revision) throw new CredentialResolutionError('configuration');
       record('read', ref, 'granted', status);
       const bytes = new TextEncoder().encode(secret);
       cache.set(ref, bytes);

@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Exercises signed-grant lookup at Flow's existing host approval boundary.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -28,7 +29,7 @@ const invokeNode = async ({ node }: any) => ({
 describe('Flow host-authored action authorization', () => {
   let dir: string;
   beforeEach(async () => {
-    vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+    vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
     vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
     dir = await processProject();
   });

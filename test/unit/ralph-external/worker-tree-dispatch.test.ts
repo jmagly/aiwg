@@ -5,14 +5,16 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { installedFixtureUnenrollScript } from '../../helpers/installed-fixture-unenroll.js';
 import { doctorWorkerCliFixture } from '../../helpers/doctor-worker-cli.js';
 import { installedHostResourceReaders } from '../../helpers/host-resource-handler.js';
+import { workerFixtureKeyPath } from '../../helpers/worker-fixture-key.mjs';
 
 const exec = promisify(execFile);
 const roots: string[] = [];
 afterEach(async () => { for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
 async function fixture() {
-  const f = await doctorWorkerCliFixture();
+  const f = await doctorWorkerCliFixture(true);
   roots.push(f.root);
   await symlink(execFileSync('which', ['git'], { encoding: 'utf8', timeout: 10_000, killSignal: 'SIGKILL' }).trim(), path.join(f.root, 'fake-bin/git'));
   const git = (args: string[], cwd = f.project, input?: string) => execFileSync('git', args,
@@ -43,6 +45,7 @@ async function fixture() {
     catch (error: any) { return { code: error.code, stdout: error.stdout ?? '', stderr: error.stderr ?? '' }; }
   };
   const target = path.join(f.root, 'writer');
+  const fixtureKeyPath = (tree: string) => workerFixtureKeyPath(path.join(f.root, 'signing-fixture-account'), tree);
   const prepare = (where = target, branch = 'writer') => run(['--prepare-worker-tree', where,
     '--branch', branch, '--base', base, '--from', f.project]);
   const resolve = async (where = target) => {
@@ -53,7 +56,9 @@ async function fixture() {
     { cwd: where, env: f.env, timeout: 60_000, killSignal: 'SIGKILL' }) }; }
     catch (error: any) { return { code: error.code, stdout: error.stdout ?? '', stderr: error.stderr ?? '' }; }
   };
-  return { ...f, git, base, run, target, prepare, resolve };
+  const script = await installedFixtureUnenrollScript(f.root, f.installed);
+  const unenroll = () => exec(process.execPath, [script, target], { cwd: f.project, env: f.env, timeout: 30000, killSignal: 'SIGKILL' });
+  return { ...f, git, base, run, target, prepare, resolve, fixtureKeyPath, unenroll };
 }
 
 describe('T-OG-04 worker tree dispatch preparation (#4623)', () => {
@@ -66,8 +71,8 @@ describe('T-OG-04 worker tree dispatch preparation (#4623)', () => {
     const config = JSON.parse(await readFile(configFile, 'utf8'));
     const control = JSON.parse(await readFile(path.join(f.project, '.aiwg/aiwg.config'), 'utf8'));
     expect(config.parallelism).toEqual(control.parallelism);
-    expect(config.effects.keyProvider.path).not.toBe(control.effects.keyProvider.path);
-    expect(config.effects.keyProvider.account).toMatch(/^worker-tree\//);
+    expect(config.effects).not.toHaveProperty('keyProvider');
+    expect(config.effects).not.toHaveProperty('approvalSigner');
     const resolved = await f.resolve();
     expect(resolved.code, resolved.stdout + resolved.stderr).toBe(0);
     expect(JSON.parse(resolved.stdout).status).toBe('eligible');
@@ -124,6 +129,7 @@ describe('T-OG-04 worker tree dispatch preparation (#4623)', () => {
     expect(again.code, again.stdout + again.stderr).toBe(0);
     expect(again.stdout.trim()).toBe(`${prepared.stdout.trim()} unchanged`);
     // Removal runs from control; the receipt must select the member's Git registry.
+    await f.unenroll();
     const removed = await f.run(['--remove-worker-tree', f.target]);
     expect(removed.code, removed.stdout + removed.stderr).toBe(0);
     expect(f.git(['worktree', 'list', '--porcelain'], member)).not.toContain(f.target);
@@ -139,20 +145,22 @@ describe('T-OG-04 worker tree dispatch preparation (#4623)', () => {
     const { repo, ...legacy } = JSON.parse(await readFile(file, 'utf8'));
     expect(repo).toBe(f.project);
     await writeFile(file, JSON.stringify(legacy));
+    await f.unenroll();
     const removed = await f.run(['--remove-worker-tree', f.target]);
     expect(removed.code, removed.stdout + removed.stderr).toBe(0);
     expect(f.git(['worktree', 'list', '--porcelain'])).not.toContain(f.target);
   }, 120_000);
 
-  it('serializes concurrent processes and gives every tree a distinct signing account and key', async () => {
+  it('serializes concurrent processes with distinct explicitly injected host fixture keys', async () => {
     const f = await fixture();
     const targets = [0, 1, 2, 3].map(n => path.join(f.root, `writer-${n}`));
     const results = await Promise.all(targets.map((target, n) => f.prepare(target, `writer-${n}`)));
     for (const result of results) expect(result.code, result.stdout + result.stderr).toBe(0);
     const configs = await Promise.all(targets.map(async target =>
       JSON.parse(await readFile(path.join(target, '.aiwg/aiwg.config'), 'utf8'))));
-    expect(new Set(configs.map(c => c.effects.keyProvider.account)).size).toBe(4);
-    const keys = await Promise.all(configs.map(c => readFile(c.effects.keyProvider.path, 'utf8')));
+    expect(new Set(configs.map(c => c.effects.project)).size).toBe(4);
+    for (const config of configs) expect(config.effects).not.toHaveProperty('keyProvider');
+    const keys = await Promise.all(targets.map(target => readFile(f.fixtureKeyPath(target), 'utf8')));
     expect(new Set(keys).size).toBe(4);
     for (const target of targets) {
       const resolved = await f.resolve(target);
@@ -189,16 +197,18 @@ describe('T-OG-04 worker tree dispatch preparation (#4623)', () => {
     expect(await readFile(path.join(unmanaged, 'personal'), 'utf8')).toBe('keep');
   }, 120_000);
 
-  it('retains dirty work, then removes a clean tree, its key and its approval idempotently', async () => {
+  it('retains dirty work, then unenrolls and removes a clean tree and approval while retaining its registered key', async () => {
     const f = await fixture();
     expect((await f.prepare()).code).toBe(0);
     const config = JSON.parse(await readFile(path.join(f.target, '.aiwg/aiwg.config'), 'utf8'));
     await writeFile(path.join(f.target, 'README.md'), 'personal work');
     expect((await f.run(['--remove-worker-tree', f.target])).code).toBe(1);
     await writeFile(path.join(f.target, 'README.md'), 'Synthetic base\n');
+    await f.unenroll();
     const result = await f.run(['--remove-worker-tree', f.target]);
     expect(result.code, result.stdout + result.stderr).toBe(0);
-    await expect(readFile(config.effects.keyProvider.path)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(config.effects).not.toHaveProperty('keyProvider');
+    expect((await readFile(f.fixtureKeyPath(f.target), 'utf8')).length).toBeGreaterThan(0);
     const approvals = JSON.parse(await readFile(path.join(f.config, 'worker-installations.json'), 'utf8'));
     expect(approvals.registrations.some((r: any) => r.installation.cwd === f.target)).toBe(false);
     expect((await f.run(['--remove-worker-tree', f.target])).code).toBe(0);
@@ -228,10 +238,12 @@ describe('T-OG-04 worker tree dispatch preparation (#4623)', () => {
     const again = await f.prepare();
     expect(again.code, again.stdout + again.stderr).toBe(0);
     expect(again.stdout).toContain('unchanged');
+    await f.unenroll();
     const result = await f.run(['--remove-worker-tree', f.target]);
     expect(result.code, result.stdout + result.stderr).toBe(0);
     await expect(readFile(configFile)).rejects.toMatchObject({ code: 'ENOENT' });
-    await expect(readFile(after.effects.keyProvider.path)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(after.effects).not.toHaveProperty('keyProvider');
+    expect((await readFile(f.fixtureKeyPath(f.target), 'utf8')).length).toBeGreaterThan(0);
     const approvals = JSON.parse(await readFile(path.join(f.config, 'worker-installations.json'), 'utf8'));
     expect(approvals.registrations.some((r: any) => r.installation.cwd === f.target)).toBe(false);
   }, 120_000);
@@ -245,13 +257,31 @@ describe('T-OG-04 worker tree dispatch preparation (#4623)', () => {
     config.parallelism.clis.codex.extraWritableRoots = ['/private/operator-value'];
     await writeFile(filename, JSON.stringify(config));
     const approvals = await readFile(path.join(f.config, 'worker-installations.json'), 'utf8');
-    const key = await readFile(config.effects.keyProvider.path, 'utf8');
+    const key = await readFile(f.fixtureKeyPath(f.target), 'utf8');
     const result = await f.run(['--remove-worker-tree', f.target]);
     expect(result.code).toBe(1);
     expect(result.stdout).toContain('.aiwg/aiwg.config#/parallelism/clis/codex/extraWritableRoots');
     expect(result.stdout + result.stderr).not.toContain('/private/operator-value');
     expect(await readFile(filename, 'utf8')).toBe(JSON.stringify(config));
-    expect(await readFile(config.effects.keyProvider.path, 'utf8')).toBe(key);
+    expect(config.effects).not.toHaveProperty('keyProvider');
+    expect(await readFile(f.fixtureKeyPath(f.target), 'utf8')).toBe(key);
     expect(await readFile(path.join(f.config, 'worker-installations.json'), 'utf8')).toBe(approvals);
+  }, 120_000);
+
+  it('retains a clean enrolled tree and names the required unenrollment before removing authority', async () => {
+    const f = await fixture();
+    expect((await f.prepare()).code).toBe(0);
+    const config = await readFile(path.join(f.target, '.aiwg/aiwg.config'), 'utf8');
+    const key = await readFile(f.fixtureKeyPath(f.target), 'utf8');
+    const approvals = await readFile(path.join(f.config, 'worker-installations.json'), 'utf8');
+    const result = await f.run(['--remove-worker-tree', f.target]);
+    expect(result.code).toBe(1);
+    expect(result.stdout + result.stderr).toContain('HOST_PROJECT_UNENROLL_REQUIRED');
+    expect(result.stdout + result.stderr).toContain("'--interactive'");
+    expect(result.stdout + result.stderr).toContain('Registered key material is retained.');
+    expect(await readFile(path.join(f.target, '.aiwg/aiwg.config'), 'utf8')).toBe(config);
+    expect(await readFile(f.fixtureKeyPath(f.target), 'utf8')).toBe(key);
+    expect(await readFile(path.join(f.config, 'worker-installations.json'), 'utf8')).toBe(approvals);
+    expect(f.git(['worktree', 'list', '--porcelain'])).toContain(f.target);
   }, 120_000);
 });

@@ -1,0 +1,4555 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiwg.io/schemas/effects/HostKeyRegistry.v1.schema.json",
+  "title": "Shared host key registry revision 4 \u2014 unreleased v1 proposal",
+  "$comment": "Design only. Root is registry; every companion definition is closed and versioned. Runtime semantic/OS checks are mandatory; no qualification is claimed.",
+  "$ref": "#/$defs/registry",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^(?!constructor$|prototype$)[a-z][a-z0-9-]{0,62}$"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "argvItem": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 4096,
+      "pattern": "^/[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "hex": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "decimal": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,30})$"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "origin": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^/@?#]+$",
+      "maxLength": 2048
+    },
+    "segment": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"
+    },
+    "kvPath": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}(/[A-Za-z0-9][A-Za-z0-9_.-]{0,127})*$",
+      "maxLength": 2048
+    },
+    "spki": {
+      "type": "string",
+      "pattern": "^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$",
+      "minLength": 60,
+      "maxLength": 60
+    },
+    "tier": {
+      "enum": [
+        "standard",
+        "administrative",
+        "break-glass"
+      ]
+    },
+    "subsystem": {
+      "enum": [
+        "review",
+        "job",
+        "delivery",
+        "custom"
+      ]
+    },
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "digest"
+      ]
+    },
+    "acceptedRoot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rootSha256": {
+          "$ref": "#/$defs/hex"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "rootSha256",
+        "version"
+      ]
+    },
+    "directory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "filesystemUuid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "inode": {
+          "$ref": "#/$defs/positiveDecimal"
+        },
+        "birthtimeNs": {
+          "$ref": "#/$defs/positiveDecimal"
+        },
+        "filesystemProfile": {
+          "enum": [
+            "linux-ext4-v1",
+            "linux-xfs-v1",
+            "macos-apfs-v1"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "filesystemUuid",
+        "inode",
+        "birthtimeNs",
+        "filesystemProfile"
+      ]
+    },
+    "dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "path",
+        "digest"
+      ]
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "version": {
+          "$ref": "#/$defs/label"
+        },
+        "ownerUid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mode": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4095
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dependency"
+          },
+          "maxItems": 256,
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "digest",
+        "version",
+        "dependencies"
+      ]
+    },
+    "escrow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/origin"
+        },
+        "mount": {
+          "$ref": "#/$defs/segment"
+        },
+        "path": {
+          "$ref": "#/$defs/kvPath"
+        }
+      },
+      "required": [
+        "origin",
+        "mount",
+        "path"
+      ]
+    },
+    "credentialInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "native"
+            },
+            "service": {
+              "const": "aiwg.effect-signing.inputs"
+            },
+            "account": {
+              "type": "string",
+              "pattern": "^input/[a-z][a-z0-9-]{0,62}$"
+            },
+            "toolRef": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "service",
+            "account",
+            "toolRef"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "private-file"
+            },
+            "path": {
+              "$ref": "#/$defs/path"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "path"
+          ]
+        }
+      ]
+    },
+    "auth": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "approle"
+            },
+            "mount": {
+              "$ref": "#/$defs/segment"
+            },
+            "role": {
+              "$ref": "#/$defs/segment"
+            },
+            "roleIdRef": {
+              "$ref": "#/$defs/id"
+            },
+            "secretIdRef": {
+              "$ref": "#/$defs/id"
+            },
+            "maxTtlSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "secretIdUseBudget": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "policyEvidence": {
+              "$ref": "#/$defs/evidenceRef"
+            }
+          },
+          "required": [
+            "method",
+            "mount",
+            "role",
+            "roleIdRef",
+            "secretIdRef",
+            "maxTtlSeconds",
+            "secretIdUseBudget",
+            "policyEvidence"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "const": "token-file"
+            },
+            "inputRef": {
+              "$ref": "#/$defs/id"
+            },
+            "policyEvidence": {
+              "$ref": "#/$defs/evidenceRef"
+            }
+          },
+          "required": [
+            "method",
+            "inputRef",
+            "policyEvidence"
+          ]
+        }
+      ]
+    },
+    "parsedTpmProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profileId": {
+          "const": "systemd259-user-host-tpm2-pcr7-sha256.v1"
+        },
+        "sealId": {
+          "const": "ef4ac136-79a9-480e-a7db-68897f9f165d"
+        },
+        "scopeFlags": {
+          "const": "7"
+        },
+        "seal": {
+          "const": "host+tpm2"
+        },
+        "scope": {
+          "const": "user"
+        },
+        "pcrBank": {
+          "const": "sha256"
+        },
+        "pcrMask": {
+          "const": "128"
+        }
+      },
+      "required": [
+        "profileId",
+        "sealId",
+        "scopeFlags",
+        "seal",
+        "scope",
+        "pcrBank",
+        "pcrMask"
+      ]
+    },
+    "provider": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "publicSpkiDer": {
+              "$ref": "#/$defs/spki"
+            },
+            "interaction": {
+              "enum": [
+                "none",
+                "required"
+              ]
+            },
+            "qualification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/evidenceRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "escrowLocations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/escrow"
+              },
+              "maxItems": 32,
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "kind": {
+              "const": "file"
+            },
+            "path": {
+              "$ref": "#/$defs/path"
+            },
+            "encoding": {
+              "enum": [
+                "pkcs8-base64",
+                "legacy-auto"
+              ]
+            },
+            "access": {
+              "enum": [
+                "managed",
+                "read-only"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "publicSpkiDer",
+            "interaction",
+            "qualification",
+            "escrowLocations",
+            "kind",
+            "path",
+            "encoding",
+            "access"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "publicSpkiDer": {
+              "$ref": "#/$defs/spki"
+            },
+            "interaction": {
+              "enum": [
+                "none",
+                "required"
+              ]
+            },
+            "qualification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/evidenceRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "escrowLocations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/escrow"
+              },
+              "maxItems": 32,
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "kind": {
+              "const": "keychain"
+            },
+            "service": {
+              "$ref": "#/$defs/label"
+            },
+            "account": {
+              "$ref": "#/$defs/label"
+            },
+            "toolRef": {
+              "$ref": "#/$defs/id"
+            },
+            "encoding": {
+              "enum": [
+                "pkcs8-base64",
+                "legacy-auto"
+              ]
+            },
+            "access": {
+              "enum": [
+                "managed",
+                "read-only"
+              ]
+            },
+            "keychainPath": {
+              "$ref": "#/$defs/path"
+            }
+          },
+          "required": [
+            "id",
+            "publicSpkiDer",
+            "interaction",
+            "qualification",
+            "escrowLocations",
+            "kind",
+            "service",
+            "account",
+            "toolRef",
+            "encoding",
+            "access"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "publicSpkiDer": {
+              "$ref": "#/$defs/spki"
+            },
+            "interaction": {
+              "const": "none"
+            },
+            "qualification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/evidenceRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "escrowLocations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/escrow"
+              },
+              "maxItems": 32,
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "kind": {
+              "const": "vault-kv-v2"
+            },
+            "origin": {
+              "$ref": "#/$defs/origin"
+            },
+            "caFile": {
+              "$ref": "#/$defs/path"
+            },
+            "mount": {
+              "$ref": "#/$defs/segment"
+            },
+            "path": {
+              "$ref": "#/$defs/kvPath"
+            },
+            "field": {
+              "$ref": "#/$defs/segment"
+            },
+            "kvVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "auth": {
+              "$ref": "#/$defs/auth"
+            },
+            "encoding": {
+              "const": "pkcs8-base64"
+            }
+          },
+          "required": [
+            "id",
+            "publicSpkiDer",
+            "interaction",
+            "qualification",
+            "escrowLocations",
+            "kind",
+            "origin",
+            "caFile",
+            "mount",
+            "path",
+            "field",
+            "kvVersion",
+            "auth",
+            "encoding"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "publicSpkiDer": {
+              "$ref": "#/$defs/spki"
+            },
+            "interaction": {
+              "const": "none"
+            },
+            "qualification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/evidenceRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "escrowLocations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/escrow"
+              },
+              "maxItems": 32,
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "kind": {
+              "const": "tpm-credential"
+            },
+            "blobPath": {
+              "$ref": "#/$defs/path"
+            },
+            "blobDigest": {
+              "$ref": "#/$defs/digest"
+            },
+            "name": {
+              "$ref": "#/$defs/segment"
+            },
+            "uid": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967294
+            },
+            "toolRef": {
+              "$ref": "#/$defs/id"
+            },
+            "parsedProfile": {
+              "$ref": "#/$defs/parsedTpmProfile"
+            },
+            "encoding": {
+              "const": "pkcs8-base64"
+            }
+          },
+          "required": [
+            "id",
+            "publicSpkiDer",
+            "interaction",
+            "qualification",
+            "escrowLocations",
+            "kind",
+            "blobPath",
+            "blobDigest",
+            "name",
+            "uid",
+            "toolRef",
+            "parsedProfile",
+            "encoding"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "publicSpkiDer": {
+              "$ref": "#/$defs/spki"
+            },
+            "interaction": {
+              "enum": [
+                "none",
+                "required"
+              ]
+            },
+            "qualification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/evidenceRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "escrowLocations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/escrow"
+              },
+              "maxItems": 32,
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "kind": {
+              "const": "onepassword"
+            },
+            "toolRef": {
+              "$ref": "#/$defs/id"
+            },
+            "configDir": {
+              "$ref": "#/$defs/path"
+            },
+            "accountId": {
+              "$ref": "#/$defs/segment"
+            },
+            "vaultId": {
+              "$ref": "#/$defs/segment"
+            },
+            "itemId": {
+              "$ref": "#/$defs/segment"
+            },
+            "fieldId": {
+              "$ref": "#/$defs/segment"
+            },
+            "session": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "const": "desktop"
+                    }
+                  },
+                  "required": [
+                    "mode"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": {
+                      "const": "service-account"
+                    },
+                    "inputRef": {
+                      "$ref": "#/$defs/id"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "inputRef"
+                  ]
+                }
+              ]
+            },
+            "dedicatedSigningVault": {
+              "const": true
+            },
+            "encoding": {
+              "const": "pkcs8-base64"
+            }
+          },
+          "required": [
+            "id",
+            "publicSpkiDer",
+            "interaction",
+            "qualification",
+            "escrowLocations",
+            "kind",
+            "toolRef",
+            "configDir",
+            "accountId",
+            "vaultId",
+            "itemId",
+            "fieldId",
+            "session",
+            "dedicatedSigningVault",
+            "encoding"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "publicSpkiDer": {
+              "$ref": "#/$defs/spki"
+            },
+            "interaction": {
+              "enum": [
+                "none",
+                "required"
+              ]
+            },
+            "qualification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/evidenceRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "escrowLocations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/escrow"
+              },
+              "maxItems": 32,
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "kind": {
+              "const": "bitwarden"
+            },
+            "toolRef": {
+              "$ref": "#/$defs/id"
+            },
+            "stateDir": {
+              "$ref": "#/$defs/path"
+            },
+            "server": {
+              "$ref": "#/$defs/origin"
+            },
+            "userId": {
+              "$ref": "#/$defs/segment"
+            },
+            "itemId": {
+              "$ref": "#/$defs/segment"
+            },
+            "sessionInputRef": {
+              "$ref": "#/$defs/id"
+            },
+            "dedicatedSigningAccount": {
+              "const": true
+            },
+            "field": {
+              "const": "password"
+            },
+            "encoding": {
+              "const": "pkcs8-base64"
+            }
+          },
+          "required": [
+            "id",
+            "publicSpkiDer",
+            "interaction",
+            "qualification",
+            "escrowLocations",
+            "kind",
+            "toolRef",
+            "stateDir",
+            "server",
+            "userId",
+            "itemId",
+            "sessionInputRef",
+            "dedicatedSigningAccount",
+            "field",
+            "encoding"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "publicSpkiDer": {
+              "$ref": "#/$defs/spki"
+            },
+            "interaction": {
+              "const": "none"
+            },
+            "qualification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/evidenceRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "escrowLocations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/escrow"
+              },
+              "maxItems": 32,
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "kind": {
+              "const": "transit"
+            },
+            "origin": {
+              "$ref": "#/$defs/origin"
+            },
+            "caFile": {
+              "$ref": "#/$defs/path"
+            },
+            "mount": {
+              "$ref": "#/$defs/segment"
+            },
+            "key": {
+              "$ref": "#/$defs/segment"
+            },
+            "keyVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "auth": {
+              "$ref": "#/$defs/auth"
+            }
+          },
+          "required": [
+            "id",
+            "publicSpkiDer",
+            "interaction",
+            "qualification",
+            "escrowLocations",
+            "kind",
+            "origin",
+            "caFile",
+            "mount",
+            "key",
+            "keyVersion",
+            "auth"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "publicSpkiDer": {
+              "$ref": "#/$defs/spki"
+            },
+            "interaction": {
+              "enum": [
+                "none",
+                "required"
+              ]
+            },
+            "qualification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/evidenceRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "escrowLocations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/escrow"
+              },
+              "maxItems": 32,
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "kind": {
+              "const": "plugin"
+            },
+            "toolRef": {
+              "$ref": "#/$defs/id"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/label"
+              },
+              "maxItems": 32,
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "protocol": {
+              "const": "aiwg-signer.v1"
+            },
+            "maxMessageBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1024
+            }
+          },
+          "required": [
+            "id",
+            "publicSpkiDer",
+            "interaction",
+            "qualification",
+            "escrowLocations",
+            "kind",
+            "toolRef",
+            "args",
+            "protocol",
+            "maxMessageBytes"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "publicSpkiDer": {
+              "$ref": "#/$defs/spki"
+            },
+            "interaction": {
+              "const": "required"
+            },
+            "qualification": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/evidenceRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "escrowLocations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/escrow"
+              },
+              "maxItems": 32,
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "kind": {
+              "const": "hardware"
+            },
+            "toolRef": {
+              "$ref": "#/$defs/id"
+            },
+            "moduleRef": {
+              "$ref": "#/$defs/id"
+            },
+            "serial": {
+              "$ref": "#/$defs/segment"
+            },
+            "slot": {
+              "$ref": "#/$defs/segment"
+            },
+            "protocol": {
+              "const": "aiwg-signer.v1"
+            },
+            "maxMessageBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1024
+            },
+            "pinPolicy": {
+              "const": "always"
+            },
+            "touchPolicy": {
+              "const": "always"
+            }
+          },
+          "required": [
+            "id",
+            "publicSpkiDer",
+            "interaction",
+            "qualification",
+            "escrowLocations",
+            "kind",
+            "toolRef",
+            "moduleRef",
+            "serial",
+            "slot",
+            "protocol",
+            "maxMessageBytes",
+            "pinPolicy",
+            "touchPolicy"
+          ]
+        }
+      ]
+    },
+    "legacySelector": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "file"
+            },
+            "path": {
+              "$ref": "#/$defs/path"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "keychain"
+            },
+            "service": {
+              "$ref": "#/$defs/label"
+            },
+            "account": {
+              "$ref": "#/$defs/label"
+            },
+            "keychainPath": {
+              "$ref": "#/$defs/path"
+            }
+          },
+          "required": [
+            "kind",
+            "service",
+            "account"
+          ]
+        }
+      ]
+    },
+    "routineBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "providerRef": {
+          "$ref": "#/$defs/id"
+        },
+        "legacySelector": {
+          "$ref": "#/$defs/legacySelector"
+        }
+      },
+      "required": [
+        "providerRef"
+      ]
+    },
+    "routine": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "review": {
+          "$ref": "#/$defs/routineBinding"
+        },
+        "job": {
+          "$ref": "#/$defs/routineBinding"
+        },
+        "delivery": {
+          "$ref": "#/$defs/routineBinding"
+        },
+        "custom": {
+          "$ref": "#/$defs/routineBinding"
+        }
+      },
+      "required": []
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal": {
+          "$ref": "#/$defs/label"
+        },
+        "tier": {
+          "$ref": "#/$defs/tier"
+        },
+        "providerRef": {
+          "$ref": "#/$defs/id"
+        },
+        "publicSpkiDer": {
+          "$ref": "#/$defs/spki"
+        },
+        "delegationIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 1024,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "mode": {
+          "enum": [
+            "legacy-bound",
+            "independent"
+          ]
+        }
+      },
+      "required": [
+        "principal",
+        "tier",
+        "providerRef",
+        "publicSpkiDer",
+        "delegationIds",
+        "mode"
+      ]
+    },
+    "retiredApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal": {
+          "$ref": "#/$defs/label"
+        },
+        "tier": {
+          "$ref": "#/$defs/tier"
+        },
+        "providerRef": {
+          "$ref": "#/$defs/id"
+        },
+        "publicSpkiDer": {
+          "$ref": "#/$defs/spki"
+        },
+        "delegationIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 1024,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "mode": {
+          "enum": [
+            "legacy-bound",
+            "independent"
+          ]
+        },
+        "retiredAt": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "principal",
+        "tier",
+        "providerRef",
+        "publicSpkiDer",
+        "delegationIds",
+        "mode",
+        "retiredAt"
+      ]
+    },
+    "formatFloor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subsystem": {
+          "$ref": "#/$defs/subsystem"
+        },
+        "minimumGrantVersion": {
+          "enum": [
+            1,
+            3
+          ]
+        },
+        "v3RecordVersion": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "minimumBundleVersion": {
+          "enum": [
+            1,
+            2
+          ]
+        }
+      },
+      "required": [
+        "subsystem",
+        "minimumGrantVersion",
+        "v3RecordVersion",
+        "minimumBundleVersion"
+      ]
+    },
+    "policyPreimage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/label"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "sourcePath": {
+          "$ref": "#/$defs/path"
+        }
+      },
+      "required": [
+        "sourceId",
+        "digest",
+        "sourcePath"
+      ]
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "workspace": {
+          "$ref": "#/$defs/directory"
+        },
+        "gitDir": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/directory"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "artifactRoot": {
+          "$ref": "#/$defs/directory"
+        },
+        "tenant": {
+          "$ref": "#/$defs/label"
+        },
+        "project": {
+          "$ref": "#/$defs/label"
+        },
+        "routine": {
+          "$ref": "#/$defs/routine"
+        },
+        "approvals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/approval"
+          },
+          "maxItems": 256,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "retiredApprovals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/retiredApproval"
+          },
+          "maxItems": 1024,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "acceptedStateDigest": {
+          "anyOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }]
+        },
+        "acceptedRoot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/acceptedRoot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approvalPolicy": {
+          "enum": [
+            "legacy-bound",
+            "strict-independent"
+          ]
+        },
+        "adminPolicy": {
+          "enum": [
+            "terminal-or-grant",
+            "grant-required"
+          ]
+        },
+        "ceilingPreimages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/policyPreimage"
+          },
+          "maxItems": 32,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "formatFloors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/formatFloor"
+          },
+          "maxItems": 4,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "archivedTrust": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/archivedTrust"
+          }
+        },
+        "dormantSubsystems": {
+          "type": "array",
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/subsystem"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "workspace",
+        "gitDir",
+        "artifactRoot",
+        "tenant",
+        "project",
+        "routine",
+        "approvals",
+        "retiredApprovals",
+        "acceptedRoot",
+        "approvalPolicy",
+        "adminPolicy",
+        "ceilingPreimages",
+        "formatFloors",
+        "archivedTrust",
+        "dormantSubsystems"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "archivedTrust": {
+                "type": "array",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "archivedTrust"
+            ]
+          },
+          "then": {
+            "properties": {
+              "acceptedRoot": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "rootSha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 2
+                      }
+                    },
+                    "required": [
+                      "rootSha256",
+                      "version"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "jevRefusal": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "approle"
+            },
+            "origin": {
+              "$ref": "#/$defs/origin"
+            },
+            "authMount": {
+              "$ref": "#/$defs/segment"
+            },
+            "role": {
+              "$ref": "#/$defs/segment"
+            }
+          },
+          "required": [
+            "kind",
+            "origin",
+            "authMount",
+            "role"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "kv-path"
+            },
+            "origin": {
+              "$ref": "#/$defs/origin"
+            },
+            "mount": {
+              "$ref": "#/$defs/segment"
+            },
+            "path": {
+              "$ref": "#/$defs/kvPath"
+            }
+          },
+          "required": [
+            "kind",
+            "origin",
+            "mount",
+            "path"
+          ]
+        }
+      ]
+    },
+    "tombstone": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "provider",
+            "tool",
+            "credential-input",
+            "project"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "retiredAt": {
+          "$ref": "#/$defs/time"
+        },
+        "recordDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "retirement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/retirement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "retiredAt",
+        "recordDigest",
+        "retirement"
+      ]
+    },
+    "registry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.host-key-registry.v1"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tool"
+          },
+          "maxItems": 128,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "credentialInputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/credentialInput"
+          },
+          "maxItems": 128,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/provider"
+          },
+          "maxItems": 128,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/project"
+          },
+          "maxItems": 256,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "jevRefusals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/jevRefusal"
+          },
+          "maxItems": 4096,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "tombstones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tombstone"
+          },
+          "maxItems": 8192,
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "revision",
+        "tools",
+        "credentialInputs",
+        "providers",
+        "projects",
+        "jevRefusals",
+        "tombstones"
+      ]
+    },
+    "fileSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "beforeDigest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "afterDigest": {
+          "anyOf": [
+            { "$ref": "#/$defs/digest" },
+            { "type": "null" }
+          ]
+        },
+        "beforeCopy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/path"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "afterCopy": {
+          "anyOf": [
+            { "$ref": "#/$defs/path" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "beforeDigest": { "type": "null" },
+            "beforeCopy": { "type": "null" },
+            "afterDigest": { "$ref": "#/$defs/digest" },
+            "afterCopy": { "$ref": "#/$defs/path" }
+          }
+        },
+        {
+          "properties": {
+            "beforeDigest": { "$ref": "#/$defs/digest" },
+            "beforeCopy": { "$ref": "#/$defs/path" },
+            "afterDigest": { "$ref": "#/$defs/digest" },
+            "afterCopy": { "$ref": "#/$defs/path" }
+          }
+        },
+        {
+          "properties": {
+            "beforeDigest": { "$ref": "#/$defs/digest" },
+            "beforeCopy": { "$ref": "#/$defs/path" },
+            "afterDigest": { "type": "null" },
+            "afterCopy": { "type": "null" }
+          }
+        }
+      ],
+      "required": [
+        "path",
+        "beforeDigest",
+        "afterDigest",
+        "beforeCopy",
+        "afterCopy"
+      ]
+    },
+    "authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "terminal",
+            "administrative",
+            "root-quorum-revocation"
+          ]
+        },
+        "planDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "receiptEffectIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 128,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "at": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "method",
+        "planDigest",
+        "receiptEffectIds",
+        "at"
+      ]
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "acceptForward": { "const": true },
+        "rebind": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "previousIdentities": {
+              "type": "array", "minItems": 1, "maxItems": 768,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "path": { "$ref": "#/$defs/path" },
+                  "identity": { "oneOf": [{ "$ref": "#/$defs/directory" }, { "type": "null" }] }
+                },
+                "required": ["path", "identity"]
+              }
+            }
+          },
+          "required": ["previousIdentities"]
+        },
+        "operation": {
+          "enum": [
+            "adopt",
+            "install",
+            "update",
+            "repin",
+            "restore",
+            "enroll",
+            "rebind",
+            "unenroll",
+            "strict-enable",
+            "register",
+            "remove",
+            "policy-write",
+            "policy-renew",
+            "stage-public",
+            "retire",
+            "repair-state",
+            "init",
+            "rotate"
+          ]
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "configDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "registryBefore": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "registryAfter": {
+          "$ref": "#/$defs/digest"
+        },
+        "acceptedBefore": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/acceptedRoot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "acceptedAfter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/acceptedRoot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 4,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 128,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "publications": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": { "$ref": "#/$defs/path" },
+              "beforeDigest": { "anyOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] },
+              "afterDigest": { "anyOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] }
+            },
+            "required": ["path", "beforeDigest", "afterDigest"]
+          }
+        },
+        "inputPreimages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "$ref": "#/$defs/path"
+              },
+              "digest": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/digest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "digest"
+            ]
+          },
+          "maxItems": 256,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "policyPreimages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/policyPreimage"
+          },
+          "maxItems": 32,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "reapprovalRequired": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reapproval"
+          },
+          "maxItems": 8192,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "attemptId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/time"
+        },
+        "affectedProjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "projectId": {
+                "$ref": "#/$defs/id"
+              },
+              "beforeRecordDigest": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/digest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "afterRecordDigest": {
+                "$ref": "#/$defs/digest"
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/label"
+                },
+                "maxItems": 4
+              },
+              "resources": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/label"
+                },
+                "maxItems": 128
+              }
+            },
+            "required": [
+              "projectId",
+              "beforeRecordDigest",
+              "afterRecordDigest",
+              "categories",
+              "resources"
+            ]
+          },
+          "maxItems": 256
+        },
+        "renewal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/policyRenewal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retirementAuthorization": { "$ref": "#/$defs/retirementAuthorization" },
+        "retirement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/retirement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "operation",
+        "projectId",
+        "configDigest",
+        "registryBefore",
+        "registryAfter",
+        "acceptedBefore",
+        "acceptedAfter",
+        "categories",
+        "resources",
+        "publications",
+        "inputPreimages",
+        "policyPreimages",
+        "reapprovalRequired",
+        "attemptId",
+        "createdAt",
+        "affectedProjects",
+        "renewal",
+        "retirement"
+      ],
+      "allOf": [
+        {
+          "if": { "properties": { "operation": { "const": "rebind" } }, "required": ["operation"] },
+          "then": { "properties": { "rebind": {} }, "required": ["rebind"] },
+          "else": { "not": { "properties": { "rebind": {} }, "required": ["rebind"] } }
+        },
+        {
+          "if": { "properties": { "acceptForward": { "const": true } }, "required": ["acceptForward"] },
+          "then": { "properties": { "operation": { "const": "update" } } }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "policy-renew"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "renewal": {
+                "$ref": "#/$defs/policyRenewal"
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "properties": {
+                "operation": {
+                  "const": "adopt"
+                }
+              },
+              "required": [
+                "operation"
+              ]
+            },
+            "then": {},
+            "else": {
+              "properties": {
+                "renewal": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "retire"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": ["retirementAuthorization"],
+            "properties": {
+              "retirementAuthorization": { "$ref": "#/$defs/retirementAuthorization" },
+              "retirement": {
+                "$ref": "#/$defs/retirement"
+              },
+              "renewal": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "retirement": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "journal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.host-key-transaction.v1"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "operation": {
+          "enum": [
+            "adopt",
+            "install",
+            "update",
+            "repin",
+            "restore",
+            "enroll",
+            "rebind",
+            "unenroll",
+            "strict-enable",
+            "register",
+            "remove",
+            "policy-write",
+            "policy-renew",
+            "stage-public",
+            "retire",
+            "repair-state",
+            "init",
+            "rotate"
+          ]
+        },
+        "phase": {
+          "enum": [
+            "prepared",
+            "root-published",
+            "state-published",
+            "committed"
+          ]
+        },
+        "registryBefore": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "registryAfter": {
+          "$ref": "#/$defs/digest"
+        },
+        "revisionBefore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740990
+        },
+        "revisionAfter": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "acceptedBefore": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/acceptedRoot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "acceptedAfter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/acceptedRoot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plan": {
+          "$ref": "#/$defs/plan"
+        },
+        "authorization": {
+          "$ref": "#/$defs/authorization"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fileSnapshot"
+          },
+          "maxItems": 32,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "createdAt": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "projectId",
+        "operation",
+        "phase",
+        "registryBefore",
+        "registryAfter",
+        "revisionBefore",
+        "revisionAfter",
+        "acceptedBefore",
+        "acceptedAfter",
+        "plan",
+        "authorization",
+        "files",
+        "createdAt"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "adopt"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "adopt"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "install"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "install"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "update"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "update"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "repin"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "repin"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "restore"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "restore"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "enroll"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "enroll"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "rebind"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "rebind"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "unenroll"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "unenroll"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "strict-enable"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "strict-enable"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "register"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "register"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "remove"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "remove"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "policy-write"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "policy-write"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "policy-renew"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "policy-renew"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "stage-public"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "stage-public"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "retire"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "retire"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "repair-state"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "repair-state"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "init"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "init"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "rotate"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "rotate"
+                  }
+                },
+                "required": [
+                  "operation"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "testOutcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/label"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "not-run"
+          ]
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidenceDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "durationMs",
+        "evidenceDigest"
+      ]
+    },
+    "qualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.host-key-qualification.v1"
+        },
+        "providerId": {
+          "$ref": "#/$defs/id"
+        },
+        "providerConfigDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "toolClosureDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "manifestDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtimeVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "kernelVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "brokerVersion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "budgetMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90000
+        },
+        "measuredMaxMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uidVerification": {
+          "enum": [
+            "authenticated-decrypt",
+            "not-applicable"
+          ]
+        },
+        "wrongUidRefused": {
+          "type": "boolean"
+        },
+        "wrongNameRefused": {
+          "type": "boolean"
+        },
+        "parsedProfile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/parsedTpmProfile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/testOutcome"
+          },
+          "maxItems": 256,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "acceptedAt": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "providerId",
+        "providerConfigDigest",
+        "toolClosureDigest",
+        "manifestDigest",
+        "runtimeVersion",
+        "kernelVersion",
+        "brokerVersion",
+        "clientVersion",
+        "budgetMs",
+        "measuredMaxMs",
+        "uidVerification",
+        "wrongUidRefused",
+        "wrongNameRefused",
+        "parsedProfile",
+        "outcomes",
+        "acceptedAt"
+      ]
+    },
+    "reapproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grantId": {
+          "$ref": "#/$defs/label"
+        },
+        "effectId": {
+          "$ref": "#/$defs/label"
+        },
+        "writer": {
+          "$ref": "#/$defs/label"
+        },
+        "reason": {
+          "enum": [
+            "legacy-format",
+            "approval-key-replaced",
+            "root-replaced",
+            "assignment-rebound"
+          ]
+        }
+      },
+      "required": [
+        "grantId",
+        "effectId",
+        "writer",
+        "reason"
+      ]
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "retirementAuthorization": { "$ref": "#/$defs/retirementAuthorization" },
+        "registryState": { "enum": ["enrolled", "not-enrolled", "needs-adopt", "repair-needed", "retired"] },
+        "schemaVersion": {
+          "const": "aiwg.host-key-result.v1"
+        },
+        "operation": {
+          "enum": [
+            "status",
+            "verify",
+            "inspect",
+            "install",
+            "adopt",
+            "register",
+            "remove",
+            "enroll",
+            "rebind",
+            "unenroll",
+            "strict-enable",
+            "update",
+            "repin",
+            "draft-init",
+            "draft-next",
+            "export-signing-bytes",
+            "attach-signature",
+            "inspect-file",
+            "inspect-bytes",
+            "policy-write",
+            "policy-renew",
+            "stage-public",
+            "retire",
+            "repair-state",
+            "init",
+            "rotate"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "installed",
+            "adopted",
+            "valid",
+            "historical",
+            "refused",
+            "not-enrolled",
+            "no-root",
+            "expired",
+            "pending",
+            "invalid",
+            "partial",
+            "draft"
+          ]
+        },
+        "review": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "plan": { "$ref": "#/$defs/plan" },
+            "project": { "$ref": "#/$defs/project" },
+            "providers": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/providerSummary" } },
+            "pendingProviders": {
+              "type": "array", "maxItems": 4,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "properties": { "id": { "$ref": "#/$defs/id" }, "kind": { "enum": ["file", "keychain"] } },
+                "required": ["id", "kind"]
+              }
+            }
+          },
+          "required": ["plan", "project", "providers", "pendingProviders"]
+        },
+        "reasonDetail": {
+          "type": "string",
+          "maxLength": 16384
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,127}$"
+        },
+        "exitCode": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ]
+        },
+        "independentCheck": {
+          "const": false
+        },
+        "diagnostic": {
+          "const": "No independent check."
+        },
+        "localAuthority": {
+          "type": "boolean"
+        },
+        "projectId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "acceptedRoot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/acceptedRoot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approvalPolicy": {
+          "anyOf": [
+            {
+              "enum": [
+                "legacy-bound",
+                "strict-independent"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "adminPolicy": {
+          "anyOf": [
+            {
+              "enum": [
+                "terminal-or-grant",
+                "grant-required"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rootSha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hex"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rootVersion": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "earlierApprovalsPreserved": {
+          "type": "boolean"
+        },
+        "reapprovalRequired": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reapproval"
+          },
+          "maxItems": 8192,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "remediationArgv": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argvItem"
+          },
+          "maxItems": 256,
+          "minItems": 0
+        },
+        "adoptArgv": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argvItem"
+          },
+          "maxItems": 256,
+          "minItems": 0
+        },
+        "operatorActionRequired": {
+          "type": "boolean"
+        },
+        "redacted": {
+          "type": "boolean"
+        },
+        "authoring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/authoringResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "administrativePaths": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/administrativePath"
+          },
+          "maxItems": 768
+        },
+        "pendingTransaction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/pendingTransaction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "planDigest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attemptId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/proposal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "operation",
+        "status",
+        "reason",
+        "exitCode",
+        "independentCheck",
+        "diagnostic",
+        "localAuthority",
+        "projectId",
+        "acceptedRoot",
+        "approvalPolicy",
+        "adminPolicy",
+        "rootSha256",
+        "rootVersion",
+        "earlierApprovalsPreserved",
+        "reapprovalRequired",
+        "remediationArgv",
+        "adoptArgv",
+        "operatorActionRequired",
+        "redacted",
+        "authoring",
+        "administrativePaths",
+        "pendingTransaction",
+        "planDigest",
+        "attemptId",
+        "proposal"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "draft-init"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authoring": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "draft-init"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "draft-next"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authoring": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "draft-next"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "export-signing-bytes"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authoring": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "export-signing-bytes"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "attach-signature"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authoring": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "attach-signature"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "inspect-file"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authoring": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "inspect-file"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "inspect-bytes"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authoring": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "inspect-bytes"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "not": {
+                  "enum": [
+                    "draft-init",
+                    "draft-next",
+                    "export-signing-bytes",
+                    "attach-signature",
+                    "inspect-file",
+                    "inspect-bytes"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authoring": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "draft-init",
+                  "draft-next",
+                  "export-signing-bytes",
+                  "attach-signature",
+                  "inspect-file",
+                  "inspect-bytes"
+                ]
+              },
+              "exitCode": {
+                "const": 0
+              }
+            },
+            "required": [
+              "operation",
+              "exitCode"
+            ]
+          },
+          "then": {
+            "properties": {
+              "authoring": {
+                "$ref": "#/$defs/authoringResult"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "inspect-bytes"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "rootSha256": {
+                "type": "null"
+              },
+              "authoring": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "inputKind": {
+                        "const": "signing-bytes"
+                      },
+                      "finalFingerprint": {
+                        "type": "null"
+                      },
+                      "signaturesAvailable": {
+                        "const": false
+                      },
+                      "progress": {
+                        "type": "null"
+                      },
+                      "createdOutput": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "inputKind",
+                      "finalFingerprint",
+                      "signaturesAvailable",
+                      "progress",
+                      "createdOutput"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "redacted": {
+                "const": true
+              }
+            },
+            "required": [
+              "redacted"
+            ]
+          },
+          "then": {
+            "properties": {
+              "adoptArgv": {
+                "type": "array",
+                "maxItems": 0
+              },
+              "remediationArgv": {
+                "type": "array",
+                "maxItems": 0
+              },
+              "administrativePaths": {
+                "type": "array",
+                "maxItems": 0
+              },
+              "authoring": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "createdOutput": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "operatorPath": {
+                                "type": "null"
+                              }
+                            },
+                            "required": [
+                              "operatorPath"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "pendingTransaction": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "resumeArgv": {
+                        "type": "array",
+                        "maxItems": 0
+                      }
+                    },
+                    "required": [
+                      "resumeArgv"
+                    ]
+                  }
+                ]
+              },
+              "proposal": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "operatorPath": {
+                        "type": "null"
+                      }
+                    },
+                    "required": [
+                      "operatorPath"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "positiveDecimal": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,30}$"
+    },
+    "quorumProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "threshold": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "validIdentityIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 1024
+        },
+        "normalizedGroups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 1024
+        },
+        "satisfied": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "threshold",
+        "validIdentityIds",
+        "normalizedGroups",
+        "satisfied"
+      ]
+    },
+    "signatureProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "oldQuorum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/quorumProgress"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "newQuorum": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/quorumProgress"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "missingPossession": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 1024
+        }
+      },
+      "required": [
+        "oldQuorum",
+        "newQuorum",
+        "missingPossession"
+      ]
+    },
+    "publicOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "draft",
+            "root",
+            "signing-bytes",
+            "public-key"
+          ]
+        },
+        "operatorPath": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/path"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "byteLength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "kind",
+        "operatorPath",
+        "digest",
+        "byteLength"
+      ]
+    },
+    "reportFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/label"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "digest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "subject",
+        "text",
+        "digest"
+      ]
+    },
+    "reportSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "root-members",
+            "identities",
+            "ceilings",
+            "delegations",
+            "policy",
+            "exemptions",
+            "marketplace",
+            "sigstore",
+            "revocations",
+            "changes"
+          ]
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reportFact"
+          },
+          "maxItems": 4096
+        }
+      },
+      "required": [
+        "kind",
+        "facts"
+      ]
+    },
+    "authoritySentence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "principal": {
+          "$ref": "#/$defs/id"
+        },
+        "keyFingerprint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sentence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "roleDigest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "roleName": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "abilities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+          },
+          "maxItems": 256
+        },
+        "agent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repo": {
+          "$ref": "#/$defs/label"
+        },
+        "environment": {
+          "$ref": "#/$defs/label"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "principal",
+        "keyFingerprint",
+        "sentence",
+        "roleDigest",
+        "roleName",
+        "abilities",
+        "agent",
+        "repo",
+        "environment",
+        "expiresAt"
+      ]
+    },
+    "inspectionReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lead": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "authorities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/authoritySentence"
+          },
+          "maxItems": 1024
+        },
+        "agentStatement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "fingerprintAdvice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reportSection"
+          },
+          "maxItems": 10
+        }
+      },
+      "required": [
+        "lead",
+        "authorities",
+        "agentStatement",
+        "fingerprintAdvice",
+        "sections"
+      ]
+    },
+    "rawScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/label"
+        },
+        "assetTypes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 1024
+        },
+        "namespaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 1024
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 1024
+        },
+        "tiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tier"
+          },
+          "maxItems": 3
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 1024
+        },
+        "repos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 1024
+        },
+        "environments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 1024
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+          },
+          "maxItems": 1024
+        }
+      },
+      "required": [
+        "subject",
+        "assetTypes",
+        "namespaces",
+        "channels",
+        "tiers",
+        "categories",
+        "repos",
+        "environments",
+        "resources"
+      ]
+    },
+    "signingPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "byteLength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "digest",
+        "byteLength"
+      ]
+    },
+    "authoringResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "draft-init",
+            "draft-next",
+            "export-signing-bytes",
+            "attach-signature",
+            "inspect-file",
+            "inspect-bytes"
+          ]
+        },
+        "inputKind": {
+          "enum": [
+            "draft",
+            "root",
+            "signing-bytes",
+            "flags"
+          ]
+        },
+        "report": {
+          "$ref": "#/$defs/inspectionReport"
+        },
+        "rawScopes": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/rawScope"
+              },
+              "maxItems": 1024
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "$ref": "#/$defs/signingPayload"
+        },
+        "finalFingerprint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signaturesAvailable": {
+          "type": "boolean"
+        },
+        "progress": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/signatureProgress"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdOutput": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/publicOutput"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "inputKind",
+        "report",
+        "rawScopes",
+        "payload",
+        "finalFingerprint",
+        "signaturesAvailable",
+        "progress",
+        "createdOutput"
+      ]
+    },
+    "administrativePath": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "category": {
+          "enum": [
+            "admin.delegation.write",
+            "admin.policy.write",
+            "admin.effect-keys.write"
+          ]
+        },
+        "usable": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,127}$"
+        },
+        "remediationArgv": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argvItem"
+          },
+          "maxItems": 256
+        }
+      },
+      "required": [
+        "projectId",
+        "category",
+        "usable",
+        "reason",
+        "remediationArgv"
+      ]
+    },
+    "archivedTrust": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "archiveId",
+        "rootDigest",
+        "stateDigest",
+        "reason",
+        "historyDigest",
+        "highestRootVersion"
+      ],
+      "properties": {
+        "archiveId": {
+          "$ref": "#/$defs/id"
+        },
+        "rootDigest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stateDigest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/label"
+        },
+        "approvalHistoryDigest": { "$ref": "#/$defs/digest" },
+        "discoveredFiles": {
+          "type": "array", "maxItems": 16, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["sourcePath", "digest", "archiveName"],
+            "properties": {
+              "sourcePath": { "$ref": "#/$defs/path" },
+              "digest": { "$ref": "#/$defs/digest" },
+              "archiveName": { "type": "string", "pattern": "^[a-f0-9]{64}-artifact-trust-(root|state)\\.json$" }
+            }
+          }
+        },
+        "historyDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "highestRootVersion": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "providerSummary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "publicSpkiDer", "interaction"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["file", "keychain", "vault-kv-v2", "tpm-credential", "onepassword", "bitwarden", "transit", "plugin", "hardware"] },
+        "publicSpkiDer": { "$ref": "#/$defs/spki" },
+        "interaction": { "enum": ["none", "required"] }
+      }
+    },
+    "pendingTransaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "projectId",
+        "resumeArgv"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "resumeArgv": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/argvItem"
+          }
+        }
+      }
+    },
+    "preEnrollmentAdminRepair": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.host-key-admin-repair.v1"
+        },
+        "workspace": {
+          "$ref": "#/$defs/path"
+        },
+        "expectedConfigDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "renewal": {
+          "$ref": "#/$defs/policyRenewal"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "workspace",
+        "expectedConfigDigest",
+        "renewal"
+      ]
+    },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "operatorPath",
+        "digest",
+        "byteLength"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "admin-plan",
+            "admin-repair"
+          ]
+        },
+        "operatorPath": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/path"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "byteLength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576
+        }
+      }
+    },
+    "policyPath": {
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^/(?:[^/\\x00-\\x1f\\x7f]+/)*\\.aiwg/aiwg\\.config$"
+    },
+    "policySource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/id"
+        },
+        "sourcePath": {
+          "$ref": "#/$defs/policyPath"
+        },
+        "beforeDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "copyPaths": {
+          "type": "array",
+          "maxItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 4096,
+            "pattern": "^/(?:[^/\\x00-\\x1f\\x7f]+/)*aiwg\\.config$"
+          }
+        }
+      },
+      "required": [
+        "sourceId",
+        "sourcePath",
+        "beforeDigest",
+        "copyPaths"
+      ]
+    },
+    "renewalSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/policySource"
+        },
+        "beforeReviewedAt": {
+          "$ref": "#/$defs/time"
+        },
+        "beforeExpiresAt": {
+          "$ref": "#/$defs/time"
+        },
+        "afterReviewedAt": {
+          "$ref": "#/$defs/time"
+        },
+        "afterExpiresAt": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "source",
+        "beforeReviewedAt",
+        "beforeExpiresAt",
+        "afterReviewedAt",
+        "afterExpiresAt"
+      ]
+    },
+    "policyRenewal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preparedAt": {
+          "$ref": "#/$defs/time"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/renewalSource"
+          },
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "preparedAt",
+        "sources"
+      ]
+    },
+    "retirementAuthorization": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "properties": { "method": { "const": "sibling-grant" }, "projectId": { "$ref": "#/$defs/id" } },
+          "required": ["method", "projectId"]
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "properties": { "method": { "const": "terminal-only" } },
+          "required": ["method"]
+        }
+      ]
+    },
+    "retirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "projectId": {
+          "$ref": "#/$defs/id"
+        },
+        "reason": {
+          "enum": [
+            "root-expired",
+            "workspace-absent"
+          ]
+        },
+        "observedAt": {
+          "$ref": "#/$defs/time"
+        },
+        "recordDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "projectId",
+        "reason",
+        "observedAt",
+        "recordDigest"
+      ]
+    },
+    "historyIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "identityId": {
+          "$ref": "#/$defs/label"
+        },
+        "spkiSha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "identityDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "identityId",
+        "spkiSha256",
+        "identityDigest"
+      ]
+    },
+    "archivedRevocation": {
+      "$ref": "https://aiwg.io/schemas/security/aiwg-artifact-trust-root.v1.schema.json#/$defs/revocation"
+    },
+    "archivedApproval": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "grantId": { "$ref": "#/$defs/label" },
+        "effectId": { "$ref": "#/$defs/label" },
+        "writer": { "$ref": "#/$defs/label" },
+        "principal": { "anyOf": [{ "$ref": "#/$defs/label" }, { "type": "null" }] },
+        "tier": { "$ref": "#/$defs/tier" },
+        "delegationRef": { "anyOf": [{ "$ref": "#/$defs/label" }, { "type": "null" }] },
+        "publicSpkiDer": { "$ref": "#/$defs/spki" },
+        "createdAt": { "$ref": "#/$defs/time" },
+        "recordedAt": { "$ref": "#/$defs/time" }
+      },
+      "required": ["grantId", "effectId", "writer", "principal", "tier", "delegationRef", "publicSpkiDer", "createdAt", "recordedAt"]
+    },
+    "archivedApprovals": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "schemaVersion": { "const": "aiwg.host-archived-approvals.v1" },
+        "entries": { "type": "array", "maxItems": 8192, "items": { "$ref": "#/$defs/archivedApproval" } }
+      },
+      "required": ["schemaVersion", "entries"]
+    },
+    "archiveHistory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "parsed": {
+          "type": "boolean"
+        },
+        "highestRootVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "revocations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/archivedRevocation"
+          },
+          "minItems": 0,
+          "maxItems": 4096,
+          "uniqueItems": true
+        },
+        "identities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/historyIdentity"
+          },
+          "minItems": 0,
+          "maxItems": 4096,
+          "uniqueItems": true
+        },
+        "delegationIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "minItems": 0,
+          "maxItems": 4096,
+          "uniqueItems": true
+        },
+        "approvalCutoff": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blockedSpkis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/digest"
+          },
+          "minItems": 0,
+          "maxItems": 4096,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "parsed",
+        "highestRootVersion",
+        "revocations",
+        "identities",
+        "delegationIds",
+        "approvalCutoff",
+        "blockedSpkis"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "parsed": {
+                "const": true
+              }
+            },
+            "required": [
+              "parsed"
+            ]
+          },
+          "then": {
+            "properties": {
+              "highestRootVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "approvalCutoff": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "approvalCutoff": {
+                "$ref": "#/$defs/time"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

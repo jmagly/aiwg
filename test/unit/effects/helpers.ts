@@ -1,3 +1,4 @@
+import { openEffectLedger } from '../../helpers/open-effect-ledger.js';
 /** Shared offline fixtures for the effect ledger unit tests. */
 import { createHash, createPrivateKey, type KeyObject } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -5,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   memoryCheckpointSink,
-  openEffectLedger,
   payloadDigest,
   staticKeyProvider,
   type CheckpointSink,

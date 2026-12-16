@@ -1,3 +1,5 @@
+import { accountSigningProvider } from '../../helpers/account-signing.js';
+import { accountContext } from '../../../src/effects/host-registry/account-context.mjs';
 /**
  * Ledger key providers: the host secret service through the configurable
  * credential store, the test-only environment key, and key-material
@@ -13,10 +15,8 @@ import { FileSecretStore, MemorySecretStore, type CommandRunner } from '../../..
 import {
   DEFAULT_LEDGER_KEY_SERVICE,
   EffectLedgerError,
-  LEDGER_TEST_KEY_ENV,
   LedgerSigningKey,
   credentialStoreKeyProvider,
-  environmentTestKeyProvider,
   generateLedgerKeySecret,
 } from '../../../src/effects/index.js';
 import { keyStoreError } from '../../../src/effects/keys.js';
@@ -85,13 +85,13 @@ describe('ledger key providers', () => {
     }
   });
 
-  it('EFF-KEY-04 the environment test key is honoured only under a test runner or CI', async () => {
+  it('EFF-KEY-04 the synthetic key requires a directly supplied account context', async () => {
     const seed = testKeySeedHex('env');
-    await expect(environmentTestKeyProvider({ [LEDGER_TEST_KEY_ENV]: seed }).load()).rejects.toMatchObject({ code: 'key-unavailable' });
-    await expect(environmentTestKeyProvider({ VITEST: 'true' }).load()).rejects.toMatchObject({ code: 'key-unavailable' });
-    const key = await environmentTestKeyProvider({ VITEST: 'true', [LEDGER_TEST_KEY_ENV]: seed }).load();
+    await expect(accountSigningProvider(undefined, seed).load()).rejects.toMatchObject({ code: 'key-unavailable' });
+    await expect(accountSigningProvider(accountContext()).load()).rejects.toMatchObject({ code: 'key-unavailable' });
+    const key = await accountSigningProvider(accountContext(), seed).load();
     expect(key.keyid).toBe(new LedgerSigningKey(testKey('env')).keyid);
-    expect((await environmentTestKeyProvider({ CI: 'true', [LEDGER_TEST_KEY_ENV]: generateLedgerKeySecret() }).load()).keyid).toMatch(/^sha256:[a-f0-9]{64}$/);
+    expect((await accountSigningProvider(accountContext(), generateLedgerKeySecret()).load()).keyid).toMatch(/^sha256:[a-f0-9]{64}$/);
   });
 
   it('EFF-KEY-05 a signing key serializes and inspects as public material only', () => {

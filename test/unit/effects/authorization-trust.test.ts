@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { recordAuthorizationGrant, readAuthorizationGrants, verifyAuthorizationGrants } from '../../../src/effects/authorization-store.js';
 import { authorizationGrantIdentity, type AuthorizationGrantV2 } from '../../../src/effects/authorization-grant.js';
 import { canonicalJson, validateTrustRoot } from '../../../src/security/artifact-trust.js';
-import { grantDelegationFailure } from '../../../src/effects/authorization-trust.js';
+import { grantDelegationFailure, grantKeyRevocationFailure } from '../../../src/effects/authorization-trust.js';
 import { payloadDigest } from '../../../src/effects/identity.js';
 import { LedgerSigningKey, staticKeyProvider } from '../../../src/effects/keys.js';
 import { recordIntent, rotateKey } from '../../../src/effects/ledger.js';
@@ -12,7 +12,7 @@ import { decodeSegmentLine, signSegmentLine, statementFor } from '../../../src/e
 import { segmentFile } from '../../../src/effects/store.js';
 import { effectKeyRevokedAt, type EffectKeyRevocation } from '../../../src/effects/key-revocation.js';
 import { grantFixture } from '../../fixtures/effects/build-grant-fixtures.js';
-import { authorizationRoot, installAuthorizationRoot } from '../../fixtures/effects/authorization-trust.js';
+import { authorizationRoot, installAuthorizationRoot, signedRoot } from '../../fixtures/effects/authorization-trust.js';
 import { harness, testKey } from './helpers.js';
 
 function grant(id = 'bound', tier: AuthorizationGrantV2['tier'] = 'standard', label = 'a'): AuthorizationGrantV2 {
@@ -176,4 +176,45 @@ describe('effect key revocation in signed trust roots', () => {
       expect(() => validateTrustRoot(root)).toThrow('keyId does not match identity');
     } finally { h.cleanup(); }
   });
+});
+
+
+it('exports normalized groups and refuses invalid installed labels with their remedy', async () => {
+  const h = harness();
+  try {
+    const root = authorizationRoot(); root.signed.identities[1].independenceGroup = 'Joe';
+    const ledger = h.ledger(); const installed = await installAuthorizationRoot(h.dir, root, ledger.now());
+    await recordAuthorizationGrant(ledger, grant());
+    expect((await readAuthorizationGrants(ledger)).principalGroups?.['operator@example.test']).toBe('joe');
+    root.signed.identities[0].independenceGroup = 'joe ';
+    await writeFile(installed.rootFile, signedRoot(root));
+    const failure = (await readAuthorizationGrants(ledger)).failures[0].reason;
+    expect(failure).toContain('"Joe"'); expect(failure).toContain('"joe "');
+    expect(failure).toContain('aiwg effect keys adopt --trust archive-invalid');
+    await expect(recordAuthorizationGrant(ledger, grant('invalid'))).rejects.toThrow('aiwg effect keys adopt --trust archive-invalid');
+  } finally { h.cleanup(); }
+});
+it.each(['v1', 'v2'] as const)('applies global revocation to %s grants without inventing a repo', version => {
+  const root = authorizationRoot();
+  const g = version === 'v1' ? grantFixture() : grant();
+  g.scope.targets = ['workspace:/synthetic'];
+  root.signed.revocations.push({ identityId: 'operator@example.test', effectiveAt: '2026-09-24T10:00:00Z',
+    reason: 'synthetic', scope: { assetTypes: ['authorization-grant'], namespaces: ['*'], channels: ['standard'] } });
+  const keyId = grant().keyId; const at = '2026-09-24T11:00:00Z';
+  expect(grantKeyRevocationFailure(root, g, keyId, at, at)).toBe('key-revoked');
+  root.signed.revocations[0].scope.namespaces = ['example/repo'];
+  expect(grantKeyRevocationFailure(root, g, keyId, at, at)).toBeNull();
+  g.scope.targets.push('repo:other/repo', 'repo:example/repo');
+  expect(grantKeyRevocationFailure(root, g, keyId, at, at)).toBe('key-revoked');
+  root.signed.revocations[0].scope.channels = ['administrative'];
+  expect(grantKeyRevocationFailure(root, g, keyId, at, at)).toBeNull();
+});
+
+it.each(['standard', 'administrative', 'break-glass'] as const)('matches no-repo global revocations for %s regardless of grant environment', tier => {
+  const root = authorizationRoot([tier]); const g = grant('global', tier);
+  g.scope.targets = ['workspace:/synthetic']; g.scope.environments = ['local', 'testnet'];
+  root.signed.revocations.push({ identityId: 'operator@example.test', effectiveAt: '2026-09-24T10:00:00Z',
+    reason: 'synthetic', scope: { assetTypes: ['authorization-grant'], namespaces: ['*'], channels: ['*'] } });
+  expect(grantKeyRevocationFailure(root, g, g.keyId, '2026-09-24T11:00:00Z', '2026-09-24T09:00:00Z')).toBeNull();
+  expect(grantKeyRevocationFailure(root, g, g.keyId, '2026-09-24T11:00:00Z', '2026-09-24T10:00:00Z')).toBe('key-revoked');
 });

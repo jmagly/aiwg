@@ -68,7 +68,7 @@ describe('installed Claude authorization hook', () => {
       shell: !!command, cwd: project, encoding: 'utf8', timeout: 12000,
       input: input ?? JSON.stringify({ hook_event_name: 'PreToolUse', cwd: project, tool_name: 'Bash', tool_input: { command: 'git push origin main' } }),
       env: { ...process.env, AIWG_ROOT: runtime, CLAUDE_PROJECT_DIR: project, AIWG_TEST_HOOK_BEHAVIOR: behavior,
-        NODE_ENV: 'test', AIWG_EFFECT_LEDGER_TEST_KEY: 'a'.repeat(64) },
+        NODE_ENV: 'test' },
     });
   }
   it.each(['throw', 'hang', 'allow'])('returns ask when the runtime outcome is %s', behavior => {

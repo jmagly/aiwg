@@ -1,28 +1,44 @@
 // Exercise resumable preparation and preservation boundaries without model calls.
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prepareDispatchTree, removeDispatchTree, treeGit } from '../../../tools/ralph-external/lib/worker-tree-dispatch.mjs';
 import { checkProjection, digest, readRegular, runtimeExcludes, sourceInputs, validateReceipt } from '../../../tools/ralph-external/lib/worker-tree-projection.mjs';
-import { effectSession, keyStore, openLedger } from '../../../src/effects/host.js';
+import { effectSession, keyStore, openLedger, keyProvider } from '../../../src/effects/host.js';
+import * as effectHost from '../../../src/effects/host.js';
 import { generateLedgerKeySecret } from '../../../src/effects/keys.js';
 import { initLedgerKeyring } from '../../../src/effects/ledger.js';
 import { withWorkerInstallationStore, writeWorkerInstallationStore } from '../../../src/models/worker-installation-store.mjs';
+import { registerSourceSession, unenrollSourceFixture } from '../../helpers/registered-source-signing.js';
+import { provisionWorkerFixtureKey } from '../../helpers/worker-fixture-key.mjs';
+import { installHostRegistryUnitAccount } from '../../helpers/host-registry-account.mjs';
+import { doctorWorkerCliFixture } from '../../helpers/doctor-worker-cli.js';
 
 const roots: string[] = [];
+const restores: Array<() => void> = [];
+const sourceSession = effectHost.effectSession;
 afterEach(async () => {
   vi.unstubAllEnvs();
+  for (const restore of restores.splice(0).reverse()) restore();
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
 });
-async function fixture({ trackedModels = false, pointer = false, credential = false } = {}) {
+async function fixture({ trackedModels = false, pointer = false, credential = false, authority = true } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), 'aiwg-tree-unit-'));
   roots.push(root);
+  restores.push(installHostRegistryUnitAccount(root, undefined, { allowTmpfs: true }));
   const from = path.join(root, 'control');
   await mkdir(path.join(from, '.aiwg'), { recursive: true });
-  vi.stubEnv('AIWG_CONFIG', path.join(root, 'store'));
+  const originalSession = sourceSession;
+  if (authority) vi.spyOn(effectHost, 'effectSession').mockImplementation(async (cwd, subsystem, deps = {}) => {
+    if (cwd === from || !cwd.startsWith(root + path.sep)) return originalSession(cwd, subsystem, deps);
+    const file = await provisionWorkerFixtureKey(root, cwd);
+    return registerSourceSession(await originalSession(cwd, subsystem, deps), file, false);
+  });
+  vi.stubEnv('AIWG_CONFIG', path.join(root, '.config/aiwg'));
+  vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
   vi.stubEnv('AIWG_ARTIFACTS_PATH', '');
   const git = (args: string[], cwd = from, input?: string) => execFileSync('git', args,
     { cwd, input, encoding: 'utf8', timeout: 30_000, killSignal: 'SIGKILL' }).trim();
@@ -48,8 +64,7 @@ async function fixture({ trackedModels = false, pointer = false, credential = fa
   const run = vi.fn(async (cwd: string, args: string[]) => {
     if (args[0] === 'effect') {
       const session = await effectSession(cwd);
-      const store = keyStore(session, 'current')!;
-      if (!await store.loadSecret()) await store.saveSecret(generateLedgerKeySecret());
+      await registerSourceSession(session, await provisionWorkerFixtureKey(root, cwd));
       await initLedgerKeyring(openLedger(session));
       return {};
     }
@@ -65,6 +80,45 @@ async function fixture({ trackedModels = false, pointer = false, credential = fa
 }
 
 describe('T-OG-04 resumable dispatch tree preparation', () => {
+  it('E9 unsigned projection refuses production signing before fixture authority is injected', async () => {
+    const f = await fixture({ authority: false });
+    await expect(f.prepare()).rejects.toThrow('adopt');
+    expect(f.run).not.toHaveBeenCalled();
+    const config = JSON.parse(await readFile(path.join(f.target, '.aiwg/aiwg.config'), 'utf8'));
+    expect(config.effects).not.toHaveProperty('keyProvider');
+    expect(config.effects).not.toHaveProperty('approvalSigner');
+    await expect(keyProvider(await effectSession(f.target)).load()).rejects.toThrow('adopt');
+    await expect(readFile(path.join(f.root, 'never-read-control-key'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('E9 registered removal requires gated unenrollment and preserves the host tombstone', async () => {
+    const f = await fixture({ authority: false });
+    await expect(f.prepare()).rejects.toThrow('adopt');
+    const { directoryIdentity } = await import('../../../src/effects/host-registry/identity.mjs');
+    const { emptyRegistry } = await import('../../../src/effects/host-registry/operation.js');
+    const { readRegistry } = await import('../../../src/effects/host-registry/store.mjs');
+    const { registryKeysCommand } = await import('../../../src/cli/handlers/effect-registry.js');
+    const config = JSON.parse(await readFile(path.join(f.target, '.aiwg/aiwg.config'), 'utf8'));
+    const registry = emptyRegistry(); registry.revision = 1;
+    registry.projects.push({ id: 'registered-tree', workspace: directoryIdentity(f.target), gitDir: directoryIdentity(f.gitDir()),
+      artifactRoot: directoryIdentity(path.join(f.target, '.aiwg')), tenant: 'local', project: config.effects.project,
+      routine: {}, approvals: [], retiredApprovals: [], acceptedRoot: null, acceptedStateDigest: null,
+      approvalPolicy: 'legacy-bound', adminPolicy: 'terminal-or-grant', ceilingPreimages: [], formatFloors: [], archivedTrust: [],
+      dormantSubsystems: ['review', 'job', 'delivery', 'custom'] });
+    const security = path.join(f.root, '.config/aiwg/security'); await mkdir(security, { recursive: true, mode: 0o700 });
+    await writeFile(path.join(security, 'key-registry.json'), JSON.stringify(registry), { mode: 0o600 });
+    await expect(removeDispatchTree(f.options)).rejects.toThrow('HOST_PROJECT_UNENROLL_REQUIRED');
+    expect(await readFile(path.join(f.target, 'README.md'), 'utf8')).toBe('base\n');
+    const view = await readRegistry();
+    const result = await registryKeysCommand({ cwd: f.target, args: ['keys', 'unenroll', '--workspace', f.target,
+      '--expected-registry-digest', view.digest, '--reason', 'remove synthetic tree', '--interactive', '--format', 'json'] } as any,
+      {}, { confirm: async () => {} });
+    expect(result?.exitCode, result?.message).toBe(0);
+    await removeDispatchTree(f.options);
+    expect((await readRegistry()).registry.tombstones.some(t => t.kind === 'project' && t.id === 'registered-tree')).toBe(true);
+    await expect(readFile(path.join(f.target, 'README.md'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('protects tracked policies as well as untracked ones and reruns without mutations', async () => {
     const f = await fixture({ trackedModels: true });
     await f.prepare();
@@ -74,8 +128,37 @@ describe('T-OG-04 resumable dispatch tree preparation', () => {
     expect(f.git(['diff', '--cached', '--name-only'], f.target)).toBe('');
     expect(await f.prepare()).toEqual({ tree: f.target, repo: f.from, base: f.options.base, unchanged: true });
     expect(f.run).toHaveBeenCalledTimes(2);
+    await expect(removeDispatchTree(f.options)).rejects.toThrow('HOST_PROJECT_UNENROLL_REQUIRED');
+    await unenrollSourceFixture(f.target);
     await removeDispatchTree(f.options);
     expect(await removeDispatchTree(f.options)).toEqual({ tree: f.target, unchanged: true });
+  });
+
+  it('requires a protected unenrollment preview and propagates pending host authority without removing the tree', async () => {
+    const f = await fixture({ authority: false });
+    await expect(f.prepare()).rejects.toThrow('adopt');
+    const { directoryIdentity } = await import('../../../src/effects/host-registry/identity.mjs');
+    const { emptyRegistry } = await import('../../../src/effects/host-registry/operation.js');
+    const { accountPaths } = await import('../../../src/effects/host-registry/files.mjs');
+    const configPath = path.join(f.target, '.aiwg/aiwg.config'), configBytes = await readFile(configPath);
+    const registry = emptyRegistry(); registry.revision = 1;
+    registry.projects.push({ id: 'protected-tree', workspace: directoryIdentity(f.target), gitDir: directoryIdentity(f.gitDir()),
+      artifactRoot: directoryIdentity(path.join(f.target, '.aiwg')), tenant: 'local', project: JSON.parse(configBytes.toString()).effects.project,
+      routine: {}, approvals: [], retiredApprovals: [], acceptedRoot: null, acceptedStateDigest: null,
+      approvalPolicy: 'legacy-bound', adminPolicy: 'grant-required', ceilingPreimages: [], formatFloors: [], archivedTrust: [],
+      dormantSubsystems: ['review', 'job', 'delivery', 'custom'] });
+    const paths = accountPaths(); await mkdir(paths.security, { recursive: true, mode: 0o700 });
+    const bytes = JSON.stringify(registry); await writeFile(paths.registry, bytes, { mode: 0o600 });
+    await expect(removeDispatchTree(f.options)).rejects.toThrow(/HOST_PROJECT_UNENROLL_REQUIRED:.*'--dry-run'/);
+    // An in-progress host transaction is not the retired-project exception: preserve and propagate it.
+    await writeFile(paths.lock, 'pending synthetic transaction', { mode: 0o600 });
+    await expect(removeDispatchTree(f.options)).rejects.toMatchObject({ code: 'HOST_TRANSACTION_PENDING' });
+    expect(await readFile(paths.registry, 'utf8')).toBe(bytes);
+    expect(await readFile(paths.lock, 'utf8')).toBe('pending synthetic transaction');
+    expect(await readFile(configPath)).toEqual(configBytes);
+    expect(await readFile(path.join(f.target, 'README.md'), 'utf8')).toBe('base\n');
+    expect(f.git(['worktree', 'list', '--porcelain'])).toContain(f.target);
+    await expect(readFile(path.join(f.root, 'never-read-control-key'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('serializes in-process contenders and recovers a proven dead lock owner', async () => {
@@ -117,6 +200,7 @@ describe('T-OG-04 resumable dispatch tree preparation', () => {
         .toMatchObject({ repo: member, base, unchanged: false });
     } finally { process.chdir(previous); }
     await expect(removeDispatchTree(f.options)).rejects.toThrow('identity drift');
+    await unenrollSourceFixture(f.target);
     await removeDispatchTree({ target: f.target, from: f.from });
     expect(f.git(['worktree', 'list', '--porcelain'], member)).not.toContain(f.target);
   });
@@ -177,9 +261,9 @@ process.exit(result.status ?? 1);
     if (kind === 'HEAD') f.git(['symbolic-ref', 'HEAD', 'refs/heads/main'], f.target);
     if (kind === 'index') f.git(['update-index', '--no-skip-worktree', '.aiwg/aiwg.config'], f.target);
     if (kind === 'exclude') await writeFile(path.resolve(f.target, f.git(['rev-parse', '--git-path', 'info/exclude'], f.target)), '');
-    if (kind === 'approval') await writeFile(path.join(f.root, 'store/worker-installations.json'), '{"version":1,"registrations":[]}');
+    if (kind === 'approval') await writeFile(path.join(f.root, '.config/aiwg/worker-installations.json'), '{"version":1,"registrations":[]}');
     if (kind === 'approval-content') {
-      const filename = path.join(f.root, 'store/worker-installations.json');
+      const filename = path.join(f.root, '.config/aiwg/worker-installations.json');
       const stored = JSON.parse(await readFile(filename, 'utf8'));
       stored.registrations[0].changed = true;
       await writeFile(filename, JSON.stringify(stored));
@@ -225,20 +309,25 @@ process.exit(result.status ?? 1);
     if (kind !== 'branch') expect(f.git(['for-each-ref', '--format=%(refname)', 'refs/heads/writer'])).toBe('');
   });
 
-  it('preserves credential-store service but assigns a different account', async () => {
+  it('E9 unsigned projection omits credential-store coordinates', async () => {
     const f = await fixture({ credential: true });
     f.run.mockRejectedValueOnce(new Error('synthetic store unavailable'));
     await expect(f.prepare()).rejects.toThrow('synthetic store unavailable');
     const config = JSON.parse(await readFile(path.join(f.target, '.aiwg/aiwg.config'), 'utf8'));
-    expect(config.effects.keyProvider).toMatchObject({ type: 'credential-store', service: 'synthetic-service' });
-    expect(config.effects.keyProvider.account).toBe(`worker-tree/${digest(f.target)}`);
-    expect(config.effects.keyProvider.account).not.toBe(f.config.effects.keyProvider.account);
-    expect(config.effects.keyProvider.path).toBeUndefined();
+    expect(config.effects).not.toHaveProperty('keyProvider');
+    expect(config.effects).not.toHaveProperty('approvalSigner');
   });
 
   it('propagates a real offline doctor refusal and retains a resumable tree', async () => {
+    const doctor = await doctorWorkerCliFixture(true); roots.push(doctor.root);
+    await chmod(path.join(doctor.installed, 'package.json'), 0o664);
     const f = await fixture();
-    await expect(prepareDispatchTree(f.options)).rejects.toThrow(/doctor blocked/);
+    await expect(prepareDispatchTree(f.options, async (cwd, args) => {
+      if (args[0] === 'effect') return f.run(cwd, args);
+      const result = await doctor.run(args);
+      expect(result.code).not.toBe(0);
+      return JSON.parse(result.stdout);
+    })).rejects.toThrow(/qualification blocked/);
     expect(await readRegular(path.join(f.gitDir(), 'aiwg-worker-tree.json'))).toContain('"ready": false');
   });
 

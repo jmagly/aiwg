@@ -1,3 +1,4 @@
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // Exercises authorization verification with empty, signed and damaged local ledgers.
 import { afterEach, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -24,7 +25,7 @@ it('verifies an empty authorization ledger through config authorization', async 
 it('verifies a signed grant and exits with integrity failure for damaged history', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'aiwg-grant-verify-')); dirs.push(dir);
   vi.stubEnv('NODE_ENV', 'test');
-  vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+  installAccountSigning('a'.repeat(64));
   const ledger = openLedger(await effectSession(dir, 'custom'));
   await recordAuthorizationGrant(ledger, grantFixture());
   const output = vi.spyOn(console, 'log').mockImplementation(() => {});

@@ -8,6 +8,7 @@ import { describeKeyProvider, effectSession, keyProvider, keyStore, openLedger, 
 import { activeKey, keyValidAt } from './keyring.js';
 import { LedgerSigningKey, keyStoreError, parseLedgerPrivateKey } from './keys.js';
 import { readLedgerKeyring } from './ledger.js';
+import { registryStatus } from './host-registry/status.js';
 import { approvalKeyTrust, trustText, type KeyTrustStatus } from './key-status-trust.js';
 import { EFFECT_SUBSYSTEMS, type EffectSubsystem } from './types.js';
 
@@ -121,9 +122,13 @@ function summary(approval: KeyStatus, worker: KeyStatus | undefined, repo?: stri
   return `The approval key works, but its approval authority is unknown: ${trust.reason}. Restore current pinned trust before approving roles.`;
 }
 
-export async function runKeyStatus(session: Session, subsystem?: EffectSubsystem, verbose = false, repo?: string): Promise<{ output: { schema: string; exitCode: number } & Record<string, unknown>; text: string }> {
+export async function runKeyStatus(session: Session, subsystem?: EffectSubsystem, verbose = false, repo?: string): Promise<{ output: { exitCode: number } & Record<string, unknown>; text: string }> {
   if (repo !== undefined && !/^[^/\s*?\[\]{}\\]+\/[^/\s*?\[\]{}\\]+$/.test(repo)) {
     throw usageError('--repo must be owner/name', 'invalid-repo');
+  }
+  if (!session.deps.keyStore) {
+    const result = await registryStatus(session.projectDir);
+    return { output: { ...result }, text: `${result.reasonDetail ?? result.reason}\n${result.diagnostic}` };
   }
   const entries: KeyStatus[] = [];
   // Always check approvals; delivery is needed to distinguish a worker-only setup.
@@ -142,7 +147,7 @@ export async function runKeyStatus(session: Session, subsystem?: EffectSubsystem
   const shown = entries.filter(entry => entry.subsystem === 'custom' || (subsystem ? entry.subsystem === subsystem
     : entry.ledgerExists || entry.present || entry.rotation.staged));
   const short = (fingerprint: string) => verbose ? fingerprint : `${fingerprint.slice(0, 12)}…${fingerprint.slice(-4)}`;
-  const text = [message, ...shown.map(entry => [
+  const text = [message, 'No independent check.', ...shown.map(entry => [
     '', `${entry.name} (${entry.subsystem})`, `  Stored in:   ${location(entry)}`,
     `  Status:      ${entry.status}${entry.status === "can't read" ? `: ${entry.cause}` : ''}`,
     ...(entry.rotation.finishCommand ? [`  Finish it with: ${entry.rotation.finishCommand}`] : []),
@@ -151,5 +156,5 @@ export async function runKeyStatus(session: Session, subsystem?: EffectSubsystem
     ...(entry.trust ? [`  Trusted:     ${trustText(entry.trust)}`] : []),
     `  Used for:    ${entry.usedFor}`,
   ].join('\n'))].join('\n');
-  return { output: { schema: 'aiwg.effect.keys.status.v1', action: 'status', ...(repo ? { repo } : {}), exitCode, canSignApprovals: exitCode === 0, summary: message, keys: shown }, text };
+  return { output: { schema: 'aiwg.effect.keys.status.v1', action: 'status', independentCheck: false, diagnostic: 'No independent check.', ...(repo ? { repo } : {}), exitCode, canSignApprovals: exitCode === 0, summary: message, keys: shown }, text };
 }

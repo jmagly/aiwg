@@ -1,0 +1,36 @@
+{
+  "acceptedRoot": {
+    "rootSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "version": 1
+  },
+  "adminPolicy": "terminal-or-grant",
+  "adoptArgv": [],
+  "approvalPolicy": "legacy-bound",
+  "diagnostic": "No independent check.",
+  "earlierApprovalsPreserved": true,
+  "exitCode": 0,
+  "independentCheck": false,
+  "localAuthority": true,
+  "operation": "policy-write",
+  "operatorActionRequired": false,
+  "projectId": "fixture",
+  "reapprovalRequired": [],
+  "reason": "ADMINISTRATIVE_PLAN_READY",
+  "redacted": false,
+  "remediationArgv": [],
+  "rootSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "rootVersion": 1,
+  "schemaVersion": "aiwg.host-key-result.v1",
+  "status": "adopted",
+  "authoring": null,
+  "administrativePaths": [],
+  "pendingTransaction": null,
+  "planDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "attemptId": "a6c67928-70ec-49c6-85e4-4c8b91c9e92c",
+  "proposal": {
+    "kind": "admin-plan",
+    "operatorPath": "/opt/fixture-security/plans/proposal.json",
+    "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "byteLength": 456
+  }
+}

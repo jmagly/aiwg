@@ -1,3 +1,5 @@
+import { accountCliArgs, writeCliTestAccount } from '../../helpers/cli-test-account.mjs';
+import { installAccountSigning } from '../../helpers/account-signing.js';
 // A dispatched worker must read the workspace ledger, never a parent's in-memory approval.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFile } from 'node:child_process';
@@ -12,7 +14,7 @@ const execute = promisify(execFile);
 describe('dispatched worker authorization lookup', () => {
   let dir: string; let other: string;
   beforeEach(async () => {
-    vi.stubEnv('NODE_ENV', 'test'); vi.stubEnv('AIWG_EFFECT_LEDGER_TEST_KEY', 'a'.repeat(64));
+    vi.stubEnv('NODE_ENV', 'test'); installAccountSigning('a'.repeat(64));
     dir = await processProject(); other = await processProject();
   });
   afterEach(async () => {
@@ -20,7 +22,7 @@ describe('dispatched worker authorization lookup', () => {
   });
   async function dispatch(cli: string, cwd: string) {
     const { stdout } = await execute(process.execPath, ['--import', resolve('node_modules/tsx/dist/loader.mjs'),
-      resolve('test/fixtures/policy/authorization-worker.mts'), cli], {
+      ...accountCliArgs(writeCliTestAccount(dir, 'a'.repeat(64)), [cli], resolve('test/fixtures/policy/authorization-worker.mts'))], {
       cwd, env: { ...process.env, HOME: dir, XDG_CONFIG_HOME: join(dir, 'config'), AIWG_RESOLVE_IMPL_FROM: 'src' }, timeout: 20_000,
     });
     return JSON.parse(stdout);

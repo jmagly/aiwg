@@ -2,6 +2,7 @@ export { reviewedBoundaries as reviewedDispositions } from '../tools/testing/rev
 
 // Runner source ownership and explicit reasons for lanes unavailable in main CI.
 export const unavailableLanes = {
+  'config/vitest.host-isolation.config.js': 'Named host qualification lane: requires bubblewrap and working user namespaces; unavailable in unprivileged container CI. GitHub workflow_dispatch owns the recorded run.',
   'config/vitest.flue-cloudflare-deployed.config.js': 'Manual only: paid Cloudflare Worker deployment requires explicit AIWG_FLUE_CF_DEPLOY=1 and account credentials; never automatic.',
   'config/vitest.uat-cockpit-live.config.js': 'Requires a live agentic-sandbox executor; the offline CI image does not provide that service.',
   'config/vitest.uat-daemon.config.js': 'Requires an authenticated provider CLI/account and a real daemon with isolated sockets.',
@@ -21,6 +22,12 @@ export const unavailableTestFiles = {};
 export const packageRunnerLanes = [
   { id: 'cockpit-web', runner: 'vitest', package: 'apps/cockpit/web', script: 'test', files: ['src/**/*.test.{ts,tsx}'] },
   { id: 'vscode-extension', runner: 'mocha', package: 'vscode-extension', script: 'test', files: ['test/**/*.ts'] },
+];
+export const hostIsolationFiles = [
+  'test/unit/effects/host-registry/account-harness.test.ts',
+  'test/unit/effects/host-registry/cli-account-context.test.ts',
+  'test/unit/effects/host-registry/cli-launcher-packaging.test.ts',
+  'test/unit/effects/host-registry/isolation-probe.test.ts',
 ];
 export const packagingFiles = [
   'test/integration/flue-package-packaging.test.ts',
@@ -129,6 +136,7 @@ export const wasmFiles = [
 // Shared S0 infrastructure and frozen contracts run in the existing offline
 // conformance lane. Mechanism suites retain their source owner's unit lane.
 export const orchestrationConformanceFiles = [
+  'test/conformance/effects-v1/**/*.test.ts',
   'test/conformance/orchestration-v1/**/*.test.ts',
   'test/conformance/mission-v1/**/*.test.ts',
 ];
@@ -188,6 +196,7 @@ export const d29SlowFiles = [
 // Root gate-script exceptions: one explicit owner/reason per non-main invocation.
 // `unwired` is census debt for the release conductor, not an approved manual policy.
 export const scriptLaneExemptions = [
+  { script: 'test:host-isolation', kind: 'manual', owner: 'security-maintainers', reason: 'Named host qualification lane; dispatch host-isolation-qualification.yml on a namespace-enabled runner, never container CI.' },
   { script: 'test:flue-cloudflare-deployed', kind: 'manual', owner: 'provider-maintainers', reason: 'Paid real Cloudflare deployment; explicit opt-in and credentials required. Never CI or release automation.' },
   { script: 'lint:rule-triggers', kind: 'manual', owner: 'discovery-maintainers', reason: 'Advisory trigger coverage report; source explicitly defers --fail-on-missing until coverage closes.' },
   { script: 'lint:tarball', kind: 'release-only', owner: 'release-maintainers', reason: 'Release candidate routine/full profiles invoke the tarball audit in tools/release/release-candidate.mjs.' },

@@ -9,7 +9,7 @@ const targets = [
   ['schemas/effects/AuthorizationGrant.v1.schema.json', 'AuthorizationGrantV1'],
   ['schemas/effects/AuthorizationGrant.v2.schema.json', 'AuthorizationGrantV2'],
   ['schemas/policy/HitlPolicy.v1.schema.json', 'HitlPolicy'],
-  ['schemas/policy/HitlActionDescriptor.v1.schema.json', 'HitlAction'],
+  ['schemas/policy/HitlActionDescriptor.v2.schema.json', 'HitlAction'],
   ['schemas/policy/HitlReceipt.v1.schema.json', 'HitlReceipt'],
 ];
 function type(schema, document, depth = 0) {
@@ -18,7 +18,9 @@ function type(schema, document, depth = 0) {
   if (schema.$ref) {
     if (!schema.$ref.startsWith('#/')) {
       if (schema.$ref.endsWith('#/$defs/binding')) return 'DecisionEffectBinding';
+      if (schema.$ref.endsWith('HostKeyRegistry.v1.schema.json#/$defs/id')) return 'string';
       if (schema.$ref.endsWith('#/$defs/effectId')) return 'string';
+      if (schema.$ref.endsWith('HostKeyRegistry.v1.schema.json#/$defs/policyRenewal')) return 'HostPolicyRenewal';
       throw new Error(`Unmapped external type: ${schema.$ref}`);
     }
     return type(schema.$ref.slice(2).split('/').reduce((v, k) => v[k], document), document, depth);
@@ -55,6 +57,7 @@ function type(schema, document, depth = 0) {
 const lines = [
   '// Schema projection; regenerate with node tools/scripts/build-authorization-types.mjs.',
   "import type { DecisionEffectBinding } from '../effects/decision-binding.js';", '',
+  "import type { HostPolicyRenewal } from '../effects/host-registry/schema-types.js';", '',
 ];
 for (const [path, name] of targets) {
   const schema = read(path);

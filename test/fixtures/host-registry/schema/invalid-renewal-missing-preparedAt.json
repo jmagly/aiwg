@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "aiwg.host-key-admin-repair.v1",
+  "workspace": "/srv/fixture with spaces",
+  "expectedConfigDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "renewal": {
+    "sources": [
+      {
+        "source": {
+          "sourceId": "workspace-policy",
+          "sourcePath": "/srv/fixture with spaces/.aiwg/aiwg.config",
+          "beforeDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "copyPaths": [
+            "/opt/public copy/aiwg.config"
+          ]
+        },
+        "beforeReviewedAt": "2026-10-01T00:00:00.000Z",
+        "beforeExpiresAt": "2026-10-31T00:00:00.000Z",
+        "afterReviewedAt": "2026-12-15T18:00:00.000Z",
+        "afterExpiresAt": "2027-01-14T18:00:00.000Z"
+      }
+    ]
+  }
+}
