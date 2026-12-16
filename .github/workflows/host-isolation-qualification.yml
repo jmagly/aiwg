@@ -26,6 +26,9 @@ jobs:
       - run: npm run build:cli
       - name: Record qualification
         run: node tools/testing/host-isolation-qualification.mjs --lane-id github-ubuntu --evidence-dir "$RUNNER_TEMP/host-isolation-evidence"
+      - name: Show lane output on failure
+        if: failure()
+        run: npm run test:host-isolation
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
