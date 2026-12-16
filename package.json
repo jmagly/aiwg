@@ -249,6 +249,7 @@
     "!tools/testing/audit-conformance-inventory.mjs",
     "!tools/testing/host-isolation-qualification.mjs",
     "!tools/testing/host-isolation-probe.mjs",
+    "!tools/testing/host-isolation-cleanliness.mjs",
     "!tools/testing/run-host-isolation.mjs",
     "!tools/testing/flue-cloudflare-deployed.mjs",
     "!tools/testing/run-conformance-example.mjs",

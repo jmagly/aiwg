@@ -296,6 +296,9 @@
           "test/fixtures/host-registry/isolation-qualification/valid-shape-only-success.json"
         ],
         "invalid": [
+          "test/fixtures/host-registry/isolation-qualification/invalid-environmentCleared.json",
+          "test/fixtures/host-registry/isolation-qualification/invalid-noCredentials.json",
+          "test/fixtures/host-registry/isolation-qualification/invalid-noRepositoryMetadata.json",
           "test/fixtures/host-registry/isolation-qualification/invalid-success-without-assertions.json"
         ]
       },

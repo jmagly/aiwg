@@ -179,6 +179,8 @@
             "noExposedBlockNodes",
             "noRealHome",
             "noCredentials",
+            "environmentCleared",
+            "noRepositoryMetadata",
             "nestedNamespaceRefused",
             "inode",
             "birthtimeNs",
@@ -195,6 +197,12 @@
               "const": true
             },
             "noCredentials": {
+              "const": true
+            },
+            "environmentCleared": {
+              "const": true
+            },
+            "noRepositoryMetadata": {
               "const": true
             },
             "nestedNamespaceRefused": {

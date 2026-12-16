@@ -29,6 +29,8 @@
     "noExposedBlockNodes": true,
     "noRealHome": true,
     "noCredentials": true,
+    "environmentCleared": true,
+    "noRepositoryMetadata": true,
     "nestedNamespaceRefused": true,
     "inode": "1",
     "birthtimeNs": "1",

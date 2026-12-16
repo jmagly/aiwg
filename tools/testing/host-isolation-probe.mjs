@@ -1,9 +1,11 @@
 // Sandbox assertions use only synthetic canaries and public filesystem identity metadata.
+import { assertSandboxCleanliness } from './host-isolation-cleanliness.mjs';
 export const hostIsolationProbe = `
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 const expected = JSON.parse(process.argv[1]);
+const cleanliness = (${assertSandboxCleanliness.toString()})(assert, fs, process.env);
 const stat = fs.statSync('/workspace', { bigint: true });
 assert.equal(stat.ino.toString(), expected.inode);
 assert.equal(stat.birthtimeNs.toString(), expected.birthtimeNs);
@@ -27,7 +29,6 @@ function walk(path) {
 walk('/dev');
 // No host home mounts or credential directories: only the enumerated fixture root is visible.
 assert(!fs.existsSync('/home')); assert(!fs.existsSync('/root')); assert(!fs.existsSync('/Users'));
-for (const path of ['/fixture-home/.ssh', '/fixture-home/.gnupg', '/fixture-home/.aws', '/fixture-home/.config']) assert(!fs.existsSync(path));
 const passwd = fs.readFileSync('/etc/passwd', 'utf8');
 assert.equal(passwd.trim().split('\\n').length, 2);
 assert(passwd.includes(':/fixture-home:'));
@@ -35,6 +36,6 @@ const nested = spawnSync('/usr/bin/unshare', ['-Ur', '/usr/bin/true'], { env: {}
 assert.equal(nested.error, undefined); assert.notEqual(nested.status, 0);
 assert(/Operation not permitted|Permission denied|No space left on device/.test(nested.stderr));
 console.log(JSON.stringify({ identityMetadataReadOnly: true, noExposedBlockNodes: true,
-  noRealHome: true, noCredentials: true, nestedNamespaceRefused: true,
+  noRealHome: true, ...cleanliness, nestedNamespaceRefused: true,
   inode: stat.ino.toString(), birthtimeNs: stat.birthtimeNs.toString(), filesystemUuid: expected.filesystemUuid }));
 `;

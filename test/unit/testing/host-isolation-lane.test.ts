@@ -30,7 +30,7 @@ describe('named host isolation lane', () => {
     }
     expect(read('.github/workflows/npm-publish.yml')).not.toContain('host-isolation');
     const workflow = parse(read('.github/workflows/host-isolation-qualification.yml'));
-    expect(workflow.on).toEqual({ workflow_dispatch: null });
+    expect(workflow.on).toEqual({ workflow_dispatch: null, push: { branches: ['qualification/host-isolation/**'] } });
     expect(workflow.jobs.qualify['runs-on']).toBe('ubuntu-latest');
     expect(JSON.stringify(workflow)).not.toContain('secrets.');
   });

@@ -119,7 +119,8 @@ function authorizationMetadata(path) {
   if (path === 'schemas/effects/HostIsolationQualification.v1.schema.json') {
     const directory = 'test/fixtures/host-registry/isolation-qualification';
     return { fixtures: { valid: [`${directory}/valid-refusal.json`, `${directory}/valid-shape-only-success.json`],
-      invalid: [`${directory}/invalid-success-without-assertions.json`] },
+      invalid: ['invalid-environmentCleared.json', 'invalid-noCredentials.json',
+        'invalid-noRepositoryMetadata.json', 'invalid-success-without-assertions.json'].map(file => `${directory}/${file}`) },
     consumers: [{ id: 'host-isolation-qualification', boundary: 'Named host lane public qualification record', path: 'tools/testing/host-isolation-qualification.mjs' }] };
   }
   if (path === 'schemas/effects/HostKeyRegistry.v1.schema.json') {

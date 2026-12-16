@@ -10,7 +10,7 @@ describe('isolated passwd account (real bwrap, no account-location override)', (
     try {
       const result = await fixture.run(`
         import os from 'node:os'; import fs from 'node:fs';
-        import { readJevRegistry } from '/package/src/effects/host-registry/store.mjs';
+        import { readJevRegistry } from '/package/dist/src/effects/host-registry/store.mjs';
         process.env.HOME='/real-home-forbidden'; process.env.XDG_CONFIG_HOME='/project-config';
         const a=os.userInfo();
         const absent=await readJevRegistry();
@@ -26,7 +26,7 @@ describe('isolated passwd account (real bwrap, no account-location override)', (
     try {
       const security = join(fixture.home, '.config/aiwg/security'); await mkdir(security, { recursive: true, mode: 0o700 });
       await writeFile(join(security, 'key-registry.json'), JSON.stringify({ schemaVersion: 'aiwg.host-key-registry.v1', revision: 1, tools: [], credentialInputs: [], providers: [], projects: [], jevRefusals: [], tombstones: [] }), { mode: 0o600 });
-      const result = await fixture.run(`import {readRegistry} from '/package/src/effects/host-registry/store.mjs';
+      const result = await fixture.run(`import {readRegistry} from '/package/dist/src/effects/host-registry/store.mjs';
         try { await readRegistry(); process.exitCode=1; } catch (error) { console.log(error.message); }`);
       expect(result.stdout).toContain("The registry can't be checked inside a user namespace");
     } finally { await fixture.cleanup(); }

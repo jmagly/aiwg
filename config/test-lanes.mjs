@@ -25,8 +25,9 @@ export const packageRunnerLanes = [
 ];
 export const hostIsolationFiles = [
   'test/unit/effects/host-registry/account-harness.test.ts',
-  'test/unit/effects/host-registry/account-context.test.ts',
+  'test/unit/effects/host-registry/cli-account-context.test.ts',
   'test/unit/effects/host-registry/cli-launcher-packaging.test.ts',
+  'test/unit/effects/host-registry/isolation-probe.test.ts',
 ];
 export const packagingFiles = [
   'test/integration/flue-package-packaging.test.ts',
