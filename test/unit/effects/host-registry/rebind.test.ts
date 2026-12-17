@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { installHostRegistryUnitAccount } from '../../../helpers/host-registry-account.mjs';
+import { copyTreePreservingModes } from '../../../helpers/copy-tree-preserving-modes.mjs';
 import { testKey } from '../helpers.js';
 import { authorizationRoot, signedRoot } from '../../../fixtures/effects/authorization-trust.js';
 import { LedgerSigningKey, staticKeyProvider } from '../../../../src/effects/keys.js';
@@ -53,7 +54,7 @@ async function setup(withPolicy = false, external = false, namespace = 'fixture'
     args.push('--trust', 'existing', '--trust-root', rootPath, '--trust-state', statePath, '--expected-root-sha256', sha256(root), '--expected-root-version', '1');
   } else args.push('--trust', 'none');
   if (external) {
-    const payloads = join(home, 'payloads'); fs.cpSync(join(workspace, '.aiwg'), payloads, { recursive: true });
+    const payloads = join(home, 'payloads'); copyTreePreservingModes(join(workspace, '.aiwg'), payloads);
     fs.writeFileSync(join(workspace, '.aiwg-location'), payloads, { mode: 0o600 });
     const copy = JSON.parse(raw.toString()); copy.copyOnly = 'preserve'; fs.writeFileSync(join(payloads, 'aiwg.config'), JSON.stringify(copy), { mode: 0o600 });
   }
@@ -113,18 +114,18 @@ describe('ordinary locator and identity rebind', () => {
     await setup(); let target = workspace;
     if (mode === 'copy' || mode === 'move') {
       target = join(home, 'target');
-      if (mode === 'copy') fs.cpSync(workspace, target, { recursive: true }); else fs.renameSync(workspace, target);
+      if (mode === 'copy') copyTreePreservingModes(workspace, target); else fs.renameSync(workspace, target);
     } else if (mode === 'gitdir') {
       fs.mkdirSync(join(home, 'gitdir')); fs.writeFileSync(join(workspace, '.git'), 'gitdir: ' + join(home, 'gitdir') + '\n', { mode: 0o600 });
     } else {
-      const root = join(home, 'payloads'); fs.cpSync(join(workspace, '.aiwg'), root, { recursive: true });
+      const root = join(home, 'payloads'); copyTreePreservingModes(join(workspace, '.aiwg'), root);
       fs.writeFileSync(join(workspace, '.aiwg-location'), root, { mode: 0o600 });
     }
     await expect(sign(target)).rejects.toThrow(/REBIND|IDENTITY|ARTIFACT_ROOT/);
     const status = await registryStatus(target); expect(status.remediationArgv.slice(0, 4)).toEqual(['aiwg', 'effect', 'keys', 'rebind']);
     const prepared = await prepare(target); operationOutput(prepared, true);
     await authorizeOperation(prepared, parseRegistryArgs(['--interactive']), consent); await sign(target);
-    const copy = join(home, 'unrebound'); fs.cpSync(target, copy, { recursive: true });
+    const copy = join(home, 'unrebound'); copyTreePreservingModes(target, copy);
     await expect(sign(copy)).rejects.toThrow('REBIND');
   });
 
@@ -138,12 +139,12 @@ describe('ordinary locator and identity rebind', () => {
     const path = join(home, 'moved-key'); fs.copyFileSync(join(home, 'key'), path); fs.chmodSync(path, 0o600);
     const prepared = await prepare(first, ['--key-path', path]); operationOutput(prepared, true);
     expect(prepared.plan.affectedProjects).toHaveLength(2);
-    fs.renameSync(workspace, join(home, 'saved-second')); fs.cpSync(join(home, 'saved-second'), workspace, { recursive: true });
+    fs.renameSync(workspace, join(home, 'saved-second')); copyTreePreservingModes(join(home, 'saved-second'), workspace);
     await expect(commitOperation(prepared, { method: 'terminal', planDigest: objectDigest(prepared.plan), receiptEffectIds: [], at: new Date().toISOString() })).rejects.toThrow('IDENTITY_CHANGED');
   });
   it('rechecks the previous and candidate identities under final locks', async () => {
     await setup(); const prepared = await prepare(); operationOutput(prepared, true);
-    fs.renameSync(workspace, join(home, 'old')); fs.cpSync(join(home, 'old'), workspace, { recursive: true });
+    fs.renameSync(workspace, join(home, 'old')); copyTreePreservingModes(join(home, 'old'), workspace);
     await expect(commitOperation(prepared, { method: 'terminal', planDigest: objectDigest(prepared.plan), receiptEffectIds: [], at: new Date().toISOString() })).rejects.toThrow('IDENTITY_CHANGED');
   });
 
@@ -153,7 +154,7 @@ describe('ordinary locator and identity rebind', () => {
     runtime.fs = { ...previous, openSync(path: string, flags: any, mode: any) {
       const fd = previous.openSync(path, flags, mode);
       if (!changed && path === join(home, '.config/aiwg/security/key-registry.lock')) {
-        changed = true; fs.renameSync(workspace, join(home, 'previous')); fs.cpSync(join(home, 'previous'), workspace, { recursive: true });
+        changed = true; fs.renameSync(workspace, join(home, 'previous')); copyTreePreservingModes(join(home, 'previous'), workspace);
       }
       return fd;
     } };
@@ -174,7 +175,7 @@ describe('ordinary locator and identity rebind', () => {
 
   it.each(['copy', 'move'])('authorizes a %s through its old root and policy using the shared --grant selector', async mode => {
     await setup(true); const target = join(home, 'target');
-    if (mode === 'copy') fs.cpSync(workspace, target, { recursive: true }); else fs.renameSync(workspace, target);
+    if (mode === 'copy') copyTreePreservingModes(workspace, target); else fs.renameSync(workspace, target);
     const prepared = await prepare(target); operationOutput(prepared, true); const grants = await approve(prepared);
     const result = await registryKeysCommand(context(['rebind', '--workspace', target, '--grant', grants[0]]));
     expect(result?.exitCode, result?.message).toBe(0); await sign(target);

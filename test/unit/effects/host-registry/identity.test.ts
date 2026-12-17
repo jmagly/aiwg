@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { runtime } from '../../../../src/effects/host-registry/runtime.mjs';
+import { IDENTITY_KINDS, realVolumeKind } from '../../../helpers/real-volume-kind.mjs';
 import { directoryIdentity, sameDirectoryIdentity, macOsVolume } from '../../../../src/effects/host-registry/identity.mjs';
 let root: string, originalFs: typeof runtime.fs, platform: typeof runtime.platform, exec: typeof runtime.exec, volume: typeof runtime.volume;
 const uuid = '12345678-1234-4234-8234-123456789abc';
@@ -28,6 +29,16 @@ function syntheticExt4(kind = 'ext4') {
     readlinkSync(path: string, ...args: any[]) { return path.startsWith('/dev/disk/by-uuid/') ? '../../fixture' : originalFs.readlinkSync(path, ...args); },
   };
 }
+// Container CI roots are overlayfs, which the product refuses; hosts must produce a real identity.
+function realRefusesOverlay() {
+  const kind = realVolumeKind(root);
+  if (kind === 'overlay') {
+    expect(() => directoryIdentity(root, { ...accountContext(), allowTmpfs: true })).toThrow('FS_OVERLAY_UNSUPPORTED');
+    return true;
+  }
+  expect(IDENTITY_KINDS).toContain(kind);
+  return false;
+}
 describe('opened directory identities (unit OS metadata seam)', () => {
   it('binds actual inode/birth time and detects delete/recreate', () => {
     syntheticExt4();
@@ -42,6 +53,7 @@ describe('opened directory identities (unit OS metadata seam)', () => {
   it('uses real inode/birthtime on a temporary volume (tmpfs identity is explicitly synthetic)', () => {
     // Keep the real ext4 path when available; explicitly permit a synthetic identity on tmpfs.
     runtime.fs = originalFs;
+    if (realRefusesOverlay()) return;
     const before = directoryIdentity(root, { ...accountContext(), allowTmpfs: true });
     expect(before.filesystemProfile).toBe('linux-ext4-v1');
     const child = join(root, 'replacement'); fs.mkdirSync(child); const initial = directoryIdentity(child, { ...accountContext(), allowTmpfs: true });
@@ -52,6 +64,7 @@ describe('opened directory identities (unit OS metadata seam)', () => {
     expect(userInfo().uid).toBe(process.getuid());
     expect(fs.readFileSync('/proc/self/uid_map', 'utf8').trim().split(/\s+/).join(' ')).toBe('0 0 4294967295');
     runtime.fs = fs;
+    if (realRefusesOverlay()) return;
     const identity = directoryIdentity(root, { ...accountContext(), allowTmpfs: true });
     expect(identity.filesystemProfile).toBe('linux-ext4-v1');
     expect(identity.filesystemUuid).toMatch(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
