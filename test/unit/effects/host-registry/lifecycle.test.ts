@@ -14,6 +14,7 @@ import { byteDigest } from '../../../../src/effects/host-registry/inventory.js';
 import { objectDigest } from '../../../../src/effects/host-registry/operation.js';
 import { readRegistry } from '../../../../src/effects/host-registry/store.mjs';
 import { runtime } from '../../../../src/effects/host-registry/runtime.mjs';
+import { IDENTITY_KINDS, realVolumeKind } from '../../../helpers/real-volume-kind.mjs';
 let home: string, workspace: string, restore: () => void, key: LedgerSigningKey, args: string[];
 const ctx = (args: string[]) => ({ args: ['keys', ...args], cwd: workspace } as any);
 beforeEach(() => {
@@ -219,6 +220,10 @@ it('N1 uses real volume identification and treats replaced identities and missin
   const { identityIsReachable } = await import('../../../../src/effects/host-registry/retirement-identity.js');
   const previous = runtime.volume; runtime.volume = undefined;
   try {
+    // Container CI roots are overlayfs, which the product refuses; hosts must produce a real identity.
+    const kind = realVolumeKind(workspace);
+    if (kind === 'overlay') { expect(() => directoryIdentity(workspace)).toThrow('FS_OVERLAY_UNSUPPORTED'); return; }
+    expect(IDENTITY_KINDS).toContain(kind);
     const identity = directoryIdentity(workspace); expect(identityIsReachable(identity)).toBe(true);
     fs.renameSync(workspace, join(home, 'still-alive')); fs.mkdirSync(workspace);
     expect(identityIsReachable(identity)).toBe(false);
