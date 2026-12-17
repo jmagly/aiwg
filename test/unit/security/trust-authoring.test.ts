@@ -28,7 +28,7 @@ beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'trust-authoring-'));
   restore = installHostRegistryUnitAccount(home, undefined, { allowTmpfs: true });
   workspace = join(home, 'workspace'); staging = join(home, 'public');
-  mkdirSync(join(workspace, '.aiwg/security'), { recursive: true }); mkdirSync(staging);
+  mkdirSync(join(workspace, '.aiwg/security'), { recursive: true }); mkdirSync(staging, { mode: 0o700 });
   const security = join(home, '.config/aiwg/security'); mkdirSync(security, { recursive: true, mode: 0o700 });
   registryFile = join(security, 'key-registry.json');
   registry = { schemaVersion: 'aiwg.host-key-registry.v1', revision: 1, tools: [], credentialInputs: [], jevRefusals: [], tombstones: [],

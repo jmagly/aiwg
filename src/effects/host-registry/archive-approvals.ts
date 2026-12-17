@@ -15,6 +15,7 @@ import type { MutationFile } from './operation.js';
 import { byteDigest } from './inventory.js';
 export async function captureArchivedApprovals(project: HostProject, plan: HostPlan, files: MutationFile[], captured: Map<string, Buffer | null>): Promise<() => Promise<void>> {
   const archive = project.archivedTrust[0]; if (!archive) return async () => {};
+  const reapprovals: Extract<HostPlan['reapprovalRequired'][number], { grantId: string }>[] = [];
   const result: HostArchivedApprovals = { schemaVersion: 'aiwg.host-archived-approvals.v1', entries: [] };
   const ledger = openEffectLedger({ projectDir: project.workspace.path, scope: { tenant: project.tenant, project: project.project, subsystem: 'custom' }, writer: 'cli' });
   const ring = await readKeyring(ledger.paths());
@@ -44,11 +45,11 @@ export async function captureArchivedApprovals(project: HostProject, plan: HostP
           if (!archivedHistory(archive).blockedSpkis.includes(keyId)) archivedHistory(archive).blockedSpkis.push(keyId);
           if (v2 && !archivedHistory(archive).delegationIds.includes(grant.delegationRef)) archivedHistory(archive).delegationIds.push(grant.delegationRef);
         }
-        if (grant.revocation.state === 'active' && !grant.revokes && !revoked.has(grant.grantId)) plan.reapprovalRequired.push({ grantId: grant.grantId, effectId: predicate.effectId, writer: segment.writer, reason: 'root-replaced' });
+        if (grant.revocation.state === 'active' && !grant.revokes && !revoked.has(grant.grantId)) reapprovals.push({ grantId: grant.grantId, effectId: predicate.effectId, writer: segment.writer, reason: 'root-replaced' });
       }
     }
   }
-  plan.reapprovalRequired.sort((a, b) => a.grantId.localeCompare(b.grantId) || a.effectId.localeCompare(b.effectId));
+  plan.reapprovalRequired.push(...reapprovals.sort((a, b) => a.grantId.localeCompare(b.grantId) || a.effectId.localeCompare(b.effectId)));
   const bytes = Buffer.from(canonicalJson(result) + '\n');
   archive.approvalHistoryDigest = byteDigest(bytes);
   files.unshift({ path: projectControlPath(project.workspace.path, 'security/trust-archive', archive.archiveId, 'approval-history.json'), before: null, after: bytes });

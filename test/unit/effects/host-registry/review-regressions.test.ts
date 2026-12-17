@@ -129,7 +129,7 @@ it('D2/D4 host acceptance follows live files and capture uses the accepted-root 
 });
 it('D3 public update previews and archives the exact overwritten bytes', () => {
   const bytes = signedRoot(authorizationRoot()), state = bootstrapTrustRoot(bytes, sha256(bytes)).state;
-  const file = join(home, 'state.json'), archive = join(home, 'archive'); fs.mkdirSync(archive); createPublicState(file, state);
+  const file = join(home, 'state.json'), archive = join(home, 'archive'); fs.mkdirSync(archive, { mode: 0o700 }); createPublicState(file, state);
   const before = fs.readFileSync(file), next = { ...state, trustedTime: new Date(Date.parse(state.trustedTime) + 1000).toISOString() };
   expect(updatePublicState(file, next, undefined, true).beforeDigest).toBe(byteDigest(before)); expect(fs.readFileSync(file)).toEqual(before);
   expect(() => updatePublicState(file, next, undefined, false)).toThrow('--archive-dir');

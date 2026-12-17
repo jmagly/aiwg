@@ -1769,6 +1769,25 @@
       "additionalProperties": false,
       "properties": {
         "acceptForward": { "const": true },
+        "repin": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pinSource": { "enum": ["same-computer", "checked-elsewhere"] },
+            "ackSameComputer": { "type": "boolean" },
+            "droppedRevocations": {
+              "type": "array", "maxItems": 1024,
+              "items": { "type": "string", "maxLength": 65536 }
+            },
+            "changedDelegations": {
+              "type": "array", "maxItems": 2048,
+              "items": { "type": "string", "maxLength": 262144 }
+            },
+            "acknowledgement": { "anyOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] },
+            "requiredAcknowledgement": { "anyOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] }
+          },
+          "required": ["pinSource", "ackSameComputer", "droppedRevocations", "changedDelegations", "acknowledgement", "requiredAcknowledgement"]
+        },
         "rebind": {
           "type": "object",
           "additionalProperties": false,
@@ -2024,6 +2043,11 @@
         "retirement"
       ],
       "allOf": [
+        {
+          "if": { "properties": { "operation": { "const": "repin" } }, "required": ["operation"] },
+          "then": { "properties": { "repin": {} }, "required": ["repin"] },
+          "else": { "not": { "properties": { "repin": {} }, "required": ["repin"] } }
+        },
         {
           "if": { "properties": { "operation": { "const": "rebind" } }, "required": ["operation"] },
           "then": { "properties": { "rebind": {} }, "required": ["rebind"] },
@@ -2848,32 +2872,46 @@
       ]
     },
     "reapproval": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "grantId": {
-          "$ref": "#/$defs/label"
-        },
-        "effectId": {
-          "$ref": "#/$defs/label"
-        },
-        "writer": {
-          "$ref": "#/$defs/label"
-        },
-        "reason": {
-          "enum": [
-            "legacy-format",
-            "approval-key-replaced",
-            "root-replaced",
-            "assignment-rebound"
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "grantId": {
+              "$ref": "#/$defs/label"
+            },
+            "effectId": {
+              "$ref": "#/$defs/label"
+            },
+            "writer": {
+              "$ref": "#/$defs/label"
+            },
+            "reason": {
+              "enum": [
+                "legacy-format",
+                "approval-key-replaced",
+                "root-replaced",
+                "assignment-rebound"
+              ]
+            }
+          },
+          "required": [
+            "grantId",
+            "effectId",
+            "writer",
+            "reason"
           ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "delegationId": { "$ref": "#/$defs/label" },
+            "reason": { "enum": ["delegation-added", "delegation-changed", "delegation-removed"] },
+            "review": { "type": "string", "minLength": 1, "maxLength": 1048576 }
+          },
+          "required": ["delegationId", "reason", "review"]
         }
-      },
-      "required": [
-        "grantId",
-        "effectId",
-        "writer",
-        "reason"
       ]
     },
     "output": {
@@ -3771,7 +3809,7 @@
       "additionalProperties": false,
       "properties": {
         "principal": {
-          "$ref": "#/$defs/id"
+          "$ref": "#/$defs/label"
         },
         "keyFingerprint": {
           "anyOf": [
@@ -4049,6 +4087,17 @@
         "signaturesAvailable": {
           "type": "boolean"
         },
+        "ignoredInvalidSignatures": {
+          "description": "Zero-based envelope signature indices that match no eligible historical root authority; inspection only, never authoring validation.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "uniqueItems": true,
+          "maxItems": 256
+        },
         "progress": {
           "anyOf": [
             {
@@ -4078,6 +4127,7 @@
         "payload",
         "finalFingerprint",
         "signaturesAvailable",
+        "ignoredInvalidSignatures",
         "progress",
         "createdOutput"
       ]

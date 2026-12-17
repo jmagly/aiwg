@@ -3,6 +3,7 @@ import { preparePolicyRecapture, isPolicyRecapture } from '../../effects/host-re
 import { resolve } from 'node:path';
 import type { HandlerContext, HandlerResult } from './types.js';
 import { effectSession, type EffectCliDeps } from '../../effects/host.js';
+import { adoptionArgv } from '../../effects/host-registry/inventory.js';
 import { parseRegistryArgs, absolute, onlyFlags, shellCommand } from '../../effects/host-registry/arguments.js';
 import { prepareAdoption, confirmAdoptionKeys, type AdoptionInteraction } from '../../effects/host-registry/adopt.js';
 import { explainRegistryError } from '../../effects/host-registry/errors.mjs';
@@ -77,6 +78,17 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
     const targetIndex = ctx.args.indexOf('--workspace');
     const failedWorkspace = targetIndex >= 0 ? resolve(ctx.args[targetIndex + 1] ?? ctx.cwd) : resolve(ctx.cwd);
     result.remediationArgv = ['aiwg', 'effect', 'keys', 'inspect', '--workspace', failedWorkspace, '--format', 'json'];
+    if (verb === 'adopt' && !publicWorkerChannel()) {
+      try {
+        const failed = parseRegistryArgs(ctx.args.slice(2));
+        const trustPaths = failed.flags.has('trust-root') || failed.flags.has('trust-state')
+          ? { root: absolute(failed, 'trust-root'), state: absolute(failed, 'trust-state') } : undefined;
+        const guidance = await adoptionArgv(await effectSession(failedWorkspace, 'custom', deps), trustPaths);
+        const { argv } = guidance;
+        if (guidance.kind === 'policy-refused') { result.reasonDetail += `\n${guidance.detail}`; result.remediationArgv = []; }
+        else if (argv[argv.indexOf('--trust') + 1] === 'archive-invalid' || guidance.kind === 'repin') result.adoptArgv = result.remediationArgv = argv;
+      } catch { /* Unsafe or ambiguous observations must retain the inspect prerequisite. */ }
+    }
   }
   result.redacted = publicWorkerChannel();
   if (result.redacted) {

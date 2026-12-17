@@ -95,6 +95,7 @@
     },
     "finalFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "signaturesAvailable": false,
+    "ignoredInvalidSignatures": [],
     "progress": null,
     "createdOutput": null
   },

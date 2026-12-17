@@ -3,7 +3,7 @@ import type * as T from './schema-types.js';
 import type { ArtifactRevocation } from '../../security/artifact-trust-types.js';
 
 export type HostAuthoritySentence = {
-  "principal": T.HostId;
+  "principal": T.HostLabel;
   "keyFingerprint": T.HostDigest | null;
   "sentence": string;
   "roleDigest": T.HostDigest | null;
@@ -48,6 +48,7 @@ export type HostAuthoringResult = {
   "payload": T.HostSigningPayload;
   "finalFingerprint": T.HostDigest | null;
   "signaturesAvailable": boolean;
+  "ignoredInvalidSignatures": Array<number>;
   "progress": T.HostSignatureProgress | null;
   "createdOutput": T.HostPublicOutput | null;
 };

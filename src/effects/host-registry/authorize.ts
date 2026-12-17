@@ -11,6 +11,11 @@ import { type RegistryInteraction } from './terminal.js';
 import type { RegistryArgs } from './arguments.js';
 import type { HostOutput } from './schema-types.js';
 export async function authorizeOperation(prepared: PreparedOperation, args: RegistryArgs, interaction: RegistryInteraction = {}): Promise<HostOutput> {
+  if (prepared.plan.operation === 'repin') {
+    if (!args.flags.has('interactive') && !args.flags.has('authorize') || args.flags.has('grant')) throw new Error('FOREGROUND_TERMINAL_REQUIRED');
+    await prepared.recheck();
+    return terminalOperation(prepared, interaction);
+  }
   if (prepared.plan.operation === 'retire' && retirementConsumers(prepared.plan, prepared.view!.registry).length === 0) {
     if (!args.flags.has('interactive')) throw new Error('FOREGROUND_TERMINAL_REQUIRED: supply --interactive');
     return terminalOperation(prepared, interaction);

@@ -1,4 +1,5 @@
 import { isPolicyRecapture, recheckPolicyRecapture } from './policy-recapture.js';
+import { recheckTrustRepin } from '../../security/trust-repin.js';
 import { recheckRetirementAuthority } from './retirement-authority.js';
 import { acceptedSnapshots } from './trust-maintenance.js';
 import { validateRenewal } from './renewal-validation.js';
@@ -21,6 +22,7 @@ import { recheckPolicyPublication } from './policy-publication.js';
 import { observeRetirement } from './retirement.js';
 export async function recheckLoadedOperation(prepared: PreparedOperation): Promise<void> {
   const { plan, view, registry, project } = prepared;
+  if (plan.operation === 'repin') await recheckTrustRepin(prepared);
   const recapture = isPolicyRecapture({ plan, before: view!.registry, after: registry, files: prepared.files });
   if (recapture) await recheckPolicyRecapture(prepared);
   if (plan.operation === 'retire') await recheckRetirementAuthority(plan, view!.registry);

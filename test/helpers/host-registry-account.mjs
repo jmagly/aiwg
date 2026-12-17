@@ -22,7 +22,7 @@ export function installHostRegistryUnitAccount(home, target = runtime, { allowTm
     if (!traversal.has(String(path))) return stat;
     // Synthetic traversal metadata is permitted only by the design's in-process OS/FS seam.
     return new Proxy(stat, { get(value, key) {
-      if (key === 'uid') return options[0]?.bigint ? 0n : 0;
+      if (key === 'uid') return value.uid === (options[0]?.bigint ? BigInt(process.getuid()) : process.getuid()) ? value.uid : options[0]?.bigint ? 0n : 0;
       if (key === 'mode') return typeof value.mode === 'bigint' ? value.mode & ~0o022n : value.mode & ~0o022;
       const field = Reflect.get(value, key); return typeof field === 'function' ? field.bind(value) : field;
     } });

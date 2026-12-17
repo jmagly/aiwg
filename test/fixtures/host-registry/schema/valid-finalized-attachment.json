@@ -95,6 +95,7 @@
     },
     "finalFingerprint": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "signaturesAvailable": true,
+    "ignoredInvalidSignatures": [],
     "progress": {
       "oldQuorum": null,
       "newQuorum": {

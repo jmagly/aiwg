@@ -1,4 +1,5 @@
 import { isPolicyRecapture, recheckPolicyRecapture } from './policy-recapture.js';
+import { recheckTrustRepin } from '../../security/trust-repin.js';
 import { recheckRetirementAuthority } from './retirement-authority.js';
 import { recheckRebind } from './rebind-validation.js';
 import { acceptedSnapshots } from './trust-maintenance.js';
@@ -32,6 +33,11 @@ export async function recheckRecoveryCandidates(journal: HostJournal, before: Ho
   const files = journal.files.map(file => ({ path: file.path,
     before: file.beforeCopy ? checkedFile(file.beforeCopy, paths.account.uid, 32 * 1024 * 1024) : null,
     after: file.afterCopy ? checkedFile(file.afterCopy, paths.account.uid, 32 * 1024 * 1024) : null }));
+  if (journal.operation === 'repin') {
+    if (!before || journal.authorization.method !== 'terminal') throw new Error('REPIN_TERMINAL_AUTHORIZATION_REQUIRED');
+    await recheckTrustRepin({ plan: journal.plan, registry, files, project: registry.projects.find(p => p.id === journal.projectId)!,
+      view: { registry: before, digest: journal.registryBefore!, bytes: Buffer.alloc(0) } } as PreparedOperation);
+  }
   if (before && isPolicyRecapture({ plan: journal.plan, before, after: registry, files })) await recheckPolicyRecapture({ plan: journal.plan, view: { registry: before }, registry, files } as PreparedOperation);
   if (journal.operation === 'rebind') {
     if (!before) throw new Error('REBIND_OLD_REGISTRY_REQUIRED');

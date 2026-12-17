@@ -104,6 +104,14 @@ export type HostAuthorization = {
 
 export type HostPlan = {
   "acceptForward"?: true;
+  "repin"?: {
+    "pinSource": "same-computer" | "checked-elsewhere";
+    "ackSameComputer": boolean;
+    "droppedRevocations": Array<string>;
+    "changedDelegations": Array<string>;
+    "acknowledgement": T.HostDigest | null;
+    "requiredAcknowledgement": T.HostDigest | null;
+  };
   "rebind"?: {
     "previousIdentities": Array<{
       "path": T.HostPath;
@@ -194,6 +202,10 @@ export type HostReapproval = {
   "effectId": T.HostLabel;
   "writer": T.HostLabel;
   "reason": "legacy-format" | "approval-key-replaced" | "root-replaced" | "assignment-rebound";
+} | {
+  "delegationId": T.HostLabel;
+  "reason": "delegation-added" | "delegation-changed" | "delegation-removed";
+  "review": string;
 };
 
 export type HostOutput = {

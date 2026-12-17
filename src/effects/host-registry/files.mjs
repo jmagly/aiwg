@@ -35,15 +35,19 @@ export function assertDarwinAcl(path, privatePath = true) {
   if (privatePath && (lines[0][10] === '+' || aces.length)) refuse('MACOS_EXTENDED_ACL_UNSUPPORTED');
   if (aces.some(line => !/^\s*\d+: /.test(line) || /\ballow\b.*(?:write|add_|delete|writesecurity|chown)/.test(line))) refuse('MACOS_ANCESTOR_ACL_UNSUPPORTED');
 }
-export function checkedAncestors(path, uid, privateDirectory) {
+export function checkedAncestors(path, uid, privateDirectory, allowRootSticky = false) {
   const full = resolve(path);
   let current = parse(full).root;
   const checks = [];
+  let ownerReached = false;
   for (const part of full.slice(current.length).split('/').filter(Boolean)) {
     current = join(current, part);
     const st = runtime.fs.lstatSync(current);
     if (st.isSymbolicLink()) refuse('REGISTRY_SYMLINK');
-    if (!st.isDirectory() || ![0, uid].includes(st.uid) || (st.mode & 0o022)) refuse('REGISTRY_ANCESTOR_UNSAFE');
+    const sticky = allowRootSticky && st.uid === 0 && (st.mode & 0o1000);
+    if (!st.isDirectory() || ![0, uid].includes(st.uid) || (st.mode & 0o022) && !sticky) refuse('REGISTRY_ANCESTOR_UNSAFE');
+    if (allowRootSticky && st.uid !== uid && !sticky && (ownerReached || current === full)) refuse('REGISTRY_ANCESTOR_UNSAFE');
+    ownerReached ||= st.uid === uid;
     if (current === privateDirectory && (st.uid !== uid || (st.mode & 0o7777) !== 0o700)) refuse('REGISTRY_DIRECTORY_MODE');
     assertDarwinAcl(current, current === privateDirectory);
     checks.push([current, st]);

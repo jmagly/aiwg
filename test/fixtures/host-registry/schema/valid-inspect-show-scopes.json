@@ -124,6 +124,7 @@
     },
     "finalFingerprint": null,
     "signaturesAvailable": false,
+    "ignoredInvalidSignatures": [],
     "progress": null,
     "createdOutput": null
   },
