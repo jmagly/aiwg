@@ -5444,7 +5444,7 @@ aiwg effect verify     [--trusted-keyid <keyid>]... [--with-decisions <audit.jso
 aiwg effect checkpoint
 aiwg effect kinds
 aiwg effect keys       list | init | rotate [--reason scheduled|custody-change|compromise]
-aiwg effect keys status [--repo <owner/name>] [--subsystem <name>] [--json] [--verbose]
+aiwg effect keys status [--repo <owner/name>] [--subsystem <name>] [--json | --format json] [--verbose]
 aiwg effect recover-lock [--lock <name> --authorize]
 ```
 
@@ -5510,21 +5510,38 @@ one tier somewhere, and status lists where; the effects project identifier is
 not treated as an authorization repository. Text lists at most three repositories
 per delegation, then `and N more`; `*` appears as `any repository`.
 Text abbreviates fingerprints; `--verbose` and `--json` show full fingerprints.
+Short fingerprints use ASCII `...` between their first and last characters.
 This action defaults to text; `--json` (or `--format json`) emits the same
 information as JSON. Existing `keys list` output and JSON are unchanged.
+`keys init` and `keys list` also accept both `--json` and `--format json`.
 
 Status creates no keys or files, signs no records and repairs nothing. A system
 keychain may ask you to unlock it. Missing keys, unreadable or malformed keys,
 unsafe file permissions, active-key mismatches and unfinished rotations are
 reported separately. Rerun `aiwg effect keys rotate --subsystem <name>` to
 finish an interrupted rotation; status never runs it for you.
+Unreadable files report a short cause (`can't read: wrong permissions`,
+`symbolic link` or `not a regular file`) and a concrete fix. Mode-0644 files
+give `chmod 600 <path>`; missing files advise restoring the original key or
+initializing a new ledger. Status never prints internal key-store error text.
+When one `effects.keyProvider.path` is shared by custom and delivery, status
+explains that both ledgers use one key file. Separate them by setting
+`effects.keyProvider.type` to `credential-store` and removing
+`effects.keyProvider.path` and `effects.keyProvider.account` to use separate
+default subsystem accounts. A ready legacy key without a ledger reports:
+`The ledger is created on first signing.` Registered ledgers require explicit init.
 Trust is `trusted`, `not trusted`, `revoked` or `unknown`. No pinned root,
 expired trust or a mismatch with recorded trust state means `unknown` with a
 reason. A trusted tier still has the delegation's category, repository,
 environment and resource restrictions; status grants no authority.
-Status exits **0** when the approval key is ready and has current approval
-authority (for the specified repository when `--repo` is given), **1** otherwise
-(argument errors retain exit 2). A ready worker check
+Status exits **0** when signed roles can be approved end to end: the approval
+key is ready and has current approval authority (for the specified repository
+when `--repo` is given). Every other state exits non-zero with its reason.
+Legacy key-provider status uses **1** for setup/trust problems; registry status
+uses **2** for missing enrollment or no accepted root and **5** for a pending
+transaction (argument errors retain exit 2). With no pinned trust, the first
+line starts `This project can't sign approvals: it hasn't set up which keys to trust.`
+A ready worker check
 key alone does not make approvals ready.
 
 **Host configuration.** Scope and key custody come from the `effects` block of

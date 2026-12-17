@@ -3,9 +3,10 @@ import { preparePolicyRecapture, isPolicyRecapture } from '../../effects/host-re
 import { resolve } from 'node:path';
 import type { HandlerContext, HandlerResult } from './types.js';
 import { effectSession, type EffectCliDeps } from '../../effects/host.js';
-import { parseRegistryArgs, absolute, onlyFlags } from '../../effects/host-registry/arguments.js';
+import { parseRegistryArgs, absolute, onlyFlags, shellCommand } from '../../effects/host-registry/arguments.js';
 import { prepareAdoption, confirmAdoptionKeys, type AdoptionInteraction } from '../../effects/host-registry/adopt.js';
-import { filesystemPrerequisite } from '../../effects/host-registry/rebind-remediation.js';
+import { explainRegistryError } from '../../effects/host-registry/errors.mjs';
+import { registryStatusMessage } from '../../effects/host-registry/status-message.js';
 import { prepareRebind } from '../../effects/host-registry/rebind.js';
 import { prepareEnrollment } from '../../effects/host-registry/enrollment.js';
 import { selectedProposal } from '../../effects/host-registry/proposal-selection.js';
@@ -71,8 +72,8 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
     const code = typedCode ?? /^[A-Z][A-Z0-9_]{0,127}(?=[:.]|$)/.exec(detail)?.[0] ?? 'REGISTRY_INPUT_REFUSED';
     result = hostResult(verb as HostOutput['operation'],
       code, registryErrorCode(error));
-    result.reasonDetail = detail + (filesystemPrerequisite(code) ? '\n' + filesystemPrerequisite(code) : '');
-    if (verb === 'adopt' && code === 'ADMINISTRATIVE_PATH_UNUSABLE') result.reasonDetail += `\nRerun: ${['aiwg', 'effect', ...ctx.args.filter(arg => arg !== '--interactive'), ...(ctx.args.includes('--dry-run') ? [] : ['--dry-run'])].map(word => `'${word.replaceAll("'", "'\\''")}'`).join(' ')}`;
+    result.reasonDetail = explainRegistryError(code, detail);
+    if (verb === 'adopt' && code === 'ADMINISTRATIVE_PATH_UNUSABLE') result.reasonDetail += `\nRerun: ${shellCommand(['aiwg', 'effect', ...ctx.args.filter(arg => arg !== '--interactive'), ...(ctx.args.includes('--dry-run') ? [] : ['--dry-run'])])}`;
     const targetIndex = ctx.args.indexOf('--workspace');
     const failedWorkspace = targetIndex >= 0 ? resolve(ctx.args[targetIndex + 1] ?? ctx.cwd) : resolve(ctx.cwd);
     result.remediationArgv = ['aiwg', 'effect', 'keys', 'inspect', '--workspace', failedWorkspace, '--format', 'json'];
@@ -85,6 +86,6 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
   }
   validateShape('output', result);
   const json = ctx.args.includes('--json') || ctx.args[ctx.args.indexOf('--format') + 1] === 'json';
-  const next = result.remediationArgv.length ? `\nNext: ${result.remediationArgv.map(word => `'${word.replaceAll("'", "'\\''")}'`).join(' ')}` : '';
-  return { exitCode: result.exitCode, message: json ? JSON.stringify(result, null, 2) : `${result.review ? JSON.stringify(result.review, null, 2) + '\n' : ''}${result.reasonDetail ?? result.reason}\n${result.diagnostic}${next}`, rawOutput: true };
+  const next = result.remediationArgv.length ? `\nNext: ${shellCommand(result.remediationArgv)}` : '';
+  return { exitCode: result.exitCode, message: json ? JSON.stringify(result, null, 2) : `${result.review ? JSON.stringify(result.review, null, 2) + '\n' : ''}${verb === 'status' ? registryStatusMessage(result) : result.reasonDetail ?? result.reason}\n${result.diagnostic}${next}`, rawOutput: true };
 }

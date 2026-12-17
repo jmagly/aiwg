@@ -38,7 +38,7 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   const { project, registry } = context;
   if (session.scope.tenant !== project.tenant || session.scope.project !== project.project) throw conflict('HOST_PROJECT_SCOPE_CHANGED');
   const binding = project.routine[session.scope.subsystem];
-  if (!binding) throw new EffectLedgerError('usage', `SUBSYSTEM_NOT_ENROLLED: select a registered routine source through the ordinary host gate, then initialize the new ledger. Inspect with: aiwg effect keys inspect --workspace '${session.projectDir.replaceAll("'", "'\\''")}' --format json`, 'host-subsystem-not-enrolled');
+  if (!binding) throw new EffectLedgerError('usage', `SUBSYSTEM_NOT_ENROLLED: select a registered routine source through the ordinary host gate, then initialize the new ledger. Inspect with: ${shellCommand(['aiwg', 'effect', 'keys', 'inspect', '--workspace', session.projectDir, '--format', 'json'])}`, 'host-subsystem-not-enrolled');
   const provider = registry.providers.find(p => p.id === binding.providerRef);
   if (!provider) throw conflict('HOST_PROVIDER_MISSING');
   const assertion = session.config.keyProvider;
@@ -68,7 +68,7 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   for (const layer of await acceptedPolicyLayers(project)) if (layer.policy && (!layer.policy.enabled || !renewal && (Date.parse(layer.policy.reviewedAt) > Date.now()
     || Date.now() >= Date.parse(layer.policy.expiresAt) || Date.now() - Date.parse(layer.policy.reviewedAt) >= layer.policy.maxAgeSeconds * 1000))) throw conflict('HOST_POLICY_REVIEW_REQUIRED');
   if ((maintenanceContext(session.projectDir) ?? readPublicHostContext(session.projectDir, true))!.digest !== context.digest) throw conflict('HOST_REGISTRY_CHANGED');
-  if (!allowNoRing && !publicRing(session)) throw new EffectLedgerError('usage', `EXPLICIT_INIT_REQUIRED: aiwg effect keys init --workspace '${session.projectDir.replaceAll("'", "'\\''")}' --subsystem ${session.scope.subsystem} --expected-keyid sha256:${publicKeyFingerprint(provider.publicSpkiDer)} --expected-registry-digest ${context.digest} --interactive`, 'host-init-required');
+  if (!allowNoRing && !publicRing(session)) throw new EffectLedgerError('usage', `EXPLICIT_INIT_REQUIRED: ${shellCommand(['aiwg', 'effect', 'keys', 'init', '--workspace', session.projectDir, '--subsystem', session.scope.subsystem, '--expected-keyid', `sha256:${publicKeyFingerprint(provider.publicSpkiDer)}`, '--expected-registry-digest', context.digest, '--interactive'])}`, 'host-init-required');
   return { provider, generation: context.digest };
 }
 export function registeredStore(session: Session, role: 'current' | 'next'): SecretStore {
