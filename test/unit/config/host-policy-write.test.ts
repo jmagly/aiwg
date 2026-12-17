@@ -1,3 +1,4 @@
+import { copyTreePreservingModes } from '../../helpers/copy-tree-preserving-modes.mjs';
 import { main as configMain } from '../../../src/config/cli.js';
 import { runtime } from '../../../src/effects/host-registry/runtime.mjs';
 import { resumeHostOperation } from '../../../src/effects/host-registry/recovery.js';
@@ -393,7 +394,7 @@ describe('final shared writer identity CAS', () => {
     const prepared = await prepareRenewal(); await approveRenewal(prepared);
     const workspace = join(parent, 'a'), archived = join(home, 'old-workspace-a'), original = prepared.recheck;
     let replaced = false;
-    prepared.recheck = async () => { await original(); if (!replaced) { fs.renameSync(workspace, archived); fs.cpSync(archived, workspace, { recursive: true }); replaced = true; } };
+    prepared.recheck = async () => { await original(); if (!replaced) { fs.renameSync(workspace, archived); copyTreePreservingModes(archived, workspace); replaced = true; } };
     const before = (await readRegistry()).digest, source = fs.readFileSync(join(parent, '.aiwg/aiwg.config'));
     await expect(authorizeOperation(prepared, parseRegistryArgs(['--authorize', objectDigest(prepared.plan)]))).rejects.toThrow('HOST_PROJECT_IDENTITY_CHANGED');
     expect((await readRegistry()).digest).toBe(before); expect(fs.readFileSync(join(parent, '.aiwg/aiwg.config'))).toEqual(source);

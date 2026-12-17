@@ -1,4 +1,5 @@
 // Public-only trust draft construction, signature readiness and immutable transitions.
+import { validatePublicKeyMaterial } from './trust-public-key.js';
 import { createPublicKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -78,16 +79,7 @@ export function validateAuthoringBody(signed: ArtifactTrustRootSigned): void {
   const authorities = new Set<string>();
   for (const identity of signed.identities) {
     if (identity.kind !== 'public-key') continue;
-    // Gate public containers before the legacy permissive importer is reached.
-    const raw = identity.publicKey.startsWith('-----') ? Buffer.from(identity.publicKey) : decodeBase64(identity.publicKey, 'public SPKI');
-    let key;
-    if (identity.publicKey.startsWith('-----')) {
-      if (!/^-----BEGIN PUBLIC KEY-----\r?\n[A-Za-z0-9+/=\r\n]+\r?\n-----END PUBLIC KEY-----\r?\n?$/.test(identity.publicKey)) throw new Error('Only public SPKI input is supported');
-      key = createPublicKey(identity.publicKey);
-    } else key = createPublicKey({ key: raw, type: 'spki', format: 'der' });
-    if ((identity.algorithm === 'ed25519' && key.asymmetricKeyType !== 'ed25519')
-      || (identity.algorithm === 'ecdsa-p256-sha256' && key.asymmetricKeyDetails?.namedCurve !== 'prime256v1')
-      || (identity.algorithm === 'rsa-pss-sha256' && !['rsa', 'rsa-pss'].includes(key.asymmetricKeyType ?? ''))) throw new Error('Public key algorithm mismatch');
+    validatePublicKeyMaterial(identity);
     const authority = publicKeyAuthority(identity.publicKey);
     if (authorities.has(authority)) throw new Error('Duplicate cryptographic authority');
     authorities.add(authority);
@@ -181,6 +173,11 @@ export function inspectionProgress(root: ArtifactTrustRoot, current?: ArtifactTr
     : root.signed.version === 1 ? root.signed.root.keyIds : [];
   return { oldQuorum: current ? quorum(current) : null, newQuorum: next,
     missingPossession: required.filter(id => !next.validIdentityIds.includes(id)) };
+}
+export function ignoredInvalidSignatures(root: ArtifactTrustRoot, current?: ArtifactTrustRoot): number[] {
+  const sources = [root, ...(current ? [current] : [])], payload = trustRootSigningBytes(root);
+  return root.signatures.flatMap((record, index) => sources.some(source => verifyThresholdSignatures(payload, [record],
+    source.signed.root.keyIds, 1, source.signed.identities).identityIds.length) ? [] : [index]);
 }
 export function validateSignatureEncoding(identity: PublicKeyTrustIdentity, sig: Buffer, encoding: string): void {
   if (identity.algorithm === 'ed25519') {

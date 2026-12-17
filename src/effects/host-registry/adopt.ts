@@ -1,10 +1,14 @@
+import { escapePublicText } from '../../security/trust-authoring-report.js';
+import { delegationReapprovals } from '../../security/trust-delegation-review.js';
+import { adoptionNext, unchangedAdoptionApprovals, adoptionApprovalMessage } from './adoption-next.js';
 import { nativeTool } from './native-tool.js';
 import { runtime } from './runtime.mjs';
 import { readExistingNativeKey } from '../registered-native.js';
 import { archivedHistory, stageArchiveHistory, snapshotArchiveHistory } from './archive-history.js';
 import { manualPolicyRepair } from './remediation.js';
 import { immutableSnapshot } from './immutable-snapshot.js';
-import { publicIdentity } from '../../security/trust-authoring.js';
+import { validLegacyRoot } from './legacy-root.js';
+import { parsePublicTrustRoot, publicIdentity } from '../../security/trust-authoring.js';
 import { bootstrapCurrentTrustRoot } from './current-root.js';
 // Atomic all-subsystem migration preserves public rings, ledger bytes and existing eligible approvals.
 import { join, resolve, isAbsolute } from 'node:path';
@@ -28,7 +32,7 @@ import { policyLayers, administrativeReadiness } from './administrative.js';
 import { applyAdoptionAppendix, assertFinalRenewalDates } from './adoption-appendix.js';
 import { captureArchivedApprovals } from './archive-approvals.js';
 import { repairedState, parsePublicTrustState } from './trust-state.js';
-import type { HostProvider, HostProject, HostLegacySelector, HostArchiveHistory } from './schema-types.js';
+import type { HostProvider, HostProject, HostLegacySelector, HostArchiveHistory, HostReapproval } from './schema-types.js';
 export interface AdoptionInteraction extends RegistryInteraction {
   /** Existing source-owner adapter; production never receives it from argv or project data. */
   loadSource?: (selector: HostLegacySelector) => Promise<LedgerSigningKey>;
@@ -71,7 +75,7 @@ function archiveHistory(roots: Buffer[], states: Buffer[], at: string): HostArch
 }
 export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOperation> {
   onlyFlags(args, ['workspace', 'tenant', 'project', 'expected-config-digest', 'expected-registry-digest', 'trust', 'trust-root', 'trust-state', 'expected-root-sha256',
-    'expected-root-version', 'expected-root-file-digest', 'expected-state-file-digest', 'archive-reason', 'interactive', 'repair-state', 'prepare-admin-plan']);
+    'next-root', 'expected-next-root-sha256', 'expected-root-version', 'expected-root-file-digest', 'expected-state-file-digest', 'archive-reason', 'interactive', 'repair-state', 'prepare-admin-plan']);
   if (args.flags.has('dry-run')) adoptionPlanningPreflight(); else signingPreflight();
   const workspace = realpathSync(absolute(args, 'workspace'));
   const hostSecurity = accountPaths().security;
@@ -116,8 +120,13 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
   const capture = (path: string) => { const bytes = optionalPublic(path); captured.set(path, bytes); return bytes; };
   captured.set(configPath, configBytes);
   let root: ArtifactTrustRoot | undefined;
+  let acceptedRootBytes: Buffer | undefined;
+  let approvalRoot: ArtifactTrustRoot | undefined;
+  let reapprovalRequired: HostReapproval[] = [];
+  let nextRecheck: (() => void) | undefined;
   let archiveRecheck: (() => Promise<void>) | undefined;
   const trust = required(args, 'trust');
+  if (args.flags.has('next-root') && trust !== 'existing') throw new Error('ADOPT_NEXT_REQUIRES_EXISTING');
   const liveRoot = projectControlPath(workspace, 'security/artifact-trust-root.json'), liveState = projectControlPath(workspace, 'security/artifact-trust-state.json');
   const rootPaths = [...new Set([liveRoot, projectAiwgPath(workspace, 'security/artifact-trust-root.json')])];
   const statePaths = [...new Set([liveState, projectAiwgPath(workspace, 'security/artifact-trust-state.json')])];
@@ -135,8 +144,11 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
   } else if (trust === 'existing') {
     const sourceRoot = captured.get(absolute(args, 'trust-root'))!, sourceState = captured.get(absolute(args, 'trust-state'))!;
     if (!sourceRoot || roots.some(r => r.bytes && !r.bytes.equals(sourceRoot))) throw new Error('CONFLICTING_DISCOVERED_ROOTS');
+    const next = args.flags.has('next-root');
+    if (next && !captured.get(liveRoot)?.equals(sourceRoot)) throw new Error('ADOPT_NEXT_PREDECESSOR_MISMATCH');
+    root = next ? parseTrustRoot(sourceRoot) : parsePublicTrustRoot(sourceRoot);
+    if (Date.now() >= Date.parse(root.signed.expiresAt)) throw new Error('HOST_ROOT_EXPIRED: The never-adopted legacy root has expired; use archive-invalid for key-only adoption with retained history.');
     const boot = bootstrapCurrentTrustRoot(sourceRoot, required(args, 'expected-root-sha256'));
-    root = boot.root;
     if (String(root.signed.version) !== required(args, 'expected-root-version')) throw new Error('ROOT_VERSION_CONFLICT');
     let stateBytes = sourceState;
     if (args.flags.has('repair-state')) {
@@ -148,9 +160,31 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
       const state = parsePublicTrustState(sourceState);
       if (state.rootSha256 !== boot.rootSha256 || state.rootVersion !== root.signed.version || Date.parse(state.trustedTime) > Date.now()) throw new Error('STATE_REPAIR_REQUIRED');
     }
-    project.acceptedRoot = { rootSha256: boot.rootSha256, version: root.signed.version };
+    acceptedRootBytes = sourceRoot; approvalRoot = root;
+    if (next) {
+      const nextPath = absolute(args, 'next-root'), pin = required(args, 'expected-next-root-sha256');
+      const candidate = capture(nextPath);
+      if (!candidate) throw new Error('TRUST_CANDIDATE_MISSING');
+      if (sha256(candidate) !== pin) throw new Error('ROOT_FINGERPRINT_MISMATCH');
+      const previousState = stateBytes!;
+      const checked = adoptionNext(sourceRoot, previousState, candidate);
+      approvalRoot = unchangedAdoptionApprovals(root, checked.root);
+      reapprovalRequired = delegationReapprovals(root, checked.root);
+      root = checked.root; stateBytes = checked.state; acceptedRootBytes = candidate;
+      nextRecheck = () => {
+        const current = optionalPublic(nextPath);
+        if (!current || sha256(current) !== pin) throw new Error('ROOT_FINGERPRINT_MISMATCH');
+        adoptionNext(sourceRoot, previousState, current);
+      };
+      // Retain the exact old pair as well as the accepted pair, as repin does.
+      for (const [bytes, kind] of [[sourceRoot, 'roots'], ...states.flatMap(s => s.bytes ? [[s.bytes, 'states'] as const] : [])] as const) {
+        const path = join(accountPaths().security, kind, `${sha256(bytes)}.json`);
+        if (!files.some(file => file.path === path)) files.push(immutableSnapshot(path, bytes));
+      }
+    }
+    project.acceptedRoot = { rootSha256: sha256(acceptedRootBytes), version: root.signed.version };
     project.acceptedStateDigest = byteDigest(stateBytes!);
-    for (const [path, bytes] of [[liveRoot, sourceRoot], [liveState, stateBytes!]] as const) {
+    for (const [path, bytes] of [[liveRoot, acceptedRootBytes], [liveState, stateBytes!]] as const) {
       files.push({ path, before: captured.get(path) ?? null, after: bytes });
       files.push(immutableSnapshot(join(accountPaths().security, path === liveRoot ? 'roots' : 'states', `${sha256(bytes)}.json`), bytes));
     }
@@ -159,8 +193,9 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
     if (sourceDigest(selectedRoot) !== required(args, 'expected-root-file-digest') || sourceDigest(selectedState) !== required(args, 'expected-state-file-digest')) throw new Error('ARCHIVE_PREIMAGE_CONFLICT');
     if (!roots.some(r => r.bytes) && !states.some(s => s.bytes)) throw new Error('ARCHIVE_REQUIRES_PRESENT_INPUT');
     for (const entry of roots) if (entry.bytes) {
-      let valid = false; try { bootstrapCurrentTrustRoot(entry.bytes, sha256(entry.bytes)); valid = true; } catch { /* invalid root alone is eligible */ }
-      if (valid) throw new Error('VALID_ROOT_REQUIRES_STATE_ONLY_REPAIR');
+      if (validLegacyRoot(entry.bytes)) {
+        throw new Error('VALID_ROOT_REQUIRES_STATE_ONLY_REPAIR');
+      }
     }
     const unique = roots.filter(r => r.bytes);
     if (unique.some(r => !r.bytes!.equals(unique[0].bytes!))) throw new Error('CONFLICTING_DISCOVERED_ROOTS');
@@ -240,6 +275,7 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
   }
   registry.projects.push(project);
   const plan = newPlan('adopt', project, view, registry, byteDigest(configBytes ?? Buffer.alloc(0)));
+  plan.reapprovalRequired = reapprovalRequired;
   if (renewal) plan.renewal = renewal.appendix.renewal;
   if (trust === 'archive-invalid') {
     const archive = project.archivedTrust[0]; archive.archiveId = `tx-${plan.attemptId}`;
@@ -269,10 +305,10 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
     for (const archive of project.archivedTrust) snapshotArchiveHistory(archive, files);
     project.approvals = [];
     const custom = registry.providers.find(p => p.id === project.routine.custom?.providerRef);
-    if (root && custom?.publicSpkiDer) for (const principal of root.signed.identities) if (principal.kind === 'public-key'
+    if (approvalRoot && custom?.publicSpkiDer) for (const principal of approvalRoot.signed.identities) if (principal.kind === 'public-key'
       && principal.algorithm === 'ed25519' && publicKeyFingerprint(principal.publicKey) === publicKeyFingerprint(custom.publicSpkiDer)) {
       for (const tier of ['standard', 'administrative', 'break-glass'] as const) {
-        const delegationIds = root.signed.delegations.filter(d => d.keyIds.includes(principal.id) && d.authorizationScope?.tiers.includes(tier)).map(d => d.id);
+        const delegationIds = approvalRoot.signed.delegations.filter(d => d.keyIds.includes(principal.id) && d.authorizationScope?.tiers.includes(tier)).map(d => d.id);
         if (delegationIds.length) project.approvals.push({ principal: principal.id, tier, providerRef: custom.id, publicSpkiDer: custom.publicSpkiDer, delegationIds, mode: 'legacy-bound' });
       }
     }
@@ -286,12 +322,13 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
     const currentIdentity = projectIdentity({ workspace, gitDir, artifactRoot: resolveProjectAiwgDir(workspace) });
     if (!sameDirectoryIdentity(identity.workspace, currentIdentity.workspace) || !sameDirectoryIdentity(identity.artifactRoot, currentIdentity.artifactRoot)
       || identity.gitDir && (!currentIdentity.gitDir || !sameDirectoryIdentity(identity.gitDir, currentIdentity.gitDir))) throw new Error('WORKSPACE_IDENTITY_CHANGED');
-    for (const [path, bytes] of captured) if (sourceDigest(optionalPublic(path)) !== sourceDigest(bytes)) throw new Error(`ADOPT_PREIMAGE_CHANGED: ${path}`);
+    for (const [path, bytes] of captured) if (path !== args.flags.get('next-root') && sourceDigest(optionalPublic(path)) !== sourceDigest(bytes)) throw new Error(`ADOPT_PREIMAGE_CHANGED: ${path}`);
     bindApprovals();
     await archiveRecheck?.();
     if (renewal) assertFinalRenewalDates(renewal.appendix);
     if (objectDigest(await policyLayers(workspace)) !== objectDigest(oldLayers)) throw new Error('ADOPT_POLICY_TOPOLOGY_CHANGED');
-    if (root) { bootstrapCurrentTrustRoot(captured.get(absolute(args, 'trust-root'))!, project.acceptedRoot!.rootSha256); }
+    nextRecheck?.();
+    if (root) { bootstrapCurrentTrustRoot(acceptedRootBytes!, project.acceptedRoot!.rootSha256); }
     if (configured && root) {
       const paths = await administrativeReadiness(workspace, root, project, registry, layers);
       if (paths.some(path => !path.usable)) throw new Error(`ADMINISTRATIVE_PATH_UNUSABLE: ${JSON.stringify(paths)}\n${manualPolicyRepair(layers)}`);
@@ -303,8 +340,8 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
 }
 export async function confirmAdoptionKeys(prepared: PreparedOperation, args: RegistryArgs, interaction: AdoptionInteraction = {}): Promise<void> {
   signingPreflight();
-  await terminalConfirm(JSON.stringify({ plan: prepared.plan, project: prepared.project, providers: prepared.registry.providers,
-    message: prepared.project.archivedTrust.length ? 'Existing trust was already invalid. Only routine signing is enabled; new trust and roles require explicit setup.' : 'Earlier approvals stay valid; strict approvals remain off.', independentCheck: false }, null, 2), objectDigest(prepared.plan), interaction);
+  await terminalConfirm(escapePublicText(JSON.stringify({ plan: prepared.plan, project: prepared.project, providers: prepared.registry.providers,
+    message: prepared.project.archivedTrust.length ? 'Existing trust was already invalid. Only routine signing is enabled; new trust and roles require explicit setup.' : adoptionApprovalMessage(prepared.plan.reapprovalRequired), independentCheck: false }, null, 2)), objectDigest(prepared.plan), interaction);
   const loaded = new Map<string, LedgerSigningKey>();
   const confirmed = new Set<string>();
   for (const group of args.groups) {
@@ -339,5 +376,5 @@ export async function confirmAdoptionKeys(prepared: PreparedOperation, args: Reg
   prepared.plan.affectedProjects[0].afterRecordDigest = objectDigest(prepared.project);
   sealOperation(prepared);
   validateRegistry(prepared.registry);
-  await terminalConfirm(JSON.stringify(prepared.plan, null, 2), objectDigest(prepared.plan), interaction);
+  await terminalConfirm(escapePublicText(JSON.stringify(prepared.plan, null, 2)), objectDigest(prepared.plan), interaction);
 }

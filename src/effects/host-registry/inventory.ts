@@ -1,6 +1,7 @@
+import { validLegacyRoot } from './legacy-root.js';
+import { parsePublicTrustRoot } from '../../security/trust-authoring.js';
 import { shellCommand } from './arguments.js';
 import { parsePublicTrustState } from './trust-state.js';
-import { bootstrapCurrentTrustRoot } from './current-root.js';
 // Public legacy inventory freezes every subsystem without opening a private signing source.
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -40,19 +41,32 @@ export async function legacyInventory(workspace: string, current: HostSubsystem 
   return sessions.map(session => ({ session, subsystem: session.scope.subsystem, selector: legacySelector(session), ring: publicRing(session),
     required: session.scope.subsystem === current }));
 }
-export async function adoptionArgv(session: Session): Promise<string[]> {
-  if (publicWorkerChannel()) return [];
+export type AdoptionGuidance = { kind: 'adopt' | 'repin' | 'redacted'; argv: string[] }
+  | { kind: 'policy-refused'; argv: string[]; detail: string };
+export const policyRefusedNext = 'Prepare an externally signed N+1 root that meets the adoption rules, then adopt it with the command below. Replace --next-root with its absolute path and --expected-next-root-sha256 with its independently checked SHA-256 fingerprint. The adoption preview names changed or new roles; those roles stay unapproved on this host and cannot be used for approvals until strict approval enrollment is available.';
+export async function adoptionArgv(session: Session, trustPaths?: { root: string; state: string }): Promise<AdoptionGuidance> {
+  if (publicWorkerChannel()) return { kind: 'redacted', argv: [] };
   const workspace = realpathSync(session.projectDir);
   const config = optionalPublic(getConfigPath(workspace));
   const view = readDiagnosticRegistry();
   const result = ['aiwg', 'effect', 'keys', 'adopt', '--workspace', workspace, '--tenant', session.scope.tenant, '--project', session.scope.project,
     '--expected-config-digest', byteDigest(config ?? Buffer.alloc(0)), '--expected-registry-digest', view?.digest ?? 'absent'];
-  const root = projectAiwgPath(workspace, 'security', 'artifact-trust-root.json'), state = projectAiwgPath(workspace, 'security', 'artifact-trust-state.json');
+  const root = trustPaths?.root ?? projectAiwgPath(workspace, 'security', 'artifact-trust-root.json');
+  const state = trustPaths?.state ?? projectAiwgPath(workspace, 'security', 'artifact-trust-state.json');
   const rootBytes = optionalPublic(root), stateBytes = optionalPublic(state);
+  let policyRefused = false;
   if (!rootBytes && !stateBytes) result.push('--trust', 'none');
   else {
-    let validRoot = false;
-    try { if (rootBytes) { bootstrapCurrentTrustRoot(rootBytes, sha256(rootBytes)); validRoot = true; } } catch { /* invalid roots require explicit archival */ }
+    const validRoot = !!rootBytes && validLegacyRoot(rootBytes);
+    const accepted = view?.registry.projects.find(project => project.workspace.path === workspace)?.acceptedRoot;
+    if (rootBytes && accepted && sha256(rootBytes) === accepted.rootSha256) {
+      const body = parsePublicJson(rootBytes) as { signed: { expiresAt: string } };
+      if (Date.now() >= Date.parse(body.signed.expiresAt)) return { kind: 'repin', argv: ['aiwg', 'verify', 'trust', 'repin', '--workspace', workspace, '--previous-root', root] };
+    }
+    if (validRoot) {
+      try { parsePublicTrustRoot(rootBytes!); }
+      catch { policyRefused = true; result.push('--next-root', resolve(workspace, 'next-root.json'), '--expected-next-root-sha256', 'REPLACE_WITH_CHECKED_NEXT_ROOT_SHA256'); }
+    }
     result.push('--trust', validRoot ? 'existing' : 'archive-invalid', '--trust-root', root, '--trust-state', state);
     if (validRoot) {
       const body = parsePublicJson(rootBytes!) as { signed: { version: number } };
@@ -71,9 +85,13 @@ export async function adoptionArgv(session: Session): Promise<string[]> {
     else result.push('--service', source.service, '--account', source.account);
     result.push(...(item.ring ? ['--expected-keyid', item.ring.key.keyid] : ['--confirm-loaded-key']));
   }
-  result.push('--interactive'); return result;
+  result.push('--interactive');
+  if (policyRefused) return { kind: 'policy-refused', argv: [], detail: `The signed, current legacy root is refused by adoption policy. ${policyRefusedNext}\n${shellCommand(result)}` };
+  return { kind: 'adopt', argv: result };
 }
-export function upgradeText(argv: string[]): string {
+export function upgradeText(guidance: AdoptionGuidance): string {
+  if (guidance.kind === 'policy-refused') return guidance.detail;
+  const { argv } = guidance;
   const quoted = shellCommand(argv);
   return 'This project sets its own signing key location, so AIWG 2026.12.7 needs you to approve that location once on this computer.\n'
     + 'Headless signing jobs stop until this command runs outside a worker. Earlier approvals stay valid; strict approvals remain off.\n'

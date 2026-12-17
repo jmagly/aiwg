@@ -1,15 +1,16 @@
 // Bounded, no-follow public authoring inputs and exclusive durable outputs.
 import { constants, openSync, closeSync, fstatSync, lstatSync, readSync, writeSync, fsyncSync, unlinkSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { checkedAncestors } from '../effects/host-registry/files.mjs';
 
 export const PUBLIC_LIMIT = 32 * 1024 * 1024;
 export function readPublicFile(file: string, limit = PUBLIC_LIMIT): Buffer {
   const before = lstatSync(file);
-  if (!before.isFile() || before.isSymbolicLink() || before.size > limit) throw new Error('Invalid bounded public input');
+  if (!before.isFile() || before.isSymbolicLink() || before.nlink !== 1 || before.size > limit) throw new Error('Invalid bounded public input');
   const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const initial = fstatSync(fd);
-    if (!initial.isFile() || initial.dev !== before.dev || initial.ino !== before.ino || initial.size > limit) throw new Error('Public input changed');
+    if (!initial.isFile() || initial.nlink !== 1 || initial.dev !== before.dev || initial.ino !== before.ino || initial.size > limit) throw new Error('Public input changed');
     const bytes = Buffer.alloc(initial.size + 1);
     let length = 0;
     while (length < bytes.length) {
@@ -19,18 +20,29 @@ export function readPublicFile(file: string, limit = PUBLIC_LIMIT): Buffer {
     }
     const after = fstatSync(fd), named = lstatSync(file);
     if (length !== initial.size || after.size !== initial.size || after.mtimeMs !== initial.mtimeMs
-      || after.ctimeMs !== initial.ctimeMs || named.ino !== initial.ino || named.dev !== initial.dev) throw new Error('Public input changed');
+      || after.ctimeMs !== initial.ctimeMs || after.nlink !== 1 || named.ino !== initial.ino || named.dev !== initial.dev) throw new Error('Public input changed');
     return bytes.subarray(0, length);
   } finally { closeSync(fd); }
 }
 
 export function publishPublicFile(file: string, bytes: Uint8Array): void {
+  if (file !== resolve(file)) throw new Error('Unsafe public output parent');
+  const uid = process.getuid?.();
+  // The host's protected traversal permits root-owned sticky temporary ancestors only for public staging.
+  const check = () => {
+    try { return uid === undefined ? () => {} : checkedAncestors(dirname(file), uid, undefined, true); }
+    catch { throw new Error('Unsafe public output parent'); }
+  };
+  const checked = check();
+  const recheck = () => { try { checked(); } catch { throw new Error('Public output parent changed'); } };
+  recheck();
   const fd = openSync(file, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
   let complete = false;
   try {
     let offset = 0;
     while (offset < bytes.length) offset += writeSync(fd, bytes, offset, bytes.length - offset);
     fsyncSync(fd);
+    recheck();
     complete = true;
   } finally {
     closeSync(fd);

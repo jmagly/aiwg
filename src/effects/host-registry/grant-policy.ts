@@ -15,8 +15,11 @@ export function readHostGrantContext(workspace: string, now: string) {
   const context = readPublicHostContext(workspace, true)!;
   const accepted = context.project.acceptedRoot;
   if (!accepted) throw new Error('HOST_ROOT_NOT_ACCEPTED');
-  const rootBytes = optionalPublic(projectControlPath(workspace, 'security/artifact-trust-root.json'));
-  const stateBytes = optionalPublic(projectControlPath(workspace, 'security/artifact-trust-state.json'));
+  let rootBytes: Buffer | null, stateBytes: Buffer | null;
+  try {
+    rootBytes = optionalPublic(projectControlPath(workspace, 'security/artifact-trust-root.json'));
+    stateBytes = optionalPublic(projectControlPath(workspace, 'security/artifact-trust-state.json'));
+  } catch { throw new Error('HOST_ROOT_MISMATCH'); }
   if (!rootBytes || !stateBytes || sha256(rootBytes) !== accepted.rootSha256) throw new Error('HOST_ROOT_MISMATCH');
   const root = bootstrapCurrentTrustRoot(rootBytes, accepted.rootSha256, now).root;
   const state = parsePublicTrustState(stateBytes);

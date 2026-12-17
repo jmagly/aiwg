@@ -47,7 +47,7 @@ export async function loadOperationProposal(planDigest: string): Promise<Prepare
   const plan = validateShape<HostPlan>('plan', parseProtectedJson(checkedFile(join(directory, 'plan.json'), paths.account.uid)));
   if (objectDigest(plan) !== planDigest) throw new Error('PROPOSAL_DIGEST_MISMATCH');
   if (Date.now() - Date.parse(plan.createdAt) > 900_000 || Date.parse(plan.createdAt) > Date.now()) throw new Error('PROPOSAL_EXPIRED');
-  if (!['install', 'update', 'repair-state', 'init', 'retire', 'unenroll', 'policy-renew', 'policy-write', 'enroll', 'rebind'].includes(plan.operation)) throw new Error('UNSUPPORTED_PROPOSAL_OPERATION');
+  if (!['install', 'update', 'repair-state', 'repin', 'init', 'retire', 'unenroll', 'policy-renew', 'policy-write', 'enroll', 'rebind'].includes(plan.operation)) throw new Error('UNSUPPORTED_PROPOSAL_OPERATION');
   const before = checkedFile(join(directory, 'registry-before.json'), paths.account.uid), after = checkedFile(join(directory, 'registry-after.json'), paths.account.uid);
   if (digest(before) !== plan.registryBefore || digest(after) !== plan.registryAfter) throw new Error('PROPOSAL_REGISTRY_DIGEST_MISMATCH');
   const registry = validateRegistry(parseProtectedJson(after)), old = validateRegistry(parseProtectedJson(before));

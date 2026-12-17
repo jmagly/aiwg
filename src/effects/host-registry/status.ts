@@ -75,9 +75,11 @@ export async function registryStatus(workspace: string): Promise<HostOutput> {
     if (!context) {
       const rebind = rebindArgv(await effectSession(workspace, 'custom'));
       if (rebind) { result.reason = 'HOST_PROJECT_REBIND_REQUIRED'; result.registryState = 'repair-needed'; result.remediationArgv = rebind; return result; }
-      result.adoptArgv = await adoptionArgv(await effectSession(workspace, 'custom')); result.remediationArgv = result.adoptArgv;
+      const guidance = await adoptionArgv(await effectSession(workspace, 'custom'));
+      result.adoptArgv = guidance.argv; result.remediationArgv = guidance.argv;
+      if (guidance.kind === 'policy-refused') result.reasonDetail = guidance.detail;
       const session = await effectSession(workspace, 'custom');
-      result.registryState = session.config.keyProvider || optionalPublic(projectControlPath(workspace, 'effects/custom/keyring.json')) ? 'needs-adopt' : 'not-enrolled';
+      result.registryState = guidance.kind === 'policy-refused' || session.config.keyProvider || optionalPublic(projectControlPath(workspace, 'effects/custom/keyring.json')) ? 'needs-adopt' : 'not-enrolled';
       result.reason = result.registryState === 'needs-adopt' ? 'HOST_ADOPTION_REQUIRED' : 'HOST_PROJECT_NOT_ENROLLED'; return result;
     }
     const { project } = context;

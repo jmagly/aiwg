@@ -29,6 +29,9 @@ function usage(): string {
     '      [--offline] [--json] [--allow-policy-exempt] [--no-write-state] [--host-accepted]',
     '  aiwg verify trust bootstrap --root <file> --fingerprint <sha256> [--state <file>]',
     '  aiwg verify trust update --current <file> --next <file> [--state <file>] --archive-dir <dir> [--dry-run]',
+    '  aiwg verify trust repin --workspace <dir> --previous-root <file> --root <file> --fingerprint <sha256>',
+    '      --pin-source same-computer|checked-elsewhere [--ack-same-computer] --interactive [--dry-run]',
+    '      [--expected-registry-digest sha256:HEX] [--ack-dropped-revocations sha256:PLAN]',
     '  aiwg verify trust status [--state <file>] [--json]',
     '',
     'Trust is never inferred from DSSE keyid or embedded outer public keys.',
@@ -85,7 +88,7 @@ async function trustCommand(ctx: HandlerContext): Promise<HandlerResult> {
   const authored = await trustAuthoringCommand(ctx);
   if (authored) return authored;
   const action = ctx.args[1];
-  if (['bootstrap', 'update'].includes(action) && publicWorkerChannel()) throw new PublicHostReadError('ROLE_BOUNDARY_HOST_AUTHORITY_UNAVAILABLE', 7);
+  if (['bootstrap', 'update', 'repin'].includes(action) && publicWorkerChannel()) throw new PublicHostReadError('ROLE_BOUNDARY_HOST_AUTHORITY_UNAVAILABLE', 7);
   const workspace = resolve(ctx.cwd, valueAfter(ctx.args, '--workspace') ?? ctx.cwd);
   const stateFile = resolve(ctx.cwd, valueAfter(ctx.args, '--state') ?? projectControlPath(workspace, 'security/artifact-trust-state.json'));
   if (action === 'status') {
@@ -111,7 +114,7 @@ async function trustCommand(ctx: HandlerContext): Promise<HandlerResult> {
       rawOutput: json,
     };
   }
-  if (action === 'bootstrap' || action === 'update') {
+  if (action === 'bootstrap' || action === 'update' || action === 'repin') {
     const liveRoot = projectControlPath(workspace, 'security/artifact-trust-root.json');
     const liveState = projectControlPath(workspace, 'security/artifact-trust-state.json');
     const control = (file: string): boolean => {
@@ -119,12 +122,13 @@ async function trustCommand(ctx: HandlerContext): Promise<HandlerResult> {
       try { actual = realpathSync(file); } catch { actual = publicStateTarget(file); }
       return /(?:^|\/)\.aiwg\/security(?:\/|$)/.test(file) || /(?:^|\/)\.aiwg\/security(?:\/|$)/.test(actual);
     };
-    if (!valueAfter(ctx.args, '--state') || ctx.args.includes('--workspace') || fileAliases(stateFile, liveState) || control(stateFile)
+    if (action === 'repin' || !valueAfter(ctx.args, '--state') || ctx.args.includes('--workspace') || fileAliases(stateFile, liveState) || control(stateFile)
       || ['--root', '--current', '--next'].some(flag => { const file = valueAfter(ctx.args, flag); return file && (fileAliases(resolve(ctx.cwd, file), liveRoot) || control(resolve(ctx.cwd, file))); })) {
       const { installAcceptedTrust } = await import('../../security/trust-paired-installer.js');
       const installed = await installAcceptedTrust({ operation: action, workspace, args: ctx.args });
       const json = ctx.args.includes('--json');
-      return { exitCode: installed.exitCode, message: json ? JSON.stringify(installed, null, 2) : `${installed.reasonDetail ?? installed.reason}\n${installed.diagnostic}`, rawOutput: json };
+      const review = action === 'repin' && installed.review ? `${JSON.stringify(installed.review.plan, null, 2)}\n` : '';
+      return { exitCode: installed.exitCode, message: json ? JSON.stringify(installed, null, 2) : `${review}${installed.reasonDetail ?? installed.reason}\n${installed.diagnostic}`, rawOutput: json };
     }
   }
   if (action === 'bootstrap') {

@@ -26,3 +26,13 @@ describe('authoritative v4 schema examples (shape validity is not qualification)
     expect(() => validateRegistry(read(`test/fixtures/host-registry/schema/${file}`))).toThrow('REGISTRY_SEMANTIC_INVALID');
   });
 });
+
+it('keeps grant and delegation reapproval variants closed and requires their distinct evidence', () => {
+  const validate = ajv.getSchema(`${base}#/$defs/reapproval`)!;
+  const grant = { grantId: 'grant', effectId: 'effect', writer: 'writer', reason: 'root-replaced' };
+  const delegation = { delegationId: 'new-delegation', reason: 'delegation-added', review: 'new-delegation: added; before null; after {...}' };
+  expect(validate(grant)).toBe(true); expect(validate(delegation)).toBe(true);
+  for (const invalid of [{ ...grant, delegationId: 'new' }, { ...delegation, grantId: 'grant' },
+    { delegationId: 'new', reason: 'delegation-added' }, { ...delegation, reason: 'root-replaced' },
+    { grantId: 'grant', writer: 'writer', reason: 'root-replaced' }]) expect(validate(invalid)).toBe(false);
+});

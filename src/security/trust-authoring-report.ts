@@ -12,9 +12,19 @@ export function hostResult(operation: HostOutput['operation'], reason: string, e
     reapprovalRequired: [], remediationArgv: [], adoptArgv: [], operatorActionRequired: exitCode !== 0, redacted: false,
     authoring: null, administrativePaths: [], pendingTransaction: null, planDigest: null, attemptId: null, proposal: null };
 }
-const quote = (value: string) => JSON.stringify(value).replace(/[\u007f-\uffff]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+export const escapePublicText = (value: string) => value.replace(/[\u007f-\uffff]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+const quote = (value: string) => escapePublicText(JSON.stringify(value));
 const words = (values: string[]) => values.map(value => value === '*' ? 'any' : quote(value)).join(', ') || 'none';
 const fact = (subject: string, text: string, digest: string | null = null): HostReportFact => ({ subject, text, digest });
+function actionWords(category: string): string {
+  if (category === 'role.change') return 'approve role changes';
+  if (category === 'role.assign') return 'approve role assignment';
+  if (category.startsWith('role.tool.')) return `use tool ${quote(category.slice(10))}`;
+  if (category.startsWith('role.blast.')) return `limit blast radius to ${quote(category.slice(11))}`;
+  return category === '*' ? 'any action' : category.split('.').map(quote).join(' ');
+}
+const resourceWords = (resource: string) => resource === 'role:*' ? 'any role' : /^role:sha256:[a-f0-9]{64}$/.test(resource)
+  ? `role digest ${resource.slice(5)}` : resource === '*' ? 'any resource' : quote(resource);
 function identityFact(identity: ArtifactTrustIdentity): HostReportFact {
   return identity.kind === 'public-key'
     ? fact(identity.id, `Public key ${quote(identity.id)}, algorithm ${identity.algorithm}, custodian group ${quote(normalizeCustodianLabel(identity.independenceGroup))}.`, `sha256:${publicKeyFingerprint(identity.publicKey)}`)
@@ -22,8 +32,8 @@ function identityFact(identity: ArtifactTrustIdentity): HostReportFact {
 }
 function scopeText(role: ArtifactTrustRole): string {
   const scope = role.authorizationScope;
-  return `Artifacts: ${words(role.scope.assetTypes)}; namespaces: ${words(role.scope.namespaces)}; channels: ${words(role.scope.channels)}.`
-    + (scope ? ` Tiers: ${words(scope.tiers)}; categories: ${words(scope.categories)}; repositories: ${words(scope.repos)}; environments: ${words(scope.environments)}; resources: ${words(scope.resources)}.` : ' No authorization ceiling.');
+  return `Applies to ${words(role.scope.assetTypes)} in ${words(role.scope.namespaces)} on ${words(role.scope.channels)}.`
+    + (scope ? ` Approval tiers ${words(scope.tiers)}, repositories ${words(scope.repos)}, environments ${words(scope.environments)}. Actions: ${scope.categories.map(actionWords).join('; ') || 'none'}. Resources: ${scope.resources.map(resourceWords).join(', ') || 'none'}.` : ' No authorization ceiling.');
 }
 export function authoringReport(root: ArtifactTrustRoot, operation: AuthoringOperation,
   inputKind: HostAuthoringResult['inputKind'], showScopes: boolean, current?: ArtifactTrustRoot): HostAuthoringResult {
@@ -68,7 +78,7 @@ export function authoringReport(root: ArtifactTrustRoot, operation: AuthoringOpe
     fingerprintAdvice: inputKind === 'signing-bytes' ? 'Signatures and final trust file fingerprint are unavailable for signing bytes.'
       : 'Check the final file fingerprint through a separately trusted route before accepting it.', sections },
     rawScopes: showScopes ? rawScopes : null, payload: { digest: `sha256:${sha256(payload)}`, byteLength: payload.length },
-    finalFingerprint: null, signaturesAvailable: inputKind !== 'signing-bytes', progress: null, createdOutput: null };
+    finalFingerprint: null, signaturesAvailable: inputKind !== 'signing-bytes', ignoredInvalidSignatures: [], progress: null, createdOutput: null };
 }
 export function renderTrustResult(result: HostOutput): string {
   const authoring = result.authoring;
@@ -76,8 +86,9 @@ export function renderTrustResult(result: HostOutput): string {
   return [authoring.report.lead, ...authoring.report.authorities.flatMap((authority, index) => [
     ...(index ? [authority.sentence] : []),
     ...(authority.roleDigest ? [`Role digest: ${authority.roleDigest}`] : []), ...authority.abilities]),
-    authoring.report.agentStatement, `Payload SHA-256: ${authoring.payload.digest}; ${authoring.payload.byteLength} bytes.`,
-    authoring.report.fingerprintAdvice, ...(authoring.finalFingerprint ? [`Trust file fingerprint: ${authoring.finalFingerprint}`] : []),
+    authoring.report.agentStatement, ...(authoring.finalFingerprint ? [`Trust file fingerprint: ${authoring.finalFingerprint}`, authoring.report.fingerprintAdvice] : []),
+    `Payload SHA-256: ${authoring.payload.digest}; ${authoring.payload.byteLength} bytes.`, ...(!authoring.finalFingerprint ? [authoring.report.fingerprintAdvice] : []),
+    ...(authoring.ignoredInvalidSignatures.length ? [`Ignored invalid historical signatures at envelope indices: ${authoring.ignoredInvalidSignatures.join(', ')}. Legacy quorum verification does not validate these surplus signatures.`] : []),
     ...authoring.report.sections.flatMap(section => section.facts.length ? section.facts.map(item => `${section.kind}: ${item.text}${item.digest ? ` ${item.digest}` : ''}`) : [`${section.kind}: none.`]),
     ...(authoring.rawScopes ? [`Scopes: ${canonicalJson(authoring.rawScopes)}`] : []),
     'No independent check.', `Next: ${result.remediationArgv.length ? result.remediationArgv.map(quote).join(' ') : 'Inspect the exact public bytes and obtain signatures from the missing root members.'}`].join('\n');

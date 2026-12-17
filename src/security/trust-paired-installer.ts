@@ -1,4 +1,5 @@
 import { initialApprovals } from '../effects/host-registry/initial-approvals.js';
+import { prepareTrustRepin } from './trust-repin.js';
 import { acceptedSnapshots } from '../effects/host-registry/trust-maintenance.js';
 import { immutableSnapshot } from '../effects/host-registry/immutable-snapshot.js';
 import { bootstrapCurrentTrustRoot } from '../effects/host-registry/current-root.js';
@@ -28,7 +29,7 @@ import { signingPreflight } from '../effects/host-registry/environment.mjs';
 import type { RegistryInteraction } from '../effects/host-registry/terminal.js';
 import type { HostAdministrativePath, HostOutput } from '../effects/host-registry/schema-types.js';
 export interface PairedTrustInstallRequest {
-  operation: 'bootstrap' | 'update';
+  operation: 'bootstrap' | 'update' | 'repin';
   workspace: string;
   args: readonly string[];
   interaction?: RegistryInteraction;
@@ -36,6 +37,7 @@ export interface PairedTrustInstallRequest {
 export async function prepareTrustInstall(request: PairedTrustInstallRequest): Promise<PreparedOperation> {
   signingPreflight();
   const args = parseRegistryArgs(request.args[0] === 'trust' ? request.args.slice(2) : request.args);
+  if (request.operation === 'repin') return prepareTrustRepin(request.workspace, args);
   onlyFlags(args, ['workspace', 'root', 'fingerprint', 'next', 'expected-registry-digest', 'expected-root-sha256', 'expected-installed-root-sha256', 'expected-state-file-digest',
     'interactive', 'grant', 'authorize', 'first-enrollment', 'ack-first-enrollment-no-admin', 'repair-state', 'accept-forward']);
   if (args.groups.length || args.delegations.length) throw new Error('Unexpected trust installation groups');
@@ -144,7 +146,8 @@ async function applyAcceptedTrust(request: PairedTrustInstallRequest): Promise<H
   const args = parseRegistryArgs(request.args[0] === 'trust' ? request.args.slice(2) : request.args);
   if (args.flags.has('retry')) return resumeHostOperation(args, request.interaction);
   const prepared = await selectedProposal(request.workspace, args) ?? await prepareTrustInstall(request);
-  if (!['install', 'update', 'repair-state'].includes(prepared.plan.operation)) throw new Error('PROPOSAL_OPERATION_MISMATCH');
+  if (!['install', 'update', 'repair-state', 'repin'].includes(prepared.plan.operation)
+    || (request.operation === 'repin') !== (prepared.plan.operation === 'repin')) throw new Error('PROPOSAL_OPERATION_MISMATCH');
   if (args.flags.has('dry-run')) return operationOutput(prepared, true);
   if (rootQuorumRevocation(prepared)) {
     const result = await commitOperation(prepared, { method: 'root-quorum-revocation', planDigest: objectDigest(prepared.plan), receiptEffectIds: [], at: new Date().toISOString() });
@@ -164,7 +167,7 @@ export async function installAcceptedTrust(request: PairedTrustInstallRequest): 
   catch (error) {
     const detail = error instanceof Error ? error.message : 'Trust installation refused';
     const reason = /^[A-Z][A-Z0-9_]{0,127}(?=:|$)/.exec(detail)?.[0] ?? 'TRUST_INSTALL_REFUSED';
-    const result = hostResult(request.operation === 'bootstrap' ? 'install' : 'update', reason, registryErrorCode(error));
+    const result = hostResult(request.operation === 'bootstrap' ? 'install' : request.operation, reason, registryErrorCode(error));
     result.reasonDetail = error instanceof Error ? error.message : 'Trust installation refused';
     result.remediationArgv = ['aiwg', 'effect', 'keys', 'inspect', '--workspace', request.workspace, '--format', 'json'];
     return result;

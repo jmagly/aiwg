@@ -1,6 +1,9 @@
 import { archivedHistory } from '../../../../src/effects/host-registry/archive-history.js';
 import { registryStatus } from '../../../../src/effects/host-registry/status.js';
 // Trust migration, archival and state repair use synthetic roots and a temporary account only.
+import { legacyTrust } from '../../../fixtures/effects/authorization-trust-legacy.js';
+import { terminalOS } from '../../../../src/effects/host-registry/terminal.js';
+import { sign } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,7 +13,7 @@ import { authorizationRoot, signedRoot } from '../../../fixtures/effects/authori
 import { testKey } from '../helpers.js';
 import { LedgerSigningKey, staticKeyProvider } from '../../../../src/effects/keys.js';
 import { openEffectLedger, initLedgerKeyring } from '../../../../src/effects/ledger.js';
-import { bootstrapTrustRoot, canonicalJson, channelStateKey, sha256 } from '../../../../src/security/artifact-trust.js';
+import { bootstrapTrustRoot, canonicalJson, channelStateKey, sha256, trustRootSigningBytes, verifyThresholdSignatures } from '../../../../src/security/artifact-trust.js';
 import { installAcceptedTrust } from '../../../../src/security/trust-paired-installer.js';
 import { prepareAdoptionRenewal } from '../../../../src/config/adoption-renewal.js';
 import { registryKeysCommand } from '../../../../src/cli/handlers/effect-registry.js';
@@ -29,15 +32,18 @@ beforeEach(async () => {
   rootPath = join(workspace, '.aiwg/security/artifact-trust-root.json'); statePath = join(workspace, '.aiwg/security/artifact-trust-state.json');
   await initLedgerKeyring(openEffectLedger({ projectDir: workspace, scope: { tenant: 'local', project: 'fixture', subsystem: 'custom' }, writer: 'legacy', keyProvider: staticKeyProvider(testKey('a')) }));
 });
-afterEach(() => { vi.unstubAllEnvs(); restore(); fs.rmSync(home, { recursive: true, force: true }); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); restore(); fs.rmSync(home, { recursive: true, force: true }); });
 function baseArgs() { return ['keys', 'adopt', '--workspace', workspace, '--tenant', 'local', '--project', 'fixture', '--expected-config-digest', byteDigest(fs.readFileSync(configPath)), '--expected-registry-digest', 'absent']; }
 function groups() { return ['--subsystem', 'review', '--dormant', '--subsystem', 'job', '--dormant', '--subsystem', 'delivery', '--dormant', '--subsystem', 'custom', '--id', 'legacy-custom', '--kind', 'file', '--path', path, '--expected-keyid', key.keyid]; }
 function existing(root: Buffer) { return ['--trust', 'existing', '--trust-root', rootPath, '--trust-state', statePath, '--expected-root-sha256', sha256(root), '--expected-root-version', String(JSON.parse(root.toString()).signed.version)]; }
 async function run(flags: string[]) { const result = await registryKeysCommand({ cwd: workspace, args: [...flags, '--format', 'json'] } as any, {}, consent); return { ...result, json: JSON.parse(result!.message!) }; }
-function install(root = authorizationRoot()) {
+function install(root = authorizationRoot(), invalidSignature = false) {
   const bytes = signedRoot(root); fs.writeFileSync(rootPath, bytes, { mode: 0o600 });
   const at = new Date(Math.min(Date.now(), Date.parse(root.signed.expiresAt) - 1000)).toISOString();
-  fs.writeFileSync(statePath, canonicalJson(bootstrapTrustRoot(bytes, sha256(bytes), at).state), { mode: 0o600 }); return bytes;
+  fs.writeFileSync(statePath, canonicalJson(bootstrapTrustRoot(bytes, sha256(bytes), at).state), { mode: 0o600 });
+  if (!invalidSignature) return bytes;
+  root.signatures[0].sig = Buffer.alloc(64).toString('base64');
+  const invalid = Buffer.from(canonicalJson(root)); fs.writeFileSync(rootPath, invalid); return invalid;
 }
 describe('paired lifecycle and negative history', () => {
   it('first adoption atomically renews a lapsed ceiling and preserves all three real maintenance paths', async () => {
@@ -72,10 +78,10 @@ describe('paired lifecycle and negative history', () => {
     expect(Date.parse(repaired.trustedTime)).toBeGreaterThanOrEqual(Date.parse(state.trustedTime));
     expect((await readRegistry()).registry.projects[0].acceptedRoot).toEqual(view.registry.projects[0].acceptedRoot);
   });
-  it('archives an expired root with revocations and refuses omission, alias reuse and version reset', async () => {
+  it.each([false, true])('archives an expired root with revocations and refuses omission, alias reuse and version reset (bad signature: %s)', async invalidSignature => {
     const root = authorizationRoot(); root.signed.version = 4; root.signed.expiresAt = new Date(Date.now() - 86400000).toISOString(); root.signed.delegations[0].expiresAt = root.signed.expiresAt;
     root.signed.revocations.push({ schemaVersion: 'aiwg.effect.key-revocation.v1', identityId: 'operator@example.test', keyId: key.keyid, effectiveAt: '2026-02-01T00:00:00Z', scope: { assetTypes: ['*'], namespaces: ['*'], channels: ['*'] }, reason: 'fixture revocation' });
-    install(root); const rootDigest = byteDigest(fs.readFileSync(rootPath)), stateDigest = byteDigest(fs.readFileSync(statePath));
+    install(root, invalidSignature); const rootDigest = byteDigest(fs.readFileSync(rootPath)), stateDigest = byteDigest(fs.readFileSync(statePath));
     const result = await run([...baseArgs(), '--trust', 'archive-invalid', '--trust-root', rootPath, '--trust-state', statePath, '--expected-root-file-digest', rootDigest,
       '--expected-state-file-digest', stateDigest, '--archive-reason', 'expired synthetic root', ...groups(), '--interactive']);
     expect(result.exitCode, result.message).toBe(0); expect(fs.existsSync(rootPath)).toBe(false); expect(fs.existsSync(statePath)).toBe(false);
@@ -94,9 +100,9 @@ describe('paired lifecycle and negative history', () => {
     expect(archivedApprovalFailure(project, undefined, key.keyid, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')).toBeTruthy();
     expect(() => assertReplacementHistory(project, authorizationRoot())).toThrow('FRESH_NAMESPACE_REQUIRED');
   });
-  it('an unverified higher state version cannot raise the retained root floor', async () => {
+  it.each([false, true])('an unverified higher state version cannot raise the retained root floor (bad signature: %s)', async invalidSignature => {
     const root = authorizationRoot(); root.signed.expiresAt = new Date(Date.now() - 86400000).toISOString(); root.signed.delegations[0].expiresAt = root.signed.expiresAt;
-    install(root); const state = JSON.parse(fs.readFileSync(statePath, 'utf8')); state.rootVersion = 9;
+    install(root, invalidSignature); const state = JSON.parse(fs.readFileSync(statePath, 'utf8')); state.rootVersion = 9;
     fs.writeFileSync(statePath, canonicalJson(state));
     const result = await run([...baseArgs(), '--trust', 'archive-invalid', '--trust-root', rootPath, '--trust-state', statePath, '--expected-root-file-digest', byteDigest(fs.readFileSync(rootPath)),
       '--expected-state-file-digest', byteDigest(fs.readFileSync(statePath)), '--archive-reason', 'expired with later state', ...groups(), '--interactive']);
@@ -108,9 +114,9 @@ describe('paired lifecycle and negative history', () => {
 });
 
 describe('multi-location archival discovery', () => {
-  it('archives every differing safe state copy and enforces every retained digest', async () => {
+  it.each([false, true])('archives every differing safe state copy and enforces every retained digest (bad signature: %s)', async invalidSignature => {
     const root = authorizationRoot(); root.signed.expiresAt = new Date(Date.now() - 86400000).toISOString(); root.signed.delegations[0].expiresAt = root.signed.expiresAt;
-    const bytes = install(root), externalRoot = join(home, 'external-root.json'), externalState = join(home, 'external-state.json');
+    const bytes = install(root, invalidSignature), externalRoot = join(home, 'external-root.json'), externalState = join(home, 'external-state.json');
     const state = JSON.parse(fs.readFileSync(statePath, 'utf8')); state.channels[channelStateKey('fixture', 'stable')] = { namespace: 'fixture', channel: 'stable', sequence: 8, artifactSha256: 'e'.repeat(64), version: '8', verifiedAt: new Date(Date.now() - 60000).toISOString() };
     fs.writeFileSync(externalRoot, bytes, { mode: 0o600 }); fs.writeFileSync(externalState, canonicalJson(state), { mode: 0o600 });
     const result = await run([...baseArgs(), '--trust', 'archive-invalid', '--trust-root', externalRoot, '--trust-state', externalState,
@@ -158,7 +164,8 @@ describe('complete bounded registry status', () => {
 });
 it('B5 stores negative history beside the registry and refuses a digest mismatch', async () => {
   const body = authorizationRoot(); body.signed.expiresAt = '2026-12-01T00:00:00.000Z';
-  const bytes = signedRoot(body); fs.writeFileSync(rootPath, bytes, { mode: 0o600 });
+  signedRoot(body); body.signatures[0].sig = Buffer.alloc(64).toString('base64');
+  const bytes = Buffer.from(canonicalJson(body)); fs.writeFileSync(rootPath, bytes, { mode: 0o600 });
   fs.writeFileSync(statePath, '{}', { mode: 0o600 });
   const result = await run([...baseArgs(), '--trust', 'archive-invalid', '--trust-root', rootPath, '--trust-state', statePath,
     '--expected-root-file-digest', byteDigest(bytes), '--expected-state-file-digest', byteDigest(Buffer.from('{}')), '--archive-reason', 'expired fixture', ...groups(), '--interactive']);
@@ -174,4 +181,131 @@ it('C3 tampering with preparedAt in a public appendix cannot change the host sam
   retainRenewalPreparation(Buffer.from(canonicalJson(appendix) + '\n')); assertRenewalPreparation(bytes);
   appendix.preparedAt = new Date(Date.now() + 300000).toISOString();
   expect(() => assertRenewalPreparation(Buffer.from(canonicalJson(appendix)))).toThrow();
+});
+
+it('an expired never-adopted root adopts through its status archive-invalid command', async () => {
+  const root = authorizationRoot(); root.signed.expiresAt = '2026-12-01T00:00:00Z'; root.signed.delegations[0].expiresAt = root.signed.expiresAt;
+  const bytes = install(root);
+  const refused = await run([...baseArgs(), ...existing(bytes), ...groups(), '--interactive']);
+  expect(refused.json.reason).toBe('HOST_ROOT_EXPIRED'); expect(refused.message).not.toContain('repin');
+  expect(refused.json.remediationArgv).toContain('archive-invalid');
+  const status = await registryStatus(workspace);
+  expect(status.reason).toBe('HOST_ADOPTION_REQUIRED'); expect(status.adoptArgv).toContain('archive-invalid');
+  expect(status.adoptArgv).not.toContain('repin');
+  const result = await run(status.adoptArgv.slice(2));
+  expect(result.exitCode, result.message).toBe(0);
+  const project = (await readRegistry()).registry.projects[0];
+  expect(project.acceptedRoot).toBeNull(); expect(project.archivedTrust).toHaveLength(1);
+  expect(fs.existsSync(rootPath)).toBe(false); expect(fs.existsSync(statePath)).toBe(false);
+});
+it.each(['existing', 'archive-invalid'])('a signed non-strict root refuses %s adoption with policy guidance and no archival command', async mode => {
+  const root = authorizationRoot(); root.signed.delegations[0].authorizationScope!.resources = ['role:*'];
+  const bytes = install(root), before = fs.readFileSync(statePath);
+  const trust = mode === 'existing' ? existing(bytes) : ['--trust', 'archive-invalid', '--trust-root', rootPath, '--trust-state', statePath,
+    '--expected-root-file-digest', byteDigest(bytes), '--expected-state-file-digest', byteDigest(before), '--archive-reason', 'policy refused'];
+  const result = await run([...baseArgs(), ...trust, ...groups(), '--interactive']);
+  expect(result.exitCode).not.toBe(0);
+  expect(result.json.reason).toBe(mode === 'existing' ? 'REGISTRY_INPUT_REFUSED' : 'VALID_ROOT_REQUIRES_STATE_ONLY_REPAIR');
+  if (mode === 'existing') expect(result.json.reasonDetail).toContain('Invalid exact-role delegation');
+  expect(result.json.reasonDetail).toContain('externally signed N+1 root');
+  expect(result.json.reasonDetail).toContain('--next-root');
+  expect(result.json.remediationArgv).not.toContain('archive-invalid'); expect(result.json.adoptArgv).not.toContain('archive-invalid');
+  expect(fs.readFileSync(rootPath)).toEqual(bytes); expect(fs.readFileSync(statePath)).toEqual(before);
+});
+it('a badly signed root refusal still prints the byte-bound archive-invalid command', async () => {
+  const bytes = install(authorizationRoot(), true);
+  const result = await run([...baseArgs(), ...existing(bytes), ...groups(), '--interactive']);
+  expect(result.exitCode).not.toBe(0);
+  expect(result.json.remediationArgv[result.json.remediationArgv.indexOf('--trust') + 1]).toBe('archive-invalid');
+  expect(result.json.remediationArgv).toContain(byteDigest(bytes)); expect(fs.readFileSync(rootPath)).toEqual(bytes);
+});
+
+it('each discovered root is checked alone even when selected root is malformed and state is absent', async () => {
+  const bytes = install(), external = join(home, 'malformed-root.json'); fs.writeFileSync(external, '{bad', { mode: 0o600 });
+  fs.unlinkSync(statePath);
+  const result = await run([...baseArgs(), '--trust', 'archive-invalid', '--trust-root', external, '--trust-state', statePath,
+    '--expected-root-file-digest', byteDigest(Buffer.from('{bad')), '--expected-state-file-digest', 'absent', '--archive-reason', 'malformed selected root', ...groups(), '--interactive']);
+  expect(result.json.reason).toBe('VALID_ROOT_REQUIRES_STATE_ONLY_REPAIR');
+  expect(fs.readFileSync(rootPath)).toEqual(bytes);
+});
+
+it.each(['near-label', 'missing-signature'])('%s normalized-quorum-invalid roots adopt key-only through archive-invalid', async kind => {
+  const root = authorizationRoot(); root.signed.root.keyIds = ['root', 'operator@example.test']; root.signed.root.threshold = 2;
+  if (kind === 'near-label') { root.signed.identities[0].independenceGroup = 'Joe'; root.signed.identities[1].independenceGroup = ' joe '; }
+  signedRoot(root);
+  if (kind === 'near-label') root.signatures.push({ identityId: 'operator@example.test', sig: sign(null, trustRootSigningBytes(root), testKey('a')).toString('base64') });
+  expect(verifyThresholdSignatures(trustRootSigningBytes(root), root.signatures, root.signed.root.keyIds, 2, root.signed.identities).satisfied).toBe(kind === 'near-label');
+  fs.writeFileSync(rootPath, canonicalJson(root), { mode: 0o600 });
+  const status = await registryStatus(workspace);
+  expect(status.adoptArgv).toContain('archive-invalid'); expect(status.adoptArgv).not.toContain('repin');
+  const result = await run(status.adoptArgv.slice(2));
+  expect(result.exitCode, result.message).toBe(0);
+  const project = (await readRegistry()).registry.projects[0];
+  expect(project.acceptedRoot).toBeNull(); expect(project.archivedTrust).toHaveLength(1);
+});
+
+it.each(['ed25519', 'compressed-ec', 'rsa'] as const)('P13 trailing-DER %s roots adopt through the exact archive-invalid command', async kind => {
+  const f = legacyTrust(kind), identity = f.root.signed.identities[0];
+  if (identity.kind !== 'public-key') throw new Error('fixture identity');
+  identity.publicKey = Buffer.concat([Buffer.from(identity.publicKey, 'base64'), Buffer.from('trailing DER')]).toString('base64');
+  const bytes = f.signBody(f.root), state = Buffer.from(canonicalJson(bootstrapTrustRoot(bytes, sha256(bytes)).state));
+  expect(bootstrapTrustRoot(bytes, sha256(bytes)).authorizedIdentities).toEqual(['root']);
+  fs.writeFileSync(rootPath, bytes, { mode: 0o600 }); fs.writeFileSync(statePath, state, { mode: 0o600 });
+  const status = await registryStatus(workspace);
+  expect(status.adoptArgv).toContain('archive-invalid');
+  const result = await run(status.adoptArgv.slice(2));
+  expect(result.exitCode, result.message).toBe(0);
+  const project = (await readRegistry()).registry.projects[0], archive = project.archivedTrust[0];
+  expect(project.acceptedRoot).toBeNull(); expect(project.archivedTrust).toHaveLength(1);
+  expect(fs.readFileSync(join(workspace, '.aiwg/security/trust-archive', archive.archiveId, 'artifact-trust-root.json'))).toEqual(bytes);
+  expect(fs.existsSync(rootPath)).toBe(false); expect(fs.existsSync(statePath)).toBe(false);
+});
+function nextAdoption() {
+  const old = authorizationRoot(); old.signed.delegations[0].authorizationScope!.resources = ['role:*'];
+  const previous = install(old), state = fs.readFileSync(statePath), next = structuredClone(old);
+  next.signed.version++; next.signed.issuedAt = new Date(Date.now() - 1000).toISOString();
+  next.signed.delegations[0].authorizationScope!.resources = ['docs/*'];
+  const candidate = signedRoot(next), file = join(home, 'next-root.json'); fs.writeFileSync(file, candidate, { mode: 0o600 });
+  return { old, previous, state, next, candidate, file, args: [...baseArgs(), ...existing(previous), '--next-root', file, '--expected-next-root-sha256', sha256(candidate), ...groups(), '--interactive'] };
+}
+it('a role:* root adopts a compliant N+1 end to end and retains both exact pairs', async () => {
+  const f = nextAdoption(), status = await registryStatus(workspace);
+  expect(status.reasonDetail).toContain('--next-root'); expect(status.reasonDetail).toContain('--expected-root-sha256');
+  const command = status.reasonDetail!.split('\n').at(-1)!.split(' ');
+  command[command.indexOf('--next-root') + 1] = f.file;
+  command[command.indexOf('--expected-next-root-sha256') + 1] = sha256(f.candidate);
+  const result = await run(command.slice(2)); expect(result.exitCode, result.message).toBe(0);
+  const project = (await readRegistry()).registry.projects[0];
+  expect(project.acceptedRoot).toEqual({ rootSha256: sha256(f.candidate), version: 2 });
+  expect(fs.readFileSync(rootPath)).toEqual(f.candidate);
+  const state = fs.readFileSync(statePath); expect(JSON.parse(state.toString()).channels).toEqual(JSON.parse(f.state.toString()).channels);
+  for (const [bytes, kind] of [[f.previous, 'roots'], [f.state, 'states'], [f.candidate, 'roots'], [state, 'states']] as const) {
+    expect(fs.readFileSync(join(home, '.config/aiwg/security', kind, `${sha256(bytes)}.json`))).toEqual(bytes);
+  }
+});
+it.each(['wrong-predecessor', 'non-N+1', 'missing-signature', 'missing-possession', 'non-terminal'] as const)('N+1 adoption refuses %s with its code', async kind => {
+  const f = nextAdoption();
+  if (kind === 'wrong-predecessor') {
+    const other = structuredClone(f.old); other.signed.policy.name = 'different predecessor';
+    const file = join(home, 'other-root.json'); fs.writeFileSync(file, signedRoot(other));
+    f.args[f.args.indexOf('--trust-root') + 1] = file;
+  }
+  if (kind === 'non-N+1') { f.next.signed.version = 3; fs.writeFileSync(f.file, signedRoot(f.next)); }
+  if (kind === 'missing-signature') {
+    f.next.signatures = [{ identityId: 'operator@example.test', sig: sign(null, trustRootSigningBytes(f.next), testKey('a')).toString('base64') }];
+    fs.writeFileSync(f.file, canonicalJson(f.next));
+  }
+  if (kind === 'missing-possession') { f.next.signed.root.keyIds.push('operator@example.test'); fs.writeFileSync(f.file, signedRoot(f.next)); }
+  f.args[f.args.indexOf('--expected-next-root-sha256') + 1] = sha256(fs.readFileSync(f.file));
+  const before = fs.readFileSync(rootPath), state = fs.readFileSync(statePath);
+  let result;
+  if (kind === 'non-terminal') {
+    vi.spyOn(terminalOS, 'open').mockImplementation(() => { throw new Error('no terminal'); });
+    const response = await registryKeysCommand({ cwd: workspace, args: [...f.args, '--json'] } as any);
+    result = JSON.parse(response!.message!);
+  } else result = (await run(f.args)).json;
+  expect(result.reason, JSON.stringify(result)).toBe(kind === 'wrong-predecessor' ? 'CONFLICTING_DISCOVERED_ROOTS' : kind === 'non-N+1' ? 'REGISTRY_INPUT_REFUSED' : ['missing-signature', 'missing-possession'].includes(kind) ? 'ROOT_MEMBER_POSSESSION_REQUIRED' : 'FOREGROUND_TERMINAL_REQUIRED');
+  if (kind === 'non-N+1') expect(result.reasonDetail).toContain('Expected monotonic N+1 transition');
+  expect(result.exitCode).not.toBe(0); expect(fs.existsSync(join(home, '.config/aiwg/security/key-registry.json'))).toBe(false);
+  expect(fs.readFileSync(rootPath)).toEqual(before); expect(fs.readFileSync(statePath)).toEqual(state);
 });

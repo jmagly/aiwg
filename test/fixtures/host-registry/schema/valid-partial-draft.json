@@ -95,6 +95,7 @@
     },
     "finalFingerprint": null,
     "signaturesAvailable": true,
+    "ignoredInvalidSignatures": [],
     "progress": {
       "oldQuorum": null,
       "newQuorum": {

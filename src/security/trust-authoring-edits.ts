@@ -10,6 +10,7 @@ import { compileAccessRole } from '../roles/compile.js';
 import { roleAuthorityScope, type RoleAssignment } from '../roles/bundle.js';
 import type { AuthorizationDelegationScope } from './authorization-scope.js';
 import { hostActionResource } from '../policy/host-resource.js';
+import { normalizeCustodianLabel } from './custodian-label.js';
 
 export type AuthoringFlags = Map<string, string[]>;
 export function required(flags: AuthoringFlags, name: string): string {
@@ -130,6 +131,10 @@ export function initTrustDraft(flags: AuthoringFlags, cwd: string, workspace: st
 }
 export async function nextTrustDraft(current: ArtifactTrustRoot, bytes: Buffer, flags: AuthoringFlags, cwd: string, workspace: string, now: string, live = false): Promise<TrustDraft> {
   bootstrapTrustRoot(bytes, publicIoDigest(bytes), now);
+  const attachableGroups = new Set(current.signed.identities.filter(identity => current.signed.root.keyIds.includes(identity.id)
+    && identity.kind === 'public-key' && ['ed25519', 'ecdsa-p256-sha256'].includes(identity.algorithm))
+    .map(identity => normalizeCustodianLabel(identity.independenceGroup)));
+  if (attachableGroups.size < current.signed.root.threshold) throw new Error('Previous root quorum cannot be completed with supported detached signatures; prepare the transition externally');
   const signed = structuredClone(current.signed);
   signed.version++; signed.issuedAt = optional(flags, '--issued-at') ?? now; signed.expiresAt = required(flags, '--expires-at');
   const draft: TrustDraft = { mediaType: DRAFT_TYPE, schemaVersion: 'aiwg.artifact-trust-draft.v1', signed,

@@ -5,7 +5,7 @@ import { projectControlPath } from '../../config/project-artifacts-runtime.mjs';
 import { ARTIFACT_TRUST_ROOT_MEDIA_TYPE, bootstrapTrustRoot, canonicalJson, parseTrustState, sha256,
   trustRootSigningBytes, verifyRootTransition, type ArtifactTrustRoot } from '../../security/artifact-trust.js';
 import { parsePublicJson, publishPublicFile, readPublicFile, utcDate, PUBLIC_LIMIT } from '../../security/trust-public-io.js';
-import { asRoot, DRAFT_TYPE, parseDraft, parsePublicTrustRoot, signatureProgress, inspectionProgress, validateAuthoringBody, validateNextBody, validateSignatureEncoding,
+import { asRoot, DRAFT_TYPE, parseDraft, parsePublicTrustRoot, signatureProgress, inspectionProgress, ignoredInvalidSignatures, validateAuthoringBody, validateNextBody, validateSignatureEncoding,
   type TrustDraft } from '../../security/trust-authoring.js';
 import { initTrustDraft, nextTrustDraft, optional, required, type AuthoringFlags } from '../../security/trust-authoring-edits.js';
 import { authoringReport, hostResult, renderTrustResult, type AuthoringOperation } from '../../security/trust-authoring-report.js';
@@ -37,7 +37,8 @@ function parseFlags(args: string[], operation: AuthoringOperation): AuthoringFla
     const value = boolean.has(name) ? 'true' : at >= 0 ? args[index].slice(at + 1) : args[++index];
     if (!value || at < 0 && !boolean.has(name) && value.startsWith('--') || boolean.has(name) && at >= 0
       || /[\u0000-\u001f\u007f]/.test(value)) throw new Error('Invalid or missing trust option value');
-    flags.set(name, [...flags.get(name) ?? [], value]);
+    const values = [...flags.get(name) ?? [], value];
+    flags.set(name, repeated.has(name) && !['--root-key', '--custodian'].includes(name) ? [...new Set(values)] : values);
   }
   if (flags.has('--workspace') && (flags.has('--current') || flags.has('--state')) || flags.has('--current') !== flags.has('--state')) throw new Error('Choose --workspace or both --current and --state');
   if (flags.has('--workspace') && !isAbsolute(optional(flags, '--workspace')!)) throw new Error('--workspace must be absolute');
@@ -178,8 +179,13 @@ export async function trustAuthoringCommand(ctx: HandlerContext): Promise<Handle
       const role = compileAccessRole(new TextDecoder('utf-8', { fatal: true }).decode(readPublicFile(resolve(ctx.cwd, required(flags, '--role-file')), 65536)));
       const matching = result.authoring.report.authorities.filter(authority => authority.roleDigest === role.digest);
       if (!matching.length) throw new Error('Display YAML does not match any literal delegated role digest');
-      for (const authority of matching) authority.roleName = role.name;
+      for (const authority of matching) {
+        authority.roleName = role.name;
+        authority.sentence = authority.sentence.replace('the role identified below', `role ${JSON.stringify(role.name)}`);
+      }
+      result.authoring.report.lead = result.authoring.report.authorities[0].sentence;
     }
+    if (operation === 'inspect-file' && !draft) result.authoring.ignoredInvalidSignatures = ignoredInvalidSignatures(root, current);
     result.authoring.progress = progress;
     let publication: { file: string; bytes: Buffer } | undefined;
     if (!operation.startsWith('inspect')) {
