@@ -1,3 +1,4 @@
+import { shellCommand } from './arguments.js';
 import { parsePublicTrustState } from './trust-state.js';
 import { bootstrapCurrentTrustRoot } from './current-root.js';
 // Public legacy inventory freezes every subsystem without opening a private signing source.
@@ -73,8 +74,7 @@ export async function adoptionArgv(session: Session): Promise<string[]> {
   result.push('--interactive'); return result;
 }
 export function upgradeText(argv: string[]): string {
-  // Imported lazily to keep public inventory free of command execution.
-  const quoted = argv.map(word => `'${word.replaceAll("'", "'\\''")}'`).join(' ');
+  const quoted = shellCommand(argv);
   return 'This project sets its own signing key location, so AIWG 2026.12.7 needs you to approve that location once on this computer.\n'
     + 'Headless signing jobs stop until this command runs outside a worker. Earlier approvals stay valid; strict approvals remain off.\n'
     + 'Signing stopped before reading the key.\n' + (argv.length ? `Next: ${quoted}` : 'Operator action required; signing locations are redacted.');

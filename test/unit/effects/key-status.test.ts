@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as stores from '../../../src/auth/credential-store.js';
 import { createEffectHandler } from '../../../src/cli/handlers/effect.js';
 import { effectSession, openLedger } from '../../../src/effects/host.js';
-import { LedgerSigningKey, keyStoreError, staticKeyProvider } from '../../../src/effects/keys.js';
+import { LedgerSigningKey, staticKeyProvider } from '../../../src/effects/keys.js';
 import { recordAuthorizationGrant } from '../../../src/effects/authorization-store.js';
 import type { AuthorizationGrantV2 } from '../../../src/effects/authorization-grant.js';
 import * as revocation from '../../../src/effects/key-revocation.js';
@@ -15,13 +15,14 @@ import { rotateKey } from '../../../src/effects/ledger.js';
 import { authorizationRoot, installAuthorizationRoot } from '../../fixtures/effects/authorization-trust.js';
 import { makeEnv, type Env } from '../cli/handlers/effect-test-helpers.js';
 import { testKey } from './helpers.js';
+import { installHostRegistryUnitAccount } from '../../helpers/host-registry-account.mjs';
 
 const now = '2026-09-25T10:00:00.000Z';
 const secret = (label = 'a') => testKey(label).export({ format: 'der', type: 'pkcs8' }).toString('base64');
 const fingerprint = (label = 'a') => new LedgerSigningKey(testKey(label)).keyid;
-let env: Env;
-beforeEach(() => { env = makeEnv(); env.deps.clock = () => Date.parse(now); });
-afterEach(() => { vi.restoreAllMocks(); rmSync(env.root, { recursive: true, force: true }); });
+let env: Env, restore: () => void;
+beforeEach(() => { env = makeEnv(); restore = installHostRegistryUnitAccount(env.root, undefined, { allowTmpfs: true }); env.deps.clock = () => Date.parse(now); });
+afterEach(() => { vi.restoreAllMocks(); restore(); rmSync(env.root, { recursive: true, force: true }); });
 
 function adapterDeps() {
   const provider = JSON.parse(readFileSync(join(env.project, '.aiwg/aiwg.config'), 'utf8')).effects.keyProvider ?? {};
@@ -85,7 +86,7 @@ describe('keys status plain answer table', () => {
   it('only worker checks are ready', async () => {
     await env.run(['keys', 'init']);
     const result = await env.run(['keys', 'status']);
-    expect(first(result.raw)).toBe("Worker checks are ready, but approvals aren't: they use a separate key. Create it with: aiwg effect keys init --subsystem custom");
+    expect(first(result.raw)).toBe("This project can't sign approvals: only the worker check key exists; approvals use a separate key. Create it with: aiwg effect keys init --subsystem custom");
     expect(result.exitCode).toBe(1);
     expect(result.raw.indexOf('Approval key (custom)')).toBeLessThan(result.raw.indexOf('Worker check key (delivery)'));
     expect(result.raw).toContain('Used for:    signs worker checks');
@@ -93,25 +94,26 @@ describe('keys status plain answer table', () => {
 
   it('unreadable file reuses #5014', async () => {
     const path = join(env.root, 'approval.key'); configure({ type: 'file', path });
+    writeFileSync(path, secret(), { mode: 0o600 });
     const store = new stores.FileSecretStore(path, true);
     vi.spyOn(store, 'loadSecret').mockRejectedValue(Object.assign(new Error(secret()), { code: 'EACCES' }));
     vi.spyOn(stores, 'createSecretStore').mockImplementation(options => options.pathname === path ? store : new stores.MemorySecretStore());
     const result = await env.run(['keys', 'status'], adapterDeps());
-    expect(first(result.raw)).toBe(`This project can't sign approvals: AIWG can't read the key file at ${path}. ${keyStoreError(store, 'read', { code: 'EACCES' }).message}`);
+    expect(first(result.raw)).toBe(`This project can't sign approvals: AIWG can't read the key file at ${path}. Check that you own the file and can open its parent directories, then try again.`);
     expect(result.exitCode).toBe(1);
   });
 
   it('no pinned trust root', async () => {
     await approval();
     const result = await env.run(['keys', 'status']);
-    expect(first(result.raw)).toBe("The approval key works, but this project hasn't set up which keys to trust, so signed roles won't work yet.");
+    expect(first(result.raw)).toBe("This project can't sign approvals: it hasn't set up which keys to trust. Set up a pinned trust root and state before approving signed roles.");
     expect(result.exitCode).toBe(1);
   });
 
   it('key absent from trust root', async () => {
     await approval('b'); await trust();
     const result = await env.run(['keys', 'status']);
-    expect(first(result.raw)).toBe("The approval key works, but this project's trust file doesn't allow it to approve anything.");
+    expect(first(result.raw)).toBe("This project can't sign approvals: its trust file doesn't allow this key to approve anything.");
     expect(result.raw).toContain("not trusted: the trust file doesn't list this key");
     expect(result.exitCode).toBe(1);
   });
@@ -122,7 +124,7 @@ describe('keys status plain answer table', () => {
       scope: root.signed.root.scope, reason: 'synthetic' });
     await trust(root);
     const result = await env.run(['keys', 'status']);
-    expect(first(result.raw)).toBe("This key was revoked on 2026-09-24T10:00:00Z and can't approve anything new.");
+    expect(first(result.raw)).toBe("This project can't sign approvals: this key was revoked on 2026-09-24T10:00:00Z.");
     expect(result.raw).toContain('aiwg effect keys rotate --subsystem custom');
     expect(result.exitCode).toBe(1);
     expect((await status()).json.keys[0].trust).toMatchObject({ status: 'revoked', revokedAt: '2026-09-24T10:00:00Z' });
@@ -149,7 +151,7 @@ describe('file provider diagnostics', () => {
     expect(entry.status).toBe(situation === 'ready' ? 'ready' : ['missing', 'empty'].includes(situation) ? 'missing'
       : situation === 'wrong-active' ? 'not the active key' : "can't read");
     if (situation === 'wrong-active') expect(entry).toMatchObject({ fingerprint: fingerprint('b'), activeFingerprint: fingerprint(), matchesActiveKey: false });
-    if (['wrong-mode', 'directory', 'symlink'].includes(situation)) expect(entry.cause).toContain('mode 0600');
+    if (['wrong-mode', 'directory', 'symlink'].includes(situation)) expect(entry.shortCause).toBe({ 'wrong-mode': 'wrong permissions', directory: 'not a regular file', symlink: 'symbolic link' }[situation]);
     if (situation === 'malformed') expect(entry.cause).toContain('not a valid Ed25519');
     expect(result.raw).not.toContain(secret()); expect(result.raw).not.toContain('PRIVATE_KEY_CANARY');
   });
@@ -396,7 +398,7 @@ describe('rotation, selection and compatibility', () => {
   it('documents the status options and exit codes in keys help', async () => {
     const result = await env.run(['keys', '--help']);
     expect(result.raw).toContain('keys status --workspace ABS [--format text|json]');
-    expect(result.raw).toContain('Exit 0 ready, 2 not enrolled or no accepted root, 5 pending transaction.');
+    expect(result.raw).toContain('Exit 0 means signed roles can be approved end to end; every other state exits non-zero with its reason.');
     expect(result.raw).toContain('no private key is loaded');
   });
 });

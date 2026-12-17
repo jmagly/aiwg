@@ -1,6 +1,7 @@
 import { signingPlatformRefusal } from './platform-qualification.mjs';
 import { assertNativeTool } from './native-tool.js';
-import { rebindArgv, filesystemPrerequisite } from './rebind-remediation.js';
+import { rebindArgv } from './rebind-remediation.js';
+import { explainRegistryError } from './errors.mjs';
 import { selectedProvider } from './selection.js';
 import { readDiagnosticRegistry } from './public-view.js';
 import { objectDigest } from './operation.js';
@@ -118,8 +119,11 @@ export async function registryStatus(workspace: string): Promise<HostOutput> {
     result.status = 'refused'; result.registryState = 'repair-needed'; result.exitCode = registryErrorCode(error);
     if (result.exitCode === 1 && result.projectId) { result.registryState = 'enrolled'; result.status = 'expired'; }
     const detail = error instanceof Error ? error.message : 'HOST_REGISTRY_UNAVAILABLE';
-    result.reason = /^[A-Z][A-Z0-9_]{0,127}(?=:|$)/.exec(detail)?.[0] ?? 'HOST_REGISTRY_UNAVAILABLE';
-    result.reasonDetail = detail + (filesystemPrerequisite(result.reason) ? '\n' + filesystemPrerequisite(result.reason) : '');
+    // Only registry-style codes become the reason; fs (ENOENT) and ledger (lowercase) codes stay generic.
+    const typed = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : '';
+    result.reason = /^[A-Z][A-Z0-9_]{0,127}$/.test(typed) && !/^E[A-Z]+$/.test(typed)
+      ? typed : /^[A-Z][A-Z0-9_]{0,127}(?=[:.]|$)/.exec(detail)?.[0] ?? 'HOST_REGISTRY_UNAVAILABLE';
+    result.reasonDetail = explainRegistryError(result.reason, detail);
     result.remediationArgv = ['aiwg', 'effect', 'keys', 'inspect', '--workspace', resolve(workspace), '--format', 'json'];
     if (/NATIVE_TOOL_CLOSURE_CHANGED|REPIN_REQUIRED/.test(result.reason)) result.remediationArgv = ['aiwg', 'effect', 'keys', 'rebind', '--repin-tool'];
     if (result.reason === 'HOST_POLICY_PREIMAGE_CHANGED') result.remediationArgv = ['aiwg', 'effect', 'keys', 'policy', 'recapture'];

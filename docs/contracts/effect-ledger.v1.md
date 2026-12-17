@@ -529,6 +529,19 @@ and `keys rotate` stages the successor under a separate entry until the
 rotation is written, then promotes it. Output shows key IDs and public keys
 only.
 
+`keys status` defaults to text; status, init and list accept both `--json` and
+`--format json`. Legacy key-provider status uses `aiwg.effect.keys.status.v1`
+with `summary`, `exitCode`, `canSignApprovals` and `keys`. A key entry can carry
+`shortCause` (for example `wrong permissions`, `symbolic link`, `not a regular
+file`, `missing file`, `empty file`, `access denied`, `keychain unavailable`,
+`invalid key provider`, `invalid private key`, `invalid keyring` or `staged key unreadable`)
+alongside its plain `cause`. `sharedKeyNote` explains a shared file provider.
+No existing JSON Schema covers this legacy status envelope. Registry status
+uses the existing HostKeyRegistry schema's `output` definition; `reason`
+retains the refusal code and `reasonDetail` explains it in plain words. Status
+exits zero only when signed roles can be approved end to end; every other
+state exits non-zero with its reason. It never prints private key material.
+
 <!-- effect-exit-codes:begin -->
 | Code | Outcome | Meaning |
 |---|---|---|

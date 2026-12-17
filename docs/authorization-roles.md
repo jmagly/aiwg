@@ -19,6 +19,13 @@ worker brief `allowedPaths` globs narrow those prefixes further. Symlink targets
 must satisfy the same path ceilings. The signed management grant covers only role changes and assignments, plus an opaque role digest. It confers no operational effect authority. Roles do not authorize actions automatically:
 required gates still escalate, and existing platform/HITL restrictions still apply.
 
+## Platforms
+
+- **Linux:** signing requires supported writable local ext4/XFS storage and readable OS filesystem identity metadata.
+- **macOS:** signing is not qualified yet; public inspection remains available.
+- **Windows:** signing is not supported yet.
+- **Containers and unsupported filesystems:** Docker, dev containers and Codespaces can use overlayfs, lack udev identity data or run in a user namespace. Signing needs the project on a regular local disk; containers aren't supported yet. Status and `--dry-run` still report these refusals. Temporary memory filesystems, network filesystems, btrfs subvolumes and other unsupported types also refuse signing; move the project, Git directory and artifact root to supported local storage, then explicitly rebind them.
+
 ## Review and approve
 
 Check signing setup before requesting approval:
@@ -38,8 +45,10 @@ categories, environments and earliest expiry in its delegation chain. Without
 project identifier. Text shows shortened public fingerprints;
 `--verbose` or `--json` shows the full ones. Private keys are never printed.
 The command creates, signs and repairs nothing; a system keychain may ask to
-be unlocked. Exit 0 means the project can sign approvals; exit 1 means setup
-needs attention (with `--repo`, the answer is limited to that repository).
+be unlocked. Exit 0 means signed roles can be approved end to end; every other
+state exits non-zero with its reason (with `--repo`, the answer is limited to
+that repository). Registry status uses exit 2 for missing enrollment or an
+accepted trust root, and exit 5 for a pending transaction.
 A specific role still needs its exact delegation scope.
 
 If the approval key is missing, create it with
@@ -50,6 +59,22 @@ not match; restore current pinned trust before approving roles. `not trusted`
 means the pinned trust file grants this key no current approval authority;
 `revoked` includes the effective date. A new or rotated key needs an authorized
 delegation in the trust file before it can approve roles.
+
+Without pinned trust, the first line says: `This project can't sign approvals:
+it hasn't set up which keys to trust. Set up a pinned trust root and state before
+approving signed roles.` A mode-0644 key file reports `can't read: wrong
+permissions` and gives `chmod 600 <path>` as the fix. Symlinks, non-files and
+missing files each have their own cause and recovery step.
+
+A single `effects.keyProvider.path` shares one file between the legacy custom
+and delivery ledgers. To separate them, set `effects.keyProvider.type` to
+`credential-store` and remove `effects.keyProvider.path` and
+`effects.keyProvider.account`; default accounts differ by subsystem. With the
+shared file available, the legacy approval key can be `ready` before the custom
+ledger exists: `The ledger is created on first signing.` With separate
+credential-store accounts and only delivery initialized, status says only the
+worker check key exists. Registered ledgers require explicit initialization.
+Status, init and list all accept `--json` and `--format json`.
 
 Preview a role without recording any authority:
 

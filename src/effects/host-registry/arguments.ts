@@ -55,4 +55,5 @@ export function onlyFlags(args: RegistryArgs, allowed: string[]): void {
   const common = ['format', 'json', 'dry-run'];
   for (const name of args.flags.keys()) if (![...allowed, ...common].includes(name)) throw new Error(`Flag --${name} is not allowed for this operation`);
 }
-export const shellCommand = (argv: readonly string[]) => argv.map(word => `'${word.replaceAll("'", "'\\''")}'`).join(' ');
+export const shellCommand = (argv: readonly string[]) => argv.map(word => /^[A-Za-z0-9_@%+=:,./-]+$/.test(word)
+  ? word : `'${word.replaceAll("'", "'\\''")}'`).join(' ');

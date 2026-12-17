@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 // Revision-4 command vectors exercise closed headless grammar; they do not assert production authority.
 import { describe, expect, it } from 'vitest';
 import { parseRegistryArgs, required, absolute, shellCommand } from '../../../../src/effects/host-registry/arguments.js';
@@ -29,7 +30,15 @@ describe('8.3 closed command vectors', () => {
     ['--subsystem', 'custom', '--id', 'a', '--id', 'b'], ['--subsystem', 'review', '--subsystem', 'review'], ['--workspace', '/a', 'operand'], ['--interactive', '--authorize', digest],
   ])('rejects incomplete, positional or ambiguous input %j', (...args) => expect(() => parseRegistryArgs(args)).toThrow());
   it('quotes shell metacharacters as literal argv values', () => {
-    expect(shellCommand(['aiwg', 'a b', "operator's", '$(touch x);'])).toBe("'aiwg' 'a b' 'operator'\\''s' '$(touch x);'");
+    expect(shellCommand(['aiwg', 'a b', "operator's", '$(touch x);'])).toBe("aiwg 'a b' 'operator'\\''s' '$(touch x);'");
     expect(() => absolute(parseRegistryArgs(['--workspace', 'relative']), 'workspace')).toThrow('absolute');
   });
+});
+
+it('round-trips printed POSIX shell words, including empty strings and metacharacters', () => {
+  const argv = ['aiwg', 'effect', 'keys', 'adopt', '--workspace', '/a path/with spaces', "operator's", '$HOME', '', 'a b', '_@%+=:,./-'];
+  const command = shellCommand(argv);
+  expect(command).toContain("aiwg effect keys adopt --workspace '/a path/with spaces'");
+  const output = execFileSync('sh', ['-c', `sh -c 'printf "%s\\n" "$@"' _ ${command}`], { encoding: 'utf8', timeout: 10_000 });
+  expect(output.split('\n').slice(0, -1)).toEqual(argv);
 });

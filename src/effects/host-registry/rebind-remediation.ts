@@ -4,6 +4,7 @@ import type { Session } from '../host.js';
 import { readDiagnosticRegistry } from './public-view.js';
 import { objectDigest } from './operation.js';
 import { publicRing } from './inventory.js';
+import { filesystemMessage } from './errors.mjs';
 export function rebindArgv(session: Session): string[] | null {
   const view = readDiagnosticRegistry(); if (!view) return null;
   const exact = view.registry.projects.find(p => p.workspace.path === resolve(session.projectDir));
@@ -21,8 +22,5 @@ export function rebindArgv(session: Session): string[] | null {
       ? ['--key-path', resolve(session.projectDir, session.config.keyProvider.path)] : []), '--dry-run'];
 }
 export function filesystemPrerequisite(code: string): string {
-  if (!code.startsWith('FS_')) return '';
-  if (code === 'FS_IDENTITY_UNAVAILABLE') return 'Restore unique, read-only OS filesystem UUID and birth-time metadata, or move the workspace to supported local ext4/XFS/APFS storage before explicitly rebinding it.';
-  if (code === 'FS_APFS_IDENTITY_UNAVAILABLE') return 'Use writable local APFS storage with a unique resolvable volume UUID before explicitly rebinding this workspace.';
-  return 'Move the signed workspace, Git directory and artifact root to supported local ext4/XFS/APFS storage, then explicitly rebind the new identities.';
+  return filesystemMessage(code);
 }
