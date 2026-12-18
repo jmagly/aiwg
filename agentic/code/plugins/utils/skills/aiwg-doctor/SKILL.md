@@ -4,6 +4,9 @@ namespace: aiwg
 platforms: [all]
 kernel: true
 description: Run a comprehensive health check on the AIWG installation and workspace with pass/fail diagnostics and remediation steps
+triggers:
+  - "Check whether this project can sign approvals and fix what's wrong"
+  - "I upgraded and signing stopped. What do I do?"
 ---
 
 # AIWG Doctor
@@ -41,7 +44,21 @@ When triggered:
    - Did the user mention a symptom (e.g. "commands not found", "frameworks missing")? If so, note it to help interpret the doctor output.
    - Does the user want verbose output?
 
-2. **Run the appropriate command**:
+2. **Check signed roles** (include in every health check):
+
+   ```bash
+   aiwg effect keys status --json
+   ```
+
+   Read [signed-roles diagnostics](references/signed-roles.md) before interpreting
+   the result or printing a repair. For signing requests, use that read-only
+   route and stop at human-only actions; do not apply the generic repairs below.
+   A nonzero exit is a finding, not permission to create keys or discard trust.
+   If the person hasn't asked about signing and the project isn't enrolled and has
+   no trust root, report "Signed roles: not set up (only needed if you use signed
+   approvals)" as information, not a failure.
+
+3. **Run the appropriate command**:
 
    ```bash
    # Standard health check
@@ -59,7 +76,7 @@ When triggered:
    - Required tools are available (`git`, `node`, `npm`)
    - Channel configuration is consistent
 
-3. **Report the result** — present a summary of checks passed and failed. For each failure, include the remediation step from the doctor output. Common remediations:
+4. **Report the result** — present a summary of checks passed and failed. For each failure, include the remediation step from the doctor output. Common remediations:
    - Missing registry: run `aiwg use sdlc` (or the appropriate framework)
    - Stale deployment: run `aiwg sync` or `aiwg update`
    - Missing Node.js: direct user to https://nodejs.org
