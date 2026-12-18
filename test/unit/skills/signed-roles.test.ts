@@ -153,6 +153,10 @@ describe('signed-roles discovery through a fresh local corpus index', () => {
   afterAll(() => { vi.unstubAllEnvs(); rmSync(temporaryRoot, { recursive: true, force: true }); });
 
   it.each([
+    ['approval signing key', 'aiwg-doctor'],
+    ["can't sign approvals", 'aiwg-doctor'],
+    ['HOST_ADOPTION_REQUIRED', 'aiwg-doctor'],
+    ['role signing setup', 'steward'],
     ['Set up signed roles for this project', 'steward'],
     ["Check whether this project can sign approvals and fix what's wrong", 'aiwg-doctor'],
     ['I upgraded and signing stopped. What do I do?', 'aiwg-doctor'],

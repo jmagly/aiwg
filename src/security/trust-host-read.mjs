@@ -9,16 +9,13 @@ import { directoryIdentity, sameDirectoryIdentity, sameFilesystemIdentity } from
 import { projectControlPath, resolveProjectAiwgDir } from '../config/project-artifacts-runtime.mjs';
 import { readPublicFile, parsePublicJson } from './trust-public-io.js';
 import { canonicalJson } from './artifact-trust.js';
+import { publicWorkerChannel } from '../effects/host-registry/worker-channel.mjs';
+export { publicWorkerChannel } from '../effects/host-registry/worker-channel.mjs';
 
 export class PublicHostReadError extends Error {
   constructor(code, exitCode = 6) { super(code); this.code = code; this.exitCode = exitCode; }
 }
 const refuse = (code, exitCode) => { throw new PublicHostReadError(code, exitCode); };
-export function publicWorkerChannel() {
-  if (Object.hasOwn(process.env, 'AIWG_ROLE_BOUNDARY')) return true;
-  try { runtime.fs.lstatSync('/run/aiwg-role/boundary'); return true; }
-  catch (error) { if (missing(error)) return false; throw error; }
-}
 function absent(file) {
   try { runtime.fs.lstatSync(file); return false; }
   catch (error) { if (missing(error)) return true; throw error; }

@@ -1,4 +1,5 @@
-// Locator-free refusal codes shared by signing and nonsigning Jev consumers.
+// Refusal codes and public explanations shared by signing and nonsigning Jev consumers.
+export const sandboxMappingMessage = "This folder looks like it's owned by a sandbox or container mapping, not a real user. Run this command from your own terminal outside the sandbox.";
 const container = "Signing needs the project on a regular local disk; containers aren't supported yet. Status and --dry-run still work here.";
 const filesystemMessages = {
   FS_OVERLAY_UNSUPPORTED: container,
@@ -13,6 +14,9 @@ const filesystemMessages = {
 };
 export function filesystemMessage(code) { return filesystemMessages[code] ?? ''; }
 export function explainRegistryError(code, detail) {
+  if (code === 'REGISTRY_ANCESTOR_UNSAFE' && detail.includes(`${sandboxMappingMessage}\n`)) {
+    detail = `${sandboxMappingMessage}\n${detail.replace(`${sandboxMappingMessage}\n`, '')}`;
+  }
   const sentence = filesystemMessage(code);
   return detail + (sentence && !detail.includes(sentence) ? '\n' + sentence : '');
 }
