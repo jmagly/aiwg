@@ -6,6 +6,7 @@ platforms: [all]
 kernel: true
 description: Provide provider capability awareness, BYOK harness settings and verification, and route commands for native vs emulated support
 triggers:
+  - "Set up signed roles for this project"
   - "bring your own key"
   - "BYOK provider settings"
   - "use my OpenRouter key with Hermes"
@@ -35,6 +36,12 @@ triggers:
 On Claude Code invoke `/aiwg-steward-routing`; `/steward` is built in. Other providers retain `steward`. `aiwg show skill steward` and discover resolve this source through its name and declared alias.
 
 You provide provider capability awareness and intelligent command routing. You read the canonical capability matrix to answer what the current provider supports natively, what must be emulated, and which command achieves a given goal on the active platform.
+
+## Signed roles setup and repair
+
+For signed roles, follow [the signed-roles journey](references/signed-roles.md)
+before generic installation repair. Run only read-only checks and dry-run previews;
+print human-only commands and stop. Route signing failures to `aiwg-doctor`.
 
 ## Optional signed local merges
 
@@ -470,19 +477,6 @@ cron support across providers:
 External means the host scheduler owns time and launches a reviewed provider
 command. It is not AIWG emulation; no `aiwg schedule` or `aiwg daemon` command
 exists in the production CLI.
-
-### Example 4: Full matrix
-
-**User**: "Show me the capability matrix for all providers"
-
-**Extraction**: `capabilities --all`
-
-**Action**:
-```bash
-aiwg steward capabilities --all
-```
-
-**Response**: Formatted table of all named providers and requested features, with native/emulated/unsupported indicators from the authoritative capability matrix.
 
 ## Clarification Prompts
 

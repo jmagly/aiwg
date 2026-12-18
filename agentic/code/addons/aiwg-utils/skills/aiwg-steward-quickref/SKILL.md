@@ -107,6 +107,17 @@ the steward, which reads `capability-matrix.yaml`.
 | Compile/audit artifacts for a provider | `aiwg models audit --provider <provider>` |
 | Resolve selected model IDs | `aiwg models resolve --provider <provider>` |
 
+## Signed roles
+
+| User request | Owning skill |
+|---|---|
+| "Set up signed roles for this project" | `steward` → signed-roles journey |
+| "Check whether this project can sign approvals and fix what's wrong" | `aiwg-doctor` → signed-roles diagnostics |
+| "I upgraded and signing stopped. What do I do?" | `aiwg-doctor` → adoption diagnostics |
+
+Discover the exact phrase, then show the owning skill. These routes run only
+read-only checks and dry-run previews, and stop for human signing and consent.
+
 ## Steward routing protocol
 
 When a request maps to one of these domains:
