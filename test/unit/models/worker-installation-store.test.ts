@@ -37,7 +37,7 @@ describe('qualification store permission repair', () => {
     const record = { cli: 'codex', adapter, binding: { profile: 'default', cliVersion: '1', accountScope: 'test-account' },
       installation: { cwd, profile: 'default', cliVersion: '1', effectiveConfigDigest: qualificationDigest(DEFAULT_WORKER_SELECTION), evidence } };
     const signing = await workerSigningFixture(root, cwd);
-    signing.sign(record);
+    (await signing.sign(record));
     const input = { cwd, policy: DEFAULT_WORKER_SELECTION,
       parallelism: { clis: { codex: { adapter: 'providers:codex', accountScope: 'test-account', quotaScope: 'test-quota' } } } };
     const file = path.join(store, 'worker-installations.json');
@@ -62,12 +62,12 @@ describe('qualification store permission repair', () => {
     })]);
     expect(diagnostics[0].message).toContain('aiwg doctor --probe-workers --qualify');
     record.installation.evidence.verifiedAt = '2000-01-01T00:00:00.000Z';
-    signing.sign(record);
+    (await signing.sign(record));
     await write();
     expect(await inspectRecordedWorkerQualifications(input)).toEqual([]);
     record.installation.evidence.verifiedAt = new Date().toISOString();
     record.binding.accountScope = 'other-account';
-    signing.sign(record);
+    (await signing.sign(record));
     await write();
     expect(await inspectRecordedWorkerQualifications(input)).toEqual([]);
   });
@@ -104,7 +104,7 @@ describe('qualification store permission repair', () => {
       { cli: 'codex', binding: { profile: 'changed' }, adapter: {}, installation: { cwd: second, profile: 'original' } },
     ];
     const signing = await workerSigningFixture(root, first);
-    for (const record of registrations) signing.sign(record);
+    for (const record of registrations) (await signing.sign(record));
     // Both workspaces use the same explicitly configured public ledger.
     await fs.mkdir(path.join(second, '.aiwg'));
     await fs.copyFile(path.join(first, '.aiwg/aiwg.config'), path.join(second, '.aiwg/aiwg.config'));
@@ -161,9 +161,9 @@ describe('qualification store permission repair', () => {
     const policy = structuredClone(DEFAULT_WORKER_SELECTION);
     const oldPolicy = { ...policy, roleGuidance: {} };
     const signing = await workerSigningFixture(root, cwd);
-    const record = signing.sign({ cli: 'codex', binding: { boundary: null }, adapter: {}, installation: {
+    const record = (await signing.sign({ cli: 'codex', binding: { boundary: null }, adapter: {}, installation: {
       cwd: projectA, boundary: null, policy: oldPolicy, effectiveConfigDigest: qualificationDigest(oldPolicy),
-    } });
+    } }));
     await fs.writeFile(path.join(store, 'worker-installations.json'),
       JSON.stringify({ version: 1, registrations: [record] }), { mode: 0o600 });
     const parallelism = configured === undefined ? undefined : configured === null ? {} : { clis: Object.fromEntries(configured.map(id =>

@@ -1,3 +1,4 @@
+import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -28,7 +29,7 @@ afterEach(async () => {
 });
 
 async function crashAt(dir: string, point: string) {
-  const proc = spawn(process.execPath, ['--import', 'tsx', script, dir, point], { cwd, stdio: 'pipe' });
+  const proc = spawn(process.execPath, ['--import', 'tsx', script, dir, point], { cwd, stdio: 'pipe', timeout: 45_000, env: { ...process.env, ...childTempEnv() } });
   children.push(proc);
   let stderr = '';
   proc.stderr.on('data', chunk => { stderr += String(chunk); });

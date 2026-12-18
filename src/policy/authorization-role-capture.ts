@@ -21,7 +21,7 @@ export async function prepareRoleAuthorizationGrant(projectDir: string, proposal
   const prepared = await prepareAuthorizationGrant(projectDir, { categories: ['role.change', 'role.assign'],
     resources: [`role:${role.digest}`], targets: [`repo:${proposal.repo}`, `agent:${proposal.agent}`], environments: scope.environments,
     verbs: ['compile', 'assign'], maxImpact: 'low', expiresAt: proposal.expiresAt }, identity);
-  const keyId = (await ledger.signingKey()).keyid;
+  const keyId = (await ledger.signerIdentity()).keyid;
   const grant: AuthorizationGrantV2 = { ...prepared.grant, apiVersion: 'authorization-grant.aiwg.io/v2', tier: 'standard',
     keyId, signer: { keyId, principal: proposal.principal, delegationRef: proposal.delegationRef }, delegationRef: proposal.delegationRef,
     actionDigest: roleBindingDigest(role, assignment, await realpath(projectDir)) };

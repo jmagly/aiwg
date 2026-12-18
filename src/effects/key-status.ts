@@ -164,7 +164,7 @@ export async function runKeyStatus(session: Session, subsystem?: EffectSubsystem
     '', `${entry.name} (${entry.subsystem})`, `  Stored in:   ${location(entry)}`,
     `  Status:      ${entry.status}${entry.shortCause ? `: ${entry.shortCause}` : entry.status === "can't read" ? `: ${entry.cause}` : ''}`,
     ...(entry.sharedKeyNote ? [`  ${entry.sharedKeyNote}`] : []),
-    ...(!entry.ledgerExists && entry.status === 'ready' ? ['  The ledger is created on first signing.'] : []),
+    ...(!entry.ledgerExists && entry.status === 'ready' ? [`  Initialize the ledger with aiwg effect keys init --subsystem ${entry.subsystem} before signing.`] : []),
     ...(entry.status === 'not the active key' ? ['  Restore the active key or finish its rotation with: aiwg effect keys rotate --subsystem ' + entry.subsystem] : []),
     ...(entry.rotation.finishCommand ? [`  Finish it with: ${entry.rotation.finishCommand}`] : []),
     ...(entry.fingerprint ? [`  Fingerprint: ${short(entry.fingerprint)}`] : []),

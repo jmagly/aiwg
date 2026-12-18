@@ -133,8 +133,8 @@ export function register(factory) { factory('${adapter.id}', () => ({
   profile.installationQualification = proof;
   const signing = await workerSigningFixture(f.root, f.cwd);
   const { adapter: _metadata, ...storedInstallation } = installation;
-  const record = signing.sign({ cli: invocation.selected.cli, adapter, installation: storedInstallation,
-    binding: { profile: installation.profile, cliVersion: '1.0.0', accountScope: 'synthetic', boundary } });
+  const record = (await signing.sign({ cli: invocation.selected.cli, adapter, installation: storedInstallation,
+    binding: { profile: installation.profile, cliVersion: '1.0.0', accountScope: 'synthetic', boundary } }));
   const storePath = path.join(f.root, 'worker-installations.json');
   const store = JSON.stringify({ version: 1, registrations: [record] });
   await writeFile(storePath, store, { mode: 0o600 });

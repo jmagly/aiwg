@@ -18,7 +18,7 @@ const dirs: string[] = [];
 afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true }); });
 it('verifies with only a bundle, pinned root and time in an empty directory', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'bundle-cli-')); dirs.push(dir);
-  const value = bundleFixture(), bundle = join(dir, 'bundle.json'), root = join(dir, 'root.json');
+  const value = (await bundleFixture()), bundle = join(dir, 'bundle.json'), root = join(dir, 'root.json');
   await writeFile(bundle, JSON.stringify(value)); await writeFile(root, JSON.stringify(value.trustRoot));
   const output = vi.spyOn(console, 'log').mockImplementation(() => {});
   const args = ['verify', '--bundle', bundle, '--trust-root', root, '--at', '2026-09-24T10:00:02Z'];
@@ -42,7 +42,7 @@ it('exports through the CLI and verifies against the installed pinned root witho
   vi.stubEnv('NODE_ENV', 'test'); installAccountSigning(testKeySeedHex('a'));
   const ledger = openLedger(await effectSession(dir, 'custom', { sink: memoryCheckpointSink() }));
   await installAuthorizationRoot(dir, authorizationRoot(), ledger.now());
-  const decoded = decodeSegmentLine(JSON.stringify(bundleFixture().inclusion.segments[0].lines[0]));
+  const decoded = decodeSegmentLine(JSON.stringify((await bundleFixture()).inclusion.segments[0].lines[0]));
   if ('failure' in decoded) throw new Error(decoded.failure);
   const grant = decoded.statement.predicate.authorizationGrant!; grant.expiresAt = 'until-revoked';
   await recordAuthorizationGrant(ledger, grant); await writeCheckpoint(ledger);

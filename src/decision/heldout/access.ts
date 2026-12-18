@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { activeKey, assertKeyring, checkSignature } from '../../effects/keyring.js';
-import type { LedgerSigningKey } from '../../effects/keys.js';
+import { signVerifiedPae, type LedgerSigner } from '../../effects/keys.js';
+import { assertSigningState } from '../../effects/signing-state.js';
+import type { EffectLedger } from '../../effects/ledger.js';
 import type { EffectKeyring } from '../../effects/types.js';
 import { canonicalJson } from '../../security/artifact-trust.js';
 import { heldoutDigest } from './contract.js';
@@ -24,7 +26,7 @@ export interface HeldoutAccessBody {
 export interface HeldoutAccessRecord extends HeldoutAccessBody {
   signature: { keyid: string; sig: string };
 }
-export interface HeldoutAccessSigning { keyring: EffectKeyring; signingKey: LedgerSigningKey }
+export interface HeldoutAccessSigning { keyring: EffectKeyring; signingKey: LedgerSigner }
 
 let validator: ValidateFunction | undefined;
 export function validateHeldoutAccess(value: unknown): asserts value is HeldoutAccessRecord {
@@ -58,11 +60,11 @@ export function verifyHeldoutAccess(access: HeldoutAccessRecord, keyring: Effect
 }
 
 /** Called at first access, before any test dispatch; never re-sign records during scoring. */
-export function signHeldoutAccess(body: HeldoutAccessBody, trust: HeldoutAccessSigning): HeldoutAccessRecord {
+export async function signHeldoutAccess(body: HeldoutAccessBody, trust: HeldoutAccessSigning): Promise<HeldoutAccessRecord> {
   assertKeyring(trust.keyring);
   if (activeKey(trust.keyring).keyid !== trust.signingKey.keyid) throw new Error('first-access signing key is not active');
   const record = { ...body, signature: { keyid: trust.signingKey.keyid,
-    sig: trust.signingKey.signPae(HELDOUT_ACCESS_PAYLOAD_TYPE, payload(body)) } };
+    sig: await signVerifiedPae(trust.signingKey, HELDOUT_ACCESS_PAYLOAD_TYPE, payload(body), activeKey(trust.keyring)) } };
   verifyHeldoutAccess(record, trust.keyring);
   return record;
 }
@@ -71,15 +73,21 @@ export function signHeldoutAccess(body: HeldoutAccessBody, trust: HeldoutAccessS
 export async function createHeldoutAccess(bundle: HeldoutBundle, firstTestAccessAt: string, projectDir: string,
   injected?: HeldoutAccessSigning, anchoredAt = bundle.preregistration.frozenAt): Promise<HeldoutAccessRecord> {
   let trust = injected;
+  let ownedLedger: EffectLedger | undefined;
   if (!trust) {
     const { effectSession, openLedger } = await import('../../effects/host.js');
     const { readLedgerKeyring } = await import('../../effects/ledger.js');
     const ledger = openLedger(await effectSession(projectDir));
     const keyring = await readLedgerKeyring(ledger);
     if (!keyring) throw new Error('first-access effect-ledger keyring unavailable');
-    trust = { keyring, signingKey: await ledger.signingKey() };
+    trust = { keyring, signingKey: await ledger.signer() };
+    ownedLedger = ledger;
   }
-  return signHeldoutAccess({ schemaVersion: 'decision-d29-access/v2', runId: bundle.approval.runId,
+  try {
+  const record = await signHeldoutAccess({ schemaVersion: 'decision-d29-access/v2', runId: bundle.approval.runId,
     analysisDigest: bundle.preregistration.studyAnalysisDigest, frozenBundleDigest: heldoutDigest(bundle),
     anchoredAt, firstTestAccessAt, reference: `heldout-run:${bundle.approval.runId}` }, trust);
+  if (ownedLedger) await assertSigningState(ownedLedger, trust.keyring, trust.signingKey);
+  return record;
+  } finally { if (ownedLedger) await trust.signingKey.dispose(); }
 }

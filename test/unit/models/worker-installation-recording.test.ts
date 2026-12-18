@@ -18,6 +18,8 @@ import { writeExecutable } from '../../helpers/write-executable.js';
 import { workerResolutionFixture } from '../../fixtures/worker-resolution.js';
 import { ConfigLoader } from '../../../src/models/config-loader.js';
 import * as invocationOwner from '../../../src/serve/worker-invocation.js';
+import * as signingHost from '../../../src/effects/host.js';
+import { LedgerSigningKey } from '../../../src/effects/keys.js';
 import { prepareRoleHookSettings } from '../../../src/roles/launch.js';
 import { prepareInstalledWorkerInvocation } from '../../../src/models/worker-installation.mjs';
 
@@ -71,6 +73,78 @@ async function fixture() {
 function qualificationDigestRaw(value: string) { return `sha256:${createHash('sha256').update(value).digest('hex')}`; }
 
 describe('recorded approval maintenance', () => {
+  it.each(['delayed', 'wrong-bytes', 'wrong-key', 'short', 'prehash'] as const)('awaits the %s software signer before saving qualification', async mode => {
+    const f = await fixture(), opened = vi.mocked(signingHost.openLedger).getMockImplementation() ?? signingHost.openLedger;
+    const signerLedger = opened(await signingHost.effectSession(f.cwd));
+    const key = await signerLedger.signingKey();
+    let resume!: () => void, entered!: () => void;
+    const paused = new Promise<void>(resolve => { resume = resolve; });
+    const signing = new Promise<void>(resolve => { entered = resolve; });
+    const sign = vi.fn(async (bytes: Uint8Array) => {
+      entered(); await paused;
+      if (mode === 'short') return Buffer.alloc(63);
+      if (mode === 'wrong-key') return new LedgerSigningKey((await import('../effects/helpers.js')).testKey('other')).sign(bytes);
+      if (mode === 'wrong-bytes') return key.sign(Buffer.from('other bytes'));
+      if (mode === 'prehash') return key.sign(createHash('sha512').update(bytes).digest());
+      return key.sign(bytes);
+    });
+    const dispose = vi.fn(async () => {});
+    const selected = vi.spyOn(signingHost, 'openLedger').mockImplementation(session => {
+      const ledger = opened(session);
+      ledger.useSignerProvider({ name: 'synthetic-routine', load: async () => ({ keyid: key.keyid, publicKey: key.publicKey,
+        algorithm: 'ed25519', interaction: 'none', maxMessageBytes: Number.MAX_SAFE_INTEGER, sign, dispose }) });
+      return ledger;
+    });
+    try {
+      const result = recordWorkerInstallation(f.instance, { cli: 'fixture', binding: f.binding, installation: f.installation });
+      await signing;
+      const filename = path.join(f.config, 'worker-installations.json');
+      await expect(access(filename)).rejects.toMatchObject({ code: 'ENOENT' });
+      resume();
+      expect(await result).toMatchObject({ status: mode === 'delayed' ? 'ENABLED' : 'DISABLED' });
+      if (mode === 'delayed') expect(JSON.parse(await readFile(filename, 'utf8')).registrations[0].signature.sig).toMatch(/==$/);
+      else await expect(access(filename)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(sign).toHaveBeenCalledTimes(1); expect(dispose).toHaveBeenCalledTimes(1);
+    } finally { resume(); selected.mockRestore(); }
+  });
+  it('refuses qualification persistence when the final installation signing recheck fails', async () => {
+    const f = await fixture();
+    const owner = await import('../../../src/models/worker-installation-signer.js');
+    const recheck = vi.spyOn(owner, 'qualificationSigningCurrent').mockResolvedValue(false);
+    try {
+      expect(await recordWorkerInstallation(f.instance, { cli: 'fixture', binding: f.binding, installation: f.installation }))
+        .toMatchObject({ status: 'DISABLED' });
+      expect(recheck).toHaveBeenCalledTimes(1);
+      await expect(access(path.join(f.config, 'worker-installations.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally { recheck.mockRestore(); }
+  });
+  it('reports the installation signing state as current only while the ledger ring and signer still match', async () => {
+    const f = await fixture();
+    const { qualificationSigningCurrent } = await import('../../../src/models/worker-installation-signer.js');
+    const { readLedgerKeyring } = await import('../../../src/effects/ledger.js');
+    const ledger = signingHost.openLedger(await signingHost.effectSession(f.cwd));
+    const ring = (await readLedgerKeyring(ledger))!, signer = await ledger.signer();
+    try {
+      expect(await qualificationSigningCurrent(ledger, ring, signer)).toBe(true);
+      expect(await qualificationSigningCurrent(ledger, { ...ring, keys: [] }, signer)).toBe(false);
+    } finally { await signer.dispose(); }
+  });
+  it('refuses to record qualification when the loaded signer is not the active ring key', async () => {
+    const f = await fixture(), opened = vi.mocked(signingHost.openLedger).getMockImplementation() ?? signingHost.openLedger;
+    const dispose = vi.fn(async () => {});
+    const selected = vi.spyOn(signingHost, 'openLedger').mockImplementation(session => {
+      const ledger = opened(session);
+      ledger.signer = async () => ({ keyid: `sha256:${'0'.repeat(64)}`, publicKey: '', algorithm: 'ed25519', interaction: 'none',
+        maxMessageBytes: Number.MAX_SAFE_INTEGER, sign: vi.fn(), dispose }) as never;
+      return ledger;
+    });
+    try {
+      expect(await recordWorkerInstallation(f.instance, { cli: 'fixture', binding: f.binding, installation: f.installation }))
+        .toMatchObject({ status: 'DISABLED' });
+      expect(dispose).toHaveBeenCalledTimes(1);
+      await expect(access(path.join(f.config, 'worker-installations.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally { selected.mockRestore(); }
+  });
   it('binds changed hook script bytes in the existing runtime-file installation digest', async () => {
     const f = await fixture();
     const hook = path.join(f.installation.modules[0].packageRoot, 'worker-role-hook.mjs');

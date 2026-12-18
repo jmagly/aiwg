@@ -8,7 +8,8 @@ import { registryKeysCommand } from '../../../../src/cli/handlers/effect-registr
 import { installHostRegistryUnitAccount } from '../../../helpers/host-registry-account.mjs';
 import { parseRegistryArgs } from '../../../../src/effects/host-registry/arguments.js';
 import { prepareAdoption } from '../../../../src/effects/host-registry/adopt.js';
-import { effectSession, keyProvider } from '../../../../src/effects/host.js';
+import { effectSession, keyProvider, signerProvider } from '../../../../src/effects/host.js';
+import * as inventory from '../../../../src/effects/host-registry/inventory.js';
 import { generateLedgerKeySecret, LedgerSigningKey, parseLedgerPrivateKey } from '../../../../src/effects/keys.js';
 import { byteDigest } from '../../../../src/effects/host-registry/inventory.js';
 import { objectDigest } from '../../../../src/effects/host-registry/operation.js';
@@ -56,6 +57,40 @@ describe('registry lifecycle production paths in an isolated account', () => {
     const initialized = await registryKeysCommand(ctx(['init', '--workspace', workspace, '--subsystem', 'custom', '--expected-registry-digest', view.digest, '--interactive']), {}, consent);
     expect(initialized?.exitCode, initialized?.message).toBe(0);
     expect((await keyProvider(await effectSession(workspace, 'custom')).load()).keyid).toBe(key.keyid);
+  });
+  it('refuses a wrong backend SPKI before reading a keyring', async () => {
+    await adopt();
+    const ring = vi.spyOn(inventory, 'publicRing');
+    fs.writeFileSync(join(home, 'signing-key'), generateLedgerKeySecret(), { mode: 0o600 });
+    try {
+      await expect(signerProvider(await effectSession(workspace, 'custom')).load()).rejects.toThrow('HOST_PROVIDER_KEY_MISMATCH');
+      expect(ring).not.toHaveBeenCalled();
+      expect(fs.existsSync(join(workspace, '.aiwg/effects/custom/keyring.json'))).toBe(false);
+    } finally { ring.mockRestore(); }
+  });
+  it('cross-checks the loaded routine key against the live ring after source pin validation', async () => {
+    await adopt(); const view = await readRegistry();
+    const initialized = await registryKeysCommand(ctx(['init', '--workspace', workspace, '--subsystem', 'custom', '--expected-registry-digest', view.digest, '--interactive']), {}, consent);
+    expect(initialized?.exitCode, initialized?.message).toBe(0);
+    const real = inventory.publicRing;
+    const other = new LedgerSigningKey(parseLedgerPrivateKey(generateLedgerKeySecret()));
+    const ring = vi.spyOn(inventory, 'publicRing').mockImplementation(session => {
+      const current = real(session)!;
+      return { ...current, key: { ...current.key, keyid: other.keyid, publicKey: other.publicKey } };
+    });
+    try { await expect(signerProvider(await effectSession(workspace, 'custom')).load()).rejects.toThrow('HOST_PROVIDER_KEY_MISMATCH'); }
+    finally { ring.mockRestore(); }
+  });
+  it('append, status, verification and explicit probe never initialize genesis', async () => {
+    await adopt();
+    const handler = createEffectHandler();
+    for (const args of [
+      ['intent', '--kind', 'x.fixture.test', '--target', 'x-test:one', '--payload-digest', `sha256:${'a'.repeat(64)}`],
+      ['keys', 'status'], ['verify'], ['keys', 'status', '--probe', '--interactive'],
+    ]) {
+      await handler.execute({ cwd: workspace, args: [...args, '--subsystem', 'custom', '--format', 'json'] } as any);
+      expect(fs.existsSync(join(workspace, '.aiwg/effects/custom/keyring.json'))).toBe(false);
+    }
   });
   it('unregistered signing prints the filled all-group adopt command before private access or writes', async () => {
     fs.unlinkSync(join(home, 'signing-key'));

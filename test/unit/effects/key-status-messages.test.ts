@@ -44,7 +44,7 @@ it.each(['permissions', 'symlink', 'directory', 'missing'] as const)('gives a pl
   }
 });
 
-it('explains shared file keys and proves the custom ledger is created on first signing', async () => {
+it('explains shared file keys and requires explicit custom ledger initialization', async () => {
   const path = join(env.root, 'shared.key'), deps = fileProvider(path);
   writeFileSync(path, secret(), { mode: 0o600 });
   expect((await env.run(['keys', 'init'], deps)).exitCode).toBe(0);
@@ -52,12 +52,15 @@ it('explains shared file keys and proves the custom ledger is created on first s
   expect(result.json.keys[0]).toMatchObject({ status: 'ready', ledgerExists: false });
   expect(result.json.keys[0].activeFingerprint).toBeUndefined();
   const text = (await env.run(['keys', 'status'], deps)).raw;
-  expect(text).toContain('The ledger is created on first signing.');
+  expect(text).toContain('Initialize the ledger with aiwg effect keys init --subsystem custom before signing.');
   expect(text).toContain('share one key file through effects.keyProvider.path');
   expect(existsSync(env.ledgerDir('custom'))).toBe(false);
-  await recordIntent(openLedger(await effectSession(env.project, 'custom', { ...env.deps, ...deps })), {
-    kind: 'x.fixture.test', target: 'x-test:first-signing', payloadDigest: `sha256:${'a'.repeat(64)}`, context: {},
-  });
+  const ledger = openLedger(await effectSession(env.project, 'custom', { ...env.deps, ...deps }));
+  const input = { kind: 'x.fixture.test', target: 'x-test:first-signing', payloadDigest: `sha256:${'a'.repeat(64)}`, context: {} };
+  await expect(recordIntent(ledger, input)).rejects.toMatchObject({ reason: 'host-init-required' });
+  expect(existsSync(join(env.ledgerDir('custom'), 'keyring.json'))).toBe(false);
+  expect((await env.run(['keys', 'init', '--subsystem', 'custom'], deps)).exitCode).toBe(0);
+  await recordIntent(ledger, input);
   expect(existsSync(join(env.ledgerDir('custom'), 'keyring.json'))).toBe(true);
 });
 
@@ -86,11 +89,13 @@ it('keeps native credential accounts distinct when only delivery is initialized'
   await env.deps.keyStore!('current', 'ledger/local/example/repo/custom').saveSecret(secret());
   const ready = await env.run(['keys', 'status', '--json']);
   expect(ready.json.keys[0]).toMatchObject({ status: 'ready', ledgerExists: false });
-  expect((await env.run(['keys', 'status'])).raw).toContain('The ledger is created on first signing.');
+  expect((await env.run(['keys', 'status'])).raw).toContain('Initialize the ledger with aiwg effect keys init --subsystem custom before signing.');
   expect(existsSync(env.ledgerDir('custom'))).toBe(false);
-  await recordIntent(openLedger(await effectSession(env.project, 'custom', env.deps)), {
-    kind: 'x.fixture.test', target: 'x-test:native-first-signing', payloadDigest: `sha256:${'a'.repeat(64)}`, context: {},
-  });
+  const ledger = openLedger(await effectSession(env.project, 'custom', env.deps));
+  const input = { kind: 'x.fixture.test', target: 'x-test:native-first-signing', payloadDigest: `sha256:${'a'.repeat(64)}`, context: {} };
+  await expect(recordIntent(ledger, input)).rejects.toMatchObject({ reason: 'host-init-required' });
+  expect((await env.run(['keys', 'init', '--subsystem', 'custom'])).exitCode).toBe(0);
+  await recordIntent(ledger, input);
   expect(existsSync(join(env.ledgerDir('custom'), 'keyring.json'))).toBe(true);
 });
 

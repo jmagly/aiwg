@@ -23,7 +23,7 @@ export async function prepareAdministrativeGrant(projectDir: string, base: Autho
   assertAuthorizationExpiry(base.expiresAt, base.createdAt, Math.min(...ceilings.map(c => c!.maxLifetimeSeconds ?? 14400)));
   if (ceilings.some(c => (base.constraints.maxUses ?? 1) > (c!.maxUses ?? 1))) throw new Error('Administrative use ceiling exceeded');
   const ledger = openLedger(await effectSession(projectDir, 'custom'));
-  const keyId = (await ledger.signingKey()).keyid;
+  const keyId = (await ledger.signerIdentity()).keyid;
   const root = requiresHostAcceptance(ledger) ? hostGrantContext(projectDir, base.createdAt).root : await readAuthorizationTrust(projectDir, base.createdAt);
   const principal = root.signed.identities.find(p => p.kind === 'public-key' && `sha256:${publicKeyFingerprint(p.publicKey)}` === keyId);
   if (!principal) throw new Error('Administrative signer principal unavailable');

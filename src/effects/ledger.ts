@@ -1,3 +1,4 @@
+import { repairPending } from './pending-repair.js';
 import { receiptRecordedAt, assertRecordClock } from './receipt-clock.js';
 /**
  * The effect ledger: intent, outcome, reconcile and lookup over per-writer
@@ -23,10 +24,11 @@ import {
   effectId as deriveEffectId,
   defaultDerivationFor,
 } from './identity.js';
-import { activeKey, assertKeyring, createGenesisKeyring, keyValidAt, rotateKeyring } from './keyring.js';
-import type { LedgerKeyProvider, LedgerSigningKey } from './keys.js';
+import { activeKey, assertKeyring, rotateKeyring } from './keyring.js';
+import { ensureKeyring, requireKeyring, assertSigningKeyActive, assertSigningState } from './signing-state.js';
+import { LedgerSigningKey, type LedgerKeyProvider, type LedgerSigner, type LedgerSignerProvider } from './keys.js';
 import { lineFailures, readKeyring, readWriterSegment, segmentHead } from './reader.js';
-import { decodeSegmentLine, receiptFromEntry, receiptFromLine, signSegmentLine, statementFor, type DecodedLine } from './records.js';
+import { receiptFromEntry, receiptFromLine, signSegmentLine, statementFor, type DecodedLine } from './records.js';
 import { assertEffectSchema } from './schema.js';
 import {
   appendSegmentLine,
@@ -36,7 +38,6 @@ import {
   indexName,
   loadIndexKey,
   readIndexEntry,
-  readPending,
   replaceFile,
   resolveLedgerPaths,
   withLedgerLock,
@@ -45,7 +46,6 @@ import {
   type IndexRole,
   type LedgerPaths,
 } from './store.js';
-import { publishExclusive } from '../storage/protected-files.js';
 import { createVerifierRegistry, runVerifier, type RunVerifierOptions } from './verifiers/registry.js';
 import type { EffectVerifierEvidence, EffectVerifierExpectation, EffectVerifierRegistry } from './verifiers/types.js';
 import {
@@ -78,7 +78,6 @@ export type {
 } from './verifiers/types.js';
 
 // Ledger handle
-
 export interface OpenEffectLedgerOptions {
   projectDir: string;
   /** Host-configured scope. Never derived from model input. */
@@ -87,6 +86,7 @@ export interface OpenEffectLedgerOptions {
   writer: string;
   /** Required for writes; reads and verification need only public keys. */
   keyProvider?: LedgerKeyProvider;
+  signerProvider?: LedgerSignerProvider;
   /** Epoch milliseconds. */
   clock?: () => number;
   /** Independent checkpoint sink. Defaults to the git ref sink on `projectDir`. */
@@ -103,6 +103,7 @@ export class EffectLedger {
   readonly verifiers: EffectVerifierRegistry;
   readonly lockTimeoutMs: number;
   private keyProvider?: LedgerKeyProvider;
+  private signerProvider?: LedgerSignerProvider;
   private readonly clock: () => number;
 
   constructor(options: OpenEffectLedgerOptions) {
@@ -112,7 +113,9 @@ export class EffectLedger {
     this.projectDir = options.projectDir;
     this.scope = structuredClone(options.scope);
     this.writer = options.writer;
+    if (options.keyProvider && options.signerProvider) throw usageError('Pass only one signing provider', 'signer-provider-conflict');
     this.keyProvider = options.keyProvider;
+    this.signerProvider = options.signerProvider;
     this.clock = options.clock ?? Date.now;
     this.sink = options.sink ?? gitRefCheckpointSink({ repoDir: options.projectDir, subsystem: options.scope.subsystem });
     this.verifiers = options.verifiers ?? createVerifierRegistry();
@@ -128,15 +131,31 @@ export class EffectLedger {
     return new Date(value).toISOString();
   }
 
-  async signingPreflight(): Promise<void> { await this.keyProvider?.preflight?.(); }
+  async signingPreflight(): Promise<void> { await (this.signerProvider ?? this.keyProvider)?.preflight?.(); }
 
   async signingKey(): Promise<LedgerSigningKey> {
+    if (this.signerProvider) {
+      const signer = await this.signerProvider.load();
+      if (signer instanceof LedgerSigningKey) return signer;
+      await signer.dispose();
+      throw new EffectLedgerError('key-unavailable', 'Signer is not exportable', 'signer-not-exportable');
+    }
     if (!this.keyProvider) throw new EffectLedgerError('key-unavailable', 'Effect ledger writes need a key provider', 'key-unavailable');
     return this.keyProvider.load();
   }
 
+  async signerIdentity(): Promise<Pick<LedgerSigner, 'keyid' | 'publicKey'>> {
+    const signer = await this.signer();
+    try { return { keyid: signer.keyid, publicKey: signer.publicKey }; } finally { await signer.dispose(); }
+  }
+  async signer(): Promise<LedgerSigner> {
+    if (this.signerProvider) return this.signerProvider.load();
+    return this.signingKey();
+  }
+  useSignerProvider(provider: LedgerSignerProvider): void { this.keyProvider = undefined; this.signerProvider = provider; }
+
   /** Switch to another key provider, for example after `rotateKey`. */
-  useKeyProvider(provider: LedgerKeyProvider): void { this.keyProvider = provider; }
+  useKeyProvider(provider: LedgerKeyProvider): void { this.keyProvider = provider; this.signerProvider = undefined; }
 
   toJSON(): { scope: EffectScope; writer: string } { return { scope: this.scope, writer: this.writer }; }
 }
@@ -145,10 +164,7 @@ export function openEffectLedger(options: OpenEffectLedgerOptions): EffectLedger
   return new EffectLedger(options);
 }
 
-// ---------------------------------------------------------------------------
 // Receipts and lookup results
-// ---------------------------------------------------------------------------
-
 export { lookupEffect, type EffectLookup, type EffectLookupStatus, type EffectRecordSummary } from './reader.js';
 
 export interface EffectReceipt {
@@ -164,9 +180,7 @@ export interface EffectReceipt {
   exitCode: EffectExitCode;
 }
 
-// ---------------------------------------------------------------------------
 // Internals
-// ---------------------------------------------------------------------------
 
 async function prepareWrite(ledger: EffectLedger): Promise<{ paths: LedgerPaths; indexKey: Buffer }> {
   await ledger.signingPreflight();
@@ -175,40 +189,6 @@ async function prepareWrite(ledger: EffectLedger): Promise<{ paths: LedgerPaths;
   return { paths, indexKey: await loadIndexKey(paths) };
 }
 
-/** Load the keyring, creating the genesis keyring for this key on first use. */
-async function ensureKeyring(ledger: EffectLedger, paths: LedgerPaths, key: LedgerSigningKey, at: string): Promise<EffectKeyring> {
-  let stored = await readKeyring(paths);
-  if (stored === null) {
-    const genesis = createGenesisKeyring(ledger.scope, key, at);
-    assertEffectSchema('keyring', genesis);
-    await publishExclusive(paths.root, paths.keyring, `${JSON.stringify(genesis, null, 2)}\n`, 'keyring');
-    stored = await readKeyring(paths);
-  }
-  assertKeyring(stored, ledger.scope);
-  return stored;
-}
-
-function assertSigningKeyActive(keyring: EffectKeyring, key: LedgerSigningKey, at: string): void {
-  const active = activeKey(keyring);
-  if (active.keyid !== key.keyid || !keyValidAt(active, at)) {
-    throw new EffectLedgerError('key-unavailable', 'The loaded signing key is not the active ledger key at this time', 'key-not-active');
-  }
-}
-
-/** Finish an append that crashed between its index claim and the segment write. */
-async function repairPending(paths: LedgerPaths, writer: string, keyring: EffectKeyring, scope: EffectScope): Promise<void> {
-  const pending = await readPending(paths, writer);
-  if (!pending) return;
-  const line = pending.line as EffectSegmentLine;
-  const head = await segmentHead(paths, writer, keyring, scope);
-  const entry = await readIndexEntry(paths, pending.indexName).catch(() => null);
-  const decoded = decodeSegmentLine(JSON.stringify(line));
-  if (!('failure' in decoded) && entry && entry.recordHash === line.recordHash && entry.writer === writer
-    && line.seq === head.count && decoded.statement.predicate.prev === head.hash) {
-    await appendSegmentLine(paths, writer, line);
-  }
-  await clearPending(paths, writer);
-}
 interface AppendPlan {
   role?: IndexRole;
   build(seq: number, prev: string | null, recordedAt: string): EffectPredicate;
@@ -221,20 +201,21 @@ interface AppendPlan {
  */
 async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValue: string): Promise<{ line: EffectSegmentLine; lost?: IndexEntry }> {
   const { paths, indexKey } = await prepareWrite(ledger);
-  const key = await ledger.signingKey();
-  return withLedgerLock(paths, `writer-${ledger.writer}`, ledger.lockTimeoutMs, async () => {
+  const key = await ledger.signer();
+  try { return await withLedgerLock(paths, `writer-${ledger.writer}`, ledger.lockTimeoutMs, async () => {
     // Read the clock after the keyring exists, so a genesis keyring published by
     // a concurrent process is never newer than this record.
-    const keyring = await ensureKeyring(ledger, paths, key, ledger.now());
+    const keyring = await requireKeyring(ledger);
     const recordedAt = receiptRecordedAt(ledger) ?? ledger.now();
     assertSigningKeyActive(keyring, key, recordedAt);
-    await repairPending(paths, ledger.writer, keyring, ledger.scope);
+    await repairPending(paths, ledger.writer, ledger.scope);
     const head = await segmentHead(paths, ledger.writer, keyring, ledger.scope);
     await ledger.signingPreflight();
     const predicate = plan.build(head.count, head.hash, recordedAt);
     await assertGrantSigningAuthority(ledger, predicate.authorizationGrant, key.keyid, recordedAt);
     assertRecordClock(ledger, recordedAt, head.recordedAt);
-    const line = signSegmentLine(statementFor(predicate), key);
+    const line = await signSegmentLine(statementFor(predicate), key, undefined, activeKey(keyring));
+    await assertSigningState(ledger, keyring, key);
     if (plan.role) {
       const name = indexName(indexKey, ledger.scope, effectIdValue, plan.role);
       const entry: IndexEntry = {
@@ -242,19 +223,22 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
         phase: predicate.phase as IndexEntry['phase'], writer: ledger.writer, seq: predicate.seq, recordHash: line.recordHash,
       };
       await writePending(paths, ledger.writer, { indexName: name, line });
+      try { await assertSigningState(ledger, keyring, key); }
+      catch (error) { await clearPending(paths, ledger.writer); throw error; }
       if (!(await claimIndex(paths, name, entry))) {
         await clearPending(paths, ledger.writer);
         const winner = await readIndexEntry(paths, name);
         if (!winner) throw new EffectLedgerError('internal', 'Effect index claim was lost but no winner is readable');
         return { line, lost: winner };
       }
+      // The index claim commits this line; only I/O and cleanup remain.
       await appendSegmentLine(paths, ledger.writer, line);
       await clearPending(paths, ledger.writer);
     } else {
       await appendSegmentLine(paths, ledger.writer, line);
     }
     return { line };
-  });
+  }); } finally { await key.dispose(); }
 }
 
 /** Decode and verify the intent record an index entry points at. */
@@ -290,9 +274,7 @@ function basePredicate(intent: EffectPredicate, phase: EffectPhase, payloadDiges
   };
 }
 
-// ---------------------------------------------------------------------------
 // Public operations
-// ---------------------------------------------------------------------------
 
 export interface RecordIntentInput {
   authorizationGrant?: import('./authorization-grant.js').AuthorizationGrant;
@@ -447,17 +429,17 @@ export async function reconcileEffect(ledger: EffectLedger, id: string, options:
 /**
  * Create the genesis keyring for the loaded signing key when the ledger has
  * none, and return the keyring. Fails when the loaded key is not the active key.
- * Used by `aiwg effect keys init`; ordinary writes create it on first use.
+ * Used only by explicit `aiwg effect keys init`; ordinary writes never create it.
  */
 export async function initLedgerKeyring(ledger: EffectLedger): Promise<EffectKeyring> {
   const { paths } = await prepareWrite(ledger);
-  const key = await ledger.signingKey();
-  return withLedgerLock(paths, 'keyring', ledger.lockTimeoutMs, async () => {
+  const key = await ledger.signer();
+  try { return await withLedgerLock(paths, 'keyring', ledger.lockTimeoutMs, async () => {
     const at = ledger.now();
     const keyring = await ensureKeyring(ledger, paths, key, at);
     assertSigningKeyActive(keyring, key, ledger.now());
     return keyring;
-  });
+  }); } finally { await key.dispose(); }
 }
 
 /** The stored keyring (public keys only), or null when the ledger has none. Never needs a signing key. */
@@ -478,20 +460,24 @@ export interface RotateKeyOptions {
  * by the successor key; the prior key's window closes at `effectiveAt`. The
  * ledger handle switches to the successor provider.
  */
-export async function rotateKey(ledger: EffectLedger, successorProvider: LedgerKeyProvider, options: RotateKeyOptions = {}): Promise<EffectKeyring> {
+export async function rotateKey(ledger: EffectLedger, successorProvider: LedgerKeyProvider | LedgerSignerProvider, options: RotateKeyOptions = {}): Promise<EffectKeyring> {
   const { paths } = await prepareWrite(ledger);
-  const prior = await ledger.signingKey();
-  const successor = await successorProvider.load();
+  const prior = await ledger.signer();
+  let successor: LedgerSigner | undefined;
+  try {
+  successor = await successorProvider.load();
   const effectiveAt = options.effectiveAt ?? ledger.now();
   const keyring = await withLedgerLock(paths, 'keyring', ledger.lockTimeoutMs, async () => {
-    const current = await ensureKeyring(ledger, paths, prior, effectiveAt);
-    const next = rotateKeyring(current, prior, successor, effectiveAt, options.reason ?? 'scheduled');
+    const current = await requireKeyring(ledger);
+    const next = await rotateKeyring(current, prior, successor!, effectiveAt, options.reason ?? 'scheduled');
+    await assertSigningState(ledger, current, prior);
     assertEffectSchema('keyring', next);
     await replaceFile(paths.root, paths.keyring, `${JSON.stringify(next, null, 2)}\n`);
     return next;
   });
-  ledger.useKeyProvider(successorProvider);
+  ledger.useSignerProvider(successorProvider);
   return keyring;
+  } finally { await prior.dispose(); if (successor !== prior) await successor?.dispose(); }
 }
 
 /** Stable JSON for CLI and API output; never contains key material. */

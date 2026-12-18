@@ -8,7 +8,7 @@ import { testKey } from '../helpers.js';
 import { authorizationRoot, installAuthorizationRoot } from '../../../fixtures/effects/authorization-trust.js';
 import { grantFixture } from '../../../fixtures/effects/build-grant-fixtures.js';
 import { recordAuthorizationGrant, readAuthorizationGrants } from '../../../../src/effects/authorization-store.js';
-import { openEffectLedger } from '../../../../src/effects/ledger.js';
+import { openEffectLedger, initLedgerKeyring } from '../../../../src/effects/ledger.js';
 import { staticKeyProvider, LedgerSigningKey } from '../../../../src/effects/keys.js';
 import { effectSession, openLedger } from '../../../../src/effects/host.js';
 import { registryKeysCommand } from '../../../../src/cli/handlers/effect-registry.js';
@@ -38,6 +38,7 @@ describe('unchanged valid-root upgrade', () => {
     const grant: AuthorizationGrantV2 = { ...grantFixture(), apiVersion: 'authorization-grant.aiwg.io/v2', tier: 'standard', grantId: 'legacy-upgrade',
       createdAt: now, expiresAt: new Date(Date.parse(now) + 3600000).toISOString(), keyId: key.keyid, signer: { keyId: key.keyid, principal: 'operator@example.test' }, delegationRef: 'operator-standard',
       constraints: { ...grantFixture().constraints, conditions: [] }, scope: { categories: ['repo.read'], targets: ['repo:fixture', `workspace:${workspace}`], resources: ['docs/**'], environments: ['local'], verbs: ['read'] } };
+    await initLedgerKeyring(legacy);
     await recordAuthorizationGrant(legacy, grant);
     expect((await readAuthorizationGrants(legacy)).grants).toHaveLength(1);
     const before = ledgerBytes(join(workspace, '.aiwg/effects'));

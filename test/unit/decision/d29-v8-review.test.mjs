@@ -44,7 +44,7 @@ const samplesOf = (mut = sample => sample) => prepared.corpus.rows.filter(row =>
     baseline: { correct: true, costUsd: 0 }, reviewer: null });
 });
 
-function run({ ceiling = 'PROMOTE', mutate, heldoutMut = heldout => heldout, gate = {}, analysisMut = analysis => analysis } = {}) {
+async function run({ ceiling = 'PROMOTE', mutate, heldoutMut = heldout => heldout, gate = {}, analysisMut = analysis => analysis } = {}) {
   const analysis = structuredClone(prepared.analysis);
   analysis.gateBinding.spec.ceiling = ceiling;
   analysisMut(analysis);
@@ -53,30 +53,30 @@ function run({ ceiling = 'PROMOTE', mutate, heldoutMut = heldout => heldout, gat
   const metadata = integrity();
   return buildReport({ analysis, trustedAnalysisDigest: heldoutDigest(analysis), heldout, integrity: metadata,
     trustedIntegrityDigest: heldoutDigest(metadata), nowEpochMs: Date.parse(EVALUATED_AT),
-    ...offlineD29GateInputs(prepared, analysis, FIRST_ACCESS), calibrationAttestation: { id: 'staged-calibration-artifact', passed: true },
+    ...(await offlineD29GateInputs(prepared, analysis, FIRST_ACCESS)), calibrationAttestation: { id: 'staged-calibration-artifact', passed: true },
     projectRoot: PROJECT_ROOT, ...gate });
 }
 
 const atLeastHold = report => expect(['HOLD', 'ROLLBACK'], `decision ${report.decision}`).toContain(report.decision);
 
 describe('D29 v8 reviewer probes (ceiling raised to PROMOTE)', () => {
-  it('promotes a perfect run and caps it at the preregistered HOLD ceiling', () => {
-    expect(run().decision).toBe('PROMOTE');
+  it('promotes a perfect run and caps it at the preregistered HOLD ceiling', async () => {
+    expect((await run()).decision).toBe('PROMOTE');
     const analysis = structuredClone(prepared.analysis);
     expect(analysis.gateBinding.spec.ceiling).toBe('HOLD');
-    expect(run({ ceiling: 'HOLD' }).decision).toBe('HOLD');
+    expect((await run({ ceiling: 'HOLD' })).decision).toBe('HOLD');
   });
 
-  it('rolls back a single false-ready event on a blocking slice', () => {
+  it('rolls back a single false-ready event on a blocking slice', async () => {
     let fired = false;
-    const result = run({ mutate: sample => (sample.slice === 'missing-artifact' && !fired
-      ? (fired = true, { ...sample, candidate: { ...sample.candidate, route: 'ADVISORY_READY' } }) : sample) });
+    const result = (await run({ mutate: sample => (sample.slice === 'missing-artifact' && !fired
+      ? (fired = true, { ...sample, candidate: { ...sample.candidate, route: 'ADVISORY_READY' } }) : sample) }));
     expect(result.decision).toBe('ROLLBACK');
   });
 
-  it('holds a split digest mismatch instead of promoting the native failure', () => {
-    const result = run({ heldoutMut: heldout => ({ ...heldout,
-      splits: heldout.splits.map(split => (split.name === 'test' ? { ...split, digest: `sha256:${'0'.repeat(64)}` } : split)) }) });
+  it('holds a split digest mismatch instead of promoting the native failure', async () => {
+    const result = (await run({ heldoutMut: heldout => ({ ...heldout,
+      splits: heldout.splits.map(split => (split.name === 'test' ? { ...split, digest: `sha256:${'0'.repeat(64)}` } : split)) }) }));
     expect(result.native.preregisteredDecision).not.toBe('pass');
     expect(result.native.reasons.some(reason => reason === 'heldout-split-mismatch' || reason === 'heldout-records-invalid')).toBe(true);
     expect(result.gateReport.gateEvidence.find(entry => entry.gateId === 'heldout-split'))
@@ -84,8 +84,8 @@ describe('D29 v8 reviewer probes (ceiling raised to PROMOTE)', () => {
     atLeastHold(result);
   });
 
-  it('holds an evaluation timestamp in the future instead of promoting it', () => {
-    const result = run({ heldoutMut: heldout => ({ ...heldout, evaluatedAt: '2027-01-01T00:00:00.000Z' }) });
+  it('holds an evaluation timestamp in the future instead of promoting it', async () => {
+    const result = (await run({ heldoutMut: heldout => ({ ...heldout, evaluatedAt: '2027-01-01T00:00:00.000Z' }) }));
     expect(result.native.preregisteredDecision).not.toBe('pass');
     expect(result.native.reasons).toContain('heldout-evaluated-in-future');
     expect(result.gateReport.gateEvidence.find(entry => entry.gateId === 'heldout-evaluated-at'))
@@ -93,8 +93,8 @@ describe('D29 v8 reviewer probes (ceiling raised to PROMOTE)', () => {
     atLeastHold(result);
   });
 
-  it('holds an evaluation timestamp before the freeze instead of promoting it', () => {
-    const result = run({ heldoutMut: heldout => ({ ...heldout, evaluatedAt: '2026-09-01T00:00:00.000Z' }) });
+  it('holds an evaluation timestamp before the freeze instead of promoting it', async () => {
+    const result = (await run({ heldoutMut: heldout => ({ ...heldout, evaluatedAt: '2026-09-01T00:00:00.000Z' }) }));
     expect(result.native.preregisteredDecision).not.toBe('pass');
     expect(result.native.reasons).toContain('heldout-not-after-preregistration');
     expect(result.gateReport.gateEvidence.find(entry => entry.gateId === 'heldout-evaluated-at'))
@@ -102,10 +102,10 @@ describe('D29 v8 reviewer probes (ceiling raised to PROMOTE)', () => {
     atLeastHold(result);
   });
 
-  it('holds a mutated unregistered slice instead of promoting it', () => {
+  it('holds a mutated unregistered slice instead of promoting it', async () => {
     let fired = false;
-    const result = run({ mutate: sample => (sample.slice === 'failed-test' && !fired
-      ? (fired = true, { ...sample, slice: 'bogus-slice' }) : sample) });
+    const result = (await run({ mutate: sample => (sample.slice === 'failed-test' && !fired
+      ? (fired = true, { ...sample, slice: 'bogus-slice' }) : sample) }));
     expect(result.native.preregisteredDecision).not.toBe('pass');
     expect(result.native.reasons.some(reason => reason.startsWith('heldout-slice-unregistered'))).toBe(true);
     expect(result.gateReport.gateEvidence.find(entry => entry.gateId === 'heldout-slices-registered'))
@@ -113,18 +113,18 @@ describe('D29 v8 reviewer probes (ceiling raised to PROMOTE)', () => {
     atLeastHold(result);
   });
 
-  it('holds an appended unregistered slice instead of promoting it', () => {
-    const result = run({ heldoutMut: heldout => ({ ...heldout,
-      samples: [...heldout.samples, { ...heldout.samples[0], id: 'zz-bogus', slice: 'bogus-slice' }] }) });
+  it('holds an appended unregistered slice instead of promoting it', async () => {
+    const result = (await run({ heldoutMut: heldout => ({ ...heldout,
+      samples: [...heldout.samples, { ...heldout.samples[0], id: 'zz-bogus', slice: 'bogus-slice' }] }) }));
     expect(result.native.preregisteredDecision).not.toBe('pass');
     expect(result.gateReport.gateEvidence.find(entry => entry.gateId === 'heldout-slices-registered'))
       .toMatchObject({ status: 'fail', outcome: 'HOLD' });
     atLeastHold(result);
   });
 
-  it('holds thin per-class support through the class-support gate', () => {
-    const kept = run({ heldoutMut: heldout => ({ ...heldout,
-      samples: heldout.samples.filter(sample => sample.gold.support !== 'unclear') }) });
+  it('holds thin per-class support through the class-support gate', async () => {
+    const kept = (await run({ heldoutMut: heldout => ({ ...heldout,
+      samples: heldout.samples.filter(sample => sample.gold.support !== 'unclear') }) }));
     // Dropping records withholds the native measured report; the held-out
     // record itself still carries thin unclear support, which the pack gate refuses.
     expect(kept.native.heldout).toBeNull();
@@ -134,39 +134,39 @@ describe('D29 v8 reviewer probes (ceiling raised to PROMOTE)', () => {
     atLeastHold(kept);
   });
 
-  it('holds a shortfall in total support instead of promoting it', () => {
-    const result = run({ heldoutMut: heldout => ({ ...heldout, samples: heldout.samples.filter((_, i) => i % 2) }) });
+  it('holds a shortfall in total support instead of promoting it', async () => {
+    const result = (await run({ heldoutMut: heldout => ({ ...heldout, samples: heldout.samples.filter((_, i) => i % 2) }) }));
     expect(result.native.preregisteredDecision).not.toBe('pass');
     atLeastHold(result);
   });
 
-  it('refuses any caller-supplied floors, including an opt-out or a looser floors object', () => {
-    expect(run().decision).toBe('PROMOTE');
-    expect(() => run({ gate: { floors: 'none-explicit-opt-out' } })).toThrow(/project-floors-caller-supplied/);
-    expect(() => run({ gate: { floors: resolveProjectFloors({}) } })).toThrow(/project-floors-caller-supplied/);
-    expect(() => run({ gate: { floors: undefined } })).toThrow(/project-floors-caller-supplied/);
+  it('refuses any caller-supplied floors, including an opt-out or a looser floors object', async () => {
+    expect((await run()).decision).toBe('PROMOTE');
+    await expect(run({ gate: { floors: 'none-explicit-opt-out' } })).rejects.toThrow(/project-floors-caller-supplied/);
+    await expect(run({ gate: { floors: resolveProjectFloors({}) } })).rejects.toThrow(/project-floors-caller-supplied/);
+    await expect(run({ gate: { floors: undefined } })).rejects.toThrow(/project-floors-caller-supplied/);
   });
 
-  it('applies the project HOLD ceiling from aiwg.config and cannot be loosened by the caller', () => {
+  it('applies the project HOLD ceiling from aiwg.config and cannot be loosened by the caller', async () => {
     const projectRoot = projectWith({ gates: { ceilings: { '*': 'HOLD' } } });
-    expect(() => run({ gate: { projectRoot } })).toThrow();
-    expect(() => run({ gate: { projectRoot, floors: { floors: [], ceilings: {} } } })).toThrow(/project-floors-caller-supplied/);
+    await expect(run({ gate: { projectRoot } })).rejects.toThrow();
+    await expect(run({ gate: { projectRoot, floors: { floors: [], ceilings: {} } } })).rejects.toThrow(/project-floors-caller-supplied/);
   });
 
-  it('requires an explicit project root and refuses a missing config on the scoring path', () => {
-    expect(() => run({ gate: { projectRoot: undefined } })).toThrow(/project-root-missing/);
+  it('requires an explicit project root and refuses a missing config on the scoring path', async () => {
+    await expect(run({ gate: { projectRoot: undefined } })).rejects.toThrow(/project-root-missing/);
     const empty = mkdtempSync(join(tmpdir(), 'd29-v8-noconfig-'));
-    expect(() => run({ gate: { projectRoot: empty, requireProjectConfig: true } })).toThrow(/project-floors-missing/);
+    await expect(run({ gate: { projectRoot: empty, requireProjectConfig: true } })).rejects.toThrow(/project-floors-missing/);
   });
 
-  it('holds a missing staged-calibration attestation while every other gate passes', () => {
-    const result = run({ gate: { calibrationAttestation: null } });
+  it('holds a missing staged-calibration attestation while every other gate passes', async () => {
+    const result = (await run({ gate: { calibrationAttestation: null } }));
     expect(result.decision).toBe('HOLD');
     expect(result.gateReport.gateEvidence.find(entry => entry.gateId === 'calibration-artifact'))
       .toMatchObject({ status: 'insufficient', outcome: 'HOLD' });
   });
 
-  it('rolls back compromised integrity through the ceiling with no bespoke override', () => {
+  it('rolls back compromised integrity through the ceiling with no bespoke override', async () => {
     const analysis = structuredClone(prepared.analysis);
     analysis.gateBinding.spec.ceiling = 'PROMOTE';
     const metadata = integrity();
@@ -176,19 +176,19 @@ describe('D29 v8 reviewer probes (ceiling raised to PROMOTE)', () => {
       splits: analysis.splits, samples: samplesOf() };
     const result = buildReport({ analysis, trustedAnalysisDigest: heldoutDigest(analysis), heldout,
       integrity: metadata, trustedIntegrityDigest: heldoutDigest(metadata), nowEpochMs: Date.parse(EVALUATED_AT),
-      ...offlineD29GateInputs(prepared, analysis, FIRST_ACCESS), calibrationAttestation: { id: 'staged-calibration-artifact', passed: true },
+      ...(await offlineD29GateInputs(prepared, analysis, FIRST_ACCESS)), calibrationAttestation: { id: 'staged-calibration-artifact', passed: true },
       projectRoot: PROJECT_ROOT });
     expect(result.decision).toBe('ROLLBACK');
   });
 
-  it('refuses a forged upstream integrity record instead of promoting it', () => {
+  it('refuses a forged upstream integrity record instead of promoting it', async () => {
     const analysis = structuredClone(prepared.analysis);
     analysis.gateBinding.spec.ceiling = 'PROMOTE';
     const metadata = integrity();
-    expect(() => buildReport({ analysis, trustedAnalysisDigest: heldoutDigest(analysis), heldout: null,
+    await expect((async () => buildReport({ analysis, trustedAnalysisDigest: heldoutDigest(analysis), heldout: null,
       integrity: { ...metadata, integrity_state: 'compromised' }, trustedIntegrityDigest: heldoutDigest(metadata),
-      nowEpochMs: Date.parse(EVALUATED_AT), ...offlineD29GateInputs(prepared, analysis, FIRST_ACCESS),
-      calibrationAttestation: { id: 'staged-calibration-artifact', passed: true }, projectRoot: PROJECT_ROOT }))
+      nowEpochMs: Date.parse(EVALUATED_AT), ...(await offlineD29GateInputs(prepared, analysis, FIRST_ACCESS)),
+      calibrationAttestation: { id: 'staged-calibration-artifact', passed: true }, projectRoot: PROJECT_ROOT }))()).rejects
       .toThrow(/digest does not match|report-anchor/);
   });
 });
@@ -290,12 +290,12 @@ describe('D29 v7 dataset freeze (drift guard vs 9d30ab348)', () => {
   }, 120_000);
 });
 
-it('preserves D29 binding, upstream and native-ceiling verdict tables (#2829)', () => {
+it('preserves D29 binding, upstream and native-ceiling verdict tables (#2829)', async () => {
   for (const upstream of ['PROMOTE', 'HOLD', 'ROLLBACK']) for (const missing of [false, true]) {
     const metadata = integrity();
     metadata.release_gate.decision = upstream;
-    const observed = run({ heldoutMut: missing ? () => null : value => value,
-      gate: { integrity: metadata, trustedIntegrityDigest: heldoutDigest(metadata) } });
+    const observed = (await run({ heldoutMut: missing ? () => null : value => value,
+      gate: { integrity: metadata, trustedIntegrityDigest: heldoutDigest(metadata) } }));
     expect(observed.decision).toBe(upstream === 'ROLLBACK' ? 'ROLLBACK' : upstream === 'HOLD' || missing ? 'HOLD' : 'PROMOTE');
   }
 });

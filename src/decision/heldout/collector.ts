@@ -94,13 +94,14 @@ export async function collectHeldoutStudy(options: HeldoutOptions): Promise<Held
     if (testPhaseAccessAt !== null) await planHeldoutCollection(bundle, options.trustedApprovalDigest);
     const rows = heldoutRowsInScope(bundle);
     const run = join(heldoutRunsRoot(options.artifactRoot), a.runId);
-    await mkdir(run, { mode: 0o700 });
-    await writeHeldoutFile(join(run, 'frozen.json'), { schemaVersion: 'decision-heldout-frozen/v1', source: offline ? 'injected-transport' : 'provider', approval: { study: a.study, runId: a.runId }, bundle, baselineDigests, testPhaseAccessAt, collectionStartedAt: new Date(started).toISOString(), digest: heldoutDigest(bundle), priorRuns: prior.runs.filter(r => r.study === a.study && r.corpusDigest === a.corpusDigest) });
+    let access: Awaited<ReturnType<typeof createHeldoutAccess>> | undefined;
     if (a.study === 'D29' && testPhaseAccessAt !== null) {
       if (offline && !offline.accessSigning) throw new HeldoutError('offline-access-signing-required');
-      const access = await createHeldoutAccess(bundle, testPhaseAccessAt, options.sourceRoot, offline?.accessSigning, accessAnchoredAt);
-      await writeHeldoutFile(join(run, 'access.json'), access);
+      access = await createHeldoutAccess(bundle, testPhaseAccessAt, options.sourceRoot, offline?.accessSigning, accessAnchoredAt);
     }
+    await mkdir(run, { mode: 0o700 });
+    await writeHeldoutFile(join(run, 'frozen.json'), { schemaVersion: 'decision-heldout-frozen/v1', source: offline ? 'injected-transport' : 'provider', approval: { study: a.study, runId: a.runId }, bundle, baselineDigests, testPhaseAccessAt, collectionStartedAt: new Date(started).toISOString(), digest: heldoutDigest(bundle), priorRuns: prior.runs.filter(r => r.study === a.study && r.corpusDigest === a.corpusDigest) });
+    if (access) await writeHeldoutFile(join(run, 'access.json'), access);
     const events: HeldoutEvent[] = [];
     const allowance = heldoutCollectionAllowance(a, prior);
     let calls = 0, reserved = 0, accounted = 0, tokens = 0, lastDispatch = started - plan.minDispatchIntervalMs;

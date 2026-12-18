@@ -15,7 +15,7 @@ import { signingPreflight } from './environment.mjs';
 import { adoptionArgv, upgradeText, optionalPublic, publicRing } from './inventory.js';
 import { acceptedPolicyLayers } from './administrative.js';
 import { assertArchiveIntact } from './history.js';
-import { LedgerSigningKey, parseLedgerPrivateKey } from '../keys.js';
+import { LedgerSigningKey, parseLedgerPrivateKey, assertSigningNotAborted } from '../keys.js';
 import { EffectLedgerError } from '../errors.js';
 import type { Session } from '../host.js';
 import type { HostProvider } from './schema-types.js';
@@ -71,19 +71,19 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   if (!allowNoRing && !publicRing(session)) throw new EffectLedgerError('usage', `EXPLICIT_INIT_REQUIRED: ${shellCommand(['aiwg', 'effect', 'keys', 'init', '--workspace', session.projectDir, '--subsystem', session.scope.subsystem, '--expected-keyid', `sha256:${publicKeyFingerprint(provider.publicSpkiDer)}`, '--expected-registry-digest', context.digest, '--interactive'])}`, 'host-init-required');
   return { provider, generation: context.digest };
 }
-export function registeredStore(session: Session, role: 'current' | 'next'): SecretStore {
+export function registeredStore(session: Session, role: 'current' | 'next', deferRingCheck = false): SecretStore {
   const unavailable = async (): Promise<never> => { signingPreflight(session.env); throw new EffectLedgerError('usage', 'Registered signing keys change only through the reviewed host enroll/rebind/init plan', 'host-key-mutation-required'); };
   return { metadata: { provider: 'file', location: 'host-registered signing source' }, saveSecret: unavailable, deleteSecret: unavailable,
     async loadSecret() {
       if (role !== 'current') return unavailable();
-      const selected = await selectedProvider(session);
+      const selected = await selectedProvider(session, deferRingCheck);
       const provider = selected.provider;
       if (provider.kind !== 'file') throw new Error('Use the registered signing provider for an opaque/native source');
       checkedAncestors(resolve(provider.path, '..'), accountPaths().account.uid);
       const bytes = checkedFile(provider.path, accountPaths().account.uid, 16384);
       const secret = bytes.toString('utf8');
       if (new LedgerSigningKey(parseLedgerPrivateKey(secret)).publicKey !== provider.publicSpkiDer) throw conflict('HOST_PROVIDER_KEY_MISMATCH');
-      const after = await selectedProvider(session);
+      const after = await selectedProvider(session, deferRingCheck);
       if (after.generation !== selected.generation || after.provider.id !== provider.id) throw conflict('HOST_REGISTRY_CHANGED');
       return secret;
     } };
@@ -93,15 +93,26 @@ export function registeredKeyProvider(session: Session) {
   return { name: 'host-registered', async preflight() {
     const selected = await selectedProvider(session);
     if (loaded && (selected.generation !== loaded.generation || selected.provider.id !== loaded.providerId || selected.provider.publicSpkiDer !== loaded.publicKey)) throw conflict('HOST_REGISTRY_CHANGED');
-  }, async load(): Promise<LedgerSigningKey> {
-    const selected = await selectedProvider(session);
+  }, async load({ signal }: { signal?: AbortSignal } = {}): Promise<LedgerSigningKey> {
+    assertSigningNotAborted(signal);
+    // Check the backend SPKI before inspecting any ledger keyring. The full
+    // existing enrollment/init gate still runs before the handle is returned.
+    const selected = await selectedProvider(session, true);
+    assertSigningNotAborted(signal);
     if (selected.provider.kind !== 'file' && selected.provider.kind !== 'keychain') throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
-    const key = selected.provider.kind === 'file'
-      ? new LedgerSigningKey(parseLedgerPrivateKey((await registeredStore(session, 'current').loadSecret())!))
-      : await loadRegisteredNativeKey(selected.provider, session);
+    let key: LedgerSigningKey | undefined;
+    try {
+    key = selected.provider.kind === 'file'
+      ? new LedgerSigningKey(parseLedgerPrivateKey((await registeredStore(session, 'current', true).loadSecret())!))
+      : await loadRegisteredNativeKey(selected.provider, session, true);
+    assertSigningNotAborted(signal);
     if (`sha256:${publicKeyFingerprint(key.publicKey)}` !== `sha256:${publicKeyFingerprint(selected.provider.publicSpkiDer)}`) throw conflict('HOST_PROVIDER_KEY_MISMATCH');
     if ((await selectedProvider(session)).generation !== selected.generation) throw conflict('HOST_REGISTRY_CHANGED');
+    const ring = publicRing(session)!;
+    if (ring.key.keyid !== key.keyid || ring.key.publicKey !== key.publicKey) throw conflict('HOST_PROVIDER_KEY_MISMATCH');
+    assertSigningNotAborted(signal);
     loaded = { generation: selected.generation, providerId: selected.provider.id, publicKey: key.publicKey };
     return key;
+    } catch (error) { await key?.dispose(); throw error; }
   } };
 }

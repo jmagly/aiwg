@@ -101,7 +101,7 @@ async function productionFixture(adapterFrame = false, cliId?: string) {
   const brief = path.join(cwd, 'brief.txt'); await writeFile(brief, 'Do the synthetic task.');
   const finalPath = path.join(workdir, 'final.json');
   const signing = await workerSigningFixture(root, cwd);
-  const record = signing.sign({ cli: cliId, binding, adapter, installation });
+  const record = (await signing.sign({ cli: cliId, binding, adapter, installation }));
   const call = async (handler = modelsHandler) => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     const args = ['resolve', '--role=coding', '--group=workers', '--task=implementation', `--brief=${brief}`, `--workdir=${workdir}`, `--final-output=${finalPath}`, '--format=json'];
@@ -123,7 +123,7 @@ describe('models resolve production installation loading', () => {
       record.installation.effectiveConfigDigest = qualificationDigest(record.installation.policy);
       const { scopeDigest } = await f.owner.inspectWorkerInstallation(record.installation);
       record.installation.evidence.scopeDigest = record.adapter.invocationProfiles![record.binding.profile].installationQualification!.scopeDigest = scopeDigest;
-      return f.signing.sign(record);
+      return (await f.signing.sign(record));
     }));
     await writeFile(path.join(f.configDir, 'worker-installations.json'), JSON.stringify({ version: 1,
       registrations: [...records, f.record] }), { mode: 0o600 });
@@ -358,7 +358,7 @@ describe('models resolve production installation loading', () => {
         f.record.adapter.invocationProfiles![f.record.binding.profile].installationQualification!.verifiedAt = '2001-01-01T00:00:00Z';
       }
       if (kind === 'negative-case') f.record.installation.evidence.cases['forbidden-write'] = 'failed';
-      f.signing.sign(f.record);
+      (await f.signing.sign(f.record));
       const records = kind === 'duplicate' ? [f.record, f.record] : [f.record];
       const storeDir = kind === 'worker-writable-store' ? f.record.installation.cwd : f.configDir;
       vi.stubEnv('AIWG_CONFIG', storeDir);
@@ -392,7 +392,7 @@ describe('models resolve production installation loading', () => {
         installation.evidence.scopeDigest = scope.scopeDigest;
         f.record.adapter.invocationProfiles![f.record.binding.profile].installationQualification!.scopeDigest = scope.scopeDigest;
       }
-      f.signing.sign(f.record);
+      (await f.signing.sign(f.record));
       await writeFile(path.join(f.configDir, 'worker-installations.json'), JSON.stringify({ version: 1, registrations: [f.record] }), { mode: 0o600 });
       const error = await loadWorkerInputs({ cwd: f.cwd, frameworkRoot: f.frameworkRoot, args: [], rawArgs: [] }).catch(error => error);
       expect(error).toMatchObject({ code: 'OG_ADAPTER_UNQUALIFIED', details: { rejections: [{ registration: 0, reason }] } });

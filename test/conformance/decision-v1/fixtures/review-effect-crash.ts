@@ -1,3 +1,4 @@
+import { initializedEffectLedger } from '../../../helpers/initialized-effect-ledger.js';
 import { createHash, createPrivateKey } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -52,10 +53,12 @@ export const probe = (directory: string, mode: ProbeMode) => async (request: Eff
 
 export function openJournal(directory: string, mode: ProbeMode = 'truthful') {
   const key = createPrivateKey({ key: Buffer.concat([PKCS8_ED25519_PREFIX, ledgerSeed]), format: 'der', type: 'pkcs8' });
-  return openReviewEffectLedger({
+  const journal = openReviewEffectLedger({
     projectDir: directory, ...tenant, writer: 'review-executor', keyProvider: staticKeyProvider(key),
     store: openStore(directory), execution: probe(directory, mode), sink: memoryCheckpointSink(), independentOf: [storeKey],
   });
+  initializedEffectLedger(journal.ledger);
+  return journal;
 }
 
 export function createInput() {

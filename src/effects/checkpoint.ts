@@ -11,6 +11,8 @@ import { publishExclusive } from '../storage/protected-files.js';
 import type { CheckpointSink, CheckpointSinkReceipt } from './checkpoint-sinks.js';
 import { EffectLedgerError, integrityError, usageError } from './errors.js';
 import { sha256Digest } from './identity.js';
+import { signVerifiedPae } from './keys.js';
+import { assertSigningState } from './signing-state.js';
 import { activeKey, assertKeyring, keyringDigest, keyValidAt } from './keyring.js';
 import type { EffectLedger } from './ledger.js';
 import { readAllSegments, readKeyring } from './reader.js';
@@ -33,8 +35,8 @@ export async function writeCheckpoint(ledger: EffectLedger, options: { sink?: Ch
   const sink = options.sink ?? ledger.sink;
   const paths = ledger.paths();
   await ensureLedgerDirectories(paths);
-  const key = await ledger.signingKey();
-  return withLedgerLock(paths, 'checkpoint', ledger.lockTimeoutMs, async () => {
+  const key = await ledger.signer();
+  try { return await withLedgerLock(paths, 'checkpoint', ledger.lockTimeoutMs, async () => {
     const verification = await verifyLedger(ledger, { sink });
     if (!verification.ok) throw integrityError(verification.failures[0].reason, 'Effect ledger failed verification; refusing to checkpoint');
     if (verification.warnings.includes('checkpoint-sink-unreadable')) {
@@ -71,13 +73,14 @@ export async function writeCheckpoint(ledger: EffectLedger, options: { sink?: Ch
     };
     const checkpoint: EffectCheckpoint = {
       ...body,
-      signatures: [{ keyid: key.keyid, sig: key.signPae(CHECKPOINT_PAYLOAD_TYPE, Buffer.from(canonicalJson(body), 'utf8')) }],
+      signatures: [{ keyid: key.keyid, sig: await signVerifiedPae(key, CHECKPOINT_PAYLOAD_TYPE, Buffer.from(canonicalJson(body), 'utf8'), active) }],
     };
+    await assertSigningState(ledger, keyring, key);
     assertEffectSchema('checkpoint', checkpoint);
     const receipt = await sink.publish(checkpoint);
     const written = await publishExclusive(paths.checkpoints, join(paths.checkpoints, `${checkpoint.sequence}.json`),
       `${JSON.stringify(checkpoint, null, 2)}\n`, 'checkpoint');
     if (!written) throw integrityError('checkpoint-sequence-exists');
     return { checkpoint, digest: checkpointDigest(checkpoint), sink: receipt };
-  });
+  }); } finally { await key.dispose(); }
 }

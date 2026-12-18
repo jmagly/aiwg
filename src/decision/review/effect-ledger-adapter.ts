@@ -38,6 +38,7 @@ import {
   type EffectVerifierEvidence,
   type EffectVerifierRegistry,
   type LedgerKeyProvider,
+  type LedgerSignerProvider,
   type ReviewContinuationVerifierOptions,
 } from '../../effects/index.js';
 import { readWriterSegment } from '../../effects/reader.js';
@@ -138,7 +139,7 @@ export class LedgerReviewEffectJournal implements ReviewEffectJournal {
 
   private async assertIndependentKey(): Promise<void> {
     if (this.keysChecked) return;
-    const { keyid } = await this.ledger.signingKey();
+    const { keyid } = await this.ledger.signerIdentity();
     for (const material of this.options.independentOf ?? []) {
       if (seedKeyid(material) === keyid) throw new Error('Effect ledger key must be independent of review-store and session-index keys');
     }
@@ -312,7 +313,8 @@ export interface OpenReviewEffectLedgerOptions {
   /** This process's segment writer ID. */
   writer: string;
   /** The dedicated ledger key (`credentialStoreKeyProvider` in production). */
-  keyProvider: LedgerKeyProvider;
+  keyProvider?: LedgerKeyProvider;
+  signerProvider?: LedgerSignerProvider;
   /** The D13 review store the verifier reads. */
   store: Pick<ReviewStore, 'read'>;
   /** Host probe for the effect at its own target; see `reviewContinuationVerifier`. */
@@ -331,7 +333,7 @@ export function openReviewEffectLedger(options: OpenReviewEffectLedgerOptions): 
   const verifiers = createBuiltinVerifierRegistry({ review: { store: options.store, execution: options.execution } }, options.extensions ?? []);
   const ledger = new EffectLedger({
     projectDir: options.projectDir, scope: { tenant: options.tenantId, project: options.projectId, subsystem: 'review' },
-    writer: options.writer, keyProvider: options.keyProvider, verifiers, sink: options.sink, clock: options.clock,
+    writer: options.writer, keyProvider: options.keyProvider, signerProvider: options.signerProvider, verifiers, sink: options.sink, clock: options.clock,
   });
   return new LedgerReviewEffectJournal(ledger, { verifiers, independentOf: options.independentOf, timeoutMs: options.timeoutMs });
 }

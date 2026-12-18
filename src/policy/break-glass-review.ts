@@ -92,7 +92,7 @@ export async function recordBreakGlassReview(project: string, grantId: string, o
     if (!item || item.state !== 'open') throw new Error('break-glass-review-not-open');
     const entry: StoredAuthorizationGrant | undefined = (read.reviewGrants ?? read.grants).find(e => e.effectId === item.grantEffectId);
     const root = await readAuthorizationTrust(project, ledger.now());
-    const keyId = (await ledger.signingKey()).keyid;
+    const keyId = (await ledger.signerIdentity()).keyid;
     const principal = root.signed.identities.find(p => p.kind === 'public-key' && `sha256:${publicKeyFingerprint(p.publicKey)}` === keyId);
     if (!entry || !principal || grantKeyRevocationFailure(root, entry.grant, keyId, ledger.now(), ledger.now())) {
       throw new Error('break-glass-review-principal-required');
