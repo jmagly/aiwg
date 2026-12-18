@@ -205,7 +205,7 @@ export function recoveryWriter(ledger: EffectLedger, lock: string): EffectLedger
   const writer = ledger.writer === 'lock-recovery' ? 'lock-recovery-alt' : 'lock-recovery';
   return bindHostAcceptance(new EffectLedger({
     projectDir: ledger.projectDir, scope: ledger.scope, writer,
-    keyProvider: { name: 'delegated', load: () => ledger.signingKey(), preflight: () => ledger.signingPreflight() },
+    signerProvider: { name: 'delegated', load: () => ledger.signer(), preflight: () => ledger.signingPreflight() },
     clock: () => Date.parse(ledger.now()), sink: ledger.sink, verifiers: ledger.verifiers, lockTimeoutMs: ledger.lockTimeoutMs,
   }), requiresHostAcceptance(ledger));
 }
@@ -241,7 +241,7 @@ export async function recoverStaleLedgerLock(ledger: EffectLedger, lock: string,
     if (!approved) return refuse('not-authorized', inspection, EFFECT_EXIT_CODES.usage);
 
     const recorder = recoveryWriter(ledger, lock);
-    await recorder.signingKey();
+    await (await recorder.signer()).dispose();
     const context = { lock, ownerPid: inspection.pid!, ownerDigest: inspection.ownerDigest! };
     const digest = payloadDigest({ schemaVersion: 'aiwg.effect.lock-recovery.v1', ...context, authorizedBy: 'operator' });
     const identity = { kind: LOCK_RECOVERY_KIND, target: lockRecoveryTarget(ledger.scope, lock), context };

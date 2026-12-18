@@ -1,17 +1,12 @@
 // Existing credential-store reads use protected coordinates, a pinned helper executable and a fixed account session.
 import { LinuxSecretServiceStore, MacOsKeychainStore, type CommandRunner } from '../auth/credential-store.js';
-import { LedgerSigningKey, parseLedgerPrivateKey } from './keys.js';
+import { LedgerSigningKey, parseLedgerPrivateKey, type LedgerSigner } from './keys.js';
 import { linuxNativeEnvironment, macOsKeychainRead, signingPreflight } from './host-registry/environment.mjs';
 import { runtime } from './host-registry/runtime.mjs';
 import { assertNativeTool } from './host-registry/native-tool.js';
 import type { HostProvider, HostTool } from './host-registry/schema-types.js';
 import type { Session } from './host.js';
-export interface RegisteredOpaqueSigner {
-  keyid: string;
-  publicKey: string;
-  signPae(payloadType: string, payload: Uint8Array): Promise<string>;
-  dispose(): Promise<void>;
-}
+export type RegisteredOpaqueSigner = LedgerSigner;
 export async function readExistingNativeKey(provider: Extract<HostProvider, { kind: 'keychain' }>, tool: HostTool, env = process.env): Promise<LedgerSigningKey> {
   signingPreflight(env); assertNativeTool(tool);
   if (provider.access !== 'read-only' || provider.service === 'aiwg.openbao') throw new Error('NATIVE_EXISTING_READ_REQUIRED');
@@ -30,9 +25,9 @@ export async function readExistingNativeKey(provider: Extract<HostProvider, { ki
   assertNativeTool(tool); signingPreflight(env);
   return new LedgerSigningKey(parseLedgerPrivateKey(secret));
 }
-export async function loadRegisteredNativeKey(provider: Extract<HostProvider, { kind: 'keychain' }>, session: Session): Promise<LedgerSigningKey> {
+export async function loadRegisteredNativeKey(provider: Extract<HostProvider, { kind: 'keychain' }>, session: Session, deferRingCheck = false): Promise<LedgerSigningKey> {
   const { selectedProvider } = await import('./host-registry/selection.js');
-  const selected = await selectedProvider(session);
+  const selected = await selectedProvider(session, deferRingCheck);
   if (selected.provider.id !== provider.id) throw new Error('HOST_REGISTRY_CHANGED');
   const { readPublicHostContext } = await import('../security/trust-host-read.mjs');
   const { maintenanceContext } = await import('./host-registry/trust-maintenance.js');

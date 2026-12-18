@@ -9,14 +9,18 @@
  * @see docs/contracts/effect-ledger.v1.md "Retention and tombstones"
  */
 
+import { readFile } from 'node:fs/promises';
+import { canonicalJson } from '../security/artifact-trust.js';
+import { readPurgePlan, publishPurgePlan, purgePlanDigest, purgeRecordSnapshot, withPurgeWriterLocks, PURGE_PLAN_LIMIT, type PurgePlan } from './purge-progress.js';
+import { assertSigningState, signingHostDigest } from './signing-state.js';
 import { validateDecisionLifecyclePolicy, type DecisionLifecyclePolicy } from '../decision/lifecycle.js';
 import { EffectLedgerError, integrityError, usageError } from './errors.js';
-import { assertEffectId } from './identity.js';
+import { assertEffectId, sha256Digest } from './identity.js';
 import { activeKey, assertKeyring, keyValidAt } from './keyring.js';
 import { lookupEffect, type EffectLedger } from './ledger.js';
 import { lineFailures, readKeyring, readWriterSegment } from './reader.js';
 import { signSegmentLine } from './records.js';
-import { ensureLedgerDirectories, replaceSegment, withLedgerLock } from './store.js';
+import { ensureLedgerDirectories, segmentFile } from './store.js';
 import { EFFECT_PREDICATE_TYPE, IN_TOTO_STATEMENT_TYPE, type EffectPredicate, type EffectStatement } from './types.js';
 
 /** Ledger records bind the D10 `receipt` surface until a dedicated surface exists. */
@@ -26,6 +30,8 @@ export interface PurgeEffectOptions {
   lifecycle: DecisionLifecyclePolicy;
   /** A D10 legal hold on this effect blocks purge. */
   legalHold?: boolean;
+  /** Explicitly resume the existing verified plan, without signing again. */
+  retry?: boolean;
 }
 
 export interface PurgeEffectResult {
@@ -48,6 +54,18 @@ export async function purgeEffect(ledger: EffectLedger, id: string, options: Pur
   catch { throw usageError('Purge needs a complete decision-lifecycle/v1 policy', 'lifecycle-invalid'); }
   const rule = options.lifecycle.surfaces.receipt;
   if (options.legalHold) throw refused('legal-hold', 'A legal hold blocks purging this effect');
+  const paths = ledger.paths();
+  const policyDigest = sha256Digest(canonicalJson(options.lifecycle));
+  const validatePolicy = () => {
+    if (options.legalHold || sha256Digest(canonicalJson(options.lifecycle)) !== policyDigest) throw refused('purge-policy-drift', 'Retention policy or legal hold changed');
+  };
+  const pending = await readPurgePlan(paths);
+  if (pending) {
+    if (pending.effectId !== id || !options.retry) throw refused('purge-pending', 'A retention plan is pending; explicitly retry that effect purge before another retention operation');
+    if (pending.policyDigest !== policyDigest) throw refused('purge-policy-drift', 'Retention policy changed; preserve the pending manifest for manual resolution');
+    return withPurgeWriterLocks(ledger, pending.writers.map(row => row.writer), () => publishPurgePlan(ledger, pending, validatePolicy, true));
+  }
+  if (options.retry) throw refused('purge-plan-missing', 'There is no pending retention plan to retry');
   const found = await lookupEffect(ledger, id);
   if (!found.found) throw usageError('No records exist for this effect ID', 'effect-not-found');
   const live = found.records.filter(record => record.phase !== 'tombstone');
@@ -61,54 +79,63 @@ export async function purgeEffect(ledger: EffectLedger, id: string, options: Pur
   const newest = Math.max(...live.map(record => Date.parse(record.recordedAt)));
   if (Date.parse(purgedAt) - newest < rule.retentionMs) throw refused('retention-not-elapsed', 'The D10 receipt retention period has not elapsed for this effect');
 
-  const paths = ledger.paths();
   await ledger.signingPreflight();
   await ensureLedgerDirectories(paths);
-  const key = await ledger.signingKey();
-  const writers = [...new Set(live.map(record => record.writer))].sort();
-  for (const writer of writers) {
-    await withLedgerLock(paths, `writer-${writer}`, ledger.lockTimeoutMs, async () => {
+  const key = await ledger.signer();
+  try {
+    const writers = [...new Set(live.map(record => record.writer))].sort();
+    return await withPurgeWriterLocks(ledger, writers, async () => {
+      // Recheck after lock acquisition so overlapping purge attempts cannot replace a pending plan.
+      if (await readPurgePlan(paths)) throw refused('purge-pending', 'A retention plan is already pending');
       const keyring = await readKeyring(paths);
       assertKeyring(keyring, ledger.scope);
       const active = activeKey(keyring);
       if (active.keyid !== key.keyid || !keyValidAt(active, purgedAt)) {
         throw new EffectLedgerError('key-unavailable', 'The loaded signing key is not the active ledger key at this time', 'key-not-active');
       }
-      const segment = await readWriterSegment(paths, writer);
-      if (!segment || segment.torn) throw integrityError('segment-torn');
-      let previous: string | null = null;
-      let changed = false;
-      const lines = segment.lines.map((read) => {
-        if (!read.decoded) throw integrityError(read.failure!);
-        const failures = lineFailures(keyring, ledger.scope, writer, read.index, read.decoded, previous);
-        if (failures.length) throw integrityError(failures[0]);
-        previous = read.decoded.line.recordHash;
-        const original = read.decoded.statement;
-        if (original.predicate.effectId !== id || original.predicate.phase === 'tombstone') return read.text;
-        const { target: _target, context: _context, verification: _verification, failure: _failure, authorizationGrant: _grant, ...kept } = original.predicate;
-        const predicate: EffectPredicate = {
-          ...kept,
-          phase: 'tombstone',
-          tombstone: {
-            originalRecordHash: read.decoded.line.recordHash,
-            originalKeyid: read.decoded.line.envelope.signatures[0].keyid,
-            originalPhase: original.predicate.phase as Exclude<EffectPredicate['phase'], 'tombstone'>,
-            purgedAt,
-            retentionPolicy: EFFECT_RETENTION_POLICY,
-          },
-        };
-        const statement: EffectStatement = {
-          _type: IN_TOTO_STATEMENT_TYPE,
-          subject: [{ name: `aiwg-effect:${id}`, digest: structuredClone(original.subject[0].digest) }],
-          predicateType: EFFECT_PREDICATE_TYPE,
-          predicate,
-        };
-        changed = true;
-        result.tombstoned += 1;
-        return JSON.stringify(signSegmentLine(statement, key, read.decoded.line.recordHash));
-      });
-      if (changed) await replaceSegment(paths, writer, lines);
+      const plan: PurgePlan = { version: 1, effectId: id, policyDigest, legalHold: false, hostDigest: signingHostDigest(ledger),
+        keyring, key: { keyid: key.keyid, publicKey: key.publicKey }, result, records: purgeRecordSnapshot(found.records), writers: [], completed: [], digest: '' };
+      let size = 0;
+      for (const writer of writers) {
+        const raw = await readFile(segmentFile(paths, writer));
+        size += raw.length;
+        if (size > PURGE_PLAN_LIMIT) throw refused('purge-plan-too-large', 'Purge exceeds the 16 MiB staging limit');
+        const segment = await readWriterSegment(paths, writer);
+        if (!segment || segment.torn) throw integrityError('segment-torn');
+        let previous: string | null = null;
+        const lines: string[] = [];
+        for (const read of segment.lines) {
+          if (!read.decoded) throw integrityError(read.failure!);
+          const failures = lineFailures(keyring, ledger.scope, writer, read.index, read.decoded, previous);
+          if (failures.length) throw integrityError(failures[0]);
+          previous = read.decoded.line.recordHash;
+          const original = read.decoded.statement;
+          if (original.predicate.effectId !== id || original.predicate.phase === 'tombstone') { lines.push(read.text); continue; }
+          if (Date.parse(purgedAt) - Date.parse(original.predicate.recordedAt) < rule.retentionMs) throw refused('retention-not-elapsed', 'A record added during purge has not elapsed its retention period');
+          const { target: _target, context: _context, verification: _verification, failure: _failure, authorizationGrant: _grant, ...kept } = original.predicate;
+          const predicate: EffectPredicate = {
+            ...kept, phase: 'tombstone', tombstone: {
+              originalRecordHash: read.decoded.line.recordHash,
+              originalKeyid: read.decoded.line.envelope.signatures[0].keyid,
+              originalPhase: original.predicate.phase as Exclude<EffectPredicate['phase'], 'tombstone'>,
+              purgedAt, retentionPolicy: EFFECT_RETENTION_POLICY,
+            },
+          };
+          const statement: EffectStatement = { _type: IN_TOTO_STATEMENT_TYPE,
+            subject: [{ name: `aiwg-effect:${id}`, digest: structuredClone(original.subject[0].digest) }],
+            predicateType: EFFECT_PREDICATE_TYPE, predicate };
+          const line = await signSegmentLine(statement, key, read.decoded.line.recordHash, active);
+          await assertSigningState(ledger, keyring, key);
+          lines.push(JSON.stringify(line));
+          result.tombstoned += 1;
+        }
+        const contents = lines.map(line => `${line}\n`).join('');
+        size += Buffer.byteLength(contents);
+        if (size > PURGE_PLAN_LIMIT) throw refused('purge-plan-too-large', 'Purge exceeds the 16 MiB staging limit');
+        plan.writers.push({ writer, oldDigest: sha256Digest(raw), newDigest: sha256Digest(contents), contents, originalContents: raw.toString('utf8') });
+      }
+      plan.digest = purgePlanDigest(plan);
+      return publishPurgePlan(ledger, plan, validatePolicy);
     });
-  }
-  return result;
+  } finally { await key.dispose(); }
 }

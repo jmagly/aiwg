@@ -1,7 +1,7 @@
 /** Temporary effect-ledger trust for synthetic worker approval fixtures. */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { generateLedgerKeySecret } from '../../src/effects/keys.js';
+import { generateLedgerKeySecret, signVerifiedPae } from '../../src/effects/keys.js';
 import { registerSourceSession } from './registered-source-signing.js';
 import { installProjectAccountSigning } from './account-signing.js';
 import { FileSecretStore } from '../../src/auth/credential-store.js';
@@ -31,17 +31,17 @@ export async function workerSigningFixture(root: string, projectDir: string, reg
   if (registered) await registerSourceSession(session, keyPath);
   const ledger = openLedger(session);
   const keyring = await initLedgerKeyring(ledger);
-  const key = await ledger.signingKey();
+  const key = await ledger.signer();
   return {
     keyPath, keyring, artifacts,
-    sign<T extends object>(record: T): T & { signature: { keyid: string; sig: string; signedAt: string; projectDir: string; scope: typeof keyring.scope } } {
+    async sign<T extends object>(record: T): Promise<T & { signature: { keyid: string; sig: string; signedAt: string; projectDir: string; scope: typeof keyring.scope } }> {
       // Normalize the same JSON representation persisted by the store.
       const { signature: _old, ...body } = JSON.parse(JSON.stringify(record));
       const signedAt = new Date().toISOString();
       const scope = keyring.scope;
       const payload = Buffer.from(canonicalJson({ record: body, signedAt, projectDir, scope }));
       return Object.assign(record, { signature: { keyid: key.keyid, signedAt, projectDir, scope,
-        sig: key.signPae('application/vnd.aiwg.worker-installation-qualification+json', payload) } });
+        sig: await signVerifiedPae(key, 'application/vnd.aiwg.worker-installation-qualification+json', payload, keyring.keys[0]) } });
     },
   };
 }

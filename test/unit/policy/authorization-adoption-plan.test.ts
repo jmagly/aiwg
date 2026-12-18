@@ -250,7 +250,7 @@ describe('authorization adoption plan', () => {
     expect(authorizationGrantSummary(prepared.grant)[1]).toBe(`Scope digest: ${plan.proposals[0].digest}.`);
   });
   it('does not repair indexes when inspecting a real signed grant record', async () => {
-    const { openEffectLedger } = await import('../../../src/effects/ledger.js');
+    const { openEffectLedger, initLedgerKeyring } = await import('../../../src/effects/ledger.js');
     const { staticKeyProvider } = await import('../../../src/effects/keys.js');
     const { memoryCheckpointSink } = await import('../../../src/effects/checkpoint-sinks.js');
     const { recordAuthorizationGrant } = await import('../../../src/effects/authorization-store.js');
@@ -258,6 +258,7 @@ describe('authorization adoption plan', () => {
     const file = await evidence(); const grant = JSON.parse(await readFile(file, 'utf8'));
     const ledger = openEffectLedger({ projectDir: project, scope, writer: 'writer-a', keyProvider: staticKeyProvider(testKey('adoption')),
       sink: memoryCheckpointSink(), clock: () => Date.parse(at) });
+    await initLedgerKeyring(ledger);
     await recordAuthorizationGrant(ledger, grant);
     const index = join(ledger.paths().root, 'authorization-index.json'); await rm(index);
     const segment = join(ledger.paths().segments, 'writer-a.jsonl');

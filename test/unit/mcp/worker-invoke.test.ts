@@ -5655,7 +5655,7 @@ describe('review 11 populated default driver equivalence', () => {
         const signing = await workerSigningFixture(root, cwd, true);
         f.snapshot.config.effects = JSON.parse(await readFile(path.join(cwd, '.aiwg/aiwg.config'), 'utf8')).effects;
         await writeFile(path.join(process.env.AIWG_CONFIG!, 'worker-installations.json'), JSON.stringify({ version: 1,
-          registrations: [signing.sign({ cli: 'codex', binding, adapter, installation })] }), { mode: 0o600 });
+          registrations: [(await signing.sign({ cli: 'codex', binding, adapter, installation }))] }), { mode: 0o600 });
         const config = baseline ? await import('../../fixtures/ralph-recovery-baseline/src/config/aiwg-config.js') : current.config;
         const { ConfigLoader } = baseline ? await import('../../fixtures/ralph-recovery-baseline/src/models/config-loader.js') : current.configLoader;
         const inventory = baseline ? await import('../../fixtures/ralph-recovery-baseline/src/providers/provider-inventory.js') : current.inventory;

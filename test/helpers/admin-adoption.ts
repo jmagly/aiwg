@@ -5,6 +5,7 @@ import { access, realpath } from 'node:fs/promises';
 import { runWorkerMaintenance } from '../../src/config/worker-write.js';
 import { projectAiwgPath } from '../../src/config/project-artifacts.js';
 import { effectSession, openLedger } from '../../src/effects/host.js';
+import { initLedgerKeyring } from '../../src/effects/ledger.js';
 import { recordAuthorizationGrant } from '../../src/effects/authorization-store.js';
 import { authorizationRoot, installAuthorizationRoot } from '../fixtures/effects/authorization-trust.js';
 import { administrativeAction } from '../../src/policy/admin-action.js';
@@ -29,7 +30,8 @@ async function recordApproval(project: string, digest: string, category: string)
   catch { await installAuthorizationRoot(project, authorizationRoot(['administrative']), ledger.now()); }
   const resources = [...new Set(['.aiwg/aiwg.config', 'models.json', relative(project, projectAiwgPath(project, 'aiwg.config')).split('\\').join('/')])];
   const action = await administrativeAction(project, category, digest, resources);
-  const keyId = (await ledger.signingKey()).keyid;
+  await initLedgerKeyring(ledger);
+  const keyId = (await ledger.signerIdentity()).keyid;
   const workspaces = new Set([await realpath(project)]);
   for (const layer of (await loadHitlLayers(project)).layers) {
     if (isAbsolute(layer.source)) workspaces.add(await realpath(dirname(dirname(layer.source))));

@@ -34,6 +34,12 @@ export {
   DEFAULT_LEDGER_KEY_SERVICE,
   LEDGER_TEST_KEY_ENV,
   LedgerSigningKey,
+  signVerifiedBytes,
+  signVerifiedPae,
+  assertSignerIdentity,
+  type LedgerSigner,
+  type LedgerSignerProvider,
+  type LedgerPublicIdentity,
   credentialStoreKeyProvider,
   generateLedgerKeySecret,
   staticKeyProvider,
@@ -81,6 +87,7 @@ export {
   type VerifyLedgerOptions,
 } from './verify.js';
 export { EFFECT_RETENTION_POLICY, purgeEffect, type PurgeEffectOptions, type PurgeEffectResult } from './lifecycle.js';
+export { PurgePartialError } from './purge-progress.js';
 export {
   LEDGER_LOCK_NAME_PATTERN,
   LOCK_RECOVERY_KIND,

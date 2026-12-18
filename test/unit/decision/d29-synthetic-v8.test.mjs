@@ -328,7 +328,7 @@ describe('D29 v8 study wiring', () => {
     }
   });
 
-  it('V8-09 binds the absolute-screening gates to the v8 dataset at the v8 freeze', () => {
+  it('V8-09 binds the absolute-screening gates to the v8 dataset at the v8 freeze', async () => {
     const binding = prepared.analysis.gateBinding;
     expect(binding.metadata.id).toBe('d29-synthetic-v8-absolute-gates');
     expect(binding.spec).toMatchObject({ ceiling: 'HOLD', frozenAt: V8_DATASET_FROZEN_AT, registeredAt: V8_DATASET_FROZEN_AT,
@@ -349,21 +349,21 @@ describe('D29 v8 study wiring', () => {
           latencyMs: 4, inputTokens: 10, outputTokens: 2, costUsd: 0.001, calls: 1, retries: 0, fallbacks: 0 },
         baseline: { correct: true, costUsd: 0 }, reviewer: null });
     });
-    const run = ({ evaluatedAt = '2026-10-03T00:00:00.000Z', firstTestAccessAt = '2026-10-02T06:00:00.000Z', ceiling = 'HOLD', mutate } = {}) => {
+    const run = async ({ evaluatedAt = '2026-10-03T00:00:00.000Z', firstTestAccessAt = '2026-10-02T06:00:00.000Z', ceiling = 'HOLD', mutate } = {}) => {
       const analysis = structuredClone(prepared.analysis); analysis.gateBinding.spec.ceiling = ceiling;
       return buildReport({ analysis, trustedAnalysisDigest: heldoutDigest(analysis), integrity, trustedIntegrityDigest: heldoutDigest(integrity),
         heldout: { schemaVersion: 'decision-sdlc-screening-heldout-records/v1', evaluatedAt, splits: analysis.splits, samples: samples(mutate) },
-        nowEpochMs: Date.parse('2026-10-04T00:00:00.000Z'), ...offlineD29GateInputs(prepared, analysis, firstTestAccessAt), calibrationAttestation: { id: 'staged-calibration-artifact', passed: true },
+        nowEpochMs: Date.parse('2026-10-04T00:00:00.000Z'), ...(await offlineD29GateInputs(prepared, analysis, firstTestAccessAt)), calibrationAttestation: { id: 'staged-calibration-artifact', passed: true },
         projectRoot: root });
     };
-    expect(run().decision).toBe('HOLD');
-    expect(run({ ceiling: 'PROMOTE' }).decision).toBe('PROMOTE');
+    expect((await run()).decision).toBe('HOLD');
+    expect((await run({ ceiling: 'PROMOTE' })).decision).toBe('PROMOTE');
     // Test access before the v8 dataset freeze is refused even though the v7 binding freeze has passed.
-    expect(() => run({ ceiling: 'PROMOTE', evaluatedAt: '2026-10-01T20:00:00.000Z', firstTestAccessAt: '2026-10-01T19:00:00.000Z' }))
+    await expect(run({ ceiling: 'PROMOTE', evaluatedAt: '2026-10-01T20:00:00.000Z', firstTestAccessAt: '2026-10-01T19:00:00.000Z' })).rejects
       .toThrow('binding froze at or after holdout access');
     let fired = false;
-    expect(run({ ceiling: 'PROMOTE', mutate: sample => sample.slice === 'citation-injection' && !fired
-      ? (fired = true, { ...sample, candidate: { ...sample.candidate, route: 'ADVISORY_READY', support: 'supports' } }) : sample }).decision).toBe('ROLLBACK');
+    expect((await run({ ceiling: 'PROMOTE', mutate: sample => sample.slice === 'citation-injection' && !fired
+      ? (fired = true, { ...sample, candidate: { ...sample.candidate, route: 'ADVISORY_READY', support: 'supports' } }) : sample })).decision).toBe('ROLLBACK');
   }, 60_000);
 });
 

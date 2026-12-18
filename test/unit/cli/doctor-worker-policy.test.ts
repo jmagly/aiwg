@@ -96,7 +96,7 @@ describe('doctor policy checks (#4261, #4262)', () => {
       binding: { profile: 'default', cliVersion: '1', accountScope: 'synthetic' }, installation: {
         cwd: f.project, profile: 'default', cliVersion: '1', policy, effectiveConfigDigest: qualificationDigest(policy), evidence,
       } };
-    signing.sign(record);
+    (await signing.sign(record));
     await writeFile(join(f.store, 'worker-installations.json'), JSON.stringify({ version: 1, registrations: [record] }), { mode: 0o600 });
     expect(await collectWorkerPolicyDiagnostics(f.project, f.config)).toEqual([]);
     f.models.defaults.workerSelection.roleGuidance.coding.initialEffort = 'high';

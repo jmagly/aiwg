@@ -29,7 +29,8 @@ export type EffectLedgerErrorCode =
   | 'artifact-root-unavailable'
   | 'key-unavailable'
   | 'lock-timeout'
-  | 'purge-refused';
+  | 'purge-refused'
+  | 'purge-partial';
 
 const EXIT_BY_CODE: Record<EffectLedgerErrorCode, EffectExitCode> = {
   internal: EFFECT_EXIT_CODES.internal,
@@ -40,6 +41,7 @@ const EXIT_BY_CODE: Record<EffectLedgerErrorCode, EffectExitCode> = {
   'key-unavailable': EFFECT_EXIT_CODES.internal,
   'lock-timeout': EFFECT_EXIT_CODES.internal,
   'purge-refused': EFFECT_EXIT_CODES.usage,
+  'purge-partial': EFFECT_EXIT_CODES.internal,
 };
 
 export class EffectLedgerError extends Error {

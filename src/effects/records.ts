@@ -14,7 +14,7 @@ import { EFFECT_EXIT_CODES, integrityError } from './errors.js';
 import type { EffectReceipt } from './ledger.js';
 import type { IndexEntry } from './store.js';
 import { effectIdDerivation, sha256Digest } from './identity.js';
-import type { LedgerSigningKey } from './keys.js';
+import { signVerifiedPae, type LedgerSigner, type LedgerPublicIdentity } from './keys.js';
 import { assertDigestOnly } from './redaction.js';
 import { assertEffectSchema, isEffectSchemaValid } from './schema.js';
 import {
@@ -51,7 +51,7 @@ export function recordHashFor(payload: Uint8Array): string {
  * Validate, scan and sign a statement into a segment line. `recordHash` is the
  * PAE hash of the payload, except for a tombstone, which keeps the original.
  */
-export function signSegmentLine(statement: EffectStatement, key: LedgerSigningKey, recordHash?: string): EffectSegmentLine {
+export async function signSegmentLine(statement: EffectStatement, key: LedgerSigner, recordHash?: string, pin: LedgerPublicIdentity = key): Promise<EffectSegmentLine> {
   assertDigestOnly(statement);
   assertEffectSchema('record', statement);
   const grantFailure = authorizationGrantFailure(statement.predicate);
@@ -65,7 +65,7 @@ export function signSegmentLine(statement: EffectStatement, key: LedgerSigningKe
     envelope: {
       payloadType: STATEMENT_PAYLOAD_TYPE,
       payload: payload.toString('base64'),
-      signatures: [{ keyid: key.keyid, sig: key.signPae(STATEMENT_PAYLOAD_TYPE, payload) }],
+      signatures: [{ keyid: key.keyid, sig: await signVerifiedPae(key, STATEMENT_PAYLOAD_TYPE, payload, pin) }],
     },
   };
   assertEffectSchema('record', line);

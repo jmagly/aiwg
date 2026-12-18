@@ -103,7 +103,7 @@ describe('grant signer authority', () => {
       const p = decoded.statement.predicate;
       (p.authorizationGrant as AuthorizationGrantV2).signer.principal = 'unknown';
       p.payloadDigest = payloadDigest(canonicalJson(p.authorizationGrant));
-      const line = signSegmentLine(statementFor(p), await ledger.signingKey());
+      const line = (await signSegmentLine(statementFor(p), await ledger.signingKey()));
       await writeFile(file, JSON.stringify(line) + '\n');
       expect((await readAuthorizationGrants(ledger)).grants).toEqual([]);
     } finally { h.cleanup(); }

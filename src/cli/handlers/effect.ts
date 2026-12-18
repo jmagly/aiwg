@@ -701,7 +701,7 @@ async function runKeys(session: Session, parsed: ParsedArgs): Promise<Rendered> 
       }
     }
     const initialized = openLedger(session);
-    const key = await initialized.signingKey();
+    const key = await initialized.signerIdentity();
     const keyring = publicKeyring(await initLedgerKeyring(initialized));
     return {
       output: { ...base, exitCode: 0, provisioned, keyid: key.keyid, publicKey: key.publicKey, ...keyring },

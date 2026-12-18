@@ -808,15 +808,18 @@ export async function recordWorkerInstallation(instance, options) {
   const installation = structuredClone(options.installation);
   const result = await qualifyWorkerInstallation(instance, { ...installation, now: Date.now() });
   if (result.status !== 'ENABLED') return result;
-  let signingKey, keyring, signingProjectDir;
+  const { signQualificationPayload, qualificationSigningCurrent } = await import('./worker-installation-signer.js');
+  let signingKey, keyring, signingProjectDir, signingLedger;
   try {
     signingProjectDir = await realpath(options.projectDir ?? installation.cwd);
     const trust = await qualificationTrust(signingProjectDir);
     keyring = trust.keyring;
-    signingKey = await trust.ledger.signingKey();
+    signingLedger = trust.ledger;
+    signingKey = await trust.ledger.signer();
     const { activeKey } = await import('../effects/keyring.js');
     if (activeKey(keyring).keyid !== signingKey.keyid) throw new Error('inactive key');
-  } catch { return { status: 'DISABLED', reason: keyRecoveryMessage }; }
+  } catch { await signingKey?.dispose(); return { status: 'DISABLED', reason: keyRecoveryMessage }; }
+  try {
   const adapter = structuredClone(installation.adapter);
   adapter.invocationProfiles[installation.profile].installationQualification = {
     scopeDigest: result.scopeDigest, fixtureDigest: result.fixtureDigest,
@@ -828,7 +831,7 @@ export async function recordWorkerInstallation(instance, options) {
   await assertTrustedStore(filename, installation.workerWritableRoots);
   // Canonical workspace identity is an exact approval key, never a prefix.
   installation.cwd = await realpath(installation.cwd);
-  return withWorkerInstallationStore(installation.workerWritableRoots, async ({ stored }) => {
+  return await withWorkerInstallationStore(installation.workerWritableRoots, async ({ stored }) => {
     const environmentNames = Object.keys(installation.environment ?? {});
     const environmentBindings = workerDesktopEnvironmentBindings(installation.environment ?? {});
     delete installation.environment;
@@ -841,15 +844,17 @@ export async function recordWorkerInstallation(instance, options) {
     const signedAt = new Date().toISOString();
     try {
       const payload = await qualificationPayload(record, signedAt, signingProjectDir, keyring.scope);
-      const sig = signingKey.signPae(qualificationPayloadType, payload);
+      const sig = await signQualificationPayload(signingKey, keyring, qualificationPayloadType, payload);
       const { checkSignature } = await import('../effects/keyring.js');
       if (checkSignature(keyring, signingKey.keyid, sig, qualificationPayloadType, payload, signedAt) !== 'ok') throw new Error('invalid signature');
       record.signature = { keyid: signingKey.keyid, sig, signedAt, projectDir: signingProjectDir, scope: keyring.scope };
     } catch { return { status: 'DISABLED', reason: keyRecoveryMessage }; }
     stored.registrations = await retainWorkerApprovals(stored.registrations, record);
+    if (!await qualificationSigningCurrent(signingLedger, keyring, signingKey)) return { status: 'DISABLED', reason: keyRecoveryMessage };
     await writeWorkerInstallationStore(filename, stored, installation.workerWritableRoots);
     return result;
   });
+  } finally { await signingKey.dispose(); }
 }
 
 /** Read recorded host authority, validate installation bytes and the current CLI

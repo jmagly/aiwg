@@ -8,7 +8,7 @@
 import { canonicalJson, decodeBase64, dssePae, publicKeyFingerprint, verifyBytes } from '../security/artifact-trust.js';
 import { integrityError, usageError } from './errors.js';
 import { sha256Digest } from './identity.js';
-import type { LedgerSigningKey } from './keys.js';
+import { signVerifiedPae, type LedgerSigner, type LedgerPublicIdentity } from './keys.js';
 import { isEffectSchemaValid } from './schema.js';
 import {
   KEYRING_SCHEMA_VERSION,
@@ -108,7 +108,7 @@ export function activeKey(keyring: EffectKeyring): EffectKeyringKey {
   return keyring.keys.find(key => key.keyid === keyid)!;
 }
 
-export function createGenesisKeyring(scope: EffectScope, key: Pick<LedgerSigningKey, 'keyid' | 'publicKey'>, validFrom: string): EffectKeyring {
+export function createGenesisKeyring(scope: EffectScope, key: LedgerPublicIdentity, validFrom: string): EffectKeyring {
   return {
     schemaVersion: KEYRING_SCHEMA_VERSION,
     scope: structuredClone(scope),
@@ -122,13 +122,13 @@ export function createGenesisKeyring(scope: EffectScope, key: Pick<LedgerSigning
  * to `successor`, signed by both. The prior key's window closes at
  * `effectiveAt`; records it signed earlier stay verifiable.
  */
-export function rotateKeyring(
+export async function rotateKeyring(
   keyring: EffectKeyring,
-  prior: LedgerSigningKey,
-  successor: LedgerSigningKey,
+  prior: LedgerSigner,
+  successor: LedgerSigner,
   effectiveAt: string,
   reason: EffectKeyRotationBody['reason'] = 'scheduled',
-): EffectKeyring {
+): Promise<EffectKeyring> {
   assertKeyring(keyring);
   const current = activeKey(keyring);
   if (current.keyid !== prior.keyid) throw usageError('Only the active ledger key can sign a rotation', 'rotation-prior-not-active');
@@ -151,8 +151,8 @@ export function rotateKeyring(
   next.rotations.push({
     ...body,
     signatures: [
-      { role: 'prior', keyid: prior.keyid, sig: prior.signPae(ROTATION_PAYLOAD_TYPE, payload) },
-      { role: 'successor', keyid: successor.keyid, sig: successor.signPae(ROTATION_PAYLOAD_TYPE, payload) },
+      { role: 'prior', keyid: prior.keyid, sig: await signVerifiedPae(prior, ROTATION_PAYLOAD_TYPE, payload, current) },
+      { role: 'successor', keyid: successor.keyid, sig: await signVerifiedPae(successor, ROTATION_PAYLOAD_TYPE, payload, successor) },
     ],
   });
   assertKeyring(next);

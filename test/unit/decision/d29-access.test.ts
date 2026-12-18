@@ -3,6 +3,8 @@ import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LedgerSigningKey } from '../../../src/effects/keys.js';
+import { assertSigningState } from '../../../src/effects/signing-state.js';
+vi.mock('../../../src/effects/signing-state.js', () => ({ assertSigningState: vi.fn(async () => {}) }));
 import { createGenesisKeyring, rotateKeyring } from '../../../src/effects/keyring.js';
 import { createHeldoutAccess, signHeldoutAccess, validateHeldoutAccess, verifyHeldoutAccess,
   type HeldoutAccessBody } from '../../../src/decision/heldout/access.js';
@@ -26,9 +28,30 @@ function fixture() {
 beforeEach(() => { vi.resetAllMocks(); });
 
 describe('D29 signed first-access creation (#3747)', () => {
+  it.each(['delayed', 'wrong-key', 'wrong-bytes', 'short', 'prehash'] as const)('awaits and verifies %s first-access signing', async mode => {
+    const trust = fixture();
+    let resume!: () => void;
+    const gate = new Promise<void>(resolve => { resume = resolve; });
+    const sign = vi.fn(async (bytes: Uint8Array) => {
+      await gate;
+      if (mode === 'wrong-key') return freshKey().sign(bytes);
+      if (mode === 'wrong-bytes') return trust.signingKey.sign(Buffer.from('wrong bytes'));
+      if (mode === 'short') return Buffer.alloc(63);
+      if (mode === 'prehash') return trust.signingKey.sign((await import('node:crypto')).createHash('sha512').update(bytes).digest());
+      return trust.signingKey.sign(bytes);
+    });
+    const signer = { keyid: trust.signingKey.keyid, publicKey: trust.signingKey.publicKey, algorithm: 'ed25519' as const,
+      interaction: 'none' as const, maxMessageBytes: Number.MAX_SAFE_INTEGER, sign, dispose: async () => {} };
+    let returned = false;
+    const operation = createHeldoutAccess(trust.bundle, '2026-10-02T00:00:00Z', '/synthetic', { ...trust, signingKey: signer });
+    const checked = mode === 'delayed' ? operation.then(value => { returned = true; verifyHeldoutAccess(value, trust.keyring); })
+      : expect(operation).rejects.toMatchObject({ reason: 'signer-signature-invalid' });
+    expect(returned).toBe(false); resume(); await checked;
+    expect(sign).toHaveBeenCalledTimes(1);
+  });
   it('signs every record field using the existing host-selected ledger', async () => {
     const trust = fixture();
-    host.session.mockResolvedValue({ scope }); host.open.mockReturnValue({ signingKey: host.signing });
+    host.session.mockResolvedValue({ scope }); host.open.mockReturnValue({ signer: host.signing });
     host.read.mockResolvedValue(trust.keyring); host.signing.mockResolvedValue(trust.signingKey);
     const at = '2026-10-02T00:00:00.000Z';
     const access = await createHeldoutAccess(trust.bundle, at, '/synthetic/project');
@@ -48,9 +71,20 @@ describe('D29 signed first-access creation (#3747)', () => {
     }
   });
 
+  it('discards host-heldout access when its publication recheck detects rotation', async () => {
+    const trust = fixture(), dispose = vi.spyOn(trust.signingKey, 'dispose');
+    host.open.mockReturnValue({ signer: host.signing });
+    host.read.mockResolvedValue(trust.keyring); host.signing.mockResolvedValue(trust.signingKey);
+    vi.mocked(assertSigningState).mockRejectedValueOnce(new Error('signing-keyring-changed'));
+    await expect(createHeldoutAccess(trust.bundle, '2026-10-02T00:00:00.000Z', '/synthetic/project'))
+      .rejects.toThrow('signing-keyring-changed');
+    expect(assertSigningState).toHaveBeenCalledTimes(1);
+    expect(dispose).toHaveBeenCalledTimes(1);
+  });
+
   it('fails closed without an initialized host keyring, before loading a signing key', async () => {
     const { bundle } = fixture();
-    host.open.mockReturnValue({ signingKey: host.signing }); host.read.mockResolvedValue(null);
+    host.open.mockReturnValue({ signer: host.signing }); host.read.mockResolvedValue(null);
     await expect(createHeldoutAccess(bundle, '2026-10-02T00:00:00.000Z', '/synthetic/project'))
       .rejects.toThrow('first-access effect-ledger keyring unavailable');
     expect(host.signing).not.toHaveBeenCalled();
@@ -65,23 +99,23 @@ describe('D29 signed first-access creation (#3747)', () => {
     expect(host.session).not.toHaveBeenCalled(); expect(host.read).not.toHaveBeenCalled();
   });
 
-  it('refuses a retired signing key even for a timestamp inside its old window', () => {
+  it('refuses a retired signing key even for a timestamp inside its old window', async () => {
     const trust = fixture(), next = freshKey();
-    const keyring = rotateKeyring(trust.keyring, trust.signingKey, next, '2026-10-03T00:00:00.000Z');
+    const keyring = (await rotateKeyring(trust.keyring, trust.signingKey, next, '2026-10-03T00:00:00.000Z'));
     const { signature: _signature, ...body } = readFixture('valid');
-    expect(() => signHeldoutAccess(body as HeldoutAccessBody, { ...trust, keyring })).toThrow('signing key is not active');
+    await expect(signHeldoutAccess(body as HeldoutAccessBody, { ...trust, keyring })).rejects.toThrow('signing key is not active');
   });
 
-  it('refuses creating a record outside the active key validity window', () => {
+  it('refuses creating a record outside the active key validity window', async () => {
     const trust = fixture();
     trust.keyring.keys[0].validFrom = '2026-10-03T00:00:00.000Z';
     const { signature: _signature, ...body } = readFixture('valid');
-    expect(() => signHeldoutAccess(body as HeldoutAccessBody, trust)).toThrow('signature key-window');
+    await expect(signHeldoutAccess(body as HeldoutAccessBody, trust)).rejects.toThrow('signature key-window');
   });
 
-  it('validates the recorded v2 schema fixture and signs it with a fresh test key', () => {
+  it('validates the recorded v2 schema fixture and signs it with a fresh test key', async () => {
     const valid = readFixture('valid'), { signature: _signature, ...body } = valid;
-    const trust = fixture(), access = signHeldoutAccess(body as HeldoutAccessBody, trust);
+    const trust = fixture(), access = await signHeldoutAccess(body as HeldoutAccessBody, trust);
     expect(() => validateHeldoutAccess(valid)).not.toThrow();
     expect(() => validateStudyArtifact(access)).not.toThrow();
     expect(() => verifyHeldoutAccess(access, trust.keyring)).not.toThrow();

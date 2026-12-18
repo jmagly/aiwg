@@ -19,6 +19,7 @@ import { reviewDigest } from '../../../src/decision/review/validate.js';
 import { buildDecisionFixtures } from './build-decision-fixtures.js';
 import { buildKeyRevocationFixtures } from './build-key-revocation-fixtures.js';
 import { buildBundleFixtures } from './build-bundle-fixtures.js';
+const bundleFixtures = await buildBundleFixtures();
 import { buildRoleFixtures } from './build-role-fixtures.js';
 import { buildGrantFixtures } from './build-grant-fixtures.js';
 
@@ -327,7 +328,7 @@ export function buildEffectFixtures(): Map<string, string> {
   put('invalid/verifier-result.exit-code-mismatch.json', mutate(unknown, copy => { copy.exitCode = 3; }));
 
   put('vectors/identity.v1.json', identityVectors());
-  for (const [file, value] of buildBundleFixtures()) put(file, value as JsonObject);
+  for (const [file, value] of bundleFixtures) put(file, value as JsonObject);
   return files;
 }
 

@@ -1,7 +1,7 @@
 /** Shared host configuration for the effect ledger and its signing consumers. */
 import { basename, resolve } from 'node:path';
 import { type SecretStore } from '../auth/credential-store.js';
-import { credentialStoreKeyProvider, type LedgerKeyProvider } from './keys.js';
+import { credentialStoreKeyProvider, type LedgerKeyProvider, type LedgerSignerProvider } from './keys.js';
 import { bindHostAcceptance } from './host-registry/host-acceptance.js';
 import { registeredStore, registeredKeyProvider } from './host-registry/selection.js';
 import { assertSigningPlatform } from './host-registry/environment.mjs';
@@ -80,12 +80,14 @@ export function keyStore(session: Session, role: 'current' | 'next'): SecretStor
 }
 
 export function keyProvider(session: Session): LedgerKeyProvider {
-  if (session.deps.keyStore) return { name: 'injected', async preflight() { assertSigningPlatform(); }, async load() {
+  if (session.deps.keyStore) return { name: 'injected', async preflight() { assertSigningPlatform(); }, async load(options = {}) {
     assertSigningPlatform();
-    return credentialStoreKeyProvider({ account: session.account, store: session.deps.keyStore!('current', session.account), subsystem: session.scope.subsystem }).load();
+    return credentialStoreKeyProvider({ account: session.account, store: session.deps.keyStore!('current', session.account), subsystem: session.scope.subsystem }).load(options);
   } };
   return registeredKeyProvider(session);
 }
+
+export function signerProvider(session: Session): LedgerSignerProvider { return keyProvider(session); }
 
 export function describeKeyProvider(session: Session): Record<string, string> {
   if (session.deps.keyStore) {
@@ -100,7 +102,7 @@ export function describeKeyProvider(session: Session): Record<string, string> {
 export function openLedger(session: Session, registry?: EffectVerifierRegistry): EffectLedger {
   const writer = session.config.writer ?? 'cli';
   return bindHostAcceptance(openEffectLedger({
-    projectDir: session.projectDir, scope: session.scope, writer, keyProvider: keyProvider(session),
+    projectDir: session.projectDir, scope: session.scope, writer, signerProvider: signerProvider(session),
     ...(session.deps.clock ? { clock: session.deps.clock } : {}),
     ...(session.deps.sink ? { sink: session.deps.sink } : {}),
     ...(registry ? { verifiers: registry } : {}),

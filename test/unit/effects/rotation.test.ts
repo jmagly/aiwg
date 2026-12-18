@@ -69,10 +69,10 @@ describe('key rotation', () => {
     // Forge a correctly chained line signed by the retired key after its window.
     const lines = readFileSync(join(root(), 'segments', 'writer-a.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
     const head = JSON.parse(Buffer.from(lines[0].envelope.payload, 'base64').toString('utf8')).predicate;
-    const forged = signSegmentLine(statementFor({
+    const forged = (await signSegmentLine(statementFor({
       ...head, phase: 'failed', seq: 1, prev: lines[0].recordHash, recordedAt: new Date(h.clock.now).toISOString(),
       failure: { reason: 'target-rejected' },
-    }), new LedgerSigningKey(testKey('a')));
+    }), new LedgerSigningKey(testKey('a'))));
     appendFileSync(join(root(), 'segments', 'writer-a.jsonl'), `${JSON.stringify(forged)}\n`);
     const result = await verifyLedger(ledger, { checkIndex: false });
     expect(result.ok).toBe(false);

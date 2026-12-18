@@ -7,6 +7,7 @@
  * @see docs/contracts/effect-ledger.v1.md
  */
 
+import { readPurgePlan } from './purge-progress.js';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canonicalJson } from '../security/artifact-trust.js';
@@ -192,6 +193,10 @@ export async function verifyLedger(ledger: EffectLedger, options: VerifyLedgerOp
   const scope = ledger.scope;
   const failures: LedgerVerifyFailure[] = [];
   const warnings: string[] = [];
+  try {
+    const retention = await readPurgePlan(paths);
+    if (retention) warnings.push(`purge-pending:${retention.effectId}`);
+  } catch { failures.push({ reason: 'purge-plan-invalid' }); }
   const segments = await readAllSegments(paths);
   const writers = segments.map(segment => ({
     writer: segment.writer, count: segment.lines.length, headHash: segment.lines.at(-1)?.decoded?.line.recordHash ?? null,

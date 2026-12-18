@@ -18,6 +18,7 @@ import {
   createBuiltinVerifierRegistry, effectId, lookupEffect, memoryCheckpointSink, payloadDigest, runVerifier, staticKeyProvider, verifyDecisionLinks,
   type EffectVerifierObservation, type EffectVerifierRequest,
 } from '../../../src/effects/index.js';
+import { initLedgerKeyring } from '../../../src/effects/ledger.js';
 import { testKey, testKeySeedHex } from '../effects/helpers.js';
 
 const dirs: string[] = [];
@@ -66,6 +67,7 @@ async function setup(options: { probe?: boolean; scope?: typeof tenant; independ
     keyProvider: staticKeyProvider(testKey(options.key ?? 'review')), store, execution: options.probe === false ? undefined : probe.execution,
     sink: memoryCheckpointSink(), independentOf: options.independentOf,
   });
+  await initLedgerKeyring(journal.ledger);
   return { dir, store, service, probe, journal, advance: (ms: number) => { clock += ms; } };
 }
 
@@ -319,6 +321,7 @@ describe('reviews persisted before the effect ledger', () => {
     const probe = target();
     const journal = openReviewEffectLedger({ projectDir: dir, ...legacyTenant, writer: 'executor-a', keyProvider: staticKeyProvider(testKey('legacy')),
       store, execution: probe.execution, sink: memoryCheckpointSink() });
+    await initLedgerKeyring(journal.ledger);
     return { store, service, probe, journal, advance: (ms: number) => { clock += ms; } };
   }
   const legacyId = (reviewId: string) => reviewDigest({ reviewId, continuationId: `${reviewId}-continuation`, proposalVersion: 1 });
@@ -392,4 +395,31 @@ describe('#1567 operator-decision links (#2722)', () => {
     expect(await verifyDecisionLinks(ctx.journal.ledger, [])).toMatchObject({ ok: false, failures: [{ reason: 'decision-event-missing' }] });
     expect(reviewApprovalLinks(review, 2)).toEqual({});
   });
+});
+
+it('awaits an opaque routine signer in the review adapter and rejects invalid output before journal publication', async () => {
+  const { LedgerSigningKey } = await import('../../../src/effects/keys.js');
+  const { initLedgerKeyring } = await import('../../../src/effects/ledger.js');
+  const { readdir } = await import('node:fs/promises');
+  const dir = await directory(), key = new LedgerSigningKey(testKey('review'));
+  let resume!: () => void, entered!: () => void;
+  const paused = new Promise<void>(resolve => { resume = resolve; });
+  const signing = new Promise<void>(resolve => { entered = resolve; });
+  let invalid = false;
+  const sign = vi.fn(async (bytes: Uint8Array) => { entered(); await paused; return invalid ? Buffer.alloc(64) : key.sign(bytes); });
+  const journal = openReviewEffectLedger({ projectDir: dir, ...tenant, writer: 'delayed',
+    store: new FileDecisionReviewStore(join(dir, 'reviews'), storeKey), sink: memoryCheckpointSink(),
+    signerProvider: { name: 'synthetic-routine', load: async () => ({ keyid: key.keyid, publicKey: key.publicKey,
+      algorithm: 'ed25519', interaction: 'none', maxMessageBytes: Number.MAX_SAFE_INTEGER, sign, dispose: async () => {} }) } });
+  await initLedgerKeyring(journal.ledger);
+  const result = journal.recordIntent(identity('async-review'), payloadDigest('action'));
+  await signing;
+  expect(await readdir(journal.ledger.paths().segments)).toEqual([]);
+  resume(); expect(await result).toBe('recorded');
+  expect(sign).toHaveBeenCalledTimes(1);
+  const before = await readdir(journal.ledger.paths().index);
+  invalid = true;
+  await expect(journal.recordIntent(identity('invalid-review'), payloadDigest('action'))).rejects.toMatchObject({ reason: 'signer-signature-invalid' });
+  expect(await readdir(journal.ledger.paths().index)).toEqual(before);
+  expect((await readdir(journal.ledger.paths().segments)).some(name => name.endsWith('.pending'))).toBe(false);
 });

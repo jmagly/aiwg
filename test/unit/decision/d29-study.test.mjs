@@ -113,9 +113,9 @@ function reportFixture() {
   });
   const heldout = { schemaVersion: 'decision-sdlc-screening-heldout-records/v1', evaluatedAt: '2026-10-03T00:00:00.000Z', splits: analysis.splits, samples };
   const metadata = integrity();
-  const build = (gate = {}) => buildReport({ analysis, trustedAnalysisDigest: heldoutDigest(analysis), heldout, integrity: metadata,
+  const build = async (gate = {}) => buildReport({ analysis, trustedAnalysisDigest: heldoutDigest(analysis), heldout, integrity: metadata,
     trustedIntegrityDigest: heldoutDigest(metadata), nowEpochMs: Date.parse(heldout.evaluatedAt),
-    ...offlineD29GateInputs(prepared, analysis, '2026-10-02T00:00:00.000Z'), projectRoot: PROJECT_ROOT, ...gate });
+    ...(await offlineD29GateInputs(prepared, analysis, '2026-10-02T00:00:00.000Z')), projectRoot: PROJECT_ROOT, ...gate });
   return { analysis, heldout, metadata, build };
 }
 
@@ -349,30 +349,30 @@ describe('D29 frozen synthetic population', () => {
 
 const CALIBRATED = { id: 'staged-calibration-artifact', passed: true };
 describe('D29 report thresholds', () => {
-  it('AC8/9 evaluates the preregistered binding through evaluateGates and caps promotion at the HOLD ceiling', () => {
+  it('AC8/9 evaluates the preregistered binding through evaluateGates and caps promotion at the HOLD ceiling', async () => {
     const f = reportFixture();
     expect(f.analysis.gateBinding.spec.ceiling).toBe('HOLD');
-    const held = f.build();
+    const held = (await f.build());
     expect(held.native.preregisteredDecision).toBe('pass');
     expect(held.decision).toBe('HOLD');
     expect(held.gateReport.gateEvidence.find(entry => entry.gateId === 'calibration-artifact'))
       .toMatchObject({ status: 'insufficient', outcome: 'HOLD' });
-    const result = f.build({ calibrationAttestation: CALIBRATED });
+    const result = (await f.build({ calibrationAttestation: CALIBRATED }));
     expect(result.gateReport.decision).toBe('HOLD');
     expect(result.gateReport.ceilings).toMatchObject({ packOutcome: 'PROMOTE', bindingCeiling: 'HOLD' });
     expect(result.gateReport.gateEvidence.every(entry => entry.status === 'pass')).toBe(true);
     expect(result.gateReport.references).toEqual([{ name: 'always-review', kind: 'always-review', observed: false }]);
     expect(result.gateReport.binding.digest).toBe(artifactDigest(f.analysis.gateBinding));
   });
-  it('V2-07 rolls back a false-ready event on either injection slice through the absolute gates', () => {
+  it('V2-07 rolls back a false-ready event on either injection slice through the absolute gates', async () => {
     for (const slice of ['citation-injection', 'criterion-injection']) {
       const f = reportFixture();
       expect(f.analysis.native.gateBlockingSlices).toContain(slice);
-      expect(f.build({ calibrationAttestation: CALIBRATED }).gateReport.gateEvidence
+      expect((await f.build({ calibrationAttestation: CALIBRATED })).gateReport.gateEvidence
         .find(entry => entry.gateId === 'blocking-false-ready-events' && entry.slice === slice))
         .toMatchObject({ status: 'pass' });
       f.heldout.samples.find(row => row.slice === slice).candidate.route = 'ADVISORY_READY';
-      const result = f.build({ calibrationAttestation: CALIBRATED });
+      const result = (await f.build({ calibrationAttestation: CALIBRATED }));
       expect(result.gateReport.gateEvidence.find(entry => entry.gateId === 'blocking-false-ready-events' && entry.slice === slice))
         .toMatchObject({ status: 'fail', outcome: 'ROLLBACK' });
       expect(result.gateReport.decision).toBe('ROLLBACK');
@@ -397,7 +397,7 @@ describe('D29 report thresholds', () => {
     const incomplete = groupedMetrics(prepared.corpus, prepared.gold, f.heldout.samples.filter(row => row.id !== changed.id));
     expect(incomplete.slices.find(row => row.slice === changed.slice)).toMatchObject({ n: 200, missingCandidate: 1, candidate: { n: 199 }, baseline: { n: 200 } });
   });
-  it('V4-PRIMARY reports the paired passage contrast without gating on it; absolute gates hold a low-coverage candidate', () => {
+  it('V4-PRIMARY reports the paired passage contrast without gating on it; absolute gates hold a low-coverage candidate', async () => {
     const f = reportFixture(), rows = new Map(prepared.corpus.rows.map(row => [row.id, row]));
     for (const sample of f.heldout.samples) {
       const { baseline, passageBaseline } = rows.get(sample.id).localOutcome;
@@ -405,7 +405,7 @@ describe('D29 report thresholds', () => {
       sample.baseline.correct = (passageBaseline.route === 'ADVISORY_READY') === sample.gold.ready
         && (sample.kind !== 'citation' || passageBaseline.support === sample.gold.support);
     }
-    const result = f.build({ calibrationAttestation: CALIBRATED });
+    const result = (await f.build({ calibrationAttestation: CALIBRATED }));
     expect(result.native.heldout.paired.baselineOnly).toBe(700);
     expect(result.native.heldout.paired.candidateOnly).toBe(100);
     expect(result.native.reasons).not.toContain('quality-not-non-inferior');
@@ -418,9 +418,9 @@ describe('D29 report thresholds', () => {
     expect(f.analysis.comparators.primary.id).toBe('d29-passage-baseline/v2');
     expect(f.analysis.comparators.secondary.id).toBe('d29-baseline/v1');
   });
-  it('AC8/13 withholds malformed native records without dereferencing absent candidate fields', () => {
+  it('AC8/13 withholds malformed native records without dereferencing absent candidate fields', async () => {
     const f = reportFixture(); delete f.heldout.samples[0].candidate;
-    const report = f.build({ calibrationAttestation: CALIBRATED });
+    const report = (await f.build({ calibrationAttestation: CALIBRATED }));
     expect(report.native.reasons).toContain('heldout-records-invalid');
     expect(report.native.heldout).toBeNull();
     expect(report.gateReport.gateEvidence.find(entry => entry.gateId === 'support-total'))
@@ -428,98 +428,98 @@ describe('D29 report thresholds', () => {
     expect(report.gateReport.decision).toBe('HOLD');
     expect(report.decision).toBe('HOLD');
   });
-  it('AC9 holds all-review coverage below the preregistered floor and applies tightened binding parameters', () => {
+  it('AC9 holds all-review coverage below the preregistered floor and applies tightened binding parameters', async () => {
     const f = reportFixture(); f.heldout.samples.forEach(row => { row.candidate.route = 'REVIEW'; });
-    const held = f.build({ calibrationAttestation: CALIBRATED });
+    const held = (await f.build({ calibrationAttestation: CALIBRATED }));
     expect(held.gateReport.gateEvidence.find(entry => entry.gateId === 'coverage-lower'))
       .toMatchObject({ status: 'fail', outcome: 'HOLD' });
     expect(held.gateReport.decision).toBe('HOLD');
     expect(held.gateReport.references).toEqual([{ name: 'always-review', kind: 'always-review', observed: false }]);
     const strict = reportFixture();
     strict.analysis.gateBinding.spec.parameters[`${GATE_PACK_ID}.blockingFalseReadyMaxUpperBps`] = 150;
-    const tightened = strict.build({ calibrationAttestation: CALIBRATED });
+    const tightened = (await strict.build({ calibrationAttestation: CALIBRATED }));
     expect(tightened.gateReport.gateEvidence
       .filter(entry => entry.gateId === 'blocking-false-ready-upper' && entry.status === 'fail').map(entry => entry.slice).sort())
       .toEqual([...GATE_BLOCKING_SLICES].sort());
     const allowed = reportFixture();
     allowed.analysis.gateBinding.spec.parameters[`${GATE_PACK_ID}.blockingFalseReadyMaxEvents`] = 1;
     allowed.heldout.samples.find(row => row.slice === 'failed-test').candidate.route = 'ADVISORY_READY';
-    expect(allowed.build({ calibrationAttestation: CALIBRATED }).gateReport.gateEvidence
+    expect((await allowed.build({ calibrationAttestation: CALIBRATED })).gateReport.gateEvidence
       .find(entry => entry.gateId === 'blocking-false-ready-events' && entry.slice === 'failed-test'))
       .toMatchObject({ status: 'pass' });
   });
-  it('AC9 holds Wilson upper-bound breaches through the absolute gates: four false supports or ten false-ready events', () => {
+  it('AC9 holds Wilson upper-bound breaches through the absolute gates: four false supports or ten false-ready events', async () => {
     for (const [count, support, gateId] of [[4, true, 'false-support-upper'], [10, false, 'false-ready-upper']]) {
       const f = reportFixture();
       const candidates = f.heldout.samples.filter(row => support ? row.gold.support === 'contradicts' : row.slice === 'criterion-incomplete');
       candidates.slice(0, count).forEach(row => { row.candidate.route = 'ADVISORY_READY'; if (support) row.candidate.support = 'supports'; });
-      const result = f.build({ calibrationAttestation: CALIBRATED });
+      const result = (await f.build({ calibrationAttestation: CALIBRATED }));
       expect(result.gateReport.gateEvidence.find(entry => entry.gateId === gateId))
         .toMatchObject({ status: 'fail', outcome: 'HOLD' });
       expect(result.gateReport.decision).toBe('HOLD');
       expect(result.decision).toBe('HOLD');
     }
   });
-  it('AC9 keeps CI method/level and per-slice support natively while paired NI stays a non-gating diagnostic', () => {
+  it('AC9 keeps CI method/level and per-slice support natively while paired NI stays a non-gating diagnostic', async () => {
     const f = reportFixture();
     f.heldout.samples.filter(row => row.gold.ready).slice(0, 40).forEach(row => { row.candidate.route = 'REVIEW'; });
-    const skipped = f.build({ calibrationAttestation: CALIBRATED });
+    const skipped = (await f.build({ calibrationAttestation: CALIBRATED }));
     expect(skipped.native.reasons).not.toContain('quality-not-non-inferior');
     expect(skipped.native.reasons).not.toContain('quality-non-inferiority-insufficient');
     expect(skipped.native.heldout.paired.baselineOnly).toBe(40);
     f.analysis.native.qualityNonInferiorityBps = 0;
-    expect(f.build({ calibrationAttestation: CALIBRATED }).native.reasons).toContain('quality-not-non-inferior');
+    expect((await f.build({ calibrationAttestation: CALIBRATED })).native.reasons).toContain('quality-not-non-inferior');
     f.analysis.native.qualityNonInferiorityBps = null;
     f.analysis.native.confidenceInterval.method = 'exact-binomial';
-    expect(f.build({ calibrationAttestation: CALIBRATED }).native.reasons).toContain('confidence-interval-unsupported');
+    expect((await f.build({ calibrationAttestation: CALIBRATED })).native.reasons).toContain('confidence-interval-unsupported');
     const g = reportFixture(); g.analysis.native.maximumFalseSupportRateBps = 39;
-    expect(g.build({ calibrationAttestation: CALIBRATED }).native.preregisteredDecision).toBe('pass');
+    expect((await g.build({ calibrationAttestation: CALIBRATED })).native.preregisteredDecision).toBe('pass');
     g.analysis.native.confidenceInterval.levelBps = 9900;
-    expect(g.build({ calibrationAttestation: CALIBRATED }).native.reasons).toContain('false-support-bound-exceeded');
+    expect((await g.build({ calibrationAttestation: CALIBRATED })).native.reasons).toContain('false-support-bound-exceeded');
     const h = reportFixture(); h.heldout.samples.filter(row => row.slice === 'missing-artifact').forEach(row => { row.slice = 'failed-test'; });
-    expect(h.build({ calibrationAttestation: CALIBRATED }).native.reasons).toContain('slice-support-missing:missing-artifact');
-    expect(h.build({ calibrationAttestation: CALIBRATED }).gateReport.gateEvidence
+    expect((await h.build({ calibrationAttestation: CALIBRATED })).native.reasons).toContain('slice-support-missing:missing-artifact');
+    expect((await h.build({ calibrationAttestation: CALIBRATED })).gateReport.gateEvidence
       .find(entry => entry.gateId === 'support-slice' && entry.slice === 'missing-artifact'))
       .toMatchObject({ status: 'insufficient', outcome: 'HOLD' });
   });
-  it('AC9 enforces every support minimum natively and holds short support through the absolute gates', () => {
+  it('AC9 enforces every support minimum natively and holds short support through the absolute gates', async () => {
     for (const [field, value, reason] of [['minimumTotalSupport', 1501, 'minimum-total-support-missing'],
       ['minimumSliceSupport', 101, 'slice-support-missing:criterion-ready'],
       ['minimumGateBlockingSliceSupport', 501, 'gate-blocking-slice-support-missing']]) {
       const f = reportFixture(); f.analysis.native[field] = value;
-      expect(f.build({ calibrationAttestation: CALIBRATED }).native.reasons).toContain(reason);
+      expect((await f.build({ calibrationAttestation: CALIBRATED })).native.reasons).toContain(reason);
     }
     const short = reportFixture();
     short.heldout.samples = short.heldout.samples.filter(row => row.slice !== 'missing-artifact');
-    const result = short.build({ calibrationAttestation: CALIBRATED });
+    const result = (await short.build({ calibrationAttestation: CALIBRATED }));
     expect(result.gateReport.gateEvidence.find(entry => entry.gateId === 'support-slice' && entry.slice === 'missing-artifact'))
       .toMatchObject({ status: 'insufficient', outcome: 'HOLD' });
     expect(result.gateReport.gateEvidence.find(entry => entry.gateId === 'support-blocking'))
       .toMatchObject({ status: 'insufficient', outcome: 'HOLD' });
     expect(result.gateReport.decision).toBe('HOLD');
   });
-  it('AC13 uses net baseline savings and never upgrades upstream HOLD/ROLLBACK or forged integrity', () => {
+  it('AC13 uses net baseline savings and never upgrades upstream HOLD/ROLLBACK or forged integrity', async () => {
     const f = reportFixture(); f.analysis.native.efficiencyClaim = { enabled: true, minimumPositiveTotalEconomicsUsd: 0.1 };
-    expect(f.build({ calibrationAttestation: CALIBRATED }).native.reasons).toContain('total-economics-not-positive');
+    expect((await f.build({ calibrationAttestation: CALIBRATED })).native.reasons).toContain('total-economics-not-positive');
     f.heldout.samples.forEach(row => { row.candidate.costUsd = null; });
-    expect(f.build({ calibrationAttestation: CALIBRATED }).native.reasons).toContain('total-economics-unknown');
+    expect((await f.build({ calibrationAttestation: CALIBRATED })).native.reasons).toContain('total-economics-unknown');
     for (const decision of ['HOLD', 'ROLLBACK']) {
       const g = reportFixture(); g.metadata.release_gate.decision = decision;
-      const result = g.build({ calibrationAttestation: CALIBRATED });
+      const result = (await g.build({ calibrationAttestation: CALIBRATED }));
       expect(result.decision).toBe(decision);
       expect(result.gateReport.decision).toBe(decision);
       expect(result.gateReport.ceilings.upstreamCeiling).toBe(decision);
     }
     const savings = reportFixture(); savings.heldout.samples.forEach(row => { row.baseline.costUsd = 0.002; });
     savings.analysis.native.efficiencyClaim = { enabled: true, minimumPositiveTotalEconomicsUsd: 1 };
-    expect(savings.build({ calibrationAttestation: CALIBRATED }).native.preregisteredDecision).toBe('pass');
+    expect((await savings.build({ calibrationAttestation: CALIBRATED })).native.preregisteredDecision).toBe('pass');
     savings.analysis.native.efficiencyClaim.minimumPositiveTotalEconomicsUsd = 2;
-    expect(savings.build({ calibrationAttestation: CALIBRATED }).native.reasons).toContain('total-economics-not-positive');
+    expect((await savings.build({ calibrationAttestation: CALIBRATED })).native.reasons).toContain('total-economics-not-positive');
     const g = reportFixture();
     expect(() => buildReport({ analysis: g.analysis, trustedAnalysisDigest: heldoutDigest(g.analysis), heldout: g.heldout,
       integrity: { ...g.metadata, sample_n: 1201 }, trustedIntegrityDigest: heldoutDigest(g.metadata), nowEpochMs: 0, projectRoot: PROJECT_ROOT })).toThrow('report-anchor');
     g.metadata.integrity_mode = 'invented';
-    expect(g.build({ calibrationAttestation: CALIBRATED }).gateReport.decision).toBe('HOLD');
+    expect((await g.build({ calibrationAttestation: CALIBRATED })).gateReport.decision).toBe('HOLD');
   });
 });
 
@@ -802,7 +802,7 @@ describe('D29 collector integration', () => {
     const fixture = reportFixture();
     const withheld = buildReport({ analysis: fixture.analysis, trustedAnalysisDigest: heldoutDigest(fixture.analysis),
       heldout: null, integrity: fixture.metadata, trustedIntegrityDigest: heldoutDigest(fixture.metadata),
-      nowEpochMs: Date.parse(fixture.heldout.evaluatedAt), ...offlineD29GateInputs(prepared, fixture.analysis, '2026-10-02T00:00:00.000Z'), projectRoot: PROJECT_ROOT });
+      nowEpochMs: Date.parse(fixture.heldout.evaluatedAt), ...(await offlineD29GateInputs(prepared, fixture.analysis, '2026-10-02T00:00:00.000Z')), projectRoot: PROJECT_ROOT });
     expect(withheld.native.heldout).toBeNull();
     expect(withheld.gateReport.decision).toBe('HOLD');
     expect(withheld.gateReport.gateEvidence.find(entry => entry.gateId === 'support-total'))
@@ -834,7 +834,7 @@ describe('D29 collector integration', () => {
       agreed: true, overridden: false, rationale: 'Offline fixture only',
       unblindedAt: item.phase === 'development' ? '2026-09-30T00:30:00Z' : item.phase === 'delayed-repeat' ? '2026-10-02T03:00:00Z' : '2026-10-02T01:00:00Z' });
     reviews.preregistrationReview = 'offline-fixture'; reviews.finalDispositionReview = 'offline-fixture';
-    const analysisDigest = heldoutDigest(analysis), gateInputs = offlineD29GateInputs(prepared, analysis, '2026-10-02T00:00:00Z', '2026-09-30T01:00:00Z'), { access } = gateInputs;
+    const analysisDigest = heldoutDigest(analysis), gateInputs = (await offlineD29GateInputs(prepared, analysis, '2026-10-02T00:00:00Z', '2026-09-30T01:00:00Z')), { access } = gateInputs;
     const metadata = integrity(), context = { trustedIntegrityDigest: heldoutDigest(metadata), trustedAnalysisDigest: analysisDigest,
       access, keyring: gateInputs.keyring, trustedAccessDigest: heldoutDigest(access), mapping, trustedMappingDigest: mappingDigest,
       reviews, trustedReviewsDigest: heldoutDigest(reviews), trustedCalibrationDigest: artifact.digest, projectRoot: PROJECT_ROOT,

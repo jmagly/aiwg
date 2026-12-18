@@ -12,10 +12,11 @@
  * - `staticKeyProvider`: an in-process key object, for embedding hosts and tests.
  */
 
-import { createPrivateKey, createPublicKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
+import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from 'node:crypto';
 import { inspect } from 'node:util';
 import { createSecretStore, type CommandRunner, type SecretStore } from '../auth/credential-store.js';
 import { signDsseEnvelope } from '../security/signing.js';
+import { dssePae } from '../security/artifact-trust.js';
 import { EffectLedgerError } from './errors.js';
 import { sha256Digest } from './identity.js';
 
@@ -25,7 +26,68 @@ export const LEDGER_TEST_KEY_ENV = 'AIWG_EFFECT_LEDGER_TEST_KEY';
 
 const keyUnavailable = (message = 'Effect ledger signing key is unavailable') => new EffectLedgerError('key-unavailable', message, 'key-unavailable');
 
-export class LedgerSigningKey {
+export interface LedgerSigner {
+  readonly keyid: string;
+  readonly publicKey: string;
+  readonly algorithm: 'ed25519';
+  readonly interaction: 'none' | 'required';
+  readonly maxMessageBytes: number;
+  sign(bytes: Uint8Array, options?: { signal?: AbortSignal }): Promise<Uint8Array>;
+  dispose(): Promise<void>;
+}
+
+export interface LedgerSignerProvider {
+  readonly name: string;
+  load(options?: { signal?: AbortSignal }): Promise<LedgerSigner>;
+  preflight?(): Promise<void>;
+}
+
+export type LedgerPublicIdentity = Pick<LedgerSigner, 'keyid' | 'publicKey'>;
+export const assertSigningNotAborted = (signal?: AbortSignal) => {
+  if (signal?.aborted) throw new EffectLedgerError('key-unavailable', 'Signing was aborted', 'signing-aborted');
+};
+
+/** Descriptor data is checked against an independently trusted pin, never a response. */
+export function assertSignerIdentity(signer: LedgerSigner, pin: LedgerPublicIdentity): KeyObject {
+  try {
+    const der = Buffer.from(pin.publicKey, 'base64');
+    const key = createPublicKey({ key: der, format: 'der', type: 'spki' });
+    if (key.asymmetricKeyType !== 'ed25519' || key.export({ format: 'der', type: 'spki' }).toString('base64') !== pin.publicKey
+      || sha256Digest(der) !== pin.keyid || signer.keyid !== pin.keyid || signer.publicKey !== pin.publicKey
+      || signer.algorithm !== 'ed25519' || !['none', 'required'].includes(signer.interaction)
+      || !Number.isSafeInteger(signer.maxMessageBytes) || signer.maxMessageBytes < 1) throw new Error();
+    return key;
+  } catch { throw keyUnavailable('Signing descriptor does not match the trusted Ed25519 key'); }
+}
+
+/** Copy before suspension, dispatch once, and verify pure Ed25519 before publication. */
+export async function signVerifiedBytes(signer: LedgerSigner, input: Uint8Array, pin: LedgerPublicIdentity,
+  options: { signal?: AbortSignal } = {}): Promise<string> {
+  const bytes = Buffer.from(input);
+  const signal = options.signal;
+  const key = assertSignerIdentity(signer, pin);
+  assertSigningNotAborted(signal);
+  if (bytes.length > signer.maxMessageBytes) throw keyUnavailable('Signing message exceeds the signer limit');
+  // The adapter gets its own copy: even a mutating adapter cannot change the verification input.
+  const signature = Buffer.from(await signer.sign(Buffer.from(bytes), { signal }));
+  assertSigningNotAborted(signal);
+  if (signature.length !== 64 || !verify(null, bytes, key, signature)) {
+    throw new EffectLedgerError('integrity', 'Signer returned an invalid Ed25519 signature', 'signer-signature-invalid');
+  }
+  return signature.toString('base64');
+}
+
+export function signVerifiedPae(signer: LedgerSigner, purpose: string, input: Uint8Array, pin: LedgerPublicIdentity,
+  options: { signal?: AbortSignal } = {}): Promise<string> {
+  const payload = Buffer.from(input);
+  if (typeof purpose !== 'string' || !purpose.length || /[\x00-\x1f\x7f]/.test(purpose)) return Promise.reject(keyUnavailable('Signing purpose is invalid'));
+  return signVerifiedBytes(signer, dssePae(purpose, payload), pin, options);
+}
+
+export class LedgerSigningKey implements LedgerSigner {
+  readonly algorithm = 'ed25519' as const;
+  readonly interaction = 'none' as const;
+  readonly maxMessageBytes = Number.MAX_SAFE_INTEGER;
   readonly keyid: string;
   /** Standard base64 of the DER SubjectPublicKeyInfo. */
   readonly publicKey: string;
@@ -45,6 +107,14 @@ export class LedgerSigningKey {
     return envelope.signatures[0].sig;
   }
 
+  async sign(input: Uint8Array, options: { signal?: AbortSignal } = {}): Promise<Uint8Array> {
+    const bytes = Buffer.from(input);
+    assertSigningNotAborted(options.signal);
+    return sign(null, bytes, this.#privateKey);
+  }
+  // Software handles own no external session; cached concrete embedding keys remain reusable.
+  async dispose(): Promise<void> {}
+
   toJSON(): { keyid: string; publicKey: string } { return { keyid: this.keyid, publicKey: this.publicKey }; }
   [inspect.custom](): string { return `LedgerSigningKey(${this.keyid})`; }
 }
@@ -52,7 +122,7 @@ export class LedgerSigningKey {
 export interface LedgerKeyProvider {
   /** A non-secret label for diagnostics. */
   readonly name: string;
-  load(): Promise<LedgerSigningKey>;
+  load(options?: { signal?: AbortSignal }): Promise<LedgerSigningKey>;
   /** Public host registration check before any persistent signing side effect. */
   preflight?(): Promise<void>;
 }
@@ -79,7 +149,7 @@ export function generateLedgerKeySecret(): string {
 
 export function staticKeyProvider(privateKey: KeyObject | string, name = 'static'): LedgerKeyProvider {
   const key = new LedgerSigningKey(typeof privateKey === 'string' ? parseLedgerPrivateKey(privateKey) : privateKey);
-  return { name, load: async () => key };
+  return { name, load: async (options = {}) => { assertSigningNotAborted(options.signal); return key; } };
 }
 
 export interface CredentialStoreKeyProviderOptions {
@@ -127,7 +197,9 @@ export function credentialStoreKeyProvider(options: CredentialStoreKeyProviderOp
   let cached: LedgerSigningKey | undefined;
   return {
     name: 'credential-store',
-    async load() {
+    async load(loadOptions = {}) {
+      const signal = loadOptions.signal;
+      assertSigningNotAborted(signal);
       if (cached) return cached;
       let store: SecretStore;
       try {
@@ -139,12 +211,14 @@ export function credentialStoreKeyProvider(options: CredentialStoreKeyProviderOp
       let secret: string | null;
       try { secret = await store.loadSecret(); }
       catch (error) { throw keyStoreError(store, 'read', error); }
+      assertSigningNotAborted(signal);
       if (!secret) {
         if (!options.provisionIfMissing) throw keyStoreError(store, 'missing', undefined, options.subsystem);
         secret = generateLedgerKeySecret();
         try { await store.saveSecret(secret); }
         catch (error) { throw keyStoreError(store, 'store', error); }
       }
+      assertSigningNotAborted(signal);
       cached = new LedgerSigningKey(parseLedgerPrivateKey(secret));
       return cached;
     },

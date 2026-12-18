@@ -23,7 +23,7 @@ async function fixture() {
   vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-24T10:00:02Z'));
   const dir = await mkdtemp(join(tmpdir(), 'worker-auth-')); dirs.push(dir);
-  const b = bundleFixture(); const bundle = join(dir, 'bundle.json'), root = join(dir, 'root.json');
+  const b = (await bundleFixture()); const bundle = join(dir, 'bundle.json'), root = join(dir, 'root.json');
   await writeFile(bundle, JSON.stringify(b)); await writeFile(root, JSON.stringify(b.trustRoot));
   return { dir, b, input: { authorizationBundle: bundle, authorizationTrustRoot: root } };
 }
@@ -72,7 +72,7 @@ it('fails closed on missing pins, deleted bundles and changed bundle digests', a
 it('pins real proof evidence in resolution and revalidates the saved invocation', async () => {
   const f = await workerInvocationFixture({}, { roots: dirs, breakers });
   const at = f.request.now!;
-  const b = bundleFixture('standard', new Date(Date.parse(at) - 2000).toISOString());
+  const b = (await bundleFixture('standard', new Date(Date.parse(at) - 2000).toISOString()));
   const bundle = join(f.root, 'authorization.json'), root = join(f.root, 'root.json');
   await writeFile(bundle, JSON.stringify(b)); await writeFile(root, JSON.stringify(b.trustRoot));
   const request = { ...f.plan.request!, authorizationBundle: bundle, authorizationTrustRoot: root };
@@ -88,7 +88,7 @@ it('pins real proof evidence in resolution and revalidates the saved invocation'
 });
 
 it.each(['administrative', 'break-glass'] as const)('preserves the %s tier execution fail-safe', async tier => {
-  const f = await fixture(); const b = bundleFixture(tier);
+  const f = await fixture(); const b = (await bundleFixture(tier));
   await writeFile(f.input.authorizationBundle, JSON.stringify(b));
   await writeFile(f.input.authorizationTrustRoot, JSON.stringify(b.trustRoot));
   await expect(checkWorkerAuthorization(f.input)).rejects.toThrow('TIER_REQUIRES_EXPLICIT_REVIEW');
@@ -105,7 +105,7 @@ it('refuses a tampered bundle before shell reservation and records a verified di
   await writeFile(f.input.authorizationBundle, JSON.stringify(f.b));
   await expect(reserveShellWorkerCapture(binding)).rejects.toThrow('Worker authorization refused');
   expect((await readdir(f.dir)).some(name => name.endsWith('.launch-owner'))).toBe(false);
-  await writeFile(f.input.authorizationBundle, JSON.stringify(bundleFixture()));
+  await writeFile(f.input.authorizationBundle, JSON.stringify((await bundleFixture())));
   await reserveShellWorkerCapture(binding);
   await completeShellWorkerCapture(binding, 0);
   const run = (await readdir(f.dir)).find(name => name.startsWith('.shell-'))!;

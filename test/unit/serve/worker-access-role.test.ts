@@ -157,7 +157,7 @@ describe('verified roles at worker resolution and launch', () => {
     });
     // A valid signed proof for another grant must never stand in for the role assignment.
     f.w.request.now = new Date(Date.parse(f.ledger.now()) + 2000).toISOString();
-    const unrelated = bundleFixture('standard', f.ledger.now());
+    const unrelated = (await bundleFixture('standard', f.ledger.now()));
     await writeFile(authorizationBundle, JSON.stringify(unrelated));
     await writeFile(authorizationTrustRoot, JSON.stringify(unrelated.trustRoot));
     const input = { ...request, cwd: f.h.dir, briefPath: request.brief, accessRole: plan.invocation!.accessRole };

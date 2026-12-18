@@ -62,14 +62,14 @@ export function assertCalibrationLineage(mapping, corpus, attempts) {
 }
 
 /** Explicit synthetic host records for offline report probes; never used by production scoring. */
-export function offlineD29GateInputs(prepared, analysis, firstTestAccessAt, anchoredAt = analysis.native.frozenAt) {
+export async function offlineD29GateInputs(prepared, analysis, firstTestAccessAt, anchoredAt = analysis.native.frozenAt) {
   const analysisDigest = heldoutDigest(analysis);
   const preregistration = { ...prepared.preregistration, studyAnalysisDigest: analysisDigest };
   const bundle = { corpus: prepared.corpus, preregistration, approval: { ...prepared.approval, runId: prepared.approval.runId ?? 'synthetic-offline-fixture' } };
   const signingKey = new LedgerSigningKey(generateKeyPairSync('ed25519').privateKey);
   const keyring = createGenesisKeyring({ tenant: 'test', project: 'd29', subsystem: 'delivery' }, signingKey, '2026-01-01T00:00:00.000Z');
-  const access = signHeldoutAccess({ schemaVersion: 'decision-d29-access/v2', analysisDigest,
+  const access = (await signHeldoutAccess({ schemaVersion: 'decision-d29-access/v2', analysisDigest,
     frozenBundleDigest: heldoutDigest(bundle), runId: bundle.approval.runId,
-    anchoredAt, firstTestAccessAt, reference: 'synthetic-offline-fixture' }, { signingKey, keyring });
+    anchoredAt, firstTestAccessAt, reference: 'synthetic-offline-fixture' }, { signingKey, keyring }));
   return { frozen: { bundle, digest: heldoutDigest(bundle) }, access, keyring, trustedAccessDigest: heldoutDigest(access) };
 }

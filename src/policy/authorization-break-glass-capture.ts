@@ -40,7 +40,7 @@ export async function prepareBreakGlassGrant(project: string, base: Authorizatio
     throw new Error('break-glass-policy-expired-or-revoked');
   }
   const ledger = openLedger(await effectSession(project, 'custom'));
-  const keyId = (await ledger.signingKey()).keyid;
+  const keyId = (await ledger.signerIdentity()).keyid;
   const root = requiresHostAcceptance(ledger) ? hostGrantContext(project, base.createdAt).root : await readAuthorizationTrust(project, base.createdAt);
   const principal = root.signed.identities.find(p => p.kind === 'public-key' && `sha256:${publicKeyFingerprint(p.publicKey)}` === keyId);
   if (!principal) throw new Error('break-glass-signer-unavailable');
