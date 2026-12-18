@@ -52,6 +52,9 @@ export function recordHashFor(payload: Uint8Array): string {
  * PAE hash of the payload, except for a tombstone, which keeps the original.
  */
 export async function signSegmentLine(statement: EffectStatement, key: LedgerSigner, recordHash?: string, pin: LedgerPublicIdentity = key): Promise<EffectSegmentLine> {
+  // Reader rollout only: even trusted generic writers cannot issue the new format.
+  if (statement.predicate.schemaVersion !== 'aiwg.effect.record.v1'
+    || statement.predicate.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v3') throw integrityError('approval-issuance-unavailable');
   assertDigestOnly(statement);
   assertEffectSchema('record', statement);
   const grantFailure = authorizationGrantFailure(statement.predicate);
@@ -85,15 +88,20 @@ export interface DecodedLine {
 export function decodeSegmentLine(text: string): DecodedLine | { failure: string } {
   let line: unknown;
   try { line = JSON.parse(text); } catch { return { failure: 'segment-line-malformed' }; }
-  if (!isEffectSchemaValid('record', line) || (line as { envelope?: unknown }).envelope === undefined) return { failure: 'segment-line-schema-invalid' };
+  if ((!isEffectSchemaValid('record', line) && !isEffectSchemaValid('recordV2', line)) || (line as { envelope?: unknown }).envelope === undefined) return { failure: 'segment-line-schema-invalid' };
   const typed = line as EffectSegmentLine;
   let payload: Buffer;
   try { payload = decodeBase64(typed.envelope.payload, 'payload'); } catch { return { failure: 'segment-line-malformed' }; }
   let statement: unknown;
-  try { statement = JSON.parse(payload.toString('utf8')); } catch { return { failure: 'statement-malformed' }; }
+  try { statement = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(payload)); } catch { return { failure: 'statement-malformed' }; }
   if (canonicalJson(statement) !== payload.toString('utf8')) return { failure: 'statement-not-canonical' };
-  if (!isEffectSchemaValid('record', statement) || (statement as { predicate?: unknown }).predicate === undefined) return { failure: 'statement-schema-invalid' };
-  return { line: typed, payload, statement: statement as EffectStatement };
+  if ((!isEffectSchemaValid('record', statement) && !isEffectSchemaValid('recordV2', statement)) || (statement as { predicate?: unknown }).predicate === undefined) return { failure: 'statement-schema-invalid' };
+  const parsed = statement as EffectStatement;
+  const modern = parsed.predicate.schemaVersion === 'aiwg.effect.record.v2';
+  if (modern !== (typed.schemaVersion === 'aiwg.effect.segment-line.v2')
+    || modern !== (parsed.predicateType === 'https://aiwg.io/attestations/effect/v2')
+    || modern !== (parsed.predicate.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v3')) return { failure: 'record-version-mismatch' };
+  return { line: typed, payload, statement: parsed };
 }
 
 /** Recompute a non-tombstone record's ID from its signed identity fields. */

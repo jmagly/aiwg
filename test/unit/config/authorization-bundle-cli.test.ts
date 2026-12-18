@@ -63,3 +63,39 @@ it.each([
 ])('rejects incomplete or conflicting flags: %j', async (...args) => {
   await expect(authorizationCli(args as string[])).rejects.toBeDefined();
 });
+
+it('verifies v2 offline only with independently supplied strict policy and a root pin', async () => {
+  const { strictBundleFixture, strictAt } = await import('../../fixtures/effects/strict-approval.js');
+  const dir = await mkdtemp(join(tmpdir(), 'strict-bundle-cli-')); dirs.push(dir);
+  const value = await strictBundleFixture('/source/workspace'), bundle = join(dir, 'bundle.json'), root = join(dir, 'root.json');
+  await writeFile(bundle, JSON.stringify(value)); await writeFile(root, JSON.stringify(value.trustRoot));
+  const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+  const args = ['verify', '--bundle', bundle, '--trust-root', root, '--at', strictAt];
+  await expect(authorizationCli(args, dir)).rejects.toMatchObject({ exitCode: 29 });
+  await authorizationCli([...args, '--strict-workspace', '/source/workspace'], dir);
+  expect(JSON.parse(String(output.mock.calls.at(-1)![0]))).toMatchObject({ status: 'verified' });
+  await expect(authorizationCli([...args, '--strict-workspace', '/other/workspace'], dir)).rejects.toMatchObject({ exitCode: 29 });
+  await expect(authorizationCli([...args, '--role-resource', 'role:*'], dir)).rejects.toMatchObject({ exitCode: 2 });
+});
+
+it.each([
+  ['--strict-workspace', 'relative'],
+  ['--assignment-agent', 'researcher'],
+  ['--strict-workspace', '/source', '--role-resource', `role:sha256:${'a'.repeat(64)}`],
+  ['--strict-workspace', '/source', '--assignment-agent', 'researcher', '--assignment-repo', 'example/repo', '--assignment-environment', 'local'],
+  ['--strict-workspace', '/source', '--role-resource', 'role:*', '--assignment-agent', 'researcher', '--assignment-repo', 'example/repo', '--assignment-environment', 'local'],
+])('rejects incomplete verifier-owned strict policy: %j', async (...flags) => {
+  await expect(authorizationCli(['verify', '--bundle', '/unused', ...flags as string[]])).rejects.toMatchObject({ exitCode: 2 });
+});
+it('passes a complete verifier-owned role assignment to the offline verifier', async () => {
+  const { strictBundleFixture, strictAt } = await import('../../fixtures/effects/strict-approval.js');
+  const dir = await mkdtemp(join(tmpdir(), 'strict-role-cli-')); dirs.push(dir);
+  const value = await strictBundleFixture('/source'), bundle = join(dir, 'bundle.json'), root = join(dir, 'root.json');
+  await writeFile(bundle, JSON.stringify(value)); await writeFile(root, JSON.stringify(value.trustRoot));
+  const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+  await expect(authorizationCli(['verify', '--bundle', bundle, '--trust-root', root, '--at', strictAt,
+    '--strict-workspace', '/source', '--role-resource', `role:sha256:${'a'.repeat(64)}`, '--assignment-agent', 'researcher',
+    '--assignment-repo', 'example/repo', '--assignment-environment', 'local'], dir)).rejects.toMatchObject({ exitCode: 29 });
+  expect(JSON.parse(String(output.mock.calls.at(-1)![0])).reason).toBe('ROLE_ASSIGNMENT_MISMATCH');
+  await expect(authorizationCli(['verify', '--strict-workspace', '/source'], dir)).rejects.toMatchObject({ exitCode: 2 });
+});

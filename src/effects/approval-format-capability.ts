@@ -5,5 +5,5 @@ export interface StrictApprovalFormatCapability {
   bundleVersion: 2;
 }
 export async function requireStrictApprovalFormats(): Promise<StrictApprovalFormatCapability> {
-  throw new Error('not implemented in this part: strict activation requires the grant-v3/record-v2/bundle-v2 readers, approval-proof signer and verified writer inventory');
+  throw new Error('not implemented in this part: reader formats are installed; strict activation still requires approval-proof issuance and verified writer inventory');
 }

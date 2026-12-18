@@ -1,0 +1,70 @@
+{
+  "apiVersion": "authorization-grant.aiwg.io/v3",
+  "approvalProof": {
+    "payload": "eyJncmFudERpZ2VzdCI6InNoYTI1Njo4MzZhODU1NjQxOGViZGJkNjI0MjJkZTU4ZWNhZWQ0YWJiNzZmMmZkOTgyM2FmMjdjNzNiNmIwY2FmNGY0MmVkIiwibm9uY2UiOiJCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjPSIsInJvdXRpbmVLZXlJZCI6InNoYTI1NjpkYTBkYTVjOWZiNWFkZmI3ZTdkOTk1YTE1NmQ4MTRhZGNiZWIwMjViZWY5Y2RmNmZjYWM4NDA1ZmQxM2ZmNTNlIiwic2NoZW1hVmVyc2lvbiI6ImFpd2cuYXV0aG9yaXphdGlvbi1hcHByb3ZhbC52MSIsInNpZ25lZEF0IjoiMjAyNi0wOS0yNFQxMDowMDowMC4wMDBaIiwid29ya3NwYWNlRGlnZXN0Ijoic2hhMjU2Ojg0YjYxOTIzMzQ2YTljMTI2ZDJlZWVmOTQ0ZDdkODJkZjg4ZTViZTg3M2VlYTE1MWJkMjNmNGNjMTMzMjU4NjUifQ==",
+    "payloadType": "application/vnd.aiwg.authorization-approval.v1+json",
+    "signatures": [
+      {
+        "keyid": "sha256:493df02d49b49ebd2c8b2390538f10c933784bc71170ea3c387293455cda388b",
+        "sig": "mQ515LvpbXrqECViT7srk2cSIDL0p9iOtaMHfXqCWKkKPI1skSyzegRyj6L0OSsQ0NJzySh08RKFLYocyMt2AA=="
+      }
+    ]
+  },
+  "constraints": {
+    "conditions": [],
+    "exclusions": [
+      "secrets",
+      "destructive",
+      "production",
+      "policy-override"
+    ],
+    "maxImpact": "low",
+    "maxUses": 5,
+    "reversible": true
+  },
+  "createdAt": "2026-09-24T10:00:00.000Z",
+  "delegationRef": "operator-standard",
+  "expiresAt": "2026-09-25T10:00:00.000Z",
+  "grantId": "grant-issue-filing-strict",
+  "grantedBy": {
+    "authenticationRef": "local-login:operator",
+    "id": "operator@example.test",
+    "issuer": "test-host",
+    "kind": "human"
+  },
+  "keyId": "sha256:493df02d49b49ebd2c8b2390538f10c933784bc71170ea3c387293455cda388b",
+  "policyVersion": "policy-1",
+  "provenance": {
+    "nativeEventRef": "question:1",
+    "provider": "test",
+    "sessionId": "session-1",
+    "userTurnDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "questionDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "revocation": {
+    "state": "active"
+  },
+  "scope": {
+    "categories": [
+      "tracker.write"
+    ],
+    "environments": [
+      "development"
+    ],
+    "resources": [
+      "issues/**"
+    ],
+    "targets": [
+      "repo:example/repo",
+      "workspace:/synthetic/workspace"
+    ],
+    "verbs": [
+      "create"
+    ]
+  },
+  "signer": {
+    "keyId": "sha256:493df02d49b49ebd2c8b2390538f10c933784bc71170ea3c387293455cda388b",
+    "principal": "approval"
+  },
+  "tier": "standard"
+}

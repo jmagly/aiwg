@@ -1,9 +1,13 @@
 // Exercise the host bootstrap and its script entry point with actual bwrap,
 // pinned synthetic signatures and temporary HOME supplied by the test harness.
-import { writeFile, readdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdir, writeFile, readdir } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { accountPaths } from '../../../src/effects/host-registry/files.mjs';
+import { effectSession } from '../../../src/effects/host.js';
+import { registerSourceSession } from '../../helpers/registered-source-signing.js';
+import { testKeySeedHex } from '../effects/helpers.js';
 import { signedRoleFixture } from '../../fixtures/role-bundle.js';
 import { payloadDigest } from '../../../src/effects/identity.js';
 import { emptyConfig } from '../../../src/config/aiwg-config.js';
@@ -19,6 +23,12 @@ async function fixture(command = '/usr/bin/true') {
   const f = await signedRoleFixture('ops', new Date().toISOString(), undefined, true); cleanup.push(f.h.cleanup);
   const config = emptyConfig(); config.effects = { tenant: 'local', project: 'example/repo' };
   await writeFile(join(f.h.dir, '.aiwg/aiwg.config'), JSON.stringify(config));
+  // Role launch reads the host-accepted pair, including after the entry-point module reset.
+  vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
+  const keyPath = join(accountPaths().account.homedir, 'role-exec', 'synthetic-ledger-key');
+  await mkdir(dirname(keyPath), { recursive: true, mode: 0o700 });
+  await writeFile(keyPath, testKeySeedHex('a'), { mode: 0o600 });
+  await registerSourceSession(await effectSession(f.h.dir, 'custom'), keyPath, false);
   const bundlePath = join(f.h.dir, 'bundle.json'), briefPath = join(f.h.dir, 'brief.md');
   await writeFile(bundlePath, JSON.stringify(f.bundle)); await writeFile(briefPath, 'Offline');
   const runtime = workerRoleRuntimeBinding();

@@ -8,6 +8,8 @@ const targets = [
   ['schemas/policy/AuthorizationAdoptionPlan.v1.schema.json', 'AuthorizationAdoptionPlan'],
   ['schemas/effects/AuthorizationGrant.v1.schema.json', 'AuthorizationGrantV1'],
   ['schemas/effects/AuthorizationGrant.v2.schema.json', 'AuthorizationGrantV2'],
+  ['schemas/effects/AuthorizationApproval.v1.schema.json', 'AuthorizationApproval'],
+  ['schemas/effects/AuthorizationGrant.v3.schema.json', 'AuthorizationGrantV3'],
   ['schemas/policy/HitlPolicy.v1.schema.json', 'HitlPolicy'],
   ['schemas/policy/HitlActionDescriptor.v2.schema.json', 'HitlAction'],
   ['schemas/policy/HitlReceipt.v1.schema.json', 'HitlReceipt'],
@@ -21,6 +23,7 @@ function type(schema, document, depth = 0) {
       if (schema.$ref.endsWith('HostKeyRegistry.v1.schema.json#/$defs/id')) return 'string';
       if (schema.$ref.endsWith('#/$defs/effectId')) return 'string';
       if (schema.$ref.endsWith('HostKeyRegistry.v1.schema.json#/$defs/policyRenewal')) return 'HostPolicyRenewal';
+      if (schema.$ref.endsWith('AuthorizationApproval.v1.schema.json')) return 'AuthorizationApproval';
       throw new Error(`Unmapped external type: ${schema.$ref}`);
     }
     return type(schema.$ref.slice(2).split('/').reduce((v, k) => v[k], document), document, depth);

@@ -29,6 +29,14 @@ export async function enrollSyntheticSession(session, load, keyPath = session.co
     if (existsSync(rootFile) && existsSync(stateFile)) {
       const root = readFileSync(rootFile), state = readFileSync(stateFile);
       project.acceptedRoot = { rootSha256: sha256(root), version: JSON.parse(root).signed.version }; project.acceptedStateDigest = `sha256:${sha256(state)}`;
+      // Match production legacy adoption: only the registered routine key's delegated tuples are accepted.
+      const signed = JSON.parse(root).signed;
+      project.approvals = signed.identities.flatMap(principal => principal.kind !== 'public-key'
+        || principal.algorithm !== 'ed25519' || principal.publicKey !== key.publicKey ? []
+        : ['standard', 'administrative', 'break-glass'].flatMap(tier => {
+          const delegationIds = signed.delegations.filter(d => d.keyIds.includes(principal.id) && d.authorizationScope?.tiers.includes(tier)).map(d => d.id);
+          return delegationIds.length ? [{ principal: principal.id, tier, providerRef: providerId, publicSpkiDer: key.publicKey, delegationIds, mode: 'legacy-bound' }] : [];
+        }));
       for (const [directory, bytes] of [['roots', root], ['states', state]]) { mkdirSync(join(paths.security, directory), { mode: 0o700, recursive: true }); writeFileSync(join(paths.security, directory, `${sha256(bytes)}.json`), bytes, { mode: 0o600 }); }
     }
     registry.projects.push(project); registry.revision++;

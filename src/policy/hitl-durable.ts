@@ -31,7 +31,7 @@ export function matchDurableAuthorization(action: HitlAction, snapshot: DurableA
     const fields: string[] = [];
     try { assertAuthorizationGrant(authorizationGrantRecord(g)); } catch { return { entry, fields: ['invalid-grant'] }; }
     // Standard matching never enables privileged grants; the admin resolver checks its tier separately.
-    if (g.apiVersion === 'authorization-grant.aiwg.io/v2' && g.tier !== 'standard') fields.push('tier');
+    if (g.apiVersion !== 'authorization-grant.aiwg.io/v1' && g.tier !== 'standard') fields.push('tier');
     const { targets } = g.scope;
     if (!g.scope.categories.includes(action.category)) fields.push('category');
     if (!targets.includes(action.target ?? `repo:${action.repo}`)) fields.push('target');

@@ -1,0 +1,11 @@
+{
+  "payload": "eyJncmFudERpZ2VzdCI6InNoYTI1Njo4MzZhODU1NjQxOGViZGJkNjI0MjJkZTU4ZWNhZWQ0YWJiNzZmMmZkOTgyM2FmMjdjNzNiNmIwY2FmNGY0MmVkIiwibm9uY2UiOiJCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjPSIsInJvdXRpbmVLZXlJZCI6InNoYTI1NjpkYTBkYTVjOWZiNWFkZmI3ZTdkOTk1YTE1NmQ4MTRhZGNiZWIwMjViZWY5Y2RmNmZjYWM4NDA1ZmQxM2ZmNTNlIiwic2NoZW1hVmVyc2lvbiI6ImFpd2cuYXV0aG9yaXphdGlvbi1hcHByb3ZhbC52MSIsInNpZ25lZEF0IjoiMjAyNi0wOS0yNFQxMDowMDowMC4wMDBaIiwid29ya3NwYWNlRGlnZXN0Ijoic2hhMjU2Ojg0YjYxOTIzMzQ2YTljMTI2ZDJlZWVmOTQ0ZDdkODJkZjg4ZTViZTg3M2VlYTE1MWJkMjNmNGNjMTMzMjU4NjUifQ==",
+  "payloadType": "application/vnd.aiwg.authorization-approval.v1+json",
+  "signatures": [
+    {
+      "keyid": "sha256:493df02d49b49ebd2c8b2390538f10c933784bc71170ea3c387293455cda388b",
+      "sig": "mQ515LvpbXrqECViT7srk2cSIDL0p9iOtaMHfXqCWKkKPI1skSyzegRyj6L0OSsQ0NJzySh08RKFLYocyMt2AA=="
+    }
+  ],
+  "publicKey": "untrusted"
+}

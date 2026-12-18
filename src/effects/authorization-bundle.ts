@@ -56,6 +56,9 @@ export async function exportAuthorizationBundle(ledger: EffectLedger,
   }
   const grants = records.filter(record => record.statement.predicate.authorizationGrant?.grantId === grantId);
   if (grants.length !== 1) throw usageError('Grant is missing or ambiguous', 'bundle-grant-missing');
+  if (records.some(record => record.line.schemaVersion === 'aiwg.effect.segment-line.v2')) {
+    throw usageError('Approval bundle issuance is unavailable in this reader rollout', 'approval-issuance-unavailable');
+  }
   const bundle: AuthorizationBundle = {
     schemaVersion: 'aiwg.authorization-bundle.v1', rootVersion: trustRoot.signed.version, trustRoot,
     keyring, checkpoint, grantRecordHash: grants[0].line.recordHash,

@@ -36,7 +36,7 @@ export function resolveAdministrativeAuthorization(action: HitlAction, context: 
   }
   const lifetime = Math.min(...ceilings.map(c => (c!.maxLifetimeSeconds ?? 14400))) * 1000;
   const threshold = Math.max(...ceilings.map(c => c!.threshold));
-  const candidates = snapshot.grants.filter(({ grant: g }) => g.apiVersion === 'authorization-grant.aiwg.io/v2'
+  const candidates = snapshot.grants.filter(({ grant: g }) => g.apiVersion !== 'authorization-grant.aiwg.io/v1'
     && g.tier === tier);
   const revoked = new Set(snapshot.grants.flatMap(({ grant }) => [grant.revokes, grant.supersedes].filter(Boolean)));
   const primary = context.grantId ? candidates.filter(e => e.grant.grantId === context.grantId) : candidates;
@@ -45,7 +45,7 @@ export function resolveAdministrativeAuthorization(action: HitlAction, context: 
     const g = entry.grant;
     if (revoked.has(g.grantId)) return 'administrative-grant-refused:revocation';
     if ((snapshot.uses[entry.effectId] ?? 0) >= maxUses) return 'administrative-digest-already-used';
-    if (g.apiVersion !== 'authorization-grant.aiwg.io/v2' || g.actionDigest !== action.inputDigest) return 'administrative-digest-mismatch';
+    if (g.apiVersion === 'authorization-grant.aiwg.io/v1' || g.actionDigest !== action.inputDigest) return 'administrative-digest-mismatch';
     if (tier === 'break-glass' && (g.tier !== 'break-glass' || !g.reason?.trim() || !g.reviewRequiredBy)) return 'break-glass-reason-or-review-missing';
     if (g.expiresAt === 'until-revoked' || Date.parse(g.expiresAt) - Date.parse(g.createdAt) > lifetime) return 'administrative-lifetime-exceeded';
     if (g.constraints.maxUses !== undefined && (snapshot.digestUses?.[useDigest] ?? 0) >= g.constraints.maxUses) return 'administrative-digest-already-used';
@@ -65,14 +65,14 @@ export function resolveAdministrativeAuthorization(action: HitlAction, context: 
   const selected = primary.find(e => !eligible(e));
   if (!selected) return refuse(eligible(primary[0])!);
   const approvals = [selected];
-  const principals = new Set([selected.grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? selected.grant.signer.principal : '']);
+  const principals = new Set([selected.grant.apiVersion !== 'authorization-grant.aiwg.io/v1' ? selected.grant.signer.principal : '']);
   const group = (principal: string) => normalizeCustodianLabel(snapshot.principalGroups?.[principal] ?? principal);
   const groups = new Set([...principals].map(group));
-  const keys = new Set([selected.grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? selected.grant.keyId : '']);
+  const keys = new Set([selected.grant.apiVersion !== 'authorization-grant.aiwg.io/v1' ? selected.grant.keyId : '']);
   for (const entry of candidates) {
     const g = entry.grant;
     if (approvals.length >= threshold) break;
-    if (g.apiVersion !== 'authorization-grant.aiwg.io/v2' || eligible(entry) || principals.has(g.signer.principal) || groups.has(group(g.signer.principal)) || keys.has(g.keyId)) continue;
+    if (g.apiVersion === 'authorization-grant.aiwg.io/v1' || eligible(entry) || principals.has(g.signer.principal) || groups.has(group(g.signer.principal)) || keys.has(g.keyId)) continue;
     approvals.push(entry); principals.add(g.signer.principal); keys.add(g.keyId); groups.add(group(g.signer.principal));
   }
   if (approvals.length < threshold) return refuse(`administrative-threshold-not-met:${approvals.length}/${threshold}`);

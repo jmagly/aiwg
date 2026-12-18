@@ -17,7 +17,7 @@ export async function selectedProposal(workspace: string, args: RegistryArgs): P
     }));
     if (candidates.length !== 1) throw new Error('MATCHING_ADMINISTRATIVE_GRANT_REQUIRED');
     const selected = candidates[0];
-    if (selected?.apiVersion !== 'authorization-grant.aiwg.io/v2' || !selected.actionDigest) throw new Error('MATCHING_ADMINISTRATIVE_GRANT_REQUIRED');
+    if (!selected || selected.apiVersion === 'authorization-grant.aiwg.io/v1' || !selected.actionDigest) throw new Error('MATCHING_ADMINISTRATIVE_GRANT_REQUIRED');
     digest = selected.actionDigest;
   }
   if (!digest) return null;

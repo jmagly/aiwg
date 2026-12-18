@@ -122,7 +122,7 @@ export interface EffectLinks {
 }
 
 export interface EffectPredicate {
-  schemaVersion: typeof RECORD_SCHEMA_VERSION;
+  schemaVersion: typeof RECORD_SCHEMA_VERSION | 'aiwg.effect.record.v2';
   effectId: string;
   idDerivation: EffectIdDerivationName;
   scope: EffectScope;
@@ -145,7 +145,7 @@ export interface EffectPredicate {
 export interface EffectStatement {
   _type: typeof IN_TOTO_STATEMENT_TYPE;
   subject: [{ name: string; digest: { sha256: string } }];
-  predicateType: typeof EFFECT_PREDICATE_TYPE;
+  predicateType: typeof EFFECT_PREDICATE_TYPE | 'https://aiwg.io/attestations/effect/v2';
   predicate: EffectPredicate;
 }
 
@@ -158,7 +158,7 @@ export interface EffectEnvelope {
 }
 
 export interface EffectSegmentLine {
-  schemaVersion: typeof SEGMENT_LINE_SCHEMA_VERSION;
+  schemaVersion: typeof SEGMENT_LINE_SCHEMA_VERSION | 'aiwg.effect.segment-line.v2';
   writer: string;
   seq: number;
   recordHash: string;

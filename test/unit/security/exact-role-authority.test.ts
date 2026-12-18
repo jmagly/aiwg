@@ -38,3 +38,15 @@ describe('exact role grant shape', () => {
     expect(roleGrantFailure(scope, grant)).toBe('exact-role-required');
   });
 });
+
+it('two literal roles with identical permissions both pass; v3 repeats delegation equality', () => {
+  for (const resource of [a, b]) {
+    const { scope, grant } = fixture(); scope.resources = [resource, 'docs/*']; grant.scope.resources = [resource];
+    expect(roleGrantFailure(scope, grant)).toBeNull();
+    const modern = { ...grant, apiVersion: 'authorization-grant.aiwg.io/v3' as const,
+      approvalProof: { payloadType: 'application/vnd.aiwg.authorization-approval.v1+json' as const, payload: '', signatures: [] } };
+    expect(roleGrantFailure(scope, modern)).toBeNull();
+    modern.scope.resources = [resource === a ? b : a];
+    expect(roleGrantFailure(scope, modern)).toBe('exact-role-required');
+  }
+});

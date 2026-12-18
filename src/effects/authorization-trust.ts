@@ -1,3 +1,4 @@
+import { approvalProofFailure, approvalSignedAt } from './authorization-approval.js';
 import { requiresHostAcceptance } from './host-registry/host-acceptance.js';
 // Binds v2 grants to the existing artifact trust root and pinned lifecycle state.
 import { access, readFile } from 'node:fs/promises';
@@ -62,7 +63,7 @@ export function approvalKeyRevocations(root: ArtifactTrustRoot, scope: Pick<Auth
 export function grantKeyRevocationFailure(root: ArtifactTrustRoot, grant: AuthorizationGrant,
   actualKeyId: string, signedAt: string, now: string): string | null {
   validateTrustRoot(root);
-  const tiers: AuthorizationDelegationScope['tiers'] = [grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.tier : 'standard'];
+  const tiers: AuthorizationDelegationScope['tiers'] = [grant.apiVersion !== 'authorization-grant.aiwg.io/v1' ? grant.tier : 'standard'];
   const repos = grant.scope.targets.filter(target => target.startsWith('repo:')).map(target => target.slice(5));
   return approvalKeyRevocations(root, { tiers, repos }, actualKeyId, signedAt, now).length
     ? 'key-revoked' : null;
@@ -116,6 +117,22 @@ export function approvalDelegationFailure(root: ArtifactTrustRoot, grant: Approv
 export function grantDelegationFailure(root: ArtifactTrustRoot, grant: AuthorizationGrant,
   actualKeyId: string, signedAt: string, now: string): string | null {
   if (grant.apiVersion === 'authorization-grant.aiwg.io/v1') return grantKeyRevocationFailure(root, grant, actualKeyId, signedAt, now);
+  if (grant.apiVersion === 'authorization-grant.aiwg.io/v3') {
+    if (actualKeyId === grant.keyId) return 'independent-approval-required';
+    const routineRevoked = grantKeyRevocationFailure(root, grant, actualKeyId, signedAt, now);
+    if (routineRevoked) return routineRevoked;
+    const failure = approvalProofFailure(root, grant, actualKeyId, signedAt);
+    if (failure) return failure;
+    const atApproval = approvalSignedAt(grant);
+    const atRecord = approvalDelegationFailure(root, { ...grant, grant, scope: {
+      tiers: [grant.tier], categories: grant.scope.categories,
+      repos: grant.scope.targets.filter(t => t.startsWith('repo:')).map(t => t.slice(5)),
+      environments: grant.scope.environments, resources: grant.scope.resources,
+    } }, grant.keyId, signedAt, now);
+    if (atRecord) return atRecord;
+    actualKeyId = grant.keyId;
+    signedAt = atApproval;
+  }
   const repos = grant.scope.targets.filter(target => target.startsWith('repo:')).map(target => target.slice(5));
   return approvalDelegationFailure(root, { ...grant, grant, scope: {
     tiers: [grant.tier], categories: grant.scope.categories, repos,
@@ -127,6 +144,7 @@ export function grantDelegationFailure(root: ArtifactTrustRoot, grant: Authoriza
 export async function assertGrantSigningAuthority(ledger: EffectLedger, grant: AuthorizationGrant | undefined,
   keyId: string, signedAt: string): Promise<void> {
   if (!grant) return;
+  if (grant.apiVersion === 'authorization-grant.aiwg.io/v3') throw usageError('Approval issuance is unavailable in this reader rollout', 'approval-issuance-unavailable');
   const { assertRenewalGrant } = await import('../policy/renewal-grant.js');
   await assertRenewalGrant(ledger.projectDir, grant, signedAt);
   const { assertMaintenanceGrant } = await import('./host-registry/trust-maintenance.js');
@@ -138,9 +156,9 @@ export async function assertGrantSigningAuthority(ledger: EffectLedger, grant: A
     if (failure) throw usageError(failure, 'grant-delegation-invalid');
     return;
   }
-  const reference = grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.delegationRef : 'legacy-standard';
+  const reference = grant.apiVersion !== 'authorization-grant.aiwg.io/v1' ? grant.delegationRef : 'legacy-standard';
   let root: ArtifactTrustRoot | undefined;
-  try { root = grant.apiVersion === 'authorization-grant.aiwg.io/v2'
+  try { root = grant.apiVersion !== 'authorization-grant.aiwg.io/v1'
     ? await readAuthorizationTrust(ledger.projectDir, signedAt) : await readOptionalAuthorizationTrust(ledger.projectDir, signedAt); }
   catch (error) {
     if (error instanceof CustodianLabelError) throw error;

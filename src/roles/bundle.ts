@@ -55,7 +55,7 @@ export async function compileRoleBundle(ledger: EffectLedger, roleYaml: string, 
   if (read.failures.length) throw new RoleAuthorizationError(role.name, 'authorization ledger invalid');
   const entry = authorizationEntries(read.grants, Date.parse(ledger.now())).find(entry => entry.grant.grantId === grantId && entry.status === 'active');
   const grant = entry?.grant;
-  if (!entry || !grant || grant.apiVersion !== 'authorization-grant.aiwg.io/v2') throw new RoleAuthorizationError(role.name, 'active signer-bound grant required');
+  if (!entry || !grant || grant.apiVersion === 'authorization-grant.aiwg.io/v1') throw new RoleAuthorizationError(role.name, 'active signer-bound grant required');
   if (grant.tier !== 'standard') throw new RoleAuthorizationError(role.name, 'authorization-tier-unavailable');
   await assertRoleDelegation(ledger, role, assignment, grant.delegationRef);
   if (grant.actionDigest !== roleBindingDigest(role, assignment, workspace)

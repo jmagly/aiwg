@@ -8,6 +8,10 @@ import { loadSchemaCatalog } from '../../../src/schema/index.js';
 const root = resolve(import.meta.dirname, '../../..');
 const read = (path: string) => JSON.parse(readFileSync(resolve(root, path), 'utf8'));
 const authorities: Array<[EffectSchemaName, string, string, string]> = [
+  ['authorizationApproval', 'effects', 'approval.', 'schemas/effects/AuthorizationApproval.v1.schema.json'],
+  ['authorizationGrantV3', 'effects', 'grant-v3.', 'schemas/effects/AuthorizationGrant.v3.schema.json'],
+  ['recordV2', 'effects', 'record-v2.', 'schemas/effects/EffectRecord.v2.schema.json'],
+  ['authorizationBundleV2', 'effects', 'bundle-v2.', 'schemas/effects/AuthorizationBundle.v2.schema.json'],
   ['authorizationAdoptionPlan', 'policy', 'adoption-plan.', 'schemas/policy/AuthorizationAdoptionPlan.v1.schema.json'],
   ['keyRevocation', 'effects', 'key-revocation.', 'schemas/effects/EffectKeyRevocation.v1.schema.json'],
   ['authorizationGrantV2', 'effects', 'grant-v2.', 'schemas/effects/AuthorizationGrant.v2.schema.json'],
