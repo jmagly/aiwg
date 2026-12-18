@@ -32,7 +32,7 @@ beforeEach(async () => {
   rootPath = join(workspace, '.aiwg/security/artifact-trust-root.json'); statePath = join(workspace, '.aiwg/security/artifact-trust-state.json');
   await initLedgerKeyring(openEffectLedger({ projectDir: workspace, scope: { tenant: 'local', project: 'fixture', subsystem: 'custom' }, writer: 'legacy', keyProvider: staticKeyProvider(testKey('a')) }));
 });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); restore(); fs.rmSync(home, { recursive: true, force: true }); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); restore(); fs.rmSync(home, { recursive: true, force: true }); });
 function baseArgs() { return ['keys', 'adopt', '--workspace', workspace, '--tenant', 'local', '--project', 'fixture', '--expected-config-digest', byteDigest(fs.readFileSync(configPath)), '--expected-registry-digest', 'absent']; }
 function groups() { return ['--subsystem', 'review', '--dormant', '--subsystem', 'job', '--dormant', '--subsystem', 'delivery', '--dormant', '--subsystem', 'custom', '--id', 'legacy-custom', '--kind', 'file', '--path', path, '--expected-keyid', key.keyid]; }
 function existing(root: Buffer) { return ['--trust', 'existing', '--trust-root', rootPath, '--trust-state', statePath, '--expected-root-sha256', sha256(root), '--expected-root-version', String(JSON.parse(root.toString()).signed.version)]; }
@@ -197,6 +197,53 @@ it('an expired never-adopted root adopts through its status archive-invalid comm
   const project = (await readRegistry()).registry.projects[0];
   expect(project.acceptedRoot).toBeNull(); expect(project.archivedTrust).toHaveLength(1);
   expect(fs.existsSync(rootPath)).toBe(false); expect(fs.existsSync(statePath)).toBe(false);
+});
+it.each([
+  { next: false, advice: 'archive-invalid' },
+  { next: true, advice: 're-signing' },
+])('apply-time expiry with next-root=$next refuses with $advice guidance', async ({ next, advice }) => {
+  const start = '2026-12-17T00:00:00Z', boundary = '2026-12-17T00:01:00Z';
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(start));
+  const root = authorizationRoot();
+  root.signed.expiresAt = next ? '2026-12-17T00:02:00Z' : boundary;
+  root.signed.delegations[0].expiresAt = root.signed.expiresAt;
+  const bytes = install(root), state = fs.readFileSync(statePath);
+  const args = [...baseArgs(), ...existing(bytes), ...groups(), '--interactive'];
+  if (next) {
+    const candidate = structuredClone(root); candidate.signed.version++; candidate.signed.issuedAt = start;
+    candidate.signed.expiresAt = boundary; candidate.signed.delegations[0].expiresAt = boundary;
+    const file = join(home, 'next-root.json'), candidateBytes = signedRoot(candidate);
+    fs.writeFileSync(file, candidateBytes, { mode: 0o600 });
+    args.push('--next-root', file, '--expected-next-root-sha256', sha256(candidateBytes));
+  }
+  const confirm = vi.fn(async () => {
+    // Advance only at terminal confirmation, after preparation and its live-root recheck.
+    if (confirm.mock.calls.length === 2) vi.setSystemTime(new Date(boundary));
+  });
+  const result = await registryKeysCommand({ cwd: workspace, args: [...args, '--json'] } as any, {}, { confirm });
+  const refused = JSON.parse(result!.message!);
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(result!.exitCode).toBe(1); expect(refused.exitCode).toBe(1);
+  expect(refused.reason).toBe('HOST_ROOT_EXPIRED');
+  const resign = 'create a new draft with a later expiry and have it signed again';
+  if (advice === 'archive-invalid') {
+    const prepareRefusal = await run(args);
+    expect(refused.reasonDetail).toBe(prepareRefusal.json.reasonDetail);
+    expect(refused.reasonDetail).toContain('never-adopted legacy root has expired; use archive-invalid');
+    expect(refused.reasonDetail).not.toContain(resign);
+    expect(refused.remediationArgv).toEqual([
+      'aiwg', 'effect', ...baseArgs(), '--trust', 'archive-invalid', '--trust-root', rootPath, '--trust-state', statePath,
+      '--expected-root-file-digest', byteDigest(bytes), '--expected-state-file-digest', byteDigest(state),
+      '--archive-reason', 'archive invalid legacy trust; end its approval authority', ...groups(), '--interactive',
+    ]);
+    expect(refused.remediationArgv).toEqual(prepareRefusal.json.remediationArgv);
+  } else {
+    expect(refused.reasonDetail).toContain(resign);
+    expect(refused.reasonDetail).not.toContain('archive-invalid');
+    expect(refused.remediationArgv).not.toContain('archive-invalid');
+  }
+  expect(fs.readFileSync(rootPath)).toEqual(bytes); expect(fs.readFileSync(statePath)).toEqual(state);
+  for (const file of ['key-registry.json', 'transaction.json']) expect(fs.existsSync(join(home, '.config/aiwg/security', file))).toBe(false);
 });
 it.each(['existing', 'archive-invalid'])('a signed non-strict root refuses %s adoption with policy guidance and no archival command', async mode => {
   const root = authorizationRoot(); root.signed.delegations[0].authorizationScope!.resources = ['role:*'];
