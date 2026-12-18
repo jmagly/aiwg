@@ -6,6 +6,7 @@ platforms: [all]
 kernel: true
 description: Provide provider capability awareness, BYOK harness settings and verification, and route commands for native vs emulated support
 triggers:
+  - "role signing setup"
   - "Set up signed roles for this project"
   - "bring your own key"
   - "BYOK provider settings"

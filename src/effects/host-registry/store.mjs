@@ -3,6 +3,7 @@ import { qualifyAccountStorage } from './environment.mjs';
 import { dirname, join, parse } from 'node:path';
 import { runtime } from './runtime.mjs';
 import { refuse } from './errors.mjs';
+import { refuseUnsafeAncestor } from './ancestor-refusal.mjs';
 import { assertAccount, accountPaths, checkedAncestors, checkedFile, missing, digest } from './files.mjs';
 import { parseProtectedJson } from './json.mjs';
 import { validateRegistry, validateShape } from './schema.mjs';
@@ -45,7 +46,7 @@ function positivelyAbsent(paths) {
     if (st.isSymbolicLink()) {
       if (st.uid !== 0 || !paths.account.homedir.startsWith(`${current}/`)) refuse('REGISTRY_SYMLINK');
       try { if (!fs.statSync(current).isDirectory()) refuse('REGISTRY_SYMLINK'); } catch { refuse('REGISTRY_SYMLINK'); }
-    } else if (current !== paths.registry && (!st.isDirectory() || (runtime.platform() !== 'win32' && (![0, paths.account.uid].includes(st.uid) || (st.mode & 0o022))))) refuse('REGISTRY_ANCESTOR_UNSAFE');
+    } else if (current !== paths.registry && (!st.isDirectory() || (runtime.platform() !== 'win32' && (![0, paths.account.uid].includes(st.uid) || (st.mode & 0o022))))) refuseUnsafeAncestor(current, st, paths.account.uid);
   }
   return false;
 }

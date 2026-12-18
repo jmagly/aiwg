@@ -4,6 +4,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { runtime } from './runtime.mjs';
 import { accountContext } from './account-context.mjs';
 import { refuse } from './errors.mjs';
+import { refuseUnsafeAncestor } from './ancestor-refusal.mjs';
 export const digest = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 export const missing = error => error?.code === 'ENOENT';
 export const same = (a, b) => a.dev === b.dev && a.ino === b.ino && a.mode === b.mode && a.uid === b.uid && (a.nlink === b.nlink || (a.isDirectory() && b.isDirectory()));
@@ -45,8 +46,8 @@ export function checkedAncestors(path, uid, privateDirectory, allowRootSticky = 
     const st = runtime.fs.lstatSync(current);
     if (st.isSymbolicLink()) refuse('REGISTRY_SYMLINK');
     const sticky = allowRootSticky && st.uid === 0 && (st.mode & 0o1000);
-    if (!st.isDirectory() || ![0, uid].includes(st.uid) || (st.mode & 0o022) && !sticky) refuse('REGISTRY_ANCESTOR_UNSAFE');
-    if (allowRootSticky && st.uid !== uid && !sticky && (ownerReached || current === full)) refuse('REGISTRY_ANCESTOR_UNSAFE');
+    if (!st.isDirectory() || ![0, uid].includes(st.uid) || (st.mode & 0o022) && !sticky) refuseUnsafeAncestor(current, st, uid);
+    if (allowRootSticky && st.uid !== uid && !sticky && (ownerReached || current === full)) refuseUnsafeAncestor(current, st, uid, true);
     ownerReached ||= st.uid === uid;
     if (current === privateDirectory && (st.uid !== uid || (st.mode & 0o7777) !== 0o700)) refuse('REGISTRY_DIRECTORY_MODE');
     assertDarwinAcl(current, current === privateDirectory);

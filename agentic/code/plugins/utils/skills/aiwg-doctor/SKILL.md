@@ -5,6 +5,9 @@ platforms: [all]
 kernel: true
 description: Run a comprehensive health check on the AIWG installation and workspace with pass/fail diagnostics and remediation steps
 triggers:
+  - "approval signing key"
+  - "can't sign approvals"
+  - "HOST_ADOPTION_REQUIRED"
   - "Check whether this project can sign approvals and fix what's wrong"
   - "I upgraded and signing stopped. What do I do?"
 ---
