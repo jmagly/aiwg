@@ -107,6 +107,7 @@ export async function readSegment(paths: LedgerPaths, writer: string): Promise<{
 
 /** Append one serialized line and fsync. The caller holds the writer lock. */
 export async function appendSegmentLine(paths: LedgerPaths, writer: string, line: unknown): Promise<void> {
+  if ((line as { schemaVersion?: unknown })?.schemaVersion === 'aiwg.effect.segment-line.v2') throw integrityError('approval-issuance-unavailable');
   assertWriterId(writer);
   const file = segmentFile(paths, writer);
   const created = !(await exists(file));

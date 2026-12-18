@@ -292,6 +292,7 @@ export interface RecordIntentInput {
  * a conflict (exit 5). Nothing is appended in either case.
  */
 export async function recordIntent(ledger: EffectLedger, input: RecordIntentInput): Promise<EffectReceipt> {
+  if (input.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v3') throw usageError('Approval issuance is unavailable in this reader rollout', 'approval-issuance-unavailable');
   const derivation = input?.derivation ?? defaultDerivationFor(input?.kind);
   const id = deriveEffectId({ scope: ledger.scope, kind: input.kind, target: input.target, context: input.context }, derivation);
   assertPayloadDigest(input.payloadDigest);

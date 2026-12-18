@@ -112,3 +112,13 @@ it('refuses a tampered bundle before shell reservation and records a verified di
   const evidence = JSON.parse(await readFile(join(f.dir, run, 'final-evidence.json'), 'utf8'));
   expect(evidence.authorizationBundleDigest).toBe(authorization.bundleDigest);
 });
+
+it('refuses a cryptographically valid v2 bundle in TS and the local mjs launcher until host activation', async () => {
+  const f = await fixture();
+  const { strictBundleFixture } = await import('../../fixtures/effects/strict-approval.js');
+  const b = await strictBundleFixture(f.dir);
+  await writeFile(f.input.authorizationBundle, JSON.stringify(b));
+  await writeFile(f.input.authorizationTrustRoot, JSON.stringify(b.trustRoot));
+  await expect(checkWorkerAuthorization(f.input)).rejects.toThrow('HOST_STRICT_APPROVAL_NOT_ACTIVE');
+  await expect(validateWorkerLaunchAuthorization(f.input, {}, new Date().toISOString())).rejects.toThrow('HOST_STRICT_APPROVAL_NOT_ACTIVE');
+});

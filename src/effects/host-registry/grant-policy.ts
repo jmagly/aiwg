@@ -30,12 +30,17 @@ export function readHostGrantContext(workspace: string, now: string) {
   return { ...context, root };
 }
 export function hostGrantFailure(project: HostProject, grant: AuthorizationGrant, keyId: string, recordedAt: string): string | null {
-  const principal = grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? grant.signer.principal : undefined;
-  const archived = archivedApprovalFailure(project, principal, keyId, grant.createdAt, recordedAt);
+  const principal = grant.apiVersion !== 'authorization-grant.aiwg.io/v1' ? grant.signer.principal : undefined;
+  const archived = archivedApprovalFailure(project, principal, keyId, grant.createdAt, recordedAt)
+    ?? (grant.apiVersion === 'authorization-grant.aiwg.io/v3' ? archivedApprovalFailure(project, principal, grant.keyId, grant.createdAt, recordedAt) : null);
   if (archived) return archived;
-  if (project.approvalPolicy === 'strict-independent') return 'strict-approval-proof-required';
+  // Slice 4b owns activation; these fields already exist in the closed registry.
+  const modern = grant.apiVersion === 'authorization-grant.aiwg.io/v3';
+  if (modern && project.approvalPolicy !== 'strict-independent') return 'host-strict-approval-not-active';
+  if (!modern && project.approvalPolicy === 'strict-independent') return 'strict-approval-proof-required';
   if (grant.apiVersion === 'authorization-grant.aiwg.io/v1') return null;
   const tuple = project.approvals.find(tuple => tuple.principal === grant.signer.principal && tuple.tier === grant.tier);
   if (!tuple || !tuple.delegationIds.includes(grant.delegationRef)) return 'host-approval-tuple-missing';
-  return keyId !== `sha256:${sha256(Buffer.from(tuple.publicSpkiDer, 'base64'))}` ? 'host-approval-key-mismatch' : null;
+  if (modern && (tuple.mode !== 'independent' || grant.keyId === keyId)) return 'host-independent-approval-required';
+  return (modern ? grant.keyId : keyId) !== `sha256:${sha256(Buffer.from(tuple.publicSpkiDer, 'base64'))}` ? 'host-approval-key-mismatch' : null;
 }

@@ -35,7 +35,7 @@ export async function breakGlassReviews(ledger: EffectLedger, read: Authorizatio
   for (const { grant } of read.grants) {
     for (const id of [grant.revokes, grant.supersedes]) if (id) revoked.set(id, grant.createdAt);
   }
-  const emergency = history.filter(e => e.grant.apiVersion === 'authorization-grant.aiwg.io/v2' && e.grant.tier === 'break-glass' && !e.grant.revokes);
+  const emergency = history.filter(e => e.grant.apiVersion !== 'authorization-grant.aiwg.io/v1' && e.grant.tier === 'break-glass' && !e.grant.revokes);
   if (!emergency.length) return [];
   const root = await readAuthorizationTrust(ledger.projectDir, now);
   const activeIds = new Set(read.grants.map(g => g.effectId));

@@ -45,6 +45,10 @@ function authorizationDomain() {
     ['schemas/effects/AuthorizationBundle.v1.schema.json', 'effects.authorization-bundle', '1.0.0'],
     ['schemas/policy/RoleBundle.v1.schema.json', 'effects.role-bundle', '1.0.0'],
     ['schemas/effects/AuthorizationGrant.v2.schema.json', 'effects.authorization-grant-v2', '2.0.0'],
+    ['schemas/effects/AuthorizationGrant.v3.schema.json', 'effects.authorization-grant-v3', '3.0.0'],
+    ['schemas/effects/AuthorizationApproval.v1.schema.json', 'effects.authorization-approval', '1.0.0'],
+    ['schemas/effects/EffectRecord.v2.schema.json', 'effects.record-v2', '2.0.0'],
+    ['schemas/effects/AuthorizationBundle.v2.schema.json', 'effects.authorization-bundle-v2', '2.0.0'],
     ['schemas/effects/EffectKeyRevocation.v1.schema.json', 'effects.key-revocation', '1.0.0'],
   ];
   const legacy = domain.artifacts.find(entry => entry.logicalName === 'effects.authorization-grant');
@@ -135,6 +139,10 @@ function authorizationMetadata(path) {
     };
   }
   const specs = {
+    'schemas/effects/AuthorizationApproval.v1.schema.json': ['effects', 'approval.', 'src/effects/authorization-approval.ts'],
+    'schemas/effects/AuthorizationGrant.v3.schema.json': ['effects', 'grant-v3.', 'src/effects/authorization-grant.ts'],
+    'schemas/effects/EffectRecord.v2.schema.json': ['effects', 'record-v2.', 'src/effects/records.ts'],
+    'schemas/effects/AuthorizationBundle.v2.schema.json': ['effects', 'bundle-v2.', 'src/effects/authorization-bundle-verifier.ts'],
     'schemas/effects/AuthorizationBundle.v1.schema.json': ['effects', 'bundle.', 'src/effects/authorization-bundle-verifier.ts'],
     'schemas/policy/RoleBundle.v1.schema.json': ['effects', 'role-bundle.', 'src/roles/bundle.ts'],
     'schemas/effects/EffectKeyRevocation.v1.schema.json': ['effects', 'key-revocation.', 'src/effects/key-revocation.ts'],

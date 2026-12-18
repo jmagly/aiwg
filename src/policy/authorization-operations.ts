@@ -1,3 +1,4 @@
+import { bindHostAcceptance } from '../effects/host-registry/host-acceptance.js';
 // Shares verified operator lookup, deterministic explanation, health and signed revocation across existing surfaces.
 import { breakGlassReviews } from './break-glass-review.js';
 import { randomUUID } from 'node:crypto';
@@ -21,7 +22,7 @@ const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 
 export async function authorizationReadLedger(projectDir: string): Promise<EffectLedger> {
   const session = await effectSession(projectDir, 'custom');
-  return openEffectLedger({ projectDir, scope: session.scope, writer: 'cli' });
+  return bindHostAcceptance(openEffectLedger({ projectDir, scope: session.scope, writer: 'cli' }), !session.deps.keyStore);
 }
 export function authorizationEntries(entries: StoredAuthorizationGrant[], now = Date.now()) {
   const removed = new Set(entries.flatMap(({ grant: g }) => [g.revokes, g.supersedes].filter(Boolean)));
@@ -86,7 +87,8 @@ export async function revokeAuthorizationGrant(projectDir: string, grantId: stri
   const now = new Date().toISOString();
   const event = { operation: 'revoke', grantId, at: now, id: randomUUID() };
   let wire = authorizationGrantRecord(original.grant);
-  if (wire.apiVersion === 'authorization-grant.aiwg.io/v2' && wire.tier === 'break-glass') {
+  if (wire.apiVersion === 'authorization-grant.aiwg.io/v3') throw usageError('Approval issuance is unavailable in this reader rollout', 'approval-issuance-unavailable');
+  if (wire.apiVersion !== 'authorization-grant.aiwg.io/v1' && wire.tier === 'break-glass') {
     const { tier: _tier, actionDigest: _digest, reason: _reason, reviewRequiredBy: _review,
       signer: _signer, keyId: _key, delegationRef: _delegation, ...base } = wire;
     wire = { ...base, apiVersion: 'authorization-grant.aiwg.io/v1' };

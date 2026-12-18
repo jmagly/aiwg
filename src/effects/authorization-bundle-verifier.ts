@@ -1,3 +1,4 @@
+import { bundlePolicyFailure, type AuthorizationBundlePolicy } from './authorization-bundle-policy.js';
 // Pure offline verification: no filesystem, ledger reads, signing provider or network calls.
 import { CustodianLabelError } from '../security/custodian-label.js';
 import { canonicalJson, parseTrustRoot, publicKeyFingerprint, trustRootSigningBytes, verifyThresholdSignatures,
@@ -26,7 +27,7 @@ export interface AuthorizationBundleResult {
 
 /** The caller supplies an independently pinned root; a bundled self-signed root is never a pin. */
 export function verifyAuthorizationBundle(value: unknown, pinnedRoot: ArtifactTrustRoot,
-  at = new Date().toISOString()): AuthorizationBundleResult {
+  at = new Date().toISOString(), policy?: AuthorizationBundlePolicy): AuthorizationBundleResult {
   let bundleDigest: string;
   try { bundleDigest = payloadDigest(canonicalJson(value)); }
   catch { return { status: 'malformed', exitCode: ARTIFACT_VERIFICATION_EXIT_CODES.malformed, reason: 'MALFORMED_INPUT' }; }
@@ -34,7 +35,7 @@ export function verifyAuthorizationBundle(value: unknown, pinnedRoot: ArtifactTr
     extra: Partial<AuthorizationBundleResult> = {}): AuthorizationBundleResult => ({
     status, exitCode: ARTIFACT_VERIFICATION_EXIT_CODES[status], reason, bundleDigest, ...extra,
   });
-  if (!isEffectSchemaValid('authorizationBundle', value) || !Number.isFinite(Date.parse(at))) {
+  if ((!isEffectSchemaValid('authorizationBundle', value) && !isEffectSchemaValid('authorizationBundleV2', value)) || !Number.isFinite(Date.parse(at))) {
     return result('malformed', 'MALFORMED_INPUT');
   }
   const bundle = value as AuthorizationBundle;
@@ -67,7 +68,10 @@ export function verifyAuthorizationBundle(value: unknown, pinnedRoot: ArtifactTr
     return result('offline-evidence-missing', 'GRANT_EVIDENCE_MISSING');
   }
   const grant = predicate.authorizationGrant;
+  const policyFailure = bundlePolicyFailure(bundle.schemaVersion, grant, policy);
+  if (policyFailure) return result('policy-denied', policyFailure);
   const keyId = selected.line.envelope.signatures[0].keyid;
+  if (grant.apiVersion === 'authorization-grant.aiwg.io/v3' && keyId === grant.keyId) return result('policy-denied', 'INDEPENDENT_APPROVAL_REQUIRED');
   const extra = { grantId: grant.grantId, tier: readAuthorizationGrant(grant).tier,
     rootVersion: root.signed.version, checkpointTime: checkpoint.createdAt };
   if (checkpoint.signatures.some(signature => grantKeyRevocationFailure(root, grant,
@@ -76,7 +80,7 @@ export function verifyAuthorizationBundle(value: unknown, pinnedRoot: ArtifactTr
   if (authority?.includes('key-revoked')) return result('revoked', 'KEY_REVOKED', extra);
   if (authority) return result('policy-denied', 'SIGNER_OUTSIDE_SCOPE', extra);
   // An unanchored legacy grant has no principal/delegation chain and is not portable authority.
-  if (grant.apiVersion !== 'authorization-grant.aiwg.io/v2') return result('policy-denied', 'NO_AUTHORIZED_DELEGATION', extra);
+  if (grant.apiVersion === 'authorization-grant.aiwg.io/v1') return result('policy-denied', 'NO_AUTHORIZED_DELEGATION', extra);
   if (Date.parse(grant.createdAt) > now || (grant.expiresAt !== 'until-revoked' && now >= Date.parse(grant.expiresAt))) {
     return result('expired', 'GRANT_TIME_WINDOW', extra);
   }

@@ -4,7 +4,7 @@ import type { CheckpointInclusion } from './checkpoint-inclusion.js';
 import type { EffectCheckpoint, EffectKeyring } from './types.js';
 
 export interface AuthorizationBundle {
-  schemaVersion: 'aiwg.authorization-bundle.v1';
+  schemaVersion: 'aiwg.authorization-bundle.v1' | 'aiwg.authorization-bundle.v2';
   rootVersion: number;
   /** Includes signed delegations through root and the signed key revocations. */
   trustRoot: ArtifactTrustRoot;

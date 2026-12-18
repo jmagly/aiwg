@@ -34,6 +34,10 @@ const sha256Hex = (bytes: string | Uint8Array) => createHash('sha256').update(by
 const listDir = (kind: 'valid' | 'invalid') => readdirSync(path.join(rootDir, fixtureDir, kind)).filter(f => f.endsWith('.json')).sort().map(f => `${fixtureDir}/${kind}/${f}`);
 
 const ARTIFACTS: Record<string, string> = {
+  'approval.': 'effects.authorization-approval',
+  'grant-v3.': 'effects.authorization-grant-v3',
+  'record-v2.': 'effects.record-v2',
+  'bundle-v2.': 'effects.authorization-bundle-v2',
   'role-bundle.': 'effects.role-bundle',
   'decision-reconcile.': 'effects.decision-reconcile',
   'bundle.': 'effects.authorization-bundle',
@@ -73,8 +77,8 @@ describe('effect ledger v1 schema catalog', () => {
     expect(read('schemas/catalog/catalog.json').domains).toContain('domains/effects.json');
     expect(manifest.artifacts.map((entry: any) => entry.logicalName).sort()).toEqual([...Object.values(ARTIFACTS), 'effects.host-key-registry', 'effects.host-isolation-qualification'].sort());
     expect(readdirSync(path.join(rootDir, 'schemas/effects')).sort()).toEqual([
-      'AuthorizationBundle.v1.schema.json',
-      'AuthorizationGrant.v1.schema.json', 'AuthorizationGrant.v2.schema.json', 'EffectCheckpoint.v1.schema.json', 'EffectDecisionReconcile.v1.schema.json', 'EffectKeyRevocation.v1.schema.json', 'EffectKeyring.v1.schema.json', 'EffectRecord.v1.schema.json', 'EffectVerifierResult.v1.schema.json', 'HostIsolationQualification.v1.schema.json', 'HostKeyRegistry.v1.schema.json',
+      'AuthorizationApproval.v1.schema.json', 'AuthorizationBundle.v1.schema.json', 'AuthorizationBundle.v2.schema.json',
+      'AuthorizationGrant.v1.schema.json', 'AuthorizationGrant.v2.schema.json', 'AuthorizationGrant.v3.schema.json', 'EffectCheckpoint.v1.schema.json', 'EffectDecisionReconcile.v1.schema.json', 'EffectKeyRevocation.v1.schema.json', 'EffectKeyring.v1.schema.json', 'EffectRecord.v1.schema.json', 'EffectRecord.v2.schema.json', 'EffectVerifierResult.v1.schema.json', 'HostIsolationQualification.v1.schema.json', 'HostKeyRegistry.v1.schema.json',
     ]);
   });
 
@@ -300,8 +304,14 @@ describe('effect ledger v1 digest-only fixtures', () => {
     const visit = (value: unknown, where: string, parent?: string): void => {
       if (Array.isArray(value)) value.forEach((item, index) => visit(item, `${where}/${index}`, parent));
       else if (value && typeof value === 'object') {
+        const compact = validator.validate('effects.authorization-approval', value).valid;
+        if (compact) {
+          const payload = JSON.parse(Buffer.from((value as { payload: string }).payload, 'base64').toString('utf8'));
+          expect(Object.keys(payload).sort()).toEqual(['grantDigest', 'nonce', 'routineKeyId', 'schemaVersion', 'signedAt', 'workspaceDigest']);
+          visit(payload, `${where}#approvalPayload`);
+        }
         for (const [key, child] of Object.entries(value)) {
-          if (!(key === 'payload' && parent === 'envelope')) expect(rawKeys.test(key), `${where}/${key}`).toBe(false);
+          if (!(key === 'payload' && (parent === 'envelope' || compact))) expect(rawKeys.test(key), `${where}/${key}`).toBe(false);
           visit(child, `${where}/${key}`, key);
         }
       }

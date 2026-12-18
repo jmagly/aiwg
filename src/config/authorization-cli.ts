@@ -30,6 +30,8 @@ export const authorizationUsage = `aiwg config authorization (also aiwg steward 
   revoke <grantId> [--target DIRECTORY]
   export (--grant ID | --receipt SHA256) [--target DIRECTORY]
   verify --bundle FILE [--at TIME] [--trust-root FILE] [--target DIRECTORY]
+    [--strict-workspace PATH [--role-resource role:sha256:HEX
+      --assignment-agent ID --assignment-repo REPO --assignment-environment ENV]]
   verify [--target DIRECTORY]
   principals [--target DIRECTORY]
   delegate --next-root-file FILE --delegation-ref ID [--target DIRECTORY] [--grant ID | --authorize DIGEST] [--dry-run]
@@ -120,7 +122,7 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
   const allowed = ['--target',
     ...(['enable', 'revoke', 'delegate', 'revoke-key'].includes(operation) ? ['--grant', '--authorize'] : []),
     ...(operation === 'export' ? ['--grant', '--receipt'] : []),
-    ...(operation === 'verify' ? ['--bundle', '--at', '--trust-root'] : []),
+    ...(operation === 'verify' ? ['--bundle', '--at', '--trust-root', '--strict-workspace', '--role-resource', '--assignment-agent', '--assignment-repo', '--assignment-environment'] : []),
     ...(['delegate', 'revoke-key'].includes(operation) ? ['--next-root-file', operation === 'delegate' ? '--delegation-ref' : '--key-id'] : []), ...(operation === 'enable' ? ['--policy-file'] : []),
     ...(['preview', 'receipt', 'check', 'explain'].includes(operation) ? ['--action-file'] : []),
     ...(['receipt', 'check'].includes(operation) ? ['--effect-file'] : []),
@@ -143,7 +145,7 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
     const { authorizationBundleCli } = await import('./authorization-bundle-cli.js');
     await authorizationBundleCli(operation, flags, target, cwd); return;
   }
-  if (operation === 'verify' && (flags['--at'] || flags['--trust-root'])) throw usageError('--bundle is required');
+  if (operation === 'verify' && ['--at', '--trust-root', '--strict-workspace', '--role-resource', '--assignment-agent', '--assignment-repo', '--assignment-environment'].some(flag => flags[flag])) throw usageError('--bundle is required');
   if (operation === 'principals' || operation === 'delegate' || operation === 'revoke-key') {
     if (operation === 'principals') console.log(JSON.stringify(await authorizationPrincipals(target), null, 2));
     else {
@@ -171,11 +173,9 @@ export async function authorizationCli(args: string[], cwd = process.cwd()): Pro
     console.log(JSON.stringify(result, null, 2)); return;
   }
   if (operation === 'verify') {
-    const { effectSession } = await import('../effects/host.js');
-    const { openEffectLedger } = await import('../effects/ledger.js');
+    const { authorizationReadLedger } = await import('../policy/authorization-operations.js');
     const { verifyAuthorizationGrants } = await import('../effects/authorization-store.js');
-    const session = await effectSession(target, 'custom');
-    const result = await verifyAuthorizationGrants(openEffectLedger({ projectDir: target, scope: session.scope, writer: 'cli' }));
+    const result = await verifyAuthorizationGrants(await authorizationReadLedger(target));
     console.log(JSON.stringify(result, null, 2));
     if (!result.ok) throw new AiwgError({ code: 'ERR_AUTHORIZATION_INTEGRITY', message: 'Authorization ledger verification failed', exitCode: result.exitCode });
     return;

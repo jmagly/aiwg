@@ -184,6 +184,81 @@ export type AuthorizationGrantV2 = {
   "reviewRequiredBy": string;
 });
 
+export type AuthorizationApproval = {
+  "payloadType": "application/vnd.aiwg.authorization-approval.v1+json";
+  "payload": string;
+  "signatures": Array<{
+    "keyid": string;
+    "sig": string;
+  }>;
+};
+
+export type AuthorizationGrantV3 = {
+  "apiVersion": "authorization-grant.aiwg.io/v3";
+  "grantId": string;
+  "scope": {
+    "categories": Array<string>;
+    "targets": Array<string>;
+    "environments": Array<"local" | "development" | "test" | "testnet" | "staging">;
+    "resources": Array<string>;
+    "verbs": Array<string>;
+  };
+  "constraints": {
+    "reversible": true;
+    "maxImpact": "low" | "medium";
+    "exclusions": ["secrets","destructive","production","policy-override"];
+    "maxUses"?: number;
+    "conditions": Array<string>;
+  };
+  "grantedBy": {
+    "kind": "human";
+    "id": string;
+    "issuer": string;
+    "authenticationRef": string;
+  };
+  "provenance": {
+    "provider": string;
+    "sessionId": string;
+    "userTurnDigest": string;
+    "nativeEventRef"?: string;
+  };
+  "questionDigest": string;
+  "policyVersion": string;
+  "createdAt": string;
+  "expiresAt": (string | "until-revoked");
+  "revocation": ({
+    "state": "active";
+  } | {
+    "state": "revoked";
+    "revokedAt": string;
+    "decisionEventId": string;
+  });
+  "supersedes"?: string;
+  "revokes"?: string;
+  "tier": "standard" | "administrative" | "break-glass";
+  "signer": {
+    "keyId": string;
+    "principal": string;
+    "delegationRef"?: string;
+  };
+  "actionDigest"?: string;
+  "reason"?: string;
+  "reviewRequiredBy"?: string;
+  "keyId": string;
+  "delegationRef": string;
+  "approvalProof": AuthorizationApproval;
+} & ({
+  "tier": "standard";
+} | {
+  "tier": "administrative";
+  "actionDigest": string;
+} | {
+  "tier": "break-glass";
+  "actionDigest": string;
+  "reason": string;
+  "reviewRequiredBy": string;
+});
+
 export type HitlPolicy = {
   "version": "1";
   "enabled": boolean;

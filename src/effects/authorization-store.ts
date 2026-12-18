@@ -48,7 +48,7 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
   const now = ledger.now();
   const host = requiresHostAcceptance(ledger) ? readHostGrantContext(ledger.projectDir, now) : null;
   if (host) trust = host.root;
-  else if (segments.some(s => s.lines.some(r => r.decoded?.statement.predicate.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v2'))) {
+  else if (segments.some(s => s.lines.some(r => ['authorization-grant.aiwg.io/v2', 'authorization-grant.aiwg.io/v3'].includes(r.decoded?.statement.predicate.authorizationGrant?.apiVersion ?? '')))) {
     try { trust = await readAuthorizationTrust(ledger.projectDir, now); }
     catch (error) { return { grants: [], failures: [{ reason: error instanceof CustodianLabelError ? error.message : 'authorization-trust-unavailable' }] }; }
   } else {
@@ -69,13 +69,14 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
       previous = line.recordHash;
       if (predicate.kind === AUTHORIZATION_GRANT_KIND && predicate.phase === 'intent') {
         const grant = predicate.authorizationGrant!;
-        if (grant.apiVersion === 'authorization-grant.aiwg.io/v2' && grant.tier === 'break-glass') {
+        if (grant.apiVersion !== 'authorization-grant.aiwg.io/v1' && grant.tier === 'break-glass') {
           reviewGrants.push({ grant: readAuthorizationGrant(grant), effectId: predicate.effectId, recordHash: line.recordHash });
         }
         if (trust) {
           const keyId = line.envelope.signatures[0].keyid;
           // An authority-invalid grant is unusable, but does not erase earlier valid history.
-          const reason = (host ? hostGrantFailure(host.project, grant, keyId, predicate.recordedAt) : null)
+          const reason = (host ? hostGrantFailure(host.project, grant, keyId, predicate.recordedAt)
+            : grant.apiVersion === 'authorization-grant.aiwg.io/v3' ? 'host-strict-approval-not-active' : null)
             ?? grantDelegationFailure(trust!, grant, keyId, predicate.recordedAt, now);
           if (reason) { rejected.push({ reason, writer: segment.writer, seq: read.index }); continue; }
         }
@@ -105,6 +106,7 @@ const indexBytes = (ledger: EffectLedger, entries: StoredAuthorizationGrant[]) =
 export async function recordAuthorizationGrant(ledger: EffectLedger, value: unknown, links: EffectLinks = {}) {
   await ledger.signingPreflight();
   assertAuthorizationGrant(value);
+  if (value.apiVersion === 'authorization-grant.aiwg.io/v3') throw integrityError('approval-issuance-unavailable');
   const grant = structuredClone(value);
   const paths = ledger.paths();
   await ensureLedgerDirectories(paths);

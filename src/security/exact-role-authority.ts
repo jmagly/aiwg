@@ -16,7 +16,7 @@ export function roleGrantFailure(scope: AuthorizationDelegationScope | undefined
   const requestedRole = grant.scope.resources.some(value => value.startsWith('role:'))
     || grant.scope.categories.some(value => value === 'role.change' || value === 'role.assign');
   if (!delegatedRole && !requestedRole) return null;
-  if (grant.apiVersion !== 'authorization-grant.aiwg.io/v2' || grant.tier !== 'standard'
+  if (grant.apiVersion === 'authorization-grant.aiwg.io/v1' || grant.tier !== 'standard'
     || grant.scope.resources.length !== 1 || !exactRoleResource(scope, grant.scope.resources[0])
     || grant.scope.categories.length !== 2 || !['role.change', 'role.assign'].every(c => grant.scope.categories.includes(c))
     || grant.scope.verbs.length !== 2 || !['compile', 'assign'].every(v => grant.scope.verbs.includes(v))

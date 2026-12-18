@@ -123,7 +123,7 @@ export {
   type DecisionLinkVerification,
 } from './decision-links.js';
 export { assertAuthorizationGrant, authorizationGrantIdentity, readAuthorizationGrant, authorizationGrantRecord } from './authorization-grant.js';
-export type { AuthorizationGrant, AuthorizationGrantV1, AuthorizationGrantV2, AuthorizationTier, ReadAuthorizationGrant } from './authorization-grant.js';
+export type { AuthorizationGrant, AuthorizationGrantV1, AuthorizationGrantV2, AuthorizationGrantV3, AuthorizationTier, ReadAuthorizationGrant } from './authorization-grant.js';
 export { readAuthorizationGrants, recordAuthorizationGrant, verifyAuthorizationGrants } from './authorization-store.js';
 export type { AuthorizationGrantRead, StoredAuthorizationGrant } from './authorization-store.js';
 
@@ -135,3 +135,5 @@ export { exportAuthorizationBundle, verifyAuthorizationBundle, authorizationBund
   type AuthorizationBundle } from './authorization-bundle.js';
 export type { AuthorizationBundleResult } from './authorization-bundle-verifier.js';
 export { verifyCheckpointInclusion, type CheckpointInclusion } from './checkpoint-inclusion.js';
+
+export type { AuthorizationBundlePolicy } from './authorization-bundle-policy.js';

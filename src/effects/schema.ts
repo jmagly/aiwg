@@ -11,6 +11,11 @@ import addFormats from 'ajv-formats';
 import { integrityError } from './errors.js';
 
 export const EFFECT_SCHEMA_IDS = Object.freeze({
+  authorizationApproval: 'https://aiwg.io/schemas/effects/AuthorizationApproval.v1.schema.json',
+  authorizationApprovalPayload: 'https://aiwg.io/schemas/effects/AuthorizationApproval.v1.schema.json#/$defs/payload',
+  authorizationGrantV3: 'https://aiwg.io/schemas/authorization-grant.aiwg.io/v3',
+  recordV2: 'https://aiwg.io/schemas/effects/EffectRecord.v2.schema.json',
+  authorizationBundleV2: 'https://aiwg.io/schemas/effects/AuthorizationBundle.v2.schema.json',
   authorizationBundle: 'https://aiwg.io/schemas/effects/AuthorizationBundle.v1.schema.json',
   roleBundle: 'https://aiwg.io/schemas/policy/RoleBundle.v1.schema.json',
   decisionReconcile: 'https://aiwg.io/schemas/effects/EffectDecisionReconcile.v1.schema.json',
@@ -33,6 +38,11 @@ export const EFFECT_SCHEMA_IDS = Object.freeze({
 export type EffectSchemaName = keyof typeof EFFECT_SCHEMA_IDS;
 
 const SCHEMA_FILES: Record<EffectSchemaName, string> = {
+  authorizationBundleV2: 'AuthorizationBundle.v2.schema.json',
+  recordV2: 'EffectRecord.v2.schema.json',
+  authorizationGrantV3: 'AuthorizationGrant.v3.schema.json',
+  authorizationApprovalPayload: 'AuthorizationApproval.v1.schema.json',
+  authorizationApproval: 'AuthorizationApproval.v1.schema.json',
   authorizationBundle: 'AuthorizationBundle.v1.schema.json',
   roleBundle: '../policy/RoleBundle.v1.schema.json',
   decisionReconcile: 'EffectDecisionReconcile.v1.schema.json',

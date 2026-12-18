@@ -37,11 +37,17 @@ export async function captureArchivedApprovals(project: HostProject, plan: HostP
         if (!grant || predicate?.phase !== 'intent' || predicate.kind !== AUTHORIZATION_GRANT_KIND) continue;
         const key = ring.keys.find(key => key.keyid === line.decoded!.line.envelope.signatures[0].keyid);
         if (!key) throw new Error('ARCHIVE_APPROVAL_KEY_UNAVAILABLE');
-        const v2 = grant.apiVersion === 'authorization-grant.aiwg.io/v2';
+        const v2 = grant.apiVersion !== 'authorization-grant.aiwg.io/v1';
+        const approval = grant.apiVersion === 'authorization-grant.aiwg.io/v3'
+          ? [...project.approvals, ...project.retiredApprovals].find(tuple => tuple.principal === grant.signer.principal
+            && tuple.tier === grant.tier && tuple.delegationIds.includes(grant.delegationRef)
+            && `sha256:${publicKeyFingerprint(tuple.publicSpkiDer)}` === grant.keyId) : undefined;
+        if (grant.apiVersion === 'authorization-grant.aiwg.io/v3' && !approval) throw new Error('ARCHIVE_APPROVAL_KEY_UNAVAILABLE');
+        const publicSpkiDer = approval?.publicSpkiDer ?? key.publicKey;
         result.entries.push({ grantId: grant.grantId, effectId: predicate.effectId, writer: segment.writer, principal: v2 ? grant.signer.principal : null,
-          tier: v2 ? grant.tier : 'standard', delegationRef: v2 ? grant.delegationRef : null, publicSpkiDer: key.publicKey, createdAt: grant.createdAt, recordedAt: predicate.recordedAt });
+          tier: v2 ? grant.tier : 'standard', delegationRef: v2 ? grant.delegationRef : null, publicSpkiDer, createdAt: grant.createdAt, recordedAt: predicate.recordedAt });
         if (!archivedHistory(archive).parsed) {
-          const keyId = `sha256:${publicKeyFingerprint(key.publicKey)}`;
+          const keyId = `sha256:${publicKeyFingerprint(publicSpkiDer)}`;
           if (!archivedHistory(archive).blockedSpkis.includes(keyId)) archivedHistory(archive).blockedSpkis.push(keyId);
           if (v2 && !archivedHistory(archive).delegationIds.includes(grant.delegationRef)) archivedHistory(archive).delegationIds.push(grant.delegationRef);
         }

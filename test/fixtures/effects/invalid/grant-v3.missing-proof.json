@@ -1,0 +1,60 @@
+{
+  "apiVersion": "authorization-grant.aiwg.io/v3",
+  "constraints": {
+    "conditions": [],
+    "exclusions": [
+      "secrets",
+      "destructive",
+      "production",
+      "policy-override"
+    ],
+    "maxImpact": "low",
+    "maxUses": 5,
+    "reversible": true
+  },
+  "createdAt": "2026-09-24T10:00:00.000Z",
+  "delegationRef": "operator-standard",
+  "expiresAt": "2026-09-25T10:00:00.000Z",
+  "grantId": "grant-issue-filing-strict",
+  "grantedBy": {
+    "authenticationRef": "local-login:operator",
+    "id": "operator@example.test",
+    "issuer": "test-host",
+    "kind": "human"
+  },
+  "keyId": "sha256:493df02d49b49ebd2c8b2390538f10c933784bc71170ea3c387293455cda388b",
+  "policyVersion": "policy-1",
+  "provenance": {
+    "nativeEventRef": "question:1",
+    "provider": "test",
+    "sessionId": "session-1",
+    "userTurnDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "questionDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "revocation": {
+    "state": "active"
+  },
+  "scope": {
+    "categories": [
+      "tracker.write"
+    ],
+    "environments": [
+      "development"
+    ],
+    "resources": [
+      "issues/**"
+    ],
+    "targets": [
+      "repo:example/repo",
+      "workspace:/synthetic/workspace"
+    ],
+    "verbs": [
+      "create"
+    ]
+  },
+  "signer": {
+    "keyId": "sha256:493df02d49b49ebd2c8b2390538f10c933784bc71170ea3c387293455cda388b",
+    "principal": "approval"
+  },
+  "tier": "standard"
+}

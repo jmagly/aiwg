@@ -11,9 +11,10 @@
 
 import { assertReviewProjection } from '../decision/review/validate.js';
 import { EVIDENCE_RESTRICTED_KEY } from '../evidence/bundle.js';
+import { isEffectSchemaValid } from './schema.js';
 import { EffectLedgerError } from './errors.js';
 
-/** Raw effect payload members. `payload` is allowed only as the DSSE envelope member. */
+/** Raw effect payload members. `payload` is allowed only in DSSE envelopes, including closed compact approvals. */
 const RAW_PAYLOAD_KEY = /^(?:body|rawBody|raw_body|content|text|request|response|payload)$/;
 /** PEM blocks, base64 PKCS#8 Ed25519 private keys, and common token shapes. */
 const RESTRICTED_MATERIAL = /(?:-----BEGIN [A-Z ]*PRIVATE KEY-----|MC4CAQAwBQYDK2Vw|\b(?:aiwg_(?:at|rt)_[A-Za-z0-9_-]{6,}|gh[opsu]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b|\bBearer\s+[A-Za-z0-9._~+/-]{12,})/;
@@ -27,7 +28,8 @@ function visit(value: unknown, parentKey: string | undefined): void {
     for (const item of value) visit(item, parentKey);
   } else if (value && typeof value === 'object') {
     for (const [key, child] of Object.entries(value)) {
-      const envelopePayload = key === 'payload' && parentKey === 'envelope';
+      const envelopePayload = key === 'payload' && (parentKey === 'envelope'
+        || parentKey === 'approvalProof' && isEffectSchemaValid('authorizationApproval', value));
       if (EVIDENCE_RESTRICTED_KEY.test(key) || (!envelopePayload && RAW_PAYLOAD_KEY.test(key))) throw restricted();
       visit(child, key);
     }

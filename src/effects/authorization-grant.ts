@@ -6,11 +6,11 @@ import { assertDigestOnly } from './redaction.js';
 import { isEffectSchemaValid } from './schema.js';
 import type { EffectPredicate } from './types.js';
 
-import type { AuthorizationGrantV1, AuthorizationGrantV2 } from '../policy/hitl-schema-types.js';
-export type { AuthorizationGrantV1, AuthorizationGrantV2 } from '../policy/hitl-schema-types.js';
-export type AuthorizationGrant = AuthorizationGrantV1 | AuthorizationGrantV2;
+import type { AuthorizationGrantV1, AuthorizationGrantV2, AuthorizationGrantV3 } from '../policy/hitl-schema-types.js';
+export type { AuthorizationGrantV1, AuthorizationGrantV2, AuthorizationGrantV3 } from '../policy/hitl-schema-types.js';
+export type AuthorizationGrant = AuthorizationGrantV1 | AuthorizationGrantV2 | AuthorizationGrantV3;
 export type AuthorizationTier = AuthorizationGrantV2['tier'];
-export type ReadAuthorizationGrant = (AuthorizationGrantV1 & { tier: 'standard' }) | AuthorizationGrantV2;
+export type ReadAuthorizationGrant = (AuthorizationGrantV1 & { tier: 'standard' }) | AuthorizationGrantV2 | AuthorizationGrantV3;
 
 /** Normalize only the read view, after verification of the original signed bytes. */
 export function readAuthorizationGrant(grant: AuthorizationGrant): ReadAuthorizationGrant {
@@ -30,7 +30,7 @@ const FORBIDDEN = /(?:^|[^a-z0-9])(?:secrets?|credentials?|tokens?|exfiltrat(?:e
 const ACTION_NAME = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
 
 export function assertAuthorizationGrant(value: unknown): asserts value is AuthorizationGrant {
-  if (!isEffectSchemaValid('authorizationGrant', value) && !isEffectSchemaValid('authorizationGrantV2', value)) throw usageError('Invalid authorization grant', 'grant-schema-invalid');
+  if (!isEffectSchemaValid('authorizationGrant', value) && !isEffectSchemaValid('authorizationGrantV2', value) && !isEffectSchemaValid('authorizationGrantV3', value)) throw usageError('Invalid authorization grant', 'grant-schema-invalid');
   const grant = value as AuthorizationGrant;
   assertDigestOnly(grant);
   const { categories, targets, resources, verbs } = grant.scope;
@@ -40,7 +40,7 @@ export function assertAuthorizationGrant(value: unknown): asserts value is Autho
   }
   const created = Date.parse(grant.createdAt);
   const expiry = grant.expiresAt === 'until-revoked' ? Infinity : Date.parse(grant.expiresAt);
-  const review = grant.apiVersion === 'authorization-grant.aiwg.io/v2' && grant.reviewRequiredBy !== undefined
+  const review = grant.apiVersion !== 'authorization-grant.aiwg.io/v1' && grant.reviewRequiredBy !== undefined
     ? Date.parse(grant.reviewRequiredBy) : created + 1;
   const revoked = grant.revocation.state === 'revoked' ? Date.parse(grant.revocation.revokedAt) : created;
   if (!Number.isFinite(created) || Number.isNaN(expiry) || !Number.isFinite(revoked)

@@ -501,6 +501,155 @@
       }
     },
     {
+      "logicalName": "effects.authorization-grant-v3",
+      "id": "https://aiwg.io/schemas/authorization-grant.aiwg.io/v3",
+      "version": "3.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/effects/AuthorizationGrant.v3.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "schemas.effects.authorizationgrant.v3",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/effects/authorization-grant.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/effects/valid/grant-v3.complete.json"
+        ],
+        "invalid": [
+          "test/fixtures/effects/invalid/grant-v3.missing-proof.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "effects.authorization-approval",
+      "id": "https://aiwg.io/schemas/effects/AuthorizationApproval.v1.schema.json",
+      "version": "1.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/effects/AuthorizationApproval.v1.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "schemas.effects.authorizationapproval.v1",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/effects/authorization-approval.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/effects/valid/approval.compact.json"
+        ],
+        "invalid": [
+          "test/fixtures/effects/invalid/approval.extra-field.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "effects.record-v2",
+      "id": "https://aiwg.io/schemas/effects/EffectRecord.v2.schema.json",
+      "version": "2.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/effects/EffectRecord.v2.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "schemas.effects.effectrecord.v2",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/effects/records.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/effects/valid/record-v2.segment.json",
+          "test/fixtures/effects/valid/record-v2.statement.json"
+        ],
+        "invalid": [
+          "test/fixtures/effects/invalid/record-v2.wrong-grant-version.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
+      "logicalName": "effects.authorization-bundle-v2",
+      "id": "https://aiwg.io/schemas/effects/AuthorizationBundle.v2.schema.json",
+      "version": "2.0.0",
+      "format": "json-schema",
+      "dialect": "https://json-schema.org/draft/2020-12/schema",
+      "lifecycle": "active",
+      "stability": "experimental",
+      "owner": {
+        "id": "aiwg-maintainers"
+      },
+      "authority": {
+        "kind": "canonical",
+        "path": "schemas/effects/AuthorizationBundle.v2.schema.json"
+      },
+      "compatibility": {
+        "mode": "backward"
+      },
+      "consumers": [
+        {
+          "id": "schemas.effects.authorizationbundle.v2",
+          "boundary": "Schema-first authorization validation",
+          "path": "src/effects/authorization-bundle-verifier.ts"
+        }
+      ],
+      "fixtures": {
+        "valid": [
+          "test/fixtures/effects/valid/bundle-v2.mixed.json"
+        ],
+        "invalid": [
+          "test/fixtures/effects/invalid/bundle-v2.missing-checkpoint.json"
+        ]
+      },
+      "publication": {
+        "public": true
+      }
+    },
+    {
       "logicalName": "effects.key-revocation",
       "id": "https://aiwg.io/schemas/effects/EffectKeyRevocation.v1.schema.json",
       "version": "1.0.0",

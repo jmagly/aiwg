@@ -31,7 +31,11 @@ import { decodeSegmentLine } from '../../../src/effects/records.js';
 const fixtureDir = 'test/fixtures/effects';
 const read = (file: string) => JSON.parse(readFileSync(join(fixtureDir, file), 'utf8'));
 const scope = { tenant: 'local', project: 'example/repo', subsystem: 'delivery' as const };
-const schemaFor = (name: string): EffectSchemaName => name.startsWith('record.') ? 'record'
+const schemaFor = (name: string): EffectSchemaName => name.startsWith('approval.') ? 'authorizationApproval'
+  : name.startsWith('grant-v3.') ? 'authorizationGrantV3'
+  : name.startsWith('record-v2.') ? 'recordV2'
+  : name.startsWith('bundle-v2.') ? 'authorizationBundleV2'
+  : name.startsWith('record.') ? 'record'
   : name.startsWith('bundle.') ? 'authorizationBundle'
   : name.startsWith('role-bundle.') ? 'roleBundle'
   : name.startsWith('decision-reconcile.') ? 'decisionReconcile'

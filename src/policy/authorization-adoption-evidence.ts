@@ -11,7 +11,7 @@ export function inspectAdoptionEvidence(plan: Plan, source: string, text: string
   const candidate = (grant: unknown): EvidenceGrant[] => {
     if (!object(grant)) return [];
     if (unknownFields(plan, source, grant, ['apiVersion', 'grantId', 'scope', 'constraints', 'grantedBy', 'provenance', 'questionDigest',
-      'policyVersion', 'createdAt', 'expiresAt', 'revocation', 'supersedes', 'revokes', 'tier', 'keyId', 'delegationRef', 'signer', 'actionDigest', 'reason', 'reviewRequiredBy'])) return [];
+      'policyVersion', 'createdAt', 'expiresAt', 'revocation', 'supersedes', 'revokes', 'tier', 'keyId', 'delegationRef', 'signer', 'actionDigest', 'reason', 'reviewRequiredBy', 'approvalProof'])) return [];
     try { assertAuthorizationGrant(grant); }
     catch {
       finding(plan, source, 'grant', 'Grant is malformed, has unknown fields or contains a prohibited scope.'); return [];
@@ -27,7 +27,7 @@ export function inspectAdoptionEvidence(plan: Plan, source: string, text: string
     plan.unrepresentable.push({ source, field: 'scope', reason: 'Receipt scope digests cannot be inverted into a native grant request.' });
     return [];
   }
-  if (isEffectSchemaValid('authorizationBundle', value)) {
+  if ((isEffectSchemaValid('authorizationBundle', value) || isEffectSchemaValid('authorizationBundleV2', value))) {
     // A bundled root is not an independent trust pin. Do not silently trust self-signed input.
     finding(plan, source, 'trustRoot', 'Offline bundle needs an independently pinned trust root; signatures are not treated as approval.');
     plan.unrepresentable.push({ source, field: 'trustRoot', reason: 'This plan does not load signer custody or trust files; verify the bundle separately before selecting its grant as evidence.' });
@@ -39,7 +39,7 @@ export function inspectAdoptionEvidence(plan: Plan, source: string, text: string
     if (decoded.statement.predicate.authorizationGrant) return candidate(decoded.statement.predicate.authorizationGrant);
     finding(plan, source, 'predicate', 'Signed record contains no reconstructable grant scope.'); return [];
   }
-  if (isEffectSchemaValid('record', value)) {
+  if ((isEffectSchemaValid('record', value) || isEffectSchemaValid('recordV2', value))) {
     const record = value as { predicate?: { authorizationGrant?: unknown } };
     return record.predicate?.authorizationGrant ? candidate(record.predicate.authorizationGrant) : [];
   }
@@ -66,7 +66,7 @@ export function currentEvidence(plan: Plan, entry: EvidenceGrant, entries: Evide
   if (Object.values(g.scope).flat().some(v => /[*?\[\]{}]/.test(v))) {
     finding(plan, source, 'scope', 'Wildcard scope is ambiguous; no proposal is inferred.'); return false;
   }
-  if (g.constraints.conditions.length || g.apiVersion === 'authorization-grant.aiwg.io/v2' && g.tier !== 'standard') {
+  if (g.constraints.conditions.length || g.apiVersion !== 'authorization-grant.aiwg.io/v1' && g.tier !== 'standard') {
     preserve(plan, source, 'constraints', 'Conditions or privileged tier require their existing native review path.'); return false;
   }
   if (entries.some(e => e !== entry && e.grant.grantId === g.grantId && hitlDigest(e.grant) !== hitlDigest(g))) {

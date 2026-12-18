@@ -1,0 +1,104 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicate": {
+    "authorizationGrant": {
+      "apiVersion": "authorization-grant.aiwg.io/v2",
+      "approvalProof": {
+        "payload": "eyJncmFudERpZ2VzdCI6InNoYTI1Njo4MzZhODU1NjQxOGViZGJkNjI0MjJkZTU4ZWNhZWQ0YWJiNzZmMmZkOTgyM2FmMjdjNzNiNmIwY2FmNGY0MmVkIiwibm9uY2UiOiJCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjPSIsInJvdXRpbmVLZXlJZCI6InNoYTI1NjpkYTBkYTVjOWZiNWFkZmI3ZTdkOTk1YTE1NmQ4MTRhZGNiZWIwMjViZWY5Y2RmNmZjYWM4NDA1ZmQxM2ZmNTNlIiwic2NoZW1hVmVyc2lvbiI6ImFpd2cuYXV0aG9yaXphdGlvbi1hcHByb3ZhbC52MSIsInNpZ25lZEF0IjoiMjAyNi0wOS0yNFQxMDowMDowMC4wMDBaIiwid29ya3NwYWNlRGlnZXN0Ijoic2hhMjU2Ojg0YjYxOTIzMzQ2YTljMTI2ZDJlZWVmOTQ0ZDdkODJkZjg4ZTViZTg3M2VlYTE1MWJkMjNmNGNjMTMzMjU4NjUifQ==",
+        "payloadType": "application/vnd.aiwg.authorization-approval.v1+json",
+        "signatures": [
+          {
+            "keyid": "sha256:493df02d49b49ebd2c8b2390538f10c933784bc71170ea3c387293455cda388b",
+            "sig": "mQ515LvpbXrqECViT7srk2cSIDL0p9iOtaMHfXqCWKkKPI1skSyzegRyj6L0OSsQ0NJzySh08RKFLYocyMt2AA=="
+          }
+        ]
+      },
+      "constraints": {
+        "conditions": [],
+        "exclusions": [
+          "secrets",
+          "destructive",
+          "production",
+          "policy-override"
+        ],
+        "maxImpact": "low",
+        "maxUses": 5,
+        "reversible": true
+      },
+      "createdAt": "2026-09-24T10:00:00.000Z",
+      "delegationRef": "operator-standard",
+      "expiresAt": "2026-09-25T10:00:00.000Z",
+      "grantId": "grant-issue-filing-strict",
+      "grantedBy": {
+        "authenticationRef": "local-login:operator",
+        "id": "operator@example.test",
+        "issuer": "test-host",
+        "kind": "human"
+      },
+      "keyId": "sha256:493df02d49b49ebd2c8b2390538f10c933784bc71170ea3c387293455cda388b",
+      "policyVersion": "policy-1",
+      "provenance": {
+        "nativeEventRef": "question:1",
+        "provider": "test",
+        "sessionId": "session-1",
+        "userTurnDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "questionDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "revocation": {
+        "state": "active"
+      },
+      "scope": {
+        "categories": [
+          "tracker.write"
+        ],
+        "environments": [
+          "development"
+        ],
+        "resources": [
+          "issues/**"
+        ],
+        "targets": [
+          "repo:example/repo",
+          "workspace:/synthetic/workspace"
+        ],
+        "verbs": [
+          "create"
+        ]
+      },
+      "signer": {
+        "keyId": "sha256:493df02d49b49ebd2c8b2390538f10c933784bc71170ea3c387293455cda388b",
+        "principal": "approval"
+      },
+      "tier": "standard"
+    },
+    "context": {
+      "grantId": "grant-issue-filing-strict"
+    },
+    "effectId": "eff1_wug7iqsbvxo2qhbucxkjqwfqxwemqwrluf7cmrb4jvqbeq7mzs2a",
+    "idDerivation": "aiwg.effect/v1",
+    "kind": "x.aiwg.authorization-grant",
+    "links": {},
+    "payloadDigest": "sha256:886e5f7fe73c37efc775f8cf70082a885a3445e213178321e72a5039a4560923",
+    "phase": "intent",
+    "prev": "sha256:d32509ae3766cb9ebb3e46472f34dbadbf96d3af836fc0204820108ba0f9283b",
+    "recordedAt": "2026-09-24T10:00:00.000Z",
+    "schemaVersion": "aiwg.effect.record.v2",
+    "scope": {
+      "project": "example/repo",
+      "subsystem": "delivery",
+      "tenant": "local"
+    },
+    "seq": 1,
+    "target": "x-authorization-grant:grant-issue-filing-strict",
+    "writer": "writer-a"
+  },
+  "predicateType": "https://aiwg.io/attestations/effect/v2",
+  "subject": [
+    {
+      "digest": {
+        "sha256": "617a54c63aa9323af4756e46398d5c13e7c4814791d698d3b9aa83de58d2a18f"
+      },
+      "name": "x-authorization-grant:grant-issue-filing-strict"
+    }
+  ]
+}
