@@ -83,7 +83,7 @@ export async function recheckRecoveryCandidates(journal: HostJournal, before: Ho
     const rootPath = projectControlPath(project.workspace.path, 'security/artifact-trust-root.json'), statePath = projectControlPath(project.workspace.path, 'security/artifact-trust-state.json');
     const rootBytes = candidateBytes(rootPath), stateBytes = candidateBytes(statePath);
     if (!rootBytes || !stateBytes) throw new Error('RECOVERY_LIVE_PAIR_MISSING');
-    const root = bootstrapCurrentTrustRoot(rootBytes, project.acceptedRoot.rootSha256).root, state = parsePublicTrustState(stateBytes);
+    const root = bootstrapCurrentTrustRoot(rootBytes, project.acceptedRoot.rootSha256, old?.acceptedRoot?.rootSha256 === project.acceptedRoot.rootSha256 ? 'accepted' : 'candidate').root, state = parsePublicTrustState(stateBytes);
     if (root.signed.version !== project.acceptedRoot.version || state.rootSha256 !== project.acceptedRoot.rootSha256 || state.rootVersion !== project.acceptedRoot.version
       || Date.parse(state.trustedTime) > Date.now() || project.acceptedStateDigest && digest(stateBytes) !== project.acceptedStateDigest) throw new Error('RECOVERY_LIVE_PAIR_MISMATCH');
     const prepared = { registry, project, plan: journal.plan, files, view: before ? { registry: before, digest: journal.registryBefore!, bytes: Buffer.alloc(0) } : null } as PreparedOperation;
@@ -91,7 +91,7 @@ export async function recheckRecoveryCandidates(journal: HostJournal, before: Ho
       const anchor = journal.plan.acceptForward ? acceptedSnapshots(old) : null;
       const oldRoot = anchor?.rootBytes ?? files.find(file => file.path === rootPath)?.before, oldState = anchor?.stateBytes ?? files.find(file => file.path === statePath)?.before;
       if (!oldRoot || !oldState) throw new Error('RECOVERY_OLD_PAIR_MISSING');
-      const previous = bootstrapCurrentTrustRoot(oldRoot, old.acceptedRoot.rootSha256).root;
+      const previous = bootstrapCurrentTrustRoot(oldRoot, old.acceptedRoot.rootSha256, 'accepted').root;
       validateNextBody(previous, root.signed); verifyRootTransition(oldRoot, rootBytes, parsePublicTrustState(oldState));
       if (inspectionProgress(root, previous).missingPossession.length) throw new Error('ROOT_MEMBER_POSSESSION_REQUIRED');
     } else if (journal.operation === 'install' && root.signed.root.keyIds.some(id => !inspectionProgress(root).newQuorum?.validIdentityIds.includes(id))) throw new Error('ROOT_MEMBER_POSSESSION_REQUIRED');

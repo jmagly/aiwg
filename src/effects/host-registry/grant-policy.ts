@@ -21,7 +21,7 @@ export function readHostGrantContext(workspace: string, now: string) {
     stateBytes = optionalPublic(projectControlPath(workspace, 'security/artifact-trust-state.json'));
   } catch { throw new Error('HOST_ROOT_MISMATCH'); }
   if (!rootBytes || !stateBytes || sha256(rootBytes) !== accepted.rootSha256) throw new Error('HOST_ROOT_MISMATCH');
-  const root = bootstrapCurrentTrustRoot(rootBytes, accepted.rootSha256, now).root;
+  const root = bootstrapCurrentTrustRoot(rootBytes, accepted.rootSha256, 'accepted', now).root;
   const state = parsePublicTrustState(stateBytes);
   if (root.signed.version !== accepted.version || state.rootSha256 !== sha256(rootBytes) || state.rootVersion !== accepted.version
     || context.project.acceptedStateDigest && context.project.acceptedStateDigest !== `sha256:${sha256(stateBytes)}`

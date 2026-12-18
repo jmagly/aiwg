@@ -1,3 +1,6 @@
+import { trustSetupGuidance, renderHostTrustResult } from '../../security/trust-setup-guidance.js';
+import { trustAuthoringUsage } from './trust-authoring.js';
+import { trustLifecycleUsage } from './trust-help.js';
 import { createPublicState, updatePublicState, publicStateTarget } from '../../security/trust-public-state.js';
 import { parsePublicTrustState } from '../../effects/host-registry/trust-state.js';
 import { existsSync, statSync, realpathSync } from 'node:fs';
@@ -36,7 +39,7 @@ function usage(): string {
     '',
     'Trust is never inferred from DSSE keyid or embedded outer public keys.',
     'Generic verify never writes trust state. No independent check.',
-    'Public authoring: draft-init, draft-next, export-signing-bytes, attach-signature, inspect-file, inspect-bytes.',
+    trustAuthoringUsage(), trustLifecycleUsage(),
   ].join('\n');
 }
 
@@ -128,7 +131,7 @@ async function trustCommand(ctx: HandlerContext): Promise<HandlerResult> {
       const installed = await installAcceptedTrust({ operation: action, workspace, args: ctx.args });
       const json = ctx.args.includes('--json');
       const review = action === 'repin' && installed.review ? `${JSON.stringify(installed.review.plan, null, 2)}\n` : '';
-      return { exitCode: installed.exitCode, message: json ? JSON.stringify(installed, null, 2) : `${review}${installed.reasonDetail ?? installed.reason}\n${installed.diagnostic}`, rawOutput: json };
+      return { exitCode: installed.exitCode, message: json ? JSON.stringify(installed, null, 2) : `${review}${renderHostTrustResult(installed)}`, rawOutput: json };
     }
   }
   if (action === 'bootstrap') {
@@ -245,7 +248,8 @@ export const artifactVerifyHandler: CommandHandler = {
         const code = Number((error as PublicHostReadError).exitCode) as 2 | 3 | 5 | 6 | 7;
         const result = hostResult(ctx.args[0] === 'trust' && ctx.args[1] === 'status' ? 'status' : 'verify', (error as PublicHostReadError).code, code);
         result.redacted = publicWorkerChannel();
-        return { exitCode: code, message: ctx.args.includes('--json') ? JSON.stringify(result, null, 2) : `${result.reason}\nNo independent check.`, rawOutput: ctx.args.includes('--json') };
+        trustSetupGuidance(result, resolve(ctx.cwd, valueAfter(ctx.args, '--workspace') ?? ctx.cwd));
+        return { exitCode: code, message: ctx.args.includes('--json') ? JSON.stringify(result, null, 2) : renderHostTrustResult(result), rawOutput: ctx.args.includes('--json') };
       }
       return { exitCode: 27, message: ctx.args.includes('--json') ? JSON.stringify({
         schemaVersion: 'aiwg.verify.result.v2', status: 'malformed', exitCode: 27,

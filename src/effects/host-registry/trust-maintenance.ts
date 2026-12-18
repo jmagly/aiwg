@@ -23,7 +23,7 @@ export function acceptedSnapshots(project: HostProject, now = new Date().toISOSt
   if (!accepted || !project.acceptedStateDigest) throw new Error('ACCEPTED_TRUST_SNAPSHOTS_REQUIRED');
   const rootBytes = checkedFile(join(paths.security, 'roots', `${accepted.rootSha256}.json`), paths.account.uid, 32 * 1024 * 1024);
   const stateBytes = checkedFile(join(paths.security, 'states', `${project.acceptedStateDigest.slice(7)}.json`), paths.account.uid, 32 * 1024 * 1024);
-  const root = bootstrapCurrentTrustRoot(rootBytes, accepted.rootSha256, now).root, state = parsePublicTrustState(stateBytes);
+  const root = bootstrapCurrentTrustRoot(rootBytes, accepted.rootSha256, 'accepted', now).root, state = parsePublicTrustState(stateBytes);
   if (digest(stateBytes) !== project.acceptedStateDigest || root.signed.version !== accepted.version || state.rootVersion !== accepted.version
     || state.rootSha256 !== accepted.rootSha256 || Date.parse(state.trustedTime) > Date.parse(now)) throw new Error('ACCEPTED_TRUST_SNAPSHOT_INVALID');
   return { rootBytes, stateBytes, root, state };
@@ -64,7 +64,7 @@ export function maintenanceContext(workspace: string, now = new Date().toISOStri
   const next = after.projects.find(p => p.id === context.project.id);
   if (!root || !state || !next?.acceptedRoot || digest(state) !== next.acceptedStateDigest || sha256(root) !== next.acceptedRoot.rootSha256) throw new Error('TRUST_MAINTENANCE_CANDIDATE_INVALID');
   if (plan.acceptForward) {
-    const candidate = bootstrapCurrentTrustRoot(root, next.acceptedRoot.rootSha256, now).root;
+    const candidate = bootstrapCurrentTrustRoot(root, next.acceptedRoot.rootSha256, 'candidate', now).root;
     validateNextBody(old.root, candidate.signed);
     if (inspectionProgress(candidate, old.root).missingPossession.length) throw new Error('ROOT_MEMBER_POSSESSION_REQUIRED');
     verifyRootTransition(old.rootBytes, root, old.state, now);

@@ -1,0 +1,212 @@
+# Trust-root command syntax
+
+Use these commands to prepare public trust files, review them, and accept them
+on this host. Start with the [operator walkthrough](../security/artifact-trust-operations.md).
+This is the focused continuation of the [CLI reference](reference.md#effect).
+
+`aiwg verify trust --help` and `aiwg effect keys --help` list the public
+syntax, including authoring, adoption and inspection. Subcommands accept
+`--help` too. The detailed constraints below follow the argument parsers.
+
+## Prepare a first root
+
+```text
+aiwg verify trust draft init --out FILE
+  --root-key ID=PUBLIC_FILE --custodian ID=NAME
+  --principal ID --role-file YAML --agent ID --repo OWNER/REPO
+  --environment local|development|test|testnet --expires-at UTC
+  [--root-threshold N] [--issued-at UTC]
+  [--delegation-ref ID] [--delegation-expires-at UTC]
+  [--host-key-id sha256:HEX] [--host-keyring-file FILE] [--approval-ref ID]
+  [--workspace ABS] [--dry-run] [--json]
+```
+
+Repeat `--root-key` and `--custodian` with the same ID sets. With one member,
+the threshold defaults to one. With multiple members, supply it explicitly.
+Public inputs are Ed25519 or uncompressed named P-256 SPKI, as PEM or DER.
+AIWG accepts no root private key. Near-duplicate custodian labels are refused.
+
+`--principal` selects enrolled approval-key metadata. `--approval-ref` selects
+prospective public metadata from an already registered provider; it does not
+enroll a signer. The host-key flags only assert the selected public identity.
+The delegation ID defaults to the compiled role name. Its expiry defaults to
+the root expiry. Omit `--issued-at` to sample the current time.
+
+To include an administrative delegation, add:
+
+```text
+--admin-delegation-ref ID [--admin-principal ID]
+[--admin-host-key-id sha256:HEX] [--admin-host-keyring-file FILE]
+[--admin-approval-ref ID] [--admin-delegation-expires-at UTC]
+[--admin-category CATEGORY]... --admin-resource RESOURCE...
+```
+
+The principal falls back to `--principal`. The default categories are
+`admin.delegation.write`, `admin.policy.write`, and `admin.effect-keys.write`.
+Repeated categories replace that default set. Resources must be explicit
+control paths or registered logical host resources. Administrative scope uses
+the enrolled effects project. It does not use the role's `--repo`.
+An administrative-only init can omit role flags, but still needs a principal.
+
+These optional sets replace the corresponding derived root ceiling:
+
+```text
+--ceiling-asset-type VALUE... --ceiling-namespace VALUE...
+--ceiling-channel VALUE... --ceiling-tier VALUE...
+--ceiling-category VALUE... --ceiling-repo VALUE...
+--ceiling-environment VALUE... --ceiling-resource VALUE...
+```
+
+Here and below, `...` after a flag/value pair means repeat the flag for each
+value. A ceiling limits child delegations; it grants no role approval itself.
+
+## Prepare the next root
+
+```text
+aiwg verify trust draft next --workspace ABS
+  --out FILE --change KIND --expires-at UTC [--issued-at UTC]
+  [change-specific flags] [--dry-run] [--json]
+```
+
+Instead of `--workspace ABS`, supply **both** `--current FILE --state FILE`.
+Never combine these selectors. The current root must be valid and unexpired.
+Each draft makes one edit, advances the version by one, and clears signatures.
+
+| `--change` | Flags for that edit |
+| --- | --- |
+| `add-delegation`, `replace-delegation` | Init's role, principal, assignment, delegation and public-key assertion flags. Add requires an absent delegation ID; replace requires an existing ID. |
+| `remove-delegation` | `--delegation-ref ID`; it must exist and have no children. |
+| `rotate-root-key` | `--old-root-key-id ID --root-key NEW_ID=PUBLIC_FILE --custodian NEW_ID=NAME [--root-threshold N]`; one fresh identity replaces the old member. |
+| `revoke-host-key` | `--key-id sha256:HEX --effective-at UTC --compromised-from UTC --reason TEXT [--compromised-until UTC]`; a known non-root key. |
+| `add-admin-delegation`, `replace-admin-delegation` | The administrative flags above, with `--admin-delegation-ref ID` and `--admin-principal ID` or fallback `--principal ID`. |
+| `change-root-ceiling` | All the ceiling dimensions above are required, even unchanged dimensions. |
+
+Adding a delegation never silently widens the ceiling. Prepare a separate
+ceiling change first if needed. Removing a delegation can invalidate earlier
+grants; it does not describe a compromise window.
+
+## Export, inspect and attach signatures
+
+```text
+aiwg verify trust export-signing-bytes --draft FILE --out FILE
+  [base selector] [--dry-run] [--json]
+aiwg verify trust inspect --file FILE [--role-file YAML]
+  [base selector] [--show-scopes] [--json]
+aiwg verify trust inspect --signing-bytes FILE
+  [base selector] [--show-scopes] [--json]
+aiwg verify trust attach-signature --draft FILE --identity-id ID
+  --signature-file FILE --signature-encoding ed25519-raw|p256-der
+  --payload-sha256 HEX --out FILE [base selector] [--dry-run] [--json]
+```
+
+A base selector is `--workspace ABS` or `--current FILE --state FILE`.
+Next-root export and attachment require the same base used by the draft.
+Inspection can use it to compare old and candidate facts.
+`--file` accepts a draft or signed root; `--signing-bytes` accepts only the
+exact canonical signed body. Choose one. `--role-file` is a file-mode display
+label and must match a delegated digest. It grants no authority.
+
+The payload digest is bare lowercase SHA-256 hex. Sign the exported bytes,
+without an added newline, rather than signing their hash. Ed25519 uses a raw
+signature. P-256 uses DER and SHA-256. Attachment remains a draft until the
+old and new signature requirements and member-possession checks are met.
+The completing attachment emits a signed root. There is no finalize command.
+
+Outputs are new, exclusive mode-0600 files outside live trust/archive
+folders. Use a new output name for each attachment. `--out -` is refused.
+Inspection does not accept `--dry-run`. `--json` emits the authoring report;
+inspection alone never gives local authority.
+
+## Install, update, inspect local state and repin
+
+```text
+aiwg verify trust bootstrap --workspace ABS --root FILE --fingerprint HEX
+  --expected-registry-digest sha256:HEX
+  --first-enrollment --ack-first-enrollment-no-admin --interactive
+  [--dry-run] [--json]
+aiwg verify trust update --workspace ABS --next FILE --fingerprint HEX
+  --expected-registry-digest sha256:HEX
+  --expected-installed-root-sha256 HEX
+  [--interactive | --grant ID | --authorize sha256:HEX] [--dry-run] [--json]
+aiwg verify trust status [--workspace ABS] [--state FILE] [--json]
+aiwg verify trust repin --workspace ABS --previous-root ABS --root ABS
+  --fingerprint HEX --pin-source same-computer|checked-elsewhere --interactive
+  [--ack-same-computer] [--ack-dropped-revocations sha256:HEX]
+  [--expected-registry-digest sha256:HEX] [--dry-run] [--json]
+```
+
+Live bootstrap requires an enrolled key, an absent live pair and explicit
+first-enrollment consent. Current bootstrap does **not** accept `--pin-source`
+or `--ack-same-computer`; those flags belong to repin. Check the bootstrap
+fingerprint separately before filling the command. Use `--json --dry-run`
+to see the full plan. The text preview summarizes the root fingerprint,
+version, custodians and delegations, and prints the command to apply it.
+
+An update publishes the root, state and host acceptance together. A configured
+administrative ceiling requires a grant under the old accepted policy;
+`--interactive` cannot bypass `grant-required`. `--authorize` selects a stored
+proposal by its digest. Do not add new candidate flags to that apply command.
+
+Repin requires an expired accepted root and `terminal-or-grant` host policy.
+It refuses under `grant-required`. The replacement must advance version and
+time and retain identity history. All replacement root members must sign.
+Use `--ack-same-computer` exactly when the pin source is `same-computer`.
+Preview dropped revocations, then supply its exact required acknowledgement.
+Repin still needs a real foreground terminal. It keeps approval bindings by
+delegation ID; read the [residual risk](../security/tiered-authorization-threat-model.md#trust-root-lifecycle-threats).
+
+Public state helpers have a separate, state-only form:
+
+```text
+aiwg verify trust bootstrap --root FILE --fingerprint HEX --state FILE
+aiwg verify trust update --current FILE --next FILE --state FILE
+  --archive-dir ABS [--dry-run]
+```
+
+All these public paths must be outside live control directories. Bootstrap's
+state destination must be absent. Before updating public state, create an
+owned private archive directory. This does not install authorization trust.
+For a journal retry, use the exact returned recovery command; do not combine
+retry flags with new root inputs.
+
+## Adopt an older project
+
+```text
+aiwg effect keys status --workspace ABS [--format text|json] [--json]
+aiwg effect keys inspect --workspace ABS [--format text|json] [--json]
+aiwg effect keys adopt --workspace ABS --tenant TENANT --project PROJECT
+  --expected-config-digest sha256:HEX --expected-registry-digest absent|sha256:HEX
+  --trust existing|none|archive-invalid [trust-specific flags]
+  --subsystem review [group flags] --subsystem job [group flags]
+  --subsystem delivery [group flags] --subsystem custom [group flags]
+  [--prepare-admin-plan ABS] [--interactive] [--dry-run] [--format text|json] [--json]
+```
+
+Use the complete command printed by status. Each subsystem appears once in
+the displayed order. An active group uses `--id ID --kind file --path ABS`,
+or `--id ID --kind keychain --service NAME --account NAME`. Choose exactly
+one identity assertion: `--expected-keyid sha256:HEX`, `--public-key-file ABS`,
+or `--confirm-loaded-key`. The last requires typing the loaded full key ID
+in the foreground terminal. A dormant group contains only `--dormant` and
+must have no existing ring. It grants no future signing authority.
+
+| Trust choice | Flags and effect |
+| --- | --- |
+| `existing` | `--trust-root ABS --trust-state ABS --expected-root-sha256 HEX --expected-root-version N`. Accepts the unchanged valid pair and keeps eligible earlier approvals. |
+| `existing` with policy repair | Add `--next-root ABS --expected-next-root-sha256 HEX`. The predecessor must be cryptographically valid and current; the signed replacement is the next consecutive root. Only unchanged principal and delegation bodies retain host approval. |
+| `none` | No pair flags. All discovered live trust and retained archive history must be absent. |
+| `archive-invalid` | `--trust-root ABS --trust-state ABS --expected-root-file-digest absent|sha256:HEX --expected-state-file-digest absent|sha256:HEX --archive-reason TEXT`. Archives exact invalid bytes before removing the pair. Enrollment is key-only, with no accepted root. |
+
+For valid-root state repair, `--repair-state` additionally binds
+`--expected-state-file-digest absent|sha256:HEX`. Do not archive a valid current
+root to bypass policy or a state-only repair. `--prepare-admin-plan` accepts
+only the existing date-renewal appendix, not arbitrary configuration changes.
+
+Adopt has no `--grant` or `--authorize` shortcut. A non-preview invocation
+requires `--interactive` and a real foreground terminal. Strict approval
+enrollment is not implemented here; changed delegations remain unapproved.
+
+Adopt and live mutation flags use separate tokens (`--flag value`). Authoring
+also accepts `--flag=value`. Dates are real UTC RFC3339 strings ending in `Z`.
+Root/payload pins use bare lowercase hex; file/config/registry digests use
+`sha256:`. Preserve the spelling printed by the CLI.

@@ -1,9 +1,10 @@
+import type { TrustRootKind } from '../../security/trust-setup-guidance.js';
 import { bootstrapCurrentTrustRoot } from './current-root.js';
 // State-only reconciliation never accepts another root or discards channel/time/version evidence.
 import { parseTrustState, sha256, canonicalJson, type ArtifactTrustState } from '../../security/artifact-trust.js';
 import { parsePublicJson } from '../../security/trust-public-io.js';
-export function repairedState(rootBytes: Buffer, states: Buffer[], now = new Date().toISOString()): ArtifactTrustState {
-  const initial = bootstrapCurrentTrustRoot(rootBytes, sha256(rootBytes), now).state;
+export function repairedState(rootBytes: Buffer, states: Buffer[], whichRoot: TrustRootKind, now = new Date().toISOString()): ArtifactTrustState {
+  const initial = bootstrapCurrentTrustRoot(rootBytes, sha256(rootBytes), whichRoot, now).state;
   let trusted = Date.parse(initial.trustedTime);
   for (const bytes of states) {
     parsePublicJson(bytes);

@@ -12,8 +12,8 @@ export function rootQuorumRevocation(prepared: PreparedOperation): boolean {
   const rootFile = prepared.files.find(file => file.path === projectControlPath(old.workspace.path, 'security/artifact-trust-root.json'));
   const stateFile = prepared.files.find(file => file.path === projectControlPath(old.workspace.path, 'security/artifact-trust-state.json'));
   if (!rootFile?.before || !rootFile.after || !stateFile?.before) return false;
-  const current = bootstrapCurrentTrustRoot(rootFile.before, old.acceptedRoot.rootSha256).root;
-  const candidate = bootstrapCurrentTrustRoot(rootFile.after, prepared.project.acceptedRoot.rootSha256).root;
+  const current = bootstrapCurrentTrustRoot(rootFile.before, old.acceptedRoot.rootSha256, 'accepted').root;
+  const candidate = bootstrapCurrentTrustRoot(rootFile.after, prepared.project.acceptedRoot.rootSha256, 'candidate').root;
   verifyRootTransition(rootFile.before, rootFile.after, parsePublicTrustState(stateFile.before));
   if (!isPureRevocationAppend(current, candidate)) return false;
   const expected = structuredClone(prepared.view.registry); expected.revision++;

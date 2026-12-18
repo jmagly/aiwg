@@ -1,4 +1,5 @@
 // Existing verify/trust public authoring routes; private signing stays outside AIWG.
+import { trustSetupGuidance, expiredTrustRootGuidance } from '../../security/trust-setup-guidance.js';
 import { resolve, isAbsolute } from 'node:path';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { projectControlPath } from '../../config/project-artifacts-runtime.mjs';
@@ -21,7 +22,7 @@ const common = ['--workspace', '--current', '--state', '--json', '--dry-run'];
 const role = ['--principal', '--role-file', '--agent', '--repo', '--environment', '--delegation-ref', '--delegation-expires-at', '--host-key-id', '--host-keyring-file', '--approval-ref'];
 const admin = ['--admin-delegation-ref', '--admin-principal', '--admin-host-key-id', '--admin-host-keyring-file', '--admin-approval-ref', '--admin-delegation-expires-at', '--admin-category', '--admin-resource'];
 const edit = ['--out', '--root-key', '--custodian', '--root-threshold', '--issued-at', '--expires-at', ...role, ...admin, ...repeated].filter(flag => !['--root-key', '--custodian'].includes(flag));
-const allowed: Record<AuthoringOperation, string[]> = {
+export const authoringOptions: Record<AuthoringOperation, string[]> = {
   'draft-init': [...common.filter(flag => !['--current', '--state'].includes(flag)), ...edit, '--root-key', '--custodian'],
   'draft-next': [...common, ...edit, '--root-key', '--custodian', '--change', '--old-root-key-id', '--key-id', '--effective-at', '--compromised-from', '--compromised-until', '--reason'],
   'export-signing-bytes': [...common, '--draft', '--out'],
@@ -33,7 +34,7 @@ function parseFlags(args: string[], operation: AuthoringOperation): AuthoringFla
   const flags: AuthoringFlags = new Map();
   for (let index = 0; index < args.length; index++) {
     const at = args[index].indexOf('='), name = at < 0 ? args[index] : args[index].slice(0, at);
-    if (!allowed[operation].includes(name) || flags.has(name) && !repeated.has(name)) throw new Error('Unknown or duplicate trust option');
+    if (!authoringOptions[operation].includes(name) || flags.has(name) && !repeated.has(name)) throw new Error('Unknown or duplicate trust option');
     const value = boolean.has(name) ? 'true' : at >= 0 ? args[index].slice(at + 1) : args[++index];
     if (!value || at < 0 && !boolean.has(name) && value.startsWith('--') || boolean.has(name) && at >= 0
       || /[\u0000-\u001f\u007f]/.test(value)) throw new Error('Invalid or missing trust option value');
@@ -110,6 +111,8 @@ export function trustAuthoringUsage(): string {
     'aiwg verify trust inspect --file FILE | --signing-bytes FILE [--show-scopes] [--json]',
     'Public outputs are exclusive 0600 files. Root private keys remain external.',
     `Choose an explicit expiry; 90-day suggestion: --expires-at ${suggestion}`,
+    ...Object.entries(authoringOptions).map(([operation, flags]) => `${({ 'draft-init': 'draft init', 'draft-next': 'draft next', 'inspect-file': 'inspect --file', 'inspect-bytes': 'inspect --signing-bytes' } as Record<string, string>)[operation] ?? operation} options: ${[...new Set(flags)].join(' ')}`),
+    'Draft commands prepare public trust files; export writes bytes to sign externally; attach checks signatures and finalizes when complete; inspect explains public authority.',
     'No independent check.'].join('\n');
 }
 export async function trustAuthoringCommand(ctx: HandlerContext): Promise<HandlerResult | undefined> {
@@ -117,13 +120,14 @@ export async function trustAuthoringCommand(ctx: HandlerContext): Promise<Handle
   if (!['draft', 'export-signing-bytes', 'attach-signature', 'inspect'].includes(action)) return undefined;
   const operation = (action === 'draft' ? `draft-${ctx.args[2]}` : action === 'inspect'
     ? ctx.args.some(arg => arg === '--signing-bytes' || arg.startsWith('--signing-bytes=')) ? 'inspect-bytes' : 'inspect-file' : action) as AuthoringOperation;
-  let result = hostResult(Object.hasOwn(allowed, operation) ? operation : 'draft-init', 'INVALID_AUTHORING_INPUT', 2);
+  let result = hostResult(Object.hasOwn(authoringOptions, operation) ? operation : 'draft-init', 'INVALID_AUTHORING_INPUT', 2);
   let failure: string | undefined;
+  let workspace = ctx.cwd;
   try {
-    if (!Object.hasOwn(allowed, operation)) throw new Error('Expected draft init or next');
+    if (!Object.hasOwn(authoringOptions, operation)) throw new Error('Expected draft init or next');
     const flags = parseFlags(ctx.args.slice(action === 'draft' ? 3 : 2), operation);
     if (ctx.dryRun) flags.set('--dry-run', ['true']);
-    const workspace = optional(flags, '--workspace') ?? ctx.cwd;
+    workspace = optional(flags, '--workspace') ?? ctx.cwd;
     let root: ArtifactTrustRoot, current: ArtifactTrustRoot | undefined, draft: TrustDraft | undefined;
     let inputKind: 'flags' | 'draft' | 'root' | 'signing-bytes' = 'flags';
     let finalBytes: Buffer | undefined;
@@ -203,7 +207,22 @@ export async function trustAuthoringCommand(ctx: HandlerContext): Promise<Handle
         : ['--workspace', workspace]);
     }
     if (finalBytes) { result.rootSha256 = sha256(finalBytes); result.authoring.finalFingerprint = `sha256:${sha256(finalBytes)}`; }
-    if (result.authoring.finalFingerprint) result.authoring.report.fingerprintAdvice += ' Install requires an independently checked fingerprint and explicit pin source.';
+    if (operation === 'inspect-file' && expired) {
+      const { readPublicHostContext } = await import('../../security/trust-host-read.mjs');
+      let accepted: string | undefined;
+      if (!publicWorkerChannel()) { try { accepted = readPublicHostContext(workspace)?.project.acceptedRoot?.rootSha256; } catch { /* Status diagnoses host metadata. */ } }
+      Object.assign(result, expiredTrustRootGuidance(!accepted ? 'initial' : finalBytes && accepted === sha256(finalBytes) ? 'accepted' : 'candidate'));
+    }
+    if (operation === 'inspect-file' && finalBytes && complete && !current && !expired) {
+      const { readPublicHostContext } = await import('../../security/trust-host-read.mjs');
+      // Public inspection remains usable when local acceptance metadata needs repair.
+      let context: ReturnType<typeof readPublicHostContext> = null;
+      if (!publicWorkerChannel()) { try { context = readPublicHostContext(workspace); } catch { /* Status diagnoses the host prerequisite. */ } }
+      result.remediationArgv = context && !context.project.acceptedRoot
+        ? ['aiwg', 'verify', 'trust', 'bootstrap', '--workspace', resolve(workspace), '--root', resolve(ctx.cwd, required(flags, '--file')), '--fingerprint', 'REPLACE_WITH_SEPARATELY_CHECKED_SHA256', '--expected-registry-digest', context.digest, '--interactive', '--dry-run']
+        : ['aiwg', 'effect', 'keys', 'status', '--workspace', resolve(workspace)];
+    }
+    if (result.remediationArgv.includes('bootstrap')) result.reasonDetail = 'Bootstrap will ask for first-enrollment acknowledgements because no accepted administrative authority exists yet.';
     if (publicWorkerChannel()) {
       result.redacted = true; result.remediationArgv = [];
       if (result.authoring.createdOutput) result.authoring.createdOutput.operatorPath = null;
@@ -217,6 +236,8 @@ export async function trustAuthoringCommand(ctx: HandlerContext): Promise<Handle
     const exit = error instanceof Error && 'exitCode' in error && [2, 3, 5, 6, 7].includes(Number(error.exitCode)) ? Number(error.exitCode) as 2 | 3 | 5 | 6 | 7 : 2;
     result = hostResult(result.operation, code, exit);
     if (publicWorkerChannel()) { result.redacted = true; failure = undefined; }
+    trustSetupGuidance(result, workspace);
+    if (result.reasonDetail) failure = undefined;
   }
   const json = ctx.args.includes('--json');
   return { exitCode: result.exitCode, message: json ? JSON.stringify(result, null, 2) : [failure, renderTrustResult(result)].filter(Boolean).join('\n'), rawOutput: json };

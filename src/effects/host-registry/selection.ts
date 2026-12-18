@@ -58,7 +58,7 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
     const maintenance = maintenanceContext(session.projectDir);
     const bytes = maintenance?.rootBytes ?? optionalPublic(rootFile), stateBytes = maintenance?.stateBytes ?? optionalPublic(stateFile);
     if (!bytes || !stateBytes || sha256(bytes) !== project.acceptedRoot.rootSha256) throw conflict('HOST_ROOT_MISMATCH');
-    const boot = bootstrapCurrentTrustRoot(bytes, project.acceptedRoot.rootSha256);
+    const boot = bootstrapCurrentTrustRoot(bytes, project.acceptedRoot.rootSha256, 'accepted');
     const state = parsePublicTrustState(stateBytes);
     if (boot.root.signed.version !== project.acceptedRoot.version || state.rootSha256 !== sha256(bytes) || state.rootVersion !== project.acceptedRoot.version
       || project.acceptedStateDigest && project.acceptedStateDigest !== `sha256:${sha256(stateBytes)}`

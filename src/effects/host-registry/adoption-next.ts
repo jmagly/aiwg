@@ -12,7 +12,7 @@ export function adoptionNext(previousBytes: Buffer, stateBytes: Buffer, candidat
   validateNextBody(previous, candidate.signed);
   const progress = inspectionProgress(candidate, previous);
   if (!progress.newQuorum?.satisfied || !progress.oldQuorum?.satisfied || progress.missingPossession.length) throw new Error('ROOT_MEMBER_POSSESSION_REQUIRED');
-  bootstrapCurrentTrustRoot(candidateBytes, sha256(candidateBytes));
+  bootstrapCurrentTrustRoot(candidateBytes, sha256(candidateBytes), 'candidate');
   const transition = verifyRootTransition(previousBytes, candidateBytes, parsePublicTrustState(stateBytes));
   return { root: candidate, state: Buffer.from(canonicalJson(transition.state) + '\n') };
 }

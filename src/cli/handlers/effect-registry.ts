@@ -1,3 +1,4 @@
+import { EffectLedgerError } from '../../effects/errors.js';
 import { preparePolicyRecapture, isPolicyRecapture } from '../../effects/host-registry/policy-recapture.js';
 // Registry lifecycle dispatch precedes the legacy effect argument parser to preserve grouped flags.
 import { resolve } from 'node:path';
@@ -32,7 +33,7 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
     const args = parseRegistryArgs(ctx.args.slice(recapture ? 3 : 2));
     const workspace = args.flags.has('workspace') ? absolute(args, 'workspace') : resolve(ctx.cwd);
     if (['init', 'status'].includes(verb) && (await effectSession(workspace, 'custom', deps)).deps.keyStore) return null;
-    if (recapture && !args.flags.has('workspace')) args.flags.set('workspace', workspace);
+    if ((recapture || verb === 'init') && !args.flags.has('workspace')) args.flags.set('workspace', workspace);
     if (args.flags.has('repin-tool') && !args.flags.has('workspace')) args.flags.set('workspace', workspace);
     if ((recapture || args.flags.has('repin-tool')) && !['interactive', 'grant', 'authorize'].some(flag => args.flags.has(flag))) args.flags.set('dry-run', true);
     const existing = args.flags.has('retry') || verb === 'adopt' ? null : await selectedProposal(workspace, args);
@@ -65,12 +66,13 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
       const prepared = await prepareRetirement(args, verb);
       result = args.flags.has('dry-run') ? operationOutput(prepared, true) : await authorizeOperation(prepared, args, interaction);
     } else {
-      throw new Error(`REGISTRY_OPERATION_NOT_IMPLEMENTED: ${verb}; use keys inspect to review prerequisites`);
+      throw new Error(`REGISTRY_OPERATION_NOT_IMPLEMENTED: ${verb} isn't available.`);
     }
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'HOST_REGISTRY_UNAVAILABLE';
-    const typedCode = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
-    const code = typedCode ?? /^[A-Z][A-Z0-9_]{0,127}(?=[:.]|$)/.exec(detail)?.[0] ?? 'REGISTRY_INPUT_REFUSED';
+    const category = error instanceof EffectLedgerError ? error.reason ?? error.code : undefined;
+    const typedCode = category?.toUpperCase().replaceAll('-', '_') ?? (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code.toUpperCase().replaceAll('-', '_') : undefined);
+    const code = (typedCode && /^[A-Z][A-Z0-9_]{0,127}$/.test(typedCode) ? typedCode : undefined) ?? /^[A-Z][A-Z0-9_]{0,127}(?=[:.]|$)/.exec(detail)?.[0] ?? 'REGISTRY_INPUT_REFUSED';
     result = hostResult(verb as HostOutput['operation'],
       code, registryErrorCode(error));
     result.reasonDetail = explainRegistryError(code, detail);
@@ -78,6 +80,7 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
     const targetIndex = ctx.args.indexOf('--workspace');
     const failedWorkspace = targetIndex >= 0 ? resolve(ctx.args[targetIndex + 1] ?? ctx.cwd) : resolve(ctx.cwd);
     result.remediationArgv = ['aiwg', 'effect', 'keys', 'inspect', '--workspace', failedWorkspace, '--format', 'json'];
+    if (code === 'REGISTRY_OPERATION_NOT_IMPLEMENTED' && !publicWorkerChannel()) result.remediationArgv = (await registryStatus(failedWorkspace)).remediationArgv;
     if (verb === 'adopt' && !publicWorkerChannel()) {
       try {
         const failed = parseRegistryArgs(ctx.args.slice(2));
@@ -90,6 +93,10 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
       } catch { /* Unsafe or ambiguous observations must retain the inspect prerequisite. */ }
     }
   }
+  if (verb === 'init' && ['HOST_ACCEPTANCE_UNAVAILABLE', 'HOST_PROJECT_NOT_ENROLLED'].includes(result.reason) && !publicWorkerChannel()) {
+    const target = ctx.args.indexOf('--workspace');
+    result = await registryStatus(target >= 0 ? resolve(ctx.args[target + 1]) : resolve(ctx.cwd)); result.operation = 'init';
+  }
   result.redacted = publicWorkerChannel();
   if (result.redacted) {
     result.remediationArgv = []; result.adoptArgv = []; result.administrativePaths = [];
@@ -99,5 +106,5 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
   validateShape('output', result);
   const json = ctx.args.includes('--json') || ctx.args[ctx.args.indexOf('--format') + 1] === 'json';
   const next = result.remediationArgv.length ? `\nNext: ${shellCommand(result.remediationArgv)}` : '';
-  return { exitCode: result.exitCode, message: json ? JSON.stringify(result, null, 2) : `${result.review ? JSON.stringify(result.review, null, 2) + '\n' : ''}${verb === 'status' ? registryStatusMessage(result) : result.reasonDetail ?? result.reason}\n${result.diagnostic}${next}`, rawOutput: true };
+  return { exitCode: result.exitCode, message: json ? JSON.stringify(result, null, 2) : `${result.review ? JSON.stringify(result.review, null, 2) + '\n' : ''}${(verb === 'status' || ['inspect', 'init'].includes(verb) && result.exitCode !== 0 && !result.reasonDetail) ? registryStatusMessage(result) : result.reasonDetail ?? result.reason}\n${result.diagnostic}${next}`, rawOutput: true };
 }

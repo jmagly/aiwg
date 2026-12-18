@@ -1,3 +1,5 @@
+import { trustSetupGuidance } from './trust-setup-guidance.js';
+import { trustInstallPreview } from './trust-install-preview.js';
 import { initialApprovals } from '../effects/host-registry/initial-approvals.js';
 import { prepareTrustRepin } from './trust-repin.js';
 import { acceptedSnapshots } from '../effects/host-registry/trust-maintenance.js';
@@ -64,7 +66,7 @@ export async function prepareTrustInstall(request: PairedTrustInstallRequest): P
     if (!project.acceptedRoot || !beforeRoot || sha256(beforeRoot) !== project.acceptedRoot.rootSha256
       || required(args, 'expected-root-sha256') !== project.acceptedRoot.rootSha256
       || required(args, 'expected-state-file-digest') !== (beforeState ? byteDigest(beforeState) : 'absent')) throw new Error('HOST_ROOT_MISMATCH');
-    candidate = bootstrapCurrentTrustRoot(beforeRoot, project.acceptedRoot.rootSha256).root;
+    candidate = bootstrapCurrentTrustRoot(beforeRoot, project.acceptedRoot.rootSha256, 'accepted').root;
     if (candidate.signed.version !== project.acceptedRoot.version) throw new Error('HOST_ROOT_MISMATCH');
     afterRoot = beforeRoot;
     const snapshots = beforeState ? [beforeState] : [];
@@ -77,7 +79,7 @@ export async function prepareTrustInstall(request: PairedTrustInstallRequest): P
     // Digest-bound accepted state history is the only source of missing trusted channels/time.
     const oldState = context.project.acceptedRoot;
     if (!oldState) throw new Error('HOST_ROOT_NOT_ACCEPTED');
-    afterState = Buffer.from(canonicalJson(repairedState(beforeRoot, snapshots)) + '\n');
+    afterState = Buffer.from(canonicalJson(repairedState(beforeRoot, snapshots, 'accepted')) + '\n');
   } else {
     const candidatePath = absolute(args, request.operation === 'bootstrap' ? 'root' : 'next');
     const bytes = optionalPublic(candidatePath); if (!bytes) throw new Error('TRUST_CANDIDATE_MISSING');
@@ -102,11 +104,11 @@ export async function prepareTrustInstall(request: PairedTrustInstallRequest): P
       validateNextBody(previous, candidate.signed);
       pureRevocation = isPureRevocationAppend(previous, candidate);
       const transition = verifyRootTransition(previousBytes!, bytes, state);
-      afterState = Buffer.from(canonicalJson(forward ? repairedState(bytes, [previousStateBytes!, beforeState!]) : transition.state) + '\n');
+      afterState = Buffer.from(canonicalJson(forward ? repairedState(bytes, [previousStateBytes!, beforeState!], 'candidate') : transition.state) + '\n');
     } else {
       if (!args.flags.has('first-enrollment') || !args.flags.has('ack-first-enrollment-no-admin') || !args.flags.has('interactive')) throw new Error('FIRST_ENROLLMENT_ACKNOWLEDGEMENT_REQUIRED');
       if (beforeRoot || beforeState) throw new Error('FIRST_INSTALL_REQUIRES_ABSENT_LIVE_PAIR: adopt the existing pair first');
-      afterState = Buffer.from(canonicalJson(bootstrapCurrentTrustRoot(bytes, fingerprint).state) + '\n');
+      afterState = Buffer.from(canonicalJson(bootstrapCurrentTrustRoot(bytes, fingerprint, 'initial').state) + '\n');
     }
     const progress = inspectionProgress(candidate, previous);
     const requiredMembers = previous ? candidate.signed.root.keyIds.filter(id => !previous!.signed.root.keyIds.includes(id)) : candidate.signed.root.keyIds;
@@ -130,9 +132,9 @@ export async function prepareTrustInstall(request: PairedTrustInstallRequest): P
     }),
   ];
   const prepared: PreparedOperation = { registry, plan, files, project, view, recheck: async () => {
-    bootstrapCurrentTrustRoot(afterRoot, sha256(afterRoot));
+    bootstrapCurrentTrustRoot(afterRoot, sha256(afterRoot), repair ? 'accepted' : context.project.acceptedRoot ? 'candidate' : 'initial');
     if (!repair && context.project.acceptedRoot && previousBytes && previousStateBytes) {
-      bootstrapCurrentTrustRoot(previousBytes, context.project.acceptedRoot.rootSha256);
+      bootstrapCurrentTrustRoot(previousBytes, context.project.acceptedRoot.rootSha256, 'accepted');
       verifyRootTransition(previousBytes, afterRoot, parsePublicTrustState(previousStateBytes));
     }
     const current = await acceptedPolicyLayers(context.project);
@@ -148,7 +150,11 @@ async function applyAcceptedTrust(request: PairedTrustInstallRequest): Promise<H
   const prepared = await selectedProposal(request.workspace, args) ?? await prepareTrustInstall(request);
   if (!['install', 'update', 'repair-state', 'repin'].includes(prepared.plan.operation)
     || (request.operation === 'repin') !== (prepared.plan.operation === 'repin')) throw new Error('PROPOSAL_OPERATION_MISMATCH');
-  if (args.flags.has('dry-run')) return operationOutput(prepared, true);
+  if (args.flags.has('dry-run')) {
+    const result = operationOutput(prepared, true);
+    trustInstallPreview(result, prepared, request.args);
+    return result;
+  }
   if (rootQuorumRevocation(prepared)) {
     const result = await commitOperation(prepared, { method: 'root-quorum-revocation', planDigest: objectDigest(prepared.plan), receiptEffectIds: [], at: new Date().toISOString() });
     result.reason = 'ROOT_QUORUM_REVOCATION_ACCEPTED'; result.earlierApprovalsPreserved = false;
@@ -170,6 +176,7 @@ export async function installAcceptedTrust(request: PairedTrustInstallRequest): 
     const result = hostResult(request.operation === 'bootstrap' ? 'install' : request.operation, reason, registryErrorCode(error));
     result.reasonDetail = error instanceof Error ? error.message : 'Trust installation refused';
     result.remediationArgv = ['aiwg', 'effect', 'keys', 'inspect', '--workspace', request.workspace, '--format', 'json'];
+    trustSetupGuidance(result, request.workspace);
     return result;
   }
 }
