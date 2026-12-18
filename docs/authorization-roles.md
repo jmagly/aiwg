@@ -2,12 +2,7 @@
 
 Moving an older project over? Start with the read-only
 [adoption plan](configuration/hitl-authorization.md#move-an-older-project-to-the-current-authorization-model).
-It shows what you have and what needs approval, and grants nothing.
-
-OpsRole and WorkflowRole access profiles restrict tool use, paths, blast radius,
-HITL categories, gates and audit level. They complement worker selection roles
-(`coding`, `reasoning`, `efficiency`). A selection role chooses a model; a signed
-access profile limits what that worker may do.
+OpsRole and WorkflowRole limit tools, paths, blast radius, HITL, gates and audit; selection roles choose a model.
 
 Role compilation uses the existing default-deny authorization evaluator, worker
 execution permissions, brief scope and HITL resolver. Deny wins over allow.
@@ -18,6 +13,14 @@ tool allow list allows no tools. `allowed_paths` contains relative path prefixes
 worker brief `allowedPaths` globs narrow those prefixes further. Symlink targets
 must satisfy the same path ceilings. The signed management grant covers only role changes and assignments, plus an opaque role digest. It confers no operational effect authority. Roles do not authorize actions automatically:
 required gates still escalate, and existing platform/HITL restrictions still apply.
+
+## Set up trust roots
+
+Use the [trust-root operations guide](security/artifact-trust-operations.md).
+Unchanged valid-root adopt keeps eligible earlier approvals. With `--next-root`,
+only unchanged principals and delegation bodies keep host approval; changed ones await strict enrollment.
+Repin keeps bindings by delegation ID even if bodies change. Role delegations cover one exact digest;
+different roles may share permissions. One-person setup has no independent check.
 
 ## Platforms
 
@@ -89,12 +92,9 @@ permissions, agent assignment, signer and delegation. Only an explicit native
 confirmation records a standard-tier v2 grant in the existing effect ledger.
 There is no CLI flag that creates a grant or substitutes text approval.
 
-The signing key must belong to the named trust-root principal and delegation.
-The delegation must cover standard tier, the repository, environment, resource
-prefixes, `role.change`, `role.assign`, the compiled HITL categories, every
-`role.tool.<lowercase-tool>` category, and `role.blast.<ceiling>`. A role wider
-than that delegation escalates with `authorization-tier-unavailable`; an
-administrative grant cannot be used to bypass this restriction in this slice.
+The signing key must belong to the named trust-root principal and delegation. Each role delegation names one literal digest, checked at capture and final signing against the grant's
+sole role resource. Wildcards cannot match. The repository, environment, assignment and permissions
+must also fit. A wider or edited role needs its own delegation and approval; administrative grants cannot bypass this.
 The administrative action helper consumes a single-use receipt. Role compilation
 and launch verification need a durable, revocable widening attestation bound to
 the role and assignment; replaying or ignoring that receipt is insufficient.

@@ -25,14 +25,14 @@ function repinPair(project: HostProject, previousBytes: Buffer, stateBytes: Buff
   if (!['same-computer', 'checked-elsewhere'].includes(pinSource) || (pinSource === 'same-computer') !== ackSameComputer) throw new Error('PIN_SOURCE_ACKNOWLEDGEMENT_REQUIRED');
   const previous = parseTrustRoot(previousBytes), state = parsePublicTrustState(stateBytes), now = new Date().toISOString();
   // Historical verification proves the old signatures without pretending that expired authority is current.
-  bootstrapCurrentTrustRoot(previousBytes, project.acceptedRoot.rootSha256, previous.signed.issuedAt);
+  bootstrapCurrentTrustRoot(previousBytes, project.acceptedRoot.rootSha256, 'accepted', previous.signed.issuedAt);
   if (sha256(previousBytes) !== project.acceptedRoot.rootSha256 || previous.signed.version !== project.acceptedRoot.version
     || state.rootSha256 !== project.acceptedRoot.rootSha256 || state.rootVersion !== project.acceptedRoot.version
     || !project.acceptedStateDigest || byteDigest(stateBytes) !== project.acceptedStateDigest) throw new Error('HOST_ROOT_MISMATCH');
   if (Date.parse(now) < Date.parse(previous.signed.expiresAt)) throw new Error('REPIN_REQUIRES_EXPIRED_ROOT');
   if (Date.parse(state.trustedTime) > Date.parse(now)) throw new Error('TRUSTED_TIME_ROLLBACK');
   parsePublicTrustRoot(candidateBytes);
-  const candidate = bootstrapCurrentTrustRoot(candidateBytes, sha256(candidateBytes), now).root;
+  const candidate = bootstrapCurrentTrustRoot(candidateBytes, sha256(candidateBytes), 'candidate', now).root;
   if (candidate.signed.version !== previous.signed.version + 1 || Date.parse(candidate.signed.issuedAt) <= Date.parse(previous.signed.issuedAt)
     || Date.parse(candidate.signed.issuedAt) < Date.parse(state.trustedTime)) throw new Error('REPIN_REQUIRES_FORWARD_VERSION_AND_TIME');
   for (const identity of previous.signed.identities) {
@@ -45,7 +45,7 @@ function repinPair(project: HostProject, previousBytes: Buffer, stateBytes: Buff
   const expected = dropped.length ? objectDigest({ previousRoot: byteDigest(previousBytes), previousState: byteDigest(stateBytes),
     candidate: byteDigest(candidateBytes), fingerprint: sha256(candidateBytes), pinSource, droppedRevocations: dropped }) : null;
   if (acknowledgement !== expected && !(allowPreview && !acknowledgement)) throw new Error(`DROPPED_REVOCATIONS_ACKNOWLEDGEMENT_REQUIRED: --ack-dropped-revocations ${expected}`);
-  return { previous, candidate, state: Buffer.from(canonicalJson(repairedState(candidateBytes, [stateBytes], now)) + '\n'), dropped, expected };
+  return { previous, candidate, state: Buffer.from(canonicalJson(repairedState(candidateBytes, [stateBytes], 'candidate', now)) + '\n'), dropped, expected };
 }
 
 export async function prepareTrustRepin(workspace: string, args: RegistryArgs): Promise<PreparedOperation> {

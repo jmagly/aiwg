@@ -15,11 +15,11 @@ export async function prepareInit(args: RegistryArgs): Promise<PreparedOperation
   if (args.flags.has('provision')) throw new Error('PROVISIONING_REQUIRES_REGISTERED_MANAGED_SOURCE_PLAN');
   if (args.groups.length !== 1 || [...args.groups[0].flags.keys()].some(flag => flag !== 'expected-keyid')) throw new Error('Supply one --subsystem without provider group fields');
   const workspace = absolute(args, 'workspace'), subsystem = args.groups[0].subsystem;
+  const context = readPublicHostContext(workspace, true)!;
   const session = await effectSession(workspace, subsystem);
   const { provider } = await selectedProvider(session, true);
   const pin = args.groups[0].flags.get('expected-keyid');
   if (pin && pin !== `sha256:${publicKeyFingerprint(provider.publicSpkiDer)}`) throw new Error('GENESIS_EXPECTED_KEYID_MISMATCH');
-  const context = readPublicHostContext(workspace, true)!;
   const view = await readJevRegistry();
   if (!view || view.digest !== context.digest || args.flags.has('expected-registry-digest') && view.digest !== required(args, 'expected-registry-digest')) throw new Error('REGISTRY_CAS_CONFLICT');
   const file = projectAiwgPath(workspace, 'effects', subsystem, 'keyring.json');

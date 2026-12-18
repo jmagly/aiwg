@@ -2,6 +2,8 @@
 import { isAbsolute, resolve } from 'node:path';
 import type { HostSubsystem } from './schema-types.js';
 export const SUBSYSTEMS: HostSubsystem[] = ['review', 'job', 'delivery', 'custom'];
+// Intentionally hidden: reserved parser inputs have no implemented lifecycle operation.
+export const hiddenRegistryFlags = ['show-locators', 'probe', 'stage-public', 'record-file', 'record-kind', 'out'] as const;
 const groupValues = new Set(['id', 'kind', 'path', 'service', 'account', 'expected-keyid', 'public-key-file']);
 const groupBooleans = new Set(['dormant', 'confirm-loaded-key']);
 const values = new Set(['workspace', 'tenant', 'project', 'expected-config-digest', 'expected-registry-digest', 'trust', 'trust-root', 'trust-state',

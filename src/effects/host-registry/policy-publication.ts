@@ -26,7 +26,7 @@ export async function recheckPolicyPublication(prepared: PreparedOperation, read
     const rootBytes = optionalPublic(rootPath), stateBytes = optionalPublic(statePath);
     if (!rootBytes || !stateBytes || sha256(rootBytes) !== consumer.acceptedRoot.rootSha256
       || consumer.acceptedStateDigest && digest(stateBytes) !== consumer.acceptedStateDigest) throw new Error('HOST_ROOT_MISMATCH');
-    const root = bootstrapCurrentTrustRoot(rootBytes, consumer.acceptedRoot.rootSha256).root;
+    const root = bootstrapCurrentTrustRoot(rootBytes, consumer.acceptedRoot.rootSha256, 'accepted').root;
     const state = parsePublicTrustState(stateBytes);
     if (state.rootVersion !== consumer.acceptedRoot.version || state.rootSha256 !== consumer.acceptedRoot.rootSha256 || Date.parse(state.trustedTime) > Date.now()) throw new Error('HOST_ROOT_MISMATCH');
     const layers = (await loadHitlLayers(consumer.workspace.path, { readConfig: async directory => {

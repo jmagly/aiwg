@@ -18,7 +18,7 @@ are repository evidence, not proof that a deployed provider enforces a boundary.
 
 | Anchor / holder | Protection and compromise impact | Rotation / recovery | Tested evidence |
 | --- | --- | --- | --- |
-| Initial root and its independent digest / operator and root custodians | Separately authenticated distribution and protected local root/state are assumptions; replacing both defeats the pin. Self-signature does not establish initial identity. | Independent bootstrap ceremony if root quorum is lost; never lower the old threshold. | Initial ceremony and hostile root/state replacement together: **uncovered**. Later candidate rejection: C1 below. |
+| Initial root and its independent digest / operator and root custodians | Trusted distribution and protected host acceptance are assumptions. Host acceptance pins root digest/version; a hostile account can replace the registry too. Self-signature does not establish initial identity. | No lost-quorum recovery. Use a new root in a fresh supported installation and approve roles again. | Initial ceremony and hostile root/state replacement together: **uncovered**. Later candidate rejection: C1 below. |
 | Offline root signing keys / root custodians | Offline custody and independent groups are operational requirements; root quorum compromise can authorize attacker principals and scope. AIWG does not attest hardware custody. | Next consecutive root signed by old and new thresholds; retain suspect evidence. | Transition behavior C1; physical custody and quorum-loss recovery: **uncovered**. |
 | Standard/admin host effect keys / designated delegated principals | Existing host key provider; possession permits signing within delegated scope. A compromised host may forge capture provenance. | Revoke affected key/time/scope through next signed root; rotate the existing effect keyring. | C2–C4; real custody recovery drill: **uncovered**. |
 | Separate emergency key / emergency custodians | Must not alias a standard/admin key. Compromise permits bounded emergency actions and false notifications/review evidence within authority. | Effective key revocation ends active emergency authority; preserve history and review. | C5, C18; hardware separation/custody: **uncovered**. |
@@ -27,9 +27,10 @@ are repository evidence, not proof that a deployed provider enforces a boundary.
 
 ### What authenticates the authenticator?
 
-The authorization root is authenticated by the operator's independent initial
-pin, followed by consecutive dual-threshold root transitions. Its self-signature
-only proves internal consistency. The local root digest/version and monotonic
+The operator chooses the initial pin; consecutive dual-threshold transitions
+authenticate later roots. An independently checked first pin supplies a separate
+anchor. A one-person pin on the same computer has no independent check. The
+root's self-signature only proves internal consistency. The local root digest/version and monotonic
 trusted time authenticate subsequent reads **only while their state is trusted**.
 Storing a root and its digest on the same attacker-writable disk does not solve
 bootstrap trust. A root supplied inside a proof bundle is not an independent pin.
@@ -70,7 +71,7 @@ proof gate does not mandate proofs for every worker.
 | Stage | Authenticator / source | Failure behavior and limit |
 | --- | --- | --- |
 | Initial verifier and pin | Independent operator distribution; host integrity assumption | Stop if provenance is unknown; no self-pinning from a bundle. Not automatically enforced against root host compromise. |
-| Root transition | Existing pinned state, consecutive version, old/new signature thresholds | Refuse unsigned, changed-reference or rollback candidates. A crash between root/state replacements causes mismatch and refusal. |
+| Root transition | Existing pinned state, consecutive version, old/new signature thresholds | Refuse unsigned, changed-reference or rollback candidates. Registry-last journaling retains exact snapshots; pending or mismatched pairs refuse. |
 | Grant | Existing ledger signature, payload binding, keyring, pinned principal, delegation and revocation | Reject invalid authority; ledger integrity failures suppress durable grants. Derived indexes are not authority. |
 | Administrative action | Current governing layers, tier ceilings, independent approval threshold, exact input digest/scope | Refuse missing or stale authority before writes; consumed authority is not refunded after execution failure. |
 | Role | Exact YAML digest, assignment, workspace and signed grant record | Refuse edits/reassignment, expired/revoked or missing history. Qualification is required for enforcing tools/paths/gates/audit. |
@@ -136,6 +137,54 @@ found; it is not a claim that an operational recommendation is enforced.
 | C31 Host network namespace / egress proxy | All roles unshare net; enabled roles use a per-launch CONNECT socket via a loopback relay. Resolve once, reject every nonpublic/host-interface answer set, connect to a checked numeric IP; never inherit upstream proxies. Strict deny includes vendor inference. | [worker-role-network.test.ts](../../test/integration/worker-role-network.test.ts): host abstract sockets, loopback and LAN isolation, proxy private/mixed/rebinding refusal, injected public egress, argv/stdio/status and signal cleanup. [worker-role-proxy.test.ts](../../test/unit/models/worker-role-proxy.test.ts): mapped/NAT64/CGNAT/host-interface policy, bounded headers, DNS jobs, deadlines, capacity and content-free refusal audits. Argument files are deleted before vendor start; abandoned preparation leases expire. Host SIGKILL may leave socket names, reaped on next launch. Bash can read the read-only vendor sign-in file and network-enabled roles could exfiltrate it; public egress is not credential isolation or a vendor-only allowlist. |
 | C30 Read-only-host authority escape | Empty-root bwrap profile restores named inputs only; private run/home/tmp trees, masked sockets, dropped connection/key variables, private network namespaces for every role and capabilities dropped. No ledger signing key or host credential-service handle enters the worker. Host owns a per-launch bounded decision socket and rechecks role/revocations, bundle/brief digests, ceilings, realpaths, HITL and signed audit for each call; the inside hook verifies the running boundary before forwarding raw input. Systemd owns lifecycle only. | [worker-role-boundary.test.ts](../../test/integration/worker-role-boundary.test.ts): real allowed write/forbidden read/outside-write controls; user systemd-run/systemctl escape attempts checked from outside; ledger/SSH/Docker and workspace socket hiding; always-private network namespace; actual hook allow/deny; all-vendor running proof; tmp/home workspace restoration; deadline kills descendants; vendor --version startup. [worker-role-codex.test.ts](../../test/unit/models/worker-role-codex.test.ts): reachable authority fails running proof. Real file-tool read/write and next-call signed revocation run through registered vendor hook commands. Host receipts and audit artifacts verify against the public key and digests; audit/receipt writes and symlink-swap targets fail inside. Malformed, oversized, slow and excess requests deny; the socket disappears on exit. Directory combining proves all future descendants allowed and excludes any potential forbidden match; irregular entries retain leaf grants. Remaining oversized profiles refuse at the distro bwrap parser ceiling. Any boundary process can request in-role decisions, consume receipt uses or exhaust bounded channel capacity; disconnects/timeouts may consume a receipt without executing an action. Host signer compromise remains outside this isolation guarantee. |
 
+## Trust-root lifecycle threats
+
+The [trust-root operations guide](artifact-trust-operations.md) covers authoring,
+acceptance, rotation, repin and upgrade adoption. This table traces the authoring
+design's D11 threats into the existing authorization model. Controls describe
+the intended boundary and current source owners; they do not claim a custody
+drill, real-token test or independent security approval.
+
+| Threat | Control and owner | Residual or operational limit |
+| --- | --- | --- |
+| Draft, YAML or unsigned-note substitution | `trust-authoring` checks canonical body bytes, retained hashes and role YAML; bytes inspection reports candidate facts from those bytes alone. | Nothing authenticates unsigned edits before the first retained digest or signature. An agent label is not a signed role approval. |
+| Wrong role through a wildcard; role key used for ordinary/admin authority | `exact-role-authority` independently compares the delegation's literal digest with the grant's sole role resource at capture, signing and reading. | Different roles may share permissions. Each still needs its own approval. Older evidence without role binding cannot grant role authority. |
+| Admin scope copied from the role repo; unusable future maintenance | `trust-paired-installer` and host-registry `administrative` use the frozen effects project and check actual maintenance paths. | A valid signature cannot make disabled or unusable policy eligible. A lost final path can stop maintenance. |
+| Root authorizes its own enrollment; project removes its ceiling | Host-registry acceptance uses existing host policy, first-enrollment consent and a persistent administrative latch. | A foreground terminal or automated PTY does not prove a human was present or understood the display. |
+| Authority changes hidden in a revocation | `trust-root-diff` permits the special path only for a pure appended revocation with the rest of the signed body unchanged. | A pure revocation may intentionally end the last compromised administrative path. Availability can be lost. |
+| Project redirects a signer or cached locator | Host registry owns providers, tuples and public pins; identity/preimage checks repeat after awaits. | Trusted host runtime and account storage remain assumptions. Project config cannot select a new private source. |
+| Approval signer forced onto routine custom key | Tuple-first selection binds principal, tier, provider and allowed delegation IDs. | A prospective public lookup grants no authority. Tuple changes need separate authorized enrollment. |
+| Silent strict activation invalidates existing grants | Unchanged legacy adoption preserves eligible earlier evidence; strict activation is explicit and requires compatible writers. | Strict enrollment is not available in this slice. Changed delegations on next-root adopt remain unapproved. |
+| Attacker supplies matching root/state or redirects payload paths | Fixed project control pair, accepted host root digest/version, retained snapshots and filesystem identity checks. | Host acceptance does not independently attest channel/time history. Same-root state rollback by arbitrary same-UID code remains outside the guarantee. |
+| Partial publication, wrong lock order or receipt replay | Existing transaction owner journals snapshots, publishes registry last and resumes the exact attempt. Receipts precede mutation locks. | Preserve pending evidence. A new plan needs new authorization; a crash does not justify editing state. |
+| Generic verification creates trust | `artifact-verify` separates read-only verification from explicit state/install writers. | A public verification result conveys no local signing authority. Saving or advancing trust requires a separate explicit operation. |
+| File alias, writable ancestor or oversized input | Bounded no-follow reads, ownership/mode checks, public-key validation and exclusive output publication. | Arbitrary unconfined same-UID filesystem or mount races are not defeated by these checks. |
+| Duplicate custodian groups or aliases inflate quorum | Custodian validation rejects near-duplicate labels; authority deduplication and readiness checks apply across acceptance routes. | Labels are not proof of independent people. A one-person setup has no independent check, even if files are separately named. |
+| Missing minority possession, key alias or malformed P-256 signature | Initial and joining members sign; both transition quorums are checked; SPKI identity and DER signature checks reject aliases and malformed inputs. | Unchanged valid legacy adoption has a deliberate compatibility exception. Root P-256 acceptance does not prove online P-256 approval signing. |
+| Global revocation misses a grant or signer backdates evidence | Global key identity and effective/compromise windows are checked on grants. | No external timestamp proves signing time. Already running effects are not cancelled; offline evidence has revocation lag. |
+| Repin rolls time/version back, drops revocations or conceals lost quorum | Repin requires forward version/issuance, retained trusted time and identity history; dropped revocations require a digest-bound acknowledgement. Grant-required expired trust refuses terminal repin. | The acknowledgement is a speed bump, not independent review. Lost quorum has no recovery; a new installation needs new approvals. |
+| Worker removes its marker or writes authority/startup files | Both environment and filesystem markers plus the host-derived OS boundary protect authority paths and IPC. | Unconfined same-UID code remains outside that boundary. It can compromise the signer or verifier and forge provenance. |
+| Credential environment or Jev reaches signing material | Environment preflight, host-only provider selection and worker isolation precede private access. Root authoring uses public metadata only. | These controls assume an uncompromised host. Jev is not root-key custody or recovery. |
+| Tests touch operator credentials | The unshipped account launcher and synthetic filesystem/account seams isolate test registries. | Fixture captures are not OS-account qualification. A production HOME override is deliberately unavailable. |
+| Output invents independence, hides authority or leaks locators | Public reports show role digest, scope, members and fingerprints, with a short disclosure and worker redaction. | Help lists concrete command grammar and install previews show the root fingerprint, version, custodians and delegations. Operator review of exact bytes and a separately checked fingerprint remains necessary. |
+| Device/tool claims exceed measured capability | External root signing is separate from online approval signing; device qualification needs operator evidence. | Software fixtures do not establish hardware custody, PIN/touch behavior or token support. No destructive token-reset recipe is supplied. |
+| Documentation outruns implementation | CLI captures and parser checks distinguish supported operations from refused setup and headless steps. | This documentation is not independent review or release qualification. Windows, macOS and containers retain the stated signing refusals. |
+
+Repin preserves host approval bindings **by delegation ID**, including when a
+body changes. That accepted residual can let earlier approvals be evaluated
+under a changed delegation. Read every before/after body. In contrast, next-root
+adopt retains only canonically unchanged principal and delegation bodies.
+Reordered entries inside a delegation count as changed, even when their apparent
+permissions are equivalent. Such changes remain unapproved until strict
+enrollment is available. Neither path revives expired, revoked or otherwise
+ineligible grant evidence.
+
+Time, custody and independence remain external trust anchors. Authenticate the
+host clock and preserve monotonic trusted time and channel history. Keep root
+keys outside ordinary online signer custody. A one-person setup on one computer
+is allowed and has **no independent check**. No status line, terminal prompt or
+signature establishes civil identity, separate people or physical custody.
+
 ## Recovery and rotation
 
 Use the existing [trust operations](artifact-trust-operations.md) and
@@ -147,7 +196,7 @@ editing a digest/state file to fit attacker-supplied bytes.
 | Standard/admin key stolen | Preserve evidence; scoped effective/compromise revocation; signed next root and keyring rotation; recheck affected grants. | Synthetic C2; physical drill not run. Operator tabletop required before deployment acceptance. |
 | Emergency key stolen | Revoke key, verify authority stops, complete all open reviews, replace separately held key through root transition. | Synthetic C18; custodian tabletop pending. |
 | Grant mistaken or excessive | Signed grant revocation, next action/role check refuses, checkpoint fresh history; review emergency if applicable. | C7, C18, C19; operator drill pending. |
-| Root quorum lost | Stop issuing/installing authority; independent bootstrap and fresh pin distribution. | **Uncovered**; root custodian recovery exercise pending. |
+| Root quorum lost | No recovery in this implementation: fresh supported installation, new root and role reapproval. | **Uncovered**; root custodian recovery exercise pending. |
 | Host or operator media lost | Rebuild trusted runtime, restore authenticated root/state/ledger without rollback, rotate exposed keys. | **Uncovered**; host administrator restore drill pending. |
 | Clock rollback | Stop; authenticate time independently, preserve monotonic state and retry. | Verifier C11; operational time repair **uncovered**. |
 | Notification outage | Issue refuses; inspect signed use failures and consumed receipt; separately deliver incident evidence. No automatic retry assumed. | C16–C17; endpoint outage tabletop pending. |

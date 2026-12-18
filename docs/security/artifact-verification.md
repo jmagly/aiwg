@@ -15,14 +15,23 @@ aiwg verify provider.yaml \
   --json
 ```
 
-The first trusted root must be bootstrapped with a SHA-256 fingerprint obtained
-through an independent channel:
+Verification is a pure read. It creates no host enrollment, accepted root, lock,
+trust state or freshness update, including when an input fails. `--no-write-state`
+is retained for compatibility; ordinary verification is already read-only.
+For enrolled projects using the live pair, verification checks the host's accepted
+root digest and version by default. Other inputs use public read-only mode;
+Windows always uses that public mode. `--host-accepted` explicitly requires host
+acceptance. A result never installs authorization trust.
 
-```bash
-aiwg verify trust bootstrap \
-  --root artifact-trust-root.json \
-  --fingerprint <64-lowercase-hex-digits>
-```
+For an in-memory first pin, supply `--root-fingerprint HEX`, an explicit non-live
+`--state FILE` and `--no-write-state`. An absent state stays absent. This form
+cannot use the live pair or `--host-accepted`. Preserve returned freshness state
+through an explicit trust operation if needed; generic verify never saves it.
+
+To create, sign, install, rotate, repin or adopt a root, use the
+[trust-root operations guide](artifact-trust-operations.md). Explicit public
+bootstrap/update helpers write state only; live acceptance is a separate,
+authorized operation.
 
 Use `--material '<signed-uri>=<local-file>'` for every derivation material the
 policy requires and for detached Sigstore bundles. Detached material is accepted

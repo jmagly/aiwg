@@ -5496,6 +5496,10 @@ the pinned `tracker_actor`.
 default, and every JSON document has a `schema` member (for example
 `aiwg.effect.record.v1` or `aiwg.effect.error.v1`).
 
+Trust authoring, inspection, repin and upgrade adoption: see the focused
+[trust-root command syntax](trust-reference.md) and
+[operator walkthrough](../security/artifact-trust-operations.md).
+
 **Signing key status.** `aiwg effect keys status` starts with whether this
 project can sign approvals, then shows the approval key (`custom`) first,
 followed by the worker check key and existing ledgers. `--subsystem <name>` limits the other

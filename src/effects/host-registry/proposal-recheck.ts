@@ -44,10 +44,10 @@ export async function recheckLoadedOperation(prepared: PreparedOperation): Promi
       const rootPath = projectControlPath(old.workspace.path, 'security/artifact-trust-root.json');
       const bytes = prepared.files.find(file => file.path === rootPath)?.after ?? optionalPublic(rootPath);
       if (!bytes || !project.acceptedRoot) throw new Error('PROPOSAL_ROOT_MISSING');
-      const candidate = bootstrapCurrentTrustRoot(bytes, project.acceptedRoot.rootSha256).root;
+      const candidate = bootstrapCurrentTrustRoot(bytes, project.acceptedRoot.rootSha256, plan.operation === 'repair-state' ? 'accepted' : old.acceptedRoot ? 'candidate' : 'initial').root;
       if (old.acceptedRoot && plan.operation === 'update') {
         const oldBytes = checkedFile(join(accountPaths().security, 'roots', `${old.acceptedRoot.rootSha256}.json`), accountPaths().account.uid, 32 * 1024 * 1024);
-        const previous = bootstrapCurrentTrustRoot(oldBytes, old.acceptedRoot.rootSha256).root;
+        const previous = bootstrapCurrentTrustRoot(oldBytes, old.acceptedRoot.rootSha256, 'accepted').root;
         validateNextBody(previous, candidate.signed);
         const stateBefore = plan.acceptForward ? acceptedSnapshots(old).stateBytes : prepared.files.find(file => file.path === projectControlPath(old.workspace.path, 'security/artifact-trust-state.json'))?.before;
         if (!stateBefore) throw new Error('PROPOSAL_STATE_SNAPSHOT_MISSING');

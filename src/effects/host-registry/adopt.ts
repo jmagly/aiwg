@@ -67,7 +67,7 @@ function archiveHistory(roots: Buffer[], states: Buffer[], at: string): HostArch
     const matching = roots.find(root => sha256(root) === state.rootSha256);
     if (matching) try {
       const root = parseTrustRoot(matching);
-      const verified = bootstrapCurrentTrustRoot(matching, state.rootSha256, root.signed.issuedAt);
+      const verified = bootstrapCurrentTrustRoot(matching, state.rootSha256, 'candidate', root.signed.issuedAt);
       if (verified.root.signed.version === state.rootVersion) history.highestRootVersion = Math.max(history.highestRootVersion, state.rootVersion);
     } catch { /* An unverified state cannot raise a root floor (binding amendment). */ }
   }
@@ -148,12 +148,12 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
     if (next && !captured.get(liveRoot)?.equals(sourceRoot)) throw new Error('ADOPT_NEXT_PREDECESSOR_MISMATCH');
     root = next ? parseTrustRoot(sourceRoot) : parsePublicTrustRoot(sourceRoot);
     if (Date.now() >= Date.parse(root.signed.expiresAt)) throw new Error('HOST_ROOT_EXPIRED: The never-adopted legacy root has expired; use archive-invalid for key-only adoption with retained history.');
-    const boot = bootstrapCurrentTrustRoot(sourceRoot, required(args, 'expected-root-sha256'));
+    const boot = bootstrapCurrentTrustRoot(sourceRoot, required(args, 'expected-root-sha256'), 'initial');
     if (String(root.signed.version) !== required(args, 'expected-root-version')) throw new Error('ROOT_VERSION_CONFLICT');
     let stateBytes = sourceState;
     if (args.flags.has('repair-state')) {
       if (required(args, 'expected-state-file-digest') !== sourceDigest(sourceState)) throw new Error('STATE_PREIMAGE_CONFLICT');
-      stateBytes = Buffer.from(canonicalJson(repairedState(sourceRoot, states.flatMap(s => s.bytes ? [s.bytes] : []))) + '\n');
+      stateBytes = Buffer.from(canonicalJson(repairedState(sourceRoot, states.flatMap(s => s.bytes ? [s.bytes] : []), 'initial')) + '\n');
     } else {
       if (!sourceState || states.some(s => s.bytes && !s.bytes.equals(sourceState))) throw new Error('STATE_REPAIR_REQUIRED');
       parsePublicJson(sourceState);
@@ -328,7 +328,7 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
     if (renewal) assertFinalRenewalDates(renewal.appendix);
     if (objectDigest(await policyLayers(workspace)) !== objectDigest(oldLayers)) throw new Error('ADOPT_POLICY_TOPOLOGY_CHANGED');
     nextRecheck?.();
-    if (root) { bootstrapCurrentTrustRoot(acceptedRootBytes!, project.acceptedRoot!.rootSha256); }
+    if (root) { bootstrapCurrentTrustRoot(acceptedRootBytes!, project.acceptedRoot!.rootSha256, 'candidate'); }
     if (configured && root) {
       const paths = await administrativeReadiness(workspace, root, project, registry, layers);
       if (paths.some(path => !path.usable)) throw new Error(`ADMINISTRATIVE_PATH_UNUSABLE: ${JSON.stringify(paths)}\n${manualPolicyRepair(layers)}`);

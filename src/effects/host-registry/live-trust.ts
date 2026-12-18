@@ -12,7 +12,7 @@ export function matchedProjectTrust(project: HostProject, now = new Date().toISO
   const uid = accountPaths().account.uid;
   const rootBytes = preimage(rootPath, uid), stateBytes = checkedFile(statePath, uid, 32 * 1024 * 1024);
   if (!rootBytes) throw new Error('HOST_ROOT_MISMATCH');
-  const root = bootstrapCurrentTrustRoot(rootBytes, project.acceptedRoot.rootSha256, now).root;
+  const root = bootstrapCurrentTrustRoot(rootBytes, project.acceptedRoot.rootSha256, 'accepted', now).root;
   const state = parsePublicTrustState(stateBytes);
   if (root.signed.version !== project.acceptedRoot.version || state.rootVersion !== project.acceptedRoot.version || state.rootSha256 !== project.acceptedRoot.rootSha256
     || project.acceptedStateDigest && digest(stateBytes) !== project.acceptedStateDigest || Date.parse(state.trustedTime) > Date.parse(now)) throw new Error('HOST_ROOT_MISMATCH');

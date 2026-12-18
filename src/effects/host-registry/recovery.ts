@@ -45,7 +45,7 @@ export async function resumeHostOperation(args: RegistryArgs, interaction: Regis
       const rootPath = join(paths.security, 'roots', `${project.acceptedRoot.rootSha256}.json`);
       const staged = journal.files.find(file => file.path === rootPath);
       const root = checkedFile(staged?.afterCopy ?? rootPath, paths.account.uid, 32 * 1024 * 1024);
-      bootstrapCurrentTrustRoot(root, project.acceptedRoot.rootSha256, committed ? journal.authorization.at : new Date().toISOString());
+      bootstrapCurrentTrustRoot(root, project.acceptedRoot.rootSha256, committed || before?.projects.find(p => p.id === project.id)?.acceptedRoot?.rootSha256 === project.acceptedRoot.rootSha256 ? 'accepted' : 'candidate', committed ? journal.authorization.at : new Date().toISOString());
     }
   } });
   const result = hostResult(journal.operation === 'restore' ? 'update' : journal.operation, outcome.committed ? 'HOST_TRANSACTION_COMPLETED' : 'HOST_TRANSACTION_RESTORED');

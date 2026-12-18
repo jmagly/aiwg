@@ -32,7 +32,7 @@ export async function recheckOriginalReceipts(journal: HostJournal, before: Host
     const affected = journal.plan.affectedProjects.find(p => p.projectId === project.id)!;
     if (!project?.acceptedRoot) throw new Error('RECOVERY_OLD_AUTHORITY_MISSING');
     const rootBytes = checkedFile(join(paths.security, 'roots', `${project.acceptedRoot.rootSha256}.json`), paths.account.uid, 32 * 1024 * 1024);
-    const root = bootstrapCurrentTrustRoot(rootBytes, project.acceptedRoot.rootSha256, now).root;
+    const root = bootstrapCurrentTrustRoot(rootBytes, project.acceptedRoot.rootSha256, 'accepted', now).root;
     const location = journal.operation === 'rebind' ? readFrozenPlan(journal.authorization.planDigest).after.projects.find(p => p.id === project.id)! : project;
     const layers: HitlLayer[] = journal.operation === 'rebind' ? oldRebindLayers(project, location) : project.ceilingPreimages.flatMap(source => {
       if (!source.sourcePath.endsWith('/.aiwg/aiwg.config')) return [];

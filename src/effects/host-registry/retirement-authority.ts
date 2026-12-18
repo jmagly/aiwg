@@ -15,7 +15,7 @@ export function retirementSiblings(project: HostProject, registry: HostRegistry)
     const accepted = entry.acceptedRoot!;
     const bytes = checkedFile(join(paths.security, 'roots', `${accepted.rootSha256}.json`), paths.account.uid, 32 * 1024 * 1024);
     const root = parseTrustRoot(bytes);
-    bootstrapCurrentTrustRoot(bytes, accepted.rootSha256, root.signed.issuedAt);
+    bootstrapCurrentTrustRoot(bytes, accepted.rootSha256, 'accepted', root.signed.issuedAt);
     if (root.signed.version !== accepted.version) throw new Error('RETIREMENT_ACCEPTED_ROOT_MISMATCH');
     return root;
   };

@@ -1,4 +1,5 @@
 // Closed host-result diagnostics for public trust authoring and inspection.
+import { renderHostTrustResult } from './trust-setup-guidance.js';
 import { canonicalJson, publicKeyFingerprint, sha256, trustRootSigningBytes,
   type ArtifactTrustRoot, type ArtifactTrustIdentity, type ArtifactTrustRole } from './artifact-trust.js';
 import type { HostOutput, HostAuthoringResult, HostReportFact, HostReportSection, HostRawScope } from '../effects/host-registry/schema-types.js';
@@ -82,7 +83,7 @@ export function authoringReport(root: ArtifactTrustRoot, operation: AuthoringOpe
 }
 export function renderTrustResult(result: HostOutput): string {
   const authoring = result.authoring;
-  if (!authoring) return `${result.reason}\nNo independent check.`;
+  if (!authoring) return renderHostTrustResult(result);
   return [authoring.report.lead, ...authoring.report.authorities.flatMap((authority, index) => [
     ...(index ? [authority.sentence] : []),
     ...(authority.roleDigest ? [`Role digest: ${authority.roleDigest}`] : []), ...authority.abilities]),
@@ -91,5 +92,6 @@ export function renderTrustResult(result: HostOutput): string {
     ...(authoring.ignoredInvalidSignatures.length ? [`Ignored invalid historical signatures at envelope indices: ${authoring.ignoredInvalidSignatures.join(', ')}. Legacy quorum verification does not validate these surplus signatures.`] : []),
     ...authoring.report.sections.flatMap(section => section.facts.length ? section.facts.map(item => `${section.kind}: ${item.text}${item.digest ? ` ${item.digest}` : ''}`) : [`${section.kind}: none.`]),
     ...(authoring.rawScopes ? [`Scopes: ${canonicalJson(authoring.rawScopes)}`] : []),
-    'No independent check.', `Next: ${result.remediationArgv.length ? result.remediationArgv.map(quote).join(' ') : 'Inspect the exact public bytes and obtain signatures from the missing root members.'}`].join('\n');
+    ...(result.reasonDetail ? [result.reasonDetail] : []),
+    'No independent check.', `Next: ${result.remediationArgv.length ? result.remediationArgv.map(quote).join(' ') : result.status === 'expired' ? 'Prepare a new candidate with a later expiry and have it signed again.' : 'Inspect the exact public bytes and obtain signatures from the missing root members.'}`].join('\n');
 }

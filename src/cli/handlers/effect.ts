@@ -1,3 +1,4 @@
+import { registryKeysUsage } from './effect-registry-help.js';
 /**
  * `aiwg effect`: record, look up, reconcile and verify side effects in the
  * signed effect ledger (#2720, epic #2714).
@@ -104,6 +105,7 @@ export function effectUsage(): string {
     '    keys status, init and list accept both --json and --format json.',
     '  aiwg effect keys rebind --workspace ABS --project-id ID --expected-record-digest sha256:HEX --expected-registry-digest sha256:HEX',
     '    --subsystem S --routine-ref ID [--key-path ABS] [--dry-run] [--format text|json] [--interactive | --authorize DIGEST | --grant ID]',
+    registryKeysUsage(),
     '  aiwg effect recover-lock [--lock <name> --authorize]',
     '',
     'Identity:',

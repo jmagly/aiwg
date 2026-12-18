@@ -202,7 +202,8 @@ it('E6 preflight rejects registry generation changes after loading the key', asy
 });
 it('E4 CLI subprocess signs through registry selection and refuses an edited selector', async () => {
   await adopt(); const view = await readRegistry();
-  expect((await registryKeysCommand(ctx(['init', '--workspace', workspace, '--subsystem', 'custom', '--expected-registry-digest', view.digest, '--interactive']), {}, consent))?.exitCode).toBe(0);
+  const initialized = await registryKeysCommand(ctx(['init', '--workspace', workspace, '--subsystem', 'custom', '--expected-registry-digest', view.digest, '--interactive']), {}, consent);
+  expect(initialized?.exitCode, initialized?.message).toBe(0);
   const { spawnSync } = await import('node:child_process');
   const { accountCliArgs } = await import('../../../helpers/cli-test-account.mjs');
   const fixture = join(home, 'cli-account.json');
