@@ -39,6 +39,7 @@ export interface AdoptionInteraction extends RegistryInteraction {
 }
 const equal = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
 const sourceDigest = (bytes: Buffer | null) => bytes ? byteDigest(bytes) : 'absent';
+const legacyRootExpired = 'HOST_ROOT_EXPIRED: The never-adopted legacy root has expired; use archive-invalid for key-only adoption with retained history.';
 function archiveHistory(roots: Buffer[], states: Buffer[], at: string): HostArchiveHistory {
   const history: HostArchiveHistory = { parsed: true, highestRootVersion: 0, revocations: [], identities: [], delegationIds: [], approvalCutoff: null, blockedSpkis: [] };
   if (!roots.length) { history.parsed = false; history.approvalCutoff = at; }
@@ -147,7 +148,7 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
     const next = args.flags.has('next-root');
     if (next && !captured.get(liveRoot)?.equals(sourceRoot)) throw new Error('ADOPT_NEXT_PREDECESSOR_MISMATCH');
     root = next ? parseTrustRoot(sourceRoot) : parsePublicTrustRoot(sourceRoot);
-    if (Date.now() >= Date.parse(root.signed.expiresAt)) throw new Error('HOST_ROOT_EXPIRED: The never-adopted legacy root has expired; use archive-invalid for key-only adoption with retained history.');
+    if (Date.now() >= Date.parse(root.signed.expiresAt)) throw new Error(legacyRootExpired);
     const boot = bootstrapCurrentTrustRoot(sourceRoot, required(args, 'expected-root-sha256'), 'initial');
     if (String(root.signed.version) !== required(args, 'expected-root-version')) throw new Error('ROOT_VERSION_CONFLICT');
     let stateBytes = sourceState;
@@ -328,7 +329,11 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
     if (renewal) assertFinalRenewalDates(renewal.appendix);
     if (objectDigest(await policyLayers(workspace)) !== objectDigest(oldLayers)) throw new Error('ADOPT_POLICY_TOPOLOGY_CHANGED');
     nextRecheck?.();
-    if (root) { bootstrapCurrentTrustRoot(acceptedRootBytes!, project.acceptedRoot!.rootSha256, 'candidate'); }
+    if (root) {
+      const next = args.flags.has('next-root'), now = new Date().toISOString();
+      if (!next && Date.parse(now) >= Date.parse(root.signed.expiresAt)) throw new Error(legacyRootExpired);
+      bootstrapCurrentTrustRoot(acceptedRootBytes!, project.acceptedRoot!.rootSha256, next ? 'candidate' : 'initial', now);
+    }
     if (configured && root) {
       const paths = await administrativeReadiness(workspace, root, project, registry, layers);
       if (paths.some(path => !path.usable)) throw new Error(`ADMINISTRATIVE_PATH_UNUSABLE: ${JSON.stringify(paths)}\n${manualPolicyRepair(layers)}`);
