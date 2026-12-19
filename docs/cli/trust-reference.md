@@ -8,6 +8,48 @@ This is the focused continuation of the [CLI reference](reference.md#effect).
 syntax, including authoring, adoption and inspection. Subcommands accept
 `--help` too. The detailed constraints below follow the argument parsers.
 
+## OpenBao transit signing
+
+A host transit provider pins `origin`, `caFile`, `mount`, `key`, a positive
+`keyVersion`, and the Ed25519 `publicSpkiDer`. Configure the key in OpenBao with
+`type=ed25519`, `derived=false`, `exportable=false`, and
+`allow_plaintext_backup=false`. Signing must be supported and the pinned
+version must remain usable. Later versions do not replace the host pin.
+
+Auth is either AppRole (registered auth mount and role, native role-ID and
+SecretID input refs, TTL at most 60 seconds, reviewed use budget and policy)
+or a registered private token-file input. AIWG revokes owned AppRole tokens
+on disposal; it never renews or revokes borrowed tokens. Keep Jev and signing
+roles separate. Only login, exact key metadata, exact sign and owned
+revoke-self requests are sent. There is no health probe or retry.
+
+Host activation requires accepted, content-addressed `transitQualification`
+evidence in the existing host qualification store. It binds configuration,
+registered resources, CA, Node/kernel versions, OpenBao version, and passed
+real-server, exact-byte, Jev ACL, pin, TLS, cancel and audit-pair budget checks.
+Unqualified providers refuse. Process, plugin and hardware remain unavailable.
+
+Unset every variable named by `transit-environment` for that command.
+`transit-unavailable` covers 429 and server failures (503 means possibly
+sealed); `transit-denied` means 403; `transit-unreachable` covers connection
+and CA failures; `transit-timeout` and `transit-cancelled` stop the operation.
+`transit-key-missing`, `transit-version-missing` and `transit-version-disabled`
+are distinct. Invalid or oversized replies give `transit-malformed`; a wrong
+pin/version gives `transit-integrity`. Local signature verification reports
+`signer-signature-invalid`. Invalid host options give `transit-configuration`.
+Diagnostics omit response text, secrets and server URLs.
+
+The optional test uses only a fresh local dev server, never a shared server:
+
+```bash
+AIWG_TEST_OPENBAO_DEV=1 npx vitest run --config config/vitest.config.js test/unit/effects/transit-real.test.ts
+```
+
+Install an OpenBao binary beforehand, or preload an `openbao/openbao` image
+and set `AIWG_TEST_OPENBAO_IMAGE` to its local tag. The test never pulls an
+image and is skipped by default. OpenBao is the server target; Vault
+compatibility is not claimed.
+
 ## Prepare a first root
 
 ```text

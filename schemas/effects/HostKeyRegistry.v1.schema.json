@@ -4600,6 +4600,79 @@
           }
         }
       ]
+    },
+    "transitQualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.host-key-qualification.v1"
+        },
+        "kind": {
+          "const": "transit"
+        },
+        "providerId": {
+          "$ref": "#/$defs/id"
+        },
+        "providerConfigDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "resourcesDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "caDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtimeVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "kernelVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "clientVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "serverVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "budgetMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8000
+        },
+        "measuredMaxMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/testOutcome"
+          },
+          "minItems": 1,
+          "maxItems": 256,
+          "uniqueItems": true
+        },
+        "acceptedAt": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "kind",
+        "providerId",
+        "providerConfigDigest",
+        "resourcesDigest",
+        "caDigest",
+        "runtimeVersion",
+        "kernelVersion",
+        "clientVersion",
+        "serverVersion",
+        "budgetMs",
+        "measuredMaxMs",
+        "outcomes",
+        "acceptedAt"
+      ]
     }
   }
 }

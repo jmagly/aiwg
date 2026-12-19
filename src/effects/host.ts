@@ -1,7 +1,7 @@
 /** Shared host configuration for the effect ledger and its signing consumers. */
 import { basename, resolve } from 'node:path';
 import { type SecretStore } from '../auth/credential-store.js';
-import { credentialStoreKeyProvider, type LedgerKeyProvider, type LedgerSignerProvider } from './keys.js';
+import { credentialStoreKeyProvider, type LedgerSignerProvider } from './keys.js';
 import { bindHostAcceptance } from './host-registry/host-acceptance.js';
 import { registeredStore, registeredKeyProvider } from './host-registry/selection.js';
 import { assertSigningPlatform } from './host-registry/environment.mjs';
@@ -79,7 +79,7 @@ export function keyStore(session: Session, role: 'current' | 'next'): SecretStor
   return registeredStore(session, role);
 }
 
-export function keyProvider(session: Session): LedgerKeyProvider {
+export function keyProvider(session: Session): LedgerSignerProvider {
   if (session.deps.keyStore) return { name: 'injected', async preflight() { assertSigningPlatform(); }, async load(options = {}) {
     assertSigningPlatform();
     return credentialStoreKeyProvider({ account: session.account, store: session.deps.keyStore!('current', session.account), subsystem: session.scope.subsystem }).load(options);

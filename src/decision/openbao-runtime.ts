@@ -1,7 +1,7 @@
 // Resolve Jev references through the shared KV policy and host native secret store.
 import { HostRegistryError } from '../effects/host-registry/errors.mjs';
 import { guardJevCredential } from '../effects/host-registry/jev-guard.mjs';
-import { request as httpsRequest } from 'node:https';
+import { requestOpenBaoJson } from './openbao-transport.js';
 import { readFile } from 'node:fs/promises';
 import { createSecretStore } from '../auth/credential-store.js';
 import type { JevOpenBaoReference } from '../config/jev-credential-reference.js';
@@ -18,30 +18,7 @@ const safeToken = (value: unknown): value is string => typeof value === 'string'
 
 /** Fixed diagnostics, no redirects, bounded body and deadline, verified TLS only. */
 function requestJson(url: URL, method: string, headers: Record<string, string>, ca?: Buffer, body?: string): Promise<{ status: number; json: any }> {
-  return new Promise((resolve, reject) => {
-    const fail = () => { reject(new JevReferenceUnavailable()); };
-    const req = httpsRequest(url, { method, headers, ca, rejectUnauthorized: true, timeout: 10_000 }, res => {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      res.on('data', (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > 64 * 1024) { req.destroy(); fail(); }
-        else chunks.push(chunk);
-      });
-      res.on('error', fail);
-      res.on('aborted', fail);
-      res.on('end', () => {
-        let json: unknown;
-        try { json = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { json = null; }
-        resolve({ status: res.statusCode ?? 0, json });
-      });
-    });
-    const deadline = setTimeout(() => { req.destroy(); fail(); }, 10_000);
-    req.on('close', () => clearTimeout(deadline));
-    req.on('error', fail);
-    req.on('timeout', () => { req.destroy(); fail(); });
-    req.end(body);
-  });
+  return requestOpenBaoJson(url, { kind: 'jev', ca }, { method, headers, body }).catch(() => { throw new JevReferenceUnavailable(); });
 }
 
 export async function resolveOpenBaoJev(ref: JevOpenBaoReference, env: NodeJS.ProcessEnv): Promise<string> {
