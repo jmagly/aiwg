@@ -129,6 +129,102 @@ describe('activity-log auto-append hook (#978)', () => {
     });
   });
 
+  describe('mixed command families (#5066)', () => {
+    const readOnlyCases: [string, string[]][] = [
+      ['index', ['status']],
+      ['index', ['query', 'requirements']],
+      ['index', ['stats', '--json']],
+      ['index', ['list']],
+      ['index', ['discover', 'activity log']],
+      ['index', ['show', 'skill', 'activity-log']],
+      ['index', ['deps', 'artifact.md']],
+      ['index', ['neighbors', '--node', 'artifact']],
+      ['index', ['set', '--op', 'intersection']],
+      ['index', ['similar', '--node', 'artifact']],
+      ['index', ['dedup-report']],
+      ['index', ['doctor']],
+      ['index', ['export', '--format', 'fortemi']],
+      ['index', ['eval-discovery', '--json']],
+      ['index', ['watch', '--status']],
+      ['index', ['watch', '--status', '--stop']],
+      ['index', ['views', 'list']],
+      ['index', ['views', 'show', 'example']],
+      ['index', ['views', 'build', 'example']],
+      ['index', ['views', 'unknown']],
+      ['index', ['views']],
+      ['index', ['enrich', '--list']],
+      ['index', ['enrich', '--list', '--apply']],
+      ['index', ['enrich', '--using-rlm']],
+      ['index', ['enrich']],
+      ['index', ['unknown', 'build']],
+      ['index', ['rebuild']], // No such subcommand in the router.
+      ['index', []],
+      ['ops', ['status']],
+      ['ops', ['list']],
+      ['ops', ['ls']],
+      ['ops', ['discover', '--json']],
+      ['ops', ['--config-dir', 'init', 'status']],
+      ['ops', ['status', '--config-dir', 'init']],
+      ['ops', ['evidence', 'unknown']],
+      ['ops', ['evidence']],
+      ['ops', ['unknown', 'init']],
+      ['ops', []],
+    ];
+
+    it.each(readOnlyCases)('leaves the log untouched for %s %j', async (command, args) => {
+      const ctx = makeCtx(command, args, { exitCode: 0 });
+      expect((await activityLogPostCommandHook.execute(ctx)).action).toBe('continue');
+      expect(existsSync(logPath)).toBe(false);
+
+      await activityLogPostCommandHook.execute(makeCtx('use', ['sdlc'], { exitCode: 0 }));
+      const before = await readFile(logPath, 'utf8');
+      await activityLogPostCommandHook.execute(ctx);
+      expect(await readFile(logPath, 'utf8')).toBe(before);
+    });
+
+    const mutatingCases: [string, string[], string][] = [
+      ['index', ['build'], 'update'],
+      ['index', ['refresh'], 'update'],
+      ['index', ['sync'], 'update'],
+      ['index', ['migrate-legacy'], 'update'],
+      ['index', ['embed'], 'update'],
+      ['index', ['watch'], 'update'],
+      ['index', ['watch', '--stop'], 'update'],
+      ['index', ['export', '--format', 'fortemi', '--out', 'export.json'], 'update'],
+      ['index', ['eval-discovery', '--out', 'report.json'], 'update'],
+      ['index', ['views', 'add', '--name', 'example'], 'update'],
+      ['index', ['views', 'remove', 'example'], 'update'],
+      ['index', ['enrich', '--reset'], 'update'],
+      ['index', ['enrich', '--reset', '--list'], 'update'],
+      ['index', ['enrich', '--apply', '--id', 'artifact', '--result', 'result.json'], 'update'],
+      ['ops', ['init'], 'create'],
+      ['ops', ['use', 'example'], 'create'],
+      ['ops', ['push'], 'create'],
+      ['ops', ['adopt', 'example'], 'create'],
+      ['ops', ['discover', '--register'], 'create'],
+      ['ops', ['discover', '--yes'], 'create'],
+      ['ops', ['discover', '-y'], 'create'],
+      ['ops', ['evidence', 'prepare'], 'create'],
+      ['ops', ['--config-dir', 'example', 'init'], 'create'],
+      ['ops', ['init', '--config-dir', 'example'], 'create'],
+    ];
+
+    it.each(mutatingCases)('appends exactly once for %s %j', async (command, args, operation) => {
+      await activityLogPostCommandHook.execute(makeCtx(command, args, { exitCode: 0 }));
+      const entries = (await readFile(logPath, 'utf8')).trim().split('\n');
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toContain(`${operation} | aiwg ${command} ${args.join(' ')}`);
+    });
+
+    it.each(mutatingCases)('skips failed and preview invocations of %s %j', async (command, args) => {
+      await activityLogPostCommandHook.execute(makeCtx(command, args, { exitCode: 1 }));
+      for (const flag of ['--dry-run', '--help', '-h']) {
+        await activityLogPostCommandHook.execute(makeCtx(command, [...args, flag], { exitCode: 0 }));
+      }
+      expect(existsSync(logPath)).toBe(false);
+    });
+  });
+
   describe('skip conditions', () => {
     it('skips when AIWG_SKIP_ACTIVITY_LOG=1', async () => {
       process.env.AIWG_SKIP_ACTIVITY_LOG = '1';
