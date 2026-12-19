@@ -42,7 +42,8 @@ function use(provider, flags = [], target = 'local') {
     XDG_CACHE_HOME: path.join(home, '.cache'), AIWG_ROOT: repo, AIWG_RESOLVE_IMPL_FROM: 'dist' };
   for (const key of ['AIWG_ARTIFACTS_PATH', 'AIWG_PROJECT_ARTIFACTS_PATH', 'AIWG_PROJECT_AIWG_DIR', 'AIWG_PROJECT_LOCAL_PATHS']) delete env[key];
   const result = spawnSync(process.execPath, [path.join(repo, 'bin/aiwg.mjs'), 'use', target, '--provider', provider, ...flags],
-    { cwd: project, env, encoding: 'utf8', timeout: target === 'local' ? 60_000 : 240_000 });
+    // A full framework deploy measures 65-110 s on an idle host and ran past 240 s on a loaded CI shard (#5063).
+    { cwd: project, env, encoding: 'utf8', timeout: target === 'local' ? 60_000 : 420_000 });
   return { status: result.status, output: result.stdout + result.stderr };
 }
 function deployed(provider, name) {
@@ -61,7 +62,7 @@ describe('project local skill headers (#5009)', () => {
     for (const file of ['AGENTS.md', 'AIWG.md', 'WORKSPACE.md']) expect(fs.existsSync(path.join(project, file)), file).toBe(true);
     const preview = use('codex', ['--dry-run'], 'sdlc');
     expect(preview.output).toContain('bad/SKILL.md');
-  }, 500_000);
+  }, 900_000);
   for (const provider of ['codex', 'claude']) {
     for (const flags of [[], ['--copy']]) {
       const mode = flags.length ? 'copy' : 'default';
