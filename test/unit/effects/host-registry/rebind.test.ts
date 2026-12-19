@@ -218,6 +218,7 @@ describe('T03 rebind filesystem profiles', () => {
 });
 
 describe('rebind journal crash boundaries', () => {
+  // Each boundary spawns a real CLI child and SIGKILLs it: about 5 s idle, past 30 s on a loaded CI shard (#5072).
   it.each(['prepared', 'publication-0', 'publication-1', 'publication-2', 'publication-3', 'registry', 'committed', 'cleared'])('SIGKILL at %s resumes the same attempt without consuming another receipt', async point => {
     await setup(true, true); const prepared = await prepare(); operationOutput(prepared, true); await approve(prepared);
     const digest = objectDigest(prepared.plan), receipts: string[] = [];
@@ -247,5 +248,5 @@ describe('rebind journal crash boundaries', () => {
     for (const file of prepared.files) expect(fs.readFileSync(file.path)).toEqual(file.after);
     expect(fs.existsSync(join(home, '.config/aiwg/security/transaction.json'))).toBe(false);
     await sign(workspace);
-  });
+  }, 120_000);
 });
