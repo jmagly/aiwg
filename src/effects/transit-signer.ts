@@ -1,9 +1,10 @@
 import { assertCaptureSigningAllowed } from '../policy/authorization-prepare-context.js';
 // Built-in OpenBao transit Ed25519 signer: host pin, exact bytes, operation-owned auth.
-import { createPublicKey } from 'node:crypto';
+import { createHash, createPublicKey } from 'node:crypto';
 import { OpenBaoTransportError, signingOpenBaoTransport } from '../decision/openbao-transport.js';
 import { EffectLedgerError } from './errors.js';
-import { sha256Digest } from './identity.js';
+// Keep this adapter importable by a standalone protocol wrapper without the ledger/schema graph.
+const sha256Digest = (bytes: Uint8Array) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 import type { LedgerSigner, LedgerSignerProvider } from './keys.js';
 import type { HostProvider } from './host-registry/schema-types.js';
 

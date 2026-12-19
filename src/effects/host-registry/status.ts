@@ -1,4 +1,5 @@
 import { signingPlatformRefusal } from './platform-qualification.mjs';
+import { assertProcessSignerTool } from '../process-signer-tool.js';
 import { assertNativeTool } from './native-tool.js';
 import { rebindArgv } from './rebind-remediation.js';
 import { explainRegistryError } from './errors.mjs';
@@ -83,7 +84,11 @@ export async function registryStatus(workspace: string): Promise<HostOutput> {
       result.reason = result.registryState === 'needs-adopt' ? 'HOST_ADOPTION_REQUIRED' : 'HOST_PROJECT_NOT_ENROLLED'; return result;
     }
     const { project } = context;
-    for (const tool of context.registry.tools.filter(t => context.registry.providers.some(p => 'toolRef' in p && p.toolRef === t.id && Object.values(project.routine).some(b => b?.providerRef === p.id)))) assertNativeTool(tool);
+    for (const tool of context.registry.tools) {
+      const providers = context.registry.providers.filter(p => 'toolRef' in p && p.toolRef === tool.id);
+      if (providers.some(p => p.kind === 'plugin')) assertProcessSignerTool(tool);
+      if (!providers.length || providers.some(p => p.kind !== 'plugin')) assertNativeTool(tool);
+    }
     result.registryState = 'enrolled';
     Object.assign(result, { projectId: project.id, acceptedRoot: project.acceptedRoot, approvalPolicy: project.approvalPolicy, adminPolicy: project.adminPolicy });
     const rebind = rebindArgv(await effectSession(workspace, 'custom'));

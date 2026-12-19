@@ -675,3 +675,5 @@ signed predicate and binds its canonical digest to `payloadDigest`. See
 [Authorization grant v1](authorization-grant.v1.md) for the schema, storage API,
 derived private index and `aiwg config authorization verify` command. Existing
 effect signatures, keyrings, hash chains and artifact routing apply unchanged.
+
+See [Use your own signer](../security/process-signers.md) for the external signer protocol and host registration requirements.

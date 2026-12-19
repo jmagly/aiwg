@@ -1419,6 +1419,13 @@
       "parent": "reference"
     },
     {
+      "id": "security/process-signers",
+      "title": "Use Your Own Signer",
+      "summary": "External signer protocol, limits and protected host registration",
+      "file": "security/process-signers.md",
+      "parent": "reference"
+    },
+    {
       "id": "hook-patterns",
       "title": "Hook Patterns",
       "summary": "Lifecycle event hooks",

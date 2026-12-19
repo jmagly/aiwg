@@ -45,5 +45,12 @@ export async function loadRegisteredOpaqueSigner(provider: Exclude<HostProvider,
     if (selected.provider.id !== provider.id || selected.provider.kind !== 'transit') throw new Error('HOST_REGISTRY_CHANGED');
     return registeredTransitProvider(selected.provider, session, selected.generation).load(options);
   }
+  if (provider.kind === 'plugin') {
+    const { selectedProvider } = await import('./host-registry/selection.js');
+    const { registeredProcessProvider } = await import('./registered-process.js');
+    const selected = await selectedProvider(session, true);
+    if (selected.provider.id !== provider.id || selected.provider.kind !== 'plugin') throw new Error('HOST_REGISTRY_CHANGED');
+    return registeredProcessProvider(selected.provider, session, selected.generation).load(options);
+  }
   throw new Error('not implemented in this part: asynchronous opaque routine signing requires the signing-provider owner');
 }
