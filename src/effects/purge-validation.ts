@@ -7,6 +7,7 @@ import type { PurgePlan, PurgeWriterPlan } from './purge-progress.js';
 import { lineFailures } from './reader.js';
 import { decodeSegmentLine } from './records.js';
 import type { EffectKeyring } from './types.js';
+import { EFFECT_PREDICATE_TYPE, RECORD_SCHEMA_VERSION } from './types.js';
 
 export function validatePurgeWriter(plan: PurgePlan, row: PurgeWriterPlan, current: string, ring: EffectKeyring): Pick<PurgeEffectResult, 'tombstoned' | 'alreadyTombstoned'> {
   const refuse = (reason = 'purge-plan-replacement'): never => { throw integrityError(reason); };
@@ -30,8 +31,8 @@ export function validatePurgeWriter(plan: PurgePlan, row: PurgeWriterPlan, curre
       if (predicate.effectId === plan.effectId) alreadyTombstoned++;
     } else {
       const { target: _target, context: _context, verification: _verification, failure: _failure, authorizationGrant: _grant, ...kept } = predicate;
-      const expected = { ...original, subject: [{ name: `aiwg-effect:${plan.effectId}`, digest: original.subject[0].digest }],
-        predicate: { ...kept, phase: 'tombstone', tombstone: {
+      const expected = { ...original, predicateType: EFFECT_PREDICATE_TYPE, subject: [{ name: `aiwg-effect:${plan.effectId}`, digest: original.subject[0].digest }],
+        predicate: { ...kept, schemaVersion: RECORD_SCHEMA_VERSION, phase: 'tombstone', tombstone: {
           originalRecordHash: source.line.recordHash, originalKeyid: source.line.envelope.signatures[0].keyid,
           originalPhase: predicate.phase, purgedAt: replacement.predicate.tombstone?.purgedAt,
           retentionPolicy: 'decision-lifecycle/v1#receipt',

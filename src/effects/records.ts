@@ -37,7 +37,7 @@ export function statementFor(predicate: EffectPredicate): EffectStatement {
   return {
     _type: IN_TOTO_STATEMENT_TYPE,
     subject: [{ name: target, digest: { sha256: sha256Hex(target) } }],
-    predicateType: EFFECT_PREDICATE_TYPE,
+    predicateType: predicate.schemaVersion === 'aiwg.effect.record.v2' ? 'https://aiwg.io/attestations/effect/v2' : EFFECT_PREDICATE_TYPE,
     predicate,
   };
 }
@@ -52,16 +52,16 @@ export function recordHashFor(payload: Uint8Array): string {
  * PAE hash of the payload, except for a tombstone, which keeps the original.
  */
 export async function signSegmentLine(statement: EffectStatement, key: LedgerSigner, recordHash?: string, pin: LedgerPublicIdentity = key): Promise<EffectSegmentLine> {
-  // Reader rollout only: even trusted generic writers cannot issue the new format.
-  if (statement.predicate.schemaVersion !== 'aiwg.effect.record.v1'
-    || statement.predicate.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v3') throw integrityError('approval-issuance-unavailable');
+  const modern = statement.predicate.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v3';
+  if (modern !== (statement.predicate.schemaVersion === 'aiwg.effect.record.v2')
+    || modern !== (statement.predicateType === 'https://aiwg.io/attestations/effect/v2')) throw integrityError('record-version-mismatch');
   assertDigestOnly(statement);
-  assertEffectSchema('record', statement);
+  assertEffectSchema(modern ? 'recordV2' : 'record', statement);
   const grantFailure = authorizationGrantFailure(statement.predicate);
   if (grantFailure) throw integrityError(grantFailure);
   const payload = Buffer.from(canonicalJson(statement), 'utf8');
   const line: EffectSegmentLine = {
-    schemaVersion: SEGMENT_LINE_SCHEMA_VERSION,
+    schemaVersion: modern ? 'aiwg.effect.segment-line.v2' : SEGMENT_LINE_SCHEMA_VERSION,
     writer: statement.predicate.writer,
     seq: statement.predicate.seq,
     recordHash: recordHash ?? recordHashFor(payload),
@@ -71,7 +71,7 @@ export async function signSegmentLine(statement: EffectStatement, key: LedgerSig
       signatures: [{ keyid: key.keyid, sig: await signVerifiedPae(key, STATEMENT_PAYLOAD_TYPE, payload, pin) }],
     },
   };
-  assertEffectSchema('record', line);
+  assertEffectSchema(modern ? 'recordV2' : 'record', line);
   return line;
 }
 

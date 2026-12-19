@@ -1,3 +1,4 @@
+import { layeredWorkspaces } from '../../policy/authorization-workspaces.js';
 import { isPolicyRecapture } from './policy-recapture.js';
 import { maintenanceContext } from './trust-maintenance.js';
 import { oldRebindLayers } from './rebind-config.js';
@@ -21,8 +22,10 @@ import type { HitlAction, HitlLayer } from '../../policy/hitl-types.js';
 import type { AuthorizationGrantV2 } from '../authorization-grant.js';
 import type { HostAdministrativePath, HostProject, HostRegistry } from './schema-types.js';
 export const ADMIN_CATEGORIES = ['admin.delegation.write', 'admin.policy.write', 'admin.effect-keys.write'] as const;
-export const categoryResources = (category: string, resources: string[]): string[] => resources.filter(resource => !resource.startsWith('host:')
-  || (category === 'admin.policy.write' ? resource.startsWith('host:effect-policy:') : !resource.startsWith('host:effect-policy:')));
+export const categoryResources = (category: string, resources: string[]): string[] => resources.filter(resource =>
+  category === 'admin.delegation.write' ? !resource.startsWith('host:')
+    : category === 'admin.effect-keys.write' ? resource.startsWith('host:') && !resource.startsWith('host:effect-policy:')
+      : !resource.startsWith('host:') || resource.startsWith('host:effect-policy:'));
 export function hostAction(project: HostProject, category: string, inputDigest: string, resources?: string[]): HitlAction {
   resources ??= category === 'admin.delegation.write' ? ['.aiwg/security/artifact-trust-root.json', '.aiwg/security/artifact-trust-state.json']
     : category === 'admin.policy.write' ? project.ceilingPreimages.length ? project.ceilingPreimages.map(source => `host:effect-policy:${source.sourceId}`) : ['.aiwg/aiwg.config']
@@ -68,7 +71,7 @@ export async function administrativeReadiness(workspace: string, root: ArtifactT
   registry: HostRegistry, suppliedLayers?: HitlLayer[], now = new Date().toISOString()): Promise<HostAdministrativePath[]> {
   const layers = suppliedLayers ?? await acceptedPolicyLayers(project);
   if (project.adminPolicy === 'terminal-or-grant') return ADMIN_CATEGORIES.map(category => ({ projectId: project.id, category, usable: true, reason: 'TERMINAL_OR_GRANT', remediationArgv: [] }));
-  const workspaces = [...new Set([workspace, ...layers.map(layer => dirname(dirname(layer.source)))])].sort();
+  const workspaces = layeredWorkspaces(workspace, layers);
   return ADMIN_CATEGORIES.map(category => {
     const action = hostAction(project, category, hitlDigest({ readiness: true, projectId: project.id, category, now }));
     const grants: Array<{ grant: AuthorizationGrantV2; effectId: string; recordHash: string }> = [];
@@ -77,6 +80,8 @@ export async function administrativeReadiness(workspace: string, root: ArtifactT
       const seconds = Math.min(120, ...ceilings.map(c => c?.maxLifetimeSeconds ?? 0));
       if (seconds <= 0) continue;
       for (const tuple of project.approvals.filter(tuple => tuple.tier === tier)) for (const delegationRef of tuple.delegationIds) {
+        const strict = project.approvalPolicy === 'strict-independent';
+        if (strict && tuple.mode !== 'independent') continue;
         const keyId = `sha256:${publicKeyFingerprint(tuple.publicSpkiDer)}`;
         const grant = { apiVersion: 'authorization-grant.aiwg.io/v2', grantId: `prospective-${grants.length}`,
           scope: { categories: [category], targets: [`repo:${project.project}`, ...workspaces.map(path => `workspace:${path}`)], environments: ['local'], resources: action.resources, verbs: ['write'] },
@@ -87,7 +92,13 @@ export async function administrativeReadiness(workspace: string, root: ArtifactT
           keyId, delegationRef, signer: { principal: tuple.principal, keyId, delegationRef }, actionDigest: action.inputDigest!,
           ...(tier === 'break-glass' ? { reason: 'Prospective readiness: break-glass review required', reviewRequiredBy: new Date(Date.parse(now) + seconds * 1000).toISOString() } : {}) } as AuthorizationGrantV2;
         const provider = registry.providers.find(provider => provider.id === tuple.providerRef);
-        if (!provider || provider.publicSpkiDer !== tuple.publicSpkiDer || hostGrantFailure(project, grant, keyId, now) || grantDelegationFailure(root, grant, keyId, now, now)) continue;
+        const routine = registry.providers.find(provider => provider.id === project.routine.custom?.providerRef);
+        // Prospective readiness validates the approval identity and scope without inventing a signed proof.
+        const approvalProject = strict ? { ...project, approvalPolicy: 'legacy-bound' as const,
+          // This synthetic v2 identity/scope probe never supplies authority or persists a grant.
+          formatFloors: project.formatFloors.map(floor => ({ ...floor, minimumGrantVersion: 1 as const })) } : project;
+        if (!provider || provider.publicSpkiDer !== tuple.publicSpkiDer || strict && (!routine || routine.publicSpkiDer === tuple.publicSpkiDer || provider.kind !== 'file')
+          || hostGrantFailure(approvalProject, grant, keyId, now) || grantDelegationFailure(root, grant, keyId, now, now)) continue;
         grants.push({ grant, effectId: `prospective-${grants.length}`, recordHash: hitlDigest(grant) });
       }
     }

@@ -1,3 +1,4 @@
+import { assertEmergencyRootSeparation } from '../effects/host-registry/strict-key-separation.js';
 // Expired accepted-root replacement uses the existing paired journal and terminal authority gate.
 import { escapePublicText } from './trust-authoring-report.js';
 import { changedDelegations } from './trust-delegation-review.js';
@@ -89,6 +90,7 @@ export async function recheckTrustRepin(prepared: PreparedOperation, preview = f
   const root = files.find(file => file.path === rootPath), state = files.find(file => file.path === statePath);
   if (!root?.before || !root.after || !state?.before || !state.after) throw new Error('REPIN_PAIR_MISSING');
   const checked = repinPair(old, root.before, state.before, root.after, acceptance.pinSource, acceptance.ackSameComputer, acceptance.acknowledgement, preview);
+  assertEmergencyRootSeparation(registry, checked.candidate);
   if (canonicalJson(acceptance.changedDelegations) !== canonicalJson(changedDelegations(checked.previous, checked.candidate))) throw new Error('REPIN_PLAN_INVALID');
   if (checked.expected !== acceptance.requiredAcknowledgement || canonicalJson(checked.dropped) !== canonicalJson(acceptance.droppedRevocations) || sha256(root.after) !== project.acceptedRoot?.rootSha256
     || checked.candidate.signed.version !== project.acceptedRoot?.version || byteDigest(state.after) !== project.acceptedStateDigest) throw new Error('REPIN_PLAN_INVALID');

@@ -1,3 +1,4 @@
+import { captureApprovalIdentity } from './authorization-capture-identity.js';
 import { requiresHostAcceptance } from '../effects/host-registry/host-acceptance.js';
 import { readHostGrantContext as hostGrantContext } from '../effects/host-registry/grant-policy.js';
 import { assertAuthorizationExpiry } from './authorization-expiry.js';
@@ -23,9 +24,10 @@ export async function prepareAdministrativeGrant(projectDir: string, base: Autho
   assertAuthorizationExpiry(base.expiresAt, base.createdAt, Math.min(...ceilings.map(c => c!.maxLifetimeSeconds ?? 14400)));
   if (ceilings.some(c => (base.constraints.maxUses ?? 1) > (c!.maxUses ?? 1))) throw new Error('Administrative use ceiling exceeded');
   const ledger = openLedger(await effectSession(projectDir, 'custom'));
-  const keyId = (await ledger.signerIdentity()).keyid;
+  const selected = await captureApprovalIdentity(ledger, 'administrative', proposal.delegationRef, proposal.principal);
+  const keyId = selected.keyId;
   const root = requiresHostAcceptance(ledger) ? hostGrantContext(projectDir, base.createdAt).root : await readAuthorizationTrust(projectDir, base.createdAt);
-  const principal = root.signed.identities.find(p => p.kind === 'public-key' && `sha256:${publicKeyFingerprint(p.publicKey)}` === keyId);
+  const principal = root.signed.identities.find(p => p.kind === 'public-key' && (!selected.principal || p.id === selected.principal) && `sha256:${publicKeyFingerprint(p.publicKey)}` === keyId);
   if (!principal) throw new Error('Administrative signer principal unavailable');
   const grant: AuthorizationGrantV2 = { ...base, apiVersion: 'authorization-grant.aiwg.io/v2', tier: 'administrative',
     constraints: { ...base.constraints, maxUses: base.constraints.maxUses ?? 1 },

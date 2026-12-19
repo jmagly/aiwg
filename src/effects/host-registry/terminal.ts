@@ -7,12 +7,21 @@ import { boundedExecFileSync } from '../../process/bounded-child-process.mjs';
 import { assertSigningBoundary } from './environment.mjs';
 export interface RegistryInteraction {
   confirm?: (display: string, expected: string) => Promise<void>;
+  prompt?: (label: string) => Promise<string>;
 }
 export const terminalOS = { open: () => openSync('/dev/tty', 'r+'), close: closeSync, isatty,
   groups: () => String(boundedExecFileSync('/bin/ps', ['-o', 'pgid=,tpgid=', '-p', String(process.pid)], 'quick', { encoding: 'utf8', cwd: '/', env: { LC_ALL: 'C' }, timeout: 5000 })).trim().split(/\s+/) };
 export async function terminalConfirm(display: string, expected: string, interaction: RegistryInteraction = {}): Promise<void> {
   assertSigningBoundary();
   if (interaction.confirm) return interaction.confirm(display, expected);
+  if (await foregroundQuestion(`${display}\nType ${expected}: `) !== expected) throw new Error('OPERATOR_CONSENT_DECLINED');
+}
+export async function terminalPrompt(label: string, interaction: RegistryInteraction = {}): Promise<string> {
+  assertSigningBoundary();
+  if (interaction.prompt) return interaction.prompt(label);
+  return foregroundQuestion(label);
+}
+async function foregroundQuestion(question: string): Promise<string> {
   let fd: number;
   try { fd = terminalOS.open(); } catch { throw new Error('FOREGROUND_TERMINAL_REQUIRED: run the filled command outside a worker in a foreground terminal'); }
   try {
@@ -35,7 +44,7 @@ export async function terminalConfirm(display: string, expected: string, interac
       return { signal, handler };
     });
     process.on('exit', restoreMode);
-    try { if (await prompt.question(`${display}\nType ${expected}: `) !== expected) throw new Error('OPERATOR_CONSENT_DECLINED'); }
+    try { return await prompt.question(question); }
     catch (error) {
       if (error instanceof Error && error.name === 'AbortError') throw new Error('OPERATOR_CONSENT_DECLINED');
       throw error;

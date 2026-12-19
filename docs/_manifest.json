@@ -1405,6 +1405,13 @@
       "parent": "reference"
     },
     {
+      "id": "security/strict-approval-invariants",
+      "title": "Strict Approval Invariants",
+      "summary": "Layered capture, independent keys, writer inventory and enrollment checks",
+      "file": "security/strict-approval-invariants.md",
+      "parent": "reference"
+    },
+    {
       "id": "security/artifact-trust-operations",
       "title": "Artifact Trust Operations",
       "summary": "Operate artifact signing trust roots, verification and recovery",

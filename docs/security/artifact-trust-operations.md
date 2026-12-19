@@ -244,24 +244,34 @@ After installation, run status and use the native role approval form described
 in [signed access roles](../authorization-roles.md#review-and-approve).
 There is no CLI flag that creates that human approval: `roles compile` consumes
 an existing native-confirmed grant. The clean capture completed ledger
-initialization in a pseudo-terminal and previewed the role, then stopped:
-compilation with a nonexistent grant refused. Strict approval enrollment also
-refused because strict activation needs additional format readers, an approval
-proof signer and verified writer inventory. A first signed role approval
-therefore requires the native MCP confirmation flow; this CLI journey cannot
-create one today. No signed role approval is claimed.
+initialization and previewed the role. Compilation still needs an existing
+native-confirmed grant; a CLI flag cannot create human acceptance.
 
-<!-- capture: authoring.txt / role grant boundary -->
+## Enable strict independent approvals
+
+Register a separate software/file approval key and delegate its principal in
+the accepted root. Then preview:
+
 ```text
-  ERROR Role 'research': active signer-bound grant required
+aiwg effect keys enroll --workspace ABS --principal ID --tier standard
+  --approval-ref ID --delegation ID --enable-strict --all-writers-upgraded
+  --expected-registry-digest sha256:HEX --dry-run --json
 ```
 
-<!-- capture: authoring.txt / strict enrollment boundary -->
-```text
-not implemented in this part: strict activation requires the grant-v3/record-v2/bundle-v2 readers, approval-proof signer and verified writer inventory
-No independent check.
-...
-```
+Upgrade AIWG writers and restart stale processes; review `review.plan.strictActivation.inventory` in the dry-run. Unknown writers or damaged history refuse
+activation. Review the exact sorted `reapprovalRequired` rows:
+`[{"grantId":"ID","effectId":"sha256:HEX","writer":"cli","reason":"legacy-format"}]`.
+Each listed grant needs native approval again. Apply the stored `planDigest`
+with `keys enroll --workspace ABS --authorize sha256:PLAN`, or use foreground
+`--interactive` consent where the existing administrative policy permits it.
+
+Activation commits host policy, approval tuples and one-way format floors
+before issuance. Provider removal and rollback cannot restore old positive
+authority. Native acceptance signs one compact approval proof with the separate
+key, then routine-signs the outer record. Cancelled or failed captures save no
+grant. Strict grants export as bundle v2; offline verification requires an
+independently pinned root and explicit strict policy. See the
+[enroll flags](../cli/trust-reference.md#enable-strict-approvals).
 
 ## Rotate before expiry
 
@@ -384,8 +394,7 @@ Choose the trust branch that matches the existing files:
 | Valid current root with damaged or missing state | Use the explicit state-repair route and its state-file digest; do not discard the valid root. |
 
 With `--next-root`, only unchanged principals and delegation bodies keep host
-approval. Added or changed delegations stay unapproved until strict approval
-enrollment ships. Reordering entries inside a delegation counts as changed.
+approval. Added or changed delegations require explicit strict enrollment. Reordering entries inside a delegation counts as changed.
 This differs from repin's preservation by delegation ID.
 
 The upgrade capture used the repository's legacy-root generator. Valid-root
@@ -407,15 +416,8 @@ PLAN_PREPARED
 No independent check.
 ```
 
-The policy-refused next-root preview reported:
-
-<!-- capture: next-adopt.txt / next-root preview -->
-```text
-...
-Only unchanged delegations retain earlier approvals. Roles staying unapproved on this host: "operator-standard". These roles cannot be used for approvals until strict approval enrollment is available. Strict approvals remain off.
-Any change to a delegation, including the order of its entries, counts as changed.
-No independent check.
-```
+A policy-refused next-root preview identifies changed delegations that need
+explicit strict enrollment before native approval.
 
 The valid legacy-root upgrade used a real pseudo-terminal for adoption:
 
@@ -428,7 +430,7 @@ No independent check.
 
 Invalid, expired and malformed branches were captured separately, including
 archive-invalid preview and terminal adoption. No invalid legacy authority was
-revived. Changed N+1 delegations still require unavailable strict enrollment.
+revived. Changed N+1 delegations still require explicit strict enrollment.
 
 See the [flag reference](../cli/trust-reference.md#adopt-an-older-project) for
 the exact grammar. Preserve the printed digest prefixes and subsystem order.
@@ -491,10 +493,8 @@ is not qualified yet, and containers are unsupported for signing.
 Quoted terminal output was captured from the built CLI in isolated account and
 project directories. The repository's unshipped account launcher supplied
 synthetic account and filesystem identity metadata. This is test infrastructure,
-not a production registry override or host qualification. The walkthrough shows
-the corresponding user commands. Terminal-only steps used real pseudo-terminals
-and recorded typed confirmations and raw terminal bytes. These checks exercise
-terminal consent without qualifying the host.
+not a production registry override or host qualification. The walkthrough shows the corresponding user commands. Terminal-only steps used real pseudo-terminals
+and recorded typed confirmations and raw terminal bytes. These checks exercise terminal consent without qualifying the host.
 Only paths, digests and dates were replaced by marked placeholders in excerpts;
-omissions use `...` lines. Strict approval enrollment and CLI grant creation
-remain unavailable; new provider registration is also unavailable.
+omissions use `...` lines. CLI grant creation and new provider registration
+remain unavailable. Strict enrollment requires an already registered separate key. Legacy v1 and v2 grants now require an exact match with the current layered workspace targets. Removing an ancestor layer in a non-strict project stops older grants from matching; this fails closed and requires fresh approval.

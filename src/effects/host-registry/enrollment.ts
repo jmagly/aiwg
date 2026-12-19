@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { effectSession, type Session } from '../host.js';
 import { LedgerSigningKey, parseLedgerPrivateKey } from '../keys.js';
 import { loadRegisteredNativeKey } from '../registered-native.js';
-import { requireStrictApprovalFormats } from '../approval-format-capability.js';
+import { prepareStrictEnrollment, recheckStrictEnrollment, beginStrictEnrollmentCommit } from './strict-enrollment.js';
 import { readPublicHostContext } from '../../security/trust-host-read.mjs';
 import { projectControlPath } from '../../config/project-artifacts.js';
 import { matchedProjectTrust } from './live-trust.js';
@@ -17,14 +17,19 @@ import { newPlan, objectDigest, sealOperation, type PreparedOperation } from './
 import type { HostProvider } from './schema-types.js';
 import { absolute, onlyFlags, required, shellCommand, type RegistryArgs } from './arguments.js';
 export async function prepareEnrollment(args: RegistryArgs): Promise<PreparedOperation> {
+  if (args.flags.has('enable-strict')) {
+    const prepared = await prepareStrictEnrollment(args);
+    prepared.beforeCommit = () => verifyEnrollmentSource(prepared);
+    return prepared;
+  }
   onlyFlags(args, ['workspace', 'tenant', 'project', 'routine-ref', 'principal', 'tier', 'approval-ref', 'enable-strict', 'all-writers-upgraded', 'expected-registry-digest', 'interactive', 'grant', 'authorize']);
   if (args.flags.has('approval-ref') || args.flags.has('enable-strict')) {
     if (!args.flags.has('enable-strict') || !args.flags.has('all-writers-upgraded')) throw new Error('STRICT_ACTIVATION_AND_WRITER_UPGRADE_REQUIRED');
-    await requireStrictApprovalFormats();
   }
   if (args.flags.has('principal') || args.flags.has('tier') || args.delegations.length) throw new Error('APPROVAL_ENROLLMENT_REQUIRES_STRICT_ACTIVATION');
   if (args.groups.length !== 1 || args.groups[0].flags.size) throw new Error('Supply one --subsystem and one --routine-ref');
   const workspace = absolute(args, 'workspace'), context = readPublicHostContext(workspace, true)!;
+  if (context.project.approvalPolicy === 'strict-independent') throw new Error('STRICT_REENROLLMENT_REQUIRES_ENABLE_STRICT');
   const view = await readJevRegistry();
   if (!view || view.digest !== context.digest || view.digest !== required(args, 'expected-registry-digest')) throw new Error('REGISTRY_CAS_CONFLICT');
   if (args.flags.has('tenant') && required(args, 'tenant') !== context.project.tenant || args.flags.has('project') && required(args, 'project') !== context.project.project) throw new Error('HOST_PROJECT_SCOPE_CHANGED');
@@ -52,6 +57,7 @@ export async function prepareEnrollment(args: RegistryArgs): Promise<PreparedOpe
   sealOperation(prepared); await prepared.recheck(); return prepared;
 }
 export async function recheckEnrollment(prepared: PreparedOperation): Promise<void> {
+  if (prepared.plan.strictActivation) return recheckStrictEnrollment(prepared);
   const old = prepared.view?.registry.projects.find(project => project.id === prepared.project.id);
   if (!old) throw new Error('HOST_PROJECT_NOT_ENROLLED');
   const expected = structuredClone(prepared.view!.registry); expected.revision++;
@@ -67,12 +73,21 @@ export async function recheckEnrollment(prepared: PreparedOperation): Promise<vo
   } else if (old.adminPolicy === 'grant-required') throw new Error('HOST_ROOT_NOT_ACCEPTED');
 }
 export async function verifyEnrollmentSource(prepared: PreparedOperation): Promise<void> {
+  if (prepared.plan.strictActivation) {
+    beginStrictEnrollmentCommit(prepared);
+    await recheckStrictEnrollment(prepared);
+  }
   const old = prepared.view!.registry.projects.find(project => project.id === prepared.project.id)!;
   for (const [subsystem, binding] of Object.entries(prepared.project.routine)) {
     if (objectDigest(binding) === objectDigest(old.routine[subsystem as keyof typeof old.routine] ?? null)) continue;
     const provider = prepared.registry.providers.find(provider => provider.id === binding!.providerRef)!;
     const session = await effectSession(old.workspace.path, subsystem as 'review' | 'job' | 'delivery' | 'custom');
     await verifyRoutineSource(provider, session);
+  }
+  if (prepared.plan.strictActivation) for (const tuple of prepared.project.approvals.filter(tuple => tuple.mode === 'independent')) {
+    const provider = prepared.registry.providers.find(provider => provider.id === tuple.providerRef);
+    if (!provider || provider.kind !== 'file') throw new Error('APPROVAL_SOURCE_UNSUPPORTED');
+    await verifyRoutineSource(provider, await effectSession(old.workspace.path, 'custom'));
   }
 }
 

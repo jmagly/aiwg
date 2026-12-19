@@ -87,11 +87,11 @@ export async function revokeAuthorizationGrant(projectDir: string, grantId: stri
   const now = new Date().toISOString();
   const event = { operation: 'revoke', grantId, at: now, id: randomUUID() };
   let wire = authorizationGrantRecord(original.grant);
-  if (wire.apiVersion === 'authorization-grant.aiwg.io/v3') throw usageError('Approval issuance is unavailable in this reader rollout', 'approval-issuance-unavailable');
-  if (wire.apiVersion !== 'authorization-grant.aiwg.io/v1' && wire.tier === 'break-glass') {
+  if (wire.apiVersion === 'authorization-grant.aiwg.io/v3' || wire.apiVersion !== 'authorization-grant.aiwg.io/v1' && wire.tier === 'break-glass') {
     const { tier: _tier, actionDigest: _digest, reason: _reason, reviewRequiredBy: _review,
       signer: _signer, keyId: _key, delegationRef: _delegation, ...base } = wire;
-    wire = { ...base, apiVersion: 'authorization-grant.aiwg.io/v1' };
+    const { approvalProof: _proof, ...legacy } = base as typeof base & { approvalProof?: unknown };
+    wire = { ...legacy, apiVersion: 'authorization-grant.aiwg.io/v1' };
   }
   const grant = { ...wire, grantId: `revocation-${event.id}`, revokes: grantId,
     createdAt: now, expiresAt: 'until-revoked', constraints: { ...original.grant.constraints, maxImpact: 'low' as const },

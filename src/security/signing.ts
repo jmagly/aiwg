@@ -1,3 +1,4 @@
+import { assertCaptureSigningAllowed } from '../policy/authorization-prepare-context.js';
 /**
  * Ed25519 signing helpers shared across subsystems.
  *
@@ -91,6 +92,7 @@ export function createCanonicalSigner(options: CanonicalSignerOptions = {}): Can
     privateKeyPem: string,
     signOptions: CanonicalSignOptions = {},
   ): CanonicalDocumentSignature {
+    assertCaptureSigningAllowed();
     const privateKey = createPrivateKey(privateKeyPem);
     if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error(keyTypeError);
     const publicKey = signOptions.publicKeyPem ? createPublicKey(signOptions.publicKeyPem) : createPublicKey(privateKey);
@@ -153,6 +155,7 @@ export function signDsseEnvelope<PayloadType extends string>(
   privateKey: string | KeyObject,
   options: { keyTypeErrorMessage?: string } = {},
 ): DsseEnvelope<PayloadType> {
+  assertCaptureSigningAllowed();
   const key = ed25519PrivateKey(privateKey, options.keyTypeErrorMessage ?? DEFAULT_KEY_TYPE_ERROR_MESSAGE);
   const publicKeyPem = createPublicKey(key).export({ type: 'spki', format: 'pem' }).toString();
   const body = Buffer.from(payload);

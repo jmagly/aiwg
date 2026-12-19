@@ -1,3 +1,5 @@
+import { readCaptureIdentity } from '../policy/authorization-prepare-context.js';
+import { recheckGrantCommit, recheckGrantCommitNow } from './authorization-commit-check.js';
 import { repairPending } from './pending-repair.js';
 import { receiptRecordedAt, assertRecordClock } from './receipt-clock.js';
 /**
@@ -145,8 +147,10 @@ export class EffectLedger {
   }
 
   async signerIdentity(): Promise<Pick<LedgerSigner, 'keyid' | 'publicKey'>> {
-    const signer = await this.signer();
-    try { return { keyid: signer.keyid, publicKey: signer.publicKey }; } finally { await signer.dispose(); }
+    return readCaptureIdentity(async () => {
+      const signer = await this.signer();
+      try { return { keyid: signer.keyid, publicKey: signer.publicKey }; } finally { await signer.dispose(); }
+    });
   }
   async signer(): Promise<LedgerSigner> {
     if (this.signerProvider) return this.signerProvider.load();
@@ -216,15 +220,19 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
     assertRecordClock(ledger, recordedAt, head.recordedAt);
     const line = await signSegmentLine(statementFor(predicate), key, undefined, activeKey(keyring));
     await assertSigningState(ledger, keyring, key);
+    await assertGrantSigningAuthority(ledger, predicate.authorizationGrant, key.keyid, recordedAt);
+    await recheckGrantCommit();
     if (plan.role) {
       const name = indexName(indexKey, ledger.scope, effectIdValue, plan.role);
       const entry: IndexEntry = {
         schemaVersion: INDEX_SCHEMA_VERSION, role: plan.role, effectId: effectIdValue, payloadDigest: predicate.payloadDigest,
         phase: predicate.phase as IndexEntry['phase'], writer: ledger.writer, seq: predicate.seq, recordHash: line.recordHash,
       };
+      recheckGrantCommitNow();
       await writePending(paths, ledger.writer, { indexName: name, line });
-      try { await assertSigningState(ledger, keyring, key); }
+      try { await assertSigningState(ledger, keyring, key); await assertGrantSigningAuthority(ledger, predicate.authorizationGrant, key.keyid, recordedAt); await recheckGrantCommit(); }
       catch (error) { await clearPending(paths, ledger.writer); throw error; }
+      try { recheckGrantCommitNow(); } catch (error) { await clearPending(paths, ledger.writer); throw error; }
       if (!(await claimIndex(paths, name, entry))) {
         await clearPending(paths, ledger.writer);
         const winner = await readIndexEntry(paths, name);
@@ -292,7 +300,6 @@ export interface RecordIntentInput {
  * a conflict (exit 5). Nothing is appended in either case.
  */
 export async function recordIntent(ledger: EffectLedger, input: RecordIntentInput): Promise<EffectReceipt> {
-  if (input.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v3') throw usageError('Approval issuance is unavailable in this reader rollout', 'approval-issuance-unavailable');
   const derivation = input?.derivation ?? defaultDerivationFor(input?.kind);
   const id = deriveEffectId({ scope: ledger.scope, kind: input.kind, target: input.target, context: input.context }, derivation);
   assertPayloadDigest(input.payloadDigest);
@@ -306,7 +313,7 @@ export async function recordIntent(ledger: EffectLedger, input: RecordIntentInpu
   const { line, lost } = await appendRecord(ledger, {
     role: 'intent',
     build: (seq, prev, recordedAt) => ({
-      schemaVersion: RECORD_SCHEMA_VERSION, effectId: id, idDerivation: derivation, scope: ledger.scope,
+      schemaVersion: input.authorizationGrant?.apiVersion === 'authorization-grant.aiwg.io/v3' ? 'aiwg.effect.record.v2' : RECORD_SCHEMA_VERSION, effectId: id, idDerivation: derivation, scope: ledger.scope,
       kind: input.kind, target: input.target, context: structuredClone(input.context), phase: 'intent',
       payloadDigest: input.payloadDigest, writer: ledger.writer, seq, prev, recordedAt, links: structuredClone(input.links ?? {}),
       ...(input.authorizationGrant ? { authorizationGrant: structuredClone(input.authorizationGrant) } : {}),

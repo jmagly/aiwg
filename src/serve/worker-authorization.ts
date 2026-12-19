@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { parseTrustRoot } from '../security/artifact-trust.js';
 import { verifyAuthorizationBundle } from '../effects/authorization-bundle-verifier.js';
+import { localBundlePolicy } from '../effects/authorization-bundle-host.js';
+import { isEffectSchemaValid } from '../effects/schema.js';
 
 export interface WorkerAuthorization {
   bundlePath: string;
@@ -30,10 +32,13 @@ export async function checkWorkerAuthorization(input: {
       throw new Error('Worker authorization requires absolute --authorization-bundle and --authorization-trust-root paths');
     }
     const value = JSON.parse(await readFile(bundlePath, 'utf8'));
-    // Slice 4b must supply the accepted host strict policy before v2 can launch locally.
-    if (value?.schemaVersion === 'aiwg.authorization-bundle.v2') throw new Error('Worker authorization refused: HOST_STRICT_APPROVAL_NOT_ACTIVE');
     const root = parseTrustRoot(await readFile(trustRootPath));
-    const result = verifyAuthorizationBundle(value, root, at);
+    if (!isEffectSchemaValid('authorizationBundle', value) && !isEffectSchemaValid('authorizationBundleV2', value)) {
+      throw new Error('Worker authorization refused: MALFORMED_INPUT');
+    }
+    const local = await localBundlePolicy(value as AuthorizationBundle, root, input.cwd, at, input.accessRole
+      ? { roleResource: `role:${input.accessRole.digest}`, assignment: input.accessRole.assignment } : undefined);
+    const result = verifyAuthorizationBundle(value, root, at, local?.policy);
     if (result.status !== 'verified' || !result.bundleDigest) throw new Error(`Worker authorization refused: ${result.reason}`);
     // Proof validation does not enable administrative or break-glass execution in this slice.
     if (result.tier !== 'standard') throw new Error('Worker authorization refused: TIER_REQUIRES_EXPLICIT_REVIEW');
@@ -43,6 +48,7 @@ export async function checkWorkerAuthorization(input: {
       || (value as AuthorizationBundle).grantRecordHash !== roleBundle.recordHash)) {
       throw new Error('authorization bundle does not cover this role assignment');
     }
+    await local?.recheck();
     return { bundlePath, trustRootPath, bundleDigest: result.bundleDigest };
   } catch (error) {
     if (input.accessRole) {

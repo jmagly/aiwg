@@ -1,3 +1,4 @@
+import { captureApprovalIdentity } from './authorization-capture-identity.js';
 import { requiresHostAcceptance } from '../effects/host-registry/host-acceptance.js';
 import { readHostGrantContext as hostGrantContext } from '../effects/host-registry/grant-policy.js';
 import { renewalForDigest, protectedRenewal } from './renewal-authority.js';
@@ -40,9 +41,10 @@ export async function prepareBreakGlassGrant(project: string, base: Authorizatio
     throw new Error('break-glass-policy-expired-or-revoked');
   }
   const ledger = openLedger(await effectSession(project, 'custom'));
-  const keyId = (await ledger.signerIdentity()).keyid;
+  const selected = await captureApprovalIdentity(ledger, 'break-glass', proposal.delegationRef, proposal.principal);
+  const keyId = selected.keyId;
   const root = requiresHostAcceptance(ledger) ? hostGrantContext(project, base.createdAt).root : await readAuthorizationTrust(project, base.createdAt);
-  const principal = root.signed.identities.find(p => p.kind === 'public-key' && `sha256:${publicKeyFingerprint(p.publicKey)}` === keyId);
+  const principal = root.signed.identities.find(p => p.kind === 'public-key' && (!selected.principal || p.id === selected.principal) && `sha256:${publicKeyFingerprint(p.publicKey)}` === keyId);
   if (!principal) throw new Error('break-glass-signer-unavailable');
   const grant: AuthorizationGrantV2 = { ...base, apiVersion: 'authorization-grant.aiwg.io/v2', tier: 'break-glass',
     constraints: { ...base.constraints, maxUses: base.constraints.maxUses ?? 1 },
@@ -58,7 +60,7 @@ export async function recheckBreakGlassGrant(project: string, grant: Authorizati
   if (Date.now() >= Date.parse(grant.expiresAt)) throw new Error('break-glass-grant-expired');
   const { layers } = await loadHitlLayers(project);
   if (hitlPolicyVersion(layers) !== grant.policyVersion) throw new Error('break-glass-policy-changed');
-  const prepared = await prepareBreakGlassGrant(project, grant, { ...grant.scope, tier: 'break-glass',
+  const prepared = await prepareBreakGlassGrant(project, grant, { ...grant.scope, tier: 'break-glass', principal: grant.signer.principal,
     actionDigest: grant.actionDigest, delegationRef: grant.delegationRef, reason: grant.reason,
     expiresAt: grant.expiresAt, maxImpact: grant.constraints.maxImpact, maxUses: grant.constraints.maxUses }, layers);
   if (prepared.keyId !== grant.keyId) throw new Error('break-glass-signer-changed');

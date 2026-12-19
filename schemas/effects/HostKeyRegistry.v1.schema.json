@@ -1769,6 +1769,38 @@
       "additionalProperties": false,
       "properties": {
         "acceptForward": { "const": true },
+        "strictActivation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "historyDigest": { "$ref": "#/$defs/digest" },
+            "inventoryDigest": { "$ref": "#/$defs/digest" },
+            "inventory": {
+              "type": "array", "maxItems": 1024,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "entry": { "type": "string", "minLength": 1, "maxLength": 8192 },
+                  "runtime": { "$ref": "#/$defs/path" },
+                  "version": { "$ref": "#/$defs/label" },
+                  "state": { "enum": ["current", "restart-needed"] },
+                  "pid": { "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }] },
+                  "command": { "type": "string", "minLength": 1, "maxLength": 256 },
+                  "reason": { "anyOf": [{ "type": "string", "maxLength": 256 }, { "type": "null" }] },
+                  "startedAt": { "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] }
+                },
+                "required": ["entry", "runtime", "version", "state", "pid", "command", "reason", "startedAt"]
+              }
+            },
+            "runtimeVersion": { "$ref": "#/$defs/label" },
+            "tuple": { "$ref": "#/$defs/approval" },
+            "writers": {
+              "type": "array", "maxItems": 256, "uniqueItems": true,
+              "items": { "$ref": "#/$defs/label" }
+            }
+          },
+          "required": ["historyDigest", "inventoryDigest", "inventory", "runtimeVersion", "writers", "tuple"]
+        },
         "repin": {
           "type": "object",
           "additionalProperties": false,
@@ -2891,7 +2923,8 @@
                 "legacy-format",
                 "approval-key-replaced",
                 "root-replaced",
-                "assignment-rebound"
+                "assignment-rebound",
+                "approval-proof-unverified"
               ]
             }
           },

@@ -28,8 +28,8 @@ import { validateWorkerLaunchAuthorization } from '../../../tools/ralph-external
 import type { AuthorizationBundle } from '../../../src/effects/authorization-bundle-types.js';
 
 let h: AuthoringFixture;
-beforeEach(() => { h = authoringFixture(); });
-afterEach(() => { vi.restoreAllMocks(); h.cleanup(); });
+beforeEach(() => { h = authoringFixture(); vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src'); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); h.cleanup(); });
 async function seed() {
   const b = await strictBundleFixture(h.workspace), s = fixtureStatement(b), g = s.predicate.authorizationGrant as AuthorizationGrantV3;
   // Match the existing host fixture's registered custom ledger scope.
@@ -120,20 +120,18 @@ it.each(['principal', 'tier', 'delegation', 'key', 'retired', 'mode', 'same-key'
   if (change === 'same-key') g.keyId = keyId;
   expect(hostGrantFailure(project, g, keyId, strictAt)).not.toBeNull();
 });
-it('refuses issuance through grant, generic effect and bundle writers', async () => {
-  const { ledger, g } = await seed();
-  await expect(recordAuthorizationGrant(ledger, g)).rejects.toMatchObject({ reason: 'approval-issuance-unavailable' });
+it('returns committed duplicates and exports new bundles only under the strict host policy', async () => {
+  const { ledger, g, b, project } = await seed();
+  await expect(recordAuthorizationGrant(ledger, g)).resolves.toMatchObject({ idempotent: true });
   await expect(recordIntent(ledger, { ...authorizationGrantIdentity(g.grantId), authorizationGrant: g,
-    payloadDigest: payloadDigest(canonicalJson(g)) })).rejects.toBeDefined();
-  // Place the fixture checkpoint exactly where the ordinary exporter reads it.
-  const { b } = await seed();
-  const segment = join(ledger.paths().segments, 'writer-a.jsonl'), before = readFileSync(segment);
-  const { appendSegmentLine } = await import('../../../src/effects/store.js');
-  await expect(appendSegmentLine(ledger.paths(), 'writer-a', b.inclusion.segments[0].lines[1])).rejects.toMatchObject({ reason: 'approval-issuance-unavailable' });
-  expect(readFileSync(segment)).toEqual(before);
+    payloadDigest: payloadDigest(canonicalJson(g)) })).resolves.toMatchObject({ idempotent: true });
+  const fresh = { ...g, grantId: 'unaccepted-new-grant' };
+  await expect(recordAuthorizationGrant(ledger, fresh)).rejects.toBeDefined();
   mkdirSync(ledger.paths().checkpoints, { recursive: true, mode: 0o700 });
   writeFileSync(join(ledger.paths().checkpoints, '0.json'), canonicalJson(b.checkpoint), { mode: 0o600 });
   await expect(exportAuthorizationBundle(ledger, { grant: g.grantId })).rejects.toBeDefined();
+  fixtureStrictHost(b, project);
+  await expect(exportAuthorizationBundle(ledger, { grant: g.grantId })).resolves.toMatchObject({ schemaVersion: 'aiwg.authorization-bundle.v2' });
 });
 it('refuses a paired attacker root/state at live read, compile, durable/admin/break-glass, and local worker gates', async () => {
   const { ledger, b } = await seed();
@@ -169,8 +167,8 @@ it('refuses a paired attacker root/state at live read, compile, durable/admin/br
   const adoption = await (await import('../../../src/policy/authorization-adoption-plan.js')).authorizationAdoptionPlan(h.workspace, { now: () => strictAt, evidenceFiles: [input.authorizationBundle] });
   expect(adoption).toMatchObject({ granted: false, grants: [] });
   expect(adoption.unrepresentable).toContainEqual(expect.objectContaining({ field: 'trustRoot' }));
-  await expect(checkWorkerAuthorization(input, undefined, strictAt)).rejects.toThrow('HOST_STRICT_APPROVAL_NOT_ACTIVE');
-  await expect(validateWorkerLaunchAuthorization(input, {}, strictAt)).rejects.toThrow('HOST_STRICT_APPROVAL_NOT_ACTIVE');
+  await expect(checkWorkerAuthorization({ ...input, cwd: h.workspace }, undefined, strictAt)).rejects.toThrow('HOST_ROOT_MISMATCH');
+  await expect(validateWorkerLaunchAuthorization(input, { cwd: h.workspace }, strictAt)).rejects.toThrow('HOST_ROOT_MISMATCH');
 });
 it('invalid proof never supplies authority even when its outer signature verifies', async () => {
   const { b, ledger } = await seed();
@@ -218,7 +216,55 @@ it('archives the approval public identity rather than the routine outer key for 
   expect(saved.entries.find((e: { grantId: string }) => e.grantId === g.grantId).publicSpkiDer).toBe(publicSpkiDer);
   expect(history.blockedSpkis).toContain(g.keyId);
   project.approvals.pop();
-  await expect(captureArchivedApprovals(project, plan, [], new Map())).rejects.toThrow('ARCHIVE_APPROVAL_KEY_UNAVAILABLE');
+  const fallbackFiles: typeof files = [];
+  const fallbackPlan = { reapprovalRequired: [] } as unknown as typeof plan;
+  await captureArchivedApprovals(project, fallbackPlan, fallbackFiles, new Map());
+  expect(JSON.parse(fallbackFiles[0].after!.toString('utf8')).entries.some((entry: { grantId: string }) => entry.grantId === g.grantId)).toBe(false);
+  expect(fallbackPlan.reapprovalRequired).toContainEqual({ grantId: g.grantId,
+    effectId: fixtureStatement(b).predicate.effectId, writer: 'writer-a', reason: 'approval-proof-unverified' });
+});
+
+it.each(['routine', 'planned-approval'] as const)('an unverifiable archive record cannot permanently block its claimed %s key', async claimed => {
+  const { b, ledger, project } = await seed();
+  const statement = fixtureStatement(b), grant = statement.predicate.authorizationGrant as AuthorizationGrantV3;
+  const publicSpkiDer = claimed === 'routine' ? b.keyring.keys[0].publicKey
+    : (b.trustRoot.signed.identities.find(identity => identity.id === 'approval') as { publicKey: string }).publicKey;
+  grant.keyId = payloadDigest(Buffer.from(publicSpkiDer, 'base64')); grant.signer.keyId = grant.keyId;
+  grant.approvalProof.signatures[0] = { keyid: grant.keyId, sig: Buffer.alloc(64).toString('base64') };
+  fixtureReplace(b, statement); persist(b, ledger);
+  const { captureArchivedApprovals } = await import('../../../src/effects/host-registry/archive-approvals.js');
+  const { stageArchiveHistory } = await import('../../../src/effects/host-registry/archive-history.js');
+  const archive = { archiveId: 'forged-archive', rootDigest: null, stateDigest: null, reason: 'synthetic', historyDigest: payloadDigest('history'), highestRootVersion: 1 };
+  const history = { parsed: true, highestRootVersion: 1, revocations: [], identities: [], delegationIds: [], approvalCutoff: strictAt, blockedSpkis: [] as string[] };
+  project.archivedTrust = [archive]; stageArchiveHistory(archive, history);
+  // Even a matching registered tuple does not establish that this record proves its key claim.
+  project.approvals.push({ principal: grant.signer.principal, tier: grant.tier, providerRef: 'fixture-only', publicSpkiDer,
+    delegationIds: [grant.delegationRef], mode: 'independent' });
+  const plan = { reapprovalRequired: [] } as unknown as import('../../../src/effects/host-registry/schema-types.js').HostPlan;
+  const files: import('../../../src/effects/host-registry/operation.js').MutationFile[] = [];
+  await captureArchivedApprovals(project, plan, files, new Map());
+  expect(history.blockedSpkis).not.toContain(grant.keyId);
+  expect(JSON.parse(files[0].after!.toString('utf8')).entries.some((entry: { grantId: string }) => entry.grantId === grant.grantId)).toBe(false);
+  expect(plan.reapprovalRequired).toContainEqual({ grantId: grant.grantId, effectId: statement.predicate.effectId,
+    writer: 'writer-a', reason: 'approval-proof-unverified' });
+});
+
+it('an unverifiable v3 revocation cannot suppress another record reapproval', async () => {
+  const { b, ledger, project } = await seed();
+  const earlier = JSON.parse(Buffer.from(b.inclusion.segments[0].lines[0].envelope.payload, 'base64').toString('utf8')).predicate.authorizationGrant;
+  const statement = fixtureStatement(b), grant = statement.predicate.authorizationGrant as AuthorizationGrantV3;
+  grant.revokes = earlier.grantId;
+  grant.revocation = { state: 'revoked', revokedAt: grant.createdAt, decisionEventId: payloadDigest('unproved-revocation') };
+  fixtureReplace(b, statement); persist(b, ledger);
+  const { captureArchivedApprovals } = await import('../../../src/effects/host-registry/archive-approvals.js');
+  const { stageArchiveHistory } = await import('../../../src/effects/host-registry/archive-history.js');
+  const archive = { archiveId: 'forged-revocation', rootDigest: null, stateDigest: null, reason: 'synthetic', historyDigest: payloadDigest('history'), highestRootVersion: 1 };
+  stageArchiveHistory(archive, { parsed: true, highestRootVersion: 1, revocations: [], identities: [], delegationIds: [], approvalCutoff: null, blockedSpkis: [] });
+  project.archivedTrust = [archive];
+  const plan = { reapprovalRequired: [] } as unknown as import('../../../src/effects/host-registry/schema-types.js').HostPlan;
+  await captureArchivedApprovals(project, plan, [], new Map());
+  expect(plan.reapprovalRequired).toContainEqual(expect.objectContaining({ grantId: earlier.grantId, reason: 'root-replaced' }));
+  expect(plan.reapprovalRequired).toContainEqual(expect.objectContaining({ grantId: grant.grantId, reason: 'approval-proof-unverified' }));
 });
 
 it('reads a v3 action digest for frozen-preview selection without granting authority', async () => {
@@ -253,6 +299,8 @@ it('strict host refuses an otherwise eligible v2 grant with strict-approval-proo
   // approval tuple valid for this legacy signer so only the version gate refuses.
   project.approvalPolicy = 'legacy-bound';
   expect(grantDelegationFailure(b.trustRoot, legacy, legacy.keyId, strictAt, strictAt)).toBeNull();
+  expect(hostGrantFailure(project, legacy, legacy.keyId, strictAt)).toBe('host-grant-format-floor');
+  project.formatFloors.forEach(floor => { floor.minimumGrantVersion = 1; });
   expect(hostGrantFailure(project, legacy, legacy.keyId, strictAt)).toBeNull();
   project.approvalPolicy = 'strict-independent';
   expect(hostGrantFailure(project, legacy, legacy.keyId, strictAt)).toBe('strict-approval-proof-required');

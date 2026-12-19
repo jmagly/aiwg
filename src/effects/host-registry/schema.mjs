@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createPublicKey } from 'node:crypto';
 import { refuse } from './errors.mjs';
 import { canonicalBytes } from './json.mjs';
+import { emergencyRootCollision } from './schema-root-separation.mjs';
 let ajv;
 const id = 'https://aiwg.io/schemas/effects/HostKeyRegistry.v1.schema.json';
 function compiled() {
@@ -84,6 +85,15 @@ export function validateRegistry(value) {
       if (contained(provider.path, directory.path)) invalid();
     }
   }
+  const approvals = value.projects.flatMap(project => [...project.approvals, ...project.retiredApprovals]);
+  const approvalRefs = new Set(approvals.filter(approval => approval.mode === 'independent').map(approval => approval.providerRef));
+  const routineRefs = new Set(value.projects.flatMap(project => Object.values(project.routine).map(binding => binding.providerRef)));
+  const routineSpkis = new Set(value.providers.filter(provider => routineRefs.has(provider.id) || !approvalRefs.has(provider.id)).map(provider => provider.publicSpkiDer));
+  for (const approval of approvals) if (approval.mode === 'legacy-bound') routineSpkis.add(approval.publicSpkiDer);
+  const independent = approvals.filter(approval => approval.mode === 'independent');
+  if (independent.some(approval => routineSpkis.has(approval.publicSpkiDer))) invalid();
+  const emergencySpkis = new Set(independent.filter(approval => approval.tier === 'break-glass').map(approval => approval.publicSpkiDer));
+  if (independent.some(approval => approval.tier !== 'break-glass' && emergencySpkis.has(approval.publicSpkiDer)) || emergencyRootCollision(value)) invalid();
   const workspaces = new Set();
   for (const project of value.projects) {
     if (project.acceptedStateDigest && !project.acceptedRoot) invalid();
@@ -102,11 +112,15 @@ export function validateRegistry(value) {
       if (provider.publicSpkiDer !== approval.publicSpkiDer) invalid();
       const tuple = `${approval.principal}/${approval.tier}`;
       if (tuples.has(tuple)) invalid(); tuples.add(tuple);
-      if (project.approvalPolicy === 'strict-independent' && routine.some(([, b]) => reference('providers', b.providerRef).publicSpkiDer === approval.publicSpkiDer)) invalid();
     }
     for (const archive of project.archivedTrust) if (project.acceptedRoot && project.acceptedRoot.version <= archive.highestRootVersion) invalid();
     const floors = new Set();
-    for (const floor of project.formatFloors) { if (floors.has(floor.subsystem)) invalid(); floors.add(floor.subsystem); }
+    // Floors are authority constraints: strict policy implies v3 grants and v2 proof/bundle formats.
+    for (const floor of project.formatFloors) {
+      if (floors.has(floor.subsystem)) invalid(); floors.add(floor.subsystem);
+      if (project.approvalPolicy === 'strict-independent' && (floor.minimumGrantVersion < 3 || floor.minimumBundleVersion < 2 || floor.v3RecordVersion < 2)) invalid();
+    }
+    if (project.approvalPolicy === 'strict-independent' && Object.keys(project.routine).some(subsystem => !floors.has(subsystem))) invalid();
   }
   return value;
 }

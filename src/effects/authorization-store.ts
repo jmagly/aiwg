@@ -1,3 +1,6 @@
+import { acceptedSnapshots } from './host-registry/trust-maintenance.js';
+import type { HostProject } from './host-registry/schema-types.js';
+import { withGrantCommitCheck } from './authorization-commit-check.js';
 import { requiresHostAcceptance } from './host-registry/host-acceptance.js';
 import { readHostGrantContext, hostGrantFailure } from './host-registry/grant-policy.js';
 import { CustodianLabelError, normalizeCustodianLabel } from '../security/custodian-label.js';
@@ -33,6 +36,16 @@ export interface AuthorizationGrantRead {
 
 /** Fail closed on ledger damage. Expired/revoked grants remain history; matching belongs to #4001. */
 export async function readAuthorizationGrants(ledger: EffectLedger): Promise<AuthorizationGrantRead> {
+  return readGrants(ledger);
+}
+/** Transaction inventory only: the caller supplies its protected before-project, never a live authorization override. */
+export async function readAcceptedAuthorizationGrants(ledger: EffectLedger, project: HostProject): Promise<AuthorizationGrantRead> {
+  if (ledger.projectDir !== project.workspace.path || ledger.scope.tenant !== project.tenant || ledger.scope.project !== project.project) {
+    throw new Error('ACCEPTED_AUTHORIZATION_SCOPE_MISMATCH');
+  }
+  return readGrants(ledger, { project, root: acceptedSnapshots(project, ledger.now()).root });
+}
+async function readGrants(ledger: EffectLedger, accepted?: Pick<ReturnType<typeof readHostGrantContext>, 'project' | 'root'>): Promise<AuthorizationGrantRead> {
   const verification = await verifyLedger(ledger);
   if (!verification.ok) return { grants: [], failures: verification.failures };
   const segments = await readAllSegments(ledger.paths());
@@ -46,7 +59,7 @@ export async function readAuthorizationGrants(ledger: EffectLedger): Promise<Aut
   const reviewGrants: StoredAuthorizationGrant[] = [];
   let trust: Awaited<ReturnType<typeof readAuthorizationTrust>> | undefined;
   const now = ledger.now();
-  const host = requiresHostAcceptance(ledger) ? readHostGrantContext(ledger.projectDir, now) : null;
+  const host = accepted ?? (requiresHostAcceptance(ledger) ? readHostGrantContext(ledger.projectDir, now) : null);
   if (host) trust = host.root;
   else if (segments.some(s => s.lines.some(r => ['authorization-grant.aiwg.io/v2', 'authorization-grant.aiwg.io/v3'].includes(r.decoded?.statement.predicate.authorizationGrant?.apiVersion ?? '')))) {
     try { trust = await readAuthorizationTrust(ledger.projectDir, now); }
@@ -103,20 +116,20 @@ const indexBytes = (ledger: EffectLedger, entries: StoredAuthorizationGrant[]) =
 })}\n`;
 
 /** Trusted host API only: it records supplied human evidence, and does not authenticate a user. */
-export async function recordAuthorizationGrant(ledger: EffectLedger, value: unknown, links: EffectLinks = {}) {
+export async function recordAuthorizationGrant(ledger: EffectLedger, value: unknown, links: EffectLinks = {}, recheck: () => Promise<unknown> = async () => {}, checkNow: () => void = () => {}) {
   await ledger.signingPreflight();
   assertAuthorizationGrant(value);
-  if (value.apiVersion === 'authorization-grant.aiwg.io/v3') throw integrityError('approval-issuance-unavailable');
   const grant = structuredClone(value);
   const paths = ledger.paths();
   await ensureLedgerDirectories(paths);
   return withLedgerLock(paths, 'authorization-index', ledger.lockTimeoutMs, async () => {
     const before = await readAuthorizationGrants(ledger);
     if (before.failures.length) throw integrityError('authorization-ledger-invalid', before.failures.map(failure => failure.reason).join('; '));
-    const receipt = await recordIntent(ledger, {
+    await recheck();
+    const receipt = await withGrantCommitCheck(recheck, checkNow, () => recordIntent(ledger, {
       ...authorizationGrantIdentity(grant.grantId), authorizationGrant: grant,
       payloadDigest: payloadDigest(canonicalJson(grant)), links,
-    });
+    }));
     const after = await readAuthorizationGrants(ledger);
     if (after.failures.length) throw integrityError('authorization-ledger-invalid', after.failures.map(failure => failure.reason).join('; '));
     await replaceFile(paths.root, indexPath(ledger), indexBytes(ledger, after.grants));

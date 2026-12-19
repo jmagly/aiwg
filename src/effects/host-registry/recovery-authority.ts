@@ -65,6 +65,8 @@ export async function recheckOriginalReceipts(journal: HostJournal, before: Host
         if (typeof useDigest === 'string' && useDigest !== action) snapshot.digestUses![useDigest] = (snapshot.digestUses![useDigest] ?? 0) + 1;
       }
     }
+    // Match the live reader's candidate order, including threshold approvals sharing one action use.
+    snapshot.grants.sort((a, b) => a.effectId.localeCompare(b.effectId));
     for (const category of affected.categories) {
       const action = { ...hostAction(project, category, journal.authorization.planDigest, categoryResources(category, affected.resources)), ...(renewal ? { policyRenewal: renewal.plan.renewal! } : {}) };
       const context = { layers, now, durableAuthorization: snapshot };

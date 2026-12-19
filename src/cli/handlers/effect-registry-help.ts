@@ -21,8 +21,14 @@ export function registryKeysUsage(): string {
     Initialize an absent ledger using an adopted signing source.
   aiwg effect keys enroll --workspace ABS --subsystem S --routine-ref ID
     --expected-registry-digest sha256:HEX [--interactive | --authorize DIGEST | --grant ID] [--dry-run]
-    Bind an existing public provider. Approval selection: --principal ID --tier T --approval-ref ID --delegation ID.
-    Strict approval enrollment (--enable-strict --all-writers-upgraded) and provisioning (--provision) are not available yet.
+    Bind an existing public routine provider without changing approval policy.
+  aiwg effect keys enroll --workspace ABS --principal ID --tier T --approval-ref ID
+    --delegation ID [--delegation ID ...] --enable-strict --all-writers-upgraded
+    --expected-registry-digest sha256:HEX [--next-root FILE --expected-next-root-sha256 HEX --expected-installed-root-sha256 HEX]
+    [--interactive | --grant ID | --authorize sha256:PLAN] [--dry-run] [--json]
+    Requires a registered distinct software/file approval key and verified writers.
+    --provision is unsupported; register the software/file provider first.
+    Prints exact reapprovalRequired rows. One way: legacy positive authority cannot be restored.
   aiwg effect keys rebind --workspace ABS --project-id ID --expected-record-digest sha256:HEX
     --expected-registry-digest sha256:HEX --subsystem S --routine-ref ID [--key-path ABS] [--dry-run]
     Review a changed workspace or provider selector; --repin-tool reviews a changed pinned helper.

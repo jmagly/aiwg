@@ -1,3 +1,4 @@
+import { assertCaptureSigningAllowed } from '../policy/authorization-prepare-context.js';
 /**
  * The dedicated Ed25519 ledger signing key and its pluggable providers.
  *
@@ -63,6 +64,7 @@ export function assertSignerIdentity(signer: LedgerSigner, pin: LedgerPublicIden
 /** Copy before suspension, dispatch once, and verify pure Ed25519 before publication. */
 export async function signVerifiedBytes(signer: LedgerSigner, input: Uint8Array, pin: LedgerPublicIdentity,
   options: { signal?: AbortSignal } = {}): Promise<string> {
+  assertCaptureSigningAllowed();
   const bytes = Buffer.from(input);
   const signal = options.signal;
   const key = assertSignerIdentity(signer, pin);
@@ -103,11 +105,13 @@ export class LedgerSigningKey implements LedgerSigner {
 
   /** Signature (standard padded base64) over the DSSE PAE of `payloadType` and `payload`. */
   signPae(payloadType: string, payload: Uint8Array): string {
+    assertCaptureSigningAllowed();
     const envelope = signDsseEnvelope(payloadType, payload, this.#privateKey);
     return envelope.signatures[0].sig;
   }
 
   async sign(input: Uint8Array, options: { signal?: AbortSignal } = {}): Promise<Uint8Array> {
+    assertCaptureSigningAllowed();
     const bytes = Buffer.from(input);
     assertSigningNotAborted(options.signal);
     return sign(null, bytes, this.#privateKey);

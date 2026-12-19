@@ -1,3 +1,4 @@
+import { assertCaptureSigningAllowed } from '../policy/authorization-prepare-context.js';
 import { approvalProofFailure, approvalSignedAt } from './authorization-approval.js';
 import { requiresHostAcceptance } from './host-registry/host-acceptance.js';
 // Binds v2 grants to the existing artifact trust root and pinned lifecycle state.
@@ -143,16 +144,24 @@ export function grantDelegationFailure(root: ArtifactTrustRoot, grant: Authoriza
 /** Called at the final ledger signing boundary, including generic effect writers. */
 export async function assertGrantSigningAuthority(ledger: EffectLedger, grant: AuthorizationGrant | undefined,
   keyId: string, signedAt: string): Promise<void> {
+  assertCaptureSigningAllowed();
   if (!grant) return;
-  if (grant.apiVersion === 'authorization-grant.aiwg.io/v3') throw usageError('Approval issuance is unavailable in this reader rollout', 'approval-issuance-unavailable');
+  if (grant.apiVersion === 'authorization-grant.aiwg.io/v3') {
+    if (!requiresHostAcceptance(ledger)) throw usageError('host-strict-approval-not-active', 'grant-delegation-invalid');
+    const { loadHitlLayers } = await import('../policy/hitl-config.js');
+    const { hitlPolicyVersion } = await import('../policy/hitl.js');
+    if (hitlPolicyVersion((await loadHitlLayers(ledger.projectDir)).layers) !== grant.policyVersion
+      || !grant.provenance.nativeEventRef || grant.grantedBy.authenticationRef !== `mcp-elicitation:${grant.provenance.sessionId}:${grant.provenance.nativeEventRef}`
+      || grant.expiresAt !== 'until-revoked' && Date.parse(ledger.now()) >= Date.parse(grant.expiresAt)) throw usageError('strict-capture-input-changed', 'grant-delegation-invalid');
+  }
   const { assertRenewalGrant } = await import('../policy/renewal-grant.js');
   await assertRenewalGrant(ledger.projectDir, grant, signedAt);
   const { assertMaintenanceGrant } = await import('./host-registry/trust-maintenance.js');
   assertMaintenanceGrant(ledger.projectDir, grant, signedAt);
   if (requiresHostAcceptance(ledger)) {
     const { readHostGrantContext, hostGrantFailure } = await import('./host-registry/grant-policy.js');
-    const context = readHostGrantContext(ledger.projectDir, signedAt);
-    const failure = hostGrantFailure(context.project, grant, keyId, signedAt) ?? grantDelegationFailure(context.root, grant, keyId, signedAt, signedAt);
+    const context = readHostGrantContext(ledger.projectDir, ledger.now());
+    const failure = hostGrantFailure(context.project, grant, keyId, signedAt) ?? grantDelegationFailure(context.root, grant, keyId, signedAt, ledger.now());
     if (failure) throw usageError(failure, 'grant-delegation-invalid');
     return;
   }

@@ -246,7 +246,7 @@ describe('authorization adoption plan', () => {
     const request = plan.proposals[0].request!.arguments;
     vi.useFakeTimers(); vi.setSystemTime(at);
     const prepared = await prepareAuthorizationGrant(project, request as any, { id: 'operator', sessionId: 'test' });
-    expect(prepared.grant.scope.targets).toEqual(['repo:example/repo', `workspace:${project}`, `workspace:${root}`]);
+    expect(prepared.grant.scope.targets).toEqual(['repo:example/repo', ...[project, root].sort().map(path => `workspace:${path}`)]);
     expect(authorizationGrantSummary(prepared.grant)[1]).toBe(`Scope digest: ${plan.proposals[0].digest}.`);
   });
   it('does not repair indexes when inspecting a real signed grant record', async () => {

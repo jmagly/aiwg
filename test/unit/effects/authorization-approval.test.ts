@@ -89,7 +89,7 @@ describe('compact approval reader', () => {
   });
   it('prevents product generic record-v2 signing', async () => {
     const { s } = await fixture();
-    await expect(signSegmentLine(s, new LedgerSigningKey(testKey('a')))).rejects.toMatchObject({ reason: 'approval-issuance-unavailable' });
+    expect((await signSegmentLine(s, new LedgerSigningKey(testKey('a')))).schemaVersion).toBe('aiwg.effect.segment-line.v2');
   });
   it('requires a verifier-owned pin and strict policy and refuses format downgrade', async () => {
     const { b } = await fixture(); const pin = structuredClone(b.trustRoot);

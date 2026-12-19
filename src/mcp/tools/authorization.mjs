@@ -10,6 +10,7 @@ const proposalSchema = z.strictObject({
   categories: descriptors, targets: descriptors, environments: descriptors, resources: descriptors, verbs: descriptors,
   tier: z.enum(['standard', 'administrative', 'break-glass']).optional(),
   actionDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(), delegationRef: z.string().min(1).max(256).optional(),
+  principal: z.string().min(1).max(256).optional(),
   reason: z.string().min(1).max(256).optional(),
   maxImpact: z.enum(['low', 'medium']), expiresAt: z.string(), maxUses: z.number().int().positive().safe().optional(),
 });
@@ -79,7 +80,7 @@ export function registerAuthorizationTools(server, { projectRoot, authorizationT
       if (extra?.signal?.aborted || result?.action !== 'accept' || result?.content?.confirm !== 'confirm') {
         return reply({ status: 'not-recorded', reason: 'native-confirmation-required' });
       }
-      return reply(await api.recordConfirmedAuthorizationGrant(projectRoot, grant, requestId, result));
+      return reply(await api.recordConfirmedAuthorizationGrant(projectRoot, grant, requestId, result, { signal: extra?.signal }));
     } catch (error) {
       // Do not echo arguments, raw questions, answers, or transport errors.
       return reply(api?.authorizationExpiryRefusal(error)

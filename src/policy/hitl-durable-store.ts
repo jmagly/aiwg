@@ -10,8 +10,8 @@ import { AUTHORIZATION_GRANT_KIND } from '../effects/authorization-grant.js';
 import { AUTHORIZATION_USE_KIND, type DurableAuthorization } from './hitl-durable.js';
 import type { HitlContext, HitlResolution } from './hitl-types.js';
 
-export async function refreshDurableAuthorization(ledger: EffectLedger, context: HitlContext): Promise<HitlContext> {
-  const read = await readAuthorizationGrants(ledger);
+export async function refreshDurableAuthorization(ledger: EffectLedger, context: HitlContext, readGrants = readAuthorizationGrants): Promise<HitlContext> {
+  const read = await readGrants(ledger);
   const workspaces = [await realpath(ledger.projectDir)];
   for (const layer of context.layers) {
     if (isAbsolute(layer.source)) workspaces.push(await realpath(dirname(dirname(layer.source))));
@@ -41,7 +41,7 @@ export async function refreshDurableAuthorization(ledger: EffectLedger, context:
       }
     }
     // Verify again after the use scan: a concurrently damaged segment never supplies authority.
-    const after = await readAuthorizationGrants(ledger);
+    const after = await readGrants(ledger);
     snapshot.failures.push(...after.failures);
     if (JSON.stringify(read.grants) !== JSON.stringify(after.grants)
       || JSON.stringify(read.principalGroups) !== JSON.stringify(after.principalGroups)) snapshot.failures.push({ reason: 'authorization-grants-changed' });
