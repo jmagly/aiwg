@@ -21,72 +21,71 @@ export function containsTokenSequence(haystack: string[], needle: string[]): boo
   return false;
 }
 
-/**
- * Stop-words to drop when tokenizing a discovery phrase. Keep short —
- * we want the user's verbs and nouns to dominate scoring.
- */
-// Stopwords stripped from a discover QUERY before scoring (#1581). Two classes:
-//   1. Grammatical filler (articles, prepositions, pronouns, question words,
-//      asking verbs) — a natural-language intent like "Find an AIWG skill that
-//      handles intake forms" carries the same meaning as "intake forms", but the
-//      filler tokens inflate the token count: the strict overlap gate is
-//      ceil(n/2), so a verbose query raises the bar above what the genuinely
-//      relevant short-match artifact can clear, and the (hits/n) term dilutes
-//      every score. Dropping filler collapses the query to its content tokens.
-//   2. AIWG meta-type nouns are incidental in general field matching.
-//      Compound skill-name intent separately preserves discriminating AIWG names.
+// Grammatical filler is ignored in every graph. Capability discovery also
+// ignores AIWG type nouns (#1581), which are content in user graphs (#5065).
+export interface ScoringOptions {
+  // Default preserves the historical capability-scoring API. Index queries
+  // explicitly disable this; discover explicitly enables it.
+  capabilityQuery?: boolean;
+  relaxOverlap?: boolean;
+  personaIdentitySuppressed?: boolean;
+  typeFilter?: string[];
+}
+
 export const SCORE_STOPWORDS = new Set([
   // articles / conjunctions / prepositions / copula
   'the', 'a', 'an', 'and', 'or', 'of', 'for', 'to', 'in', 'on',
   'with', 'into', 'from', 'is', 'are', 'be', 'i', 'we', 'my',
   // pronouns / determiners / fillers
   'it', 'you', 'me', 'us', 'your', 'our', 'this', 'that', 'these', 'those',
-  'there', 'here', 'some', 'any', 'all', 'also', 'please', 'about', 'project',
+  'there', 'here', 'some', 'any', 'all', 'also', 'please', 'about',
   // question words
   'how', 'what', 'which', 'where', 'when', 'who', 'why',
   // asking / request verbs ("find a skill that handles …")
   'find', 'give', 'show', 'need', 'want', 'looking', 'look', 'help',
   'do', 'does', 'did', 'can', 'could', 'should', 'would', 'will',
   'handle', 'handles', 'handling',
-  // AIWG meta-type nouns — zero discriminating signal in a discover query
+]);
+
+export const CAPABILITY_STOPWORDS = new Set([
+  // Project is contextual filler for discover, but meaningful in user notes.
+  'project',
   'aiwg', 'skill', 'skills', 'agent', 'agents', 'command', 'commands',
   'rule', 'rules', 'schema', 'schemas', 'flow', 'flows', 'workflow', 'workflows',
   'template', 'templates',
 ]);
 
-/**
- * Tokenize a query phrase into lowercased keywords for multi-word
- * scoring. Splits on whitespace and punctuation; drops stopwords and
- * single-character tokens.
- */
-export function tokenize(text: string): string[] {
+// Split on punctuation, filter by scoring context, and normalize plurals.
+export function tokenize(text: string, opts: ScoringOptions = {}): string[] {
   return text
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter(t => t.length > 1 && !SCORE_STOPWORDS.has(t))
+    .filter(t => t.length > 1 && !SCORE_STOPWORDS.has(t)
+      && (!(opts.capabilityQuery ?? true) || !CAPABILITY_STOPWORDS.has(t)))
     .map(token => token.length > 4 && token.endsWith('s') && !token.endsWith('ss')
       ? token.slice(0, -1)
       : token);
 }
 
 const fieldTokenCache = new Map<string, string[]>();
-function fieldTokens(field: string): string[] {
-  let tokens = fieldTokenCache.get(field);
+function fieldTokens(field: string, opts: ScoringOptions = {}): string[] {
+  const key = `${opts.capabilityQuery ?? true}:${field}`;
+  let tokens = fieldTokenCache.get(key);
   if (!tokens) {
-    tokens = tokenize(field);
-    fieldTokenCache.set(field, tokens);
+    tokens = tokenize(field, opts);
+    fieldTokenCache.set(key, tokens);
     if (fieldTokenCache.size > 20_000) fieldTokenCache.clear();
   }
   return tokens;
 }
 
-export function matchedFieldTokens(queryTokens: string[], field: string): string[] {
-  const available = new Set(fieldTokens(field));
+export function matchedFieldTokens(queryTokens: string[], field: string, opts: ScoringOptions = {}): string[] {
+  const available = new Set(fieldTokens(field, opts));
   return queryTokens.filter(token => available.has(token));
 }
 
-export function fieldContainsQuery(field: string, queryTokens: string[]): boolean {
-  return containsTokenSequence(fieldTokens(field), queryTokens);
+export function fieldContainsQuery(field: string, queryTokens: string[], opts: ScoringOptions = {}): boolean {
+  return containsTokenSequence(fieldTokens(field, opts), queryTokens);
 }
 
 /**
@@ -189,14 +188,15 @@ export interface DetailedScore {
 export function scoreEntryDetailed(
   entry: MetadataEntry,
   text: string,
-  opts: { relaxOverlap?: boolean; personaIdentitySuppressed?: boolean; typeFilter?: string[] } = {},
+  opts: ScoringOptions = {},
 ): DetailedScore {
   // Field substring matching uses the stopword-stripped CONTENT phrase, not the
   // raw query (#1581): a query that reduces to one content token ("intake skill"
   // -> ["intake"]) must still match that token. Pure-stopword queries fall back
   // to the raw text. Tokens are de-duplicated so a repeated word is credited once.
-  const tokens = [...new Set(tokenize(text))];
-  const verbose = verboseQueryProfile(text, tokens, tokenize);
+  const tokenizeQuery = (value: string) => tokenize(value, opts);
+  const tokens = [...new Set(tokenizeQuery(text))];
+  const verbose = verboseQueryProfile(text, tokens, tokenizeQuery);
   const lower = tokens.length > 0 ? tokens.join(' ') : text.toLowerCase().trim();
   const rawLower = text.toLowerCase().trim();
   const personaIdentitySuppressed = opts.personaIdentitySuppressed ?? diagnoseFacetActivations(text).some(
@@ -274,8 +274,8 @@ export function scoreEntryDetailed(
         match: verbose?.names(entry.name) ? 'contained-phrase' : 'near-name',
         value: entry.name,
         contribution: 0.951,
-        matched_tokens: verbose?.names(entry.name) ? tokenize(entry.name) : tokens,
-        query_token_coverage: verbose?.names(entry.name) ? tokenize(entry.name).length / tokens.length : 1,
+        matched_tokens: verbose?.names(entry.name) ? tokenizeQuery(entry.name) : tokens,
+        query_token_coverage: verbose?.names(entry.name) ? tokenizeQuery(entry.name).length / tokens.length : 1,
       });
       return finish(0.951, verbose?.names(entry.name) ? 0.951 : undefined);
     }
@@ -311,7 +311,7 @@ export function scoreEntryDetailed(
   // phrase wins big; substring or token-overlap is still strong.
   if (triggersLower.length > 0) {
     for (const trigger of triggersLower) {
-      const triggerTokens = fieldTokens(trigger);
+      const triggerTokens = fieldTokens(trigger, opts);
       const matchedTokens = tokens.filter((token) => triggerTokens.includes(token));
       const queryCoverage = tokens.length > 0 ? matchedTokens.length / tokens.length : 0;
       if (trigger === lower || trigger === rawLower) {
@@ -357,7 +357,7 @@ export function scoreEntryDetailed(
           query_token_coverage: queryCoverage,
         });
       } else if (useMultiToken) {
-        const hits = matchedFieldTokens(tokens, trigger);
+        const hits = matchedFieldTokens(tokens, trigger, opts);
         if (overlapOK(hits.length)) {
           addTokenMatch(0.1 * 4, hits, {
             field: 'trigger',
@@ -369,7 +369,7 @@ export function scoreEntryDetailed(
     }
   }
   score -= discountRepeatedTriggerCredit(matches, creditedTokens, verbose?.weight);
-  const nameIntent = entry.type === 'skill' && entry.name ? skillNameIntent(entry.name, text, tokenize) : [];
+  const nameIntent = entry.type === 'skill' && entry.name ? skillNameIntent(entry.name, text, tokenizeQuery) : [];
   if (nameIntent.length && (!verbose || verbose.weight(nameIntent.filter(token => tokens.includes(token))) === 1)) {
     matches.push({ field: 'name', match: 'token-overlap', value: entry.name, contribution: 1.0006,
       matched_tokens: nameIntent, query_token_coverage: nameIntent.filter(token => tokens.includes(token)).length / Math.max(1, tokens.length) });
@@ -378,14 +378,14 @@ export function scoreEntryDetailed(
 
   // Capability description (2x weight) — full phrase first, then tokens
   if (capabilityLower) {
-    if (fieldContainsQuery(capabilityLower, tokens)) {
+    if (fieldContainsQuery(capabilityLower, tokens, opts)) {
       addMatch(0.2 * 2, {
         field: 'capability',
         match: 'contained-phrase',
         value: entry.capability,
       });
     } else if (useMultiToken) {
-      const hits = matchedFieldTokens(tokens, capabilityLower);
+      const hits = matchedFieldTokens(tokens, capabilityLower, opts);
       if (overlapOK(hits.length)) {
         addTokenMatch(0.1 * 2, hits, {
           field: 'capability',
@@ -397,7 +397,7 @@ export function scoreEntryDetailed(
   }
 
   // Title (3x weight)
-  if (fieldContainsQuery(titleLower, tokens)) {
+  if (fieldContainsQuery(titleLower, tokens, opts)) {
     addMatch(0.3 * 3, {
       field: 'title',
       match: titleLower === lower ? 'exact' : 'contained-phrase',
@@ -407,7 +407,7 @@ export function scoreEntryDetailed(
       addMatch(0.2, { field: 'title', match: 'exact', value: entry.title });
     }
   } else if (useMultiToken) {
-    const hits = matchedFieldTokens(tokens, titleLower);
+    const hits = matchedFieldTokens(tokens, titleLower, opts);
     if (overlapOK(hits.length)) {
       addTokenMatch(0.08 * 3, hits, {
         field: 'title',
@@ -419,10 +419,10 @@ export function scoreEntryDetailed(
 
   // Tags (2x weight)
   for (const tag of tagsLower) {
-    if (fieldContainsQuery(tag, tokens)) {
+    if (fieldContainsQuery(tag, tokens, opts)) {
       addMatch(0.2 * 2, { field: 'tag', match: 'contained-phrase', value: tag });
     } else if (useMultiToken) {
-      const hits = matchedFieldTokens(tokens, tag);
+      const hits = matchedFieldTokens(tokens, tag, opts);
       if (overlapOK(hits.length)) {
         addTokenMatch(0.05 * 2, hits, {
           field: 'tag',
@@ -435,10 +435,10 @@ export function scoreEntryDetailed(
 
   // Structure-aware language terms (1.5x weight). These are deliberately
   // below declared triggers/capabilities but above generic body summaries.
-  if (fieldContainsQuery(searchTermsLower, tokens)) {
+  if (fieldContainsQuery(searchTermsLower, tokens, opts)) {
     addMatch(0.18 * 1.5, { field: 'search_terms', match: 'contained-phrase' });
   } else if (useMultiToken) {
-    const hits = matchedFieldTokens(tokens, searchTermsLower);
+    const hits = matchedFieldTokens(tokens, searchTermsLower, opts);
     if (overlapOK(hits.length)) {
       addTokenMatch(0.06 * 1.5, hits, {
         field: 'search_terms',
@@ -450,18 +450,18 @@ export function scoreEntryDetailed(
   // Exact declarative kind and physical source classification are compact,
   // useful routing signals (e.g. FlowPlaybook vs OpsInventory; runbook that
   // originated under templates/).
-  if (fieldContainsQuery(kindLower, tokens)) {
+  if (fieldContainsQuery(kindLower, tokens, opts)) {
     addMatch(0.15, { field: 'kind', match: 'contained-phrase', value: entry.kind });
   }
-  if (fieldContainsQuery(sourceTypeLower, tokens)) {
+  if (fieldContainsQuery(sourceTypeLower, tokens, opts)) {
     addMatch(0.08, { field: 'source_type', match: 'contained-phrase', value: entry.sourceType });
   }
 
   // Summary (1x weight)
-  if (fieldContainsQuery(summaryLower, tokens)) {
+  if (fieldContainsQuery(summaryLower, tokens, opts)) {
     addMatch(0.15, { field: 'summary', match: 'contained-phrase' });
   } else if (useMultiToken) {
-    const hits = matchedFieldTokens(tokens, summaryLower);
+    const hits = matchedFieldTokens(tokens, summaryLower, opts);
     if (overlapOK(hits.length)) {
       addTokenMatch(0.04, hits, {
         field: 'summary',
@@ -471,10 +471,10 @@ export function scoreEntryDetailed(
   }
 
   // Path (0.5x weight)
-  if (fieldContainsQuery(pathLower, tokens)) {
+  if (fieldContainsQuery(pathLower, tokens, opts)) {
     addMatch(0.1, { field: 'path', match: 'contained-phrase', value: entry.path });
   } else if (useMultiToken) {
-    const hits = matchedFieldTokens(tokens, pathLower);
+    const hits = matchedFieldTokens(tokens, pathLower, opts);
     if (overlapOK(hits.length)) {
       addTokenMatch(0.03, hits, {
         field: 'path',
@@ -485,15 +485,15 @@ export function scoreEntryDetailed(
   }
 
   // Type (0.5x weight)
-  if (fieldContainsQuery(typeLower, tokens)) {
+  if (fieldContainsQuery(typeLower, tokens, opts)) {
     addMatch(0.1, { field: 'type', match: 'contained-phrase', value: entry.type });
   }
 
-  const product = productNameEvidence(entry, text, tokenize, damerauLevenshteinAtMostOne);
+  const product = productNameEvidence(entry, text, tokenizeQuery, damerauLevenshteinAtMostOne);
   if (product) { matches.push(product); return finish(Math.max(score, product.contribution), Math.max(verbose?.coverage(matches) ?? 1, product.contribution)); }
   return finish();
 }
 
-export function scoreEntry(entry: MetadataEntry, text: string, opts: { relaxOverlap?: boolean; typeFilter?: string[] } = {}): number {
+export function scoreEntry(entry: MetadataEntry, text: string, opts: ScoringOptions = {}): number {
   return scoreEntryDetailed(entry, text, opts).score;
 }
