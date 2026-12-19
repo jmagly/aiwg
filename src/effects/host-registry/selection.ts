@@ -15,10 +15,13 @@ import { signingPreflight } from './environment.mjs';
 import { adoptionArgv, upgradeText, optionalPublic, publicRing } from './inventory.js';
 import { acceptedPolicyLayers } from './administrative.js';
 import { assertArchiveIntact } from './history.js';
-import { LedgerSigningKey, parseLedgerPrivateKey, assertSigningNotAborted } from '../keys.js';
+import { LedgerSigningKey, parseLedgerPrivateKey, assertSigningNotAborted, type LedgerSigner } from '../keys.js';
 import { EffectLedgerError } from '../errors.js';
 import type { Session } from '../host.js';
 import type { HostProvider } from './schema-types.js';
+import { registeredTransitProvider } from '../registered-transit.js';
+import { assertTransitEnvironment } from '../transit-signer.js';
+import { registeredTransitCa } from './transit-qualification.js';
 import { loadRegisteredNativeKey } from '../registered-native.js';
 const conflict = (reason: string) => new EffectLedgerError('integrity', reason, reason);
 export async function selectedProvider(session: Session, allowNoRing = false): Promise<{ provider: HostProvider; generation: string }> {
@@ -41,6 +44,7 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   if (!binding) throw new EffectLedgerError('usage', `SUBSYSTEM_NOT_ENROLLED: select a registered routine source through the ordinary host gate, then initialize the new ledger. Inspect with: ${shellCommand(['aiwg', 'effect', 'keys', 'inspect', '--workspace', session.projectDir, '--format', 'json'])}`, 'host-subsystem-not-enrolled');
   const provider = registry.providers.find(p => p.id === binding.providerRef);
   if (!provider) throw conflict('HOST_PROVIDER_MISSING');
+  if (provider.kind === 'transit') assertTransitEnvironment(session.env);
   const assertion = session.config.keyProvider;
   const selectorConflict = () => conflict('HOST_SELECTOR_REBIND_REQUIRED\nNext: ' + shellCommand(rebindArgv(session) ?? []));
   if (maintenance?.material.plan.operation === 'rebind') { /* Frozen validation already proves each source/candidate config diff. */ }
@@ -68,6 +72,8 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   for (const layer of await acceptedPolicyLayers(project)) if (layer.policy && (!layer.policy.enabled || !renewal && (Date.parse(layer.policy.reviewedAt) > Date.now()
     || Date.now() >= Date.parse(layer.policy.expiresAt) || Date.now() - Date.parse(layer.policy.reviewedAt) >= layer.policy.maxAgeSeconds * 1000))) throw conflict('HOST_POLICY_REVIEW_REQUIRED');
   if ((maintenanceContext(session.projectDir) ?? readPublicHostContext(session.projectDir, true))!.digest !== context.digest) throw conflict('HOST_REGISTRY_CHANGED');
+  if (!['file', 'keychain', 'transit'].includes(provider.kind)) throw new Error('HOST_PROVIDER_NOT_IMPLEMENTED');
+  if (provider.kind === 'transit') registeredTransitCa(provider, registry);
   if (!allowNoRing && !publicRing(session)) throw new EffectLedgerError('usage', `EXPLICIT_INIT_REQUIRED: ${shellCommand(['aiwg', 'effect', 'keys', 'init', '--workspace', session.projectDir, '--subsystem', session.scope.subsystem, '--expected-keyid', `sha256:${publicKeyFingerprint(provider.publicSpkiDer)}`, '--expected-registry-digest', context.digest, '--interactive'])}`, 'host-init-required');
   return { provider, generation: context.digest };
 }
@@ -93,18 +99,19 @@ export function registeredKeyProvider(session: Session) {
   return { name: 'host-registered', async preflight() {
     const selected = await selectedProvider(session);
     if (loaded && (selected.generation !== loaded.generation || selected.provider.id !== loaded.providerId || selected.provider.publicSpkiDer !== loaded.publicKey)) throw conflict('HOST_REGISTRY_CHANGED');
-  }, async load({ signal }: { signal?: AbortSignal } = {}): Promise<LedgerSigningKey> {
+  }, async load({ signal }: { signal?: AbortSignal } = {}): Promise<LedgerSigner> {
     assertSigningNotAborted(signal);
     // Check the backend SPKI before inspecting any ledger keyring. The full
     // existing enrollment/init gate still runs before the handle is returned.
     const selected = await selectedProvider(session, true);
     assertSigningNotAborted(signal);
-    if (selected.provider.kind !== 'file' && selected.provider.kind !== 'keychain') throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
-    let key: LedgerSigningKey | undefined;
+    if (selected.provider.kind !== 'file' && selected.provider.kind !== 'keychain' && selected.provider.kind !== 'transit') throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
+    let key: LedgerSigner | undefined;
     try {
     key = selected.provider.kind === 'file'
       ? new LedgerSigningKey(parseLedgerPrivateKey((await registeredStore(session, 'current', true).loadSecret())!))
-      : await loadRegisteredNativeKey(selected.provider, session, true);
+      : selected.provider.kind === 'keychain' ? await loadRegisteredNativeKey(selected.provider, session, true)
+      : await registeredTransitProvider(selected.provider, session, selected.generation).load({ signal });
     assertSigningNotAborted(signal);
     if (`sha256:${publicKeyFingerprint(key.publicKey)}` !== `sha256:${publicKeyFingerprint(selected.provider.publicSpkiDer)}`) throw conflict('HOST_PROVIDER_KEY_MISMATCH');
     if ((await selectedProvider(session)).generation !== selected.generation) throw conflict('HOST_REGISTRY_CHANGED');

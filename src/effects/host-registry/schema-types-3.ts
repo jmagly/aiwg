@@ -173,3 +173,20 @@ export type HostArchiveHistory = {
   "approvalCutoff": T.HostTime | null;
   "blockedSpkis": Array<T.HostDigest>;
 };
+
+export type HostTransitQualification = {
+  "schemaVersion": "aiwg.host-key-qualification.v1";
+  "kind": "transit";
+  "providerId": T.HostId;
+  "providerConfigDigest": T.HostDigest;
+  "resourcesDigest": T.HostDigest;
+  "caDigest": T.HostDigest;
+  "runtimeVersion": T.HostLabel;
+  "kernelVersion": T.HostLabel;
+  "clientVersion": T.HostLabel;
+  "serverVersion": T.HostLabel;
+  "budgetMs": number;
+  "measuredMaxMs": number;
+  "outcomes": Array<T.HostTestOutcome>;
+  "acceptedAt": T.HostTime;
+};
