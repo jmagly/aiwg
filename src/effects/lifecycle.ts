@@ -21,7 +21,7 @@ import { lookupEffect, type EffectLedger } from './ledger.js';
 import { lineFailures, readKeyring, readWriterSegment } from './reader.js';
 import { signSegmentLine } from './records.js';
 import { ensureLedgerDirectories, segmentFile } from './store.js';
-import { EFFECT_PREDICATE_TYPE, IN_TOTO_STATEMENT_TYPE, type EffectPredicate, type EffectStatement } from './types.js';
+import { EFFECT_PREDICATE_TYPE, IN_TOTO_STATEMENT_TYPE, RECORD_SCHEMA_VERSION, type EffectPredicate, type EffectStatement } from './types.js';
 
 /** Ledger records bind the D10 `receipt` surface until a dedicated surface exists. */
 export const EFFECT_RETENTION_POLICY = 'decision-lifecycle/v1#receipt' as const;
@@ -114,7 +114,7 @@ export async function purgeEffect(ledger: EffectLedger, id: string, options: Pur
           if (Date.parse(purgedAt) - Date.parse(original.predicate.recordedAt) < rule.retentionMs) throw refused('retention-not-elapsed', 'A record added during purge has not elapsed its retention period');
           const { target: _target, context: _context, verification: _verification, failure: _failure, authorizationGrant: _grant, ...kept } = original.predicate;
           const predicate: EffectPredicate = {
-            ...kept, phase: 'tombstone', tombstone: {
+            ...kept, schemaVersion: RECORD_SCHEMA_VERSION, phase: 'tombstone', tombstone: {
               originalRecordHash: read.decoded.line.recordHash,
               originalKeyid: read.decoded.line.envelope.signatures[0].keyid,
               originalPhase: original.predicate.phase as Exclude<EffectPredicate['phase'], 'tombstone'>,

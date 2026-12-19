@@ -1,3 +1,5 @@
+import { loadHitlLayers } from '../policy/hitl-config.js';
+import { exactWorkspaceTargets, layeredWorkspaces } from '../policy/authorization-workspaces.js';
 import { requiresHostAcceptance } from '../effects/host-registry/host-acceptance.js';
 // Role bundles reference the existing signed grant ledger, never a second authorization store.
 import { realpath, readFile } from 'node:fs/promises';
@@ -50,7 +52,8 @@ export async function compileRoleBundle(ledger: EffectLedger, roleYaml: string, 
     throw new RoleAuthorizationError(role.name, 'invalid assignment');
   }
   const workspace = await realpath(ledger.projectDir);
-  const read = (await refreshDurableAuthorization(ledger, { now: ledger.now(), layers: [] })).durableAuthorization!;
+  const layers = (await loadHitlLayers(ledger.projectDir)).layers;
+  const read = (await refreshDurableAuthorization(ledger, { now: ledger.now(), layers })).durableAuthorization!;
   if (read.historyUnavailable) throw new RoleAuthorizationError(role.name, 'authorization history unavailable');
   if (read.failures.length) throw new RoleAuthorizationError(role.name, 'authorization ledger invalid');
   const entry = authorizationEntries(read.grants, Date.parse(ledger.now())).find(entry => entry.grant.grantId === grantId && entry.status === 'active');
@@ -61,7 +64,8 @@ export async function compileRoleBundle(ledger: EffectLedger, roleYaml: string, 
   if (grant.actionDigest !== roleBindingDigest(role, assignment, workspace)
     || grant.scope.categories.length !== 2 || !['role.change', 'role.assign'].every(category => grant.scope.categories.includes(category))
     || grant.scope.resources.length !== 1 || grant.scope.resources[0] !== `role:${role.digest}`
-    || ![`repo:${assignment.repo}`, `agent:${assignment.agent}`, `workspace:${workspace}`].every(target => grant.scope.targets.includes(target))
+    || !exactWorkspaceTargets(grant.scope.targets, layeredWorkspaces(workspace, layers))
+    || ![`repo:${assignment.repo}`, `agent:${assignment.agent}`].every(target => grant.scope.targets.includes(target))
     || !grant.scope.environments.includes(assignment.environment)
     || grant.scope.verbs.length !== 2 || !['compile', 'assign'].every(verb => grant.scope.verbs.includes(verb))
     || grant.constraints.conditions.length || grant.constraints.maxUses !== undefined

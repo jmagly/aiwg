@@ -3,7 +3,7 @@
  * lookup returns them without a body, the index survives, and unreconciled
  * intents, legal holds and unexpired records are never purged. Offline only.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DECISION_LIFECYCLE_SURFACES, DECISION_LIFECYCLE_VERSION, type DecisionLifecyclePolicy } from '../../../src/decision/lifecycle.js';
@@ -21,6 +21,11 @@ import {
 import { comment, harness, present, type Harness } from './helpers.js';
 import { grantFixture } from '../../fixtures/effects/build-grant-fixtures.js';
 import { recordAuthorizationGrant, readAuthorizationGrants, verifyAuthorizationGrants } from '../../../src/effects/authorization-store.js';
+import { strictBundleFixture, fixtureLine, fixtureStatement } from '../../fixtures/effects/strict-approval.js';
+import { canonicalJson } from '../../../src/security/artifact-trust.js';
+import { decodeSegmentLine } from '../../../src/effects/records.js';
+import { EFFECT_PREDICATE_TYPE } from '../../../src/effects/types.js';
+import { indexName } from '../../../src/effects/store.js';
 
 const DAY = 86_400_000;
 function lifecycle(retentionMs = DAY): DecisionLifecyclePolicy {
@@ -37,6 +42,42 @@ const root = () => join(h.dir, '.aiwg', 'effects', 'delivery');
 const segment = (writer: string) => readFileSync(join(root(), 'segments', `${writer}.jsonl`), 'utf8');
 
 describe('tombstones', () => {
+  it('purges a v3 grant in a v2 record into a validated v1 tombstone', async () => {
+    const bundle = await strictBundleFixture(h.dir), ledger = h.ledger(), paths = ledger.paths();
+    mkdirSync(paths.segments, { recursive: true, mode: 0o700 });
+    writeFileSync(paths.keyring, canonicalJson(bundle.keyring), { mode: 0o600 });
+    const original = fixtureStatement(bundle), lines = bundle.inclusion.segments[0].lines;
+    const completed = structuredClone(original);
+    completed.predicateType = EFFECT_PREDICATE_TYPE;
+    Object.assign(completed.predicate, { schemaVersion: 'aiwg.effect.record.v1', phase: 'completed', seq: 2,
+      prev: lines.at(-1)!.recordHash, verification: present('x.aiwg.authorization-grant') });
+    delete completed.predicate.authorizationGrant;
+    lines.push(fixtureLine(completed, 'a', false));
+    writeFileSync(join(paths.segments, 'writer-a.jsonl'), lines.map(line => canonicalJson(line) + '\n').join(''), { mode: 0o600 });
+    const indexKey = Buffer.alloc(32, 7);
+    mkdirSync(paths.index, { recursive: true, mode: 0o700 });
+    writeFileSync(paths.indexKey, indexKey.toString('hex'), { mode: 0o600 });
+    for (const line of lines) {
+      const p = JSON.parse(Buffer.from(line.envelope.payload, 'base64').toString('utf8')).predicate, role = p.phase === 'intent' ? 'intent' : 'outcome';
+      const entry = { schemaVersion: 'aiwg.effect.index.v1', effectId: p.effectId, role, phase: p.phase,
+        payloadDigest: p.payloadDigest, writer: line.writer, seq: line.seq, recordHash: line.recordHash };
+      writeFileSync(join(paths.index, indexName(indexKey, ledger.scope, p.effectId, role)), canonicalJson(entry) + '\n', { mode: 0o600 });
+    }
+    expect(await verifyLedger(ledger)).toMatchObject({ ok: true, failures: [] });
+    h.clock.advance(2 * DAY);
+    // publishPurgePlan runs validatePurgeWriter against both authenticated preimages before publishing.
+    expect(await purgeEffect(ledger, original.predicate.effectId, { lifecycle: lifecycle() })).toMatchObject({ tombstoned: 2 });
+    expect((await verifyLedger(ledger)).ok).toBe(true);
+    const after = segment('writer-a').trim().split('\n').map(decodeSegmentLine);
+    const decoded = after[1];
+    if ('failure' in decoded) throw new Error(decoded.failure);
+    expect(decoded.line.schemaVersion).toBe('aiwg.effect.segment-line.v1');
+    expect(decoded.line.recordHash).toBe(lines[1].recordHash);
+    expect(decoded.statement.predicateType).toBe(EFFECT_PREDICATE_TYPE);
+    expect(decoded.statement.predicate).toMatchObject({ schemaVersion: 'aiwg.effect.record.v1', phase: 'tombstone' });
+    expect(decoded.statement.predicate).not.toHaveProperty('authorizationGrant');
+    expect(await purgeEffect(ledger, original.predicate.effectId, { lifecycle: lifecycle() })).toMatchObject({ tombstoned: 0, alreadyTombstoned: 2 });
+  });
   it('purges signed grant descriptors without retaining them in tombstones or the rebuilt index', async () => {
     const ledger = h.ledger();
     const receipt = await recordAuthorizationGrant(ledger, grantFixture());

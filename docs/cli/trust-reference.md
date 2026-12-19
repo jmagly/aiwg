@@ -245,10 +245,66 @@ root to bypass policy or a state-only repair. `--prepare-admin-plan` accepts
 only the existing date-renewal appendix, not arbitrary configuration changes.
 
 Adopt has no `--grant` or `--authorize` shortcut. A non-preview invocation
-requires `--interactive` and a real foreground terminal. Strict approval
-enrollment is not implemented here; changed delegations remain unapproved.
+requires `--interactive` and a real foreground terminal. Adopt remains legacy-bound. Use explicit strict enrollment to approve changed delegations.
 
 Adopt and live mutation flags use separate tokens (`--flag value`). Authoring
 also accepts `--flag=value`. Dates are real UTC RFC3339 strings ending in `Z`.
 Root/payload pins use bare lowercase hex; file/config/registry digests use
 `sha256:`. Preserve the spelling printed by the CLI.
+
+## Enable strict approvals
+
+```text
+aiwg effect keys enroll --workspace ABS --principal ID --tier TIER
+  --approval-ref ID --delegation ID [--delegation ID ...]
+  --enable-strict --all-writers-upgraded --expected-registry-digest sha256:HEX
+  [--next-root FILE --expected-next-root-sha256 HEX --expected-installed-root-sha256 HEX]
+  [--interactive | --grant ID | --authorize sha256:PLAN] [--dry-run] [--json]
+```
+
+The approval source must already be a registered software/file provider with a
+key distinct from every registered routine and historical key. Emergency keys
+also differ from all ordinary approvals and root keys. A next root must be a signed forward update.
+The inventory checks AIWG commands in MCP, hook and notify fields; unrelated
+integrations, worker registrations and parallelism settings do not block activation.
+Ambiguous commands refuse with their config path. Stop or restart AIWG processes
+that loaded another runtime or started before the current runtime was installed. Headless requests need complete flags and an existing
+authorization; missing input fails without prompting.
+
+Review `--dry-run --json`. The result includes `planDigest` and the sorted exact
+`reapprovalRequired` array: `[{"grantId":"ID","effectId":"sha256:HEX","writer":"cli","reason":"legacy-format"}]`.
+Each reapproval row needs a fresh native approval. The plan also includes
+`review.plan.strictActivation.inventory`, for example:
+
+```json
+[{"entry":"/project/.mcp.json#mcpServers.aiwg","runtime":"/installed/aiwg","version":"2026.12.6","state":"current","pid":null,"command":"aiwg configured writer","reason":null,"startedAt":null}]
+```
+
+Live rows include a PID and start time. A writer needing restart appears with
+`state:"restart-needed"` and `reason:"STRICT_WRITER_STARTED_BEFORE_INSTALL"`
+or `STRICT_WRITER_VERSION_UNSUPPORTED`. Output never includes full arguments or
+environment values. Dry-run can show these rows; commit refuses with a restart
+list (`STRICT_WRITER_RESTART_REQUIRED`) or unsupported configured runtime
+(`STRICT_WRITER_VERSION_UNSUPPORTED`). Inventory drift requires a new plan
+(`STRICT_WRITER_INVENTORY_CHANGED`). `--all-writers-upgraded` is still required.
+
+Purged grants are excluded using the current durable reader. A purged revocation
+that leaves another otherwise eligible grant undecidable refuses with
+`STRICT_APPROVAL_HISTORY_UNAVAILABLE` and the affected effect IDs. Purged uses
+block classification only when the reader needs the missing counts; unbounded
+grants and grants already proven exhausted follow the reader's result.
+
+Apply the stored proposal with
+`enroll --workspace ABS --authorize sha256:PLAN`; omit candidate flags.
+
+Enrollment runs the real capture preparer for each independent tuple, without
+signing; `STRICT_CAPTURE_PREFLIGHT_FAILED` names the tier and capture refusal.
+Grants bind the canonical complete set of governing workspace layers. Adding
+or removing an ancestor config requires fresh approvals. See
+[strict approval invariants](../security/strict-approval-invariants.md).
+
+Activation publishes the host policy, tuples and format floors before any v3
+grant. This is one way: removing a provider, reenrolling or rolling back cannot
+restore legacy positive authority. Existing evidence remains readable and
+revocations remain effective. Interrupted transactions use the exact returned
+`--retry --transaction-id ID --interactive` command.

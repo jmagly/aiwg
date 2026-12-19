@@ -1,4 +1,5 @@
 // Role identity is a literal digest comparison independent of operational scope containment.
+import { exactWorkspaceTargets } from '../policy/authorization-workspaces.js';
 import type { AuthorizationGrant } from '../effects/authorization-grant.js';
 import type { AuthorizationDelegationScope } from './authorization-scope.js';
 
@@ -21,7 +22,8 @@ export function roleGrantFailure(scope: AuthorizationDelegationScope | undefined
     || grant.scope.categories.length !== 2 || !['role.change', 'role.assign'].every(c => grant.scope.categories.includes(c))
     || grant.scope.verbs.length !== 2 || !['compile', 'assign'].every(v => grant.scope.verbs.includes(v))
     || grant.scope.environments.length !== 1
-    || ['repo:', 'agent:', 'workspace:'].some(prefix => grant.scope.targets.filter(t => t.startsWith(prefix)).length !== 1)
-    || grant.scope.targets.length !== 3 || !grant.actionDigest) return 'exact-role-required';
+    || ['repo:', 'agent:'].some(prefix => grant.scope.targets.filter(t => t.startsWith(prefix)).length !== 1)
+    || !exactWorkspaceTargets(grant.scope.targets, grant.scope.targets.filter(t => t.startsWith('workspace:')).map(t => t.slice(10)))
+    || grant.scope.targets.length !== 2 + grant.scope.targets.filter(t => t.startsWith('workspace:')).length || !grant.actionDigest) return 'exact-role-required';
   return null;
 }

@@ -11,6 +11,7 @@ import { explainRegistryError } from '../../effects/host-registry/errors.mjs';
 import { registryStatusMessage } from '../../effects/host-registry/status-message.js';
 import { prepareRebind } from '../../effects/host-registry/rebind.js';
 import { prepareEnrollment } from '../../effects/host-registry/enrollment.js';
+import { fillStrictEnrollmentArgs } from '../../effects/host-registry/enrollment-prompts.js';
 import { selectedProposal } from '../../effects/host-registry/proposal-selection.js';
 import { resumeHostOperation } from '../../effects/host-registry/recovery.js';
 import { prepareInit } from '../../effects/host-registry/init.js';
@@ -31,6 +32,7 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
   let result: HostOutput;
   try {
     const args = parseRegistryArgs(ctx.args.slice(recapture ? 3 : 2));
+    if (verb === 'enroll') await fillStrictEnrollmentArgs(args, interaction);
     const workspace = args.flags.has('workspace') ? absolute(args, 'workspace') : resolve(ctx.cwd);
     if (['init', 'status'].includes(verb) && (await effectSession(workspace, 'custom', deps)).deps.keyStore) return null;
     if ((recapture || verb === 'init') && !args.flags.has('workspace')) args.flags.set('workspace', workspace);

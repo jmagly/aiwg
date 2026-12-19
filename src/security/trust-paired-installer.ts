@@ -1,3 +1,4 @@
+import { assertEmergencyRootSeparation } from '../effects/host-registry/strict-key-separation.js';
 import { trustSetupGuidance } from './trust-setup-guidance.js';
 import { trustInstallPreview } from './trust-install-preview.js';
 import { initialApprovals } from '../effects/host-registry/initial-approvals.js';
@@ -35,6 +36,8 @@ export interface PairedTrustInstallRequest {
   workspace: string;
   args: readonly string[];
   interaction?: RegistryInteraction;
+  /** Internal enrollment composition; never populated from CLI or tool JSON. */
+  configureProject?: (project: import('../effects/host-registry/schema-types.js').HostProject, root: ArtifactTrustRoot) => void;
 }
 export async function prepareTrustInstall(request: PairedTrustInstallRequest): Promise<PreparedOperation> {
   signingPreflight();
@@ -118,6 +121,8 @@ export async function prepareTrustInstall(request: PairedTrustInstallRequest): P
     project.acceptedRoot = { rootSha256: sha256(bytes), version: candidate.signed.version };
   }
   project.acceptedStateDigest = byteDigest(afterState);
+  request.configureProject?.(project, candidate);
+  assertEmergencyRootSeparation(registry, candidate);
   const layers = await acceptedPolicyLayers(context.project);
   const paths = await administrativeReadiness(request.workspace, candidate, project, registry, layers);
   if (!pureRevocation && paths.some(path => !path.usable)) throw new Error(`ADMINISTRATIVE_PATH_UNUSABLE: ${JSON.stringify(paths)}`);
@@ -133,6 +138,7 @@ export async function prepareTrustInstall(request: PairedTrustInstallRequest): P
   ];
   const prepared: PreparedOperation = { registry, plan, files, project, view, recheck: async () => {
     bootstrapCurrentTrustRoot(afterRoot, sha256(afterRoot), repair ? 'accepted' : context.project.acceptedRoot ? 'candidate' : 'initial');
+    assertEmergencyRootSeparation(registry, candidate);
     if (!repair && context.project.acceptedRoot && previousBytes && previousStateBytes) {
       bootstrapCurrentTrustRoot(previousBytes, context.project.acceptedRoot.rootSha256, 'accepted');
       verifyRootTransition(previousBytes, afterRoot, parsePublicTrustState(previousStateBytes));

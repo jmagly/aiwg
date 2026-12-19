@@ -1,3 +1,4 @@
+import { capturePreparationContext, assertCaptureProviderAllowed } from '../../policy/authorization-prepare-context.js';
 import { rebindArgv } from './rebind-remediation.js';
 import { shellCommand } from './arguments.js';
 import { maintenanceContext } from './trust-maintenance.js';
@@ -25,10 +26,12 @@ import { registeredTransitCa } from './transit-qualification.js';
 import { loadRegisteredNativeKey } from '../registered-native.js';
 const conflict = (reason: string) => new EffectLedgerError('integrity', reason, reason);
 export async function selectedProvider(session: Session, allowNoRing = false): Promise<{ provider: HostProvider; generation: string }> {
+  assertCaptureProviderAllowed();
   signingPreflight(session.env);
+  const prospective = capturePreparationContext(session.projectDir);
   const maintenance = maintenanceContext(session.projectDir);
   let context;
-  try { context = maintenance ?? readPublicHostContext(session.projectDir); } catch (error) {
+  try { context = prospective ?? maintenance ?? readPublicHostContext(session.projectDir); } catch (error) {
     const argv = rebindArgv(session);
     if (argv) throw new EffectLedgerError('integrity', (error as Error).message + '\nNext: ' + shellCommand(argv), 'host-rebind-required');
     throw error;
@@ -56,7 +59,8 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
     if (canonicalJson(selector) !== canonicalJson(binding.legacySelector)) throw selectorConflict();
   }
   assertArchiveIntact(project);
-  if (project.acceptedRoot) {
+  // Enrollment already revalidates the candidate/old live pair; use that candidate only for unsigned preparation.
+  if (project.acceptedRoot && !prospective) {
     const rootFile = projectControlPath(session.projectDir, 'security/artifact-trust-root.json');
     const stateFile = projectControlPath(session.projectDir, 'security/artifact-trust-state.json');
     const maintenance = maintenanceContext(session.projectDir);
@@ -71,7 +75,7 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   const renewal = await currentRenewalAuthority(session.projectDir);
   for (const layer of await acceptedPolicyLayers(project)) if (layer.policy && (!layer.policy.enabled || !renewal && (Date.parse(layer.policy.reviewedAt) > Date.now()
     || Date.now() >= Date.parse(layer.policy.expiresAt) || Date.now() - Date.parse(layer.policy.reviewedAt) >= layer.policy.maxAgeSeconds * 1000))) throw conflict('HOST_POLICY_REVIEW_REQUIRED');
-  if ((maintenanceContext(session.projectDir) ?? readPublicHostContext(session.projectDir, true))!.digest !== context.digest) throw conflict('HOST_REGISTRY_CHANGED');
+  if ((capturePreparationContext(session.projectDir) ?? maintenanceContext(session.projectDir) ?? readPublicHostContext(session.projectDir, true))!.digest !== context.digest) throw conflict('HOST_REGISTRY_CHANGED');
   if (!['file', 'keychain', 'transit'].includes(provider.kind)) throw new Error('HOST_PROVIDER_NOT_IMPLEMENTED');
   if (provider.kind === 'transit') registeredTransitCa(provider, registry);
   if (!allowNoRing && !publicRing(session)) throw new EffectLedgerError('usage', `EXPLICIT_INIT_REQUIRED: ${shellCommand(['aiwg', 'effect', 'keys', 'init', '--workspace', session.projectDir, '--subsystem', session.scope.subsystem, '--expected-keyid', `sha256:${publicKeyFingerprint(provider.publicSpkiDer)}`, '--expected-registry-digest', context.digest, '--interactive'])}`, 'host-init-required');

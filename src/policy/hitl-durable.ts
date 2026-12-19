@@ -1,3 +1,4 @@
+import { exactWorkspaceTargets } from './authorization-workspaces.js';
 // Matches verified durable grants deterministically without trusting descriptor-supplied authority.
 import { assertAuthorizationGrant, authorizationGrantRecord } from '../effects/authorization-grant.js';
 import type { AuthorizationGrantRead, StoredAuthorizationGrant } from '../effects/authorization-store.js';
@@ -12,6 +13,8 @@ export interface DurableAuthorization extends AuthorizationGrantRead {
   /** Purging a use loses its grant reference; bounded grants then fail closed. */
   usageUnavailable?: boolean;
   historyUnavailable?: boolean;
+  /** Internal eligibility probe: narrow positive candidates while retaining complete revocation history. */
+  candidateEffectId?: string;
 }
 
 export const AUTHORIZATION_USE_KIND = 'x.aiwg.authorization-use';
@@ -26,7 +29,7 @@ export function matchDurableAuthorization(action: HitlAction, snapshot: DurableA
     match?: StoredAuthorizationGrant; nearest?: HitlResolution['nearestGrant'];
   } {
   const revoked = new Set(snapshot.grants.flatMap(({ grant }) => [grant.revokes, grant.supersedes].filter((id): id is string => !!id)));
-  const candidates = snapshot.grants.map(entry => {
+  const candidates = snapshot.grants.filter(entry => !snapshot.candidateEffectId || entry.effectId === snapshot.candidateEffectId).map(entry => {
     const { grant: g } = entry;
     const fields: string[] = [];
     try { assertAuthorizationGrant(authorizationGrantRecord(g)); } catch { return { entry, fields: ['invalid-grant'] }; }
@@ -37,7 +40,9 @@ export function matchDurableAuthorization(action: HitlAction, snapshot: DurableA
     if (!targets.includes(action.target ?? `repo:${action.repo}`)) fields.push('target');
     if (!targets.includes(`repo:${action.repo}`)) fields.push('repo');
     // A bare repo name cannot authorize another checkout or workspace with that same repo identity.
-    if (!snapshot.workspaces.length || snapshot.workspaces.some(path => !targets.includes(`workspace:${path}`))) fields.push('workspace');
+    // Historical v1/v2 scopes predate canonical ordering; never rewrite their signed bytes.
+    const workspaceTargets = g.apiVersion === 'authorization-grant.aiwg.io/v3' ? targets : [...targets].sort();
+    if (!exactWorkspaceTargets(workspaceTargets, snapshot.workspaces)) fields.push('workspace');
     if (!g.scope.environments.some(environment => environment === action.environment)) fields.push('environment');
     if (!action.resources.every(path => g.scope.resources.some(pattern => glob(pattern, path)))) fields.push('resources');
     if (!g.scope.verbs.includes(action.verb ?? action.category.split('.').at(-1)!)) fields.push('verb');

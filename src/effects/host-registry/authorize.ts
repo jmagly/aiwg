@@ -1,3 +1,4 @@
+import { assertWritersReady } from './writer-processes.js';
 import { retirementConsumers } from './retirement-authority.js';
 import { withTrustMaintenance, maintenanceContext, maintenancePlan } from './trust-maintenance.js';
 import { persistOperationProposal } from './proposal.js';
@@ -11,6 +12,7 @@ import { type RegistryInteraction } from './terminal.js';
 import type { RegistryArgs } from './arguments.js';
 import type { HostOutput } from './schema-types.js';
 export async function authorizeOperation(prepared: PreparedOperation, args: RegistryArgs, interaction: RegistryInteraction = {}): Promise<HostOutput> {
+  if (prepared.plan.strictActivation) { await prepared.recheck(); assertWritersReady(prepared.plan.strictActivation.inventory); }
   if (prepared.plan.operation === 'repin') {
     if (!args.flags.has('interactive') && !args.flags.has('authorize') || args.flags.has('grant')) throw new Error('FOREGROUND_TERMINAL_REQUIRED');
     await prepared.recheck();

@@ -1,3 +1,4 @@
+import { assertCaptureSigningAllowed } from '../policy/authorization-prepare-context.js';
 // Built-in OpenBao transit Ed25519 signer: host pin, exact bytes, operation-owned auth.
 import { createPublicKey } from 'node:crypto';
 import { OpenBaoTransportError, signingOpenBaoTransport } from '../decision/openbao-transport.js';
@@ -170,6 +171,7 @@ export function transitSignerProvider(record: TransitProvider, options: TransitS
       return { algorithm: 'ed25519', interaction: 'none', maxMessageBytes: 1024 * 1024,
         publicKey, keyid: sha256Digest(Buffer.from(publicKey, 'base64')), dispose,
         async sign(inputBytes, { signal: signSignal } = {}) {
+          assertCaptureSigningAllowed();
           const bytes = Buffer.from(inputBytes);
           if (disposed || failed || signing) throw failure('unavailable');
           signing = true;

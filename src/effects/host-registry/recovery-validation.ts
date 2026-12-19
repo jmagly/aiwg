@@ -2,6 +2,7 @@ import { isPolicyRecapture, recheckPolicyRecapture } from './policy-recapture.js
 import { recheckTrustRepin } from '../../security/trust-repin.js';
 import { recheckRetirementAuthority } from './retirement-authority.js';
 import { recheckRebind } from './rebind-validation.js';
+import { recheckStrictEnrollment } from './strict-enrollment.js';
 import { acceptedSnapshots } from './trust-maintenance.js';
 import { validateRenewal } from './renewal-validation.js';
 // Precommit recovery repeats frozen identities, input preimages and candidate maintenance checks without credential access.
@@ -33,6 +34,11 @@ export async function recheckRecoveryCandidates(journal: HostJournal, before: Ho
   const files = journal.files.map(file => ({ path: file.path,
     before: file.beforeCopy ? checkedFile(file.beforeCopy, paths.account.uid, 32 * 1024 * 1024) : null,
     after: file.afterCopy ? checkedFile(file.afterCopy, paths.account.uid, 32 * 1024 * 1024) : null }));
+  if (journal.plan.strictActivation) {
+    if (!before) throw new Error('STRICT_ENROLLMENT_OLD_REGISTRY_REQUIRED');
+    await recheckStrictEnrollment({ plan: journal.plan, registry, files, project: registry.projects.find(p => p.id === journal.projectId)!,
+      view: { registry: before, bytes: Buffer.alloc(0), digest: journal.registryBefore! } } as PreparedOperation, true);
+  }
   if (journal.operation === 'repin') {
     if (!before || journal.authorization.method !== 'terminal') throw new Error('REPIN_TERMINAL_AUTHORIZATION_REQUIRED');
     await recheckTrustRepin({ plan: journal.plan, registry, files, project: registry.projects.find(p => p.id === journal.projectId)!,

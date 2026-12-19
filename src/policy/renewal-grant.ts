@@ -7,8 +7,8 @@ import { hitlDigest, hitlPolicyVersion } from './hitl.js';
 import type { AuthorizationGrant } from '../effects/authorization-grant.js';
 export async function assertRenewalGrant(workspace: string, grant: AuthorizationGrant, now: string) {
   const scoped = renewalSigningDigest(workspace);
-  if (scoped && (grant.apiVersion !== 'authorization-grant.aiwg.io/v2' || grant.actionDigest !== scoped)) throw new Error('RENEWAL_UNRELATED_GRANT_REFUSED');
-  if (grant.apiVersion !== 'authorization-grant.aiwg.io/v2' || !grant.actionDigest) return;
+  if (scoped && (grant.apiVersion === 'authorization-grant.aiwg.io/v1' || grant.actionDigest !== scoped)) throw new Error('RENEWAL_UNRELATED_GRANT_REFUSED');
+  if (grant.apiVersion === 'authorization-grant.aiwg.io/v1' || !grant.actionDigest) return;
   const material = renewalForDigest(grant.actionDigest!); if (!material) return;
   const context = readHostGrantContext(workspace, now), project = context.project;
   const affected = material.plan.affectedProjects.find(p => p.projectId === project.id);

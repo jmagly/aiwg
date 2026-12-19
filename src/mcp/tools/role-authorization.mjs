@@ -28,7 +28,7 @@ export function registerRoleAuthorizationTool(server, { projectRoot, authorizati
       if (extra?.signal?.aborted || result?.action !== 'accept' || result?.content?.confirm !== 'confirm') {
         return reply({ status: 'not-recorded', reason: 'native-confirmation-required' });
       }
-      return reply(await api.recordConfirmedAuthorizationGrant(projectRoot, grant, requestId, result));
+      return reply(await api.recordConfirmedAuthorizationGrant(projectRoot, grant, requestId, result, { signal: extra?.signal }));
     } catch (error) {
       return reply(api?.authorizationExpiryRefusal(error) ?? { status: 'not-recorded', reason: error?.reason?.startsWith('authorization-tier-unavailable')
         ? 'authorization-tier-unavailable' : 'invalid-role-or-confirmation-unavailable' }, true);

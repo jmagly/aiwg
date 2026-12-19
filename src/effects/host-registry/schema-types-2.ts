@@ -104,6 +104,23 @@ export type HostAuthorization = {
 
 export type HostPlan = {
   "acceptForward"?: true;
+  "strictActivation"?: {
+    "historyDigest": T.HostDigest;
+    "inventoryDigest": T.HostDigest;
+    "inventory": Array<{
+      "entry": string;
+      "runtime": T.HostPath;
+      "version": T.HostLabel;
+      "state": "current" | "restart-needed";
+      "pid": number | null;
+      "command": string;
+      "reason": string | null;
+      "startedAt": string | null;
+    }>;
+    "runtimeVersion": T.HostLabel;
+    "tuple": T.HostApproval;
+    "writers": Array<T.HostLabel>;
+  };
   "repin"?: {
     "pinSource": "same-computer" | "checked-elsewhere";
     "ackSameComputer": boolean;
@@ -201,7 +218,7 @@ export type HostReapproval = {
   "grantId": T.HostLabel;
   "effectId": T.HostLabel;
   "writer": T.HostLabel;
-  "reason": "legacy-format" | "approval-key-replaced" | "root-replaced" | "assignment-rebound";
+  "reason": "legacy-format" | "approval-key-replaced" | "root-replaced" | "assignment-rebound" | "approval-proof-unverified";
 } | {
   "delegationId": T.HostLabel;
   "reason": "delegation-added" | "delegation-changed" | "delegation-removed";
@@ -262,22 +279,4 @@ export type HostSignatureProgress = {
   "oldQuorum": T.HostQuorumProgress | null;
   "newQuorum": T.HostQuorumProgress | null;
   "missingPossession": Array<T.HostId>;
-};
-
-export type HostPublicOutput = {
-  "kind": "draft" | "root" | "signing-bytes" | "public-key";
-  "operatorPath": T.HostPath | null;
-  "digest": T.HostDigest;
-  "byteLength": number;
-};
-
-export type HostReportFact = {
-  "subject": T.HostLabel;
-  "text": string;
-  "digest": T.HostDigest | null;
-};
-
-export type HostReportSection = {
-  "kind": "root-members" | "identities" | "ceilings" | "delegations" | "policy" | "exemptions" | "marketplace" | "sigstore" | "revocations" | "changes";
-  "facts": Array<T.HostReportFact>;
 };

@@ -1,3 +1,5 @@
+import { captureApprovalIdentity } from './authorization-capture-identity.js';
+import { sealNativeCapture } from './authorization-strict-capture.js';
 import { readCaptureAuthorizationTrust } from './authorization-capture-trust.js';
 // Prepare a v2 role grant for the existing native confirmation recorder.
 import { realpath } from 'node:fs/promises';
@@ -21,7 +23,7 @@ export async function prepareRoleAuthorizationGrant(projectDir: string, proposal
   const prepared = await prepareAuthorizationGrant(projectDir, { categories: ['role.change', 'role.assign'],
     resources: [`role:${role.digest}`], targets: [`repo:${proposal.repo}`, `agent:${proposal.agent}`], environments: scope.environments,
     verbs: ['compile', 'assign'], maxImpact: 'low', expiresAt: proposal.expiresAt }, identity);
-  const keyId = (await ledger.signerIdentity()).keyid;
+  const { keyId } = await captureApprovalIdentity(ledger, 'standard', proposal.delegationRef, proposal.principal);
   const grant: AuthorizationGrantV2 = { ...prepared.grant, apiVersion: 'authorization-grant.aiwg.io/v2', tier: 'standard',
     keyId, signer: { keyId, principal: proposal.principal, delegationRef: proposal.delegationRef }, delegationRef: proposal.delegationRef,
     actionDigest: roleBindingDigest(role, assignment, await realpath(projectDir)) };
@@ -33,6 +35,7 @@ export async function prepareRoleAuthorizationGrant(projectDir: string, proposal
     `Signer: ${proposal.principal}. Delegation: ${proposal.delegationRef}.`,
     `Compiled permissions: ${JSON.stringify(role)}.`, 'Exact role YAML:', proposal.roleYaml].join('\n');
   grant.questionDigest = payloadDigest(question);
+  await sealNativeCapture(ledger, grant);
   return { grant, question };
 }
 export { recordConfirmedAuthorizationGrant } from './authorization-capture.js';

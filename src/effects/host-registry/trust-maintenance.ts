@@ -1,3 +1,4 @@
+import { assertEmergencyRootSeparation } from './strict-key-separation.js';
 import { isPolicyRecapture, validatePolicyRecapture } from './policy-recapture.js';
 // Exact protected state-repair/forward-update actions may use old accepted snapshots while live files differ.
 import { hostAction, categoryResources } from './administrative.js';
@@ -65,6 +66,7 @@ export function maintenanceContext(workspace: string, now = new Date().toISOStri
   if (!root || !state || !next?.acceptedRoot || digest(state) !== next.acceptedStateDigest || sha256(root) !== next.acceptedRoot.rootSha256) throw new Error('TRUST_MAINTENANCE_CANDIDATE_INVALID');
   if (plan.acceptForward) {
     const candidate = bootstrapCurrentTrustRoot(root, next.acceptedRoot.rootSha256, 'candidate', now).root;
+    assertEmergencyRootSeparation(after, candidate);
     validateNextBody(old.root, candidate.signed);
     if (inspectionProgress(candidate, old.root).missingPossession.length) throw new Error('ROOT_MEMBER_POSSESSION_REQUIRED');
     verifyRootTransition(old.rootBytes, root, old.state, now);
@@ -80,8 +82,8 @@ export async function withTrustMaintenance<T>(workspace: string, digest: string,
 }
 export function assertMaintenanceGrant(workspace: string, grant: AuthorizationGrant, now: string) {
   const context = maintenanceContext(workspace, now);
-  if (!context && (grant.apiVersion !== 'authorization-grant.aiwg.io/v2' || !grant.actionDigest || !maintenancePlan(grant.actionDigest))) return;
-  if (grant.apiVersion !== 'authorization-grant.aiwg.io/v2' || grant.actionDigest !== (context ? hitlDigest(context.material.plan) : null)
+  if (!context && (grant.apiVersion === 'authorization-grant.aiwg.io/v1' || !grant.actionDigest || !maintenancePlan(grant.actionDigest))) return;
+  if (grant.apiVersion === 'authorization-grant.aiwg.io/v1' || grant.actionDigest !== (context ? hitlDigest(context.material.plan) : null)
     || !context || !context.material.plan.affectedProjects.some(a => a.projectId === context.project.id && grant.scope.categories.length === 1 && a.categories.includes(grant.scope.categories[0]))
     || grant.scope.verbs.join() !== 'write' || grant.scope.targets.filter(t => t.startsWith('repo:')).join() !== `repo:${context.project.project}`
     || hitlDigest([...grant.scope.resources].sort()) !== hitlDigest(categoryResources(grant.scope.categories[0], context.material.plan.affectedProjects.find(a => a.projectId === context.project.id)!.resources).sort())

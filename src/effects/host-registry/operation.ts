@@ -53,6 +53,7 @@ export function operationOutput(prepared: PreparedOperation, dryRun: boolean): H
     status: dryRun ? 'draft' : plan.operation === 'adopt' ? 'adopted' : 'installed' });
   if (plan.retirementAuthorization) result.retirementAuthorization = plan.retirementAuthorization;
   if (plan.operation === 'adopt' && project.acceptedRoot) result.reasonDetail = adoptionApprovalMessage(plan.reapprovalRequired);
+  if (plan.strictActivation) result.reasonDetail = 'Strict independent approvals are enabled by this one-way transaction. Listed approvals require native approval again. Legacy positive approvals cannot be restored by removing a provider or lowering a format version.';
   if (plan.repin) result.reasonDetail = `Review all ${plan.repin.changedDelegations.length} delegation changes in the repin plan; earlier approvals remain bound by delegation ID.`;
   if (plan.repin?.requiredAcknowledgement) result.reasonDetail += `\nReview all ${plan.repin.droppedRevocations.length} dropped or changed revocations in the repin plan, including identity, scope, window and reason; rerun repin with --ack-dropped-revocations ${plan.repin.requiredAcknowledgement}.`;
   if (dryRun) {
@@ -139,7 +140,7 @@ export async function terminalOperation(prepared: PreparedOperation, interaction
   if (prepared.plan.operation === 'retire' && !terminalRetirement) throw new Error('ADMINISTRATIVE_GRANT_REQUIRED: sibling authority survives');
   if (!terminalRetirement && prepared.view?.registry.projects.some(p => prepared.plan.affectedProjects.some(a => a.projectId === p.id) && p.adminPolicy === 'grant-required' && !(prepared.plan.operation === 'install' && p.acceptedRoot === null))) throw new Error('ADMINISTRATIVE_GRANT_REQUIRED: terminal consent cannot bypass the captured ceiling');
   const display = JSON.stringify({ review: operationOutput(prepared, false).reasonDetail, plan: prepared.plan, project: prepared.project, providers: prepared.registry.providers,
-    message: prepared.plan.reapprovalRequired.length ? 'Listed changes require explicit reapproval; strict approvals remain off.' : 'Earlier approvals stay valid; strict approvals remain off.', independentCheck: false }, null, 2);
+    message: prepared.plan.strictActivation ? 'Strict independent approvals are enabled by this one-way transaction; every listed approval requires native approval again.' : prepared.plan.reapprovalRequired.length ? 'Listed changes require explicit reapproval; strict approvals remain off.' : 'Earlier approvals stay valid; strict approvals remain off.', independentCheck: false }, null, 2);
   await terminalConfirm(display, objectDigest(prepared.plan), interaction);
   return commitOperation(prepared, { method: 'terminal', planDigest: objectDigest(prepared.plan), receiptEffectIds: [], at: new Date().toISOString() });
 }

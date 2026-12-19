@@ -5,7 +5,7 @@ import { recordIntent, type EffectLedger } from '../effects/ledger.js';
 import { effectSession, openLedger } from '../effects/host.js';
 import { grantKeyRevocationFailure, readAuthorizationTrust } from '../effects/authorization-trust.js';
 import { publicKeyFingerprint } from '../security/artifact-trust.js';
-import type { AuthorizationGrantV2 } from '../effects/authorization-grant.js';
+import type { AuthorizationGrantV2, AuthorizationGrantV3 } from '../effects/authorization-grant.js';
 import type { EffectReceipt } from '../effects/ledger.js';
 import { ensureLedgerDirectories, withLedgerLock } from '../effects/store.js';
 import { hitlDigest } from './hitl.js';
@@ -20,7 +20,7 @@ export interface BreakGlassReview {
 }
 
 /** The grant's signed reviewRequiredBy is also the recovery schedule if append is interrupted. */
-export async function recordBreakGlassReviewSchedule(ledger: EffectLedger, grant: AuthorizationGrantV2, receipt: EffectReceipt) {
+export async function recordBreakGlassReviewSchedule(ledger: EffectLedger, grant: AuthorizationGrantV2 | AuthorizationGrantV3, receipt: EffectReceipt) {
   const context = { grantId: grant.grantId, grantEffectId: receipt.effectId, grantRecordHash: receipt.recordHash,
     opensAt: grant.reviewRequiredBy! };
   return recordIntent(ledger, { kind: BREAK_GLASS_REVIEW_KIND, target: `x-break-glass-review:${grant.grantId}`,

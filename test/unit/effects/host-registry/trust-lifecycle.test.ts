@@ -18,8 +18,14 @@ import { installAcceptedTrust } from '../../../../src/security/trust-paired-inst
 import { prepareAdoptionRenewal } from '../../../../src/config/adoption-renewal.js';
 import { registryKeysCommand } from '../../../../src/cli/handlers/effect-registry.js';
 import { byteDigest } from '../../../../src/effects/host-registry/inventory.js';
+import { validateRegistry } from '../../../../src/effects/host-registry/schema.mjs';
 import { readRegistry } from '../../../../src/effects/host-registry/store.mjs';
 import { assertReplacementHistory, archivedApprovalFailure } from '../../../../src/effects/host-registry/history.js';
+import { strictBundleFixture, fixtureLine, fixtureStatement } from '../../../fixtures/effects/strict-approval.js';
+import { authorizationGrantIdentity, type AuthorizationGrantV3 } from '../../../../src/effects/authorization-grant.js';
+import { effectId } from '../../../../src/effects/identity.js';
+import { verifyLedger } from '../../../../src/effects/verify.js';
+import { indexName } from '../../../../src/effects/store.js';
 let home: string, workspace: string, path: string, rootPath: string, statePath: string, restore: () => void, configPath: string;
 const key = new LedgerSigningKey(testKey('a')), consent = { confirm: async () => {} };
 beforeEach(async () => {
@@ -46,6 +52,46 @@ function install(root = authorizationRoot(), invalidSignature = false) {
   const invalid = Buffer.from(canonicalJson(root)); fs.writeFileSync(rootPath, invalid); return invalid;
 }
 describe('paired lifecycle and negative history', () => {
+  it.each(['malformed', 'expired'] as const)('a planted v3 approval without a tuple cannot block %s root archive', async kind => {
+    const bundle = await strictBundleFixture(workspace), scope = { tenant: 'local', project: 'fixture', subsystem: 'custom' as const };
+    bundle.keyring.scope = scope;
+    let previous: string | null = null;
+    bundle.inclusion.segments[0].lines = bundle.inclusion.segments[0].lines.map((line, index) => {
+      const statement = JSON.parse(Buffer.from(line.envelope.payload, 'base64').toString('utf8'));
+      statement.predicate.scope = scope;
+      statement.predicate.effectId = effectId({ scope, ...authorizationGrantIdentity(statement.predicate.authorizationGrant.grantId) });
+      statement.predicate.prev = previous;
+      const result = fixtureLine(statement, 'a', index === 1); previous = result.recordHash; return result;
+    });
+    const ledger = openEffectLedger({ projectDir: workspace, scope, writer: 'reader' }), paths = ledger.paths();
+    fs.writeFileSync(paths.keyring, canonicalJson(bundle.keyring));
+    fs.writeFileSync(join(paths.segments, 'writer-a.jsonl'), bundle.inclusion.segments[0].lines.map(line => canonicalJson(line) + '\n').join(''), { mode: 0o600 });
+    const indexKey = Buffer.from(fs.readFileSync(paths.indexKey, 'utf8'), 'hex');
+    for (const line of bundle.inclusion.segments[0].lines) {
+      const p = JSON.parse(Buffer.from(line.envelope.payload, 'base64').toString('utf8')).predicate;
+      const entry = { schemaVersion: 'aiwg.effect.index.v1', effectId: p.effectId, role: 'intent', phase: p.phase,
+        payloadDigest: p.payloadDigest, writer: line.writer, seq: line.seq, recordHash: line.recordHash };
+      fs.writeFileSync(join(paths.index, indexName(indexKey, scope, p.effectId, 'intent')), canonicalJson(entry) + '\n', { mode: 0o600 });
+    }
+    expect(await verifyLedger(ledger)).toMatchObject({ ok: true, failures: [] });
+    if (kind === 'malformed') fs.writeFileSync(rootPath, '{malformed', { mode: 0o600 });
+    else {
+      const root = authorizationRoot(); root.signed.expiresAt = new Date(Date.now() - 86400000).toISOString();
+      root.signed.delegations[0].expiresAt = root.signed.expiresAt; install(root);
+    }
+    const result = await run([...baseArgs(), '--trust', 'archive-invalid', '--trust-root', rootPath, '--trust-state', statePath,
+      '--expected-root-file-digest', byteDigest(fs.readFileSync(rootPath)), '--expected-state-file-digest', fs.existsSync(statePath) ? byteDigest(fs.readFileSync(statePath)) : 'absent',
+      '--archive-reason', 'recover despite planted approval', ...groups(), '--interactive']);
+    expect(result.exitCode, result.message).toBe(0);
+    const project = (await readRegistry()).registry.projects[0], archive = project.archivedTrust[0];
+    const grant = fixtureStatement(bundle).predicate.authorizationGrant as AuthorizationGrantV3;
+    expect(archivedHistory(archive).blockedSpkis).not.toContain(grant.keyId);
+    expect(result.json.reapprovalRequired).toContainEqual({ grantId: grant.grantId,
+      effectId: fixtureStatement(bundle).predicate.effectId, writer: 'writer-a', reason: 'approval-proof-unverified' });
+    const history = JSON.parse(fs.readFileSync(join(workspace, '.aiwg/security/trust-archive', archive.archiveId, 'approval-history.json'), 'utf8'));
+    expect(history.entries.some((entry: { grantId: string }) => entry.grantId === grant.grantId)).toBe(false);
+    expect(fs.existsSync(rootPath)).toBe(false);
+  });
   it('first adoption atomically renews a lapsed ceiling and preserves all three real maintenance paths', async () => {
     const now = Date.now(), config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     config.authorization = { version: '1', default_effect: 'deny', resources: {}, permissions: {}, roles: {}, assignments: [], hitl: { version: '1', enabled: true, reviewedAt: new Date(now - 40 * 86400000).toISOString(), expiresAt: new Date(now - 10 * 86400000).toISOString(),
@@ -355,4 +401,24 @@ it.each(['wrong-predecessor', 'non-N+1', 'missing-signature', 'missing-possessio
   if (kind === 'non-N+1') expect(result.reasonDetail).toContain('Expected monotonic N+1 transition');
   expect(result.exitCode).not.toBe(0); expect(fs.existsSync(join(home, '.config/aiwg/security/key-registry.json'))).toBe(false);
   expect(fs.readFileSync(rootPath)).toEqual(before); expect(fs.readFileSync(statePath)).toEqual(state);
+});
+
+it.each([
+  { tiers: ['standard', 'break-glass'] as const }, { tiers: ['standard', 'administrative', 'break-glass'] as const },
+])('adopts and reads legacy shared-tier tuples $tiers', async ({ tiers }) => {
+  const bytes = install(authorizationRoot([...tiers]));
+  const result = await run([...baseArgs(), ...existing(bytes), ...groups(), '--interactive']);
+  expect(result.exitCode, result.message).toBe(0);
+  const registry = (await readRegistry()).registry;
+  expect(registry.projects[0].approvals.map(tuple => tuple.tier).sort()).toEqual([...tiers].sort());
+  expect(registry.projects[0].approvals.every(tuple => tuple.mode === 'legacy-bound')).toBe(true);
+  expect(() => validateRegistry(registry)).not.toThrow();
+});
+it('adopts a legacy routine root member with shared emergency authority', async () => {
+  const root = authorizationRoot(['standard', 'administrative', 'break-glass']);
+  root.signed.root.keyIds.push('operator@example.test');
+  const bytes = install(root);
+  const result = await run([...baseArgs(), ...existing(bytes), ...groups(), '--interactive']);
+  expect(result.exitCode, result.message).toBe(0);
+  expect(() => validateRegistry((JSON.parse(fs.readFileSync(join(home, '.config/aiwg/security/key-registry.json'), 'utf8'))))).not.toThrow();
 });

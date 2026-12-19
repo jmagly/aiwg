@@ -2,6 +2,24 @@
 import type * as T from './schema-types.js';
 import type { ArtifactRevocation } from '../../security/artifact-trust-types.js';
 
+export type HostPublicOutput = {
+  "kind": "draft" | "root" | "signing-bytes" | "public-key";
+  "operatorPath": T.HostPath | null;
+  "digest": T.HostDigest;
+  "byteLength": number;
+};
+
+export type HostReportFact = {
+  "subject": T.HostLabel;
+  "text": string;
+  "digest": T.HostDigest | null;
+};
+
+export type HostReportSection = {
+  "kind": "root-members" | "identities" | "ceilings" | "delegations" | "policy" | "exemptions" | "marketplace" | "sigstore" | "revocations" | "changes";
+  "facts": Array<T.HostReportFact>;
+};
+
 export type HostAuthoritySentence = {
   "principal": T.HostLabel;
   "keyFingerprint": T.HostDigest | null;

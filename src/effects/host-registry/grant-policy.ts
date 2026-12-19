@@ -1,3 +1,4 @@
+import { capturePreparationContext } from '../../policy/authorization-prepare-context.js';
 import { maintenanceContext } from './trust-maintenance.js';
 import { parsePublicTrustState } from './trust-state.js';
 import { bootstrapCurrentTrustRoot } from './current-root.js';
@@ -10,6 +11,7 @@ import { archivedApprovalFailure } from './history.js';
 import type { AuthorizationGrant } from '../authorization-grant.js';
 import type { HostProject } from './schema-types.js';
 export function readHostGrantContext(workspace: string, now: string) {
+  const prospective = capturePreparationContext(workspace); if (prospective) return prospective;
   const maintenance = maintenanceContext(workspace, now);
   if (maintenance) return maintenance;
   const context = readPublicHostContext(workspace, true)!;
@@ -34,10 +36,13 @@ export function hostGrantFailure(project: HostProject, grant: AuthorizationGrant
   const archived = archivedApprovalFailure(project, principal, keyId, grant.createdAt, recordedAt)
     ?? (grant.apiVersion === 'authorization-grant.aiwg.io/v3' ? archivedApprovalFailure(project, principal, grant.keyId, grant.createdAt, recordedAt) : null);
   if (archived) return archived;
-  // Slice 4b owns activation; these fields already exist in the closed registry.
+  // Authenticated negative records survive every positive-authority format floor.
+  if (grant.revokes && grant.revocation.state === 'revoked') return null;
   const modern = grant.apiVersion === 'authorization-grant.aiwg.io/v3';
+  const version = modern ? 3 : grant.apiVersion === 'authorization-grant.aiwg.io/v2' ? 2 : 1;
   if (modern && project.approvalPolicy !== 'strict-independent') return 'host-strict-approval-not-active';
   if (!modern && project.approvalPolicy === 'strict-independent') return 'strict-approval-proof-required';
+  if (project.formatFloors.some(floor => version < floor.minimumGrantVersion)) return 'host-grant-format-floor';
   if (grant.apiVersion === 'authorization-grant.aiwg.io/v1') return null;
   const tuple = project.approvals.find(tuple => tuple.principal === grant.signer.principal && tuple.tier === grant.tier);
   if (!tuple || !tuple.delegationIds.includes(grant.delegationRef)) return 'host-approval-tuple-missing';

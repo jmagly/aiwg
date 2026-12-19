@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { projectAiwgPath } from '../config/project-artifacts.js';
 import { canonicalJson, parseTrustRoot, type ArtifactTrustRoot } from '../security/artifact-trust.js';
 import { validHitlReceipt } from '../policy/hitl-validation.js';
-import { readAuthorizationTrust, readPinnedAuthorizationTrust } from './authorization-trust.js';
+import { grantDelegationFailure, readAuthorizationTrust, readPinnedAuthorizationTrust } from './authorization-trust.js';
 import { integrityError, usageError } from './errors.js';
 import { payloadDigest } from './identity.js';
 import { assertKeyring } from './keyring.js';
@@ -12,6 +12,8 @@ import { readAllSegments, readKeyring } from './reader.js';
 import { readLocalCheckpoints, verifyLedger } from './verify.js';
 import type { EffectCheckpoint } from './types.js';
 import type { AuthorizationBundle } from './authorization-bundle-types.js';
+import { localBundlePolicy } from './authorization-bundle-host.js';
+import { requiresHostAcceptance } from './host-registry/host-acceptance.js';
 export { verifyAuthorizationBundle } from './authorization-bundle-verifier.js';
 export type { AuthorizationBundle } from './authorization-bundle-types.js';
 
@@ -56,15 +58,20 @@ export async function exportAuthorizationBundle(ledger: EffectLedger,
   }
   const grants = records.filter(record => record.statement.predicate.authorizationGrant?.grantId === grantId);
   if (grants.length !== 1) throw usageError('Grant is missing or ambiguous', 'bundle-grant-missing');
-  if (records.some(record => record.line.schemaVersion === 'aiwg.effect.segment-line.v2')) {
-    throw usageError('Approval bundle issuance is unavailable in this reader rollout', 'approval-issuance-unavailable');
+  const selected = grants[0], grant = selected.statement.predicate.authorizationGrant!;
+  const modern = grant.apiVersion === 'authorization-grant.aiwg.io/v3';
+  if (!modern && records.some(record => record.line.schemaVersion === 'aiwg.effect.segment-line.v2')) {
+    throw usageError('A mixed strict history requires selecting a v3 grant', 'bundle-grant-version-mismatch');
   }
+  if (modern && grantDelegationFailure(trustRoot, grant, selected.line.envelope.signatures[0].keyid,
+    selected.statement.predicate.recordedAt, ledger.now())) throw integrityError('bundle-grant-authority-invalid');
   const bundle: AuthorizationBundle = {
-    schemaVersion: 'aiwg.authorization-bundle.v1', rootVersion: trustRoot.signed.version, trustRoot,
+    schemaVersion: modern ? 'aiwg.authorization-bundle.v2' : 'aiwg.authorization-bundle.v1', rootVersion: trustRoot.signed.version, trustRoot,
     keyring, checkpoint, grantRecordHash: grants[0].line.recordHash,
     inclusion: { segments: segments.map(segment => ({ writer: segment.writer, lines: segment.lines.map(line => line.decoded!.line) })) },
     ...(receipt ? { receipt } : {}),
   };
+  if (modern || requiresHostAcceptance(ledger)) await (await localBundlePolicy(bundle, trustRoot, ledger.projectDir, ledger.now()))?.recheck();
   // Keep the wire document deterministic; no unsigned export time is used as evidence.
   return JSON.parse(canonicalJson(bundle)) as AuthorizationBundle;
 }
