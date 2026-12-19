@@ -106,7 +106,7 @@ export async function emitDiscoverResults(context: DiscoverOutputContext): Promi
     facetDiagnostics: FacetScoreDiagnostic[] | undefined,
   ) => {
     const lexical = lexicalDiagnostics.get(entry.path) ?? {
-      content_tokens: tokenize(params.phrase),
+      content_tokens: tokenize(params.phrase, { capabilityQuery: true }),
       raw_score: 0,
       score: 0,
       score_cap_applied: false,
@@ -201,7 +201,7 @@ export async function emitDiscoverResults(context: DiscoverOutputContext): Promi
       ...(indexStale ? { stale: true } : {}),
       query_time_ms: queryTimeMs,
       diagnostics: {
-        content_tokens: tokenize(params.phrase),
+        content_tokens: tokenize(params.phrase, { capabilityQuery: true }),
         facet_activations: facetActivations,
         score_tie_break_order: ['score', 'scope', 'type', 'name', 'path'],
       },

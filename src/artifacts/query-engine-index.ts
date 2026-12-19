@@ -203,7 +203,7 @@ export async function queryIndex(
       .filter(r => r.entry);
   } else if (params.text) {
     results = candidates
-      .map(entry => ({ entry, score: scoreEntry(entry, params.text!) }))
+      .map(entry => ({ entry, score: scoreEntry(entry, params.text!, { capabilityQuery: false }) }))
       .filter(r => r.score > 0)
       .sort(compareDiscoverResults);
   } else {
