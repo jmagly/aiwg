@@ -1,3 +1,7 @@
+import { withHardwareCandidate, hardwareBootstrapOS } from '../../../src/effects/host-registry/hardware-bootstrap.js';
+import * as approvalSources from '../../../src/effects/approval-signer.js';
+import * as hardwareQualification from '../../../src/effects/host-registry/hardware-qualification.js';
+import { readRegistry } from '../../../src/effects/host-registry/store.mjs';
 // Real strict enrollment gates native issuance; delayed synthetic providers exercise every publication boundary.
 import { readFileSync, readdirSync, writeFileSync, existsSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
@@ -208,4 +212,32 @@ it.each(['derived index', 'append', 'pending cleanup'])('reports a committed gra
   expect(calls).toHaveLength(1); failure.mockRestore();
   await repairPending(ledger.paths(), ledger.writer, ledger.scope);
   expect((await readAuthorizationGrants(ledger)).grants.map(e => e.grant.grantId)).toEqual([grant.grantId]);
+});
+
+it('T08 loads hardware only after native acceptance and never in routine audit/checkpoint/verification paths', async () => {
+  const { h, ledger, prepare } = await setup();
+  Object.assign(h.registry, (await readRegistry()).registry);
+  const source = h.registry.providers.find(p => p.id === 'approval')!;
+  const tool = { id: 'fake-piv', path: '/fixture/pinned-python', digest: payloadDigest('fake-tool'), version: 'fixture', ownerUid: 0, mode: 0o755, dependencies: [] };
+  h.registry.tools.push(tool);
+  h.registry.providers[h.registry.providers.indexOf(source)] = { id: source.id, kind: 'hardware', toolRef: tool.id, moduleRef: tool.id,
+    publicSpkiDer: source.publicSpkiDer, interaction: 'required', qualification: null, escrowLocations: [],
+    serial: '12345678', slot: '9c', protocol: 'aiwg-signer.v1', maxMessageBytes: 1024, pinPolicy: 'always', touchPolicy: 'always' };
+  h.save();
+  vi.spyOn(hardwareBootstrapOS, 'fixtureOnly').mockImplementation(() => {});
+  await withHardwareCandidate(h.registry, h.registry.providers.find(p => p.id === 'approval')!, async () => {
+  vi.spyOn(hardwareQualification, 'registeredHardwareTools').mockReturnValue({ tool, module: tool });
+  const loads = vi.spyOn(approvalSources, 'loadApprovalSigner').mockImplementation(async () => new LedgerSigningKey(testKey('approval')));
+  const { grant } = await prepare();
+  expect(loads).not.toHaveBeenCalled();
+  await expect(recordConfirmedAuthorizationGrant(h.workspace, grant, 'declined', { action: 'decline' })).rejects.toThrow('Native confirmation required');
+  expect(loads).not.toHaveBeenCalled();
+  await recordConfirmedAuthorizationGrant(h.workspace, grant, 'hardware-event', accepted);
+  expect(loads).toHaveBeenCalledTimes(1);
+  loads.mockClear();
+  await recordIntent(ledger, { kind: 'file.digest', target: 'file:docs/read@' + payloadDigest('routine'), payloadDigest: payloadDigest('routine'), context: {} });
+  await writeCheckpoint(ledger); await verifyLedger(ledger); await listAuthorizationGrants(h.workspace);
+  await exportAuthorizationBundle(ledger, { grant: grant.grantId });
+  expect(loads).not.toHaveBeenCalled();
+  });
 });

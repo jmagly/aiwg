@@ -59,13 +59,16 @@ it.each(['init', 'enroll'])('maps lowercase ledger categories to uppercase refus
   expect(JSON.parse(result.message!).reason).toBe('HOST_ADOPTION_REQUIRED');
 });
 
-it('register keeps its refusal code but explains availability and uses status remediation', async () => {
+it('register asks for its workspace, discloses no independent check and points to inspection', async () => {
   rmSync(h.registryFile);
-  const status = JSON.parse((await effect(['status', '--json'])).message!);
   const result = await effect(['register', '--dry-run']);
-  expect(result.message).toContain("REGISTRY_OPERATION_NOT_IMPLEMENTED: register isn't available.");
-  expect(result.message).toContain(`Next: ${shellCommand(status.remediationArgv)}`);
-  const help = await effect(['--help']); expect(help.message).not.toMatch(/keys register/);
+  expect(result.exitCode).toBe(2);
+  expect(result.message).toContain('Supply --workspace');
+  expect(result.message).toContain('No independent check.');
+  expect(result.message).toMatch(/Next: aiwg effect keys inspect --workspace \S+ --format json/);
+  expect(result.message).not.toContain('REGISTRY_OPERATION_NOT_IMPLEMENTED');
+  const help = await effect(['--help']);
+  expect(help.message).toContain('aiwg effect keys register --workspace ABS --record-kind tool|provider --record-file ABS');
 });
 
 it('signed inspection recommends accepted bootstrap syntax and preview explains the complete install', async () => {
@@ -126,7 +129,8 @@ it.each(['adopt', 'inspect', 'status', 'init', 'rebind', 'enroll'])('public keys
   expect(result.exitCode).toBe(0);
   expect(result.message).toContain('aiwg effect keys adopt --workspace ABS');
   expect(result.message).toContain('aiwg effect keys inspect --workspace ABS');
-  expect(result.message).not.toContain('keys register');
+  // Public registration of tool and provider records (#5015 slice 5c) is listed with its full syntax.
+  expect(result.message).toContain('aiwg effect keys register --workspace ABS --record-kind tool|provider --record-file ABS');
 });
 
 it('expired signed inspection recommends a later expiry and signing again, never bootstrap', async () => {

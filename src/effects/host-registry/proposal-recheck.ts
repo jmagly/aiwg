@@ -17,12 +17,14 @@ import { projectControlPath } from '../../config/project-artifacts.js';
 import { verifyRootTransition, canonicalJson } from '../../security/artifact-trust.js';
 import { inspectionProgress, validateNextBody } from '../../security/trust-authoring.js';
 import { rootQuorumRevocation } from './root-quorum.js';
+import { recheckRegistration } from './registration.js';
 import { recheckEnrollment } from './enrollment.js';
 import { recheckPolicyPublication } from './policy-publication.js';
 import { observeRetirement } from './retirement.js';
 export async function recheckLoadedOperation(prepared: PreparedOperation): Promise<void> {
   const { plan, view, registry, project } = prepared;
   if (plan.operation === 'repin') await recheckTrustRepin(prepared);
+  if (plan.operation === 'register') await recheckRegistration(prepared);
   const recapture = isPolicyRecapture({ plan, before: view!.registry, after: registry, files: prepared.files });
   if (recapture) await recheckPolicyRecapture(prepared);
   if (plan.operation === 'retire') await recheckRetirementAuthority(plan, view!.registry);

@@ -33,13 +33,13 @@ function checkFile(path: string, digest: string, uid: number, owner?: number, mo
       || opened.ctimeMs !== stat.ctimeMs || opened.mtimeMs !== stat.mtimeMs) unsafe();
   } finally { closeSync(fd); }
 }
-export function assertProcessSignerTool(tool: HostTool, cwd = '/'): void {
+export function assertProcessSignerTool(tool: HostTool, cwd = '/', executable = true): void {
   try {
     const uid = userInfo().uid;
     if (!isAbsolute(cwd) || realpathSync(cwd) !== cwd) unsafe();
     ancestors(cwd, uid);
-    checkFile(tool.path, tool.digest, uid, tool.ownerUid, tool.mode, true);
-    if (!(lstatSync(tool.path).mode & 0o111)) unsafe();
+    checkFile(tool.path, tool.digest, uid, tool.ownerUid, tool.mode, executable);
+    if (executable && !(lstatSync(tool.path).mode & 0o111)) unsafe();
     for (const dependency of tool.dependencies) checkFile(dependency.path, dependency.digest, uid);
   } catch (error) {
     if (error instanceof Error && /^PROCESS_SIGNER_TOOL_(DIGEST_CHANGED|SHEBANG_REGISTER_INTERPRETER|NOT_NATIVE)$/.test(error.message)) throw error;

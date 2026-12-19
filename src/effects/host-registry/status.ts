@@ -86,8 +86,10 @@ export async function registryStatus(workspace: string): Promise<HostOutput> {
     const { project } = context;
     for (const tool of context.registry.tools) {
       const providers = context.registry.providers.filter(p => 'toolRef' in p && p.toolRef === tool.id);
-      if (providers.some(p => p.kind === 'plugin')) assertProcessSignerTool(tool);
-      if (!providers.length || providers.some(p => p.kind !== 'plugin')) assertNativeTool(tool);
+      const modules = context.registry.providers.filter(p => p.kind === 'hardware' && p.moduleRef === tool.id);
+      if (modules.length) assertProcessSignerTool(tool, '/', false);
+      if (providers.some(p => p.kind === 'plugin' || p.kind === 'hardware')) assertProcessSignerTool(tool);
+      if (!providers.length && !modules.length || providers.some(p => !['plugin', 'hardware'].includes(p.kind))) assertNativeTool(tool);
     }
     result.registryState = 'enrolled';
     Object.assign(result, { projectId: project.id, acceptedRoot: project.acceptedRoot, approvalPolicy: project.approvalPolicy, adminPolicy: project.adminPolicy });

@@ -97,7 +97,7 @@ export async function administrativeReadiness(workspace: string, root: ArtifactT
         const approvalProject = strict ? { ...project, approvalPolicy: 'legacy-bound' as const,
           // This synthetic v2 identity/scope probe never supplies authority or persists a grant.
           formatFloors: project.formatFloors.map(floor => ({ ...floor, minimumGrantVersion: 1 as const })) } : project;
-        if (!provider || provider.publicSpkiDer !== tuple.publicSpkiDer || strict && (!routine || routine.publicSpkiDer === tuple.publicSpkiDer || provider.kind !== 'file')
+        if (!provider || provider.publicSpkiDer !== tuple.publicSpkiDer || strict && (!routine || routine.publicSpkiDer === tuple.publicSpkiDer || !['file', 'hardware'].includes(provider.kind))
           || hostGrantFailure(approvalProject, grant, keyId, now) || grantDelegationFailure(root, grant, keyId, now, now)) continue;
         grants.push({ grant, effectId: `prospective-${grants.length}`, recordHash: hitlDigest(grant) });
       }

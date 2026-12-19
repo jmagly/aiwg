@@ -1,3 +1,4 @@
+import { assertApprovalSource } from '../approval-signer.js';
 // Ordinary subsystem enrollment narrows an existing registered source without replacing a ledger genesis or approval tuple.
 import { dirname } from 'node:path';
 import { effectSession, type Session } from '../host.js';
@@ -37,6 +38,7 @@ export async function prepareEnrollment(args: RegistryArgs): Promise<PreparedOpe
   const project = registry.projects.find(project => project.id === context.project.id)!;
   const subsystem = args.groups[0].subsystem, provider = registry.providers.find(provider => provider.id === required(args, 'routine-ref'));
   if (!provider) throw new Error('REGISTERED_ROUTINE_SOURCE_REQUIRED');
+  if (provider.kind === 'hardware') throw new Error('HARDWARE_APPROVAL_LANE_REQUIRED');
   if (provider.kind !== 'file' && provider.kind !== 'keychain') throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
   const session = await effectSession(workspace, subsystem);
   const ring = publicRing(session);
@@ -86,12 +88,14 @@ export async function verifyEnrollmentSource(prepared: PreparedOperation): Promi
   }
   if (prepared.plan.strictActivation) for (const tuple of prepared.project.approvals.filter(tuple => tuple.mode === 'independent')) {
     const provider = prepared.registry.providers.find(provider => provider.id === tuple.providerRef);
-    if (!provider || provider.kind !== 'file') throw new Error('APPROVAL_SOURCE_UNSUPPORTED');
-    await verifyRoutineSource(provider, await effectSession(old.workspace.path, 'custom'));
+    if (!provider) throw new Error('APPROVAL_SOURCE_UNSUPPORTED');
+    assertApprovalSource(provider, prepared.registry);
+    if (provider.kind === 'file') await verifyRoutineSource(provider, await effectSession(old.workspace.path, 'custom'));
   }
 }
 
 export async function verifyRoutineSource(provider: HostProvider, session: Session): Promise<void> {
+  if (provider.kind === 'hardware') throw new Error('HARDWARE_APPROVAL_LANE_REQUIRED');
   let key: LedgerSigningKey;
   if (provider.kind === 'file') {
     checkedAncestors(dirname(provider.path), accountPaths().account.uid);

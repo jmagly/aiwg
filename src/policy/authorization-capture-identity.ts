@@ -25,7 +25,7 @@ export async function captureApprovalIdentity(ledger: EffectLedger, tier: Author
   const provider = context.registry.providers.find(p => p.id === tuple.providerRef);
   const keyId = `sha256:${publicKeyFingerprint(tuple.publicSpkiDer)}`;
   const identity = context.root.signed.identities.find(p => p.id === tuple.principal);
-  if (!provider || provider.kind !== 'file' || provider.publicSpkiDer !== tuple.publicSpkiDer
+  if (!provider || !['file', 'hardware'].includes(provider.kind) || provider.publicSpkiDer !== tuple.publicSpkiDer
     || !identity || identity.kind !== 'public-key' || identity.publicKey !== tuple.publicSpkiDer
     || Object.values(context.project.routine).some(binding => context.registry.providers.find(p => p.id === binding?.providerRef)?.publicSpkiDer === tuple.publicSpkiDer)) {
     throw new Error('HOST_INDEPENDENT_APPROVAL_REQUIRED');

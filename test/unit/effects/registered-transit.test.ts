@@ -52,9 +52,9 @@ it('refuses registry drift after an awaited metadata request', async () => {
   await expect(registeredKeyProvider(session).load()).rejects.toMatchObject({ reason: 'transit-configuration' });
   expect(fixture.operations).toEqual(['GET /v1/transit/keys/ledger']);
 });
-it.each(['hardware'])('keeps %s refusing in the host factory', async kind => {
+it.each(['hardware'])('refuses %s routine binding before provider access', async kind => {
   state.view.registry.providers[0] = { ...fixture.provider, kind };
-  await expect(registeredKeyProvider(session).load()).rejects.toThrow(/NOT_IMPLEMENTED|not implemented/);
+  await expect(registeredKeyProvider(session).load()).rejects.toThrow('HARDWARE_APPROVAL_LANE_REQUIRED');
   expect(fixture.operations).toEqual([]);
 });
 it('keeps proxy refusal ahead of metadata and protected token access', async () => {
