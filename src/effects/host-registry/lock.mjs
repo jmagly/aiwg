@@ -40,7 +40,14 @@ function isAbandoned(owner) {
   try { runtime.probeProcess(owner.pid); }
   catch (error) { if (error.code === 'ESRCH') return true; throw error; }
   const actual = incarnation(owner.pid);
-  return actual.startTime !== owner.startTime || actual.bootId !== owner.bootId;
+  if (actual.startTime !== owner.startTime || actual.bootId !== owner.bootId) return true;
+  if (runtime.platform() === 'linux') {
+    const stat = runtime.fs.readFileSync(`/proc/${owner.pid}/stat`, 'utf8'), boundary = stat.lastIndexOf(') ');
+    if (boundary < 0 || !stat.startsWith(`${owner.pid} (`)) throw new Error('Unknown process identity');
+    // A zombie has exited and can never perform a device operation, even before its parent reaps it.
+    return ['Z', 'X'].includes(stat.slice(boundary + 2).split(' ')[0]);
+  }
+  return false;
 }
 function lockFailure(paths, pid, code = 'REGISTRY_LOCK_UNCERTAIN') {
   refuse(code, `Lock file ${paths.lock}, pid ${pid ?? 'unknown'}; cannot establish exclusive ownership`);
@@ -143,4 +150,50 @@ export async function withRegistryLock(paths, callback) {
     fs.unlinkSync(paths.lock);
     fsyncDirectory(paths.security);
   }
+}
+
+// Synchronous device leases reuse the registry's process-incarnation and conservative recovery protocol.
+export function acquireOwnerLock(paths) {
+  const fs = runtime.fs, recheck = checkedAncestors(paths.security, paths.account.uid, paths.security);
+  const temporary = `${paths.lock}.candidate-${randomUUID()}`;
+  const record = pid => Buffer.from((JSON.stringify({ pid, host: runtime.hostname(), ...incarnation(pid) }) + '\n').padEnd(4096, ' '));
+  const fd = fs.openSync(temporary, fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
+  let published = false;
+  try {
+    fs.writeFileSync(fd, record(runtime.pid())); fs.fsyncSync(fd);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      recheck();
+      try { fs.linkSync(temporary, paths.lock); published = true; break; }
+      catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+        if (recover(paths)) throw new Error('HARDWARE_DEVICE_BUSY');
+      }
+    }
+    if (!published) throw new Error('HARDWARE_DEVICE_BUSY');
+  } catch (error) { fs.closeSync(fd); throw error; }
+  finally { fs.unlinkSync(temporary); }
+  const owner = fs.fstatSync(fd);
+  let released = false;
+  return { fd, owned() {
+    try { return !released && same(owner, fs.lstatSync(paths.lock)); } catch { return false; }
+  }, transfer(pid) {
+    recheck();
+    if (released || !same(owner, fs.lstatSync(paths.lock))) throw new Error('HARDWARE_LOCK_CHANGED');
+    const bytes = record(pid);
+    if (fs.writeSync(fd, bytes, 0, bytes.length, 0) !== bytes.length) throw new Error('HARDWARE_LOCK_UNAVAILABLE');
+    fs.fsyncSync(fd);
+  }, release() {
+    if (released) return;
+    recheck();
+    try {
+      let current;
+      try { current = fs.lstatSync(paths.lock); } catch (error) { if (!missing(error)) throw error; }
+      // The checked helper can release this same lease while the host is stopped.
+      if (current) {
+        if (!same(owner, current) || !current.isFile() || current.uid !== paths.account.uid
+          || current.nlink !== 1 || (current.mode & 0o7777) !== 0o600) throw new Error('HARDWARE_LOCK_CHANGED');
+        fs.unlinkSync(paths.lock); fsyncDirectory(paths.security);
+      }
+    } finally { released = true; fs.closeSync(fd); }
+  } };
 }

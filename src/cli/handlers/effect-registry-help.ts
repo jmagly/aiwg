@@ -19,6 +19,10 @@ export function registryKeysUsage(): string {
   aiwg effect keys init --workspace ABS --subsystem S [--expected-keyid sha256:HEX]
     [--expected-registry-digest sha256:HEX] --interactive [--dry-run]
     Initialize an absent ledger using an adopted signing source.
+  aiwg effect keys register --workspace ABS --record-kind tool|provider --record-file ABS
+    --expected-registry-digest sha256:HEX [--dry-run|--interactive]
+    Public hardware provider/tool records only; provider requires current hardware qualification.
+    Registration describes public SPKI without signing or PIN; hardware is approval-only.
   aiwg effect keys enroll --workspace ABS --subsystem S --routine-ref ID
     --expected-registry-digest sha256:HEX [--interactive | --authorize DIGEST | --grant ID] [--dry-run]
     Bind an existing public routine provider without changing approval policy.
@@ -26,8 +30,8 @@ export function registryKeysUsage(): string {
     --delegation ID [--delegation ID ...] --enable-strict --all-writers-upgraded
     --expected-registry-digest sha256:HEX [--next-root FILE --expected-next-root-sha256 HEX --expected-installed-root-sha256 HEX]
     [--interactive | --grant ID | --authorize sha256:PLAN] [--dry-run] [--json]
-    Requires a registered distinct software/file approval key and verified writers.
-    --provision is unsupported; register the software/file provider first.
+    Requires a distinct registered file or qualified PIV hardware approval key and verified writers.
+    --provision is unsupported; the approval source must already be registered.
     Prints exact reapprovalRequired rows. One way: legacy positive authority cannot be restored.
   aiwg effect keys rebind --workspace ABS --project-id ID --expected-record-digest sha256:HEX
     --expected-registry-digest sha256:HEX --subsystem S --routine-ref ID [--key-path ABS] [--dry-run]

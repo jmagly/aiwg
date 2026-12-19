@@ -36,3 +36,9 @@ it.each(['shared-keychain', 'unreferenced'])('retains native tool checks for %s 
   else state.view.registry.providers = [];
   expect((await registryStatus(fixture.directory)).reason).toBe('NATIVE_TOOL_CLOSURE_CHANGED');
 });
+
+it('checks hardware executable and module closures without opening a device or terminal', async () => {
+  state.view.registry.providers = [{ ...fixture.record(), kind: 'hardware', moduleRef: fixture.tool.id }];
+  expect((await registryStatus(fixture.directory)).reason).toBe('HOST_PROJECT_ENROLLED_NO_ROOT');
+  expect(existsSync(join(fixture.directory, 'leader.pid'))).toBe(false);
+});

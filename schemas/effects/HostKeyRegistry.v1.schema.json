@@ -1063,7 +1063,8 @@
               "$ref": "#/$defs/segment"
             },
             "slot": {
-              "$ref": "#/$defs/segment"
+              "type": "string",
+              "pattern": "^(9a|9c|9d|9e|8[2-9a-f]|9[0-5])$"
             },
             "protocol": {
               "const": "aiwg-signer.v1"
@@ -4770,6 +4771,471 @@
         "outcomes",
         "acceptedAt",
         "protocol"
+      ]
+    },
+    "hardwareDevice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "serial": {
+          "type": "string",
+          "pattern": "^[0-9]{1,16}$"
+        },
+        "slot": {
+          "type": "string",
+          "pattern": "^(9a|9c|9d|9e|8[2-9a-f]|9[0-5])$"
+        },
+        "model": {
+          "$ref": "#/$defs/label"
+        },
+        "firmware": {
+          "$ref": "#/$defs/label"
+        },
+        "algorithm": {
+          "const": "ed25519"
+        },
+        "pinPolicy": {
+          "const": "always"
+        },
+        "touchPolicy": {
+          "const": "always"
+        },
+        "capability": {
+          "const": "measured"
+        }
+      },
+      "required": [
+        "serial",
+        "slot",
+        "model",
+        "firmware",
+        "algorithm",
+        "pinPolicy",
+        "touchPolicy",
+        "capability"
+      ]
+    },
+    "hardwarePhase": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/label"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "not-run",
+            "blocked"
+          ]
+        },
+        "argv": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "maxItems": 64
+        },
+        "exitCode": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/label"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "newGrants": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "committedGrantIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 256
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "argv",
+        "exitCode",
+        "reason",
+        "durationMs",
+        "newGrants",
+        "committedGrantIds"
+      ]
+    },
+    "hardwareReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.piv-qualification-report.v1"
+        },
+        "startedAt": {
+          "$ref": "#/$defs/time"
+        },
+        "endedAt": {
+          "$ref": "#/$defs/time"
+        },
+        "operator": {
+          "$ref": "#/$defs/label"
+        },
+        "host": {
+          "const": "titan"
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "runtime": {
+              "$ref": "#/$defs/label"
+            },
+            "kernel": {
+              "$ref": "#/$defs/label"
+            },
+            "os": {
+              "$ref": "#/$defs/label"
+            },
+            "packageDigest": {
+              "$ref": "#/$defs/digest"
+            },
+            "sourceDigest": {
+              "$ref": "#/$defs/digest"
+            },
+            "tools": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "$ref": "#/$defs/label"
+                  },
+                  "version": {
+                    "$ref": "#/$defs/label"
+                  },
+                  "digest": {
+                    "$ref": "#/$defs/digest"
+                  }
+                },
+                "required": [
+                  "name",
+                  "version",
+                  "digest"
+                ]
+              },
+              "maxItems": 128
+            }
+          },
+          "required": [
+            "runtime",
+            "kernel",
+            "os",
+            "packageDigest",
+            "sourceDigest",
+            "tools"
+          ]
+        },
+        "device": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hardwareDevice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digests": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "root": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/digest"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "body": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/digest"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "spki": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/digest"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "approval": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/digest"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "bundle": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/digest"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "root",
+            "body",
+            "spki",
+            "approval",
+            "bundle"
+          ]
+        },
+        "phases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hardwarePhase"
+          },
+          "minItems": 1,
+          "maxItems": 64
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "nativeCaptures": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pinPrompts": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "touches": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "routinePrompts": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "nativeCaptures",
+            "pinPrompts",
+            "touches",
+            "routinePrompts"
+          ]
+        },
+        "protectedFiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/label"
+              },
+              "before": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/digest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "after": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/digest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "before",
+              "after"
+            ]
+          },
+          "maxItems": 256
+        },
+        "maxAuditPairMs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "vectors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/label"
+              },
+              "digest": {
+                "$ref": "#/$defs/digest"
+              }
+            },
+            "required": [
+              "name",
+              "digest"
+            ]
+          },
+          "maxItems": 32
+        },
+        "unmetCriteria": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 64
+        },
+        "unqualifiedVendorBehaviours": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/label"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "operatorAccepted": {
+          "type": "boolean"
+        },
+        "independentCheck": {
+          "const": false
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "startedAt",
+        "endedAt",
+        "operator",
+        "host",
+        "environment",
+        "device",
+        "digests",
+        "phases",
+        "counts",
+        "protectedFiles",
+        "maxAuditPairMs",
+        "vectors",
+        "unmetCriteria",
+        "unqualifiedVendorBehaviours",
+        "operatorAccepted",
+        "independentCheck"
+      ]
+    },
+    "hardwareQualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.host-key-qualification.v1"
+        },
+        "kind": {
+          "const": "hardware"
+        },
+        "providerId": {
+          "$ref": "#/$defs/id"
+        },
+        "providerConfigDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "resourcesDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtimeVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "kernelVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "budgetMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90000
+        },
+        "measuredMaxMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/testOutcome"
+          },
+          "minItems": 1,
+          "maxItems": 256,
+          "uniqueItems": true
+        },
+        "acceptedAt": {
+          "$ref": "#/$defs/time"
+        },
+        "protocol": {
+          "const": "aiwg-signer.v1"
+        },
+        "device": {
+          "$ref": "#/$defs/hardwareDevice"
+        },
+        "reportDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "kind",
+        "providerId",
+        "providerConfigDigest",
+        "resourcesDigest",
+        "runtimeVersion",
+        "kernelVersion",
+        "budgetMs",
+        "measuredMaxMs",
+        "outcomes",
+        "acceptedAt",
+        "protocol",
+        "device",
+        "reportDigest"
       ]
     }
   }

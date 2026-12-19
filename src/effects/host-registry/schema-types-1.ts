@@ -227,7 +227,7 @@ export type HostProvider = {
   "toolRef": T.HostId;
   "moduleRef": T.HostId;
   "serial": T.HostSegment;
-  "slot": T.HostSegment;
+  "slot": string;
   "protocol": "aiwg-signer.v1";
   "maxMessageBytes": number;
   "pinPolicy": "always";

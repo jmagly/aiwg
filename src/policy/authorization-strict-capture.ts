@@ -1,14 +1,14 @@
 import { assertCaptureSigningAllowed, capturePreparationContext } from './authorization-prepare-context.js';
 import { exactWorkspaceTargets, layeredWorkspaces, workspaceTargetsDigest } from './authorization-workspaces.js';
 // Consume a prepared native capture once; proof signing precedes the existing index/ledger transaction.
+import { loadApprovalSigner } from '../effects/approval-signer.js';
+import { selectedApprovalProvider } from '../effects/host-registry/selection.js';
 import { randomBytes } from 'node:crypto';
-import { dirname } from 'node:path';
 import { canonicalJson, dssePae } from '../security/artifact-trust.js';
 import { payloadDigest } from '../effects/identity.js';
-import { accountPaths, checkedAncestors, checkedFile } from '../effects/host-registry/files.mjs';
 import { assertIssuingRoutineSeparation } from '../effects/host-registry/strict-key-separation.js';
 import { hostGrantFailure } from '../effects/host-registry/grant-policy.js';
-import { LedgerSigningKey, parseLedgerPrivateKey, signVerifiedPae, assertSigningNotAborted } from '../effects/keys.js';
+import { signVerifiedPae, assertSigningNotAborted } from '../effects/keys.js';
 import { grantDelegationFailure } from '../effects/authorization-trust.js';
 import { APPROVAL_PAYLOAD_TYPE, MAX_APPROVAL_PAE_BYTES } from '../effects/authorization-approval.js';
 import { assertAuthorizationGrant, type AuthorizationGrant, type AuthorizationGrantV2, type AuthorizationGrantV3 } from '../effects/authorization-grant.js';
@@ -101,10 +101,10 @@ export async function recordStrictNativeGrant(ledger: EffectLedger, draft: Autho
     const context = await recheck();
     const tuple = context.project.approvals.find(t => t.principal === grant.signer.principal && t.tier === grant.tier && t.delegationIds.includes(grant.delegationRef));
     const provider = context.registry.providers.find(p => p.id === tuple?.providerRef);
-    if (!tuple || tuple.mode !== 'independent' || !provider || provider.kind !== 'file' || provider.publicSpkiDer !== tuple.publicSpkiDer) throw new Error('HOST_APPROVAL_TUPLE_REQUIRED');
+    if (!tuple || tuple.mode !== 'independent' || !provider || !['file', 'hardware'].includes(provider.kind) || provider.publicSpkiDer !== tuple.publicSpkiDer) throw new Error('HOST_APPROVAL_TUPLE_REQUIRED');
     assertIssuingRoutineSeparation(context.project, tuple.publicSpkiDer, context.registry.projects);
-    checkedAncestors(dirname(provider.path), accountPaths().account.uid);
-    const signer = new LedgerSigningKey(parseLedgerPrivateKey(checkedFile(provider.path, accountPaths().account.uid, 16384).toString('utf8')));
+    await selectedApprovalProvider(provider, context.registry);
+    const signer = await loadApprovalSigner(provider, ledger.projectDir, frozen.host, recheck, options.signal);
     let complete: AuthorizationGrantV3;
     try {
       await recheck();

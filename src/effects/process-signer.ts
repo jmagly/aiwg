@@ -1,5 +1,6 @@
-// One describe and one exact-byte sign per detached, bounded external signer process.
-import { spawn } from 'node:child_process';
+// One describe and one exact-byte sign per contained, bounded external signer process.
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { signalChild } from '../process/signal-child.mjs';
 import { randomUUID } from 'node:crypto';
 import { EffectLedgerError } from './errors.js';
 import { sha256Digest } from './identity.js';
@@ -8,9 +9,14 @@ import type { HostProvider, HostTool } from './host-registry/schema-types.js';
 import { assertProcessSignerTool, processSignerEnvironment } from './process-signer-tool.js';
 import { trackSignerGroup } from './process-signer-lifecycle.js';
 import { parseSignerLine, closedSignerObject as closed, signerBase64, PROCESS_SIGNER_ERRORS } from './process-signer-wire.js';
+import { hardwareHelperArgs, openHardwareTerminal } from './hardware-terminal.js';
+import { acquireHardwareLock, type HardwareUnlock } from './hardware-lock.js';
+import { observeHardwareEvent, observeHardwareFailure, observeHardwareDuration } from './hardware-observation.js';
+export type HardwareProvider = Extract<HostProvider, { kind: 'hardware' }>;
 export type PluginProvider = Extract<HostProvider, { kind: 'plugin' }>;
 export interface ProcessSignerOptions {
   tool: HostTool;
+  hardware?: { module: HostTool; lane: 'approval' };
   cwd?: string;
   deadline?: number;
   operationTimeoutMs?: number;
@@ -19,20 +25,30 @@ export interface ProcessSignerOptions {
   preflight?(): Promise<void>;
 }
 const failure = (reason: string) => new EffectLedgerError('key-unavailable', `Process signer: ${reason}`, `process-signer-${reason.toLowerCase()}`);
-export function processSignerProvider(record: PluginProvider, input: ProcessSignerOptions): LedgerSignerProvider {
-  const provider = structuredClone(record), tool = structuredClone(input.tool), options = { ...input };
+export function processSignerProvider(record: PluginProvider | HardwareProvider, input: ProcessSignerOptions): LedgerSignerProvider {
+  const provider = structuredClone(record), tool = structuredClone(input.tool), options = { ...input, hardware: input.hardware ? structuredClone(input.hardware) : undefined };
+  const hardware = provider.kind === 'hardware';
+  const args = hardware ? (options.hardware ? hardwareHelperArgs(tool, options.hardware.module) : []) : provider.args;
+  const config = hardware ? { serial: provider.serial, slot: provider.slot, protocol: provider.protocol,
+    maxMessageBytes: provider.maxMessageBytes, pinPolicy: provider.pinPolicy, touchPolicy: provider.touchPolicy, publicSpkiDer: provider.publicSpkiDer, terminalFd: 3 } : {};
   const preflight = async () => {
     if (process.platform === 'win32') throw new Error('Signing on Windows is not supported yet. See https://github.com/jmagly/aiwg/issues/5034.');
     if (process.platform !== 'linux') throw failure('PLATFORM_UNSUPPORTED');
-    if (provider.interaction !== 'none') throw failure('INTERACTION_REQUIRED');
+    if (hardware) {
+      if (options.hardware?.lane !== 'approval') throw failure('APPROVAL_LANE_REQUIRED');
+      if (provider.interaction !== 'required' || provider.pinPolicy !== 'always' || provider.touchPolicy !== 'always'
+        || !/^[0-9]{1,16}$/.test(provider.serial) || !/^(9a|9c|9d|9e|8[2-9a-f]|9[0-5])$/.test(provider.slot)) throw failure('POLICY_MISMATCH');
+      assertProcessSignerTool(options.hardware.module, '/', false);
+    } else if (provider.interaction !== 'none') throw failure('INTERACTION_REQUIRED');
     if (provider.protocol !== 'aiwg-signer.v1' || !Number.isSafeInteger(provider.maxMessageBytes)
       || provider.maxMessageBytes < 1 || provider.maxMessageBytes > 1024 || tool.id !== provider.toolRef
-      || provider.args.length > 32 || provider.args.some(arg => typeof arg !== 'string' || /[\x00-\x1f\x7f]/.test(arg))) throw failure('CONFIGURATION');
+      || args.length > 32 || args.some(arg => typeof arg !== 'string' || /[\x00-\x1f\x7f]/.test(arg))) throw failure('CONFIGURATION');
     assertProcessSignerTool(tool, options.cwd ?? '/');
     await options.preflight?.();
   };
   return { name: 'host-process-signer', preflight, async load({ signal } = {}): Promise<LedgerSigner> {
-    const deadline = Math.min(Date.now() + Math.min(20_000, Math.max(0, options.operationTimeoutMs ?? 20_000)), options.deadline ?? Infinity);
+    const operationStarted = Date.now();
+    const deadline = Math.min(Date.now() + Math.min(hardware ? 90_000 : 20_000, Math.max(0, options.operationTimeoutMs ?? (hardware ? 90_000 : 20_000))), options.deadline ?? Infinity);
     const workDeadline = deadline - 2000;
     if (signal?.aborted) throw failure('CANCELLED');
     // A stuck registry preflight cannot extend the operation budget.
@@ -42,10 +58,18 @@ export function processSignerProvider(record: PluginProvider, input: ProcessSign
     })]); } finally { clearTimeout(preflightTimer); }
     if (signal?.aborted) throw failure('CANCELLED');
     if (Date.now() >= workDeadline) throw failure('TIMEOUT');
-    const child = spawn(tool.path, provider.args, { cwd: options.cwd ?? '/', env: processSignerEnvironment(),
-      detached: true, shell: false, stdio: ['pipe', 'pipe', 'pipe'] });
-    if (!child.pid) { child.on('error', () => {}); throw failure('UNAVAILABLE'); }
-    const group = trackSignerGroup(child);
+    let unlock: HardwareUnlock | undefined, terminal: ReturnType<typeof openHardwareTerminal> | undefined;
+    let child!: ChildProcessWithoutNullStreams;
+    try {
+      if (hardware) { unlock = acquireHardwareLock(provider.serial); terminal = openHardwareTerminal(tool, args); }
+      if (Date.now() >= workDeadline) throw failure('TIMEOUT');
+      child = spawn(tool.path, args, { cwd: options.cwd ?? '/', env: processSignerEnvironment(),
+        detached: !hardware, shell: false, stdio: terminal ? ['pipe', 'pipe', 'pipe', terminal.fd, unlock!.fd] : ['pipe', 'pipe', 'pipe'] }) as ChildProcessWithoutNullStreams;
+      if (!child.pid) { child.on('error', () => {}); throw failure('UNAVAILABLE'); }
+      if (hardware) unlock!.transfer(child.pid);
+    } catch (error) { signalChild(child, 'SIGKILL'); try { terminal?.close(); } finally { unlock?.(); } throw error; }
+    const release = () => { const done = unlock; unlock = undefined; try { terminal?.close(done?.owned() ?? false); } finally { done?.(); if (hardware) observeHardwareDuration(Date.now() - operationStarted); } };
+    const group = trackSignerGroup(child, hardware ? 450 : 900, release, hardware);
     type State = 'describe' | 'ready' | 'preparing' | 'sign' | 'success' | 'cancelled' | 'closed';
     let state: State = 'describe', currentId = randomUUID(), cancelId: string | undefined;
     let buffer = Buffer.alloc(0), stdout = 0, stderr = 0, error: Error | undefined, signature: Buffer | undefined;
@@ -70,11 +94,12 @@ export function processSignerProvider(record: PluginProvider, input: ProcessSign
     const stop = () => {
       if (!cleaning) cleaning = group.stop(() => {
         try { cancelId = randomUUID(); send({ v: 1, id: cancelId, op: 'cancel', requestId: currentId }); } catch { /* Best effort only. */ }
-      }).finally(detach);
+      }).finally(() => { detach(); try { release(); } catch { /* Refusal already discarded the result. */ } });
       return cleaning;
     };
     const refuse = (reason: string) => {
       if (error) return;
+      if (hardware) observeHardwareFailure(reason);
       state = 'cancelled'; error = failure(reason); clearTimeout(phaseTimer); rejectFault(error);
       rejectWait?.(error); rejectWait = undefined; resolveWait = undefined;
       void stop();
@@ -138,18 +163,20 @@ export function processSignerProvider(record: PluginProvider, input: ProcessSign
     });
     child.once('close', (code, exitSignal) => {
       if (state !== 'success' || code !== 0 || exitSignal || buffer.length) { refuse('UNCLEAN_EXIT'); return; }
-      state = 'closed'; detach(); group.killGroup(); group.forget(); deliver(signature);
+      group.killGroup(); // End every inherited terminal owner before restoring echo.
+      try { release(); } catch { refuse('TERMINAL_RESTORE_FAILED'); return; }
+      state = 'closed'; detach(); group.forget(); deliver(signature);
     });
     attach(signal);
     let descriptor: any;
     try {
       const reply = wait(Math.min(5000, options.describeTimeoutMs ?? 5000));
-      send({ v: 1, id: currentId, op: 'describe', config: {} });
+      send({ v: 1, id: currentId, op: 'describe', config: hardware ? { ...config, terminalPgid: terminal!.pgid, lockPath: unlock!.path, deadlineMs: workDeadline } : config });
       descriptor = await reply;
       if (error) throw error;
     } catch (e) { await stop(); throw e; }
     const signer: LedgerSigner = {
-      keyid: descriptor.keyid, publicKey: descriptor.publicKey, algorithm: 'ed25519', interaction: 'none', maxMessageBytes: descriptor.maxMessageBytes,
+      keyid: descriptor.keyid, publicKey: descriptor.publicKey, algorithm: 'ed25519', interaction: provider.interaction, maxMessageBytes: descriptor.maxMessageBytes,
       async sign(inputBytes, { signal: signSignal } = {}) {
         const bytes = Buffer.from(inputBytes);
         try {
@@ -161,10 +188,13 @@ export function processSignerProvider(record: PluginProvider, input: ProcessSign
           await boundedPreflight();
           if (error) throw error;
           assertProcessSignerTool(tool, options.cwd ?? '/');
+          terminal?.check();
           if (Date.now() >= workDeadline) throw failure('TIMEOUT');
+          if (hardware && !unlock?.owned()) throw failure('CANCELLED');
           state = 'sign'; currentId = randomUUID();
-          const reply = wait(Math.min(10000, options.signTimeoutMs ?? 10000));
-          send({ v: 1, id: currentId, op: 'sign', keyid: descriptor.keyid, bytes: bytes.toString('base64'), interactionAllowed: false });
+          const reply = wait(Math.min(hardware ? 60000 : 10000, options.signTimeoutMs ?? (hardware ? 60000 : 10000)));
+          if (hardware) observeHardwareEvent('tokenSigns');
+          send({ v: 1, id: currentId, op: 'sign', keyid: descriptor.keyid, bytes: bytes.toString('base64'), interactionAllowed: hardware });
           const signed = await reply;
           await boundedPreflight();
           if (Date.now() >= workDeadline) throw failure('TIMEOUT');

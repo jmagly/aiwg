@@ -103,7 +103,7 @@ export function validateRegistry(value) {
     workspaces.add(identity);
     const routine = Object.entries(project.routine);
     for (const [subsystem, binding] of routine) {
-      reference('providers', binding.providerRef);
+      if (reference('providers', binding.providerRef).kind === 'hardware') invalid();
       if (project.dormantSubsystems.includes(subsystem)) invalid();
     }
     const tuples = new Set();

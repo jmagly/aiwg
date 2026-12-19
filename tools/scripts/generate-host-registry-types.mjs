@@ -7,6 +7,7 @@ const schema = JSON.parse(readFileSync(resolve(root, 'schemas/effects/HostKeyReg
 const names = Object.keys(schema.$defs);
 const typeName = name => `Host${name[0].toUpperCase()}${name.slice(1)}`;
 function render(node, indent = '') {
+  if (Array.isArray(node.type)) return node.type.map(type => render({ ...node, type }, indent)).join(' | ');
   if (node.$ref) {
     if (node.$ref.startsWith('#/$defs/')) return `T.${typeName(node.$ref.slice(8))}`;
     if (node.$ref.endsWith('#/$defs/revocation')) return 'ArtifactRevocation';

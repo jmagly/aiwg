@@ -10,6 +10,7 @@ import { objectDigest, type PreparedOperation } from './operation.js';
 import { recheckRebind, } from './rebind-validation.js';
 import { verifyRebindSources } from './rebind.js';
 import { verifyEnrollmentSource } from './enrollment.js';
+import { verifyRegistrationSource } from './registration.js';
 import { verifyInitSource } from './init.js';
 import { recheckLoadedOperation } from './proposal-recheck.js';
 import type { HostPlan, HostProposal } from './schema-types.js';
@@ -47,7 +48,7 @@ export async function loadOperationProposal(planDigest: string): Promise<Prepare
   const plan = validateShape<HostPlan>('plan', parseProtectedJson(checkedFile(join(directory, 'plan.json'), paths.account.uid)));
   if (objectDigest(plan) !== planDigest) throw new Error('PROPOSAL_DIGEST_MISMATCH');
   if (Date.now() - Date.parse(plan.createdAt) > 900_000 || Date.parse(plan.createdAt) > Date.now()) throw new Error('PROPOSAL_EXPIRED');
-  if (!['install', 'update', 'repair-state', 'repin', 'init', 'retire', 'unenroll', 'policy-renew', 'policy-write', 'enroll', 'rebind'].includes(plan.operation)) throw new Error('UNSUPPORTED_PROPOSAL_OPERATION');
+  if (!['install', 'update', 'repair-state', 'repin', 'init', 'retire', 'unenroll', 'policy-renew', 'policy-write', 'enroll', 'rebind', 'register'].includes(plan.operation)) throw new Error('UNSUPPORTED_PROPOSAL_OPERATION');
   const before = checkedFile(join(directory, 'registry-before.json'), paths.account.uid), after = checkedFile(join(directory, 'registry-after.json'), paths.account.uid);
   if (digest(before) !== plan.registryBefore || digest(after) !== plan.registryAfter) throw new Error('PROPOSAL_REGISTRY_DIGEST_MISMATCH');
   const registry = validateRegistry(parseProtectedJson(after)), old = validateRegistry(parseProtectedJson(before));
@@ -64,6 +65,7 @@ export async function loadOperationProposal(planDigest: string): Promise<Prepare
     return { path: file.path, before: load('before', file.beforeDigest), after: load('after', file.afterDigest) };
   });
   const prepared: PreparedOperation = { plan, registry, project, view, files, recheck: async () => recheckLoadedOperation(prepared) };
+  if (plan.operation === 'register') prepared.beforeCommit = () => verifyRegistrationSource(prepared);
   if (plan.operation === 'enroll') prepared.beforeCommit = () => verifyEnrollmentSource(prepared);
   if (plan.operation === 'rebind') { prepared.recheck = () => recheckRebind(prepared); prepared.beforeCommit = () => verifyRebindSources(prepared); }
   if (plan.operation === 'init') prepared.beforeCommit = () => verifyInitSource(prepared);

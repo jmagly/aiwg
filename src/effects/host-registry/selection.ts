@@ -1,3 +1,4 @@
+import { assertHardwareRelease } from './hardware-release.js';
 import { capturePreparationContext, assertCaptureProviderAllowed } from '../../policy/authorization-prepare-context.js';
 import { rebindArgv } from './rebind-remediation.js';
 import { shellCommand } from './arguments.js';
@@ -49,6 +50,7 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   if (!binding) throw new EffectLedgerError('usage', `SUBSYSTEM_NOT_ENROLLED: select a registered routine source through the ordinary host gate, then initialize the new ledger. Inspect with: ${shellCommand(['aiwg', 'effect', 'keys', 'inspect', '--workspace', session.projectDir, '--format', 'json'])}`, 'host-subsystem-not-enrolled');
   const provider = registry.providers.find(p => p.id === binding.providerRef);
   if (!provider) throw conflict('HOST_PROVIDER_MISSING');
+  if (provider.kind === 'hardware') throw conflict('HARDWARE_APPROVAL_LANE_REQUIRED');
   if (provider.kind === 'transit') assertTransitEnvironment(session.env);
   const assertion = session.config.keyProvider;
   const selectorConflict = () => conflict('HOST_SELECTOR_REBIND_REQUIRED\nNext: ' + shellCommand(rebindArgv(session) ?? []));
@@ -130,4 +132,14 @@ export function registeredKeyProvider(session: Session) {
     return key;
     } catch (error) { await key?.dispose(); throw error; }
   } };
+}
+
+// Approval dispatch validates qualification without loading a provider or prompting for PIN.
+export async function selectedApprovalProvider(provider: HostProvider, registry: import('./schema-types.js').HostRegistry): Promise<void> {
+  if (!registry.providers.some(p => canonicalJson(p) === canonicalJson(provider))) throw conflict('HOST_REGISTRY_CHANGED');
+  if (provider.kind === 'hardware') {
+    assertHardwareRelease(provider, registry);
+    const { registeredHardwareTools } = await import('./hardware-qualification.js');
+    registeredHardwareTools(provider, registry);
+  } else if (provider.kind !== 'file') throw conflict('APPROVAL_SOURCE_UNSUPPORTED');
 }

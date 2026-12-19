@@ -36,3 +36,11 @@ it('keeps grant and delegation reapproval variants closed and requires their dis
     { delegationId: 'new', reason: 'delegation-added' }, { ...delegation, reason: 'root-replaced' },
     { grantId: 'grant', writer: 'writer', reason: 'root-replaced' }]) expect(validate(invalid)).toBe(false);
 });
+
+it('H2 semantic schema independently forbids hardware routine bindings', () => {
+  const registry = read('test/fixtures/host-registry/schema/valid-all-providers.json');
+  expect(() => validateRegistry(registry)).not.toThrow();
+  const provider = registry.providers.find((p: any) => p.kind === 'hardware');
+  registry.projects[0].routine.custom = { providerRef: provider.id };
+  expect(() => validateRegistry(registry)).toThrow('REGISTRY_SEMANTIC_INVALID');
+});

@@ -35,7 +35,7 @@ reader.on('line', line => {
     if (mode === 'unsolicited') return emit({ v: 1, id: message.id, ok: true, result: { keyid, signature: Buffer.alloc(64).toString('base64') } });
     if (mode === 'unknown-error') return emit({ v: 1, id: message.id, ok: false, error: { code: 'SECRET_CANARY_UNKNOWN' } });
     if (mode.startsWith('error-')) return emit({ v: 1, id: message.id, ok: false, error: { code: mode.slice(6) } });
-    const result = { algorithm: 'ed25519', keyid, publicKey, interaction: 'none', maxMessageBytes: mode === 'lower-cap' ? 32 : mode === 'raise-cap' ? 1025 : 1024 };
+    const result = { algorithm: 'ed25519', keyid, publicKey, interaction: Object.keys(message.config).length ? 'required' : 'none', maxMessageBytes: mode === 'lower-cap' ? 32 : mode === 'raise-cap' ? 1025 : 1024 };
     if (mode === 'wrong-key') result.publicKey = generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
     if (mode === 'unknown-field') result.extra = 'secret-canary';
     if (mode === 'spki-only') result.publicKey = createPublicKey(generateKeyPairSync('ed25519').privateKey).export({ type: 'spki', format: 'der' }).toString('base64');
@@ -49,6 +49,7 @@ reader.on('line', line => {
     if (mode === 'late' && request) emit({ v: 1, id: request.id, ok: true, result: { keyid, signature: sign(null, Buffer.from(request.bytes, 'base64'), key).toString('base64') } });
   } else if (message.op === 'sign') {
     request = message;
+    if (mode.startsWith('sign-error-')) return emit({ v: 1, id: message.id, ok: false, error: { code: mode.slice(11) } });
     if (mode === 'stdout-overflow') return process.stdout.write('x'.repeat(65537));
     writeFileSync(join(directory, 'dispatched'), 'true');
     if (mode === 'canary') writeFileSync(join(directory, 'observation.json'), JSON.stringify({ env: process.env, argv: process.argv, message }));

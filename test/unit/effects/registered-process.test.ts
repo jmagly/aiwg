@@ -43,8 +43,8 @@ it.each(['registry', 'policy'])('refuses %s drift before sign dispatch', async m
   finally { await signer.dispose(); }
   expect(existsSync(join(fixture.directory, 'dispatched'))).toBe(false);
 });
-it('keeps hardware refusing and rejects project selector redirection', async () => {
-  state.view.registry.providers[0].kind = 'hardware'; await expect(selectedProvider(session, true)).rejects.toThrow('NOT_IMPLEMENTED');
+it('refuses hardware in the routine lane and rejects project selector redirection', async () => {
+  state.view.registry.providers[0].kind = 'hardware'; await expect(selectedProvider(session, true)).rejects.toThrow('HARDWARE_APPROVAL_LANE_REQUIRED');
   state.view.registry.providers[0].kind = 'plugin'; session.config.keyProvider = { type: 'registered', ref: 'other' };
   await expect(selectedProvider(session, true)).rejects.toThrow('HOST_SELECTOR_REBIND_REQUIRED');
 });
@@ -63,4 +63,10 @@ it('rechecks host policy after the child signs and exits, before returning bytes
     state.policyRefused = true;
     await rejected;
   } finally { await signer.dispose(); }
+});
+
+it('H1 routine selection itself refuses hardware before general provider support checks', async () => {
+  state.view.registry.providers[0].kind = 'hardware';
+  await expect(selectedProvider(session, true)).rejects.toThrow('HARDWARE_APPROVAL_LANE_REQUIRED');
+  expect(existsSync(join(fixture.directory, 'leader.pid'))).toBe(false);
 });

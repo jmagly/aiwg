@@ -223,3 +223,25 @@ export type HostProcessQualification = {
   "acceptedAt": T.HostTime;
   "protocol": "aiwg-signer.v1";
 };
+
+export type HostHardwareDevice = {
+  "serial": string;
+  "slot": string;
+  "model": T.HostLabel;
+  "firmware": T.HostLabel;
+  "algorithm": "ed25519";
+  "pinPolicy": "always";
+  "touchPolicy": "always";
+  "capability": "measured";
+};
+
+export type HostHardwarePhase = {
+  "id": T.HostLabel;
+  "status": "passed" | "failed" | "not-run" | "blocked";
+  "argv": Array<string>;
+  "exitCode": number | null;
+  "reason": T.HostLabel;
+  "durationMs": number;
+  "newGrants": number | null;
+  "committedGrantIds": Array<T.HostLabel>;
+};

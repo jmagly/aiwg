@@ -137,6 +137,8 @@
     "tools/ralph/registry-sync.mjs",
     "tools/ralph/state-manager-sync.mjs",
     "tools/rules/deploy-rules-cursor.mjs",
+    "tools/security/qualify-piv-signer.mjs",
+    "tools/security/piv/",
     "tools/security/context-memory-firewall.mjs",
     "tools/security/context-memory-providers.mjs",
     "tools/security/threat-assessment.mjs",

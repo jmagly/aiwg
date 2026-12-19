@@ -1,3 +1,5 @@
+import { assertHardwareRelease } from './hardware-release.js';
+import { assertApprovalSource } from '../approval-signer.js';
 import { preflightStrictCapture } from './strict-capture-preflight.js';
 // Strict approval tuples and floors compose with the existing paired host transaction owner.
 import { projectControlPath } from '../../config/project-artifacts.js';
@@ -38,7 +40,8 @@ export async function prepareStrictEnrollment(args: RegistryArgs): Promise<Prepa
   if (!args.delegations.length) throw new Error('Supply --delegation');
   const provider = view.registry.providers.find(provider => provider.id === required(args, 'approval-ref'));
   if (!provider) throw new Error('REGISTERED_APPROVAL_SOURCE_REQUIRED');
-  if (provider.kind !== 'file') throw new Error('APPROVAL_SOURCE_UNSUPPORTED: only an existing software/file provider is supported');
+  if (provider.kind === 'hardware') assertHardwareRelease(provider, view.registry);
+  assertApprovalSource(provider, view.registry);
   assertStrictKeySeparation(view.registry, provider, tier, acceptedSnapshots(context.project).root);
   const configure = (project: HostProject, root: ArtifactTrustRoot) => bindStrictTuple(project, root, provider, principal, tier, args.delegations);
   let prepared: PreparedOperation;
@@ -132,14 +135,16 @@ export async function recheckStrictEnrollment(prepared: PreparedOperation, requi
   const expectedProject = expected.projects.find(p => p.id === project.id)!;
   const tuple = plan.strictActivation.tuple;
   const selectedProvider = registry.providers.find(provider => provider.id === tuple.providerRef);
-  if (!selectedProvider || selectedProvider.kind !== 'file') throw new Error('REGISTERED_APPROVAL_SOURCE_REQUIRED');
+  if (!selectedProvider) throw new Error('REGISTERED_APPROVAL_SOURCE_REQUIRED');
+  assertApprovalSource(selectedProvider, registry);
   bindStrictTuple(expectedProject, root, selectedProvider, tuple.principal, tuple.tier, tuple.delegationIds, plan.createdAt);
   if (objectDigest(expectedProject.approvals.find(value => value.principal === tuple.principal && value.tier === tuple.tier)) !== objectDigest(tuple)) throw new Error('STRICT_ENROLLMENT_TUPLE_CHANGED');
   expectedProject.acceptedRoot = project.acceptedRoot; expectedProject.acceptedStateDigest = project.acceptedStateDigest;
   if (objectDigest(expected) !== objectDigest(registry)) throw new Error('MIXED_STRICT_ENROLLMENT_REFUSED');
   for (const tuple of project.approvals.filter(tuple => tuple.mode === 'independent')) {
     const provider = registry.providers.find(provider => provider.id === tuple.providerRef);
-    if (!provider || provider.kind !== 'file' || provider.publicSpkiDer !== tuple.publicSpkiDer) throw new Error('REGISTERED_APPROVAL_SOURCE_REQUIRED');
+    if (!provider || provider.publicSpkiDer !== tuple.publicSpkiDer) throw new Error('REGISTERED_APPROVAL_SOURCE_REQUIRED');
+    assertApprovalSource(provider, registry);
     assertStrictKeySeparation(registry, provider, tuple.tier, root);
     const candidate = structuredClone(project); candidate.approvals = []; candidate.retiredApprovals = [];
     bindStrictTuple(candidate, root, provider, tuple.principal, tuple.tier, tuple.delegationIds);
