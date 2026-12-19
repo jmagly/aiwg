@@ -52,7 +52,7 @@ it('refuses registry drift after an awaited metadata request', async () => {
   await expect(registeredKeyProvider(session).load()).rejects.toMatchObject({ reason: 'transit-configuration' });
   expect(fixture.operations).toEqual(['GET /v1/transit/keys/ledger']);
 });
-it.each(['plugin', 'hardware'])('keeps %s refusing in the host factory', async kind => {
+it.each(['hardware'])('keeps %s refusing in the host factory', async kind => {
   state.view.registry.providers[0] = { ...fixture.provider, kind };
   await expect(registeredKeyProvider(session).load()).rejects.toThrow(/NOT_IMPLEMENTED|not implemented/);
   expect(fixture.operations).toEqual([]);

@@ -20,6 +20,8 @@ import { LedgerSigningKey, parseLedgerPrivateKey, assertSigningNotAborted, type 
 import { EffectLedgerError } from '../errors.js';
 import type { Session } from '../host.js';
 import type { HostProvider } from './schema-types.js';
+import { registeredProcessTool } from './process-qualification.js';
+import { registeredProcessProvider } from '../registered-process.js';
 import { registeredTransitProvider } from '../registered-transit.js';
 import { assertTransitEnvironment } from '../transit-signer.js';
 import { registeredTransitCa } from './transit-qualification.js';
@@ -76,8 +78,9 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   for (const layer of await acceptedPolicyLayers(project)) if (layer.policy && (!layer.policy.enabled || !renewal && (Date.parse(layer.policy.reviewedAt) > Date.now()
     || Date.now() >= Date.parse(layer.policy.expiresAt) || Date.now() - Date.parse(layer.policy.reviewedAt) >= layer.policy.maxAgeSeconds * 1000))) throw conflict('HOST_POLICY_REVIEW_REQUIRED');
   if ((capturePreparationContext(session.projectDir) ?? maintenanceContext(session.projectDir) ?? readPublicHostContext(session.projectDir, true))!.digest !== context.digest) throw conflict('HOST_REGISTRY_CHANGED');
-  if (!['file', 'keychain', 'transit'].includes(provider.kind)) throw new Error('HOST_PROVIDER_NOT_IMPLEMENTED');
+  if (!['file', 'keychain', 'transit', 'plugin'].includes(provider.kind)) throw new Error('HOST_PROVIDER_NOT_IMPLEMENTED');
   if (provider.kind === 'transit') registeredTransitCa(provider, registry);
+  if (provider.kind === 'plugin') registeredProcessTool(provider, registry);
   if (!allowNoRing && !publicRing(session)) throw new EffectLedgerError('usage', `EXPLICIT_INIT_REQUIRED: ${shellCommand(['aiwg', 'effect', 'keys', 'init', '--workspace', session.projectDir, '--subsystem', session.scope.subsystem, '--expected-keyid', `sha256:${publicKeyFingerprint(provider.publicSpkiDer)}`, '--expected-registry-digest', context.digest, '--interactive'])}`, 'host-init-required');
   return { provider, generation: context.digest };
 }
@@ -109,12 +112,13 @@ export function registeredKeyProvider(session: Session) {
     // existing enrollment/init gate still runs before the handle is returned.
     const selected = await selectedProvider(session, true);
     assertSigningNotAborted(signal);
-    if (selected.provider.kind !== 'file' && selected.provider.kind !== 'keychain' && selected.provider.kind !== 'transit') throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
+    if (selected.provider.kind !== 'file' && selected.provider.kind !== 'keychain' && selected.provider.kind !== 'transit' && selected.provider.kind !== 'plugin') throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
     let key: LedgerSigner | undefined;
     try {
     key = selected.provider.kind === 'file'
       ? new LedgerSigningKey(parseLedgerPrivateKey((await registeredStore(session, 'current', true).loadSecret())!))
       : selected.provider.kind === 'keychain' ? await loadRegisteredNativeKey(selected.provider, session, true)
+      : selected.provider.kind === 'plugin' ? await registeredProcessProvider(selected.provider, session, selected.generation).load({ signal })
       : await registeredTransitProvider(selected.provider, session, selected.generation).load({ signal });
     assertSigningNotAborted(signal);
     if (`sha256:${publicKeyFingerprint(key.publicKey)}` !== `sha256:${publicKeyFingerprint(selected.provider.publicSpkiDer)}`) throw conflict('HOST_PROVIDER_KEY_MISMATCH');

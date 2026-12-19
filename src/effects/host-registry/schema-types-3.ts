@@ -208,3 +208,18 @@ export type HostTransitQualification = {
   "outcomes": Array<T.HostTestOutcome>;
   "acceptedAt": T.HostTime;
 };
+
+export type HostProcessQualification = {
+  "schemaVersion": "aiwg.host-key-qualification.v1";
+  "kind": "plugin";
+  "providerId": T.HostId;
+  "providerConfigDigest": T.HostDigest;
+  "resourcesDigest": T.HostDigest;
+  "runtimeVersion": T.HostLabel;
+  "kernelVersion": T.HostLabel;
+  "budgetMs": number;
+  "measuredMaxMs": number;
+  "outcomes": Array<T.HostTestOutcome>;
+  "acceptedAt": T.HostTime;
+  "protocol": "aiwg-signer.v1";
+};
