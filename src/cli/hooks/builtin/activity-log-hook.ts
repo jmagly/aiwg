@@ -23,11 +23,63 @@ import type { HookContext, HookHandler, HookResult } from '../types.js';
 
 const LOG_PATH = 'activity.log';
 
+/** Classify the router in src/artifacts/cli.ts, including its mixed nested commands. */
+function indexOperation(args: string[]): ActivityOperation | undefined {
+  const [subcommand, ...rest] = args;
+  switch (subcommand) {
+    case 'build':
+    case 'refresh':
+    case 'sync':
+    case 'migrate-legacy':
+    case 'embed':
+      return 'update';
+    case 'watch':
+      return rest.includes('--status') ? undefined : 'update';
+    case 'export':
+    case 'eval-discovery':
+      return rest.includes('--out') ? 'update' : undefined;
+    case 'views':
+      // views build only prints dispatch plans; add/remove persist changes.
+      return rest[0] === 'add' || rest[0] === 'remove' ? 'update' : undefined;
+    case 'enrich':
+      // Match enrichment/cli.ts precedence: reset, list, apply, plan.
+      if (rest.includes('--reset')) return 'update';
+      if (rest.includes('--list')) return undefined;
+      return rest.includes('--apply') ? 'update' : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/** Classify src/ops/cli.ts after stripping its global --config-dir option. */
+function opsOperation(args: string[]): ActivityOperation | undefined {
+  const filtered: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--config-dir' && i + 1 < args.length) i++;
+    else filtered.push(args[i]);
+  }
+  const [subcommand, ...rest] = filtered;
+  switch (subcommand) {
+    case 'init':
+    case 'use':
+    case 'push':
+    case 'adopt':
+      return 'create';
+    case 'discover':
+      return rest.some(arg => ['--register', '--yes', '-y'].includes(arg)) ? 'create' : undefined;
+    case 'evidence':
+      return rest[0] === 'prepare' ? 'create' : undefined;
+    default:
+      return undefined;
+  }
+}
+
 /**
  * Map of CLI command id → operation token. Commands not in this map
  * skip the hook (most reads, queries, scaffolding helpers, etc.).
+ * Mixed command families resolve their operation from the supported subcommand.
  */
-const COMMAND_OPERATION_MAP: Record<string, ActivityOperation> = {
+const COMMAND_OPERATION_MAP: Record<string, ActivityOperation | ((args: string[]) => ActivityOperation | undefined)> = {
   // Framework deployment
   use: 'deploy',
   refresh: 'deploy',
@@ -44,10 +96,10 @@ const COMMAND_OPERATION_MAP: Record<string, ActivityOperation> = {
   'validate-metadata': 'lint',
 
   // Index updates
-  index: 'update', // Note: 'aiwg index build' is the primary mutating subcommand
+  index: indexOperation,
 
   // Ops ecosystem
-  ops: 'create', // crude — `aiwg ops init` creates; `push`/`adopt` also mutate
+  ops: opsOperation,
   models: 'delete', // Only the exact quota-clear subcommand below mutates quota state.
 };
 
@@ -88,10 +140,9 @@ export const activityLogPostCommandHook: HookHandler = {
     if (ctx.command === 'models' && (ctx.args[0] !== 'quota' || ctx.args[1] !== 'clear')) {
       return { action: 'continue' };
     }
-    // A dry-run is a strict no-write contract. The command handler may preview
-    // mutations, but the post-command hook must not create activity.log as a
-    // side effect of that preview.
-    if (ctx.args.includes('--dry-run')) {
+    // Dry runs and help only preview the command. The post-command hook must
+    // not create activity.log as a side effect of that preview.
+    if (ctx.args.some(arg => ['--dry-run', '--help', '-h'].includes(arg))) {
       return { action: 'continue' };
     }
 
@@ -107,7 +158,8 @@ export const activityLogPostCommandHook: HookHandler = {
       return { action: 'continue' };
     }
 
-    const operation = COMMAND_OPERATION_MAP[ctx.command];
+    const mapped = COMMAND_OPERATION_MAP[ctx.command];
+    const operation = typeof mapped === 'function' ? mapped(ctx.args) : mapped;
     if (!operation) {
       // Filter should prevent this, but defensive
       return { action: 'continue' };
