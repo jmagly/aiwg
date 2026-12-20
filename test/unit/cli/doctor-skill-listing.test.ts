@@ -64,12 +64,12 @@ async function doctorReport() {
 async function doctor() {
   const stdout = await doctorReport();
   expect((await readFile(path.join(project, 'doctor-probe-calls.jsonl'), 'utf8'))
-    .trim().split('\n').map(line => JSON.parse(line))).toEqual([
+    .trim().split('\n').map(line => JSON.parse(line)).sort()).toEqual([
     ['discover', 'aiwg doctor', '--json', '--limit', '10'],
     ['show', 'skill', 'aiwg-doctor', '--body'],
     ['index', 'stats', '--json'],
     ['runtime-info', '--check', 'aiwg'],
-  ]);
+  ].sort());
   expect(stdout).not.toMatch(/⚠ Discovery:/);
   return stdout as string;
 }

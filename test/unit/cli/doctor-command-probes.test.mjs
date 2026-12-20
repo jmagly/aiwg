@@ -1,3 +1,4 @@
+import { discoveryChild } from '../../helpers/doctor-discovery-child.mjs';
 import { usePlatformSimulation, withPlatform } from '../../helpers/windows-simulation.mjs';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -13,8 +14,8 @@ vi.mock('../../../src/process/bounded-child-process.mjs', async importOriginal =
 }));
 vi.mock('node:child_process', async importOriginal => {
   const original = await importOriginal();
-  mocks.realSpawn = original.spawnSync;
-  return { ...original, execFileSync: mocks.execFile, execSync: mocks.execFile, spawnSync: mocks.spawn };
+  mocks.realSpawn = original.spawn;
+  return { ...original, execFileSync: mocks.execFile, execSync: mocks.execFile, spawn: mocks.spawn };
 });
 vi.mock('../../../src/channel/manager.mjs', async importOriginal => ({
   ...await importOriginal(), getVersionInfo: mocks.version,
@@ -47,15 +48,15 @@ describe('doctor command probe behavior', () => {
     mocks.packageRoot.mockReturnValue(root);
     vi.spyOn(process, 'cwd').mockReturnValue(root);
     vi.spyOn(process, 'exit').mockImplementation(() => {});
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {}).mockClear();
+    vi.spyOn(console, 'error').mockImplementation(() => {}).mockClear();
     vi.spyOn(process, 'argv', 'get').mockReturnValue([process.execPath, 'doctor.mjs', '--no-budget-check']);
     mocks.execFile.mockImplementation((file, args) => {
       if (file === 'git' && args[0] === 'remote') return 'origin\nupstream\n';
       if (file === 'git' && args[0] === 'rev-list') return '2\n';
       return 'aiwg 1.0.0\n';
     });
-    mocks.spawn.mockReturnValue({ status: 0, stdout: '{}', stderr: '' });
+    mocks.spawn.mockImplementation(() => discoveryChild());
   });
   afterEach(() => { vi.restoreAllMocks(); });
 
@@ -104,7 +105,7 @@ describe('doctor command probe behavior', () => {
 
   it.each(['linux', 'win32'])('keeps PATH-only discovery launchable on %s (#437)', async platform => {
     simulatePlatform(platform);
-    mocks.spawn.mockReturnValue({ status: 0, stdout: '{"results":[{"name":"aiwg-doctor"}]}', stderr: '' });
+    mocks.spawn.mockImplementation(() => discoveryChild({ stdout: '{"results":[{"name":"aiwg-doctor"}]}' }));
     await runDoctor();
     const probes = mocks.spawn.mock.calls.filter(([, args]) => ['discover', 'show', 'index', 'runtime-info'].includes(args[0]));
     expect(probes).toHaveLength(4);
@@ -140,6 +141,62 @@ describe('doctor command probe behavior', () => {
         else process.env[name] = previous[index];
       });
     }
+  });
+
+  // Doctor retains report rows at module scope; fresh modules isolate these exact-output checks.
+  async function freshDoctor() {
+    vi.resetModules();
+    return (await import('../../../tools/cli/doctor.mjs')).runDoctor();
+  }
+
+  it('starts all four discovery probes before completion and reports reverse finishes in probe order', async () => {
+    const children = [];
+    mocks.spawn.mockImplementation(() => {
+      const child = discoveryChild({ autoFinish: false, stdout: '{"results":[{"name":"aiwg-doctor"}]}' });
+      children.push(child);
+      return child;
+    });
+    const running = freshDoctor();
+    try {
+      await vi.waitFor(() => expect(children).toHaveLength(4), { timeout: 5000 });
+      expect(console.log.mock.calls.flat().join('\n')).not.toContain('✓ Discovery: aiwg');
+      for (const child of [...children].reverse()) child.finish();
+      await running;
+      const rows = console.log.mock.calls.map(([line]) => String(line)).filter(line => /✓ Discovery: aiwg /.test(line));
+      expect(rows).toHaveLength(4);
+      expect(rows.map(line => line.match(/Discovery: aiwg ([^:]+):/)[1]))
+        .toEqual(['discover', 'show', 'index', 'runtime-info']);
+    } finally {
+      mocks.spawn.mockImplementation(() => discoveryChild());
+      children.forEach(child => child.finish());
+      await running;
+    }
+  });
+
+  it('reports PATH-only ENOENT and the PATH repair without suggesting an index rebuild', async () => {
+    mocks.spawn.mockImplementation(() => discoveryChild({ error: Object.assign(new Error('missing'), { code: 'ENOENT' }) }));
+    await freshDoctor();
+    expect(mocks.spawn).toHaveBeenCalledTimes(4);
+    const rows = console.log.mock.calls.map(([line]) => String(line));
+    expect(rows.filter(line => line.includes('⚠ Discovery: aiwg'))).toHaveLength(4);
+    expect(rows.filter(line => line.includes('aiwg not on PATH (spawn ENOENT)'))).toHaveLength(4);
+    const repair = rows.find(line => line.includes('Discovery: repair:'));
+    expect(repair).toContain('Probes cannot resolve the `aiwg` name on PATH');
+    expect(repair).not.toContain('Rebuild the framework graph');
+  });
+
+  it.each([true, false])('tolerates a missing project index only when discover succeeds (%s)', async discoverOk => {
+    mocks.spawn.mockImplementation((file, args) => discoveryChild(args[0] === 'index'
+      ? { status: 1, stderr: 'No artifact index found\nTry building one' }
+      : { stdout: discoverOk ? '{"results":[{"name":"aiwg-doctor"}]}' : '{"results":[]}' }));
+    await freshDoctor();
+    const rows = console.log.mock.calls.map(([line]) => String(line));
+    const index = rows.find(line => line.includes('Discovery: aiwg index:'));
+    expect(index).toContain(discoverOk ? '✓ Discovery: aiwg index:' : '⚠ Discovery: aiwg index:');
+    expect(index).toContain(discoverOk
+      ? 'no project-local index (global context) — discovery uses the framework index from the install root; run `aiwg index build` inside a project for project-scoped queries'
+      : 'exit=1 No artifact index found');
+    expect(rows.some(line => line.includes('Discovery: repair:'))).toBe(!discoverOk);
   });
 
   it.each([

@@ -76,8 +76,10 @@ describe('tools/cli/doctor.mjs — file', () => {
     const { readFileSync } = await import('fs');
     const content = readFileSync(DOCTOR_SCRIPT, 'utf-8');
 
-    expect(content).toContain("shell: process.platform === 'win32'");
-    expect(content).toContain('spawn failed: ${r.error.code || r.error.message}');
+    expect(content).toContain('await runDiscoveryProbes(discoveryProbes, aiwgProbe)');
+    const probes = readFileSync(resolve(__dirname, '../../../tools/cli/doctor-discovery-probes.mjs'), 'utf-8');
+    expect(probes).toContain("shell: process.platform === 'win32'");
+    expect(probes).toContain('spawn failed: ${r.error.code || r.error.message}');
   });
 
   it('requires discovery to return the known aiwg-doctor capability', () => {
