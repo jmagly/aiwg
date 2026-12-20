@@ -65,7 +65,8 @@ it('registers using public describe with zero signs, reloads the proposal, then 
   const grants = await readAuthorizationGrants(openLedger(await effectSession(h.workspace, 'custom')));
   expect(grants.grants).toHaveLength(1); expect(grants.grants[0].grant.apiVersion).toBe('authorization-grant.aiwg.io/v3');
   expect(existsSync(join(f.directory, 'dispatched'))).toBe(true);
-});
+// Spawns describe, registration and signing helpers: about 8 s idle, 14 s on one core, past 30 s on a loaded CI shard (#5079).
+}, 120_000);
 it('exposes the public CLI writer through the existing terminal authorization transaction', async () => {
   const result = await registryKeysCommand({ cwd: h.workspace, args: ['keys', 'register', ...await args(['--interactive', '--json'])] } as any, {}, { confirm: async () => {} });
   expect(result?.exitCode, result?.message).toBe(0); expect((await readRegistry()).registry.providers).toContainEqual(provider);
