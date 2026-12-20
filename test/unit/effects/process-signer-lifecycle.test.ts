@@ -50,9 +50,11 @@ it.each(['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGQUIT', 'exit'] as const)('kills the 
     parent.once('close', (code, signal) => resolve({ code, signal })));
   try {
     await until(() => existsSync(join(fixture.directory, 'grandchild.pid')));
-    const deadline = Date.now() + 2000;
     parent.kill(signal === 'exit' ? 'SIGUSR2' : signal);
     expect(await closed).toEqual(signal === 'exit' ? { code: 0, signal: null } : { code: null, signal });
+    // The exit handler SIGKILLs the group synchronously; the fixture grandchild otherwise lives forever.
+    // Measure from the parent's close: about 0.6 s idle, 1.2 s on one core, past 2 s on a loaded CI shard (#5084).
+    const deadline = Date.now() + 10_000;
     await assertDead(deadline);
     expect(Date.now()).toBeLessThan(deadline);
   } finally { parent.kill('SIGKILL'); await closed; }

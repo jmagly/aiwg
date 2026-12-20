@@ -4,6 +4,7 @@ import { importImpl } from '../_resolve-impl.mjs';
 
 const { helperEnvironment, DEPLOYMENT_HELPER_ENV_ALLOWLIST } = await importImpl(import.meta.url, 'process/cli-command.mjs');
 const { probeNotOnPathDetail } = await importImpl(import.meta.url, 'process/aiwg-probe-command.mjs');
+const { signalChild } = await importImpl(import.meta.url, 'process/signal-child.mjs');
 
 function probeCommand(probe, aiwgProbe, { timeoutMs, maxBuffer }) {
   return new Promise((resolve) => {
@@ -48,7 +49,7 @@ function probeCommand(probe, aiwgProbe, { timeoutMs, maxBuffer }) {
     const stop = (code) => {
       // Settle independently of close: a descendant may keep the pipes open.
       finish({ error: { code } });
-      try { child.kill('SIGKILL'); } catch { /* Already gone. */ }
+      try { signalChild(child, 'SIGKILL'); } catch { /* Already gone. */ }
       child.stdout?.destroy();
       child.stderr?.destroy();
       child.unref();
