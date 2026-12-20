@@ -31,9 +31,9 @@
 
 import https from 'https';
 import path from 'path';
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, realpathSync } from 'fs';
 import { spawn } from 'child_process';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { resolveUserConfigDir } from '../config/user-config-dir.mjs';
 import { loadInstallationIdentity } from '../installation/manager.mjs';
 import { helperEnvironment } from '../process/cli-command.mjs';
@@ -335,8 +335,15 @@ export function maybePrintNotice(packageRoot) {
 
 // ── Child-process entry ────────────────────────────────────────────────
 
-// If invoked with `--check`, act as the background-child worker.
-if (process.argv.includes('--check')) {
+// If run directly with `--check`, act as the background-child worker. Importing
+// this module from a command that has its own `--check` flag (for example
+// `aiwg runtime-info --check aiwg`) must not start an update check.
+function isEntryPoint() {
+  // Compare real paths: the parent may launch this file through a symlinked package root.
+  try { return Boolean(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href; }
+  catch { return false; }
+}
+if (process.argv.includes('--check') && isEntryPoint()) {
   const rootIdx = process.argv.indexOf('--package-root');
   const packageRoot = rootIdx >= 0 ? process.argv[rootIdx + 1] : process.cwd();
   runCheck(packageRoot).catch(() => {
