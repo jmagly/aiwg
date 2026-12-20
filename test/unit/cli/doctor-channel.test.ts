@@ -9,11 +9,14 @@ import { createInstallationIdentity, saveInstallationIdentity } from '../../../s
 
 // Doctor may probe executables, but this suite must remain offline. Keep the
 // channel manager, its config/identity readers, and doctor itself real.
-vi.mock('node:child_process', async importOriginal => ({
-  ...await importOriginal<typeof import('node:child_process')>(),
-  execFileSync: vi.fn(() => ''),
-  spawnSync: vi.fn(() => ({ status: 0, stdout: '{}', stderr: '' })),
-}));
+vi.mock('node:child_process', async importOriginal => {
+  const { discoveryChild } = await import('../../helpers/doctor-discovery-child.mjs');
+  return {
+    ...await importOriginal<typeof import('node:child_process')>(),
+    execFileSync: vi.fn(() => ''),
+    spawn: vi.fn(() => discoveryChild()),
+  };
+});
 
 const packageRoot = fileURLToPath(new URL('../../../', import.meta.url));
 const packageFile = path.join(packageRoot, 'package.json');

@@ -2,6 +2,7 @@
 import { loadModelConfig } from '../agents/providers/base-models-platforms.mjs';
 import { checkAuthorizationHealth } from './authorization-health.mjs';
 import { runResourceDoctor } from './doctor-resources.mjs';
+import { runDiscoveryProbes } from './doctor-discovery-probes.mjs';
 import { parseDoctorArgsOrExit } from './doctor-args.mjs';
 import { deliveryBranchInfo } from './doctor-delivery-branch.mjs';
 import { claudeSkillRemediation } from './doctor-skill-remediation.mjs';
@@ -21,8 +22,8 @@ import { importImpl } from '../_resolve-impl.mjs';
 import { isMain } from '../_is-main.mjs';
 
 const { boundedExecFileSync } = await importImpl(import.meta.url, 'process/bounded-child-process.mjs');
-const { cliCommand, helperEnvironment, DEPLOYMENT_HELPER_ENV_ALLOWLIST } = await importImpl(import.meta.url, 'process/cli-command.mjs');
-const { resolveAiwgProbeCommand, probeNotOnPathDetail } = await importImpl(import.meta.url, 'process/aiwg-probe-command.mjs');
+const { cliCommand } = await importImpl(import.meta.url, 'process/cli-command.mjs');
+const { resolveAiwgProbeCommand } = await importImpl(import.meta.url, 'process/aiwg-probe-command.mjs');
 import { scanStartupContext,
   subagentDispatchHeadroom,
   SUBAGENT_AGENT_DEF_TOKENS,
@@ -1556,49 +1557,10 @@ export async function runDoctor() {
   // command isn't routable, because doctor must work even on a partially
   // installed system. Surfaces missing surfaces loudly so an operator/agent
   // knows the install is degraded before they try to use it.
-  const { spawnSync } = await import('node:child_process');
   // Self-probes run the current entrypoint (process.execPath + the invoked
   // bin/aiwg.mjs) so discovery checks pass for installs that are not on
   // PATH (#3635). Only a bare-name probe that cannot resolve reports PATH.
   const aiwgProbe = resolveAiwgProbeCommand({ packageRoot: getPackageRoot() });
-  const probeCommand = (name, args, expectStdout = null, validateStdout = null) => {
-    try {
-      const r = spawnSync(aiwgProbe.file, [...aiwgProbe.prefix, ...args], {
-        env: helperEnvironment(process.env, DEPLOYMENT_HELPER_ENV_ALLOWLIST),
-        stdio: ['ignore', 'pipe', 'pipe'],
-        encoding: 'utf-8',
-        // Framework discovery can legitimately take longer than ten seconds
-        // while the release suite is concurrently packing and rebuilding
-        // provider indices. Keep the probe bounded, but align it with the
-        // integration runner budget so doctor does not report a false outage.
-        timeout: 30_000,
-        // Node executables and launcher paths may contain spaces (#437).
-        shell: process.platform === 'win32' && !['entrypoint', 'package'].includes(aiwgProbe.via),
-        killSignal: 'SIGKILL',
-      });
-      if (r.error || r.status !== 0) {
-        const notOnPath = Boolean(r.error)
-          && r.error.code === 'ENOENT'
-          && aiwgProbe.via === 'path';
-        const detail = notOnPath
-          ? probeNotOnPathDetail()
-          : r.error
-            ? `spawn failed: ${r.error.code || r.error.message}`
-            : `exit=${r.status ?? '?'} ${(r.stderr || '').trim().split('\n')[0] || 'no stderr'}`;
-        return { ok: false, detail, notOnPath };
-      }
-      if (expectStdout && !(r.stdout || '').includes(expectStdout)) {
-        return { ok: false, detail: `stdout missing expected marker '${expectStdout}'` };
-      }
-      if (validateStdout) {
-        const validation = validateStdout(r.stdout || '');
-        if (validation !== true) return { ok: false, detail: validation };
-      }
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, detail: e.message };
-    }
-  };
 
   const discoveryProbes = [
     {
@@ -1645,8 +1607,9 @@ export async function runDoctor() {
   let discoverOk = false;
   let discoveryDegraded = false;
   let discoveryNotOnPath = false;
-  for (const probe of discoveryProbes) {
-    const r = probeCommand(probe.label, probe.args, null, probe.validateStdout);
+  const probeResults = await runDiscoveryProbes(discoveryProbes, aiwgProbe);
+  for (const [index, probe] of discoveryProbes.entries()) {
+    const r = probeResults[index];
     if (probe.args[0] === 'discover') discoverOk = r.ok;
     if (r.ok) {
       discoveryNotOnPath = false;

@@ -64,6 +64,7 @@
     "tools/cli/doctor-context-firewall.mjs",
     "tools/cli/doctor-delegation-inheritance.mjs",
     "tools/cli/doctor-delivery-branch.mjs",
+    "tools/cli/doctor-discovery-probes.mjs",
     "tools/cli/doctor-resources.mjs",
     "tools/cli/doctor-skill-remediation.mjs",
     "tools/cli/doctor-worker-health.mjs",
