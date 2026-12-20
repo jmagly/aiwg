@@ -2,8 +2,9 @@
 import { isEffectSchemaValid } from '../effects/schema.js';
 import type { HitlAction, HitlReceipt } from './hitl-schema-types.js';
 
-// Compile during module initialization so resolution itself performs no file I/O.
-isEffectSchemaValid('hitlPolicy', undefined);
+// Compile the HITL validators during module initialization so authorization
+// resolution itself performs no file I/O. Other effect schemas stay lazy (#5086).
+for (const name of ['hitlPolicy', 'hitlAction', 'hitlReceipt'] as const) isEffectSchemaValid(name, undefined);
 
 export function validateHitlPolicy(value: unknown): string[] {
   if (value === undefined || isEffectSchemaValid('hitlPolicy', value)) return [];

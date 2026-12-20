@@ -143,14 +143,14 @@ describe('per-rule precedence (#3986)', () => {
 });
 
 describe('config load path', () => {
-  it('loads rule precedence lazily so config readers do not compile the rule schema', () => {
+  it('loads config and rule modules lazily and compiles the rule schema on first validation', () => {
     for (const file of ['src/config/aiwg-config.ts', 'src/config/cli.ts']) {
       const source = readFileSync(join(repo, file), 'utf8');
       expect(source, file).not.toMatch(/^import [^;]*from '\.\.\/rules\/project-precedence\.js'/m);
       expect(source, file).toContain("await import('../rules/project-precedence.js')");
       // A fresh process observes transitive imports as well as direct imports.
-      // Keep Ajv's real compiler and count only the rule schema, then explicitly
-      // load that schema to prove the observation is active.
+      // Keep Ajv's real compiler and count only the rule schema, then validate
+      // twice to prove that observation is active and the validator is cached.
       const output = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', `
         import Ajv from 'ajv';
         const compile = Ajv.prototype.compile;
@@ -161,10 +161,14 @@ describe('config load path', () => {
         };
         await import(${JSON.stringify(pathToFileURL(join(repo, file)).href)});
         const onConfigImport = ruleCompiles;
-        await import(${JSON.stringify(pathToFileURL(join(repo, 'src/rules/activation.mjs')).href)});
-        console.log(JSON.stringify([onConfigImport, ruleCompiles]));
+        const { validateRuleFrontmatter } = await import(${JSON.stringify(pathToFileURL(join(repo, 'src/rules/activation.mjs')).href)});
+        const onRuleImport = ruleCompiles;
+        validateRuleFrontmatter({ activation: 'on-demand' });
+        const onFirstValidation = ruleCompiles;
+        validateRuleFrontmatter({ activation: 'on-demand' });
+        console.log(JSON.stringify([onConfigImport, onRuleImport, onFirstValidation, ruleCompiles]));
       `], { cwd: repo, encoding: 'utf8', timeout: 20_000 });
-      expect(JSON.parse(output), file).toEqual([0, 1]);
+      expect(JSON.parse(output), file).toEqual([0, 0, 1, 1]);
     }
   });
 });

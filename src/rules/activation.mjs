@@ -18,10 +18,13 @@ const AT_IMPORT = /(?:^|[\s(`"'])@[\w$.\/-]*[\/.][\w$.\/-]*/m;
 
 export const RULE_BINDING_TYPES = Object.freeze({ skills: 'skill', agents: 'agent', flows: 'flow' });
 export const ruleFrontmatterSchema = JSON.parse(readFileSync(new URL('./rule-frontmatter.schema.json', import.meta.url), 'utf8'));
-const ajv = new Ajv({ strict: true, allErrors: true });
-const validate = ajv.compile(ruleFrontmatterSchema);
-// Legacy paths/applies_to/scope never become activation inputs during migration.
-const validateLegacy = ajv.compile({ type: 'object', properties: ruleFrontmatterSchema.properties });
+let ajv, validate, validateLegacy;
+function getValidator(tagged) {
+  ajv ??= new Ajv({ strict: true, allErrors: true });
+  // Legacy paths/applies_to/scope never become activation inputs during migration.
+  return tagged ? validate ??= ajv.compile(ruleFrontmatterSchema)
+    : validateLegacy ??= ajv.compile({ type: 'object', properties: ruleFrontmatterSchema.properties });
+}
 
 export function inferRuleActivation() {
   // Missing metadata never grants an always-on policy surface.
@@ -35,7 +38,7 @@ export function validateRuleFrontmatter(data) {
     return { valid: false, diagnostics: [{ severity: 'error', code: 'frontmatter', message: 'Rule frontmatter must be a mapping.' }] };
   }
   const tagged = Object.hasOwn(data, 'activation');
-  const checker = tagged ? validate : validateLegacy;
+  const checker = getValidator(tagged);
   if (!checker(data)) {
     for (const error of checker.errors ?? []) diagnostics.push({
       severity: 'error', code: 'frontmatter',

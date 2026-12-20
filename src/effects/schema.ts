@@ -76,31 +76,33 @@ function packageRoot(start: string): string {
   }
 }
 
-let validators: Record<EffectSchemaName, ValidateFunction> | undefined;
+const validators = new Map<EffectSchemaName, ValidateFunction>();
+let schemaAjv: Ajv2020 | undefined;
 
-function compiled(): Record<EffectSchemaName, ValidateFunction> {
-  if (validators) return validators;
-  const directory = join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'schemas', 'effects');
-  const ajv = new Ajv2020({ strict: true, allErrors: true });
-  addFormats(ajv);
-  for (const file of new Set(Object.values(SCHEMA_FILES))) ajv.addSchema(JSON.parse(readFileSync(join(directory, file), 'utf8')) as object);
-  const entries = (Object.keys(EFFECT_SCHEMA_IDS) as EffectSchemaName[]).map((name) => {
-    const validate = ajv.getSchema(EFFECT_SCHEMA_IDS[name]);
-    if (!validate) throw new Error(`effect ledger: schema ${name} did not compile`);
-    return [name, validate] as const;
-  });
-  validators = Object.fromEntries(entries) as Record<EffectSchemaName, ValidateFunction>;
-  return validators;
+function compiled(name: EffectSchemaName): ValidateFunction {
+  const cached = validators.get(name);
+  if (cached) return cached;
+  if (!schemaAjv) {
+    const directory = join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'schemas', 'effects');
+    const ajv = new Ajv2020({ strict: true, allErrors: true });
+    addFormats(ajv);
+    for (const file of new Set(Object.values(SCHEMA_FILES))) ajv.addSchema(JSON.parse(readFileSync(join(directory, file), 'utf8')) as object);
+    schemaAjv = ajv;
+  }
+  const validate = schemaAjv.getSchema(EFFECT_SCHEMA_IDS[name]);
+  if (!validate) throw new Error(`effect ledger: schema ${name} did not compile`);
+  validators.set(name, validate);
+  return validate;
 }
 
 /** True when `value` conforms to the named versioned schema. */
 export function isEffectSchemaValid(name: EffectSchemaName, value: unknown): boolean {
-  return compiled()[name](value) === true;
+  return compiled(name)(value) === true;
 }
 
 /** Instance paths of schema violations, without echoing instance values. */
 export function effectSchemaErrors(name: EffectSchemaName, value: unknown): string[] {
-  const validate = compiled()[name];
+  const validate = compiled(name);
   if (validate(value)) return [];
   return (validate.errors ?? []).map(error => `${error.instancePath || '/'} ${error.keyword}`);
 }

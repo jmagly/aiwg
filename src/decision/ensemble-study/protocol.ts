@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Ajv2020 from 'ajv/dist/2020.js';
+import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020.js';
 import { admitEntry } from '../entry.js';
 import type { PairedMetricThreshold } from '../ensemble/types.js';
 import { canonicalJson } from '../../security/artifact-trust.js';
@@ -28,14 +28,19 @@ export const D17_ANALYSIS = {
 } as const;
 
 const frozenProtocol = canonicalJson(D17_ANALYSIS);
-const here = dirname(fileURLToPath(import.meta.url));
-const schema = [resolve(here, '../../../schemas/decision'), resolve(here, '../../../../schemas/decision')]
-  .map(directory => resolve(directory, 'D17StudyProtocol.v1.schema.json')).find(existsSync);
-if (!schema) throw new Error('D17 protocol schema is unavailable');
-const validator = new Ajv2020({ strict: true }).compile(JSON.parse(readFileSync(schema, 'utf8')));
+let validator: ValidateFunction | undefined;
+function getValidator(): ValidateFunction {
+  if (validator) return validator;
+  const here = dirname(fileURLToPath(import.meta.url));
+  const schema = [resolve(here, '../../../schemas/decision'), resolve(here, '../../../../schemas/decision')]
+    .map(directory => resolve(directory, 'D17StudyProtocol.v1.schema.json')).find(existsSync);
+  if (!schema) throw new Error('D17 protocol schema is unavailable');
+  validator = new Ajv2020({ strict: true }).compile(JSON.parse(readFileSync(schema, 'utf8')));
+  return validator;
+}
 export function validateD17Analysis(value: unknown): asserts value is typeof D17_ANALYSIS {
   admitEntry(value);
-  if (!validator(value) || canonicalJson(value) !== frozenProtocol) throw new Error('D17 protocol differs from the frozen v1 design');
+  if (!getValidator()(value) || canonicalJson(value) !== frozenProtocol) throw new Error('D17 protocol differs from the frozen v1 design');
 }
 
 /**

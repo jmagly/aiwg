@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Ajv2020 from 'ajv/dist/2020.js';
+import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020.js';
 import { canonicalJson } from '../security/artifact-trust.js';
 import { admitEntry } from './entry.js';
 
@@ -42,12 +42,17 @@ export interface DecisionJob {
 export class DecisionJobContractError extends Error {
   constructor(message: string) { super(message); this.name = 'DecisionJobContractError'; }
 }
-const here = dirname(fileURLToPath(import.meta.url));
-const dir = [resolve(here, '../../schemas/decision'), resolve(here, '../../../schemas/decision')]
-  .find(path => existsSync(resolve(path, 'DecisionJob.v1.schema.json')));
-if (!dir) throw new Error('Decision job schema directory is unavailable');
-const schema = JSON.parse(readFileSync(resolve(dir, 'DecisionJob.v1.schema.json'), 'utf8')) as object;
-const check = new Ajv2020({ strict: false, allErrors: true }).compile(schema);
+let check: ValidateFunction | undefined;
+function getValidator(): ValidateFunction {
+  if (check) return check;
+  const here = dirname(fileURLToPath(import.meta.url));
+  const dir = [resolve(here, '../../schemas/decision'), resolve(here, '../../../schemas/decision')]
+    .find(path => existsSync(resolve(path, 'DecisionJob.v1.schema.json')));
+  if (!dir) throw new Error('Decision job schema directory is unavailable');
+  const schema = JSON.parse(readFileSync(resolve(dir, 'DecisionJob.v1.schema.json'), 'utf8')) as object;
+  check = new Ajv2020({ strict: false, allErrors: true }).compile(schema);
+  return check;
+}
 const reject = (message: string): never => { throw new DecisionJobContractError(message); };
 const transitions: Record<JobState, readonly JobState[]> = {
   validating: ['queued', 'failed', 'canceled', 'expired'],
@@ -97,7 +102,7 @@ function sameItem(previous: DecisionJobItem, item: DecisionJobItem | undefined):
 }
 export function validateDecisionJob(value: unknown): asserts value is DecisionJob {
   try { admitEntry(value); } catch { return reject('job admission denied'); }
-  if (!check(value)) return reject('invalid decision job schema');
+  if (!getValidator()(value)) return reject('invalid decision job schema');
   const job = value as DecisionJob;
   if (job.expiresAtEpochMs <= job.createdAtEpochMs) return reject('invalid job expiry');
   const ids = new Set<string>();

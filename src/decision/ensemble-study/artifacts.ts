@@ -4,7 +4,7 @@ import type { QualificationIntegrityMetadata } from '../qualification/release.js
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Ajv2020 from 'ajv/dist/2020.js';
+import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020.js';
 import { admitEntry, DEFAULT_ENTRY_LIMITS } from '../entry.js';
 import { heldoutDigest } from '../heldout/contract.js';
 import { D17_ANALYSIS, validateD17Analysis } from './protocol.js';
@@ -30,19 +30,29 @@ type Artifacts = { analysis: Prepared['analysis']; splits: Prepared['splitManife
   nativeTemplates: Prepared['nativeTemplates']; dryRun: Prepared['dryRun'];
   analysisV2: Record<string, unknown>; dryRunV2: Record<string, unknown>; reportV2: Record<string, unknown>;
   calibration: Record<string, unknown> };
-const here = dirname(fileURLToPath(import.meta.url));
-const schemaDir = [resolve(here, '../../../schemas/decision'), resolve(here, '../../../../schemas/decision')]
-  .find(directory => existsSync(resolve(directory, 'D17StudyProtocol.v1.schema.json')));
-if (!schemaDir) throw new Error('D17 artifact schema directory is unavailable');
-const readSchema = (name: string) => JSON.parse(readFileSync(resolve(schemaDir, `${/\.v[0-9]+$/.test(name) ? name : `${name}.v1`}.schema.json`), 'utf8'));
-const ajv = new Ajv2020({ strict: true });
-ajv.addSchema(readSchema('D17StudyProtocol'));
-ajv.addSchema(readSchema('DecisionEnsembleAggregate'));
-ajv.addSchema(readSchema('DecisionEnsembleIntegrityReport'));
-const calibrationSchema = readSchema('D17StudyCalibration');
-ajv.addSchema(calibrationSchema);
-const validators = Object.fromEntries(Object.entries(schemas).map(([name, schema]) => [name,
-  name === 'calibration' ? ajv.getSchema(calibrationSchema.$id)! : ajv.compile(readSchema(schema))]));
+const validators = new Map<keyof typeof schemas, ValidateFunction>();
+let ajv: Ajv2020 | undefined;
+function getValidator(name: keyof typeof schemas): ValidateFunction {
+  const cached = validators.get(name);
+  if (cached) return cached;
+  const here = dirname(fileURLToPath(import.meta.url));
+  const schemaDir = [resolve(here, '../../../schemas/decision'), resolve(here, '../../../../schemas/decision')]
+    .find(directory => existsSync(resolve(directory, 'D17StudyProtocol.v1.schema.json')));
+  if (!schemaDir) throw new Error('D17 artifact schema directory is unavailable');
+  const readSchema = (schema: string) => JSON.parse(readFileSync(resolve(schemaDir,
+    `${/\.v[0-9]+$/.test(schema) ? schema : `${schema}.v1`}.schema.json`), 'utf8'));
+  if (!ajv) {
+    const instance = new Ajv2020({ strict: true });
+    for (const dependency of ['D17StudyProtocol', 'DecisionEnsembleAggregate', 'DecisionEnsembleIntegrityReport', 'D17StudyCalibration']) {
+      instance.addSchema(readSchema(dependency));
+    }
+    ajv = instance;
+  }
+  const schema = readSchema(schemas[name]);
+  const validate = name === 'calibration' ? ajv.getSchema(schema.$id)! : ajv.compile(schema);
+  validators.set(name, validate);
+  return validate;
+}
 const limits = { ...DEFAULT_ENTRY_LIMITS, serializedBytes: 8_388_608, properties: 100000, entries: 150000,
   arrayLength: 1800, memoryBytes: 33_554_432 };
 const reportLimits = { ...limits, serializedBytes: 33_554_432, properties: 500000, entries: 1000000, memoryBytes: 134_217_728 };
@@ -50,7 +60,7 @@ const reportLimits = { ...limits, serializedBytes: 33_554_432, properties: 50000
 /** Closed, bounded preparation artifacts; gold remains local and separate from provider input. */
 export function validateD17Artifact<K extends keyof Artifacts>(name: K, value: unknown): asserts value is Artifacts[K] {
   admitEntry(value, name === 'report' || name === 'reportV2' ? reportLimits : limits);
-  if (!validators[name]?.(value)) throw new Error(`D17 invalid ${name} artifact`);
+  if (!Object.hasOwn(schemas, name) || !getValidator(name)(value)) throw new Error(`D17 invalid ${name} artifact`);
   if (name === 'analysis' || name === 'analysisV2') {
     validateD17Analysis((value as Artifacts['analysis']).protocol);
   }

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Ajv2020 from 'ajv/dist/2020.js';
+import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020.js';
 import { canonicalJson } from '../security/artifact-trust.js';
 import { admitEntry } from './entry.js';
 
@@ -35,19 +35,24 @@ export interface GraphPlan {
   planDigest: `sha256:${string}`;
 }
 export class DecisionGraphError extends Error { constructor(message: string) { super(message); this.name = 'DecisionGraphError'; } }
-const here = dirname(fileURLToPath(import.meta.url));
-const schemaDir = [resolve(here, '../../schemas/decision'), resolve(here, '../../../schemas/decision')]
-  .find(path => existsSync(resolve(path, 'DecisionGraph.v1.schema.json')));
-if (!schemaDir) throw new Error('Decision graph schema directory is unavailable');
-const schema = JSON.parse(readFileSync(resolve(schemaDir, 'DecisionGraph.v1.schema.json'), 'utf8')) as object;
-const check = new Ajv2020({ strict: false, allErrors: true }).compile(schema);
+let check: ValidateFunction | undefined;
+function getValidator(): ValidateFunction {
+  if (check) return check;
+  const here = dirname(fileURLToPath(import.meta.url));
+  const schemaDir = [resolve(here, '../../schemas/decision'), resolve(here, '../../../schemas/decision')]
+    .find(path => existsSync(resolve(path, 'DecisionGraph.v1.schema.json')));
+  if (!schemaDir) throw new Error('Decision graph schema directory is unavailable');
+  const schema = JSON.parse(readFileSync(resolve(schemaDir, 'DecisionGraph.v1.schema.json'), 'utf8')) as object;
+  check = new Ajv2020({ strict: false, allErrors: true }).compile(schema);
+  return check;
+}
 const digest = (value: unknown): `sha256:${string}` => `sha256:${createHash('sha256').update(canonicalJson(value)).digest('hex')}`;
 const fail = (message: string): never => { throw new DecisionGraphError(message); };
 
 /** resolvedPins must be supplied by the trusted caller; neither evidence nor model state can supply it. */
 export function planDecisionGraph(value: unknown, resolvedPins: ReadonlySet<string>): GraphPlan {
   try { admitEntry(value); } catch { return fail('graph admission denied'); }
-  if (!check(value)) return fail('invalid decision graph schema');
+  if (!getValidator()(value)) return fail('invalid decision graph schema');
   const graph = value as DecisionGraph;
   const nodes = new Map<string, DecisionGraph['nodes'][number]>();
   for (const node of graph.nodes) {

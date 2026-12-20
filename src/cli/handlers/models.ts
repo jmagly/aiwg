@@ -139,7 +139,10 @@ interface ParsedArgs {
   flags: Map<string, string | boolean>;
 }
 const TIERS = new Set(['economy', 'standard', 'premium', 'flagship', 'max-quality']);
-const PROVIDERS = new Set(Object.keys(loadProviderModelCapabilities().providers));
+let providers: Set<string> | undefined;
+function supportedProviders(): Set<string> {
+  return providers ??= new Set(Object.keys(loadProviderModelCapabilities().providers));
+}
 
 function parseArgs(args: string[]): ParsedArgs {
   const [subcommand = 'help', ...rest] = args;
@@ -329,7 +332,7 @@ async function execute(ctx: HandlerContext, services: ModelsWorkerServices = { l
   const dryRun = parsed.flags.has('dry-run') || ctx.dryRun === true;
   const target = path.resolve(flagString(parsed, 'target') ?? ctx.cwd);
   const provider = flagString(parsed, 'provider') ?? 'claude';
-  if (!PROVIDERS.has(provider)) return { exitCode: 2, message: `Unknown provider: ${provider}` };
+  if (!supportedProviders().has(provider)) return { exitCode: 2, message: `Unknown provider: ${provider}` };
   if (parsed.subcommand === 'sources' || parsed.subcommand === 'refresh') {
     const { diffModelCatalog } = await import('../../models/model-discovery.js');
     const catalog = await effectiveCatalog(ctx, target, parsed.subcommand === 'refresh', parsed, provider);
