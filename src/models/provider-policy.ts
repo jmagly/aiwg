@@ -3,7 +3,7 @@
  * @implements #1802
  * @implements #1805
  */
-import Ajv2020 from 'ajv/dist/2020.js';
+import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { z } from 'zod';
 import { url } from '../schema/zod-validation.mjs';
@@ -95,13 +95,19 @@ export interface WorkerAdapterMetadata {
 
 // Use the bundled owner for nested controls, including forward-compatible optional
 // health records. Zod must validate and preserve them, never silently strip them.
-const capabilitySchema = requireModelResource('provider-model-capabilities.v1.schema.json') as any;
-const capabilityAjv = addFormats(new Ajv2020({ strict: false, allErrors: true }));
-capabilityAjv.addSchema(capabilitySchema);
-const validateAdapter = capabilityAjv.compile({ $ref: `${capabilitySchema.$id}#/$defs/workerAdapter` });
+let adapterValidationCache: { ajv: Ajv2020; validate: ValidateFunction } | undefined;
+function adapterValidation(): NonNullable<typeof adapterValidationCache> {
+  if (adapterValidationCache) return adapterValidationCache;
+  const schema = requireModelResource('provider-model-capabilities.v1.schema.json') as any;
+  const ajv = addFormats(new Ajv2020({ strict: false, allErrors: true }));
+  ajv.addSchema(schema);
+  const validate = ajv.compile({ $ref: `${schema.$id}#/$defs/workerAdapter` });
+  return adapterValidationCache = { ajv, validate };
+}
 export const WorkerAdapterSchema = z.custom<WorkerAdapterMetadata>().superRefine((value, context) => {
-  if (!validateAdapter(value)) {
-    context.addIssue({ code: 'custom', message: `Invalid worker adapter: ${capabilityAjv.errorsText(validateAdapter.errors)}` });
+  const { ajv, validate } = adapterValidation();
+  if (!validate(value)) {
+    context.addIssue({ code: 'custom', message: `Invalid worker adapter: ${ajv.errorsText(validate.errors)}` });
     return;
   }
   try {

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
-import Ajv2020, { type ErrorObject } from 'ajv/dist/2020.js'
+import Ajv2020, { type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js'
 import addFormats from 'ajv-formats'
 
 import {
@@ -44,11 +44,16 @@ function packageRoot(start: string): string {
   }
 }
 
-const contractSchemaPath = join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'schemas/dataset/dataset-contracts.v1.schema.json')
-const contractSchema = JSON.parse(readFileSync(contractSchemaPath, 'utf8')) as Record<string, unknown>
-const contractAjv = new Ajv2020({ strict: true, allErrors: true })
-addFormats(contractAjv)
-const validateSerializedContract = contractAjv.compile(contractSchema)
+let contractValidator: ValidateFunction | undefined
+function getContractValidator(): ValidateFunction {
+  if (contractValidator) return contractValidator
+  const contractSchemaPath = join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'schemas/dataset/dataset-contracts.v1.schema.json')
+  const contractSchema = JSON.parse(readFileSync(contractSchemaPath, 'utf8')) as Record<string, unknown>
+  const contractAjv = new Ajv2020({ strict: true, allErrors: true })
+  addFormats(contractAjv)
+  contractValidator = contractAjv.compile(contractSchema)
+  return contractValidator
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -74,6 +79,7 @@ function requiredString(record: Record<string, unknown>, key: string, diagnostic
 
 export function validateDatasetContract(value: unknown): DatasetValidationResult {
   if (!isRecord(value)) return { valid: false, diagnostics: [diagnostic('DATASET_CONTRACT_INVALID', 'contract must be an object')] }
+  const validateSerializedContract = getContractValidator()
   validateSerializedContract(value)
   const diagnostics = (validateSerializedContract.errors ?? []).map((error: ErrorObject) =>
     diagnostic('DATASET_SCHEMA_INVALID', error.message ?? 'schema validation failed', error.instancePath || '/'),
