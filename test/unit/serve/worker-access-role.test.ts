@@ -18,9 +18,12 @@ import { roleWorkerControls, roleWorkerPermissions } from '../../../src/roles/wo
 import { resolveRoleAction } from '../../../src/roles/action.js';
 import { workerRoleControlMappings } from '../../../src/models/worker-role-controls.mjs';
 import { ClaudeAdapter } from '../../../tools/ralph-external/lib/claude-adapter.mjs';
+import { installAccountSigning } from '../../helpers/account-signing.js';
+import { testKeySeedHex } from '../effects/helpers.js';
 const cleanups: Array<() => void> = [];
 afterEach(() => { vi.restoreAllMocks(); cleanups.splice(0).forEach(fn => fn()); });
 async function setup() {
+  installAccountSigning(testKeySeedHex('a'));
   const w = workerResolutionFixture();
   const f = await signedRoleFixture('research', w.request.now); cleanups.push(f.h.cleanup);
   vi.spyOn(operations, 'authorizationReadLedger').mockResolvedValue(f.ledger);

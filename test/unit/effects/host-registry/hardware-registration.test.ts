@@ -18,6 +18,9 @@ import { registryKeysCommand } from '../../../../src/cli/handlers/effect-registr
 import { prepareAuthorizationGrant, recordConfirmedAuthorizationGrant } from '../../../../src/policy/authorization-capture.js';
 import { readAuthorizationGrants } from '../../../../src/effects/authorization-store.js';
 import { effectSession, openLedger } from '../../../../src/effects/host.js';
+import { prepareRegisteredRecord } from '../../../../src/effects/host-registry/registration-routing.js';
+import { digest } from '../../../../src/effects/host-registry/files.mjs';
+import * as proposalRecheck from '../../../../src/effects/host-registry/proposal-recheck.js';
 const state = vi.hoisted(() => ({ args: [] as string[] }));
 vi.mock('../../../../src/effects/hardware-terminal.js', () => ({ hardwareHelperArgs: () => state.args,
   openHardwareTerminal: () => { const fd = openSync('/dev/null', 'r+'); return { fd, pgid: 1, check() {}, watchExit() {}, close() { closeSync(fd); } }; } }));
@@ -117,4 +120,14 @@ it('registers one pinned public tool without invoking it and refuses unsafe clos
   writeFileSync(path, JSON.stringify(tool), { mode: 0o600 });
   const next = await args(); next[next.indexOf('--record-kind') + 1] = 'tool';
   await expect(prepareRegistration(parseRegistryArgs(next))).rejects.toThrow('DIGEST_CHANGED');
+});
+it('N2 hardware preparation uses and hashes the single routed byte snapshot', async () => {
+  const bytes = Buffer.from(' ' + JSON.stringify(provider, null, 2) + '\n');
+  const reader = vi.fn(() => { writeFileSync(path, '{}'); return bytes; });
+  const recheck = vi.spyOn(proposalRecheck, 'recheckLoadedOperation').mockResolvedValue(undefined);
+  const prepared = await prepareRegisteredRecord(parseRegistryArgs(await args()), reader);
+  expect(reader).toHaveBeenCalledOnce(); expect(prepared.registry.providers.at(-1)).toEqual(provider);
+  expect(prepared.plan.inputPreimages).toContainEqual({ path, digest: digest(bytes) });
+  recheck.mockRestore();
+  await expect(prepared.recheck()).rejects.toThrow('PROPOSAL_INPUT_CHANGED');
 });

@@ -2,7 +2,11 @@ import { assertApprovalSource } from '../approval-signer.js';
 // Ordinary subsystem enrollment narrows an existing registered source without replacing a ledger genesis or approval tuple.
 import { dirname } from 'node:path';
 import { effectSession, type Session } from '../host.js';
-import { LedgerSigningKey, parseLedgerPrivateKey } from '../keys.js';
+import { LedgerSigningKey, parseLedgerPrivateKey, type LedgerSigner } from '../keys.js';
+import { isExportedSource } from '../key-sources.js';
+import { registeredKeySource } from '../registered-key-sources.js';
+import { assertSourceQualification } from './source-qualification.js';
+import { maintenanceContext } from './trust-maintenance.js';
 import { loadRegisteredNativeKey } from '../registered-native.js';
 import { prepareStrictEnrollment, recheckStrictEnrollment, beginStrictEnrollmentCommit } from './strict-enrollment.js';
 import { readPublicHostContext } from '../../security/trust-host-read.mjs';
@@ -39,7 +43,8 @@ export async function prepareEnrollment(args: RegistryArgs): Promise<PreparedOpe
   const subsystem = args.groups[0].subsystem, provider = registry.providers.find(provider => provider.id === required(args, 'routine-ref'));
   if (!provider) throw new Error('REGISTERED_ROUTINE_SOURCE_REQUIRED');
   if (provider.kind === 'hardware') throw new Error('HARDWARE_APPROVAL_LANE_REQUIRED');
-  if (provider.kind !== 'file' && provider.kind !== 'keychain') throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
+  if (isExportedSource(provider)) assertSourceQualification(provider, registry);
+  else if (provider.kind !== 'file' && provider.kind !== 'keychain') throw new Error('ROUTINE_SOURCE_UNSUPPORTED');
   const session = await effectSession(workspace, subsystem);
   const ring = publicRing(session);
   if (ring && ring.key.publicKey !== provider.publicSpkiDer) throw new Error('ROTATION_REQUIRED: a registered source cannot replace an existing genesis');
@@ -96,11 +101,16 @@ export async function verifyEnrollmentSource(prepared: PreparedOperation): Promi
 
 export async function verifyRoutineSource(provider: HostProvider, session: Session): Promise<void> {
   if (provider.kind === 'hardware') throw new Error('HARDWARE_APPROVAL_LANE_REQUIRED');
-  let key: LedgerSigningKey;
+  let key: LedgerSigner;
   if (provider.kind === 'file') {
     checkedAncestors(dirname(provider.path), accountPaths().account.uid);
     key = new LedgerSigningKey(parseLedgerPrivateKey(checkedFile(provider.path, accountPaths().account.uid, 16384).toString('utf8')));
   } else if (provider.kind === 'keychain') key = await loadRegisteredNativeKey(provider, session);
+  else if (isExportedSource(provider)) {
+    const context = maintenanceContext(session.projectDir) ?? readPublicHostContext(session.projectDir, true)!;
+    key = await registeredKeySource(provider, session, context.digest, true).load();
+  }
   else throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
-  if (key.publicKey !== provider.publicSpkiDer) throw new Error('ENROLLED_SOURCE_KEY_MISMATCH');
+  try { if (key.publicKey !== provider.publicSpkiDer) throw new Error('ENROLLED_SOURCE_KEY_MISMATCH'); }
+  finally { await key.dispose(); }
 }

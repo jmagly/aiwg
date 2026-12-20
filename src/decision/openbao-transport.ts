@@ -1,7 +1,8 @@
 // Bounded OpenBao HTTP mechanics with separate Jev and registered signing policies.
 import { Agent, request } from 'node:https';
+import { parseProtectedJson } from '../effects/host-registry/json.mjs';
 
-export type TransportReason = 'unreachable' | 'timeout' | 'cancelled' | 'malformed';
+export type TransportReason = 'unreachable' | 'tls-refused' | 'timeout' | 'cancelled' | 'malformed';
 export class OpenBaoTransportError extends Error {
   constructor(readonly reason: TransportReason) { super(`OpenBao transport: ${reason}`); }
 }
@@ -42,13 +43,19 @@ export function requestOpenBaoJson(url: URL, policy: Policy, options: RequestOpt
       res.on('aborted', () => finish('unreachable'));
       res.on('end', () => {
         let json: unknown;
-        try { json = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { json = null; }
+        try {
+          const bytes = Buffer.concat(chunks);
+          // Signing error bodies are never authority or diagnostics; classify the fixed HTTP status.
+          const errorStatus = policy.kind === 'signing' && ![200, 204].includes(res.statusCode ?? 0);
+          json = errorStatus ? null : policy.kind === 'signing' && bytes.length ? parseProtectedJson(bytes, 64 * 1024) : bytes.length ? JSON.parse(bytes.toString('utf8')) : null;
+        } catch { if (policy.kind === 'signing') return finish('malformed'); json = null; }
         finish(undefined, { status: res.statusCode ?? 0, json });
       });
     });
     const timer = setTimeout(() => finish('timeout'), limit);
     options.signal?.addEventListener('abort', abort, { once: true });
-    req.on('error', () => finish('unreachable'));
+    req.on('error', (error: NodeJS.ErrnoException) => finish(policy.kind === 'signing'
+      && /^(?:CERT_|ERR_TLS_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT)/.test(error.code ?? '') ? 'tls-refused' : 'unreachable'));
     req.on('timeout', () => finish('timeout'));
     req.end(options.body);
   });

@@ -10,6 +10,7 @@
  */
 
 import { readFile } from 'node:fs/promises';
+import { markSourceRecorded } from './key-source-cleanup.js';
 import { canonicalJson } from '../security/artifact-trust.js';
 import { readPurgePlan, publishPurgePlan, purgePlanDigest, purgeRecordSnapshot, withPurgeWriterLocks, PURGE_PLAN_LIMIT, type PurgePlan } from './purge-progress.js';
 import { assertSigningState, signingHostDigest } from './signing-state.js';
@@ -135,7 +136,13 @@ export async function purgeEffect(ledger: EffectLedger, id: string, options: Pur
         plan.writers.push({ writer, oldDigest: sha256Digest(raw), newDigest: sha256Digest(contents), contents, originalContents: raw.toString('utf8') });
       }
       plan.digest = purgePlanDigest(plan);
-      return publishPurgePlan(ledger, plan, validatePolicy);
+      try {
+        const published = await publishPurgePlan(ledger, plan, validatePolicy);
+        markSourceRecorded(key); return published;
+      } catch (error) {
+        if (error instanceof EffectLedgerError && error.code === 'purge-partial') markSourceRecorded(key);
+        throw error;
+      }
     });
   } finally { await key.dispose(); }
 }

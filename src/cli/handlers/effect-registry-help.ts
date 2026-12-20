@@ -19,13 +19,14 @@ export function registryKeysUsage(): string {
   aiwg effect keys init --workspace ABS --subsystem S [--expected-keyid sha256:HEX]
     [--expected-registry-digest sha256:HEX] --interactive [--dry-run]
     Initialize an absent ledger using an adopted signing source.
-  aiwg effect keys register --workspace ABS --record-kind tool|provider --record-file ABS
-    --expected-registry-digest sha256:HEX [--dry-run|--interactive]
-    Public hardware provider/tool records only; provider requires current hardware qualification.
-    Registration describes public SPKI without signing or PIN; hardware is approval-only.
   aiwg effect keys enroll --workspace ABS --subsystem S --routine-ref ID
     --expected-registry-digest sha256:HEX [--interactive | --authorize DIGEST | --grant ID] [--dry-run]
     Bind an existing public routine provider without changing approval policy.
+  aiwg effect keys register --workspace ABS --record-kind tool|credential-input|provider|qualification
+    --record-file ABS --expected-registry-digest sha256:HEX [--dry-run]
+    Apply the reviewed proposal with --interactive | --authorize DIGEST | --grant ID.
+    Public descriptors only; exported sources require product qualification.
+    Hardware registration describes SPKI without signing or PIN and remains approval-only.
   aiwg effect keys enroll --workspace ABS --principal ID --tier T --approval-ref ID
     --delegation ID [--delegation ID ...] --enable-strict --all-writers-upgraded
     --expected-registry-digest sha256:HEX [--next-root FILE --expected-next-root-sha256 HEX --expected-installed-root-sha256 HEX]

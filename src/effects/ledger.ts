@@ -1,4 +1,5 @@
 import { readCaptureIdentity } from '../policy/authorization-prepare-context.js';
+import { markSourceRecorded } from './key-source-cleanup.js';
 import { recheckGrantCommit, recheckGrantCommitNow } from './authorization-commit-check.js';
 import { repairPending } from './pending-repair.js';
 import { receiptRecordedAt, assertRecordClock } from './receipt-clock.js';
@@ -240,10 +241,12 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
         return { line, lost: winner };
       }
       // The index claim commits this line; only I/O and cleanup remain.
+      markSourceRecorded(key);
       await appendSegmentLine(paths, ledger.writer, line);
       await clearPending(paths, ledger.writer);
     } else {
       await appendSegmentLine(paths, ledger.writer, line);
+      markSourceRecorded(key);
     }
     return { line };
   }); } finally { await key.dispose(); }
@@ -445,6 +448,7 @@ export async function initLedgerKeyring(ledger: EffectLedger): Promise<EffectKey
   try { return await withLedgerLock(paths, 'keyring', ledger.lockTimeoutMs, async () => {
     const at = ledger.now();
     const keyring = await ensureKeyring(ledger, paths, key, at);
+    markSourceRecorded(key);
     assertSigningKeyActive(keyring, key, ledger.now());
     return keyring;
   }); } finally { await key.dispose(); }
@@ -481,6 +485,7 @@ export async function rotateKey(ledger: EffectLedger, successorProvider: LedgerK
     await assertSigningState(ledger, current, prior);
     assertEffectSchema('keyring', next);
     await replaceFile(paths.root, paths.keyring, `${JSON.stringify(next, null, 2)}\n`);
+    markSourceRecorded(prior); markSourceRecorded(successor!);
     return next;
   });
   ledger.useSignerProvider(successorProvider);

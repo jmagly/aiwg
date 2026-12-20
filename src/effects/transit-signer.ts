@@ -16,7 +16,7 @@ export function assertTransitEnvironment(env: NodeJS.ProcessEnv = process.env): 
   if (names.length) throw new EffectLedgerError('usage', `Unset ${names.join(', ')} for this command.`, 'transit-environment');
   if (env.NODE_TLS_REJECT_UNAUTHORIZED === '0' || process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') throw failure('configuration');
 }
-export type TransitReason = 'unavailable' | 'denied' | 'unreachable' | 'timeout' | 'cancelled' | 'key-missing'
+export type TransitReason = 'unavailable' | 'denied' | 'unreachable' | 'tls-refused' | 'timeout' | 'cancelled' | 'key-missing'
   | 'version-missing' | 'version-disabled' | 'malformed' | 'integrity' | 'configuration';
 const failure = (reason: TransitReason) => new EffectLedgerError(reason === 'integrity' ? 'integrity' : 'key-unavailable',
   reason === 'unavailable' ? 'OpenBao transit unavailable (possibly sealed)' : `OpenBao transit: ${reason}`, `transit-${reason}`);

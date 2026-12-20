@@ -6,6 +6,7 @@
  */
 
 import { join } from 'node:path';
+import { markSourceRecorded } from './key-source-cleanup.js';
 import { canonicalJson } from '../security/artifact-trust.js';
 import { publishExclusive } from '../storage/protected-files.js';
 import type { CheckpointSink, CheckpointSinkReceipt } from './checkpoint-sinks.js';
@@ -78,6 +79,7 @@ export async function writeCheckpoint(ledger: EffectLedger, options: { sink?: Ch
     await assertSigningState(ledger, keyring, key);
     assertEffectSchema('checkpoint', checkpoint);
     const receipt = await sink.publish(checkpoint);
+    markSourceRecorded(key);
     const written = await publishExclusive(paths.checkpoints, join(paths.checkpoints, `${checkpoint.sequence}.json`),
       `${JSON.stringify(checkpoint, null, 2)}\n`, 'checkpoint');
     if (!written) throw integrityError('checkpoint-sequence-exists');

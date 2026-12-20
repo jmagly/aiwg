@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 import DurationSequencer from '../tools/testing/duration-sequencer.mjs';
-import { hostIsolationFiles, artifactIndexFiles, packagingFiles, discoveryFiles, deploymentFiles, releaseSlowFiles, wasmFiles, nodeFiles, d29SlowFiles, d17SlowFiles, orchestrationConformanceFiles } from './test-lanes.mjs';
+import { hostIsolationFiles, keySourcesLiveFiles, artifactIndexFiles, packagingFiles, discoveryFiles, deploymentFiles, releaseSlowFiles, wasmFiles, nodeFiles, d29SlowFiles, d17SlowFiles, orchestrationConformanceFiles } from './test-lanes.mjs';
 
 // Watch-service tests use polling so host-wide inotify quotas cannot make the
 // suite nondeterministic on shared development and CI machines.
@@ -40,7 +40,7 @@ export default defineConfig({
     // VS Code Extension Test Runner — never let vitest discover it (#1210).
     exclude: [
       // Required serial packaging and corpus lanes run separately in CI.
-      ...hostIsolationFiles, ...packagingFiles, ...artifactIndexFiles, ...discoveryFiles, ...deploymentFiles, ...releaseSlowFiles, ...nodeFiles, ...d29SlowFiles, ...d17SlowFiles, ...orchestrationConformanceFiles,
+      ...hostIsolationFiles, ...keySourcesLiveFiles, ...packagingFiles, ...artifactIndexFiles, ...discoveryFiles, ...deploymentFiles, ...releaseSlowFiles, ...nodeFiles, ...d29SlowFiles, ...d17SlowFiles, ...orchestrationConformanceFiles,
       // PGlite/WASM must use vitest.wasm.config.js: V8 can abort on thread
       // teardown (UnregisterWasmAllocation, #3073); no test can catch it.
       ...wasmFiles,

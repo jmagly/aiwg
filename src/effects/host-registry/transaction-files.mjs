@@ -41,7 +41,9 @@ export function validateFileTargets(paths, journal) {
     if (!isAbsolute(file.path) || resolve(file.path) !== file.path || file.path.includes('\\')) refuse('HOST_TRANSACTION_TARGET_INVALID');
     if (seen.has(file.path) || file.path === paths.registry || file.path === paths.journal) refuse('HOST_TRANSACTION_TARGET_INVALID');
     seen.add(file.path);
-    if (file.path.startsWith(`${paths.security}/`) && !new RegExp(`^${paths.security.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/(?:policies|roots|states|retired|histories)/[a-f0-9]{64}\\.json$`).test(file.path)) refuse('HOST_TRANSACTION_TARGET_INVALID');
+    const qualification = journal.operation === 'register' && file.beforeDigest === null && file.afterDigest
+      && file.path === join(paths.security, 'qualification', `${file.afterDigest.slice(7)}.json`);
+    if (file.path.startsWith(`${paths.security}/`) && !qualification && !new RegExp(`^${paths.security.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/(?:policies|roots|states|retired|histories)/[a-f0-9]{64}\\.json$`).test(file.path)) refuse('HOST_TRANSACTION_TARGET_INVALID');
     if (file.afterDigest === null) archiveEntry(journal, file);
   }
 }

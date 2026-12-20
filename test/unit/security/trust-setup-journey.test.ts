@@ -59,16 +59,17 @@ it.each(['init', 'enroll'])('maps lowercase ledger categories to uppercase refus
   expect(JSON.parse(result.message!).reason).toBe('HOST_ADOPTION_REQUIRED');
 });
 
-it('register asks for its workspace, discloses no independent check and points to inspection', async () => {
+it('register asks for its record kind first, discloses no independent check and points to inspection', async () => {
   rmSync(h.registryFile);
   const result = await effect(['register', '--dry-run']);
   expect(result.exitCode).toBe(2);
-  expect(result.message).toContain('Supply --workspace');
+  expect(result.message).toContain('Supply --record-kind');
   expect(result.message).toContain('No independent check.');
   expect(result.message).toMatch(/Next: aiwg effect keys inspect --workspace \S+ --format json/);
   expect(result.message).not.toContain('REGISTRY_OPERATION_NOT_IMPLEMENTED');
   const help = await effect(['--help']);
-  expect(help.message).toContain('aiwg effect keys register --workspace ABS --record-kind tool|provider --record-file ABS');
+  expect(help.message).toContain('aiwg effect keys register --workspace ABS --record-kind tool|credential-input|provider|qualification');
+  expect(help.message).toContain('--record-file ABS --expected-registry-digest sha256:HEX [--dry-run]');
 });
 
 it('signed inspection recommends accepted bootstrap syntax and preview explains the complete install', async () => {
@@ -129,8 +130,8 @@ it.each(['adopt', 'inspect', 'status', 'init', 'rebind', 'enroll'])('public keys
   expect(result.exitCode).toBe(0);
   expect(result.message).toContain('aiwg effect keys adopt --workspace ABS');
   expect(result.message).toContain('aiwg effect keys inspect --workspace ABS');
-  // Public registration of tool and provider records (#5015 slice 5c) is listed with its full syntax.
-  expect(result.message).toContain('aiwg effect keys register --workspace ABS --record-kind tool|provider --record-file ABS');
+  // Public registration of tool, credential-input, provider and qualification records (#5015, #5034) is listed.
+  expect(result.message).toContain('aiwg effect keys register --workspace ABS --record-kind tool|credential-input|provider|qualification');
 });
 
 it('expired signed inspection recommends a later expiry and signing again, never bootstrap', async () => {

@@ -53,6 +53,7 @@ const yaml = readFileSync('agentic/code/frameworks/ops-complete/templates/roles/
 const event = (tool_name = 'Read', file_path = 'docs/a.md') => ({ hook_event_name: 'PreToolUse', tool_name, tool_input: { file_path } });
 const scope = { allowedPaths: ['docs/**'], forbiddenPaths: ['docs/private/**'], runtimeExcludes: [], scopePolicy: 'reject' as const };
 async function fixture(gated = true, hostLedger = false) {
+  installAccountSigning(testKeySeedHex('a'));
   const f = await signedRoleFixture('research', new Date().toISOString(), gated ? yaml : yaml.replace('[low, medium, high, critical]', '[]'), hostLedger);
   cleanup.push(f.h.cleanup);
   vi.spyOn(operations, 'authorizationReadLedger').mockResolvedValue(f.ledger);

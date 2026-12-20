@@ -66,3 +66,88 @@ export type HostHardwareQualification = {
   "device": T.HostHardwareDevice;
   "reportDigest": T.HostDigest;
 };
+
+export type HostSourceKvQualification = {
+  "schemaVersion": "aiwg.host-key-qualification.v1";
+  "kind": "vault-kv-v2";
+  "providerId": T.HostId;
+  "providerConfigDigest": T.HostDigest;
+  "resourcesDigest": T.HostDigest;
+  "runtimeVersion": T.HostLabel;
+  "kernelVersion": T.HostLabel;
+  "productVersion": T.HostLabel;
+  "productMode": T.HostLabel;
+  "uid": number;
+  "ipcScope": T.HostLabel;
+  "toolClosureDigest": T.HostDigest;
+  "budgetMs": number;
+  "measuredMaxMs": number;
+  "readMaxMs": number;
+  "cleanupMaxMs": number;
+  "outcomes": Array<T.HostTestOutcome>;
+  "acceptedAt": T.HostTime;
+  "caDigest": T.HostDigest;
+};
+
+export type HostSourceOnepasswordQualification = {
+  "schemaVersion": "aiwg.host-key-qualification.v1";
+  "kind": "onepassword";
+  "providerId": T.HostId;
+  "providerConfigDigest": T.HostDigest;
+  "resourcesDigest": T.HostDigest;
+  "runtimeVersion": T.HostLabel;
+  "kernelVersion": T.HostLabel;
+  "productVersion": T.HostLabel;
+  "productMode": T.HostLabel;
+  "uid": number;
+  "ipcScope": T.HostLabel;
+  "toolClosureDigest": T.HostDigest;
+  "budgetMs": number;
+  "measuredMaxMs": number;
+  "readMaxMs": number;
+  "cleanupMaxMs": number;
+  "outcomes": Array<T.HostTestOutcome>;
+  "acceptedAt": T.HostTime;
+};
+
+export type HostSourceBitwardenQualification = {
+  "schemaVersion": "aiwg.host-key-qualification.v1";
+  "kind": "bitwarden";
+  "providerId": T.HostId;
+  "providerConfigDigest": T.HostDigest;
+  "resourcesDigest": T.HostDigest;
+  "runtimeVersion": T.HostLabel;
+  "kernelVersion": T.HostLabel;
+  "productVersion": T.HostLabel;
+  "productMode": T.HostLabel;
+  "uid": number;
+  "ipcScope": T.HostLabel;
+  "toolClosureDigest": T.HostDigest;
+  "budgetMs": number;
+  "measuredMaxMs": number;
+  "readMaxMs": number;
+  "cleanupMaxMs": number;
+  "outcomes": Array<T.HostTestOutcome>;
+  "acceptedAt": T.HostTime;
+};
+
+export type HostSourceKeychainQualification = {
+  "schemaVersion": "aiwg.host-key-qualification.v1";
+  "kind": "keychain";
+  "providerId": T.HostId;
+  "providerConfigDigest": T.HostDigest;
+  "resourcesDigest": T.HostDigest;
+  "runtimeVersion": T.HostLabel;
+  "kernelVersion": T.HostLabel;
+  "productVersion": T.HostLabel;
+  "productMode": T.HostLabel;
+  "uid": number;
+  "ipcScope": T.HostLabel;
+  "toolClosureDigest": T.HostDigest;
+  "budgetMs": number;
+  "measuredMaxMs": number;
+  "readMaxMs": number;
+  "cleanupMaxMs": number;
+  "outcomes": Array<T.HostTestOutcome>;
+  "acceptedAt": T.HostTime;
+};

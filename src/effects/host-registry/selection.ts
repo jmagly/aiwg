@@ -26,6 +26,9 @@ import { registeredProcessProvider } from '../registered-process.js';
 import { registeredTransitProvider } from '../registered-transit.js';
 import { assertTransitEnvironment } from '../transit-signer.js';
 import { registeredTransitCa } from './transit-qualification.js';
+import { isExportedSource } from '../key-sources.js';
+import { registeredKeySource } from '../registered-key-sources.js';
+import { assertSourceQualification } from './source-qualification.js';
 import { loadRegisteredNativeKey } from '../registered-native.js';
 const conflict = (reason: string) => new EffectLedgerError('integrity', reason, reason);
 export async function selectedProvider(session: Session, allowNoRing = false): Promise<{ provider: HostProvider; generation: string }> {
@@ -51,9 +54,9 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   const provider = registry.providers.find(p => p.id === binding.providerRef);
   if (!provider) throw conflict('HOST_PROVIDER_MISSING');
   if (provider.kind === 'hardware') throw conflict('HARDWARE_APPROVAL_LANE_REQUIRED');
-  if (provider.kind === 'transit') assertTransitEnvironment(session.env);
+  if (['transit', 'vault-kv-v2', 'onepassword', 'bitwarden'].includes(provider.kind)) assertTransitEnvironment(session.env);
   const assertion = session.config.keyProvider;
-  const selectorConflict = () => conflict('HOST_SELECTOR_REBIND_REQUIRED\nNext: ' + shellCommand(rebindArgv(session) ?? []));
+  const selectorConflict = () => new EffectLedgerError('integrity', 'HOST_SELECTOR_REBIND_REQUIRED\nNext: ' + shellCommand(rebindArgv(session) ?? []), 'HOST_SELECTOR_REBIND_REQUIRED');
   if (maintenance?.material.plan.operation === 'rebind') { /* Frozen validation already proves each source/candidate config diff. */ }
   else if (assertion?.type === 'registered') {
     if (assertion.ref !== binding.providerRef || Object.keys(assertion).some(key => !['type', 'ref'].includes(key))) throw selectorConflict();
@@ -80,7 +83,8 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   for (const layer of await acceptedPolicyLayers(project)) if (layer.policy && (!layer.policy.enabled || !renewal && (Date.parse(layer.policy.reviewedAt) > Date.now()
     || Date.now() >= Date.parse(layer.policy.expiresAt) || Date.now() - Date.parse(layer.policy.reviewedAt) >= layer.policy.maxAgeSeconds * 1000))) throw conflict('HOST_POLICY_REVIEW_REQUIRED');
   if ((capturePreparationContext(session.projectDir) ?? maintenanceContext(session.projectDir) ?? readPublicHostContext(session.projectDir, true))!.digest !== context.digest) throw conflict('HOST_REGISTRY_CHANGED');
-  if (!['file', 'keychain', 'transit', 'plugin'].includes(provider.kind)) throw new Error('HOST_PROVIDER_NOT_IMPLEMENTED');
+  if (isExportedSource(provider) || provider.kind === 'keychain' && provider.encoding !== 'legacy-auto') assertSourceQualification(provider, registry);
+  if (!['file', 'keychain', 'transit', 'plugin'].includes(provider.kind) && !isExportedSource(provider)) throw new Error('HOST_PROVIDER_NOT_IMPLEMENTED');
   if (provider.kind === 'transit') registeredTransitCa(provider, registry);
   if (provider.kind === 'plugin') registeredProcessTool(provider, registry);
   if (!allowNoRing && !publicRing(session)) throw new EffectLedgerError('usage', `EXPLICIT_INIT_REQUIRED: ${shellCommand(['aiwg', 'effect', 'keys', 'init', '--workspace', session.projectDir, '--subsystem', session.scope.subsystem, '--expected-keyid', `sha256:${publicKeyFingerprint(provider.publicSpkiDer)}`, '--expected-registry-digest', context.digest, '--interactive'])}`, 'host-init-required');
@@ -114,14 +118,15 @@ export function registeredKeyProvider(session: Session) {
     // existing enrollment/init gate still runs before the handle is returned.
     const selected = await selectedProvider(session, true);
     assertSigningNotAborted(signal);
-    if (selected.provider.kind !== 'file' && selected.provider.kind !== 'keychain' && selected.provider.kind !== 'transit' && selected.provider.kind !== 'plugin') throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
+    if (selected.provider.kind !== 'file' && selected.provider.kind !== 'keychain' && selected.provider.kind !== 'transit' && selected.provider.kind !== 'plugin' && !isExportedSource(selected.provider)) throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
     let key: LedgerSigner | undefined;
     try {
     key = selected.provider.kind === 'file'
       ? new LedgerSigningKey(parseLedgerPrivateKey((await registeredStore(session, 'current', true).loadSecret())!))
       : selected.provider.kind === 'keychain' ? await loadRegisteredNativeKey(selected.provider, session, true)
       : selected.provider.kind === 'plugin' ? await registeredProcessProvider(selected.provider, session, selected.generation).load({ signal })
-      : await registeredTransitProvider(selected.provider, session, selected.generation).load({ signal });
+      : isExportedSource(selected.provider) ? await registeredKeySource(selected.provider, session, selected.generation).load({ signal })
+      : await registeredTransitProvider(selected.provider as Extract<HostProvider, { kind: 'transit' }>, session, selected.generation).load({ signal });
     assertSigningNotAborted(signal);
     if (`sha256:${publicKeyFingerprint(key.publicKey)}` !== `sha256:${publicKeyFingerprint(selected.provider.publicSpkiDer)}`) throw conflict('HOST_PROVIDER_KEY_MISMATCH');
     if ((await selectedProvider(session)).generation !== selected.generation) throw conflict('HOST_REGISTRY_CHANGED');

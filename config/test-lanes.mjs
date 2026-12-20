@@ -2,6 +2,7 @@ export { reviewedBoundaries as reviewedDispositions } from '../tools/testing/rev
 
 // Runner source ownership and explicit reasons for lanes unavailable in main CI.
 export const unavailableLanes = {
+  'config/vitest.key-sources-live.config.js': 'Opt-in exported key-source qualification against real OpenBao/Vault, TPM, 1Password and Bitwarden in a disposable account; the operator runs it on titan, never in CI.',
   'config/vitest.host-isolation.config.js': 'Named host qualification lane: requires bubblewrap and working user namespaces; unavailable in unprivileged container CI. GitHub workflow_dispatch owns the recorded run.',
   'config/vitest.flue-cloudflare-deployed.config.js': 'Manual only: paid Cloudflare Worker deployment requires explicit AIWG_FLUE_CF_DEPLOY=1 and account credentials; never automatic.',
   'config/vitest.uat-cockpit-live.config.js': 'Requires a live agentic-sandbox executor; the offline CI image does not provide that service.',
@@ -23,6 +24,9 @@ export const packageRunnerLanes = [
   { id: 'cockpit-web', runner: 'vitest', package: 'apps/cockpit/web', script: 'test', files: ['src/**/*.test.{ts,tsx}'] },
   { id: 'vscode-extension', runner: 'mocha', package: 'vscode-extension', script: 'test', files: ['test/**/*.ts'] },
 ];
+// Opt-in real key-source products (#5034); owned only by config/vitest.key-sources-live.config.js.
+export const keySourcesLiveFiles = ['test/unit/effects/key-sources-live.test.ts'];
+
 export const hostIsolationFiles = [
   'test/unit/effects/host-registry/account-harness.test.ts',
   'test/unit/effects/host-registry/cli-account-context.test.ts',

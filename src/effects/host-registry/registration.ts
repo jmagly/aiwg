@@ -4,8 +4,9 @@ import { assertArchiveIntact } from './history.js';
 import { acceptedPolicyLayers, administrativeReadiness } from './administrative.js';
 import { projectControlPath } from '../../config/project-artifacts.js';
 import { optionalPublic } from './inventory.js';
-import { dirname } from 'node:path';
-import { accountPaths, checkedAncestors, checkedFile, digest } from './files.mjs';
+import { digest } from './files.mjs';
+import { readRegistrationRecord } from './registration-input.js';
+import { assertRegistrationTool } from './registration-tools.js';
 import { parseProtectedJson } from './json.mjs';
 import { validateShape, validateRegistry } from './schema.mjs';
 import { recheckLoadedOperation } from './proposal-recheck.js';
@@ -15,11 +16,10 @@ import { newPlan, objectDigest, sealOperation, type PreparedOperation } from './
 import { absolute, onlyFlags, required, type RegistryArgs } from './arguments.js';
 import { registeredHardwareTools } from './hardware-qualification.js';
 import { hardwareQualificationLink as qualificationLink } from './hardware-bootstrap.js';
-import { assertProcessSignerTool } from '../process-signer-tool.js';
 import { processSignerProvider } from '../process-signer.js';
 import type { HardwareProvider } from '../process-signer.js';
 import type { HostTool } from './schema-types.js';
-export async function prepareRegistration(args: RegistryArgs): Promise<PreparedOperation> {
+export async function prepareRegistration(args: RegistryArgs, input?: Buffer): Promise<PreparedOperation> {
   onlyFlags(args, ['workspace', 'record-file', 'record-kind', 'expected-registry-digest', 'interactive', 'authorize', 'grant']);
   if (args.groups.length || args.delegations.length) throw new Error('HARDWARE_APPROVAL_LANE_REQUIRED');
   const workspace = absolute(args, 'workspace'), context = readPublicHostContext(workspace, true)!;
@@ -27,10 +27,7 @@ export async function prepareRegistration(args: RegistryArgs): Promise<PreparedO
   if (!view || view.digest !== context.digest || view.digest !== required(args, 'expected-registry-digest')) throw new Error('REGISTRY_CAS_CONFLICT');
   const kind = required(args, 'record-kind');
   if (!['tool', 'provider'].includes(kind)) throw new Error('PUBLIC_REGISTRATION_KIND_UNSUPPORTED');
-  const path = absolute(args, 'record-file'), paths = accountPaths();
-  const recheck = checkedAncestors(dirname(path), paths.account.uid);
-  const bytes = checkedFile(path, paths.account.uid, 65536), record = parseProtectedJson(bytes);
-  recheck();
+  const path = absolute(args, 'record-file'), bytes = input ?? readRegistrationRecord(args), record = parseProtectedJson(bytes);
   validateShape(kind, record);
   const registry = structuredClone(view.registry); registry.revision++;
   if (kind === 'tool') registry.tools.push(record as HostTool);
@@ -78,7 +75,7 @@ export async function recheckRegistration(prepared: PreparedOperation): Promise<
     const { root } = matchedProjectTrust(old);
     if ((await administrativeReadiness(old.workspace.path, root, prepared.project, registry, layers)).some(p => !p.usable)) throw new Error('ADMINISTRATIVE_PATH_UNUSABLE');
   } else if (old.adminPolicy === 'grant-required') throw new Error('HOST_ROOT_NOT_ACCEPTED');
-  for (const tool of addedTools) assertProcessSignerTool(tool, '/', !/\/libykcs11\.so(?:\.[0-9]+)*$/.test(tool.path));
+  for (const tool of addedTools) assertRegistrationTool(tool);
   for (const provider of addedProviders) {
     if (provider.kind !== 'hardware') throw new Error('PUBLIC_REGISTRATION_KIND_UNSUPPORTED');
     registeredHardwareTools(provider, registry);

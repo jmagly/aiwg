@@ -852,6 +852,8 @@ export async function recordWorkerInstallation(instance, options) {
     stored.registrations = await retainWorkerApprovals(stored.registrations, record);
     if (!await qualificationSigningCurrent(signingLedger, keyring, signingKey)) return { status: 'DISABLED', reason: keyRecoveryMessage };
     await writeWorkerInstallationStore(filename, stored, installation.workerWritableRoots);
+    const { markSourceRecorded } = await import('../effects/key-source-cleanup.js');
+    markSourceRecorded(signingKey);
     return result;
   });
   } finally { await signingKey.dispose(); }

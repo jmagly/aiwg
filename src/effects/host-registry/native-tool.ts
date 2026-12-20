@@ -26,7 +26,16 @@ export function nativeTool(): HostTool {
     version: 'os-native-v2', ownerUid: stat.uid, mode: stat.mode & 0o7777, dependencies: [] };
 }
 
-export function assertNativeTool(tool: HostTool): void {
+export function assertNativeTool(tool: HostTool, profile: 'os-native' | 'source' = 'os-native'): void {
+  if (profile === 'source') {
+    for (const entry of [tool, ...tool.dependencies]) {
+      if (runtime.fs.realpathSync(entry.path) !== entry.path || digest(toolBytes(entry.path)) !== entry.digest) throw new Error('NATIVE_TOOL_CLOSURE_CHANGED');
+    }
+    const stat = runtime.fs.statSync(tool.path);
+    if (!(stat.mode & 0o111) || tool.ownerUid !== undefined && tool.ownerUid !== stat.uid
+      || tool.mode !== undefined && tool.mode !== (stat.mode & 0o7777)) throw new Error('NATIVE_TOOL_CLOSURE_CHANGED');
+    return;
+  }
   const actual = nativeTool();
   if (canonicalJson(actual) !== canonicalJson(tool)) throw new Error('NATIVE_TOOL_CLOSURE_CHANGED: REPIN_REQUIRED. Run aiwg effect keys rebind --repin-tool');
 }

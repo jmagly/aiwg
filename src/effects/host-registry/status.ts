@@ -4,6 +4,7 @@ import { assertNativeTool } from './native-tool.js';
 import { rebindArgv } from './rebind-remediation.js';
 import { explainRegistryError } from './errors.mjs';
 import { selectedProvider } from './selection.js';
+import { sourceResultReason } from '../key-source-errors.js';
 import { readDiagnosticRegistry } from './public-view.js';
 import { objectDigest } from './operation.js';
 import { policyRenewalArgv } from './remediation.js';
@@ -89,7 +90,7 @@ export async function registryStatus(workspace: string): Promise<HostOutput> {
       const modules = context.registry.providers.filter(p => p.kind === 'hardware' && p.moduleRef === tool.id);
       if (modules.length) assertProcessSignerTool(tool, '/', false);
       if (providers.some(p => p.kind === 'plugin' || p.kind === 'hardware')) assertProcessSignerTool(tool);
-      if (!providers.length && !modules.length || providers.some(p => !['plugin', 'hardware'].includes(p.kind))) assertNativeTool(tool);
+      if (!providers.length && !modules.length || providers.some(p => p.kind === 'keychain')) assertNativeTool(tool);
     }
     result.registryState = 'enrolled';
     Object.assign(result, { projectId: project.id, acceptedRoot: project.acceptedRoot, approvalPolicy: project.approvalPolicy, adminPolicy: project.adminPolicy });
@@ -132,6 +133,7 @@ export async function registryStatus(workspace: string): Promise<HostOutput> {
     const typed = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : '';
     result.reason = /^[A-Z][A-Z0-9_]{0,127}$/.test(typed) && !/^E[A-Z]+$/.test(typed)
       ? typed : /^[A-Z][A-Z0-9_]{0,127}(?=[:.]|$)/.exec(detail)?.[0] ?? 'HOST_REGISTRY_UNAVAILABLE';
+    result.reason = sourceResultReason(error) ?? result.reason;
     result.reasonDetail = explainRegistryError(result.reason, detail);
     result.remediationArgv = ['aiwg', 'effect', 'keys', 'inspect', '--workspace', resolve(workspace), '--format', 'json'];
     if (/NATIVE_TOOL_CLOSURE_CHANGED|REPIN_REQUIRED/.test(result.reason)) result.remediationArgv = ['aiwg', 'effect', 'keys', 'rebind', '--repin-tool'];

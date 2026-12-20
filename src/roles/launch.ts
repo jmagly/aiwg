@@ -10,12 +10,17 @@ import { inlineRoleHookCommand, roleHookConfigArgs } from '../models/worker-role
 import type { WorkerExecution } from '../config/worker-parallelism.js';
 import type { WorkerAccessRoleBinding } from './worker.js';
 import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
+import { selectedProvider } from '../effects/host-registry/selection.js';
+import { sourceResourceManifest } from '../effects/host-registry/source-resources.js';
+import { readPublicHostContext } from '../security/trust-host-read.mjs';
 
 export interface RoleHookContext {
   provider?: 'claude' | 'codex' | 'muse';
   hostNamespaces?: Record<string, string>;
   verifiedBundleDigest?: string;
   hiddenAuthorityPaths?: string[];
+  authorityManifestDigest?: string;
+  hostRegistryGeneration?: string;
   accessRole: WorkerAccessRoleBinding; cwd: string; briefPath: string; briefDigest: string;
   finalPath: string; permissions: WorkerExecution; runtimeDigest: string; scriptDigest: string;
 }
@@ -32,8 +37,16 @@ export async function prepareRoleHookSettings(input: Omit<RoleHookContext, 'runt
   const runtime = workerRoleRuntimeBinding();
   const { effectSession } = await import('../effects/host.js');
   const session = await effectSession(input.cwd, 'custom');
+  let authority: { resources: string[]; digest: string } | undefined, generation: string | undefined;
+  if (!session.deps.keyStore) {
+    const selected = await selectedProvider(session);
+    const host = readPublicHostContext(input.cwd, true)!;
+    if (host.digest !== selected.generation) throw new Error('HOST_REGISTRY_CHANGED');
+    authority = sourceResourceManifest(host.registry); generation = selected.generation;
+  }
   const keyPath = session.config.keyProvider?.path;
   const hiddenAuthorityPaths = [`/run/user/${process.getuid!()}/aiwg-ledger`, `${homedir()}/.ssh`, `${homedir()}/.gnupg`,
+    ...(authority?.resources ?? []),
     ...(session.config.keyProvider?.type === 'file' && keyPath ? [dirname(resolve(input.cwd, keyPath))] : [])];
   // A key/SSH directory symlink must not reveal its canonical target through a
   // separate workspace/runtime grant. Preserve both spellings in the binding.
@@ -42,7 +55,7 @@ export async function prepareRoleHookSettings(input: Omit<RoleHookContext, 'runt
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   }
   const hostNamespaces = Object.fromEntries(['mnt', 'user', 'net', 'pid', 'ipc', 'uts'].map(name => [name, readlinkSync(`/proc/self/ns/${name}`)]));
-  const rendered = renderRoleHookSettings({ ...input, hostNamespaces, hiddenAuthorityPaths, verifiedBundleDigest: input.accessRole.bundleDigest, runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest });
+  const rendered = renderRoleHookSettings({ ...input, hostNamespaces, hiddenAuthorityPaths, ...(authority ? { authorityManifestDigest: authority.digest, hostRegistryGeneration: generation } : {}), verifiedBundleDigest: input.accessRole.bundleDigest, runtimeDigest: runtime.digest, scriptDigest: runtime.scriptDigest });
   try { await writeFile(rendered.path, rendered.settings, { flag: 'wx', mode: 0o400 }); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
@@ -80,5 +93,11 @@ export async function readRoleHookSettings(invocation: Pick<WorkerResolvedInvoca
     || qualificationDigest(context.accessRole) !== qualificationDigest(invocation.accessRole)
     || ['cwd', 'briefPath', 'briefDigest', 'finalPath'].some(key => context[key as keyof RoleHookContext] !== invocation[key as keyof typeof invocation])
     || permissions && qualificationDigest(context.permissions) !== qualificationDigest(permissions)) throw new Error(`Role '${name}': hook invocation binding changed`);
+  const session = await (await import('../effects/host.js')).effectSession(context.cwd, 'custom');
+  if (!session.deps.keyStore) {
+    const selected = await selectedProvider(session), host = readPublicHostContext(context.cwd, true)!;
+    if (host.digest !== selected.generation || context.hostRegistryGeneration !== host.digest
+      || context.authorityManifestDigest !== sourceResourceManifest(host.registry).digest) throw new Error('HOST_REGISTRY_CHANGED');
+  }
   return { ...context, settingsPath: path };
 }

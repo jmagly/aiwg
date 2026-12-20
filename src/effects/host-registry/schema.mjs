@@ -70,6 +70,12 @@ export function validateRegistry(value) {
     } catch { invalid(); }
     for (const name of ['toolRef', 'moduleRef']) if (provider[name]) reference('tools', provider[name]);
     if (provider.origin) origin(provider.origin);
+    if (provider.kind === 'bitwarden') {
+      origin(provider.server);
+      if (![provider.userId, provider.itemId].every(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))) invalid();
+    }
+    const sessionRef = provider.kind === 'bitwarden' ? provider.sessionInputRef : provider.kind === 'onepassword' && provider.session.mode === 'service-account' ? provider.session.inputRef : null;
+    if (sessionRef && reference('credentialInputs', sessionRef).kind !== 'native') invalid();
     if (provider.path && provider.kind === 'vault-kv-v2') segments(provider.path);
     if (provider.auth?.method === 'approle') {
       for (const name of ['roleIdRef', 'secretIdRef']) if (reference('credentialInputs', provider.auth[name]).kind !== 'native') invalid();

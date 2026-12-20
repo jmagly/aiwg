@@ -71,6 +71,7 @@ import { HostRegistryError } from '../../effects/host-registry/errors.mjs';
 import { registryKeysCommand } from './effect-registry.js';
 import { runKeyStatus } from '../../effects/key-status.js';
 import { keyStoreError, parseLedgerPrivateKey } from '../../effects/keys.js';
+import { SourceCleanupError } from '../../effects/key-source-cleanup.js';
 import { JsonlOperatorDecisionStore, verifyDecisionChain, type OperatorDecisionRecord } from '../../audit/operator-decision.js';
 import { readConfig, readGitRemoteUrls } from '../../tracker/project-inputs.js';
 import type { CommandHandler, HandlerContext, HandlerResult } from './types.js';
@@ -239,6 +240,7 @@ function keyValue(entry: string, flag: string): [string, string] {
 
 export type { EffectCliDeps, EffectHostConfig, EffectKeyProviderConfig } from '../../effects/host.js';
 import { effectSession, keyStore, describeKeyProvider, openLedger, type EffectCliDeps, type Session } from '../../effects/host.js';
+import { assertRegisteredSourceMutation } from '../../effects/key-sources.js';
 
 /**
  * The one place the CLI builds its verifier registry: the built-ins, lock
@@ -440,6 +442,7 @@ function emit(rendered: Rendered, format: 'json' | 'text'): HandlerResult {
 }
 
 function errorOutput(error: unknown): Output {
+  if (error instanceof SourceCleanupError) return { schema: 'aiwg.effect.error.v1', exitCode: error.exitCode, error: error.toJSON() };
   if (error instanceof HostRegistryError) return { schema: 'aiwg.effect.error.v1', exitCode: error.exitCode, error: { code: error.code, reason: error.code, message: error.message } };
   if (error instanceof EffectLedgerError) {
     const safe = containsRestrictedMaterial(error.message) ? 'Effect command failed' : error.message;
@@ -677,6 +680,7 @@ async function runKeys(session: Session, parsed: ParsedArgs): Promise<Rendered> 
   const provider = describeKeyProvider(session);
   const base = { schema: 'aiwg.effect.keys.v1', action, scope: session.scope, keyProvider: provider };
   const ledger = openLedger(session);
+  if (action === 'rotate' && !session.deps.keyStore) await assertRegisteredSourceMutation(session, 'rotate');
   ledger.paths();
 
   if (action === 'list') {

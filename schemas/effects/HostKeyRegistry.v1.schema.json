@@ -839,10 +839,12 @@
               "$ref": "#/$defs/origin"
             },
             "userId": {
-              "$ref": "#/$defs/segment"
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
             },
             "itemId": {
-              "$ref": "#/$defs/segment"
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
             },
             "sessionInputRef": {
               "$ref": "#/$defs/id"
@@ -5236,6 +5238,382 @@
         "protocol",
         "device",
         "reportDigest"
+      ]
+    },
+    "sourceKvQualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.host-key-qualification.v1"
+        },
+        "kind": {
+          "const": "vault-kv-v2"
+        },
+        "providerId": {
+          "$ref": "#/$defs/id"
+        },
+        "providerConfigDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "resourcesDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtimeVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "kernelVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "productVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "productMode": {
+          "$ref": "#/$defs/label"
+        },
+        "uid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ipcScope": {
+          "$ref": "#/$defs/label"
+        },
+        "toolClosureDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "budgetMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8000
+        },
+        "measuredMaxMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "readMaxMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "cleanupMaxMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/testOutcome"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        },
+        "acceptedAt": {
+          "$ref": "#/$defs/time"
+        },
+        "caDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "kind",
+        "providerId",
+        "providerConfigDigest",
+        "resourcesDigest",
+        "runtimeVersion",
+        "kernelVersion",
+        "productVersion",
+        "productMode",
+        "uid",
+        "ipcScope",
+        "toolClosureDigest",
+        "budgetMs",
+        "measuredMaxMs",
+        "readMaxMs",
+        "cleanupMaxMs",
+        "outcomes",
+        "acceptedAt",
+        "caDigest"
+      ]
+    },
+    "sourceOnepasswordQualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.host-key-qualification.v1"
+        },
+        "kind": {
+          "const": "onepassword"
+        },
+        "providerId": {
+          "$ref": "#/$defs/id"
+        },
+        "providerConfigDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "resourcesDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtimeVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "kernelVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "productVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "productMode": {
+          "$ref": "#/$defs/label"
+        },
+        "uid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ipcScope": {
+          "$ref": "#/$defs/label"
+        },
+        "toolClosureDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "budgetMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8000
+        },
+        "measuredMaxMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "readMaxMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "cleanupMaxMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/testOutcome"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        },
+        "acceptedAt": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "kind",
+        "providerId",
+        "providerConfigDigest",
+        "resourcesDigest",
+        "runtimeVersion",
+        "kernelVersion",
+        "productVersion",
+        "productMode",
+        "uid",
+        "ipcScope",
+        "toolClosureDigest",
+        "budgetMs",
+        "measuredMaxMs",
+        "readMaxMs",
+        "cleanupMaxMs",
+        "outcomes",
+        "acceptedAt"
+      ]
+    },
+    "sourceBitwardenQualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.host-key-qualification.v1"
+        },
+        "kind": {
+          "const": "bitwarden"
+        },
+        "providerId": {
+          "$ref": "#/$defs/id"
+        },
+        "providerConfigDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "resourcesDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtimeVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "kernelVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "productVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "productMode": {
+          "$ref": "#/$defs/label"
+        },
+        "uid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ipcScope": {
+          "$ref": "#/$defs/label"
+        },
+        "toolClosureDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "budgetMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8000
+        },
+        "measuredMaxMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "readMaxMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "cleanupMaxMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/testOutcome"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        },
+        "acceptedAt": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "kind",
+        "providerId",
+        "providerConfigDigest",
+        "resourcesDigest",
+        "runtimeVersion",
+        "kernelVersion",
+        "productVersion",
+        "productMode",
+        "uid",
+        "ipcScope",
+        "toolClosureDigest",
+        "budgetMs",
+        "measuredMaxMs",
+        "readMaxMs",
+        "cleanupMaxMs",
+        "outcomes",
+        "acceptedAt"
+      ]
+    },
+    "sourceKeychainQualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "aiwg.host-key-qualification.v1"
+        },
+        "kind": {
+          "const": "keychain"
+        },
+        "providerId": {
+          "$ref": "#/$defs/id"
+        },
+        "providerConfigDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "resourcesDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtimeVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "kernelVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "productVersion": {
+          "$ref": "#/$defs/label"
+        },
+        "productMode": {
+          "$ref": "#/$defs/label"
+        },
+        "uid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ipcScope": {
+          "$ref": "#/$defs/label"
+        },
+        "toolClosureDigest": {
+          "$ref": "#/$defs/digest"
+        },
+        "budgetMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8000
+        },
+        "measuredMaxMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "readMaxMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "cleanupMaxMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/testOutcome"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        },
+        "acceptedAt": {
+          "$ref": "#/$defs/time"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "kind",
+        "providerId",
+        "providerConfigDigest",
+        "resourcesDigest",
+        "runtimeVersion",
+        "kernelVersion",
+        "productVersion",
+        "productMode",
+        "uid",
+        "ipcScope",
+        "toolClosureDigest",
+        "budgetMs",
+        "measuredMaxMs",
+        "readMaxMs",
+        "cleanupMaxMs",
+        "outcomes",
+        "acceptedAt"
       ]
     }
   }
