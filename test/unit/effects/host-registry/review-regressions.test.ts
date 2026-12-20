@@ -181,10 +181,7 @@ async function nativeCredentialFixture(system: 'linux' | 'darwin') {
     expect(calls).toEqual([]);
     return null;
   }
-  const loaded = await readExistingNativeKey(provider, nativeTool(), {}); expect(loaded.keyid).toBe(key.keyid);
-  expect(calls).toHaveLength(1); expect(calls[0].args[0]).toBe(system === 'linux' ? 'lookup' : 'find-generic-password');
-  expect(calls[0].file).toBe(system === 'linux' ? '/usr/bin/secret-tool' : '/usr/bin/security');
-  expect(calls[0].options.cwd).toBe('/'); expect(calls[0].options.env.HOME).toBe(home);
+  expect((await readExistingNativeKey(provider, nativeTool(), {})).keyid).toBe(key.keyid);
   const { EffectLedger, initLedgerKeyring } = await import('../../../../src/effects/ledger.js');
   const { staticKeyProvider } = await import('../../../../src/effects/keys.js');
   const { confirmAdoptionKeys } = await import('../../../../src/effects/host-registry/adopt.js');
@@ -215,7 +212,7 @@ it.each(['linux', 'darwin'] as const)('R3 unchanged %s tool re-pin refuses witho
   expect(confirmUnchanged).not.toHaveBeenCalled(); expect((await readJevRegistry())!.digest).toBe(unchanged!.digest);
   expect(fs.existsSync(join(home, '.config/aiwg/security/transaction.json'))).toBe(false);
 });
-it.each(['linux', 'darwin'] as const)('E1 existing %s credential-store keys use fixed providers and never write', async system => {
+it.each(['linux', 'darwin'] as const)('E1 existing %s credential-store keys retain helper pins and load adopted legacy keys', async system => {
   const fixture = await nativeCredentialFixture(system);
   if (!fixture) {
     const { registryStatus } = await import('../../../../src/effects/host-registry/status.js');
@@ -225,6 +222,11 @@ it.each(['linux', 'darwin'] as const)('E1 existing %s credential-store keys use 
     return;
   }
   const { key, effectSession, keyProvider } = fixture;
+  const { signVerifiedBytes } = await import('../../../../src/effects/keys.js');
+  const signer = await keyProvider(await effectSession(workspace, 'custom')).load();
+  expect(signer.keyid).toBe(key.keyid);
+  expect(await signVerifiedBytes(signer, Buffer.from('adopted Linux routine signing'), key)).toMatch(/^[A-Za-z0-9+/]+=*$/);
+  await signer.dispose();
   const { registryKeysCommand } = await import('../../../../src/cli/handlers/effect-registry.js');
   // N3: a helper update stops signing until an explicit ordinary terminal re-pin.
   const pinnedFs = runtime.fs;

@@ -60,7 +60,7 @@ describe('OpenBao transit signer', () => {
   it('maps connection failure to unreachable', async () => { await fixture.stop(); await refuses(provider().load(), 'transit-unreachable'); expect(fixture.operations).toEqual([]); });
   it('uses the registered CA and refuses a different CA', async () => {
     const other = await transitHttpsFixture();
-    try { await refuses(provider({ readCa: async () => other.ca }).load(), 'transit-unreachable'); }
+    try { await refuses(provider({ readCa: async () => other.ca }).load(), 'transit-tls-refused'); }
     finally { await other.close(); }
     expect(fixture.operations).toEqual([]);
   });

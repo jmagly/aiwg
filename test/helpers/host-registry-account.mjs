@@ -40,3 +40,7 @@ export function installHostRegistryUnitAccount(home, target = runtime, { allowTm
   }
   return () => Object.assign(target, previous);
 }
+// Negative-only fixture: injected key material is always refused, never used as a test signer.
+export function refusedLedgerKeyEnvironment(value, markers = {}) {
+  return { ...markers, AIWG_EFFECT_LEDGER_TEST_KEY: value };
+}

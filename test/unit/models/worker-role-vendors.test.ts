@@ -2,7 +2,9 @@
 import { mkdtemp, readFile, writeFile, rm, chmod, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { installAccountSigning } from '../../helpers/account-signing.js';
+import { testKeySeedHex } from '../effects/helpers.js';
 import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import { renderRoleHookSettings, prepareRoleHookSettings, readRoleHookSettings, type RoleHookContext } from '../../../src/roles/launch.js';
 import { workerRoleRuntimeBinding } from '../../../src/models/worker-role-runtime.mjs';
@@ -15,8 +17,9 @@ import { parsePublicDoctorFlags } from '../../../src/cli/handlers/doctor-args.js
 import { payloadDigest } from '../../../src/effects/identity.js';
 
 const roots: string[] = [];
-afterEach(async () => { for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
+afterEach(async () => { vi.restoreAllMocks(); for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
 async function fixture(provider: 'codex' | 'muse') {
+  installAccountSigning(testKeySeedHex('a'));
   const root = await mkdtemp(join(tmpdir(), 'aiwg-vendor-hook-')); roots.push(root);
   const runtime = workerRoleRuntimeBinding();
   const context = { provider, accessRole: { name: 'research', digest: payloadDigest('role') }, cwd: root,

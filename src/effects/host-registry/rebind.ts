@@ -11,6 +11,8 @@ import { optionalPublic, publicRing } from './inventory.js';
 import { digest } from './files.mjs';
 import { validateRebind, recheckRebind } from './rebind-validation.js';
 import { verifyRoutineSource } from './enrollment.js';
+import { isExportedSource } from '../key-sources.js';
+import { assertSourceQualification } from './source-qualification.js';
 export async function prepareRebind(args: RegistryArgs): Promise<PreparedOperation> {
   if (args.flags.has('repin-tool')) return prepareToolRepin(args);
   onlyFlags(args, ['workspace', 'project-id', 'expected-record-digest', 'expected-registry-digest', 'routine-ref', 'key-path', 'interactive', 'grant', 'authorize']);
@@ -24,8 +26,12 @@ export async function prepareRebind(args: RegistryArgs): Promise<PreparedOperati
   const project = registry.projects.find(p => p.id === old.id)!;
   Object.assign(project, workspaceIdentity(workspace));
   const provider = registry.providers.find(p => p.id === required(args, 'routine-ref'));
-  if (!provider || provider.kind !== 'file') throw new Error('REBIND_REGISTERED_FILE_SOURCE_REQUIRED: native/opaque dispatch is not implemented in this part');
-  if (args.flags.has('key-path')) provider.path = absolute(args, 'key-path');
+  if (!provider || provider.kind !== 'file' && !isExportedSource(provider)) throw new Error('REBIND_REGISTERED_SOURCE_REQUIRED');
+  if (args.flags.has('key-path')) {
+    if (provider.kind !== 'file') throw new Error('SOURCE_READ_ONLY');
+    provider.path = absolute(args, 'key-path');
+  }
+  if (isExportedSource(provider)) assertSourceQualification(provider, registry);
   for (const group of args.groups) {
     const previous = view.registry.providers.find(p => p.id === old.routine[group.subsystem]!.providerRef)!;
     if (previous.publicSpkiDer !== provider.publicSpkiDer) throw new Error('ROTATION_REQUIRED: rebind cannot change a ledger key');

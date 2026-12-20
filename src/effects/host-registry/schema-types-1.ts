@@ -187,8 +187,8 @@ export type HostProvider = {
   "toolRef": T.HostId;
   "stateDir": T.HostPath;
   "server": T.HostOrigin;
-  "userId": T.HostSegment;
-  "itemId": T.HostSegment;
+  "userId": string;
+  "itemId": string;
   "sessionInputRef": T.HostId;
   "dedicatedSigningAccount": true;
   "field": "password";

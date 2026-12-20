@@ -10,12 +10,12 @@ import { prepareAdoption, confirmAdoptionKeys, type AdoptionInteraction } from '
 import { explainRegistryError } from '../../effects/host-registry/errors.mjs';
 import { registryStatusMessage } from '../../effects/host-registry/status-message.js';
 import { prepareRebind } from '../../effects/host-registry/rebind.js';
-import { prepareRegistration } from '../../effects/host-registry/registration.js';
 import { prepareEnrollment } from '../../effects/host-registry/enrollment.js';
 import { fillStrictEnrollmentArgs } from '../../effects/host-registry/enrollment-prompts.js';
 import { selectedProposal } from '../../effects/host-registry/proposal-selection.js';
 import { resumeHostOperation } from '../../effects/host-registry/recovery.js';
 import { prepareInit } from '../../effects/host-registry/init.js';
+import { prepareRegisteredRecord } from '../../effects/host-registry/registration-routing.js';
 import { prepareRetirement } from '../../effects/host-registry/retirement.js';
 import { commitOperation, operationOutput, objectDigest } from '../../effects/host-registry/operation.js';
 import { authorizeOperation } from '../../effects/host-registry/authorize.js';
@@ -59,11 +59,11 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
         await confirmAdoptionKeys(prepared, args, interaction);
         result = await commitOperation(prepared, { method: 'terminal', planDigest: objectDigest(prepared.plan), receiptEffectIds: [], at: new Date().toISOString() });
       }
+    } else if (verb === 'register') {
+      const prepared = await prepareRegisteredRecord(args);
+      result = args.flags.has('dry-run') ? operationOutput(prepared, true) : await authorizeOperation(prepared, args, interaction);
     } else if (verb === 'enroll' || verb === 'rebind') {
       const prepared = verb === 'rebind' ? await prepareRebind(args) : await prepareEnrollment(args);
-      result = args.flags.has('dry-run') ? operationOutput(prepared, true) : await authorizeOperation(prepared, args, interaction);
-    } else if (verb === 'register') {
-      const prepared = await prepareRegistration(args);
       result = args.flags.has('dry-run') ? operationOutput(prepared, true) : await authorizeOperation(prepared, args, interaction);
     } else if (verb === 'init') {
       const prepared = await prepareInit(args);

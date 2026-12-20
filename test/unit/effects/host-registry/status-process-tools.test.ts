@@ -42,3 +42,9 @@ it('checks hardware executable and module closures without opening a device or t
   expect((await registryStatus(fixture.directory)).reason).toBe('HOST_PROJECT_ENROLLED_NO_ROOT');
   expect(existsSync(join(fixture.directory, 'leader.pid'))).toBe(false);
 });
+
+it.each(['onepassword', 'bitwarden', 'tpm-credential'])('does not apply the native keychain closure gate to %s tools', async kind => {
+  state.view.registry.providers = [{ ...fixture.record(), kind }];
+  expect((await registryStatus(fixture.directory)).reason).toBe('HOST_PROJECT_ENROLLED_NO_ROOT');
+  expect(existsSync(join(fixture.directory, 'leader.pid'))).toBe(false);
+});
