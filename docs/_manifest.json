@@ -1426,6 +1426,13 @@
       "parent": "reference"
     },
     {
+      "id": "security/effect-key-sources",
+      "title": "Signing Key Sources",
+      "summary": "Read the signing key from a vault, TPM-sealed credential or password manager",
+      "file": "security/effect-key-sources.md",
+      "parent": "reference"
+    },
+    {
       "id": "hook-patterns",
       "title": "Hook Patterns",
       "summary": "Lifecycle event hooks",
