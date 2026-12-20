@@ -25,7 +25,8 @@ it('full fake run writes a digest-linked record accepted by the real resolver, i
   expect(result.report.protectedFiles.every((p: any) => p.before === p.after)).toBe(true);
   expect(readFileSync(result.path, 'utf8')).not.toMatch(/SECRET_CANARY|PRIVATE KEY|76543210|synthetic-pin/);
   expect(fixture.operatorEvents.filter(e => e === 'wrong-pin-once')).toHaveLength(1);
-}, 60000);
+// Runs every qualification phase through fake vendor helpers: about 21 s idle, 30 s on one core, past 60 s on a loaded CI shard (#5084).
+}, 180_000);
 it.each(['preflight', 'native-approval', 'counts', 'boundary-vectors', 'cancel', 'remove', 'deadline', 'acceptance'])(
   'failed or blocked required gate %s never produces a qualification record', async fail => {
     fixture = await pivQualificationFixture(state, { fail, pkcs11: true });
