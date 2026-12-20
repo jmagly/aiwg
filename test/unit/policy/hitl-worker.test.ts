@@ -20,10 +20,11 @@ describe('dispatched worker authorization lookup', () => {
   afterEach(async () => {
     vi.unstubAllEnvs(); await rm(dir, { recursive: true, force: true }); await rm(other, { recursive: true, force: true });
   });
+  // A fresh tsx-loaded worker process: about 1 s idle and 2 s on one core, but over 20 s on a loaded CI shard (#5079).
   async function dispatch(cli: string, cwd: string) {
     const { stdout } = await execute(process.execPath, ['--import', resolve('node_modules/tsx/dist/loader.mjs'),
       ...accountCliArgs(writeCliTestAccount(dir, 'a'.repeat(64)), [cli], resolve('test/fixtures/policy/authorization-worker.mts'))], {
-      cwd, env: { ...process.env, HOME: dir, XDG_CONFIG_HOME: join(dir, 'config'), AIWG_RESOLVE_IMPL_FROM: 'src' }, timeout: 20_000,
+      cwd, env: { ...process.env, HOME: dir, XDG_CONFIG_HOME: join(dir, 'config'), AIWG_RESOLVE_IMPL_FROM: 'src' }, timeout: 90_000,
     });
     return JSON.parse(stdout);
   }
@@ -33,7 +34,7 @@ describe('dispatched worker authorization lookup', () => {
     expect(checked).toMatchObject({ decision: 'auto-authorized', provenance: 'durable-user',
       authorizationGrant: { grantId: grant.grantId }, receipt: { effectId: expect.any(String) } });
     expect(JSON.parse(await readFile(checked.receipt.file, 'utf8'))).toMatchObject({ action: { actorDigest: hitlDigest(`worker:${cli}`) } });
-  });
+  }, 120_000);
   it.each(['codex', 'muse'])('retains review in a different workspace even if %s receives a copied ledger', async cli => {
     await processGrant(dir);
     await cp(join(dir, '.aiwg'), join(other, '.aiwg'), { recursive: true });
@@ -41,5 +42,5 @@ describe('dispatched worker authorization lookup', () => {
     const checked = await dispatch(cli, other);
     expect(checked).toMatchObject({ decision: 'escalate', nearestGrant: { fields: ['workspace'] } });
     expect(checked).not.toHaveProperty('receipt');
-  });
+  }, 120_000);
 });
