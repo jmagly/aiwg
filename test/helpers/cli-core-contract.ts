@@ -20,7 +20,7 @@ export async function assertOfflinePluginDelivery(extracted: string, scratch: st
     const project = path.join(scratch, `core-${provider}-${global}`);
     await createExternalPluginProject(project);
     const deploy = () => spawnSync(process.execPath, [path.join(extracted, 'bin/aiwg.mjs'), 'use',
-      'bt6-maintainer', '--provider', provider, ...(global ? ['--global'] : ['--scope', 'project']), '--target', project],
+      'acme-maintainer', '--provider', provider, ...(global ? ['--global'] : ['--scope', 'project']), '--target', project],
     { cwd: project, env, encoding: 'utf8', timeout: 120_000, maxBuffer: 8 * 1024 * 1024 });
     for (let attempt = 0; attempt < 2; attempt++) {
       const result = deploy();
@@ -30,8 +30,8 @@ export async function assertOfflinePluginDelivery(extracted: string, scratch: st
       expect(startup.match(/AIWG:rule-core:start/g)).toHaveLength(1);
       const destination = global ? scratch : project;
       const rules = path.join(destination, `.${provider}/rules`);
-      expect(await listFixtureEntries(rules)).toEqual(['bt6-fixture-rule.md']);
-      expect(await readFile(path.join(rules, 'bt6-fixture-rule.md'), 'utf8')).toContain('# BT6 fixture rule');
+      expect(await listFixtureEntries(rules)).toEqual(['acme-fixture-rule.md']);
+      expect(await readFile(path.join(rules, 'acme-fixture-rule.md'), 'utf8')).toContain('# Acme fixture rule');
       if (provider === 'codex') {
         expect(startup).toContain('`.codex/rules/RULES-INDEX.md`');
         expect(await readFile(path.join(rules, 'RULES-INDEX.md'), 'utf8')).toContain('# Rule kernel index');

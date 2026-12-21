@@ -53,6 +53,6 @@ digests, not the raw payload. Apply the same preparation to verification and
 rollback scripts. Inline steps with dependencies require a declared source
 directory and a materialized local script before validation.
 
-This convention credits the **BT6 workspace**, whose host runner introduced
-`bt6-requires` and `bt6-run-as: root` in **bt6-ops #43**. AIWG uses the neutral
+This convention comes from an earlier internal host runner, which used its own
+prefixed `requires` and `run-as: root` markers. AIWG uses the neutral
 `aiwg-` prefix and adds realpath containment validation (AIWG #4636).

@@ -10,7 +10,7 @@
 # share mutable trees, or allow concurrent writers during the transaction.
 # Undo commands are trusted operator shell code, executed as root at rollback.
 # Retain transaction directories for recovery/audit; no automatic cleanup is done.
-# Adapted from the BT6 workspace lib-deadman.sh (bt6-ops #44).
+# Adapted from an earlier internal lib-deadman.sh.
 TXN_ROOT=${TXN_ROOT:-/root/aiwg-hardening/txn}
 SYSTEMD_RUN=${SYSTEMD_RUN:-systemd-run}
 SYSTEMCTL=${SYSTEMCTL:-systemctl}

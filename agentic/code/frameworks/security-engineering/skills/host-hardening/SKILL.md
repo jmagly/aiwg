@@ -125,8 +125,8 @@ Non-systemd hosts are unsupported. `TXN_ROOT`, `SYSTEMD_RUN` and `SYSTEMCTL`
 are injectable for offline testing; production defaults use private root storage.
 
 See `$AIWG_ROOT/docs/security/host-hardening.md` for the operator sequence,
-validation limits and recovery. Adapted from the BT6 workspace's proven
-`lib-deadman.sh` (bt6-ops #44).
+validation limits and recovery. Adapted from a proven internal
+`lib-deadman.sh`.
 
 ## Examples
 

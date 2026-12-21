@@ -33,7 +33,7 @@ without the marker use the configured user. Root uses `sudo -n bash -s`.
 Use the executor's runbook script helper before running any script step.
 Show resolved library paths/digests, run-as identity, command and payload digest
 in the step plan; record them with the step result in governed evidence.
-See `$AIWG_ROOT/docs/frameworks/ops-complete/runbook-scripts.md` (BT6 workspace origin).
+See `$AIWG_ROOT/docs/frameworks/ops-complete/runbook-scripts.md`.
 
 ### Step 1: {Title}
 ```bash

@@ -111,7 +111,7 @@ inputs. Non-flake projects get no Nix probes; explicit external policies skip
 sandbox checks. Missing offline metadata is reported separately from the daemon.
 These findings do not block an otherwise valid worker approval.
 
-The **BT6 workspace** identified and verified this prebuilt-entry recipe on a real
+An internal workspace identified and verified this prebuilt-entry recipe on a real
 project: 16 passed, 1 skipped, offline, with only the Nix/uv caches added as
 writable roots. Titan also verified direct program execution with Codex 0.172.0
 while `nix run` still failed inside the sandbox. These observations establish the
