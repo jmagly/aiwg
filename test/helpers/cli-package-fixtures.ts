@@ -13,40 +13,40 @@ export async function createExternalPluginProject(
   project: string,
   platforms: Record<string, 'full' | 'partial' | 'experimental' | 'none'> = { claude: 'full', codex: 'full' },
 ): Promise<string> {
-  const wrapper = path.join(project, '.aiwg', 'plugins', 'bt6-maintainer');
+  const wrapper = path.join(project, '.aiwg', 'plugins', 'acme-maintainer');
   const payload = path.join(wrapper, 'payload');
   await writeJson(path.join(wrapper, 'manifest.json'), {
-    id: 'bt6-maintainer',
+    id: 'acme-maintainer',
     type: 'plugin',
-    name: 'BT6 Maintainer',
+    name: 'Acme Maintainer',
     version: '0.2.0',
     description: 'External plugin fixture for packed CLI deployment',
     manifestVersion: '1',
     platforms,
-    keywords: ['bt6', 'maintainer'],
-    deployment: { pathTemplate: '.aiwg/plugins/bt6-maintainer' },
+    keywords: ['acme', 'maintainer'],
+    deployment: { pathTemplate: '.aiwg/plugins/acme-maintainer' },
     pluginConfig: { payloadType: 'addon', payloadPath: 'payload/' },
   });
   await writeJson(path.join(payload, 'manifest.json'), {
-    id: 'bt6-maintainer-core',
+    id: 'acme-maintainer-core',
     type: 'addon',
-    name: 'BT6 Maintainer Core',
+    name: 'Acme Maintainer Core',
     version: '0.2.0',
-    description: 'Payload for the BT6 Maintainer external plugin fixture',
+    description: 'Payload for the Acme Maintainer external plugin fixture',
     manifestVersion: '1',
     platforms,
-    keywords: ['bt6', 'maintainer'],
-    deployment: { pathTemplate: '.aiwg/addons/bt6-maintainer-core' },
+    keywords: ['acme', 'maintainer'],
+    deployment: { pathTemplate: '.aiwg/addons/acme-maintainer-core' },
     addonConfig: { entry: { agents: 'agents/', skills: 'skills/', rules: 'rules/' } },
   });
   for (let index = 1; index <= 5; index += 1) {
-    const agentName = `bt6-fixture-agent-${index}`;
+    const agentName = `acme-fixture-agent-${index}`;
     await mkdir(path.join(payload, 'agents'), { recursive: true });
     await writeFile(
       path.join(payload, 'agents', `${agentName}.md`),
       `---\nname: ${agentName}\ndescription: Packed CLI fixture agent ${index}\nmodel: claude-sonnet-4-6\ntools: Read, Bash\n---\n\n# ${agentName}\n`,
     );
-    const skillName = `bt6-fixture-skill-${index}`;
+    const skillName = `acme-fixture-skill-${index}`;
     await mkdir(path.join(payload, 'skills', skillName), { recursive: true });
     await writeFile(
       path.join(payload, 'skills', skillName, 'SKILL.md'),
@@ -55,8 +55,8 @@ export async function createExternalPluginProject(
   }
   await mkdir(path.join(payload, 'rules'), { recursive: true });
   await writeFile(
-    path.join(payload, 'rules', 'bt6-fixture-rule.md'),
-    '---\nid: bt6-fixture-rule\nname: bt6-fixture-rule\n---\n\n# BT6 fixture rule\n',
+    path.join(payload, 'rules', 'acme-fixture-rule.md'),
+    '---\nid: acme-fixture-rule\nname: acme-fixture-rule\n---\n\n# Acme fixture rule\n',
   );
   return wrapper;
 }
@@ -98,5 +98,5 @@ export function probeCliApi(args: string[], installRoot: string, tempRoot: strin
 }
 
 export async function listFixtureEntries(directory: string): Promise<string[]> {
-  return (await readdir(directory)).filter((entry) => entry.startsWith('bt6-fixture-')).sort();
+  return (await readdir(directory)).filter((entry) => entry.startsWith('acme-fixture-')).sort();
 }

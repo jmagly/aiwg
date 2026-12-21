@@ -97,7 +97,7 @@ and an optional operator-sourced `scripts/lib-deadman.sh` for lockout-sensitive
 changes. Operators arm rollback before mutation, verify from a second session,
 and confirm before the deadline. AIWG never runs host changes. See
 `$AIWG_ROOT/docs/security/host-hardening.md` for usage and limits.
-The helper is adapted from the BT6 workspace (`bt6-ops #44`).
+The helper is adapted from an earlier internal operations workspace.
 
 ## Standards referenced
 

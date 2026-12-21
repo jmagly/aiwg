@@ -46,7 +46,7 @@ skill executed. Read
 for the contracts, host-hook runner and fallback boundary. Provider selection
 does not prove a run passed its gates, live checks or completeness index.
 
-The lifecycle adapts Millstone's ux-studio process. Intent (CC0 1.0) and
+The lifecycle adapts an earlier internal ux-studio process. Intent (CC0 1.0) and
 Design (Apache-2.0) methods are adapted into the bundled defaults and
 credited in the framework `NOTICE`. Optional providers still supply callable
 implementations through the existing capability-provider mechanism.

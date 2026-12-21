@@ -51,43 +51,43 @@ function runAiwg(env: Env, args: string[]): { stdout: string; status: number } {
 
 function makePluginWrapperEnv(label: string): Env {
   const env = makeEnv(label);
-  const wrapper = path.join(env.projectDir, '.aiwg', 'plugins', 'bt6-maintainer');
+  const wrapper = path.join(env.projectDir, '.aiwg', 'plugins', 'acme-maintainer');
   const payload = path.join(wrapper, 'payload');
   mkdirSync(payload, { recursive: true });
   writeFileSync(path.join(wrapper, 'manifest.json'), JSON.stringify({
-    id: 'bt6-maintainer',
+    id: 'acme-maintainer',
     type: 'plugin',
-    name: 'BT6 Maintainer',
+    name: 'Acme Maintainer',
     version: '1.0.0',
     description: 'Wrapper round-trip fixture',
     manifestVersion: '1',
     platforms: { claude: 'full', codex: 'full' },
     keywords: ['test'],
-    deployment: { pathTemplate: '.aiwg/plugins/bt6-maintainer' },
+    deployment: { pathTemplate: '.aiwg/plugins/acme-maintainer' },
     pluginConfig: { payloadType: 'addon', payloadPath: 'payload/' },
   }, null, 2));
   writeFileSync(path.join(payload, 'manifest.json'), JSON.stringify({
-    id: 'bt6-maintainer-core',
+    id: 'acme-maintainer-core',
     type: 'addon',
-    name: 'BT6 Maintainer Core',
+    name: 'Acme Maintainer Core',
     version: '1.0.0',
     description: 'Wrapper payload fixture',
     manifestVersion: '1',
     platforms: { claude: 'full', codex: 'full' },
     keywords: ['test'],
-    deployment: { pathTemplate: '.aiwg/addons/bt6-maintainer-core' },
+    deployment: { pathTemplate: '.aiwg/addons/acme-maintainer-core' },
     addonConfig: { entry: { agents: 'agents/', skills: 'skills/', rules: 'rules/' } },
   }, null, 2));
   mkdirSync(path.join(payload, 'agents'), { recursive: true });
   mkdirSync(path.join(payload, 'rules'), { recursive: true });
-  writeFileSync(path.join(payload, 'agents', 'bt6-agent.md'), `---\nname: bt6-agent\ndescription: Wrapper agent\nmodel: claude-sonnet-4-6\ntools: Read\n---\n\n# Agent\n`);
-  writeFileSync(path.join(payload, 'rules', 'bt6-rule.md'), `---\nid: bt6-rule\nname: bt6-rule\n---\n\n# Rule\n`);
+  writeFileSync(path.join(payload, 'agents', 'acme-agent.md'), `---\nname: acme-agent\ndescription: Wrapper agent\nmodel: claude-sonnet-4-6\ntools: Read\n---\n\n# Agent\n`);
+  writeFileSync(path.join(payload, 'rules', 'acme-rule.md'), `---\nid: acme-rule\nname: acme-rule\n---\n\n# Rule\n`);
   const skills = [
-    ['bt6-issue-steward', ['templates/bt6-issue-response.md', 'templates/bt6-maintainer-action-items.md']],
-    ['bt6-merge-train', ['templates/bt6-merge-train-report.md']],
-    ['bt6-pr-audit', ['templates/bt6-public-input-threat-assessment.md', 'templates/bt6-pr-audit-review.md']],
-    ['bt6-provider-review', ['references/bt6-provider-integration-checklist.md', 'templates/bt6-external-provider-assessment.md']],
-    ['bt6-queue-audit', ['templates/bt6-public-input-threat-assessment.md', 'templates/bt6-queue-audit-report.md']],
+    ['acme-issue-steward', ['templates/acme-issue-response.md', 'templates/acme-maintainer-action-items.md']],
+    ['acme-merge-train', ['templates/acme-merge-train-report.md']],
+    ['acme-pr-audit', ['templates/acme-public-input-threat-assessment.md', 'templates/acme-pr-audit-review.md']],
+    ['acme-provider-review', ['references/acme-provider-integration-checklist.md', 'templates/acme-external-provider-assessment.md']],
+    ['acme-queue-audit', ['templates/acme-public-input-threat-assessment.md', 'templates/acme-queue-audit-report.md']],
   ] as const;
   mkdirSync(path.join(payload, 'templates'), { recursive: true });
   for (const [, refs] of skills) {
@@ -625,7 +625,7 @@ describe('project-local deploy integration (#1046)', () => {
           path.join(roundTripEnv.projectDir, '.aiwg', 'aiwg.config'),
           JSON.stringify({ version: '1', providers: [provider], installed: {}, scripts: {} }, null, 2),
         );
-        const bundleId = wrapper ? 'bt6-maintainer' : 'pl-test';
+        const bundleId = wrapper ? 'acme-maintainer' : 'pl-test';
         const use = runAiwg(roundTripEnv, ['use', bundleId, '--provider', provider, '--quiet']);
         expect(use.status, use.stdout).toBe(0);
 
@@ -640,7 +640,7 @@ describe('project-local deploy integration (#1046)', () => {
           ? path.join(roundTripEnv.projectDir, '.agents', 'skills')
           : path.join(roundTripEnv.projectDir, '.claude', 'skills');
         const skills = wrapper
-          ? ['bt6-issue-steward', 'bt6-merge-train', 'bt6-pr-audit', 'bt6-provider-review', 'bt6-queue-audit']
+          ? ['acme-issue-steward', 'acme-merge-train', 'acme-pr-audit', 'acme-provider-review', 'acme-queue-audit']
           : ['demo-skill'];
         for (const skill of skills) {
           expect(existsSync(path.join(skillRoot, skill, 'SKILL.md'))).toBe(false);
@@ -680,38 +680,38 @@ describe('project-local deploy integration (#1046)', () => {
     }
   }, 240_000);
 
-  it('PL-ASSETS (#2109): deploys every referenced BT6 asset and repairs drift', () => {
-    const bt6 = makePluginWrapperEnv('codex-assets');
+  it('PL-ASSETS (#2109): deploys every referenced Acme asset and repairs drift', () => {
+    const acme = makePluginWrapperEnv('codex-assets');
     try {
-      writeFileSync(path.join(bt6.projectDir, '.aiwg', 'aiwg.config'), JSON.stringify({
+      writeFileSync(path.join(acme.projectDir, '.aiwg', 'aiwg.config'), JSON.stringify({
         version: '1', providers: ['codex'], installed: {}, scripts: {},
       }, null, 2));
-      const first = runAiwg(bt6, ['use', 'bt6-maintainer', '--provider', 'codex', '--quiet']);
+      const first = runAiwg(acme, ['use', 'acme-maintainer', '--provider', 'codex', '--quiet']);
       expect(first.status, first.stdout).toBe(0);
-      const root = path.join(bt6.projectDir, '.agents', 'skills');
+      const root = path.join(acme.projectDir, '.agents', 'skills');
       const expected = [
-        ['bt6-issue-steward', 'templates/bt6-issue-response.md'],
-        ['bt6-issue-steward', 'templates/bt6-maintainer-action-items.md'],
-        ['bt6-merge-train', 'templates/bt6-merge-train-report.md'],
-        ['bt6-pr-audit', 'templates/bt6-public-input-threat-assessment.md'],
-        ['bt6-pr-audit', 'templates/bt6-pr-audit-review.md'],
-        ['bt6-provider-review', 'references/bt6-provider-integration-checklist.md'],
-        ['bt6-provider-review', 'templates/bt6-external-provider-assessment.md'],
-        ['bt6-queue-audit', 'templates/bt6-public-input-threat-assessment.md'],
-        ['bt6-queue-audit', 'templates/bt6-queue-audit-report.md'],
+        ['acme-issue-steward', 'templates/acme-issue-response.md'],
+        ['acme-issue-steward', 'templates/acme-maintainer-action-items.md'],
+        ['acme-merge-train', 'templates/acme-merge-train-report.md'],
+        ['acme-pr-audit', 'templates/acme-public-input-threat-assessment.md'],
+        ['acme-pr-audit', 'templates/acme-pr-audit-review.md'],
+        ['acme-provider-review', 'references/acme-provider-integration-checklist.md'],
+        ['acme-provider-review', 'templates/acme-external-provider-assessment.md'],
+        ['acme-queue-audit', 'templates/acme-public-input-threat-assessment.md'],
+        ['acme-queue-audit', 'templates/acme-queue-audit-report.md'],
       ];
       for (const [skill, ref] of expected) {
         const deployed = path.join(root, skill, ref);
         expect(existsSync(deployed), `missing deployed support asset: ${skill}/${ref}`).toBe(true);
       }
 
-      const drifted = path.join(root, 'bt6-merge-train', 'templates', 'bt6-merge-train-report.md');
+      const drifted = path.join(root, 'acme-merge-train', 'templates', 'acme-merge-train-report.md');
       rmSync(drifted);
-      const repair = runAiwg(bt6, ['use', 'bt6-maintainer', '--provider', 'codex', '--quiet']);
+      const repair = runAiwg(acme, ['use', 'acme-maintainer', '--provider', 'codex', '--quiet']);
       expect(repair.status, repair.stdout).toBe(0);
       expect(existsSync(drifted)).toBe(true);
     } finally {
-      cleanup(bt6);
+      cleanup(acme);
     }
   }, 240_000);
 });

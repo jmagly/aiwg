@@ -146,7 +146,7 @@ describe('@aiwg/cli offline plugin packaging', () => {
       });
       expect(result.status, result.stdout + result.stderr).toBe(0);
       for (const provider of ['claude', 'codex']) {
-        expect((await readFile(path.join(project, 'dist/plugins', `bt6-maintainer-0.2.0-${provider}.tar.gz`))).byteLength)
+        expect((await readFile(path.join(project, 'dist/plugins', `acme-maintainer-0.2.0-${provider}.tar.gz`))).byteLength)
           .toBeGreaterThan(0);
       }
     } finally {
@@ -434,8 +434,8 @@ describe('@aiwg/cli packaged web distribution', () => {
     ], project);
     expect(packaged.code, `${packaged.stdout}\n${packaged.stderr}`).toBe(0);
 
-    const claudeArchive = path.join(project, 'dist', 'plugins', 'bt6-maintainer-0.2.0-claude.tar.gz');
-    const codexArchive = path.join(project, 'dist', 'plugins', 'bt6-maintainer-0.2.0-codex.tar.gz');
+    const claudeArchive = path.join(project, 'dist', 'plugins', 'acme-maintainer-0.2.0-claude.tar.gz');
+    const codexArchive = path.join(project, 'dist', 'plugins', 'acme-maintainer-0.2.0-codex.tar.gz');
     const claudeDigest = sha256(await readFile(claudeArchive));
     expect((await readFile(claudeArchive)).byteLength).toBeGreaterThan(0);
     expect((await readFile(codexArchive)).byteLength).toBeGreaterThan(0);
@@ -445,7 +445,7 @@ describe('@aiwg/cli packaged web distribution', () => {
       'package-plugin', path.relative(project, wrapper), '--provider', 'claude', '--output', secondOutput,
     ], project);
     expect(repeated.code, `${repeated.stdout}\n${repeated.stderr}`).toBe(0);
-    expect(sha256(await readFile(path.join(secondOutput, 'bt6-maintainer-0.2.0-claude.tar.gz')))).toBe(claudeDigest);
+    expect(sha256(await readFile(path.join(secondOutput, 'acme-maintainer-0.2.0-claude.tar.gz')))).toBe(claudeDigest);
   }, 120_000);
 
   it.each([
@@ -461,7 +461,7 @@ describe('@aiwg/cli packaged web distribution', () => {
     const project = path.join(tempRoot, `project-scope-${provider}`);
     await createExternalPluginProject(project);
     const deployed = await runCli([
-      'use', 'bt6-maintainer', '--provider', provider, '--scope', 'project', '--target', project, '--copy-all',
+      'use', 'acme-maintainer', '--provider', provider, '--scope', 'project', '--target', project, '--copy-all',
     ], project);
     expect(deployed.code, `${deployed.stdout}\n${deployed.stderr}`).toBe(0);
     expect(await listFixtureEntries(path.join(project, agentsDir))).toHaveLength(5);
@@ -470,7 +470,7 @@ describe('@aiwg/cli packaged web distribution', () => {
     expect((await listFixtureEntries(path.join(project, agentsDir))).every((name) => name.endsWith(agentExtension))).toBe(true);
 
     const metadata = JSON.parse(await readFile(path.join(project, '.aiwg', '.index', 'project', 'metadata.json'), 'utf8'));
-    expect(Object.keys(metadata.entries).some((entry) => entry.includes('bt6-fixture-skill-1'))).toBe(true);
+    expect(Object.keys(metadata.entries).some((entry) => entry.includes('acme-fixture-skill-1'))).toBe(true);
     const fortemi = JSON.parse(await readFile(path.join(project, '.aiwg', '.index', 'fortemi-core', 'project', 'manifest.json'), 'utf8'));
     expect(fortemi.graph).toBe('project');
     expect(fortemi.item_count).toBeGreaterThanOrEqual(11);
@@ -480,18 +480,18 @@ describe('@aiwg/cli packaged web distribution', () => {
     const project = path.join(tempRoot, 'global-scope-project');
     await createExternalPluginProject(project);
     const deployed = await runCli([
-      'use', 'bt6-maintainer', '--provider', 'claude', '--global', '--target', project, '--copy-all',
+      'use', 'acme-maintainer', '--provider', 'claude', '--global', '--target', project, '--copy-all',
     ], project);
     expect(deployed.code, `${deployed.stdout}\n${deployed.stderr}`).toBe(0);
     await expect(readdir(path.join(project, '.claude', 'agents'))).rejects.toThrow();
     expect(await listFixtureEntries(path.join(home, '.claude', 'agents'))).toHaveLength(5);
     expect(await listFixtureEntries(path.join(home, '.claude', 'skills'))).toHaveLength(5);
     expect(await listFixtureEntries(path.join(home, '.claude', 'rules'))).toHaveLength(1);
-    expect(JSON.parse(await readFile(path.join(home, '.aiwg', 'plugins', 'bt6-maintainer', 'manifest.json'), 'utf8')).id).toBe('bt6-maintainer');
+    expect(JSON.parse(await readFile(path.join(home, '.aiwg', 'plugins', 'acme-maintainer', 'manifest.json'), 'utf8')).id).toBe('acme-maintainer');
 
     const userIndexRoot = path.join(home, '.local', 'share', 'aiwg', 'index');
     const metadata = JSON.parse(await readFile(path.join(userIndexRoot, 'user', 'metadata.json'), 'utf8'));
-    expect(Object.keys(metadata.entries).some((entry) => entry.includes('bt6-fixture-skill-1'))).toBe(true);
+    expect(Object.keys(metadata.entries).some((entry) => entry.includes('acme-fixture-skill-1'))).toBe(true);
     const fortemi = JSON.parse(await readFile(path.join(userIndexRoot, 'fortemi-core', 'user', 'manifest.json'), 'utf8'));
     expect(fortemi.graph).toBe('user');
     expect(fortemi.item_count).toBeGreaterThanOrEqual(11);
@@ -501,7 +501,7 @@ describe('@aiwg/cli packaged web distribution', () => {
     const project = path.join(tempRoot, 'unsupported-provider-project');
     await createExternalPluginProject(project, { claude: 'full' });
     const deployed = await runCli([
-      'use', 'bt6-maintainer', '--provider', 'codex', '--scope', 'project', '--target', project,
+      'use', 'acme-maintainer', '--provider', 'codex', '--scope', 'project', '--target', project,
     ], project);
     expect(deployed.code).toBe(1);
     expect(`${deployed.stdout}\n${deployed.stderr}`).toContain("does not declare support for provider 'codex'");

@@ -7,13 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { discoverInstallablePackage } from '../../../src/packages/package-discovery.js';
 
 const baseManifest = {
-  name: 'BT6 Maintainer',
+  name: 'Acme Maintainer',
   version: '1.0.0',
-  description: 'BT6 shared maintainer package',
+  description: 'Acme shared maintainer package',
   manifestVersion: '1',
   platforms: { claude: 'full', codex: 'full' },
-  keywords: ['bt6'],
-  deployment: { pathTemplate: '{provider}/bt6' },
+  keywords: ['acme'],
+  deployment: { pathTemplate: '{provider}/acme' },
 };
 
 describe('Git package discovery', () => {
@@ -52,27 +52,27 @@ describe('Git package discovery', () => {
   }
 
   it('discovers the single documented standalone wrapper and its payload without copying', async () => {
-    const fixture = writeWrapper('bt6-maintainer');
+    const fixture = writeWrapper('acme-maintainer');
     const discovered = await discoverInstallablePackage(root);
     expect(discovered.type).toBe('plugin');
     expect(discovered.wrapperPath).toBe(fixture.wrapper);
     expect(discovered.artifactPath).toBe(fixture.payload);
-    expect(discovered.manifest.id).toBe('bt6-maintainer');
+    expect(discovered.manifest.id).toBe('acme-maintainer');
   });
 
   it('requires a selector when multiple wrappers exist', async () => {
-    writeWrapper('bt6-maintainer');
-    const second = writeWrapper('bt6-reviewer');
+    writeWrapper('acme-maintainer');
+    const second = writeWrapper('acme-reviewer');
     await expect(discoverInstallablePackage(root)).rejects.toThrow(/multiple standalone plugins/);
-    expect((await discoverInstallablePackage(root, 'bt6-reviewer')).artifactPath).toBe(second.payload);
+    expect((await discoverInstallablePackage(root, 'acme-reviewer')).artifactPath).toBe(second.payload);
   });
 
   it('rejects traversing and type-mismatched payloads before deployment', async () => {
-    writeWrapper('bt6-maintainer', '../outside/');
+    writeWrapper('acme-maintainer', '../outside/');
     await expect(discoverInstallablePackage(root)).rejects.toThrow(/manifest validation|discovery failed/);
 
     fs.rmSync(path.join(root, '.aiwg'), { recursive: true, force: true });
-    const fixture = writeWrapper('bt6-maintainer');
+    const fixture = writeWrapper('acme-maintainer');
     const payloadManifest = JSON.parse(fs.readFileSync(path.join(fixture.payload, 'manifest.json'), 'utf8'));
     payloadManifest.type = 'extension';
     fs.writeFileSync(path.join(fixture.payload, 'manifest.json'), JSON.stringify(payloadManifest));

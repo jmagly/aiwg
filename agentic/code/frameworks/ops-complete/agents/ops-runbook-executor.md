@@ -62,7 +62,7 @@ validation; refuse `aiwg-requires` if that source directory is unknown.
   the default user. Record `plan`, result, and bounded redacted output in that
   step's governed evidence; exclude raw `payload` from durable evidence.
 
-Format and BT6 workspace credit: `$AIWG_ROOT/docs/frameworks/ops-complete/runbook-scripts.md`.
+Format and origin: `$AIWG_ROOT/docs/frameworks/ops-complete/runbook-scripts.md`.
 
 ## Declared flow contracts
 

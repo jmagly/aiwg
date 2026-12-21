@@ -7,8 +7,8 @@ For SSH restrictions, firewall rules and other lockout-sensitive changes,
 `plan.transaction` names an operator-run transaction, rollback window, actual
 expiry recording, pre-change backup/undo steps and confirmation checks.
 
-The optional helper is adapted from the **BT6 workspace** `lib-deadman.sh`,
-bt6-ops #44, whose unconfirmed change rolled back on a production host.
+The optional helper is adapted from an earlier internal `lib-deadman.sh`,
+which has rolled back an unconfirmed change on a real host.
 It ships inside the existing skill and its generated security-engineering
 plugin copy; it adds no skill, daemon or AIWG execution subsystem.
 

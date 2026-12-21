@@ -63,7 +63,7 @@ Nine stage/index templates are discoverable with
 `ux-handoff-index` to check required records, human answers/dates and verification
 gaps. Its runner writes a routed index and only records completion on a pass.
 
-The lifecycle is adapted from Millstone's ux-studio process. Optional providers
+The lifecycle is adapted from an earlier internal ux-studio process. Optional providers
 are selected through capability discovery, never by reading installed caches.
 Where a default was only a stub, the skill now carries a condensed Intent
 (CC0 1.0) or Design (Apache-2.0) method, rewritten in AIWG's voice. Credit,
