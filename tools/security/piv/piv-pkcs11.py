@@ -68,7 +68,9 @@ class Piv:
                 raise ValueError()
         except Exception:
             raise ValueError('DEVICE_MISSING') from None
-        if not re.search(r'^PIN policy:\s+ALWAYS\s*$', text, re.M | re.I) or not re.search(r'^Touch policy:\s+ALWAYS\s*$', text, re.M | re.I):
+        # ykman 5.x prints 'PIN required for use' / 'Touch required for use'; older releases said 'policy'.
+        if (not re.search(r'^PIN (?:policy|required for use):\s+ALWAYS\s*$', text, re.M | re.I)
+                or not re.search(r'^Touch (?:policy|required for use):\s+ALWAYS\s*$', text, re.M | re.I)):
             raise ValueError('DENIED')
         if not re.search(r'^(?:Algorithm|Key type):\s+ED25519\s*$', text, re.M | re.I):
             raise ValueError('UNSUPPORTED_ALGORITHM')
@@ -99,10 +101,11 @@ class Piv:
             self.session = session
             slots_by_id = {'9a': 1, '9c': 2, '9d': 3, '9e': 4}
             slot_id = slots_by_id.get(config['slot'], int(config['slot'], 16) - 0x82 + 5)
+            # ykcs11 exposes private key objects only after CKU_USER login (measured on
+            # ykcs11 2.7.2, YubiKey 5 NFC 5.7.1). Capability discovery reads the public
+            # object; the private object and CKA_ALWAYS_AUTHENTICATE are checked after login.
+            self.slot_id = slot_id
             self.public = self.find(2, slot_id)
-            self.private = self.find(3, slot_id)
-            if self.attribute(self.private, 0x202) != b'\x01':  # CKA_ALWAYS_AUTHENTICATE
-                raise ValueError('DENIED')
             point = self.attribute(self.public, 0x181)
             if len(point) == 34 and point[:2] == b'\x04\x20':
                 point = point[2:]
@@ -144,6 +147,10 @@ class Piv:
         return buffer.raw[:value.length]
 
     def prepare(self):
+        # Runs after CKU_USER login: the private object is not visible while PUBLIC.
+        self.private = self.find(3, self.slot_id)
+        if self.attribute(self.private, 0x202) != b'\x01':  # CKA_ALWAYS_AUTHENTICATE
+            raise ValueError('DENIED')
         mechanism = Mechanism(0x1057, None, 0)
         self.call('C_SignInit', self.session, c.byref(mechanism), self.private)
         self.prepared = True

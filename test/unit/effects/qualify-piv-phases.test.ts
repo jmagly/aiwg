@@ -53,5 +53,6 @@ it('full fake PKCS#11 shim run exercises the real ctypes helper and produces an 
   expect(() => registeredHardwareTools(provider as any, view.registry)).toThrow('HARDWARE_SIGNING_NOT_QUALIFIED');
   const trace = JSON.parse(readFileSync(join(fixture.f.directory, 'pkcs11-trace.json'), 'utf8'));
   expect(trace.filter((v: string) => v === 'C_Login')).toHaveLength(2);
-  expect(trace.slice(-7)).toEqual(['C_Login', 'C_SignInit', 'C_Login', 'C_Sign', 'C_Logout', 'C_CloseSession', 'C_Finalize']);
+  expect(trace.slice(-12)).toEqual(['C_Login', 'C_FindObjectsInit', 'C_FindObjects', 'C_FindObjectsFinal', 'C_GetAttributeValue', 'C_GetAttributeValue',
+    'C_SignInit', 'C_Login', 'C_Sign', 'C_Logout', 'C_CloseSession', 'C_Finalize']);
 }, 60000);

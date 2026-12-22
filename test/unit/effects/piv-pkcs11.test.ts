@@ -15,7 +15,10 @@ it('uses one initialized read-only session, pure EdDSA and USER then context log
     for (const call of ['C_Initialize', 'C_OpenSession', 'C_SignInit', 'C_Sign', 'C_Logout', 'C_CloseSession', 'C_Finalize']) {
       expect(trace.filter(name => name === call), call).toHaveLength(1);
     }
-    expect(trace.slice(-7)).toEqual(['C_Login', 'C_SignInit', 'C_Login', 'C_Sign', 'C_Logout', 'C_CloseSession', 'C_Finalize']);
+    // The private object is visible only after USER login (ykcs11 2.7.2), so it is found and its
+    // CKA_ALWAYS_AUTHENTICATE read between the USER login and C_SignInit.
+    expect(trace.slice(-12)).toEqual(['C_Login', 'C_FindObjectsInit', 'C_FindObjects', 'C_FindObjectsFinal', 'C_GetAttributeValue', 'C_GetAttributeValue',
+      'C_SignInit', 'C_Login', 'C_Sign', 'C_Logout', 'C_CloseSession', 'C_Finalize']);
     expect(run('good')).toMatchObject({ logins: [1, 2], verifies: 2, zeroed: true });
   }
 });
@@ -47,9 +50,19 @@ it.each(['open-error', 'sign-init-error', 'logout-error', 'close-error', 'finali
   expect(trace.at(-1)).toBe('C_Finalize');
 });
 
-it.each(['not-always-auth', 'pin-once', 'touch-cached'])('refuses %s before SignInit or login', mode => {
+it.each(['pin-once', 'touch-cached'])('refuses %s metadata before SignInit or login', mode => {
   const { trace, error } = run(mode); expect(error).toBe('DENIED');
   expect(trace).not.toContain('C_Login'); expect(trace).not.toContain('C_SignInit');
+});
+it('refuses a private key without CKA_ALWAYS_AUTHENTICATE after USER login, before SignInit or context login', () => {
+  // ykcs11 hides the private object until USER login, so this defense-in-depth check cannot run earlier.
+  // PIN-policy metadata (above) still refuses a non-ALWAYS key before any login.
+  const { trace, error, logins } = run('not-always-auth'); expect(error).toBe('DENIED');
+  expect(logins).toEqual([1]); expect(trace).not.toContain('C_SignInit'); expect(trace).not.toContain('C_Sign');
+});
+it('cannot find the private key while the session is PUBLIC', () => {
+  const { trace, error } = run('public-sign-init'); expect(error).toBe('KEY_MISMATCH');
+  expect(trace).not.toContain('C_SignInit'); expect(trace).not.toContain('C_Login');
 });
 
 it('rechecks terminal ownership immediately before C_Login', () => {
@@ -67,7 +80,7 @@ it.each(['good', 'incorrect', 'locked', 'removed', 'sign-init-error', 'context-i
     expect(result.trace.slice(-3)).toEqual(['C_Logout', 'C_CloseSession', 'C_Finalize']);
     expect(result.zeroed).toBe(true);
   });
-it.each(['context-only', 'public-sign-init', 'user-twice'])('vendor state rejects %s', mode => {
+it.each(['context-only', 'user-twice'])('vendor state rejects %s', mode => {
   const result = run(mode); expect(result.error).toBe('UNAVAILABLE');
   expect(result.verifies).toBe(mode === 'user-twice' ? 1 : 0);
   expect(result.trace).not.toContain('C_Sign');

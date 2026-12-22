@@ -69,7 +69,7 @@ export async function pivQualificationFixture(state: { args: string[] }, options
     run: (_path: string, args: string[]) => {
       if (args.includes('--probe')) return { status: 0, stdout: JSON.stringify({ algorithm: 'ed25519', pinPolicy: 'always', touchPolicy: 'always', publicKey: approval }) };
       if (args.includes('export')) { writeFileSync(args.at(-1)!, ec.publicKey.export({ type: 'spki', format: 'pem' }), { mode: 0o600 }); return { status: 0, stdout: '' }; }
-      if (args.includes('keys')) return { status: 0, stdout: `Algorithm: ${args.at(-1) === '9a' ? 'ECCP256' : 'ED25519'}\nPIN policy: ALWAYS\nTouch policy: ALWAYS\n` };
+      if (args.includes('keys')) return { status: 0, stdout: `Algorithm: ${args.at(-1) === '9a' ? 'ECCP256' : 'ED25519'}\nPIN required for use:   ALWAYS\nTouch required for use: ALWAYS\n` };
       if (args.includes('piv')) return { status: 0, stdout: 'PIN tries remaining: 3/3\n' };
       return { status: options.fail === 'preflight' ? 1 : 0, stdout: 'Device type: YubiKey 5 NFC\nFirmware version: 5.7.1\n' };
     } };
