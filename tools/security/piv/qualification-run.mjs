@@ -65,7 +65,12 @@ export async function qualifyPiv(options, dependencies = {}) {
   const phase = async index => {
     const begin = performance.now(); let result;
     try { result = await drivers[index](ctx); }
-    catch (error) { result = { status: 'blocked', reason: /^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason : 'PIV_PHASE_UNAVAILABLE' }; }
+    catch (error) {
+      // Name an operator decline; every other unexpected error stays opaque so no detail leaks into evidence.
+      const reason = /^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason
+        : error?.message === 'OPERATOR_CONSENT_DECLINED' ? 'OPERATOR_CONSENT_DECLINED' : 'PIV_PHASE_UNAVAILABLE';
+      result = { status: 'blocked', reason };
+    }
     const durationMs = Math.ceil(performance.now() - begin);
     report.phases.push({ id: PHASES[index], status: result.status, argv: result.argv ?? ['in-process', PHASES[index]],
       exitCode: result.exitCode ?? null, reason: result.reason, durationMs, newGrants: result.newGrants ?? null, committedGrantIds: result.committedGrantIds ?? [] });

@@ -5,7 +5,18 @@ export async function operatorContext(dependencies = {}) {
   const interaction = dependencies.interaction ?? {};
   return { interaction,
     ask: label => terminal.terminalPrompt(label, interaction),
-    confirm: (display, expected) => terminal.terminalConfirm(display, expected, interaction),
+    // Keyword confirmations re-ask on a typo (three attempts) instead of ending a long hardware run.
+    // `decline` stops at once. Test interactions keep their own exact confirm hook.
+    async confirm(display, expected) {
+      if (interaction.confirm) return terminal.terminalConfirm(display, expected, interaction);
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const answer = await terminal.terminalPrompt(attempt === 1 ? `${display}\nType ${expected} to continue, or decline to stop: `
+          : `Not accepted. Type exactly ${expected} to continue, or decline to stop: `, interaction);
+        if (answer === expected) return;
+        if (answer === 'decline') break;
+      }
+      throw new Error('OPERATOR_CONSENT_DECLINED');
+    },
     // A mistyped observation re-asks (up to three attempts) instead of ending a long hardware run.
     // Spaces around the comma are accepted; the invalid value is never echoed.
     async counts(label) {

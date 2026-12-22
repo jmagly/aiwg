@@ -6,7 +6,7 @@ export async function boundaryVectors(ctx) {
   const { signVerifiedBytes } = await impl('effects/keys.js');
   const { observeHardware } = await impl('effects/hardware-observation.js');
   const load = () => processSignerProvider(ctx.provider, { tool: ctx.tools.tool, hardware: { module: ctx.tools.module, lane: 'approval' } }).load();
-  await ctx.confirm('Separate explicit boundary operation: sign 1024 PUBLIC bytes. Enter PIN and touch exactly once.', 'boundary');
+  await ctx.confirm('Separate explicit boundary operation: sign 1024 PUBLIC bytes. Type the word below first; the PIN prompt and one touch come next.', 'boundary');
   const vector = Buffer.alloc(1024, 42), evidence = saveEvidence(ctx.staging, vector);
   const measured = await observeHardware(async () => {
     const signer = await load(); try { await signVerifiedBytes(signer, vector, signer); } finally { await signer.dispose(); }
