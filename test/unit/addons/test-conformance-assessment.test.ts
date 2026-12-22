@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error distributed addon JavaScript
 import { assessConformance } from '../../../agentic/code/addons/testing-quality/lib/assessment.mjs';
 // @ts-expect-error distributed addon JavaScript
@@ -16,10 +16,12 @@ import { collectControls } from '../../../agentic/code/addons/testing-quality/li
 import { createPlan, applyPlan, rollbackPlan } from '../../../agentic/code/addons/testing-quality/lib/normalization.mjs';
 
 const roots: string[] = [];
+const sharedRoots: string[] = [];
+afterAll(async () => { for (const root of sharedRoots) await fs.rm(root, { recursive: true, force: true }); });
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))); });
 const fields = ['sut', 'claim', 'oracle', 'validity', 'isolation', 'determinism', 'normalization', 'maintainability', 'scope'];
-async function fixture({ broken = false, policy = {} } = {}) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'conformance-assessment-')); roots.push(root);
+async function fixture({ broken = false, policy = {}, shared = false } = {}) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'conformance-assessment-')); (shared ? sharedRoots : roots).push(root);
   await fs.mkdir(path.join(root, 'src')); await fs.mkdir(path.join(root, 'tests'));
   await fs.writeFile(path.join(root, 'src/add.mjs'), `export const add = (a,b) => ${broken ? 'a-b' : 'a+b'};\n`);
   await fs.writeFile(path.join(root, 'tests/check.mjs'), `import assert from 'node:assert/strict';
@@ -42,10 +44,38 @@ async function reviewFor(root: string, protocol: any) {
 }
 const gate = (report: any, id: string) => report.spec.gates.find((g: any) => g.id === id);
 
+// Repeated discovery/execution and inventory walks were slow; share immutable evidence, cloning mutable claims.
+let baseline: Promise<any>;
+async function baselineFor() {
+  baseline ??= (async () => {
+    const { root, protocol } = await fixture({ shared: true });
+    return { root, protocol, evidence: await evidenceFor(root, protocol), review: await reviewFor(root, protocol) };
+  })();
+  return structuredClone(await baseline);
+}
+let coverageBaseline: Promise<any>;
+async function coverageFixtureFor() {
+  coverageBaseline ??= (async () => {
+    const { root, protocol } = await fixture({ shared: true, policy: { coverageThresholds: { lines: 80 } } });
+    const lane = protocol.spec.lanes[0];
+    lane.command.argv.push('.aiwg/testing/coverage-{runId}.json');
+    (lane as any).coverage = { format: 'canonical', path: '.aiwg/testing/coverage-{runId}.json', provider: 'test-counter-fixture', version: '1' };
+    await fs.appendFile(path.join(root, 'tests/check.mjs'), `\nimport fs from 'node:fs';\nif(!discovery){fs.writeFileSync(process.argv[2],JSON.stringify({complete:true,files:[{path:'src/add.mjs',metrics:{lines:JSON.parse(fs.readFileSync('.aiwg/testing/coverage-input.json','utf8'))}}]}));}\n`);
+    return { root, protocol, discovery: await collectEvidence(root, protocol, { mode: 'discovery' }), review: await reviewFor(root, protocol) };
+  })();
+  return structuredClone(await coverageBaseline);
+}
+beforeAll(async () => { await coverageFixtureFor(); });
+async function coverageFor(covered: number, total: number) {
+  const { root, protocol, discovery, review } = await coverageFixtureFor();
+  await fs.writeFile(path.join(root, '.aiwg/testing/coverage-input.json'), JSON.stringify({ covered, total }));
+  return { root, protocol, evidence: [discovery, await collectEvidence(root, protocol)], review };
+}
+
 describe('current-source test conformance assessment', () => {
   it('proves a complete declared protocol from actual processes and whole-scope review', async () => {
-    const { root, protocol } = await fixture();
-    const report = await assessConformance(root, protocol, { evidence: await evidenceFor(root, protocol), reviews: await reviewFor(root, protocol) });
+    const { root, protocol, evidence, review } = await baselineFor();
+    const report = await assessConformance(root, protocol, { evidence, reviews: review });
     expect(report.spec.status).toBe('conformant');
     expect(report.spec.summary.failed).toBe(0); expect(report.spec.summary.unknown).toBe(0);
     expect(gate(report, 'unit-file-reconciliation').status).toBe('passed');
@@ -54,7 +84,7 @@ describe('current-source test conformance assessment', () => {
     await expect(validateContract(report, 'test-conformance-assessment.v1')).resolves.toEqual(report);
   });
   it('keeps missing execution and discovery evidence unknown', async () => {
-    const { root, protocol } = await fixture();
+    const { root, protocol } = await baselineFor();
     const report = await assessConformance(root, protocol, {});
     expect(report.spec.status).toBe('unknown');
     expect(gate(report, 'unit-execution').status).toBe('unknown');
@@ -84,8 +114,7 @@ describe('current-source test conformance assessment', () => {
     expect(gate(report, 'receipt-1').references.some((r: string) => r.includes('STALE_RECEIPT'))).toBe(true);
   });
   it('requires current substantive review rather than a sampled or stale review', async () => {
-    const { root, protocol } = await fixture(); const evidence = await evidenceFor(root, protocol);
-    const review = await reviewFor(root, protocol);
+    const { root, protocol, evidence, review } = await baselineFor();
     expect((await assessConformance(root, protocol, { evidence, reviews: review })).spec.status).toBe('conformant');
     for (const [field, value] of [
       ['root', root + '/other-owned-scope'],
@@ -130,7 +159,7 @@ describe('current-source test conformance assessment', () => {
     expect(report.spec.status).toBe('unknown');
   });
   it('rejects placeholder dimensions and open findings despite a passing verdict', async () => {
-    const { root, protocol } = await fixture(); const evidence = await evidenceFor(root, protocol); const review = await reviewFor(root, protocol);
+    const { root, protocol, evidence, review } = await baselineFor();
     review.spec.files[0].oracle = 'TODO investigate the claimed outcome';
     expect(gate(await assessConformance(root, protocol, { evidence, reviews: review }), 'review:tests/check.mjs').status).toBe('unknown');
     review.spec.files[0].oracle = 'Exact result 5 from independently chosen arithmetic example.';
@@ -147,16 +176,16 @@ describe('current-source test conformance assessment', () => {
     expect(gate(report, 'coverage').status).toBe('unknown');
   });
   it('rejects a rebound receipt claiming the wrong configured command', async () => {
-    const { root, protocol } = await fixture(); const evidence = await evidenceFor(root, protocol);
+    const { root, protocol, evidence, review } = await baselineFor();
     evidence[1].spec.lanes[0].process.argv = [process.execPath, '-e', 'process.exit(0)'];
     const { receiptHash, ...bound } = evidence[1].spec; evidence[1].spec.receiptHash = digest(bound);
-    const report = await assessConformance(root, protocol, { evidence, reviews: await reviewFor(root, protocol) });
+    const report = await assessConformance(root, protocol, { evidence, reviews: review });
     expect(gate(report, 'unit-execution').status).toBe('unknown');
     expect(gate(report, 'unit-execution').message).toContain('configured lane command');
   });
   it('rejects duplicate selected runs instead of choosing a convenient green result', async () => {
-    const { root, protocol } = await fixture(); const evidence = await evidenceFor(root, protocol);
-    const report = await assessConformance(root, protocol, { evidence: [...evidence, evidence[1]], reviews: await reviewFor(root, protocol) });
+    const { root, protocol, evidence, review } = await baselineFor();
+    const report = await assessConformance(root, protocol, { evidence: [...evidence, evidence[1]], reviews: review });
     expect(gate(report, 'unit-execution').status).toBe('unknown');
     expect(gate(report, 'unit-execution').message).toContain('ambiguous');
   });
@@ -190,14 +219,14 @@ describe('current-source test conformance assessment', () => {
     expect(gate(missing, 'obligation:adds').status).toBe('unknown');
   });
   it('rejects empty obligation case mappings at the protocol boundary', async () => {
-    const { root, protocol } = await fixture();
+    const { root, protocol } = await baselineFor();
     (protocol.spec as any).obligations = [{ id: 'adds', description: 'Add independently supplied integer arguments', level: 'unit', sut: 'add', boundary: 'function', lanes: ['unit'], testIds: [], assertions: ['expected output'], owner: 'owner', prerequisites: [] }];
     await expect(assessConformance(root, protocol, {})).rejects.toThrow('Invalid conformance-protocol');
   });
   it('compares stable gate IDs and reports resolution instead of hiding former unknowns', async () => {
-    const { root, protocol } = await fixture();
+    const { root, protocol, evidence, review } = await baselineFor();
     const previous = await assessConformance(root, protocol, {});
-    const current = await assessConformance(root, protocol, { evidence: await evidenceFor(root, protocol), reviews: await reviewFor(root, protocol), previous });
+    const current = await assessConformance(root, protocol, { evidence, reviews: review, previous });
     expect(current.spec.status).toBe('conformant');
     expect(current.spec.comparison.protocolChanged).toBe(false);
     expect(current.spec.comparison.resolved).toContain('unit-execution');
@@ -265,13 +294,8 @@ describe('current-source test conformance assessment', () => {
     expect(await fs.readFile(path.join(root, 'src/add.mjs'), 'utf8')).toBe('export const add = (a,b) => a+b;\n');
   });
   it.each([[1, 2, 'failed'], [2, 2, 'passed'], [0, 0, 'unknown'], [80, 100, 'passed'], [79, 100, 'failed']])('uses verified coverage numerator/denominator %s/%s (%s)', async (covered, total, expected) => {
-    const { root, protocol } = await fixture({ policy: { coverageThresholds: { lines: 80 } } });
-    const lane = protocol.spec.lanes[0];
-    lane.command.argv.push('.aiwg/testing/coverage-{runId}.json');
-    (lane as any).coverage = { format: 'canonical', path: '.aiwg/testing/coverage-{runId}.json', provider: 'test-counter-fixture', version: '1' };
-    await fs.appendFile(path.join(root, 'tests/check.mjs'), `\nimport fs from 'node:fs';\nif(!discovery){fs.mkdirSync('.aiwg/testing',{recursive:true});fs.writeFileSync(process.argv[2],JSON.stringify({complete:true,files:[{path:'src/add.mjs',metrics:{lines:{covered:${covered},total:${total}}}}]}));}\n`);
-    const evidence = await evidenceFor(root, protocol);
-    const report = await assessConformance(root, protocol, { evidence, reviews: await reviewFor(root, protocol) });
+    const { root, protocol, evidence, review } = await coverageFor(covered, total);
+    const report = await assessConformance(root, protocol, { evidence, reviews: review });
     expect(gate(report, 'unit-coverage-lines').status).toBe(expected);
     expect(report.spec.status).toBe(expected === 'passed' ? 'conformant' : expected === 'failed' ? 'nonconformant' : 'unknown');
   });

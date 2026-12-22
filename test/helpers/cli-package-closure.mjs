@@ -22,16 +22,20 @@ export function inspectCliPackageClosure(root, entries) {
   // npm pack returns exact paths; avoid glob matching its entire manifest per edge.
   const exactFiles = new Set(entries);
   const hasPatterns = entries.some(entry => entry.endsWith('/') || /[!*?{[]/.test(entry));
-  const isShipped = filename => hasPatterns
-    ? isCliPackageFile(filename, entries) : exactFiles.has(filename);
+  const shipped = new Map();
+  const isShipped = filename => {
+    if (!shipped.has(filename)) shipped.set(filename, hasPatterns
+      ? isCliPackageFile(filename, entries) : exactFiles.has(filename));
+    return shipped.get(filename);
+  };
   // Map source TS to its installed JS location. Ignore dist entirely so stale
   // builds cannot mask an omission and a clean checkout needs no build first.
   const sources = new Map(globSync(['src/**/*', 'tools/**/*', 'bin/**/*', 'agentic/**/*'], {
     cwd: root, nodir: true, ignore: ['src/**/*.test.ts', 'src/**/*.d.ts', '**/node_modules/**'],
   }).map(filename => [filename.startsWith('src/')
     ? `dist/${filename.replace(/\.ts$/, '.js')}` : filename, filename]));
-  const pending = [...sources.keys()].filter(filename => isShipped(filename)
-    && isExecutableToolFile(filename));
+  const pending = [...sources.keys()].filter(filename => isExecutableToolFile(filename)
+    && isShipped(filename));
   const visited = new Set();
   const violations = [];
   while (pending.length) {
@@ -40,16 +44,19 @@ export function inspectCliPackageClosure(root, entries) {
     visited.add(filename);
     const sourceFile = sources.get(filename);
     if (!sourceFile) continue;
-    let source = fs.readFileSync(path.join(root, sourceFile), 'utf8');
+    const source = fs.readFileSync(path.join(root, sourceFile), 'utf8');
+    let ast;
     // Erase type-only imports, just as the actual TS build does.
-    if (sourceFile.endsWith('.ts')) source = ts.transpileModule(source, {
+    // Reuse the emitted AST instead of parsing the printed JavaScript twice.
+    if (sourceFile.endsWith('.ts')) ts.transpileModule(source, {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext },
       fileName: sourceFile,
-    }).outputText;
-    const imports = findRelativeImportSpecifiers(filename, source)
+      transformers: { after: [() => transformed => { ast = transformed; return transformed; }] },
+    });
+    else ast = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
+    const imports = findRelativeImportSpecifiers(filename, source, ast)
       .map(({ spec }) => path.posix.join(path.posix.dirname(filename), spec));
     imports.push(...(constructedImports[filename] ?? []));
-    const ast = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
     const visit = node => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
         const method = node.expression.name.text;
