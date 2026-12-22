@@ -52,7 +52,8 @@ class Function:
             shim.kind = c.cast(args[1][0].value, c.POINTER(piv.U)).contents.value
         if name == 'C_FindObjects':
             args[1][0] = shim.kind
-            c.cast(args[-1], c.POINTER(piv.U)).contents.value = 1
+            # Like ykcs11 2.7.2: private key objects are hidden until CKU_USER login.
+            c.cast(args[-1], c.POINTER(piv.U)).contents.value = 0 if shim.kind == 3 and not state.user else 1
         if name == 'C_GetAttributeValue':
             attr = c.cast(args[2], c.POINTER(piv.Attribute)).contents
             value = {0x202: b'\x01', 0x181: b'\x04\x20' + spki[-32:], 0x100: (0x40).to_bytes(c.sizeof(piv.U), sys.byteorder)}[attr.type]
@@ -82,7 +83,7 @@ for name in ['Initialize', 'GetSlotList', 'GetTokenInfo', 'GetMechanismInfo', 'O
              'FindObjectsFinal', 'GetAttributeValue', 'SignInit', 'Login', 'Sign', 'Logout', 'CloseSession', 'Finalize']:
     setattr(shim, 'C_' + name, Function('C_' + name))
 piv.c.CDLL = lambda *a, **k: shim
-piv.subprocess.run = lambda *a, **k: types.SimpleNamespace(stdout=b'Algorithm: ED25519\nPIN policy: ALWAYS\nTouch policy: ALWAYS\n')
+piv.subprocess.run = lambda *a, **k: types.SimpleNamespace(stdout=b'Algorithm: ED25519\nPIN required for use:   ALWAYS\nTouch required for use: ALWAYS\n')
 
 @contextmanager
 def pin(*_):

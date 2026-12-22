@@ -196,7 +196,7 @@ it.each(['device', 'firmware', 'model', 'slot-read', 'algorithm', 'pin', 'touch'
   ctx.execute = vi.fn((_p: string, args: string[]) => {
     if (args.includes('--probe')) expect(args.slice(0, 3)).toEqual(['-I', '-B', '-S']);
     if (args.includes('--probe')) return { status: mode === 'probe' ? 1 : 0, stdout: JSON.stringify({ algorithm: mode === 'descriptor' ? 'ec' : 'ed25519', pinPolicy: mode === 'descriptor-pin' ? 'once' : 'always', touchPolicy: mode === 'descriptor-touch' ? 'never' : 'always', publicKey: mode === 'spki' ? 'A'.repeat(59) + '=' : otherKey }) };
-    if (args.includes('keys')) return { status: mode === 'slot-read' ? 1 : 0, stdout: `Algorithm: ${mode === 'algorithm' ? 'RSA2048' : args.at(-1) === '9a' ? 'ECCP256' : 'ED25519'}\nPIN policy: ${mode === 'pin' ? 'ONCE' : 'ALWAYS'}\nTouch policy: ${mode === 'touch' ? 'NEVER' : 'ALWAYS'}\n` };
+    if (args.includes('keys')) return { status: mode === 'slot-read' ? 1 : 0, stdout: `Algorithm: ${mode === 'algorithm' ? 'RSA2048' : args.at(-1) === '9a' ? 'ECCP256' : 'ED25519'}\nPIN required for use:   ${mode === 'pin' ? 'ONCE' : 'ALWAYS'}\nTouch required for use: ${mode === 'touch' ? 'NEVER' : 'ALWAYS'}\n` };
     return { status: mode === 'device' ? 1 : 0, stdout: `Device type: ${mode === 'model' ? 'other' : 'YubiKey 5 NFC'}\nFirmware version: ${mode === 'firmware' ? 'unknown' : '5.7.1'}\n` };
   });
   if (mode === 'spki') await expect(preflight(ctx)).rejects.toThrow();

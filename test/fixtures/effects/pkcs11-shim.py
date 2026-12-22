@@ -53,7 +53,8 @@ class Function:
             shim.kind = c.cast(args[1][0].value, c.POINTER(m.U)).contents.value
         if name == 'C_FindObjects':
             args[1][0] = shim.kind
-            c.cast(args[-1], c.POINTER(m.U)).contents.value = 1
+            # Like ykcs11 2.7.2: private key objects are hidden until CKU_USER login.
+            c.cast(args[-1], c.POINTER(m.U)).contents.value = 0 if shim.kind == 3 and not state.user else 1
         if name == 'C_GetAttributeValue':
             attr = c.cast(args[2], c.POINTER(m.Attribute)).contents
             value = {0x202: b'\x00' if mode == 'not-always-auth' else b'\x01', 0x181: b'\x04\x20' + bytes([1])*32,
@@ -77,7 +78,7 @@ for name in ['Initialize', 'GetSlotList', 'GetTokenInfo', 'GetMechanismInfo', 'O
              'SignInit', 'Login', 'Sign', 'Logout', 'CloseSession', 'Finalize']:
     setattr(shim, 'C_' + name, Function('C_' + name))
 m.c.CDLL = lambda *args, **kwargs: shim
-m.subprocess.run = lambda *args, **kwargs: types.SimpleNamespace(stdout=('Algorithm: ED25519\nPIN policy: '+('ONCE' if mode == 'pin-once' else 'ALWAYS')+'\nTouch policy: '+('CACHED' if mode == 'touch-cached' else 'ALWAYS')+'\n').encode())
+m.subprocess.run = lambda *args, **kwargs: types.SimpleNamespace(stdout=('Algorithm: ED25519\nPIN required for use:   '+('ONCE' if mode == 'pin-once' else 'ALWAYS')+'\nTouch required for use: '+('CACHED' if mode == 'touch-cached' else 'ALWAYS')+'\n').encode())
 config = {'serial': '12345678', 'slot': '9c',
           'publicSpkiDer': __import__('base64').b64encode(bytes.fromhex('302a300506032b6570032100') + bytes([1])*32).decode()}
 if mode == 'unbound':

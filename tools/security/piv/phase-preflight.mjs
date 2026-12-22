@@ -16,11 +16,13 @@ export async function preflight(ctx) {
     const firmware = /^Firmware version:\s*([0-9]+\.[0-9]+\.[0-9]+)\s*$/m.exec(info.stdout)?.[1];
     if (!firmware || !/^Device type:\s*YubiKey 5[^\r\n]*$/m.test(info.stdout)) return { status: 'blocked', reason: 'DEVICE_METADATA_UNSUPPORTED' };
     // Measure the actual preprovisioned slot; never infer Ed25519 from a firmware threshold.
+    // ykman 5.x prints "PIN required for use" / "Touch required for use"; older releases said "policy".
     for (const [slot, algorithm] of [[options['root-slot'], 'ECCP256'], [options['approval-slot'], 'ED25519']]) {
       const metadata = ctx.vendor(['--device', serial, 'piv', 'keys', 'info', slot]);
       if (metadata.status !== 0) return { status: 'blocked', reason: 'SLOT_METADATA_UNAVAILABLE' };
       if (!new RegExp(`^(?:Algorithm|Key type):\\s*${algorithm}\\s*$`, 'mi').test(metadata.stdout)
-        || !/^PIN policy:\s*ALWAYS\s*$/mi.test(metadata.stdout) || !/^Touch policy:\s*ALWAYS\s*$/mi.test(metadata.stdout)) return { status: 'blocked', reason: 'ALGORITHM_OR_POLICY_MISMATCH' };
+        || !/^PIN (?:policy|required for use):\s*ALWAYS\s*$/mi.test(metadata.stdout)
+        || !/^Touch (?:policy|required for use):\s*ALWAYS\s*$/mi.test(metadata.stdout)) return { status: 'blocked', reason: 'ALGORITHM_OR_POLICY_MISMATCH' };
     }
     const module = pins?.module ?? (dependencies.module ?? (() => {
       for (const path of ['/usr/lib/x86_64-linux-gnu/libykcs11.so', '/usr/lib64/libykcs11.so', '/usr/lib/libykcs11.so']) {

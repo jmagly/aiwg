@@ -48,12 +48,30 @@ it('records no-device preflight as blocked and every following phase not-run wit
   expect(readFileSync(result.path, 'utf8')).not.toMatch(/SECRET_CANARY|123456|87654321/);
   expect(validateShape('hardwareReport', result.report)).toBe(result.report);
 });
+// Verbatim `ykman piv keys info` output from ykman 5.8.0 on a YubiKey 5 NFC (5.7.1), titan 2026-12-21.
+const YKMAN_58_KEYS_INFO = (slot: '9a' | '9c') => slot === '9a'
+  ? 'Key slot:               9A (AUTHENTICATION)\nAlgorithm:              ECCP256\nOrigin:                 GENERATED\nPIN required for use:   ALWAYS\nTouch required for use: ALWAYS\n'
+  : 'Key slot:               9C (SIGNATURE)\nAlgorithm:              ED25519\nOrigin:                 GENERATED\nPIN required for use:   ALWAYS\nTouch required for use: ALWAYS\n';
+it.each([
+  ['ykman 5.8 labels', (slot: '9a' | '9c') => YKMAN_58_KEYS_INFO(slot), 'passed'],
+  ['older policy labels', (slot: '9a' | '9c') => `Algorithm: ${slot === '9a' ? 'ECCP256' : 'ED25519'}\nPIN policy: ALWAYS\nTouch policy: ALWAYS\n`, 'passed'],
+  ['ykman 5.8 PIN ONCE', (slot: '9a' | '9c') => YKMAN_58_KEYS_INFO(slot).replace('PIN required for use:   ALWAYS', 'PIN required for use:   ONCE'), 'blocked'],
+  ['ykman 5.8 touch CACHED', (slot: '9a' | '9c') => YKMAN_58_KEYS_INFO(slot).replace('Touch required for use: ALWAYS', 'Touch required for use: CACHED'), 'blocked'],
+] as const)('preflight reads real ykman slot metadata: %s', async (_name, keysInfo, status) => {
+  const result = await qualifyPiv(parsePivArguments(args()), { account: () => ({}), terminal: () => {}, module: () => '/lib/libykcs11.so', run: (_path: string, argv: string[]) => {
+    if (argv.includes('--probe')) return { status: 0, stdout: JSON.stringify({ algorithm: 'ed25519', pinPolicy: 'always', touchPolicy: 'always', publicKey: generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }) };
+    if (argv.includes('keys')) return { status: 0, stdout: keysInfo(argv.at(-1) as '9a' | '9c') };
+    return { status: 0, stdout: 'Device type: YubiKey 5 NFC\nSerial number: 31194980\nFirmware version: 5.7.1\n' };
+  } });
+  expect(result.report.phases[0].status).toBe(status);
+  if (status === 'blocked') expect(result.report.phases[0].reason).toBe('ALGORITHM_OR_POLICY_MISMATCH');
+});
 it('measures 5.7.1 Ed25519 without a firmware threshold; unrun manual cases keep the gate blocked', async () => {
   const calls: string[][] = [];
   const result = await qualifyPiv(parsePivArguments(args()), { account: () => ({}), terminal: () => {}, module: () => '/lib/libykcs11.so', run: (_path: string, argv: string[]) => {
     calls.push(argv);
     if (argv.includes('--probe')) return { status: 0, stdout: JSON.stringify({ algorithm: 'ed25519', pinPolicy: 'always', touchPolicy: 'always', publicKey: generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' }).toString('base64') }) };
-    if (argv.includes('keys')) return { status: 0, stdout: `Algorithm: ${argv.at(-1) === '9a' ? 'ECCP256' : 'ED25519'}\nPIN policy: ALWAYS\nTouch policy: ALWAYS\n` };
+    if (argv.includes('keys')) return { status: 0, stdout: `Algorithm: ${argv.at(-1) === '9a' ? 'ECCP256' : 'ED25519'}\nPIN required for use:   ALWAYS\nTouch required for use: ALWAYS\n` };
     return { status: 0, stdout: 'Device type: YubiKey 5 NFC\nFirmware version: 5.7.1\n' };
   } });
   expect(result.report.phases[0].status).toBe('passed'); expect(result.report.device?.firmware).toBe('5.7.1');
