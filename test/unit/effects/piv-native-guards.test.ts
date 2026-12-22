@@ -23,9 +23,26 @@ it('refuses an invalid verified grant store instead of asserting zero grants', a
   state.apis['effects/authorization-store.js'] = { readAuthorizationGrants: async () => ({ grants: [], failures: [{ reason: 'ledger-invalid' }] }) };
   await expect(grants({ options: { workspace: '/synthetic' } })).rejects.toThrow('PIV_GRANT_STORE_INVALID');
 });
-it.each(['SECRET_CANARY', '-1,0', '1', '1,2,3', '100,0', '1,0\n'])('rejects malformed public PIN/touch counts %j', async input => {
-  state.apis['effects/host-registry/terminal.js'] = { terminalPrompt: async () => input };
+it.each(['SECRET_CANARY', '-1,0', '1', '1,2,3', '100,0', '1,0\n', ''])('rejects malformed public PIN/touch counts %j after three attempts', async input => {
+  const terminalPrompt = vi.fn(async () => input);
+  state.apis['effects/host-registry/terminal.js'] = { terminalPrompt };
+  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
   const ctx = await operatorContext(); await expect(ctx.counts('test')).rejects.toThrow('PIV_COUNTS_INVALID');
+  expect(terminalPrompt).toHaveBeenCalledTimes(3);
+  expect(stderr.mock.calls.flat().join('')).not.toContain('SECRET_CANARY');
+  stderr.mockRestore();
+});
+it('re-asks after a mistyped count instead of ending the run', async () => {
+  const terminalPrompt = vi.fn().mockResolvedValueOnce('1 1').mockResolvedValueOnce('1,1');
+  state.apis['effects/host-registry/terminal.js'] = { terminalPrompt };
+  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+  expect(await (await operatorContext()).counts('test')).toEqual({ pinPrompts: 1, touches: 1 });
+  expect(terminalPrompt).toHaveBeenCalledTimes(2);
+  stderr.mockRestore();
+});
+it.each(['1, 1', ' 1,1 ', '1 ,1'])('accepts spaces around the comma: %j', async input => {
+  state.apis['effects/host-registry/terminal.js'] = { terminalPrompt: async () => input };
+  expect(await (await operatorContext()).counts('test')).toEqual({ pinPrompts: 1, touches: 1 });
 });
 it('accepts and separates numeric operator observations', async () => {
   state.apis['effects/host-registry/terminal.js'] = { terminalPrompt: async () => '1,0' };
