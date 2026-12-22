@@ -60,10 +60,10 @@ function isLazy(node) {
  *
  * @param {string} file - used only for diagnostics in the parser, not read
  * @param {string} text
+ * @param {ts.SourceFile} [source] Reuse an already parsed or emitted runtime AST.
  * @returns {{ spec: string, lazy: boolean }[]}
  */
-export function findRelativeImportSpecifiers(file, text) {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+export function findRelativeImportSpecifiers(file, text, source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)) {
   const specifiers = [];
   const visit = (node) => {
     if (

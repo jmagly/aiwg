@@ -118,14 +118,13 @@ describe('CLI package dependency closure (default lane)', () => {
   });
 
   it('ignores erased type imports and refuses a listed tool with missing source', async () => {
-    const root = await fixture({ 'src/entry.ts': "import type { Value } from './erased.js'; export const value = 1;" });
+    const root = await fixture({ 'src/entry.ts': "import type { Value } from './erased.js'; import { InferredType } from './also-erased.js'; export let typed: InferredType; export const value = 1;" });
     expect(inspectCliPackageClosure(root, ['dist/src/']).violations).toEqual([]);
     expect(() => cliToolFiles(root, ['tools/missing.mjs']))
       .toThrow('tools/missing.mjs: source missing for packages/cli/package.json "files"');
   });
 
-  // Walks the full package import graph (about 6 s on an idle host); the default 30 s
-  // timeout failed under the 4-worker default lane on a busy host. The assertions are unchanged.
+  // Matching non-executable corpus files and reparsing emitted TS made this full graph walk slow.
   it('the real package ships the complete import graph from every entry point', async () => {
     const root = path.resolve(import.meta.dirname, '../../..');
     const manifest = JSON.parse(await readFile(path.join(root, 'packages/cli/package.json'), 'utf8'));
