@@ -37,6 +37,7 @@ function approvalFor(workload: DagLiveWorkload, overrides: Partial<DagLiveApprov
     priorSpendUsd: 0, secretService: structuredClone(SECRET_SERVICE), ...overrides };
 }
 const BAO_ORIGIN = 'https://bao.example.invalid';
+// Synthetic vault locator fixture; no host credential is used.
 const SECRET_PATH = 'kv_internal/data/typesafe/jev/api-key';
 const SECRET_SERVICE = { origin: BAO_ORIGIN, secretPathDigest: `sha256:${createHash('sha256').update(SECRET_PATH).digest('hex')}` as const };
 const PRICE = { ...DAG_LIVE_DEFAULT_LIMITS.priceBound, approvalReference: 'offline-fixture-attestation' };
@@ -659,7 +660,7 @@ describe('D12 paired collection with an injected transport (synthetic, never liv
     const before = existsSync(built) ? statSync(built).mtimeMs : null;
     try {
       const dry = spawnSync(process.execPath, ['tools/decision/dag-live-qualification.mjs'], { encoding: 'utf8', timeout: 120_000,
-        env: { ...process.env, AIWG_DECISION_DAG_LIVE: '' } });
+        env: { ...process.env, AIWG_DECISION_DAG_LIVE: '', BAO_ADDR: BAO_ORIGIN, AIWG_JEV_OPENBAO_SECRET_PATH: SECRET_PATH } });
       expect(dry.status).toBe(0);
       const plan = JSON.parse(dry.stdout);
       expect(plan).toMatchObject({ providerCalls: 0, withinBudget: true, totals: { worstCaseCalls: 2200, worstCaseReservedUsd: 0.88 } });
@@ -696,7 +697,7 @@ describe('OpenBao Jev credential resolver', () => {
       if (url.endsWith('/revoke-self')) return { status: 204, body: Buffer.alloc(0) };
       return { status: options.status ?? 200, body: Buffer.from(JSON.stringify({ data: { data: options.secret ?? { token: 'fixture-jev-key', note: 'other' } } })) };
     });
-    const resolver = createOpenBaoJevResolver({ env: { BAO_ADDR: BAO_ORIGIN, ...options.env }, acquireToken: helper, request,
+    const resolver = createOpenBaoJevResolver({ env: { BAO_ADDR: BAO_ORIGIN, AIWG_JEV_OPENBAO_SECRET_PATH: SECRET_PATH, AIWG_OPENBAO_TOKEN_HELPER: '/fixture/openbao-token.sh', ...options.env }, acquireToken: helper, request,
       pin: 'pin' in options ? (options as any).pin : SECRET_SERVICE });
     return { resolver, calls, helper, request };
   }
@@ -741,7 +742,7 @@ describe('OpenBao Jev credential resolver', () => {
     expect(unsafe.request).not.toHaveBeenCalled();
   });
   it('never exposes the key, path or vault token in errors', async () => {
-    const failing = createOpenBaoJevResolver({ env: { BAO_ADDR: BAO_ORIGIN }, pin: SECRET_SERVICE,
+    const failing = createOpenBaoJevResolver({ env: { BAO_ADDR: BAO_ORIGIN, AIWG_JEV_OPENBAO_SECRET_PATH: SECRET_PATH, AIWG_OPENBAO_TOKEN_HELPER: '/fixture/openbao-token.sh' }, pin: SECRET_SERVICE,
       acquireToken: async () => { throw new Error('fixture-bao-token kv_internal/data/typesafe/jev/api-key fixture-jev-key'); }, request: vi.fn() });
     const error = await failing(JEV_SECRET_REFERENCE).catch(value => value as Error);
     expect(error.message).toBe('Jev credential resolution failed (login)');

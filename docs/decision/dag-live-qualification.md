@@ -184,10 +184,19 @@ The approval pins the secret service in `secretService`:
 - `origin`: the exact HTTPS vault origin.
 - `secretPathDigest`: the SHA-256 of the KV secret path's UTF-8 bytes.
 
-The default template pins `https://rca-g2.s9.internal:8200` and
-`sha256:5764c8bf2bf4a92eea32619f3d9a25fd2a1b5e675646f7ff30d425b1f791a883`. The runner reads the resolver file once, checks those bytes against both
+The template takes the vault origin from `BAO_ADDR` and hashes the KV v2 locator
+in `AIWG_JEV_OPENBAO_SECRET_PATH`; both settings are required. The runner reads
+the resolver file once, checks those bytes against both
 digest pins, imports the same bytes, and builds the resolver with the approval's
 secret-service pin.
+
+Operator note: on our hosts, set `BAO_ADDR`, `AIWG_OPENBAO_TOKEN_HELPER`
+(an absolute path), and `AIWG_JEV_OPENBAO_SECRET_PATH` in local environment
+configuration; set `BAO_CACERT` when the vault uses a private CA. Regenerate and
+review the approval pin and resolver digest after configuration or resolver
+changes. For the cockpit host, set `AIWG_COCKPIT_KEYCLOAK_ISSUER` and pass it
+to the verifier's required `issuer` option as shown in its identity guide. Git
+signing and push helpers require `OPENBAO_TOKEN_HELPER` in their host environment.
 
 The resolver refuses the following before it requests a vault token:
 
@@ -244,9 +253,10 @@ available.
 
 ## Operator approval
 
-The promotion owner approves the preregistration by replying with one line:
+The promotion owner fills in the deployment origin and digests and approves the
+preregistration by replying with one line (illustrative origin below):
 
-> I, roctinam, approve D12 live qualification (#2686): workload sha256:fb99a6f8aa806aed16f6ef9e5d3aab8025532fa0c6de5997cd0226cca21b5c8b, preregistration sha256:e42dfdf852c142f84d24cdb0210f5161653ea781205685f2ff46b55035549683, non-inferiority margin -1000 bps at 90% two-sided Newcombe-10; I attest a Jev price bound of USD 0.042/1M input and USD 0/1M output (evidence: https://www.eesel.ai/blog/typesafe-jev-pricing, https://www.mindstudio.ai/blog/jev-pricing-cost-per-token, live smoke roctinam/aiwg#2613 comment 153093, jev-1.13.0, 369 input / 38 output tokens), reserved at no less than USD 0.10/1M; vault pinned to https://rca-g2.s9.internal:8200 and secret path sha256:5764c8bf2bf4a92eea32619f3d9a25fd2a1b5e675646f7ff30d425b1f791a883; USD 2.00 cap across all runs, sequential on titan.
+> I, roctinam, approve D12 live qualification (#2686): workload sha256:fb99a6f8aa806aed16f6ef9e5d3aab8025532fa0c6de5997cd0226cca21b5c8b, preregistration sha256:e42dfdf852c142f84d24cdb0210f5161653ea781205685f2ff46b55035549683, non-inferiority margin -1000 bps at 90% two-sided Newcombe-10; I attest a Jev price bound of USD 0.042/1M input and USD 0/1M output (evidence: https://www.eesel.ai/blog/typesafe-jev-pricing, https://www.mindstudio.ai/blog/jev-pricing-cost-per-token, live smoke roctinam/aiwg#2613 comment 153093, jev-1.13.0, 369 input / 38 output tokens), reserved at no less than USD 0.10/1M; vault pinned to https://vault.example.com:8200 and secret path sha256:5764c8bf2bf4a92eea32619f3d9a25fd2a1b5e675646f7ff30d425b1f791a883; USD 2.00 cap across all runs, sequential on titan.
 
 ## Open items
 

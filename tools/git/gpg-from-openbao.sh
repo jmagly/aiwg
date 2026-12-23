@@ -9,8 +9,9 @@ ROOT="$(git rev-parse --show-toplevel)"
 ROLE="${AIWG_GIT_VAULT_ROLE:-$(git config --local --get aiwg.vault.readerRole)}"
 KEY_PATH="${AIWG_COMMIT_SIGNING_KEY_VAULT_PATH:-$(git config --local --get aiwg.vault.commitKeyPath)}"
 EXPECTED="${AIWG_COMMIT_SIGNING_FINGERPRINT:-$(git config --local --get user.signingkey)}"
-TOKEN_HELPER="${OPENBAO_TOKEN_HELPER:-/home/roctinam/dev/itops/scripts/lib/openbao-token.sh}"
-source "${OPENBAO_ENV:-/home/roctinam/.config/openbao/env}"
+source "${OPENBAO_ENV:-$HOME/.config/openbao/env}"
+TOKEN_HELPER="${OPENBAO_TOKEN_HELPER:-${ITOPS_ROOT:+$ITOPS_ROOT/scripts/lib/openbao-token.sh}}"
+[[ -n "$TOKEN_HELPER" ]] || { echo 'FAIL: set OPENBAO_TOKEN_HELPER or ITOPS_ROOT in the OpenBao env file.' >&2; exit 1; }
 export BAO_CACERT="${BAO_CACERT:-$ROOT/ci/trust/integro-labs-root-ca-g2.crt}"
 
 [[ -n "$ROLE" && -n "$KEY_PATH" && -n "$EXPECTED" ]] || {

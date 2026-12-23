@@ -8,8 +8,9 @@ umask 077
 ROOT="$(git rev-parse --show-toplevel)"
 ROLE="${AIWG_GIT_VAULT_ROLE:-$(git config --local --get aiwg.vault.readerRole)}"
 KEY_PATH="${AIWG_GIT_SSH_KEY_VAULT_PATH:-$(git config --local --get aiwg.vault.sshKeyPath)}"
-TOKEN_HELPER="${OPENBAO_TOKEN_HELPER:-/home/roctinam/dev/itops/scripts/lib/openbao-token.sh}"
-source "${OPENBAO_ENV:-/home/roctinam/.config/openbao/env}"
+source "${OPENBAO_ENV:-$HOME/.config/openbao/env}"
+TOKEN_HELPER="${OPENBAO_TOKEN_HELPER:-${ITOPS_ROOT:+$ITOPS_ROOT/scripts/lib/openbao-token.sh}}"
+[[ -n "$TOKEN_HELPER" ]] || { echo 'FAIL: set OPENBAO_TOKEN_HELPER or ITOPS_ROOT in the OpenBao env file.' >&2; exit 1; }
 
 [[ -n "$ROLE" && -n "$KEY_PATH" ]] || { echo 'FAIL: AIWG Git vault routing is not configured.' >&2; exit 1; }
 for candidate in "${XDG_RUNTIME_DIR:-}" /dev/shm; do

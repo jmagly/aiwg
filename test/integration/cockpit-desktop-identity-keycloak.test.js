@@ -7,13 +7,12 @@ import { createDesktopIdentity } from '../../apps/cockpit/bridge/src/desktop-ide
 import {
   DESKTOP_ACTIONS,
   desktopBrowserAudience,
-  SECTION9_ISSUER,
   createKeycloakDesktopVerifier,
   mapSection9Claims,
   verifyJws,
 } from '../../apps/cockpit/bridge/src/desktop-identity-keycloak.mjs';
 
-const ISSUER = SECTION9_ISSUER;
+const ISSUER = 'https://auth.example.com/realms/desktop';
 const AUDIENCE = 'cockpit-bridge';
 const GATEWAY = 'agentic-sandbox-desktop';
 const THUMBPRINT = 'a'.repeat(43);
@@ -94,14 +93,16 @@ describe('Keycloak desktop identity verifier (#2545, section9 realm)', () => {
   afterEach(() => { vi.restoreAllMocks(); rmSync(dir, { recursive: true, force: true }); });
 
   function verifier(kc, options = {}) {
-    return createKeycloakDesktopVerifier({ audience: AUDIENCE, clientId: AUDIENCE, clientSecretFile: secretFile,
+    return createKeycloakDesktopVerifier({ issuer: ISSUER, audience: AUDIENCE, clientId: AUDIENCE, clientSecretFile: secretFile,
       delegationAudience: GATEWAY, workloadCertificateThumbprint: THUMBPRINT, fetch: kc.fetch, now: () => clock, ...options });
   }
 
   it('rejects unusable configuration up front', () => {
     const kc = fakeKeycloak(pair);
-    expect(() => verifier(kc, { issuer: 'http://auth.s9.internal/realms/section9' })).toThrow(/HTTPS realm/);
-    expect(() => verifier(kc, { issuer: 'https://auth.s9.internal/' })).toThrow(/HTTPS realm/);
+    expect(() => verifier(kc, { issuer: undefined })).toThrow(TypeError);
+    expect(() => verifier(kc, { issuer: '' })).toThrow(/HTTPS realm/);
+    expect(() => verifier(kc, { issuer: 'http://auth.example.com/realms/section9' })).toThrow(/HTTPS realm/);
+    expect(() => verifier(kc, { issuer: 'https://auth.example.com/' })).toThrow(/HTTPS realm/);
     expect(() => verifier(kc, { delegationAudience: '' })).toThrow(/delegationAudience/);
     expect(() => verifier(kc, { timeoutMs: 0 })).toThrow(/deadline/);
   });
@@ -132,7 +133,7 @@ describe('Keycloak desktop identity verifier (#2545, section9 realm)', () => {
 
   it.each([
     ['wrong audience on the login token', () => ({ aud: 'grafana' }), {}],
-    ['wrong issuer on the login token', () => ({ iss: 'https://auth.s9.internal/realms/apps' }), {}],
+    ['wrong issuer on the login token', () => ({ iss: 'https://auth.example.com/realms/apps' }), {}],
     ['login token signed by an unknown key', null, {}],
     ['inactive Keycloak session', () => ({}), { active: false }],
     ['introspected audience does not include the Bridge', () => ({}), { aud: ['account'] }],

@@ -220,7 +220,7 @@ Serve Options:
 
 Examples:
   # Define MCP servers
-  aiwg mcp add fortemi --url https://memory.s9.internal/mcp --type http
+  aiwg mcp add fortemi --url https://memory.example.com/mcp --type http
   aiwg mcp add fortemi-enterprise --url https://memory.example.internal/mcp --type http \
     --header-env Authorization=AIWG_FORTEMI_TOKEN
   aiwg mcp add github --type stdio --command github-mcp-server \
