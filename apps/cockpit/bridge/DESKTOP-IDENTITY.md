@@ -27,18 +27,17 @@ Browser expiration or logout racing verification prevents binding or disclosure.
 ## Keycloak provider adapter (section9 realm)
 
 `src/desktop-identity-keycloak.mjs` implements the verifier contract against
-the internal Keycloak realm (`https://auth.s9.internal/realms/section9`,
-matching `itops:config/matric-user-secrets.yaml` and
-`itops:configs/keycloak/realms/section9.json`). It is the production issuer
-decision for #2545; the Bridge itself still receives the adapter as the
-trusted `desktopIdentity` seam.
+the HTTPS Keycloak realm supplied through the required `issuer` option
+(for example, `https://auth.example.com/realms/desktop`). Missing or invalid
+issuers raise a `TypeError` during construction. The Bridge receives the
+adapter as the trusted `desktopIdentity` seam.
 
 ```js
 import { createDesktopIdentity } from './src/desktop-identity.mjs';
 import { createKeycloakDesktopVerifier } from './src/desktop-identity-keycloak.mjs';
 
 const keycloak = createKeycloakDesktopVerifier({
-  issuer: 'https://auth.s9.internal/realms/section9',   // default
+  issuer: process.env.AIWG_COCKPIT_KEYCLOAK_ISSUER, // required HTTPS realm URL
   audience: 'cockpit-bridge',          // exact `aud` on the login token
   clientId: 'cockpit-bridge',          // confidential client; introspection + exchange
   clientSecretFile: process.env.AIWG_COCKPIT_KEYCLOAK_SECRET_FILE, // mode 0600, OpenBao handoff

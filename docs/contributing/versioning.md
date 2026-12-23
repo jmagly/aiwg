@@ -178,9 +178,8 @@ git commit -m "security: add maintainer release signing key (refs #1299)"
 git push origin main
 
 # 5. Induct the PRIVATE key into vault, then delete the working export.
-#    Follow /home/roctinam/dev/itops/docs/security/secret-management-sop.md
-#    and use /home/roctinam/dev/itops/scripts/secret-induct.sh so the key is
-#    streamed from a file and never printed.
+#    Follow your organization's secret-management SOP and use its configured
+#    secret-induction helper so the key is streamed from a file and never printed.
 
 # 6. Update SECURITY.md "Maintainer Signing Keys" section with the
 #    fingerprint, then commit + push.

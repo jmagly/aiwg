@@ -74,7 +74,7 @@ equivalent nested mapping in user `config.yaml`:
       "credential": {
         "source": "openbao",
         "addr": "https://bao.example.internal:8200",
-        "path": "kv_internal/data/typesafe/jev/api-key",
+        "path": "kv_example/data/typesafe/jev/api-key",
         "field": "token",
         "auth": { "method": "approle", "role": "aiwg-jev-reader" }
       }

@@ -1,3 +1,4 @@
+import { dagLiveSecretService } from './graph-live-secret-service.js';
 import { dagLiveGateBinding } from './live-bindings.js';
 import { evaluateLiveGates, boundLiveSpend } from './live-gates.js';
 import { LIVE_ISSUE_CAP_USD, LIVE_PRICE_FLOOR_PER_MILLION } from './live-gate-policy.js';
@@ -470,13 +471,13 @@ export const DAG_LIVE_DEFAULT_LIMITS: Pick<DagLiveApproval, 'budget' | 'priceBou
   taskDeadlineMs: 120_000,
 };
 /** Unsigned approval skeleton: every `<...>` value must be filled in and reviewed by the promotion owner. */
-export function dagLiveApprovalTemplate(workload: DagLiveWorkload, preregistration: DagLivePreregistration): Record<string, unknown> {
+export function dagLiveApprovalTemplate(workload: DagLiveWorkload, preregistration: DagLivePreregistration, env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
   return { schemaVersion: 'dag-live-approval/v1', approved: '<true once reviewed>', reviewer: preregistration.promotionOwner, stagingHost: 'titan',
     runId: '<unique-run-id>', sourceCommit: '<exact 40-hex commit>', exactHeadCi: '<green CI run URL for that commit>', model: '<pinned Jev model id>',
     apiRevision: 'v1', region: '<recorded deployment region>', secretServiceReference: 'openbao.typesafe.jev.api-key',
     credentialResolverDigest: '<sha256 of tools/decision/jev-openbao-credential.mjs>', workloadDigest: dagLiveDigest(workload),
     preregistrationDigest: dagLiveDigest(preregistration), ...structuredClone(DAG_LIVE_DEFAULT_LIMITS),
-    secretService: { origin: 'https://rca-g2.s9.internal:8200', secretPathDigest: dagLiveSecretPathDigest('kv_internal/data/typesafe/jev/api-key') } };
+    secretService: dagLiveSecretService(env) };
 }
 
 export interface DagLiveArmResult {

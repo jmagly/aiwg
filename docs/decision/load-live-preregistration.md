@@ -72,7 +72,7 @@ node tools/decision/load-qualification.mjs --live --manifest docs/decision/load-
 Replace each angle-bracket placeholder with its approved value, quoting values
 containing spaces. The caller supplies `AIWG_JEV_LOAD_API_KEY` in the process
 environment at execution time through the scoped secret-service reader for
-`kv_internal/typesafe/jev/api-key`. Use only that approved logical credential.
+`kv_example/typesafe/jev/api-key`. Use only that approved logical credential.
 The runner never reads credential files. Never put its value in a command,
 file, log, digest, or evidence record. The command reads existing sourced
 `decision.ask.cost` pricing from project configuration; it does not refresh

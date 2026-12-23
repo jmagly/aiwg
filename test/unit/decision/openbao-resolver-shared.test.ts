@@ -18,6 +18,7 @@ import { appRoleTokenProvider, createOpenBaoKvResolver, CredentialResolutionErro
   httpsRequestOptions } from '../../../tools/decision/openbao-kv-credential-resolver.mjs';
 
 const BAO_ORIGIN = 'https://bao.example.invalid';
+// Synthetic vault locator fixture; no host credential is used.
 const SECRET_PATH = 'kv_internal/data/typesafe/jev/api-key';
 const SECRET_SERVICE = { origin: BAO_ORIGIN,
   secretPathDigest: `sha256:${createHash('sha256').update(SECRET_PATH).digest('hex')}` };
@@ -178,7 +179,7 @@ describe('both live-run paths delegate to the one implementation (#2798)', () =>
           ? { status: 204, body: Buffer.alloc(0) }
           : { status: 200, body: Buffer.from(JSON.stringify({ data: { data: { token: 'delegated-key' } } })) });
         const resolveD12 = createOpenBaoJevResolver({ pin: SECRET_SERVICE,
-          env: { BAO_ADDR: BAO_ORIGIN, AIWG_OPENBAO_TOKEN_HELPER: path, HELPER_TOKEN: 'delegated-token', HELPER_LOG: log },
+          env: { BAO_ADDR: BAO_ORIGIN, AIWG_JEV_OPENBAO_SECRET_PATH: SECRET_PATH, AIWG_OPENBAO_TOKEN_HELPER: path, HELPER_TOKEN: 'delegated-token', HELPER_LOG: log },
           request });
         expect(new TextDecoder().decode(await resolveD12(JEV_SECRET_REFERENCE))).toBe('delegated-key');
         expect(await argvLines(log)).toEqual([
@@ -196,7 +197,7 @@ describe('both live-run paths delegate to the one implementation (#2798)', () =>
         .rejects.toMatchObject({ name: 'CredentialResolutionError', category: 'failed' });
       const request = vi.fn();
       const resolveD12 = createOpenBaoJevResolver({ pin: SECRET_SERVICE,
-        env: { BAO_ADDR: BAO_ORIGIN, AIWG_OPENBAO_TOKEN_HELPER: path }, request });
+        env: { BAO_ADDR: BAO_ORIGIN, AIWG_JEV_OPENBAO_SECRET_PATH: SECRET_PATH, AIWG_OPENBAO_TOKEN_HELPER: path }, request });
       await expect(resolveD12(JEV_SECRET_REFERENCE)).rejects.toThrow('(login)');
       expect(request).not.toHaveBeenCalled();
     } finally { await rm(dir, { recursive: true, force: true }); }

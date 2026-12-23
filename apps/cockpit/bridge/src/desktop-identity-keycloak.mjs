@@ -6,14 +6,12 @@
 // login evidence signature against the realm JWKS, and mints the gateway
 // delegation through RFC 8693 token exchange so the gateway can verify it on
 // its own. The Bridge client secret is read from a mode-0600 file at point of
-// use and never logged or returned. Section9 realm defaults come from itops
-// (`config/matric-user-secrets.yaml`, `configs/keycloak/realms/section9.json`).
+// use and never logged or returned. The realm issuer is supplied by the host.
 
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { createDesktopIssuerTransport } from './desktop-issuer-transport.mjs';
 
-export const SECTION9_ISSUER = 'https://auth.s9.internal/realms/section9';
 export const DESKTOP_ACTIONS = Object.freeze(['view', 'create', 'close', 'attach', 'control', 'observe']);
 /** Default section9 group → desktop action mapping; override with `groupActions`. */
 export const SECTION9_GROUP_ACTIONS = Object.freeze({
@@ -116,12 +114,12 @@ export async function backchannelLogoutSelector(logoutToken, { issuer, audience,
 }
 
 /**
- * Build the verifier. Required: `audience` (exact `aud` the Bridge login client
+ * Build the verifier. Required: `issuer` (HTTPS realm URL), `audience` (exact `aud` the Bridge login client
  * receives), `clientId`, `clientSecretFile` (mode 0600), `delegationAudience`
  * (the gateway client id the exchanged token is minted for).
  */
 export function createKeycloakDesktopVerifier({
-  issuer = SECTION9_ISSUER,
+  issuer,
   audience,
   clientId,
   clientSecretFile,

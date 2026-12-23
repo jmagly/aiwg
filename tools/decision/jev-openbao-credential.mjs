@@ -22,25 +22,23 @@
  * token is requested, so a token can never be sent to another host or read another secret.
  *
  * Host configuration (read at call time, and checked against the pin):
- * - `BAO_ADDR`: HTTPS OpenBao origin (default https://rca-g2.s9.internal:8200).
+ * - `BAO_ADDR`: required HTTPS OpenBao origin.
  * - `BAO_CACERT`: optional PEM file for an internal CA. Verification is always on;
  *   `NODE_TLS_REJECT_UNAUTHORIZED=0` is refused.
- * - `AIWG_OPENBAO_TOKEN_HELPER`: optional absolute helper path
- *   (default ~/dev/itops/scripts/lib/openbao-token.sh), invoked as `bash HELPER approle NAME`.
- * - `AIWG_JEV_OPENBAO_SECRET_PATH`: optional KV v2 locator (default kv_internal/data/typesafe/jev/api-key).
+ * - `AIWG_OPENBAO_TOKEN_HELPER`: required absolute helper path,
+ *   invoked as `bash HELPER approle NAME`.
+ * - `AIWG_JEV_OPENBAO_SECRET_PATH`: required KV v2 locator.
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
-import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute } from 'node:path';
 
 /** Logical DecisionBinding credentialRef; only this resolver maps it to the OpenBao secret. */
 export const JEV_SECRET_REFERENCE = 'openbao.typesafe.jev.api-key';
 const APPROLE = 'aiwg-jev-reader';
 const FIELD = 'token';
-const DEFAULT_SECRET_PATH = 'kv_internal/data/typesafe/jev/api-key';
 const SECRET_PATH = /^[a-z0-9_-]+\/data\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/;
 const CLIENT_TOKEN = /^[A-Za-z0-9._-]{8,512}$/;
 /** A value that is safe to place in a header, so an unexpected token can still be revoked. */
@@ -128,7 +126,7 @@ export function kvEnvelopeData(payload) {
 
 /** Runs the host AppRole helper; the client token only travels through the stdout pipe. */
 function acquireAppRoleToken(approle, { env, timeoutMs }) {
-  const helper = env.AIWG_OPENBAO_TOKEN_HELPER ?? join(homedir(), 'dev/itops/scripts/lib/openbao-token.sh');
+  const helper = env.AIWG_OPENBAO_TOKEN_HELPER;
   if (typeof helper !== 'string' || !isAbsolute(helper)) return Promise.reject(new JevResolverError('configuration'));
   return runApproleTokenHelper(helper, approle, { env, timeoutMs }).then(
     token => token,
@@ -143,7 +141,7 @@ function verifiedRequest(url, options) {
 
 function baoOrigin(value) {
   let url;
-  try { url = new URL(String(value ?? 'https://rca-g2.s9.internal:8200')); } catch { throw new JevResolverError('configuration'); }
+  try { url = new URL(String(value)); } catch { throw new JevResolverError('configuration'); }
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || !['', '/'].includes(url.pathname)) {
     throw new JevResolverError('configuration');
   }
@@ -160,8 +158,9 @@ export function createOpenBaoJevResolver({ pin, env = process.env, acquireToken 
     if (isTlsVerificationDisabled(env)) throw new JevResolverError('configuration');
     if (!pin || typeof pin !== 'object' || !DIGEST.test(String(pin.secretPathDigest))) throw new JevResolverError('configuration');
     const origin = baoOrigin(env.BAO_ADDR);
-    const secretPath = env.AIWG_JEV_OPENBAO_SECRET_PATH ?? DEFAULT_SECRET_PATH;
-    if (!SECRET_PATH.test(secretPath)) throw new JevResolverError('configuration');
+    const secretPath = env.AIWG_JEV_OPENBAO_SECRET_PATH;
+    if (typeof secretPath !== 'string' || !SECRET_PATH.test(secretPath)) throw new JevResolverError('configuration');
+    if (typeof env.AIWG_OPENBAO_TOKEN_HELPER !== 'string' || !isAbsolute(env.AIWG_OPENBAO_TOKEN_HELPER)) throw new JevResolverError('configuration');
     // Refuse before any token exists: the origin and path must be exactly the approved ones.
     if (origin !== baoOrigin(pin.origin) || String(pin.origin) !== origin || secretPathDigest(secretPath) !== pin.secretPathDigest) {
       throw new JevResolverError('configuration');
