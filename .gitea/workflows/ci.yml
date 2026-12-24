@@ -184,6 +184,9 @@ jobs:
         # Offline, read-only regeneration into a temporary directory.
         run: npm run lint:plugin-copies
 
+      - name: Lint shipped source links (#5101)
+        run: npm run lint:links
+
       - name: Lint plugin links and provider context (#3745)
         run: |
           npm run lint:plugin-links

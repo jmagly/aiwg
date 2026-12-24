@@ -19,7 +19,7 @@ commandHint:
 
 # Issue Create
 
-Load referenced skills via `aiwg discover "<capability>"` then `aiwg show skill <name> --body`; follow the [skill-discovery rule](../../../addons/aiwg-utils/rules/skill-discovery.md).
+Load referenced skills via `aiwg discover "<capability>"` then `aiwg show skill <name> --body`; follow the [skill-discovery rule](../../../../addons/aiwg-utils/rules/skill-discovery.md).
 
 ## Output template
 

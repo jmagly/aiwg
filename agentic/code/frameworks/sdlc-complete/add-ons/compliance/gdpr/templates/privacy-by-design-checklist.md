@@ -160,7 +160,7 @@ See **Security Measures** section below (Art. 32 compliance).
 - [ ] **Contact Info**: Privacy Officer/DPO contact info prominently displayed
 
 **Examples**:
-- Registration form: "We use your email for account creation and security. We will not send marketing emails unless you opt-in. [Learn more](privacy-notice)"
+- Registration form: "We use your email for account creation and security. We will not send marketing emails unless you opt-in. `[Learn more](privacy-notice)`"
 
 ### User Control (Preference Center)
 

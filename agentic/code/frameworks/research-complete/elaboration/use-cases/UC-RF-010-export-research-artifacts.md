@@ -483,7 +483,7 @@ User export request OR integration with external tool (e.g., Obsidian vault sync
 
 ## 15. References
 
-- [UC-RF-007: Archive Research Artifacts](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-007-archive-research-artifacts.md)
+- [UC-RF-007: Archive Research Artifacts](UC-RF-007-archive-research-artifacts.md)
 - [BibTeX Format](http://www.bibtex.org/Format/) - BibTeX specification
 - [CSL JSON Schema](https://citeproc-js.readthedocs.io/en/latest/csl-json/markup.html) - Citation Style Language
 - [Obsidian Format](https://help.obsidian.md/Editing+and+formatting/Basic+formatting+syntax) - Markdown with wikilinks

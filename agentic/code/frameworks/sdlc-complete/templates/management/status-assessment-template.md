@@ -231,9 +231,9 @@ Coverage: 85% ████████░░ ↑ +3% from last week ✓
 
 **Related Artifacts**:
 
-- [Iteration Plan (Iter-3)](./iteration-plan-iter3.md)
-- [Risk List](./risk-list.md)
-- [Measurement Plan](./measurement-plan.md)
+- [Iteration Plan (Iter-3)](./iteration-plan-template.md)
+- [Risk List](./risk-list-template.md)
+- [Measurement Plan](./measurement-plan-template.md)
 
 **Next Status Assessment**: 2025-10-22 (weekly)
 

@@ -13,7 +13,7 @@ register guidance; an author-approved writer sidecar supplies personal preferenc
 Neither identifies authorship or guarantees quality. See the [rollout matrix](rollout.md):
 all five channels are available to participating consumers, with **no qualified slices**.
 
-> **First time using AIWG?** Begin with [Install, Connect, and Verify](../../getting-started/install-connect-verify.md).
+> **First time using AIWG?** Begin with [Install, Connect, and Verify](../../../../../docs/getting-started/install-connect-verify.md).
 
 ## Run the packaged examples
 

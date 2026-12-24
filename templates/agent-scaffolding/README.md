@@ -1,6 +1,6 @@
 # Agent Scaffolding Templates
 
-Ready-to-use templates for creating production-grade agents following the [Agent Design Bible](../../docs/AGENT-DESIGN.md).
+Ready-to-use templates for creating production-grade agents following the [Agent Design Bible](../../docs/frameworks/sdlc-complete/agent-design.md).
 
 ## Template Selection Guide
 

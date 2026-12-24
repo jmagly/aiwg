@@ -136,8 +136,8 @@ source ~/.bash_aliases
 
 ### Related Topics
 
-- [Path Issues](docs/troubleshooting/path-issues.md)
-- [Deployment Issues](docs/troubleshooting/deployment-issues.md)
+- [Path Issues](../../../../../../docs/troubleshooting/path-issues.md)
+- [Deployment Issues](../../../../../../docs/troubleshooting/deployment-issues.md)
 
 ---
 *Source: docs/troubleshooting/setup-issues.md*
@@ -176,8 +176,8 @@ See the complete natural language guide for 70+ supported phrases.
 
 ### Related Topics
 
-- [SDLC Framework](agentic/code/frameworks/sdlc-complete/README.md)
-- [Quickstart Guide](docs/quickstart-sdlc.md)
+- [SDLC Framework](../../README.md)
+- [Quickstart Guide](../../../../../../docs/quickstart-sdlc.md)
 
 ---
 *Source: agentic/code/frameworks/sdlc-complete/docs/simple-language-translations.md*

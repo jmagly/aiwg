@@ -456,7 +456,7 @@ Integration completion OR periodic schedule (daily/weekly/monthly) OR manual use
 
 ## 15. References
 
-- [UC-RF-004: Integrate Research Sources](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-004-integrate-sources.md)
+- [UC-RF-004: Integrate Research Sources](UC-RF-004-integrate-citations.md)
 - [OAIS Reference Model (ISO 14721)](https://www.iso.org/standard/57284.html) - Archival standard
 - [Dublin Core Metadata](https://www.dublincore.org/) - Descriptive metadata standard
 - [PREMIS Data Dictionary](https://www.loc.gov/standards/premis/) - Preservation metadata standard
