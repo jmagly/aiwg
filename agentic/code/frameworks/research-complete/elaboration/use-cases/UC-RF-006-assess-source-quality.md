@@ -383,7 +383,7 @@ Quality Agent invoked after source documentation completes OR user manually requ
 
 ## 15. References
 
-- [UC-RF-003: Document Research Sources](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-003-document-sources.md)
+- [UC-RF-003: Document Research Sources](UC-RF-003-document-research-paper.md)
 - [GRADE Framework](https://www.gradeworkinggroup.org/) - Quality assessment standard
 - [FAIR Principles](https://www.go-fair.org/fair-principles/) - Data quality standard
 - Quality Agent Definition (to be created)

@@ -17,7 +17,7 @@ commandHint:
 This verification workflow remains active. Dataset Intelligence can project
 links into its ledger, but a mention is not verified traceability and a
 verified link without a run identity remains inferred. See the [dataset
-migration guide](../../../addons/dataset-intelligence/docs/migration-guide.md).
+migration guide](../../../../addons/dataset-intelligence/docs/migration-guide.md).
 
 ## Task
 

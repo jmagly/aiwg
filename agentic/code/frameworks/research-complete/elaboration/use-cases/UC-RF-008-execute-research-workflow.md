@@ -439,12 +439,12 @@ User requests complex research workflow: `/research-workflow "topic" --deliverab
 
 ## 15. References
 
-- [UC-RF-001: Discover Research Sources](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-001-discover-sources.md)
-- [UC-RF-002: Acquire Research Sources](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-002-acquire-sources.md)
-- [UC-RF-003: Document Research Sources](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-003-document-sources.md)
-- [UC-RF-006: Assess Source Quality](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-006-assess-source-quality.md)
-- [UC-RF-004: Integrate Research Sources](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-004-integrate-sources.md)
-- [UC-RF-007: Archive Research Artifacts](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-007-archive-research-artifacts.md)
+- [UC-RF-001: Discover Research Sources](UC-RF-001-discover-research-papers.md)
+- [UC-RF-002: Acquire Research Sources](UC-RF-002-acquire-research-source.md)
+- [UC-RF-003: Document Research Sources](UC-RF-003-document-research-paper.md)
+- [UC-RF-006: Assess Source Quality](UC-RF-006-assess-source-quality.md)
+- [UC-RF-004: Integrate Research Sources](UC-RF-004-integrate-citations.md)
+- [UC-RF-007: Archive Research Artifacts](UC-RF-007-archive-research-artifacts.md)
 - Workflow Agent Definition (to be created)
 
 ---

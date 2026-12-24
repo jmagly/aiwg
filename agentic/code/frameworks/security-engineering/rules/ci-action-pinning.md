@@ -42,7 +42,7 @@ paths: [ .github/workflows/**, .gitea/workflows/**, .gitlab-ci.yml, .gitlab/ci/*
 
 CI workflows execute third-party code with broad permissions on every push. A workflow that references `actions/checkout@v4` or `node:24` resolves the reference at run time — the bytes that execute today are not guaranteed to be the bytes that execute tomorrow. Anyone who can move the `v4` tag (a GitHub Action maintainer compromise, a registry account takeover, a published-but-malicious update) silently runs new code in your CI. Pinning by immutable digest closes this attack surface.
 
-This is the same standard AIWG applies to its own CI per [`dev-idempotent-builds.md`](.claude/rules/dev-idempotent-builds.md) rule 2 ("no `:latest` in production"). B3 extends the standard to user projects as a deployable rule.
+This is the same standard AIWG applies to its own CI per [`dev-idempotent-builds.md`](https://github.com/jmagly/aiwg/blob/main/agentic/code/extensions/dev/rules/dev-idempotent-builds.md) rule 2 ("no `:latest` in production"). B3 extends the standard to user projects as a deployable rule.
 
 ## Mandatory Rules
 
@@ -167,7 +167,7 @@ Pin-bump cost is low (one curl/git ls-remote command); incident cost from an unp
 
 ## References
 
-- [`dev-idempotent-builds.md`](.claude/rules/dev-idempotent-builds.md) — base rule on reproducible builds
+- [`dev-idempotent-builds.md`](https://github.com/jmagly/aiwg/blob/main/agentic/code/extensions/dev/rules/dev-idempotent-builds.md) — base rule on reproducible builds
 - AIWG's own pin manifest: `ci/digests.txt`
 - Defenses brief C7 (action pinning) and C8 (container pinning)
 - Shai-Hulud worm post-mortem references

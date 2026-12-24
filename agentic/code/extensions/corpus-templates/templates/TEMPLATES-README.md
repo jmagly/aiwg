@@ -116,6 +116,6 @@ The `pdf_hash` field is the load-bearing integrity check — verify with `sha256
 
 ## Related templates
 
-- [`../citations/TEMPLATE-citations.md`](../citations/TEMPLATE-citations.md) — citation sidecar (Outgoing + Incoming tables) — pending creation
-- [`../radar/TEMPLATE-radar.md`](../radar/TEMPLATE-radar.md) — radar sidecar (GRADE re-assessment + signals + refresh history)
-- [`../profiles/TEMPLATE-profile.md`](../profiles/TEMPLATE-profile.md) — entity profile (people / orgs / funders / groups)
+- [`../citations/TEMPLATE-citations.md`](TEMPLATE-citations.md) — citation sidecar (Outgoing + Incoming tables) — pending creation
+- [`../radar/TEMPLATE-radar.md`](../../../frameworks/research-complete/templates/radar-sidecar.md) — radar sidecar (GRADE re-assessment + signals + refresh history)
+- [`../profiles/TEMPLATE-profile.md`](../../../frameworks/research-complete/templates/entity-profile.md) — entity profile (people / orgs / funders / groups)

@@ -32,7 +32,7 @@ or publication.
 The [prompt-based quickstart](quickstart.md) provides focused asks for source
 review, public records, meetings, procurement, local resources, corrections,
 and publication. Direct setup and gate syntax is isolated in the
-[Civic Action CLI reference](../../cli/reference.md#civic-action)
+[Civic Action CLI reference](https://github.com/jmagly/aiwg/blob/main/docs/cli/reference.md#civic-action)
 for advanced operators and automation.
 
 ## Safety and evidence model

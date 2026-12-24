@@ -31,6 +31,9 @@ describe('root gate script lane parity', () => {
     const contextSizes = report.records.find(row => row.script === 'lint:context-sizes');
     expect(contextSizes.workflows.length).toBeGreaterThan(0);
     expect(contextSizes.exemption).toBeUndefined();
+    const links = report.records.find(row => row.script === 'lint:links');
+    expect(links.workflows).toContain('.gitea/workflows/ci.yml#test');
+    expect(links.exemption).toBeUndefined();
   });
 
   it('rejects an unlisted unwired script and accepts a reasoned exception', () => {

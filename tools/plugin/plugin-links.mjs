@@ -1,6 +1,7 @@
 /** Markdown payload-link inventory. No checkout existence can satisfy a plugin link. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // Mask code/comments without changing offsets, so diagnostics retain source lines.
 function prose(body) {
@@ -13,8 +14,9 @@ function prose(body) {
         return ' '.repeat(line.length);
       }
       if (marker) { fence = marker[1]; return ' '.repeat(line.length); }
-      return line.replace(/(`+)[^]*?\1/g, text => ' '.repeat(text.length));
-    }).join('\n');
+      return line;
+    }).join('\n').replace(/(`+)(?!`)([^]*?[^`])\1(?!`)/g,
+      text => text.replace(/[^\n]/g, ' '));
 }
 
 export function markdownLinks(body) {
@@ -74,9 +76,46 @@ export function reportPluginLinks(pluginDir, log = console.warn) {
   return offenders;
 }
 
+/** Check shipped source Markdown using the same parser as plugin payloads. */
+export function checkSourceLinks(repoRoot) {
+  const roots = ['frameworks', 'addons', 'extensions', 'agents', 'behaviors', 'providers']
+    .map(name => `agentic/code/${name}`).concat('templates');
+  const report = { files: 0, links: 0, broken: [] };
+  function visit(dir) {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) visit(file);
+      else if (entry.isFile() && /\.md$/i.test(entry.name)) {
+        report.files++;
+        for (const { target, line } of markdownLinks(fs.readFileSync(file, 'utf8'))) {
+          if (/^(?:[a-z][\w+.-]*:|\/|#)/i.test(target)) continue;
+          let destination;
+          try { destination = decodeURIComponent(target.split(/[?#]/)[0]).replace(/\\([ ()])/g, '$1'); }
+          catch { destination = target.split(/[?#]/)[0]; }
+          if (!destination || /[<>{}$*]|(?:^|\/)path\/to(?:\/|$)/.test(destination)
+              || /^(?:url)$/i.test(destination)
+              || /(?:^|\/)(?:REF-(?:XXX|YYY)[^/]*|PROF-[A-Z]-slug(?:\.md)?)(?:\/|$)/.test(destination)) continue;
+          report.links++;
+          if (!fs.existsSync(path.resolve(path.dirname(file), destination))) {
+            report.broken.push({ file: path.relative(repoRoot, file).split(path.sep).join('/'), line, target, reason: 'missing-target' });
+          }
+        }
+      }
+    }
+  }
+  for (const root of roots) visit(path.join(repoRoot, root));
+  return report;
+}
+
 // Published cross-component docs are available independently of plugin installs.
 // These aliases also repair historical framework-relative paths in source skills.
 const PUBLISHED_LINKS = {
+  '../../../../addons/aiwg-utils/rules/skill-discovery.md': 'agentic/code/addons/aiwg-utils/rules/skill-discovery.md',
+  '../../../aiwg-utils/rules/skill-discovery.md': 'agentic/code/addons/aiwg-utils/rules/skill-discovery.md',
+  '../../../../addons/aiwg-utils/rules/sdlc-right-sizing.md': 'agentic/code/addons/aiwg-utils/rules/sdlc-right-sizing.md',
+  '../../../../addons/dataset-intelligence/docs/migration-guide.md': 'agentic/code/addons/dataset-intelligence/docs/migration-guide.md',
+  '../../dataset-intelligence/docs/migration-guide.md': 'agentic/code/addons/dataset-intelligence/docs/migration-guide.md',
   '../../../addons/aiwg-utils/rules/skill-discovery.md': 'agentic/code/addons/aiwg-utils/rules/skill-discovery.md',
   '../../../addons/aiwg-utils/rules/sdlc-right-sizing.md': 'agentic/code/addons/aiwg-utils/rules/sdlc-right-sizing.md',
   '../../../addons/dataset-intelligence/docs/migration-guide.md': 'agentic/code/addons/dataset-intelligence/docs/migration-guide.md',
@@ -114,4 +153,15 @@ export function rewritePublishedMarkdown(body, file, payloadRoot, repoRoot = pat
     rewritten = rewritten.slice(0, link.start) + url + rewritten.slice(link.start + link.target.length);
   }
   return rewritten;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const root = process.argv.slice(2).find(arg => !arg.startsWith('--'));
+  const report = checkSourceLinks(path.resolve(root || path.join(import.meta.dirname, '../..')));
+  if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 2));
+  else {
+    for (const item of report.broken) console.log(`${item.file}:${item.line}: ${item.target}`);
+    console.log(`${report.files} files, ${report.links} relative links, ${report.broken.length} broken`);
+  }
+  process.exitCode = report.broken.length ? 1 : 0;
 }

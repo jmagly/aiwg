@@ -385,8 +385,8 @@ Manual user request OR automated coverage threshold check
 
 ## 15. References
 
-- [UC-RF-001: Discover Research Sources](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-001-discover-sources.md)
-- [UC-RF-003: Document Research Sources](.aiwg/flows/research-framework/elaboration/use-cases/UC-RF-003-document-sources.md)
+- [UC-RF-001: Discover Research Sources](UC-RF-001-discover-research-papers.md)
+- [UC-RF-003: Document Research Sources](UC-RF-003-document-research-paper.md)
 - Gap Analysis Agent Definition (to be created)
 
 ---

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { rewritePublishedLinks, writeCanonicalScriptWrappers } from '../../../tools/plugin/package-plugins.mjs';
-import { checkPluginLinks, markdownLinks, reportPluginLinks, rewritePublishedMarkdown } from '../../../tools/plugin/plugin-links.mjs';
+import { checkSourceLinks, checkPluginLinks, markdownLinks, reportPluginLinks, rewritePublishedMarkdown } from '../../../tools/plugin/plugin-links.mjs';
 
 const temporary = [];
 afterEach(() => { for (const dir of temporary.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
@@ -17,6 +17,35 @@ function fixture() {
 }
 
 describe('plugin payload links (#3204)', () => {
+  it('checks shipped source roots and excludes examples and placeholder destinations', () => {
+    const { parent } = fixture();
+    for (const root of ['frameworks', 'addons', 'extensions', 'agents', 'behaviors', 'providers']) {
+      const dir = path.join(parent, 'agentic/code', root);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'README.md'), '[missing](absent.md)');
+    }
+    fs.mkdirSync(path.join(parent, 'templates'));
+    fs.writeFileSync(path.join(parent, 'templates/real doc.md'), 'target');
+    fs.writeFileSync(path.join(parent, 'templates/README.md'), [
+      '[valid](<real doc.md>) [encoded](real%20doc.md#heading)',
+      '[absolute](/site/page) [web](https://example.com) [anchor](#local)',
+      '[angle](<path/<name>.md>) [brace]({name}.md) [sample](path/to/file.md)',
+      '[url](URL) [wildcard](../REF-XXX-*.md) [ref](../REF-XXX-citations.md) [profile](../PROF-O-slug.md)',
+      '``[inline](missing.md)\n[continued](missing.md)``',
+      '~~~md\n[fenced](missing.md)\n~~~',
+      '[ref]: missing.md "Title"',
+    ].join('\n'));
+    fs.writeFileSync(path.join(parent, 'README.md'), '[outside scan](missing.md)');
+    const report = checkSourceLinks(parent);
+    expect(report.files).toBe(8);
+    expect(report.links).toBe(9);
+    expect(report.broken).toHaveLength(7);
+    expect(report.broken.at(-1)).toMatchObject({ file: 'templates/README.md', line: 10, target: 'missing.md' });
+    const cli = spawnSync(process.execPath, [path.resolve('tools/plugin/plugin-links.mjs'), parent, '--json'], { encoding: 'utf8', timeout: 10_000 });
+    expect(cli.status).toBe(1);
+    expect(JSON.parse(cli.stdout)).toEqual(report);
+  });
+
   it('reports checkout-only paths even when the target exists', () => {
     const { parent, root, skill } = fixture();
     fs.writeFileSync(path.join(parent, 'checkout.md'), 'outside');

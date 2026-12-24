@@ -1,7 +1,7 @@
 # Dataset Intelligence Quickstart
 
 For installation and initial provider connection, begin with the canonical
-[install, connect, and verify guide](../../getting-started/install-connect-verify.md).
+[install, connect, and verify guide](https://github.com/jmagly/aiwg/blob/main/docs/getting-started/install-connect-verify.md).
 
 ## Start in ordinary language
 
