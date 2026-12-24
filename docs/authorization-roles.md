@@ -1,5 +1,8 @@
 # Signed access roles
 
+> Explain my project’s roles and tiers. Show permissions before requesting approval.
+
+Choose custody in [key storage options](security/key-storage-options.md) and [hardware keys](security/hardware-keys/index.md).
 Moving an older project over? Start with the read-only
 [adoption plan](configuration/hitl-authorization.md#move-an-older-project-to-the-current-authorization-model).
 OpsRole and WorkflowRole limit tools, paths, blast radius, HITL, gates and audit; selection roles choose a model.
@@ -69,15 +72,12 @@ approving signed roles.` A mode-0644 key file reports `can't read: wrong
 permissions` and gives `chmod 600 <path>` as the fix. Symlinks, non-files and
 missing files each have their own cause and recovery step.
 
-A single `effects.keyProvider.path` shares one file between the legacy custom
-and delivery ledgers. To separate them, set `effects.keyProvider.type` to
-`credential-store` and remove `effects.keyProvider.path` and
-`effects.keyProvider.account`; default accounts differ by subsystem. With the
-shared file available, the legacy approval key can be `ready` before the custom
-ledger exists: `The ledger is created on first signing.` With separate
-credential-store accounts and only delivery initialized, status says only the
-worker check key exists. Registered ledgers require explicit initialization.
-Status, init and list all accept `--json` and `--format json`.
+A legacy file setup may share its key between approval and worker ledgers.
+Strict approvals require a separate approval key. Follow the
+[key storage guide](security/key-storage-options.md) and the status command's
+reviewed setup path before changing an enrolled source. Registered ledgers
+require explicit initialization. Status, init and list accept `--json` and
+`--format json`.
 
 Preview a role without recording any authority:
 

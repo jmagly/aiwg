@@ -50,6 +50,9 @@
     "cli/install-and-repair",
     "cli/reference",
     "security/supply-chain-hardening",
+    "security/key-storage-options",
+    "security/hardware-keys",
+    "security/hardware-keys/yubikey-piv",
     "research/asset-authenticity-and-provenance",
     "architecture/adr-cross-asset-attestation-envelope",
     "architecture/adr-effect-ledger",
@@ -1426,9 +1429,30 @@
       "parent": "reference"
     },
     {
+      "id": "security/key-storage-options",
+      "title": "Choose Where to Keep Your Signing Keys",
+      "summary": "Compare file, adopted keychain, transit, TPM and hardware custody with current availability",
+      "file": "security/key-storage-options.md",
+      "parent": "reference"
+    },
+    {
+      "id": "security/hardware-keys",
+      "title": "Hardware Keys for Approvals",
+      "summary": "Understand hardware custody, device requirements and current release status",
+      "file": "security/hardware-keys/index.md",
+      "parent": "reference"
+    },
+    {
+      "id": "security/hardware-keys/yubikey-piv",
+      "title": "Use a YubiKey with PIV",
+      "summary": "Prepare for PIN and touch approvals, multiple keys, loss and troubleshooting",
+      "file": "security/hardware-keys/yubikey-piv.md",
+      "parent": "reference"
+    },
+    {
       "id": "security/effect-key-sources",
       "title": "Signing Key Sources",
-      "summary": "Read the signing key from a vault, TPM-sealed credential or password manager",
+      "summary": "Technical reference for exported signing sources, their release gates and operator checks",
       "file": "security/effect-key-sources.md",
       "parent": "reference"
     },

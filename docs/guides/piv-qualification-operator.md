@@ -1,15 +1,24 @@
+# Qualify the YubiKey PIV signer on titan
+
+> Help me review the isolated PIV qualification plan. Check the disposable
+> account, preprovisioned test token and pinned tools before any device access.
+
+For device requirements, approval behavior, spare keys and loss handling, read
+[the YubiKey PIV guide](../security/hardware-keys/yubikey-piv.md).
+This runbook owns the isolated operator test procedure.
+
 Hardware signing remains release-disabled: `HARDWARE_SIGNING_QUALIFIED = false`. Selection, strict enrollment and tool resolution refuse `HARDWARE_SIGNING_NOT_QUALIFIED` outside the qualification script's exact, expiring in-process candidate scope. An operator-accepted report cannot open this switch. A separate PR must review real titan evidence before enabling production hardware signing.
 
-Titan operator run, from a fresh disposable account. This worker has not accessed a device. Use a reviewed build at `/opt/aiwg`, a reviewed Python/ykman/libykcs11 closure, and a dedicated disposable token with P-256 slot 9a and Ed25519 slot 9c preprovisioned by the operator, both PIN Always/touch Always. Never reset/import/generate/overwrite token keys during qualification. No production homes, key stores or agent sockets may be accessible to this account. Administrator grants narrow PCSC access for that token.
+Titan operator run, from a fresh disposable account. Use a reviewed build at `/opt/aiwg`, a reviewed Python/ykman/libykcs11 closure, and a dedicated disposable token with P-256 slot 9a and Ed25519 slot 9c preprovisioned by the operator, both PIN Always/touch Always. Never reset/import/generate/overwrite token keys during qualification. No production homes, key stores or agent sockets may be accessible to this account. Administrator grants narrow PCSC access for that token.
 
-Before the isolated run, an administrator checks the Ubuntu package name (libykcs11 is not installed on titan):
+Before the isolated run, an administrator checks the installed Ubuntu packages:
 
 ```sh
 apt-cache policy ykcs11
 dpkg-query -W ykcs11 yubico-piv-tool libykpiv2
 ```
 
-The shared-library package is **`ykcs11`**, not `libykcs11`. Review the selected vendor version and arrange its installation outside this qualification run. Do not substitute OpenSC. This worker performed no installation or device access.
+The shared-library package is **`ykcs11`**, not `libykcs11`. Review the selected vendor version and arrange its installation outside this qualification run. Do not substitute OpenSC.
 
 As administrator:
 
@@ -51,7 +60,7 @@ Prepare reviewed mode-0600 public `evidence/python-tool.json` and `evidence/modu
 
 Likewise, the registered `libykcs11.so` and explicit dependency descriptors are hash-pinned, while its transitive dynamic-loader closure is protected by root ownership, not an exhaustive hash manifest. Inspect `readelf -d` for the selected installed build, recursively including libykpiv, OpenSSL libcrypto, libpcsclite, libc and any additional dependencies that build declares; verify loader configuration, canonical paths and package ownership. Do not infer that the module hash pins those libraries.
 
-Vendor login ordering is **resolved** against Yubico/yubico-piv-tool tag [`yubico-piv-tool-2.7.2`](https://github.com/Yubico/yubico-piv-tool/tree/yubico-piv-tool-2.7.2), [the tagged commit](https://github.com/Yubico/yubico-piv-tool/commit/yubico-piv-tool-2.7.2), `ykcs11/ykcs11.c` (`C_Login` and `C_SignInit`). The registered-SPKI check precedes one `CKU_USER` login, `C_SignInit(CKM_EDDSA)`, one `CKU_CONTEXT_SPECIFIC` login from the same single operator PIN buffer, and `C_Sign`. Either login failure stops immediately; an incorrect USER PIN consumes exactly one VERIFY, with no context login or retry. Cleanup attempts Logout, CloseSession and Finalize before zeroing the buffer. Touch remains ALWAYS and occurs at `C_Sign`. Synthetic shims enforce the vendor state rules; real-device qualification remains separate. Ubuntu package: **ykcs11** (`apt-cache policy ykcs11`); arrange/review installation outside this worker.
+Vendor login ordering is **resolved** against Yubico/yubico-piv-tool tag [`yubico-piv-tool-2.7.2`](https://github.com/Yubico/yubico-piv-tool/tree/yubico-piv-tool-2.7.2), [the tagged commit](https://github.com/Yubico/yubico-piv-tool/commit/yubico-piv-tool-2.7.2), `ykcs11/ykcs11.c` (`C_Login` and `C_SignInit`). The registered-SPKI check precedes one `CKU_USER` login, `C_SignInit(CKM_EDDSA)`, one `CKU_CONTEXT_SPECIFIC` login from the same single operator PIN buffer, and `C_Sign`. Either login failure stops immediately; an incorrect USER PIN consumes exactly one VERIFY, with no context login or retry. Cleanup attempts Logout, CloseSession and Finalize before zeroing the buffer. Touch remains ALWAYS and occurs at `C_Sign`. Synthetic shims enforce the vendor state rules; real-device qualification remains separate from synthetic checks. Arrange installation outside the qualification run.
 
 Then:
 
@@ -80,7 +89,7 @@ Report each observed prompt/touch count (normally `1,0`); reconnect only when in
 
 Wrong PIN is excluded unless this run was explicitly started with `--test-wrong-pin-once`. With that flag, metadata must show at least three retries remaining and the operator must type `one-wrong-pin`. Make exactly one wrong attempt, never drain retries or test lockout. Successor/history remain not-run because §9.3 defines no successor-slot flag. The lost-quorum new-install/fresh-reapproval exercise is written to `run-*/lost-quorum.md` and recorded not-run.
 
-Review the final complete public report and type `accept-qualification`. Only then are the report and digest-linked hardware record written to `$PIV_FIXTURE/.config/aiwg/security/qualification/` (0700 directory/0600 files), and the qualification reference is attached through the existing public registry transaction. Review that final transaction too. Exit zero means the resolver accepted the resulting record inside this run’s candidate scope. After scope exit, the false release switch still refuses the record. An evidence report and nonzero exit mean the required gate did not finish; no mock or manually edited record may unblock it. Preserve this fixture and use a fresh disposable account/workspace for another run; no automatic authority reset is supplied.
+Review the final complete public report and type `accept-qualification`. Only then are the report and digest-linked hardware record written to `$PIV_FIXTURE/.config/aiwg/security/qualification/` (0700 directory/0600 files), and the qualification reference is attached through the existing public registry transaction. Review that final transaction too. Exit zero means the resolver accepted the resulting record inside this run’s candidate scope. After scope exit, the temporary candidate authority ends; see the current-status notice above. An evidence report and nonzero exit mean the required gate did not finish; no mock or manually edited record may unblock it. Preserve this fixture and use a fresh disposable account/workspace for another run; no automatic authority reset is supplied.
 
 No independent hardware attestation is claimed. The pinned helper's one-shot application behavior is measured; vendor-internal memory and physical behavior still require operator/vendor review. Never install the synthetic test records on titan.
 

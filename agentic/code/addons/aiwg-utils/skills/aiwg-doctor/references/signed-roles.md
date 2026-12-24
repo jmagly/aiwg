@@ -1,6 +1,27 @@
 <!-- Explain every keys-status branch and hand repairs back to the operator. -->
 # Signed-roles diagnostics
 
+## Choose key protection with the person
+
+Ask which protection level they want: a file they already hold, an existing OS
+keychain, server custody, host binding, or a physical approval step. Read
+`$AIWG_ROOT/docs/security/key-storage-options.md` before
+recommending a source. Offer only sources available for their signing use:
+file keys for new local setups, adopted older keychain keys, or an already
+registered and qualified OpenBao transit routine signer. The public CLI does
+not register/enroll new transit providers. Strict independent approvals accept
+file keys among available sources, and need an already registered distinct key.
+New keychain entries, TPM-sealed keys, KV and password-manager sources refuse.
+
+Use `$AIWG_ROOT/docs/security/hardware-keys/index.md` and
+`$AIWG_ROOT/docs/security/hardware-keys/yubikey-piv.md` to explain
+physical custody, PIN/touch, spare keys and loss. Hardware signing is release-disabled
+until separately enabled; do not offer it as working setup or run qualification
+as a repair. Each approved key needs its own entry; changing the authorized key
+set needs a new signed root. Break-glass needs a distinct key. Easier add/revoke
+with any registered key is planned, not available. Keep the execution and human
+handoff limits below.
+
 Run `aiwg effect keys status --json` from the project. The default host-registry
 check reads public metadata and never opens private keys. Explain the finding,
 its effect on approval signing, and the exact next command. A worker's redacted
@@ -86,7 +107,8 @@ contains other operations' states; these are all states emitted by keys status:
 Containers are unsupported for signing. One-person setup has no independent
 check. There is no lost-root-key recovery. A terminal flag cannot bypass
 `grant-required` policy. Grant creation requires native MCP confirmation;
-strict approval enrollment is not available yet.
+strict approval enrollment requires an already registered distinct source,
+current signed delegation and verified writers.
 
 ## Compatibility key-status report (schema: aiwg.effect.keys.status.v1)
 
@@ -136,4 +158,4 @@ do not silently separate keys or erase the active bindings.
 
 Sources: `src/effects/key-status*.ts`, `src/effects/host-registry/status*.ts`,
 `schemas/effects/HostKeyRegistry.v1.schema.json` ($defs.output),
-`docs/security/artifact-trust-operations.md`, `docs/cli/trust-reference.md`.
+`$AIWG_ROOT/docs/security/artifact-trust-operations.md`, `$AIWG_ROOT/docs/cli/trust-reference.md`.

@@ -1,6 +1,27 @@
 <!-- Guide signed-role setup through public previews and explicit human handoffs. -->
 # Signed roles: setup journey
 
+## Choose key protection with the person
+
+Ask which protection level they want: a file they already hold, an existing OS
+keychain, server custody, host binding, or a physical approval step. Read
+`$AIWG_ROOT/docs/security/key-storage-options.md` before
+recommending a source. Offer only sources available for their signing use:
+file keys for new local setups, adopted older keychain keys, or an already
+registered and qualified OpenBao transit routine signer. The public CLI does
+not register/enroll new transit providers. Strict independent approvals accept
+file keys among available sources, and need an already registered distinct key.
+New keychain entries, TPM-sealed keys, KV and password-manager sources refuse.
+
+Use `$AIWG_ROOT/docs/security/hardware-keys/index.md` and
+`$AIWG_ROOT/docs/security/hardware-keys/yubikey-piv.md` to explain
+physical custody, PIN/touch, spare keys and loss. Hardware signing is release-disabled
+until separately enabled; do not offer it as working setup or run qualification
+as a repair. Each approved key needs its own entry; changing the authorized key
+set needs a new signed root. Break-glass needs a distinct key. Easier add/revoke
+with any registered key is planned, not available. Keep the execution and human
+handoff limits below.
+
 Use this journey before generic installation repair. Explain what each step
 changes and why before showing its command. Run only read-only commands and
 `--dry-run` previews. A preview creates no files and grants no authority.
@@ -21,8 +42,8 @@ Windows signing refuses. macOS signing refuses until qualified. Containers
 are unsupported for signing. A one-person setup has no independent check.
 There is no lost-root-key recovery; a surviving quorum can rotate a member,
 but a lost quorum needs a fresh supported installation and new approvals.
-Hardware and external signer integrations are outside this journey; the
-person uses their own offline software root-key procedure.
+For offline root signing, the person uses their own reviewed external procedure;
+follow the linked hardware guide if they use a token.
 
 ## 1. Check this computer and project
 
@@ -64,8 +85,8 @@ role, agent, repository and environment, and when that authority expires.
 Ask for these public choices; never guess permission scope. PUBLIC is a staging
 directory outside live trust/archive folders. Use fresh output names. The
 principal must select enrolled public approval metadata (or a registered
-prospective provider selected by `--approval-ref`). No provider registration
-is available in this journey. If none exists, stop with that prerequisite.
+prospective provider selected by `--approval-ref`). This journey does not register
+a provider. If none exists, stop with that prerequisite.
 
 ```bash
 aiwg verify trust draft init --workspace "$WORKSPACE" \
@@ -178,10 +199,11 @@ remaining finding through doctor. Ready metadata is not a new role grant.
 
 Stop at grant creation: a signed role needs the **native MCP confirmation**
 flow. The CLI cannot create that human approval. `roles compile` consumes an
-existing native-confirmed grant; it cannot manufacture one. Strict approval
-enrollment is not available yet. Do not claim a first signed approval or
-strict enrollment completed from this setup journey.
+existing native-confirmed grant; it cannot manufacture one. Strict approval enrollment
+requires an already registered distinct source, current signed delegation and
+verified writers. Do not claim a first signed approval or strict enrollment
+completed from this setup journey.
 
-Sources: `docs/security/artifact-trust-operations.md`,
-`docs/cli/trust-reference.md`, and the shipped CLI help. For updates, expiry,
+Sources: `$AIWG_ROOT/docs/security/artifact-trust-operations.md`,
+`$AIWG_ROOT/docs/cli/trust-reference.md`, and the shipped CLI help. For updates, expiry,
 repin and policy recapture, follow doctor rather than restarting setup.
