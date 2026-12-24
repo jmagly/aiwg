@@ -1,18 +1,29 @@
 import { childTempEnv } from '../helpers/child-temp-env.mjs';
-import { execFile } from 'node:child_process';
+import { execFile, type ExecFileOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { chmod, copyFile, cp, lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { inspectCliPackageClosure } from '../helpers/cli-package-closure.mjs';
 import { buildCliPackage } from '../../tools/release/build-cli-package.mjs';
 import { fixtureJson, fixtureRoot } from '../conformance/mission-v1/worker-contract-fixtures.js';
 import { workerInputSchema } from '../fixtures/ralph-worker-protocol.mjs';
 
-const exec = promisify(execFile);
+async function timed<T>(phase: string, operation: () => Promise<T>): Promise<T> {
+  const start = performance.now();
+  try { return await operation(); }
+  finally {
+    if (process.env.AIWG_PACKAGE_TEST_TIMINGS) console.log(`[package-phase] ${phase}: ${(performance.now() - start).toFixed(1)} ms`);
+  }
+}
+const run = promisify(execFile);
+const exec = (command: string, args: string[], options: ExecFileOptions = {}) => timed(
+  command === 'npm' ? `npm ${args[0]} ${args[1]}` : command === process.execPath ? 'driver' : command,
+  () => run(command, args, { ...options, encoding: 'utf8' }),
+);
 async function fileDigest(filename: string) {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(filename)) hash.update(chunk);
@@ -26,18 +37,42 @@ afterEach(async () => {
   }
 });
 
-describe('T-OG-14 published package installed adapter paths', () => {
-  it('@aiwg/cli packs the runtime import graph from every shipped entry point', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-worker-closure-'));
-    roots.push(root);
+// Reuse immutable pack output only; each install still owns a fresh consumer root.
+type PackedPackage = { name: string; filename: string; files: Array<{ path: string }> };
+const packages = new Map<string, Promise<{ packed: PackedPackage; tarball: string }>>();
+const packageRoots: string[] = [];
+function packedPackage(target: string) {
+  if (!packages.has(target)) packages.set(target, (async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-worker-tarball-'));
+    packageRoots.push(root);
     const stage = path.join(root, 'stage');
-    await buildCliPackage({ outputDir: stage });
-    const { stdout } = await exec('npm', ['pack', stage, '--dry-run', '--ignore-scripts', '--json'], {
+    if (target === '@aiwg/cli') await timed('build @aiwg/cli', () => buildCliPackage({ outputDir: stage }));
+    await writeFile(path.join(root, 'empty.npmrc'), '');
+    await writeFile(path.join(root, 'empty-global.npmrc'), '');
+    const { stdout } = await exec('npm', ['pack', target === 'aiwg' ? process.cwd() : stage,
+      '--ignore-scripts', '--json', '--pack-destination', root], {
       cwd: root, timeout: 60_000, maxBuffer: 64 * 1024 * 1024,
       env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'),
+        npm_config_userconfig: path.join(root, 'empty.npmrc'), npm_config_globalconfig: path.join(root, 'empty-global.npmrc'),
         npm_config_cache: path.join(root, 'cache'), npm_config_update_notifier: 'false' },
     });
-    const files = new Set(JSON.parse(stdout)[0].files.map((file: any) => file.path));
+    const packed: PackedPackage = JSON.parse(stdout)[0];
+    return { packed, tarball: path.join(root, packed.filename) };
+  })());
+  return packages.get(target)!;
+}
+afterAll(async () => {
+  for (const root of packageRoots) {
+    await rm(root, { recursive: true, force: true });
+    await expect(lstat(root)).rejects.toMatchObject({ code: 'ENOENT' });
+  }
+});
+let nodeDigest: Promise<string> | undefined;
+
+describe('T-OG-14 published package installed adapter paths', () => {
+  it('@aiwg/cli packs the runtime import graph from every shipped entry point', async () => {
+    const { packed } = await packedPackage('@aiwg/cli');
+    const files = new Set(packed.files.map(file => file.path));
     const result = inspectCliPackageClosure(process.cwd(), [...files]);
     expect(result.visited).toContain('dist/src/mcp/tools/worker-invoke.mjs');
     expect(result.visited).toContain('dist/src/api/index.js');
@@ -51,19 +86,11 @@ describe('T-OG-14 published package installed adapter paths', () => {
   it.each(['aiwg', '@aiwg/cli'])('%s loads session environment policy from an extracted package', async target => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-session-env-package-'));
     roots.push(root);
-    const stage = path.join(root, 'stage');
-    if (target === '@aiwg/cli') await buildCliPackage({ outputDir: stage });
-    const { stdout } = await exec('npm', ['pack', target === 'aiwg' ? process.cwd() : stage,
-      '--ignore-scripts', '--json', '--pack-destination', root], {
-      cwd: root, timeout: 60_000, maxBuffer: 64 * 1024 * 1024,
-      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'),
-        npm_config_cache: path.join(root, 'cache'), npm_config_update_notifier: 'false' },
-    });
-    const packed = JSON.parse(stdout)[0];
+    const { packed, tarball } = await packedPackage(target);
     const files = packed.files.map((file: any) => file.path);
     expect(files).toContain('tools/ralph-external/lib/session-environment.mjs');
     expect(files).toContain('agentic/code/providers/model-capabilities.v1.json');
-    await exec('tar', ['-xzf', path.join(root, packed.filename), '-C', root]);
+    await exec('tar', ['-xzf', tarball, '-C', root]);
     // No checkout fallback or dependency install: this module must find its
     // provider policy using only its package-relative URL in the shipped tree.
     const { stdout: result } = await exec(process.execPath, ['--input-type=module', '-e', `
@@ -88,21 +115,14 @@ describe('T-OG-14 published package installed adapter paths', () => {
     await copyFile(process.execPath, unsafeNode);
     await chmod(fixtureNode, 0o500);
     await chmod(unsafeNode, 0o775);
-    const expectedNodeDigest = await fileDigest(process.execPath);
+    const expectedNodeDigest = await (nodeDigest ??= fileDigest(process.execPath));
     expect(await fileDigest(fixtureNode)).toBe(expectedNodeDigest);
     expect(await fileDigest(unsafeNode)).toBe(expectedNodeDigest);
     expect((await stat(fixtureNode)).mode & 0o777).toBe(0o500);
     expect((await stat(unsafeNode)).mode & 0o777).toBe(0o775);
-    const stage = path.join(root, 'stage');
-    const source = target === 'aiwg' ? process.cwd() : stage;
-    if (target === '@aiwg/cli') await buildCliPackage({ outputDir: stage });
+    const { packed, tarball } = await packedPackage(target);
     await writeFile(path.join(root, 'empty.npmrc'), '');
     await writeFile(path.join(root, 'empty-global.npmrc'), '');
-    const { stdout } = await exec('npm', ['pack', source, '--ignore-scripts', '--json', '--pack-destination', root], {
-      cwd: root, timeout: 60_000, maxBuffer: 64 * 1024 * 1024,
-      env: { ...childTempEnv(), PATH: process.env.PATH, HOME: root, XDG_CONFIG_HOME: path.join(root, 'config'), npm_config_userconfig: path.join(root, 'empty.npmrc'), npm_config_globalconfig: path.join(root, 'empty-global.npmrc'), npm_config_cache: path.join(root, 'cache'), npm_config_update_notifier: 'false' },
-    });
-    const packed = JSON.parse(stdout)[0];
     expect(packed.name).toBe(target);
     const files = new Set(packed.files.map((file: any) => file.path));
     for (const required of ['tools/ralph-external/lib/provider-adapter.mjs', 'tools/ralph-external/lib/worker-health.mjs', 'tools/_resolve-impl.mjs',
@@ -114,7 +134,7 @@ describe('T-OG-14 published package installed adapter paths', () => {
       npm_config_update_notifier: 'false' };
     const installStarted = Date.now();
     try {
-      await exec('npm', ['install', path.join(root, packed.filename), '--ignore-scripts', '--no-audit', '--no-fund',
+      await exec('npm', ['install', tarball, '--ignore-scripts', '--no-audit', '--no-fund',
         // A transient registry 5xx (seen on main CI, 2026-10-29) must not fail the package check; retries stay inside the 90 s cap.
         // A provided warm cache is preferred, and the registry still serves any miss (CI run 96515 hit the cap cold).
         '--fetch-retries=2', '--fetch-retry-mintimeout=1000', '--fetch-retry-maxtimeout=5000', '--fetch-timeout=10000', ...(process.env.AIWG_PACKAGE_TEST_NPM_CACHE ? ['--prefer-offline'] : []),
