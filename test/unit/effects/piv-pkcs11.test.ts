@@ -30,6 +30,13 @@ it.each([['incorrect', 'PIN_INVALID'], ['invalid', 'PIN_INVALID'], ['locked', 'P
     expect(trace.filter(name => name === 'C_Sign')).toHaveLength(mode === 'removed' ? 1 : 0);
     expect(trace.slice(-3)).toEqual(['C_Logout', 'C_CloseSession', 'C_Finalize']);
   });
+it('maps the token touch timeout during C_Sign to TIMEOUT with no retry or second sign', () => {
+  // ykcs11 2.7.2 returns CKR_USER_NOT_LOGGED_IN from C_Sign when the YubiKey's own touch wait expires.
+  const { trace, error, logins, zeroed } = run('touch-timeout'); expect(error).toBe('TIMEOUT');
+  expect(logins).toEqual([1, 2]); expect(zeroed).toBe(true);
+  expect(trace.filter(name => name === 'C_Sign')).toHaveLength(1);
+  expect(trace.slice(-3)).toEqual(['C_Logout', 'C_CloseSession', 'C_Finalize']);
+});
 it('compares the registered SPKI before SignInit, C_Login or PIN entry', () => {
   const { trace, error } = run('mismatch'); expect(error).toBe('KEY_MISMATCH');
   expect(trace).not.toContain('C_Login'); expect(trace).not.toContain('C_SignInit');

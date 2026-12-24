@@ -25,7 +25,7 @@ class Function:
         name = self.name
         trace.append(name)
         fault = {'incorrect': ('C_Login', 0xa0), 'invalid': ('C_Login', 0xa1),
-                 'locked': ('C_Login', 0xa4), 'removed': ('C_Sign', 0x32),
+                 'locked': ('C_Login', 0xa4), 'removed': ('C_Sign', 0x32), 'touch-timeout': ('C_Sign', 0x101),
                  'logout-error': ('C_Logout', 5), 'finalize-error': ('C_Finalize', 5),
                  'incorrect-logout-error': ('C_Logout', 5), 'incorrect-close-error': ('C_CloseSession', 5),
                  'incorrect-finalize-error': ('C_Finalize', 5),
