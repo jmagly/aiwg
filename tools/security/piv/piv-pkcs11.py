@@ -40,12 +40,12 @@ ERRORS = {0xA0: 'PIN_INVALID', 0xA1: 'PIN_INVALID', 0xA2: 'PIN_INVALID', 0xA4: '
 
 
 class Piv:
-    def call(self, name, *args, allowed=()):
+    def call(self, name, *args, allowed=(), errors=None):
         fn = getattr(self.module, name)
         fn.restype = U
         result = fn(*args)
         if result and result not in allowed:
-            raise ValueError(ERRORS.get(result, 'UNAVAILABLE'))
+            raise ValueError({**ERRORS, **(errors or {})}.get(result, 'UNAVAILABLE'))
 
     def __init__(self, module, ykman, config):
         self.session = None
@@ -171,7 +171,10 @@ class Piv:
             self.call('C_Login', self.session, U(2), pin, U(len(secret)))
             signature, length = (B * 64)(), U(64)
             before_login()  # Recheck terminal, deadline and lease immediately before the touch/sign.
-            self.call('C_Sign', self.session, c.c_char_p(data), U(len(data)), signature, c.byref(length))
+            # The context login has just succeeded, so CKR_USER_NOT_LOGGED_IN from C_Sign means the token's own
+            # touch wait expired (measured: ykcs11 2.7.2, YubiKey 5 NFC 5.7.1, about 14 s without a touch).
+            self.call('C_Sign', self.session, c.c_char_p(data), U(len(data)), signature, c.byref(length),
+                      errors={0x101: 'TIMEOUT'})
             if length.value != 64:
                 raise ValueError('KEY_MISMATCH')
             return bytes(signature)
