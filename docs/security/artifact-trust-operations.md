@@ -1,5 +1,10 @@
 # Operate artifact trust roots
 
+> Help me set up or update this project's trust root. Show me who can approve
+> which work, the signing steps and the fingerprint checks before I accept it.
+
+Choose custody in [key storage options](key-storage-options.md) and [hardware keys](hardware-keys/index.md).
+
 Set up a trust root when you want to control which keys may approve roles.
 The root is a signed policy file. A **custodian** is a person responsible for
 a root signing key. A **quorum** is the required number of distinct custodian
@@ -60,15 +65,9 @@ This project isn't set up for signing on this computer yet.
 ```
 
 `keys init --subsystem custom --dry-run` also gives the status not-enrolled
-reason and its adopt command. `keys register` is unavailable and omitted from
-help; its refusal keeps the machine code and follows status's next step:
-
-<!-- capture: clean.txt / register -->
-```text
-REGISTRY_OPERATION_NOT_IMPLEMENTED: register isn't available.
-No independent check.
-...
-```
+reason and its adopt command. Registration interfaces are described in the
+[exported-source reference](effect-key-sources.md#registration-and-enrollment);
+they do not create a file key or bypass a source's release gate.
 
 Do not manufacture a host registry to bypass enrollment. The authoring
 walkthrough below continues after the CLI adoption, using throwaway software
@@ -151,7 +150,7 @@ openssl pkeyutl -sign -rawin -inkey "$PUBLIC/alice.key" \
 For P-256, the external tool must produce a SHA-256 DER signature. Attach it
 with `p256-der`; Ed25519 uses `ed25519-raw`. Raw P-256, FIDO assertions and
 SSHSIG containers are not accepted. This capture used software Ed25519 keys;
-it does not establish hardware-token support or a tested device procedure.
+for the device procedure, see [YubiKey PIV](hardware-keys/yubikey-piv.md).
 
 Attach the signature with the bare payload SHA-256 reported by export:
 
@@ -249,8 +248,9 @@ native-confirmed grant; a CLI flag cannot create human acceptance.
 
 ## Enable strict independent approvals
 
-Register a separate software/file approval key and delegate its principal in
-the accepted root. Then preview:
+Use an already registered separate file approval key and delegate its principal
+in the accepted root. Check the [source setup limits](key-storage-options.md#use-a-file-key),
+then preview:
 
 ```text
 aiwg effect keys enroll --workspace ABS --principal ID --tier standard
@@ -496,5 +496,5 @@ synthetic account and filesystem identity metadata. This is test infrastructure,
 not a production registry override or host qualification. The walkthrough shows the corresponding user commands. Terminal-only steps used real pseudo-terminals
 and recorded typed confirmations and raw terminal bytes. These checks exercise terminal consent without qualifying the host.
 Only paths, digests and dates were replaced by marked placeholders in excerpts;
-omissions use `...` lines. CLI grant creation and new provider registration
-remain unavailable. Strict enrollment requires an already registered separate key. Legacy v1 and v2 grants now require an exact match with the current layered workspace targets. Removing an ancestor layer in a non-strict project stops older grants from matching; this fails closed and requires fresh approval.
+omissions use `...` lines. CLI grant creation remains unavailable. Registration
+is source-specific; strict enrollment requires an already registered separate key. Legacy v1 and v2 grants now require an exact match with the current layered workspace targets. Removing an ancestor layer in a non-strict project stops older grants from matching; this fails closed and requires fresh approval.

@@ -3,6 +3,9 @@
 Use these commands to prepare public trust files, review them, and accept them
 on this host. Start with the [operator walkthrough](../security/artifact-trust-operations.md).
 This is the focused continuation of the [CLI reference](reference.md#effect).
+For custody choices, see [key storage options](../security/key-storage-options.md).
+For devices and approval behavior, see [hardware keys](../security/hardware-keys/index.md)
+and [YubiKey PIV](../security/hardware-keys/yubikey-piv.md).
 
 `aiwg verify trust --help` and `aiwg effect keys --help` list the public
 syntax, including authoring, adoption and inspection. Subcommands accept

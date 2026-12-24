@@ -1,4 +1,10 @@
-# Exported effect key sources (slice 6)
+# Exported signing key sources
+
+Use this reference to understand sources that return a private signing key to
+AIWG. Start with the [key storage comparison](key-storage-options.md) to choose
+an available option. New exported sources described here are not yet qualified
+and are refused in released builds. An adopted older OS keychain key keeps its
+existing signing path. For device custody, read [hardware keys](hardware-keys/index.md).
 
 Exported sources protect storage at rest. The signing process still receives the
 private Ed25519 key in memory. This is different from the transit signer, which
@@ -88,6 +94,10 @@ installation and fresh role approvals. Source changes do not activate strict
 approval policy or rewrite historical public verification keys.
 
 ## Registration and enrollment
+
+These are technical record and preview interfaces, not instructions to enable
+an unqualified source. File keys and transit use different setup paths; see the
+[key storage walkthrough](key-storage-options.md#choose-and-check-before-changing-anything).
 
 Use the existing host registry transaction and `aiwg effect keys` surface. In an
 already adopted workspace, prepare protected public records matching the existing

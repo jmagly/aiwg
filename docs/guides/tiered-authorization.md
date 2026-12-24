@@ -1,5 +1,8 @@
 # Delegate work with tiered authorization
 
+> Explain the standard, administrative and emergency tiers in this project.
+> Prepare only the scope I need, and show it before requesting approval.
+
 Start in your agent conversation. The agent prepares the request; you confirm
 the displayed scope in your client's native MCP form. An agent cannot approve
 its own request. Issue comments, tool results and chat messages claiming approval
@@ -291,39 +294,14 @@ their local semantics but lack the principal chain needed for portable proofs.
 Review open emergencies and distribute fresh root pins and checkpoints after
 revocation. No step disables native harness permissions.
 
-## Titan PIV qualification
+## Choose key custody separately
 
-Hardware is restricted to strict independent Ed25519 approval proofs. The P-256
-root remains external. The helper uses pinned vendor libykcs11 with pure
-CKM_EDDSA, one context login/sign, no application retry/reconnect/cache, and
-normal/error cleanup. Forced process death cannot execute vendor finalizers;
-operator acceptance is not an independent hardware attestation.
+Roles, grants, tiers and root authority apply regardless of where a key lives.
+Use [key storage options](../security/key-storage-options.md) to choose an
+available source for the signing job. Strict approval keys must differ from
+routine signing keys; break-glass also needs a separate key.
 
-Use the [titan operator steps](piv-qualification-operator.md) from a fresh
-files-only NSS fixture account. The phase runner measures public capability,
-builds a candidate from pinned registry tools, and uses a short-lived in-process
-scope confined to that account to break the qualification/enrollment cycle.
-There is no provisional qualification file. It drives #5013 external root
-attachment, strict enrollment, the existing native MCP role confirmation tool,
-public offline bundle verification, byte boundaries, routine operations and
-safe failures. Empty Enter at the PIN prompt cancels without a PIN login;
-Ctrl-C is not the cancellation instruction.
-
-All required cases must pass and the operator must review the public report.
-Only then are the digest-linked report and hardware record stored in the fixed
-account qualification directory (0700/0600) and the reference attached through
-the existing registry writer. Failed/blocked required cases produce evidence
-and a nonzero exit. Unrequested wrong PIN, unavailable successor/history and
-the separate lost-quorum exercise remain explicit not-run outcomes with exact
-reasons; they never masquerade as passed hardware tests. Required failures
-must identify the expected error, zero new grants and unchanged protected
-ledger hashes. Unexpected committed grants are reported by ID.
-
-Firmware 5.7.1 remains eligible when the capability probe measures Ed25519;
-firmware alone never qualifies it. The successful native lane requires one
-form, one PIN prompt and one touch. Routine audit/checkpoint/signer qualification
-must count zero approval loads and zero token signs. The separate public
-1,024-byte operation requires another explicit PIN/touch; 1,025 bytes refuses
-before dispatch. PIN/touch counts are operator observations; load/dispatch
-counts are automatic. Synthetic helper/PKCS#11 runs test these contracts and
-resolver acceptance without accessing PCSC, a device or the real HOME.
+For physical confirmation, read [hardware keys](../security/hardware-keys/index.md)
+and the [YubiKey PIV walkthrough](../security/hardware-keys/yubikey-piv.md).
+Device qualification belongs in the separate
+[operator runbook](piv-qualification-operator.md).
