@@ -9,7 +9,7 @@ import { buildCliPackage } from '../../../tools/release/build-cli-package.mjs';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 // Synthetic forbidden-string fixtures; these values must never appear in shipped files.
-const forbidden = ['s9.internal', 'integrolabs.internal', 'dev/itops', 'kv_internal/'];
+const forbidden = ['s9.internal', 'integrolabs.internal', 'dev/itops', 'kv_internal/', 'integro-labs-root-ca'];
 
 async function packedLeaks(directory: string, env: NodeJS.ProcessEnv): Promise<string[]> {
   const { stdout } = await promisify(execFile)('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
