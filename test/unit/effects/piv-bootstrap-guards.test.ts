@@ -1,6 +1,6 @@
 // Qualification candidate authority is process-local, exact, expiring, and unavailable to the ordinary resolver.
 import { afterEach, expect, it, vi } from 'vitest';
-import { withHardwareCandidate, hardwareCandidateActive, hardwareBootstrapOS, hardwareQualificationLink } from '../../../src/effects/host-registry/hardware-bootstrap.js';
+import { withHardwareCandidate, hardwareCandidateActive, hardwareCandidateExpiresAt, hardwareBootstrapOS, hardwareQualificationLink } from '../../../src/effects/host-registry/hardware-bootstrap.js';
 import { emptyRegistry } from '../../../src/effects/host-registry/operation.js';
 const fixture = () => { const registry = emptyRegistry(), provider = { id: 'piv-test', kind: 'hardware', qualification: null } as any;
   registry.providers.push(provider); return { registry, provider }; };
@@ -53,4 +53,16 @@ it.each(['old-kind', 'new-kind', 'old-qualified', 'new-unqualified', 'changed-ke
     if (mode === 'changed-key') next.publicSpkiDer = 'different';
     expect(hardwareQualificationLink(old, next, registry)).toBe(mode === 'exact-link');
   });
+});
+
+it('reports the candidate expiry only inside an open scope, without extending it', async () => {
+  vi.spyOn(hardwareBootstrapOS, 'fixtureOnly').mockImplementation(() => {});
+  const { registry, provider } = fixture(); expect(hardwareCandidateExpiresAt()).toBeNull();
+  const opened = Date.now();
+  await withHardwareCandidate(registry, provider, async () => {
+    const expires = hardwareCandidateExpiresAt()!;
+    expect(expires - opened).toBeGreaterThanOrEqual(3_600_000 - 1000); expect(expires - opened).toBeLessThanOrEqual(3_600_000 + 1000);
+    expect(hardwareCandidateExpiresAt()).toBe(expires);
+  });
+  expect(hardwareCandidateExpiresAt()).toBeNull();
 });

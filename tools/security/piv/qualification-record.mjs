@@ -13,7 +13,13 @@ export async function recordQualification(ctx) {
   requireCase(ctx.report.phases.length === cases.length && cases.every(id => ctx.report.phases.filter(p => p.id === id).length === 1)
     && ctx.report.phases.every(hardwareCaseSatisfied) && ctx.report.unmetCriteria.length === 0, 'PIV_REQUIRED_CASES_INCOMPLETE');
   requireCase(Number.isSafeInteger(ctx.measuredMaxMs) && ctx.measuredMaxMs > 0 && ctx.measuredMaxMs <= 90000, 'PIV_SIGNER_BUDGET_FAILED');
-  await ctx.confirm(`Review every public case and counter below. Optional exercises remain explicitly not-run. This is operator acceptance, not attestation or independent review.\n${JSON.stringify(ctx.report, null, 2)}`, 'accept-qualification');
+  // The candidate scope is a fixed one-hour bound from bootstrap; acceptance must land inside it, before anything is saved.
+  const { hardwareCandidateExpiresAt } = await impl('effects/host-registry/hardware-bootstrap.js');
+  const expiresAt = hardwareCandidateExpiresAt();
+  requireCase(expiresAt !== null && Date.now() < expiresAt, 'PIV_ACCEPTANCE_WINDOW_EXPIRED');
+  const deadline = new Date(expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  await ctx.confirm(`Review every public case and counter below. Optional exercises remain explicitly not-run. This is operator acceptance, not attestation or independent review.\nAccept by ${deadline} (one hour after this run started using the key). After that the run cannot be recorded and must be repeated.\n${JSON.stringify(ctx.report, null, 2)}`, 'accept-qualification');
+  requireCase(Date.now() < expiresAt, 'PIV_ACCEPTANCE_WINDOW_EXPIRED');
   ctx.report.operatorAccepted = true; ctx.report.endedAt = new Date().toISOString();
   const paths = accountPaths(), directory = join(paths.security, 'qualification');
   mkdirSync(directory, { recursive: true, mode: 0o700 });

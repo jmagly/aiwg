@@ -24,6 +24,11 @@ export async function withHardwareCandidate<T>(registry: HostRegistry, provider:
   const scope = { provider: canonicalJson(provider), resources: resources(registry), expires: Date.now() + 3_600_000 };
   return active.run(scope, async () => { try { return await run(); } finally { scope.expires = 0; } });
 }
+/** Expiry (ms since epoch) of the current candidate scope, or null outside one. Read-only; never extends it. */
+export function hardwareCandidateExpiresAt(): number | null {
+  const scope = active.getStore();
+  return scope && scope.expires > 0 ? scope.expires : null;
+}
 export function hardwareCandidateActive(provider: HostProvider, registry: HostRegistry): boolean {
   const scope = active.getStore();
   if (!scope) return false;
