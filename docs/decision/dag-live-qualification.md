@@ -149,11 +149,11 @@ node tools/decision/dag-live-qualification.mjs --freeze OUT_DIR  # regenerate th
 AIWG_DECISION_DAG_LIVE=1 node tools/decision/dag-live-qualification.mjs --collect-approved \
   APPROVAL.json "$(aiwg artifacts path --json --check-write | jq -r .artifact_root)" \
   tools/decision/jev-openbao-credential.mjs sha256:<resolver digest>
-node tools/decision/dag-live-qualification.mjs --record-decision RUN_DIR promote|hold roctinam "rationale"
+node tools/decision/dag-live-qualification.mjs --record-decision RUN_DIR promote|hold REVIEWER "rationale"
 ```
 
 The dry run, `--freeze` and `--record-decision` never build. They run the TypeScript
-source through the `tsx` dev dependency, so they are safe on the titan host, which
+source through the `tsx` dev dependency, so they are safe on the staging host, which
 does not allow heavy builds. Only `--collect-approved` runs `npm run build:cli`.
 
 The dry run reports worst-case calls, tokens and reserved USD for the frozen
@@ -176,7 +176,7 @@ input price.
 requires a clean checkout at the approved commit, and checks the approval against
 both digests. It also requires the resolver file to match its pinned SHA-256 and the
 artifact root to be the canonical AIWG artifact root itself. The approval's
-`reviewer` must be the preregistered promotion owner. Run it sequentially on the titan
+`reviewer` must be the preregistered promotion owner. Run it sequentially on the
 staging host.
 
 The approval pins the secret service in `secretService`:
@@ -256,7 +256,7 @@ available.
 The promotion owner fills in the deployment origin and digests and approves the
 preregistration by replying with one line (illustrative origin below):
 
-> I, roctinam, approve D12 live qualification (#2686): workload sha256:fb99a6f8aa806aed16f6ef9e5d3aab8025532fa0c6de5997cd0226cca21b5c8b, preregistration sha256:e42dfdf852c142f84d24cdb0210f5161653ea781205685f2ff46b55035549683, non-inferiority margin -1000 bps at 90% two-sided Newcombe-10; I attest a Jev price bound of USD 0.042/1M input and USD 0/1M output (evidence: https://www.eesel.ai/blog/typesafe-jev-pricing, https://www.mindstudio.ai/blog/jev-pricing-cost-per-token, live smoke roctinam/aiwg#2613 comment 153093, jev-1.13.0, 369 input / 38 output tokens), reserved at no less than USD 0.10/1M; vault pinned to https://vault.example.com:8200 and secret path sha256:5764c8bf2bf4a92eea32619f3d9a25fd2a1b5e675646f7ff30d425b1f791a883; USD 2.00 cap across all runs, sequential on titan.
+> I, PROMOTION_OWNER, approve D12 live qualification (#2686): workload sha256:fb99a6f8aa806aed16f6ef9e5d3aab8025532fa0c6de5997cd0226cca21b5c8b, preregistration sha256:e42dfdf852c142f84d24cdb0210f5161653ea781205685f2ff46b55035549683, non-inferiority margin -1000 bps at 90% two-sided Newcombe-10; I attest a Jev price bound of USD 0.042/1M input and USD 0/1M output (evidence: https://www.eesel.ai/blog/typesafe-jev-pricing, https://www.mindstudio.ai/blog/jev-pricing-cost-per-token, live smoke roctinam/aiwg#2613 comment 153093, jev-1.13.0, 369 input / 38 output tokens), reserved at no less than USD 0.10/1M; vault pinned to https://vault.example.com:8200 and secret path sha256:5764c8bf2bf4a92eea32619f3d9a25fd2a1b5e675646f7ff30d425b1f791a883; USD 2.00 cap across all runs, sequential on STAGING_HOST.
 
 ## Open items
 
@@ -265,6 +265,6 @@ These need live inputs and are not met by this change:
 - The operator approval above, and a filled `approval.json`. It needs the pinned
   model, region, exact-head CI and commit, `priceBound.approvalReference` pointing at
   that approval, `priorSpendUsd`, the `secretService` pin, and the resolver digest.
-- A live run on titan.
+- A live run on the staging host.
 - The reviewer's promote-or-hold record.
 - Linking the evidence manifest from #2608.

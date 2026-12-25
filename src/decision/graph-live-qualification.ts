@@ -472,7 +472,7 @@ export const DAG_LIVE_DEFAULT_LIMITS: Pick<DagLiveApproval, 'budget' | 'priceBou
 };
 /** Unsigned approval skeleton: every `<...>` value must be filled in and reviewed by the promotion owner. */
 export function dagLiveApprovalTemplate(workload: DagLiveWorkload, preregistration: DagLivePreregistration, env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
-  return { schemaVersion: 'dag-live-approval/v1', approved: '<true once reviewed>', reviewer: preregistration.promotionOwner, stagingHost: 'titan',
+  return { schemaVersion: 'dag-live-approval/v1', approved: '<true once reviewed>', reviewer: preregistration.promotionOwner, stagingHost: '<staging host name>',
     runId: '<unique-run-id>', sourceCommit: '<exact 40-hex commit>', exactHeadCi: '<green CI run URL for that commit>', model: '<pinned Jev model id>',
     apiRevision: 'v1', region: '<recorded deployment region>', secretServiceReference: 'openbao.typesafe.jev.api-key',
     credentialResolverDigest: '<sha256 of tools/decision/jev-openbao-credential.mjs>', workloadDigest: dagLiveDigest(workload),

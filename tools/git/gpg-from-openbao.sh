@@ -12,7 +12,9 @@ EXPECTED="${AIWG_COMMIT_SIGNING_FINGERPRINT:-$(git config --local --get user.sig
 source "${OPENBAO_ENV:-$HOME/.config/openbao/env}"
 TOKEN_HELPER="${OPENBAO_TOKEN_HELPER:-${ITOPS_ROOT:+$ITOPS_ROOT/scripts/lib/openbao-token.sh}}"
 [[ -n "$TOKEN_HELPER" ]] || { echo 'FAIL: set OPENBAO_TOKEN_HELPER or ITOPS_ROOT in the OpenBao env file.' >&2; exit 1; }
-export BAO_CACERT="${BAO_CACERT:-$ROOT/ci/trust/integro-labs-root-ca-g2.crt}"
+BAO_CACERT="${BAO_CACERT:-$(git config --local --get aiwg.vault.cacert || true)}"
+[[ -n "$BAO_CACERT" && -r "$BAO_CACERT" ]] || { echo 'FAIL: set BAO_CACERT or git config aiwg.vault.cacert to the OpenBao CA certificate.' >&2; exit 1; }
+export BAO_CACERT
 
 [[ -n "$ROLE" && -n "$KEY_PATH" && -n "$EXPECTED" ]] || {
   echo 'FAIL: AIWG project vault routing is not configured.' >&2
