@@ -23,10 +23,10 @@ an approval form.
 | OS keychain | **Adopted-only.** Existing keys from an older install can be adopted. New entries are refused until qualified. | The system secret store holds the key instead of a loose file. | An unlocked store or software with your account's access may expose it. AIWG loads the private key to sign. | You already have an eligible keychain key and want to preserve it while upgrading. |
 | OpenBao transit signer (advanced, optional) | **Available after qualification.** Register the transit provider and enroll it for routine signing through the public CLI. | Transit means the server signs the message; the private key stays on that server. | Stolen signing credentials can authorize signatures within their server policy. Server compromise and outages remain risks. | Your operator manages OpenBao, its qualification and a dedicated signing access policy. |
 | TPM-sealed key | **Planned and not yet qualified; refused today.** | A Trusted Platform Module (TPM) binds an encrypted key to the expected host and selected boot-state checks. | After unsealing, the private key enters the signing process. This does not require a person's touch. | Consider it for host-bound storage after qualification; use an available source today. |
-| Hardware key: YubiKey PIV | **Planned and not yet qualified; refused today.** Released builds keep `HARDWARE_SIGNING_QUALIFIED` false until a separate release change enables it. | The private key stays on the token. PIN and touch authorize each approval. | A compromised host can present a misleading request. Loss can remove access permanently. | You want physical confirmation for approvals and can manage spare keys. Read the [hardware overview](hardware-keys/index.md). |
+| Hardware key: YubiKey PIV | **Available on Linux with YubiKey 5 PIV after qualifying your own key on your machine, Node and kernel.** Claims are scoped to the measured setup; macOS/Windows unchanged. Optional exercises remain deferred (#5113). | The private key stays on the token. PIN and touch authorize each approval. | A compromised host can present a misleading request. Loss can remove access permanently. | You want physical confirmation for approvals and can manage spare keys. Read the [hardware overview](hardware-keys/index.md). |
 
 The statuses describe different signing uses. **Strict independent approvals
-currently accept file keys only** among available sources. The hardware adapter
+currently accept file keys and qualified Linux YubiKey 5 PIV keys**. The hardware adapter
 is reserved for that approval lane. OS keychain and transit are routine signing
 sources, not substitutes for a strict approval key. An older keychain-backed
 setup can retain its legacy approval behavior; adoption does not enable strict
@@ -212,15 +212,16 @@ failed evidence refuses with `TRANSIT_QUALIFICATION_CHANGED`. See
 [transit requirements](../cli/trust-reference.md#openbao-transit-signing) for the
 existing schema fields, policy and credential handling.
 
-### Plan for TPM or a hardware key
+### Use hardware approvals or plan for TPM
 
 > Explain what a TPM or hardware key would add to my setup. Keep my current
-> signing source until the option is qualified and supported for my use.
+> signing source while reviewing the setup required for my use.
 
 Do not provision a TPM credential for AIWG as a working setup today. The planned
 profile requires the expected host, account, credential name and boot-state seal;
 a less restrictive blob is not accepted. Operators can read the
 [TPM reference](effect-key-sources.md) for those constraints.
+Linux YubiKey 5 PIV approvals are available after qualifying your own setup.
 For device requirements, approval behavior and loss planning, use the
 [YubiKey PIV guide](hardware-keys/yubikey-piv.md). Device qualification belongs to
-the separate [operator runbook](../guides/piv-qualification-operator.md).
+the [user qualification guide](../guides/piv-qualification-operator.md).

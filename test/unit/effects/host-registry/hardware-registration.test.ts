@@ -24,7 +24,6 @@ import * as proposalRecheck from '../../../../src/effects/host-registry/proposal
 const state = vi.hoisted(() => ({ args: [] as string[] }));
 vi.mock('../../../../src/effects/hardware-terminal.js', () => ({ hardwareHelperArgs: () => state.args,
   openHardwareTerminal: () => { const fd = openSync('/dev/null', 'r+'); return { fd, pgid: 1, check() {}, watchExit() {}, close() { closeSync(fd); } }; } }));
-vi.mock('../../../../src/effects/host-registry/hardware-release.js', () => ({ assertHardwareRelease() {} }));
 let h: Awaited<ReturnType<typeof strictEnrollmentFixture>>, f: ReturnType<typeof processFixture>, provider: any, path: string;
 beforeEach(async () => {
   h = await strictEnrollmentFixture(); f = processFixture();

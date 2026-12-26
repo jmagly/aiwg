@@ -12,13 +12,13 @@ export async function bootstrap(ctx, work) {
   }));
   requireCase(candidates.length === 1, 'PIV_PINNED_TOOL_PAIR_REQUIRED');
   const { tool, module } = candidates[0];
-  ctx.provider = { id: 'piv-qualification-approval', kind: 'hardware', toolRef: tool.id, moduleRef: module.id,
+  ctx.provider = { id: 'piv-' + ctx.bootstrapProjectId.slice(8), kind: 'hardware', toolRef: tool.id, moduleRef: module.id,
     serial: ctx.options['device-serial'], slot: ctx.options['approval-slot'], protocol: 'aiwg-signer.v1', maxMessageBytes: 1024,
     pinPolicy: 'always', touchPolicy: 'always', interaction: 'required', publicSpkiDer: ctx.measured.publicKey, qualification: null, escrowLocations: [] };
   ctx.tools = { tool, module };
   ctx.report.environment.tools = [tool, module].map(t => ({ name: t.id, version: t.version, digest: t.digest }));
   ctx.project = view.registry.projects.find(p => p.workspace.path === ctx.options.workspace);
-  requireCase(ctx.project && !ctx.project.acceptedRoot && ctx.project.approvalPolicy === 'legacy-bound', 'PIV_FRESH_FIXTURE_REQUIRED');
+  requireCase(ctx.project && ctx.project.id === ctx.bootstrapProjectId && !ctx.project.acceptedRoot && ctx.project.approvalPolicy === 'legacy-bound', 'PIV_FRESH_WORKSPACE_REQUIRED');
   requireCase(!view.registry.providers.some(p => p.id === ctx.provider.id), 'PIV_FRESH_CANDIDATE_REQUIRED');
   const candidate = structuredClone(view.registry); candidate.providers.push(ctx.provider);
   ctx.staging = join(ctx.options['evidence-dir'], 'run-' + Date.now()); mkdirSync(ctx.staging, { mode: 0o700 });
@@ -32,5 +32,5 @@ export async function bootstrap(ctx, work) {
       '--expected-registry-digest', view.digest, '--interactive']);
     await authorizeOperation(await prepareRegistration(args), args, ctx.interaction);
     await work();
-  });
+  }, Date.parse(ctx.report.startedAt));
 }

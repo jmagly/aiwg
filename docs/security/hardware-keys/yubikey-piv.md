@@ -9,11 +9,13 @@
 PIV means Personal Identity Verification, the YubiKey smart-card application.
 Use it for approval signing separately from passkeys, SSH or account login.
 
-**Current status:** hardware signing is planned and not yet qualified for
-released builds. `HARDWARE_SIGNING_QUALIFIED` is false. Normal selection and
-strict enrollment refuse with `HARDWARE_SIGNING_NOT_QUALIFIED` until a separate
-release change enables it. The procedure below describes the measured candidate
-and enrollment expectations, not an available production setup.
+**Current status:** hardware signing is available on Linux with YubiKey 5 PIV
+in 2026.12.7 after [qualifying your own key](../../guides/piv-qualification-operator.md)
+on your machine, Node and kernel. `HARDWARE_SIGNING_QUALIFIED` is true.
+Missing or changed qualification and measured-input mismatches still refuse.
+Claims are limited to the measured setup. macOS/Windows signing status is unchanged.
+Optional wrong-PIN, successor, historical verification and lost-quorum exercises
+remain deferred (#5113).
 
 ## Check requirements
 
@@ -52,14 +54,14 @@ and enrollment expectations, not an available production setup.
    Each key has its own principal and approval entry. Keep the same public key
    for that principal; rebinding the identity to a different key is refused.
 6. Request a new native approval only after enrollment succeeds. Operators
-   testing the candidate use the isolated
-   [qualification runbook](../../guides/piv-qualification-operator.md), which
-   supplies its own temporary scope. It does not enable released builds.
+   qualifying their own key use the dedicated
+   [qualification guide](../../guides/piv-qualification-operator.md), which
+   supplies a temporary candidate scope and records the measured setup.
 
 ### CLI for advanced users
 
 These checks show public metadata and syntax. `WORKSPACE` is the absolute
-project path. They do not provision the device or enable hardware signing:
+project path. They show setup metadata; provisioning remains a separate manual step:
 
 ```bash
 aiwg effect keys status --workspace "$WORKSPACE" --json
@@ -77,14 +79,13 @@ aiwg effect keys enroll --workspace ABS --principal ID --tier standard
   --expected-registry-digest sha256:HEX --dry-run --json
 ```
 
-This is not a provisioning command. It refuses a release-disabled hardware
-source. An ordinary `--routine-ref` enrollment cannot use a hardware provider.
+Enrollment requires a matching qualification and signed delegation. An ordinary `--routine-ref` enrollment cannot use a hardware provider.
 Keep the full operator test procedure in the runbook rather than applying its
-disposable-account commands to your normal home.
+qualification commands to your normal home.
 
 ## What an approval looks like
 
-The titan qualification on 2026-12-24 measured this sequence:
+The titan qualification on 2026-12-25 run 11 measured this sequence:
 
 1. Your agent prepares the exact role and assignment. The native MCP approval
    form shows the scope, digest, signer, expiry and uses. Review them before
@@ -175,7 +176,9 @@ public revocation evidence; they cannot discover later revocations by themselves
 
 | Code | What to do |
 | --- | --- |
-| `HARDWARE_SIGNING_NOT_QUALIFIED` | Follow the current-status notice above. Keep an available signing source; a report or config edit cannot enable the adapter. |
+| `HARDWARE_QUALIFICATION_REQUIRED` | Qualify your own key on this Linux machine using the linked guide. |
+| `HARDWARE_QUALIFICATION_CHANGED` | Inspect the measured tools, device, resources, Node and kernel; repeat qualification after drift. Do not edit the stored evidence. |
+| `HARDWARE_BOOTSTRAP_ACCOUNT_REQUIRED`, `PIV_QUALIFICATION_ACCOUNT_REQUIRED` | Use a non-root Linux account with its real HOME, matching UID/eUID, a clean environment and protected directories under home. |
 | `TIMEOUT` | The touch window or operation deadline ended. Check that no grant was saved, then request a fresh approval when ready. |
 | `DEVICE_MISSING` | Check that the intended token is connected and accessible. Removal during blink saves no grant. Start a fresh request after restoring access. |
 | `CANCELLED` | The operation stopped. Empty Enter at the PIN prompt cancels before token login. Request another approval only if you intend to continue. |

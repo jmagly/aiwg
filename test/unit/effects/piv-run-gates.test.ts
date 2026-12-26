@@ -29,7 +29,7 @@ beforeEach(() => {
   state.record.mockReset().mockResolvedValue({ digest: 'synthetic-controller-result' }); state.bootstrap.mockReset().mockImplementation(async (_ctx, run) => run());
 });
 afterEach(() => { vi.unstubAllEnvs(); rmSync(directory, { recursive: true, force: true }); });
-const run = (wrong = false) => qualifyPiv({ workspace: directory, 'evidence-dir': directory, operator: 'synthetic controller', ...(wrong ? { 'test-wrong-pin-once': true } : {}) }, { account: () => ({}), terminal: () => {} });
+const run = (wrong = false) => qualifyPiv({ workspace: directory, 'evidence-dir': directory, operator: 'synthetic controller', ...(wrong ? { 'test-wrong-pin-once': true } : {}) }, { account: () => ({}), workspace: () => {}, terminal: () => {} });
 it.each(['failed', 'blocked', 'not-run'])('required %s keeps the publisher uncalled and later required drivers stopped', async status => {
   state.drivers[3].mockResolvedValue({ status, reason: 'REQUIRED_MISSING' }); const result = await run(true);
   expect(result.exitCode).toBe(2); expect(state.record).not.toHaveBeenCalled(); expect(state.drivers[4]).not.toHaveBeenCalled(); expect(state.drivers[11]).not.toHaveBeenCalled();

@@ -6,7 +6,7 @@ export type HostHardwareReport = {
   "startedAt": T.HostTime;
   "endedAt": T.HostTime;
   "operator": T.HostLabel;
-  "host": "titan";
+  "host": T.HostLabel;
   "environment": {
     "runtime": T.HostLabel;
     "kernel": T.HostLabel;

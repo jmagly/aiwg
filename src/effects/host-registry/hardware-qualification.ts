@@ -33,13 +33,13 @@ export function registeredHardwareTools(provider: HardwareProvider, registry: Ho
   if (!provider.qualification && hardwareCandidateActive(provider, registry)) return { tool, module };
   if (!provider.qualification) throw new Error('HARDWARE_QUALIFICATION_REQUIRED');
   const paths = accountPaths(), directory = join(paths.security, 'qualification');
-  const recheck = checkedAncestors(directory, paths.account.uid);
   const read = (id: string) => {
     const bytes = checkedFile(join(directory, `${id.slice(7)}.json`), paths.account.uid, 65536);
     if (digest(bytes) !== id) throw new Error('HARDWARE_QUALIFICATION_CHANGED');
     return parseSignerLine(bytes);
   };
   try {
+    const recheck = checkedAncestors(directory, paths.account.uid);
     const record = validateShape<HostHardwareQualification>('hardwareQualification', read(provider.qualification.digest));
     const report = validateShape<HostHardwareReport>('hardwareReport', read(record.reportDigest));
     const { qualification: _qualification, ...configuration } = provider;

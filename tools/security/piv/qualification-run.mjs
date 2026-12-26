@@ -1,7 +1,7 @@
-// Ordered operator phases produce an accepted record only from complete public evidence in the disposable account.
+// Ordered operator phases produce an accepted record only from complete public evidence in the qualification account.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hostname, userInfo, release, platform } from 'node:os';
+import { hostname, release } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { refuse } from './qualification-input.mjs';
@@ -9,6 +9,8 @@ import { impl } from './qualification-api.mjs';
 import { hash, protectedDirectory, saveEvidence, sourceDigest } from './qualification-evidence.mjs';
 import { operatorContext } from './qualification-operator.mjs';
 import { bootstrap } from './qualification-bootstrap.mjs';
+import { qualificationAccount } from './qualification-account.mjs';
+import { bootstrapWorkspace } from './qualification-workspace.mjs';
 import { recordQualification } from './qualification-record.mjs';
 import { preflight } from './phase-preflight.mjs';
 import { offlineRoot } from './phase-offline-root.mjs';
@@ -34,19 +36,8 @@ const run = (path, argv) => {
   const result = spawnSync(path, argv, { env: { LC_ALL: 'C' }, cwd: '/', encoding: 'utf8', input: '', timeout: 5000, killSignal: 'SIGKILL', maxBuffer: 8192 });
   return { status: result.error || result.signal ? 2 : result.status, stdout: result.stdout ?? '' };
 };
-export function fixtureAccount(options) {
-  const account = userInfo();
-  if (platform() !== 'linux' || hostname().split('.')[0] !== 'titan' || account.username !== 'aiwg-piv-fixture'
-    || account.uid === 0 || account.homedir !== '/var/lib/aiwg-piv-fixture' || process.geteuid() !== account.uid
-    || process.env.HOME !== account.homedir || Object.keys(process.env).some(k => /PIN|PUK|MANAGEMENT.?KEY|TOKEN|SECRET|LD_|PYTHON|NODE_OPTIONS|AIWG_CONFIG|XDG_/i.test(k))) refuse('PIV_FIXTURE_ACCOUNT_REQUIRED');
-  for (const path of [options.workspace, options['evidence-dir']]) {
-    if (!path.startsWith(account.homedir + '/')) refuse('PIV_FIXTURE_ACCOUNT_REQUIRED');
-    protectedDirectory(path, account.uid);
-  }
-  return account;
-}
 export async function qualifyPiv(options, dependencies = {}) {
-  const account = (dependencies.account ?? fixtureAccount)(options);
+  const account = await (dependencies.account ?? qualificationAccount)(options);
   process.umask(0o077);
   await (dependencies.terminal ?? (async () => {
     const { realpathSync } = await import('node:fs');
@@ -55,7 +46,7 @@ export async function qualifyPiv(options, dependencies = {}) {
     catch { refuse('PIV_FOREGROUND_TERMINAL_REQUIRED'); }
   }))();
   const startedAt = new Date().toISOString();
-  const report = { schemaVersion: 'aiwg.piv-qualification-report.v1', startedAt, endedAt: startedAt, operator: options.operator, host: 'titan',
+  const report = { schemaVersion: 'aiwg.piv-qualification-report.v1', startedAt, endedAt: startedAt, operator: options.operator, host: hostname().split('.')[0],
     environment: { runtime: process.version, kernel: release(), os: 'linux', packageDigest: hash(readFileSync(join(packageRoot, 'package.json'))), sourceDigest: sourceDigest(), tools: [] },
     device: null, digests: { root: null, body: null, spki: null, approval: null, bundle: null }, phases: [],
     counts: { nativeCaptures: 0, pinPrompts: 0, touches: 0, routinePrompts: 0 }, protectedFiles: [], maxAuditPairMs: null, vectors: [],
@@ -78,6 +69,7 @@ export async function qualifyPiv(options, dependencies = {}) {
     return result.status === 'passed';
   };
   let record;
+  await (dependencies.workspace ?? bootstrapWorkspace)(ctx);
   await phase(0);
   if (report.phases[0].status === 'passed') {
     try { await bootstrap(ctx, async () => {

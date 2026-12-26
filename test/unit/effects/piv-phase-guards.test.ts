@@ -159,10 +159,11 @@ it.each(['missing', 'no-pair', 'many-pairs', 'tool-drift', 'good'])('pinned publ
   if (mode === 'good') expect(await pinnedToolchain(ctx)).toEqual({ python: tool.path, helper: '/pinned/piv-signer.py', module: module.path, ykman: '/pinned/ykman' });
   else await expect(pinnedToolchain(ctx)).rejects.toThrow(mode === 'missing' ? 'PIV_ADOPTION_REQUIRED' : mode === 'tool-drift' ? 'DIGEST_CHANGED' : 'PIV_PINNED_TOOL_PAIR_REQUIRED');
 });
-it.each(['missing', 'no-pair', 'many-pairs', 'no-project', 'accepted', 'strict', 'duplicate'])('bootstrap gate refuses %s before provisional publication', async mode => {
+it.each(['missing', 'no-pair', 'many-pairs', 'no-project', 'accepted', 'strict', 'wrong-project', 'duplicate'])('bootstrap gate refuses %s before provisional publication', async mode => {
   const tool = { id: 'python', path: '/pinned/python', version: '1', digest: 'public' }, module = { id: 'module', path: '/pinned/module', version: '1', digest: 'public' };
-  const project = { workspace: { path: root }, acceptedRoot: mode === 'accepted' ? {} : null, approvalPolicy: mode === 'strict' ? 'strict-independent' : 'legacy-bound' };
-  const registry = { tools: [tool, module], projects: mode === 'no-project' ? [] : [project], providers: mode === 'duplicate' ? [{ id: 'piv-qualification-approval' }] : [] };
+  ctx.bootstrapProjectId = mode === 'wrong-project' ? 'project-other' : 'project-unit';
+  const project = { id: 'project-unit', workspace: { path: root }, acceptedRoot: mode === 'accepted' ? {} : null, approvalPolicy: mode === 'strict' ? 'strict-independent' : 'legacy-bound' };
+  const registry = { tools: [tool, module], projects: mode === 'no-project' ? [] : [project], providers: mode === 'duplicate' ? [{ id: 'piv-unit' }] : [] };
   ctx.options['evidence-dir'] = root; ctx.modulePath = module.path; ctx.measured = { publicKey: 'public' }; ctx.report.environment = {};
   state.apis['effects/host-registry/store.mjs'] = { readJevRegistry: async () => mode === 'missing' ? null : { registry } };
   state.apis['effects/hardware-terminal.js'] = { hardwareHelperArgs: (t: any) => { if (mode === 'no-pair' || mode !== 'many-pairs' && t !== tool) throw new Error('no pair'); return []; } };

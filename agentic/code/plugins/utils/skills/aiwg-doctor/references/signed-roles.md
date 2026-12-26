@@ -10,8 +10,10 @@ recommending a source. Offer only sources available for their signing use:
 file routine keys and a separate file approval key by default; adopted older
 keychain keys remain supported. OpenBao transit is an advanced, optional routine
 signer. File setups require no transit qualification. Public registration accepts transit and separate file
-approval providers. Strict independent approvals need a distinct file path,
-provider ID and key fingerprint, current delegation and verified writers.
+approval providers. Strict independent approvals accept file keys and qualified
+Linux YubiKey 5 PIV keys. A file approval key needs a distinct file path; every
+approval key needs its own provider ID and key fingerprint, current delegation
+and verified writers.
 
 Preview records using `aiwg effect keys register --workspace ABS --record-kind provider --record-file ABS --expected-registry-digest sha256:HEX --dry-run`.
 For optional transit, ask: “Show me registration and explain the real qualification
@@ -40,9 +42,12 @@ New keychain entries, TPM-sealed keys, KV and password-manager sources refuse.
 
 Use `$AIWG_ROOT/docs/security/hardware-keys/index.md` and
 `$AIWG_ROOT/docs/security/hardware-keys/yubikey-piv.md` to explain
-physical custody, PIN/touch, spare keys and loss. Hardware signing is release-disabled
-until separately enabled; do not offer it as working setup or run qualification
-as a repair. Each approved key needs its own entry; changing the authorized key
+physical custody, PIN/touch, spare keys and loss. Hardware signing is available
+on Linux with YubiKey 5 PIV after the person qualifies their own key on their
+machine, Node and kernel. Hand off `$AIWG_ROOT/docs/guides/piv-qualification-operator.md`
+as Human only; never run qualification or signing for them. Claims are scoped
+to the measured setup; optional wrong-PIN, successor, historical verification
+and lost-quorum exercises remain deferred (#5113). macOS/Windows are unchanged. Each approved key needs its own entry; changing the authorized key
 set needs a new signed root. Break-glass needs a distinct key. Easier add/revoke
 with any registered key is planned, not available. Keep the execution and human
 handoff limits below.

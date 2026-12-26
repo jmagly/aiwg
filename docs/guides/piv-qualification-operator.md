@@ -1,98 +1,286 @@
-# Qualify the YubiKey PIV signer on titan
+# Qualify your own YubiKey
 
-> Help me review the isolated PIV qualification plan. Check the disposable
-> account, preprovisioned test token and pinned tools before any device access.
+> Help me qualify my YubiKey for AIWG approvals on this Linux computer. Check
+> the requirements, prepare reviewed public tool records, and walk me through
+> the terminal steps. Keep my PIN and root signing outside chat.
 
-For device requirements, approval behavior, spare keys and loss handling, read
-[the YubiKey PIV guide](../security/hardware-keys/yubikey-piv.md).
-This runbook owns the isolated operator test procedure.
+Ask the steward for setup or the doctor for a refusal. They can inspect public
+status and explain plans. **You run qualification and signing yourself** in a
+foreground terminal; the agent must not supply terminal consent or handle PINs.
 
-Hardware signing remains release-disabled: `HARDWARE_SIGNING_QUALIFIED = false`. Selection, strict enrollment and tool resolution refuse `HARDWARE_SIGNING_NOT_QUALIFIED` outside the qualification script's exact, expiring in-process candidate scope. An operator-accepted report cannot open this switch. A separate PR must review real titan evidence before enabling production hardware signing.
+Hardware signing is available in 2026.12.7 on Linux with YubiKey 5 PIV after
+qualifying your own key on your own machine, Node and kernel. Allow **about
+20 minutes**, including review. Acceptance must finish within **one hour of
+starting the run**. The final prompt shows **“Accept by HH:MM”**; a late answer
+cannot save a qualification, and the run must be repeated in a fresh workspace.
 
-Titan operator run, from a fresh disposable account. Use a reviewed build at `/opt/aiwg`, a reviewed Python/ykman/libykcs11 closure, and a dedicated disposable token with P-256 slot 9a and Ed25519 slot 9c preprovisioned by the operator, both PIN Always/touch Always. Never reset/import/generate/overwrite token keys during qualification. No production homes, key stores or agent sockets may be accessible to this account. Administrator grants narrow PCSC access for that token.
+## Requirements
 
-Before the isolated run, an administrator checks the installed Ubuntu packages:
+- A non-root Linux account with matching real/effective UID and its real HOME,
+  supported local storage (ext4 or XFS), and a foreground controlling terminal.
+  macOS remains unqualified; Windows and containers remain unsupported for signing.
+  A separate account is optional extra isolation. No particular host/account name
+  is required. Other projects in the account are allowed and untouched.
+- A YubiKey **5 series with PIV**. The measured release setup used a YubiKey 5
+  NFC, firmware **5.7.1**, ykcs11 **2.7.2**, and ykman **5.8**. Firmware is recorded;
+  the tool measures raw Ed25519 support instead of trusting a version threshold.
+- Two preprovisioned slots: **9a P-256 for the offline root**, **9c Ed25519 for
+  approvals**, both **PIN Always / touch Always**. Other distinct supported slot
+  IDs may be selected with the documented flags. Choose keys intended for this
+  exercise. Never reset, import, generate, overwrite token keys or alter retries
+  during qualification. Arrange narrowly scoped PCSC access beforehand.
+- Reviewed root-owned Python 3, ykman and Yubico's **ykcs11** module; no OpenSC,
+  FIDO/SSHSIG, Ed25519 prehash or P-256 approval substitution. The shipped helper
+  uses `piv-pkcs11.py`, a ctypes PKCS#11 adapter; it needs no separately imported
+  PyKCS11 package. It requires pure `CKM_EDDSA` with NULL parameters and checks
+  the public key before login. Helpers run with `-I -B -S`; ykman uses `-I -B`
+  for distribution packages. Arrange installation/review before the run.
+- A reviewed AIWG installation with its `tools/security` directory available.
+  The examples use `/opt/aiwg`; substitute your installed absolute path.
+
+On Debian/Ubuntu, these read-only checks identify the vendor packages:
 
 ```sh
 apt-cache policy ykcs11
 dpkg-query -W ykcs11 yubico-piv-tool libykpiv2
 ```
 
-The shared-library package is **`ykcs11`**, not `libykcs11`. Review the selected vendor version and arrange its installation outside this qualification run. Do not substitute OpenSC.
+The package is `ykcs11`, not `libykcs11`. PINs, PUKs and management keys belong
+only at trusted vendor/helper prompts, never in chat, argv, environment, files
+or terminal transcripts. No automatic PIN retry is performed.
 
-As administrator:
+## Prepare dedicated directories and public tool records
 
-```sh
-sudo useradd --create-home --home-dir /var/lib/aiwg-piv-fixture --shell /bin/bash aiwg-piv-fixture
-sudo chmod 0700 /var/lib/aiwg-piv-fixture
-sudo -iu aiwg-piv-fixture
-```
-
-In that account's foreground terminal, start with a clean environment (preserve only terminal type):
+Start a clean shell, preserving your actual account HOME and terminal type.
+Use an absolute reviewed Node executable and AIWG installation in the PATH if
+those are installed elsewhere. Do not relocate HOME or set XDG overrides.
 
 ```sh
-env -i HOME=/var/lib/aiwg-piv-fixture USER=aiwg-piv-fixture LOGNAME=aiwg-piv-fixture PATH=/opt/aiwg/bin:/usr/local/bin:/usr/bin:/bin TERM="$TERM" SHELL=/bin/bash /bin/bash --noprofile --norc
+env -i HOME="$HOME" PATH=/opt/aiwg/bin:/usr/local/bin:/usr/bin:/bin TERM="$TERM" SHELL=/bin/bash /bin/bash --noprofile --norc
 umask 077
-PIV_FIXTURE=/var/lib/aiwg-piv-fixture
-mkdir -p "$PIV_FIXTURE/workspace/.aiwg" "$PIV_FIXTURE/evidence"
-git init "$PIV_FIXTURE/workspace"
+PIV_WORK="$HOME/piv-qualification-workspace"
+PIV_EVIDENCE="$HOME/piv-qualification-evidence"
+mkdir -m 700 "$PIV_WORK" "$PIV_EVIDENCE"
+node /opt/aiwg/tools/security/qualify-piv-signer.mjs --help
 ```
 
-Create a separate disposable software routine identity (no token operation):
+Both directories must be canonical, owned by you, mode 0700, beneath your home,
+with no writable or foreign-owned ancestors. They must be separate and cannot
+contain the account security store. `--workspace` must be **empty and never
+enrolled**: no `.git`, configuration, `.aiwg-location`, effects directory,
+ledger keyring or trust files, and no matching path or filesystem identity in
+the host registry. Do not adopt or initialize it yourself. The run creates its
+own Git repository (for checkpoints), software routine key, configuration,
+adoption and custom ledger through the
+existing reviewed transactions. Its routine key stays in the protected account
+security store, outside project and public evidence directories. There is no reset or cleanup bypass for a used
+workspace; preserve it and choose new directories for another run.
 
-```sh
-openssl genpkey -algorithm ED25519 -out "$PIV_FIXTURE/routine.pem"
-openssl pkey -in "$PIV_FIXTURE/routine.pem" -outform DER | base64 -w0 > "$PIV_FIXTURE/routine.key"
-rm "$PIV_FIXTURE/routine.pem"
-cat > "$PIV_FIXTURE/workspace/.aiwg/aiwg.config" <<'JSON'
-{"effects":{"tenant":"local","project":"piv-fixture","keyProvider":{"type":"file","path":"/var/lib/aiwg-piv-fixture/routine.key"}}}
-JSON
-PIV_CONFIG_DIGEST="sha256:$(sha256sum "$PIV_FIXTURE/workspace/.aiwg/aiwg.config" | cut -d ' ' -f1)"
-aiwg effect keys adopt --workspace "$PIV_FIXTURE/workspace" --tenant local --project piv-fixture \
-  --expected-config-digest "$PIV_CONFIG_DIGEST" --expected-registry-digest absent --trust none \
-  --subsystem review --dormant --subsystem job --dormant --subsystem delivery --dormant \
-  --subsystem custom --id piv-routine --kind file --path "$PIV_FIXTURE/routine.key" --confirm-loaded-key --interactive
-PIV_REGISTRY_DIGEST="sha256:$(sha256sum "$PIV_FIXTURE/.config/aiwg/security/key-registry.json" | cut -d ' ' -f1)"
-aiwg effect keys init --workspace "$PIV_FIXTURE/workspace" --subsystem custom --expected-registry-digest "$PIV_REGISTRY_DIGEST" --interactive
+Have the agent/operator prepare mode-0600 public `python-tool.json` and
+`module-tool.json` in the evidence directory. Use the tool branch of
+`schemas/effects/HostKeyRegistry.v1.schema.json`: unique IDs, canonical paths,
+actual ownerUid/mode/version/digest and reviewed dependency path/digest lists.
+Python's closure includes `piv-signer.py`, `piv-terminal.py`, `piv-pkcs11.py`,
+the ykman entry point and reviewed runtime dependencies. The module descriptor
+pins the actual `libykcs11.so` and explicit dependencies. Exactly one compatible
+pair must be registered. Never use synthetic test descriptors on a real account.
+
+Each descriptor has this shape. The values below come from a measured Ubuntu
+setup with the Python interpreter and `libykcs11` installed from distribution
+packages; your paths, versions and digests will differ:
+
+```json
+{"id":"piv-python","path":"/usr/bin/python3.14",
+ "digest":"sha256:<sha256 of the file>","version":"Python 3.14.4 (yubikey-manager 5.8.0)",
+ "ownerUid":0,"mode":493,
+ "dependencies":[
+  {"path":"/opt/aiwg/tools/security/piv/piv-signer.py","digest":"sha256:<...>"},
+  {"path":"/opt/aiwg/tools/security/piv/piv-terminal.py","digest":"sha256:<...>"},
+  {"path":"/opt/aiwg/tools/security/piv/piv-pkcs11.py","digest":"sha256:<...>"},
+  {"path":"/usr/bin/ykman","digest":"sha256:<...>"},
+  {"path":"/usr/lib/x86_64-linux-gnu/libc.so.6","digest":"sha256:<...>"}]}
 ```
 
-Prepare reviewed mode-0600 public `evidence/python-tool.json` and `evidence/module-tool.json` using `HostKeyRegistry.v1.schema.json`'s tool branch: unique IDs, canonical real paths, actual ownerUid/mode/version/digest and complete dependency path/digest lists. Python's closure must contain the sibling `piv-signer.py`, `piv-terminal.py`, `piv-pkcs11.py`, the `ykman` Python entry point, and reviewed runtime dependencies. The module closure pins the actual vendor `libykcs11.so` and its dependencies. Review these supplied descriptors against the installed build; do not register inferred dependencies or synthetic descriptors. Exactly one compatible Python/module pair is required. The script checks every pinned byte before its capability probe. The PIV helper and both terminal probes run with `python3 -I -B -S`: isolated import paths, no bytecode writes and no `site` or site-packages startup. Only the three explicitly pinned sibling scripts and the root-owned Python standard library are used. ykman requires distribution site-packages and intentionally uses `python3 -I -B` without `-S`. Its transitive Python package closure is protected by root ownership and nonwritable package paths, **not exhaustively hash-pinned**; the registered entry point is hash-pinned. Independently review the package inventory and reject user-writable imports.
-
-Likewise, the registered `libykcs11.so` and explicit dependency descriptors are hash-pinned, while its transitive dynamic-loader closure is protected by root ownership, not an exhaustive hash manifest. Inspect `readelf -d` for the selected installed build, recursively including libykpiv, OpenSSL libcrypto, libpcsclite, libc and any additional dependencies that build declares; verify loader configuration, canonical paths and package ownership. Do not infer that the module hash pins those libraries.
-
-Vendor login ordering is **resolved** against Yubico/yubico-piv-tool tag [`yubico-piv-tool-2.7.2`](https://github.com/Yubico/yubico-piv-tool/tree/yubico-piv-tool-2.7.2), [the tagged commit](https://github.com/Yubico/yubico-piv-tool/commit/yubico-piv-tool-2.7.2), `ykcs11/ykcs11.c` (`C_Login` and `C_SignInit`). The registered-SPKI check precedes one `CKU_USER` login, `C_SignInit(CKM_EDDSA)`, one `CKU_CONTEXT_SPECIFIC` login from the same single operator PIN buffer, and `C_Sign`. Either login failure stops immediately; an incorrect USER PIN consumes exactly one VERIFY, with no context login or retry. Cleanup attempts Logout, CloseSession and Finalize before zeroing the buffer. Touch remains ALWAYS and occurs at `C_Sign`. Synthetic shims enforce the vendor state rules; real-device qualification remains separate from synthetic checks. Arrange installation outside the qualification run.
-
-Then:
+`module-tool.json` is the same shape with `"id":"piv-ykcs11"`, `path` set to the
+real `libykcs11.so.*` file and its shared-library dependencies (for example
+`libykpiv`, `libcrypto`, `libpcsclite`, `libc`). Fill each field from the
+installed files, never from memory:
 
 ```sh
-for PIV_RECORD in python-tool module-tool; do
-  PIV_REGISTRY_DIGEST="sha256:$(sha256sum "$PIV_FIXTURE/.config/aiwg/security/key-registry.json" | cut -d ' ' -f1)"
-  aiwg effect keys register --workspace "$PIV_FIXTURE/workspace" --record-kind tool \
-    --record-file "$PIV_FIXTURE/evidence/$PIV_RECORD.json" --expected-registry-digest "$PIV_REGISTRY_DIGEST" --interactive
-done
+f=$(readlink -f /usr/bin/python3)                      # canonical path, no symlinks
+echo "sha256:$(sha256sum "$f" | cut -d' ' -f1)"          # digest
+stat -c '%u' "$f"                                       # ownerUid (must be 0)
+printf '%d\n' "0$(stat -c '%a' "$f")"                   # mode in decimal: 0755 -> 493, 0644 -> 420
+readelf -d "$(readlink -f /usr/lib/x86_64-linux-gnu/libykcs11.so.2)" | grep NEEDED   # direct dependencies
+```
+
+Repeat `readlink -f`, `sha256sum` and `readelf -d` for every dependency, so
+each listed path is the real file and its own `NEEDED` libraries are reviewed.
+Save both files with mode 0600 before the run.
+
+The run registers these supplied records using the existing public writer,
+showing the plan and requiring your terminal consent. For reference, its CLI is:
+
+```text
+aiwg effect keys register --workspace ABS --record-kind tool --record-file ABS
+  --expected-registry-digest sha256:HEX --interactive
+```
+
+Already registered compatible tools can be reused by omitting the descriptor
+files. Adding/changing account resources can invalidate existing qualifications;
+review that effect before registering. The registered entry points and explicit
+dependencies are hash-pinned. Transitive ykman Python packages and dynamically
+loaded ykcs11 libraries rely on root ownership and nonwritable paths, **not an
+exhaustive hash manifest**. Review distribution packages and recursive
+`readelf -d` dependencies (including libykpiv, libcrypto and libpcsclite), loader
+configuration and ownership; reject user-writable imports.
+
+## Run the qualification
+
+Replace the public serial and operator label with your own values:
+
+```sh
 node /opt/aiwg/tools/security/qualify-piv-signer.mjs \
-  --workspace "$PIV_FIXTURE/workspace" --device-serial REPLACE_WITH_PUBLIC_SERIAL \
-  --root-slot 9a --approval-slot 9c --evidence-dir "$PIV_FIXTURE/evidence" --operator titan-operator --interactive
+  --workspace "$PIV_WORK" --device-serial 12345678 \
+  --root-slot 9a --approval-slot 9c --evidence-dir "$PIV_EVIDENCE" \
+  --operator 'local operator' --interactive
 ```
 
-Review and answer the script's foreground plans, typing their exact displayed digests. It creates a process-local candidate scope in this account only; there is no provisional qualification record. It authors a P-256 root and exact role delegation, exports public root-body bytes into `evidence/run-*/root-body.bin`, and pauses. Independently inspect the body and displayed SHA-256. Externally sign those exact bytes with slot 9a using the reviewed vendor signing workflow: SHA-256 exactly once, P-256 DER output. That workflow is installation/vendor specific; do not pass a PIN in argv or environment. Put only its public DER signature at the displayed `root-signature.der`, mode 0600. Type `signature-ready`. Review attach/inspect output, independently check the displayed root fingerprint and accept the exact root installation. Review strict enrollment inventory and writer readiness.
+Review each displayed plan and type the exact digest requested. Software
+adoption/init and tool registration come first. Preflight reads public metadata
+and probes the selected approval key without PIN/signature. Bootstrap then
+creates a new unqualified hardware provider with **no routine or approval project
+references**. Its temporary authority exists only in this process's async scope,
+for this provider and these resources, until the fixed one-hour deadline.
+It is never a provisional record or a configuration/environment switch.
 
-Answer `confirm` to the native role form. Enter the correct PIN once at the helper's echo-disabled fd-3 prompt and touch once. Report the observed counts as `1,1`. The script verifies the v3 public bundle offline. For the separate explicit 1,024-byte public boundary operation, type `boundary`, enter PIN/touch once and report `1,1`. The 1,025-byte vector must refuse without PIN. Routine file audit, checkpoint and routine signer qualification run automatically; approval loads and token signs must both be zero.
+The offline-root phase exports `evidence/run-*/root-body.bin` and displays its
+SHA-256. **Open a second terminal** and independently inspect those exact bytes.
+Use your reviewed vendor signing procedure with slot 9a: P-256, SHA-256 exactly
+once, DER output. Save **only the public DER signature** at the displayed
+`root-signature.der` path, mode 0600. Never put the PIN on a command line.
 
-For each required failure exercise, type the displayed case name, confirm its native form, then:
+One reviewed way to sign uses the `yubikit` library that ships with
+yubikey-manager. Save this as `sign-root.py` outside the evidence directory:
 
-- `cancel`: press Enter at the EMPTY PIN prompt; do not enter a PIN or press Ctrl-C.
-- `remove`: enter the correct PIN once, then remove the disposable token before touch.
-- `deadline`: enter the correct PIN once; withhold touch and wait for the bounded timeout.
+```python
+# Sign root-body.bin with PIV slot 9a (P-256, SHA-256 once, DER) and check it against root.pub.
+import getpass, os, sys
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from ykman.device import list_all_devices
+from yubikit.core.smartcard import SmartCardConnection
+from yubikit.piv import KEY_TYPE, SLOT, PivSession
 
-Report each observed prompt/touch count (normally `1,0`); reconnect only when instructed, then type `continue`. Each case requires the expected error, zero new grant IDs and unchanged protected ledger hashes. Failed assertions stop required signing phases and prevent qualification publication. Committed IDs are retained honestly if an unexpected success occurred.
+serial, run_dir = int(sys.argv[1]), sys.argv[2]
+body = open(os.path.join(run_dir, 'root-body.bin'), 'rb').read()
+root_pub = serialization.load_pem_public_key(open(os.path.join(run_dir, 'root.pub'), 'rb').read())
+devices = [dev for dev, info in list_all_devices([SmartCardConnection]) if info.serial == serial]
+if len(devices) != 1:
+    sys.exit(f'Expected exactly one YubiKey with serial {serial}, found {len(devices)}.')
+with devices[0].open_connection(SmartCardConnection) as connection:
+    piv = PivSession(connection)
+    piv.verify_pin(getpass.getpass('PIV PIN: '))   # echo off, never stored
+    print('Touch the YubiKey now...', flush=True)
+    signature = piv.sign(SLOT.AUTHENTICATION, KEY_TYPE.ECCP256, body, hashes.SHA256())
+root_pub.verify(signature, body, ec.ECDSA(hashes.SHA256()))  # stops if it does not verify
+fd = os.open(os.path.join(run_dir, 'root-signature.der'), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+with os.fdopen(fd, 'wb') as out:
+    out.write(signature)
+print('Signature verified and written.')
+```
 
-Wrong PIN is excluded unless this run was explicitly started with `--test-wrong-pin-once`. With that flag, metadata must show at least three retries remaining and the operator must type `one-wrong-pin`. Make exactly one wrong attempt, never drain retries or test lockout. Successor/history remain not-run because §9.3 defines no successor-slot flag. The lost-quorum new-install/fresh-reapproval exercise is written to `run-*/lost-quorum.md` and recorded not-run.
+In the second terminal, compare the body's SHA-256 with the one the run shows,
+then sign with your own serial and the displayed run directory:
 
-Review the final complete public report and type `accept-qualification`. Only then are the report and digest-linked hardware record written to `$PIV_FIXTURE/.config/aiwg/security/qualification/` (0700 directory/0600 files), and the qualification reference is attached through the existing public registry transaction. Review that final transaction too. Exit zero means the resolver accepted the resulting record inside this run’s candidate scope. After scope exit, the temporary candidate authority ends; see the current-status notice above. An evidence report and nonzero exit mean the required gate did not finish; no mock or manually edited record may unblock it. Preserve this fixture and use a fresh disposable account/workspace for another run; no automatic authority reset is supplied.
+```sh
+sha256sum "$PIV_EVIDENCE"/run-*/root-body.bin
+cd / && /usr/bin/python3 -I -B /path/to/sign-root.py 12345678 "$PIV_EVIDENCE/run-<id>"
+```
 
-No independent hardware attestation is claimed. The pinned helper's one-shot application behavior is measured; vendor-internal memory and physical behavior still require operator/vendor review. Never install the synthetic test records on titan.
+Enter the PIN at the prompt and touch the key once. Return to the first
+terminal and type `signature-ready`. Review the attached root, compare its
+fingerprint and approve installation. Then review strict enrollment and writer
+readiness. The qualification root is scoped to this test project; it gives no
+production authority.
 
-The hardware helper stays in AIWG's terminal session. It creates a separate process group for vendor work and joins the measured AIWG group only during terminal input, then returns to its own group before login. Linux `setsid()` would make `tcgetpgrp(fd3)` unavailable. Cleanup therefore kills both the helper PID and its process group; this preserves vendor descendant containment during the temporary terminal-group membership. Every byte read and the login boundary recheck the measured AIWG foreground group and the helper's own monotonic 60-second deadline, capped by the remaining operation budget. Backgrounding cancels without flushing shell input. SIGINT/SIGTERM/SIGHUP restore echo and release the checked inode lease, including when AIWG is stopped. SIGKILL cannot restore echo; a shell must restore its terminal, and a subsequent acquire conservatively recovers a provably dead process incarnation.
+For the native role form, confirm the displayed scope, enter the correct PIN
+once at the echo-disabled helper prompt, and touch once. Report observed counts
+as `1,1`. The native form expires after 180 seconds; the token's touch window is
+separate (about 15 seconds in the measured setup). The tool verifies the public
+bundle offline. For the 1,024-byte boundary test, type `boundary`, enter PIN and
+touch once, then report counts. The 1,025-byte request refuses without PIN.
+Routine audit, checkpoint and routine-signer qualification run without token
+prompts. Wire faults are tested separately.
 
-After the helper restores and releases its lease, a resumed old AIWG job closes its terminal descriptor without replaying its saved terminal state. The parent does not explicitly restore an obsolete snapshot over a newer prompt.
+Follow each failure prompt, confirming its native form first:
+
+- **cancel:** press Enter with an empty PIN; do not enter a wrong PIN or Ctrl-C.
+- **remove:** enter the correct PIN, then unplug before touching.
+- **deadline:** enter the correct PIN, withhold touch and wait for the timeout.
+
+Report observed counts (normally `1,0`). Reconnect only when instructed and type
+`continue`. Each case must return the expected error, zero new grant IDs and
+unchanged protected ledger hashes. Unexpected successes retain their committed
+IDs honestly and block acceptance. Required failures stop later signing phases.
+
+Wrong-PIN, successor, historical verification and lost-quorum exercises remain
+deferred under **#5113**. They are explicit `not-run` outcomes with reasons, not
+claimed passes. Optional `--test-wrong-pin-once` requires sufficient remaining
+retries and separate `one-wrong-pin` consent; never test lockout. The lost-quorum
+exercise is described in `run-*/lost-quorum.md` without changing real authority.
+
+## Accept and understand the result
+
+Review the complete report, counts and deadline, then type `accept-qualification`
+within the hour. Review the final registry transaction too. The accepted report
+and digest-linked record are stored in `$HOME/.config/aiwg/security/qualification/`
+(0700 directory, 0600 files), and the provider receives the record reference.
+Evidence is also saved under your chosen evidence directory. `host` records your
+machine's short hostname. Earlier titan records still validate.
+
+Exit zero means the real resolver accepts this measured provider outside the
+candidate scope. Nonzero or blocked evidence grants no qualification. Missing or
+changed records, device/configuration/resource drift, Node or kernel mismatch
+still refuse. Keep evidence and tool records intact; do not hand-edit a record
+to bypass refusal. Requalify after changing measured inputs.
+
+Release enablement follows the 2026-12-25 titan run 11 and its independent check,
+evidence `sha256:e8a522815c00150bbbff591b4b34a206fdfefb106417de91506b361c42eff00f`.
+That review applies to the measured setup. Your own acceptance is not hardware
+attestation or an independent review of your machine, vendor memory or custody.
+
+## Enroll in real projects afterwards
+
+Keep the qualification workspace as evidence. In your real project, first ask
+steward/doctor to inspect the public setup and retain its existing authority:
+
+```sh
+aiwg effect keys status --workspace "$WORKSPACE" --json
+aiwg effect keys inspect --workspace "$WORKSPACE" --json
+aiwg effect keys enroll --help
+```
+
+Prepare the real project's routine source before qualification if it requires
+new account resources: the measured resource digest includes providers and
+tools. Project enrollment itself is excluded from that digest. Reuse the qualified
+provider ID printed in the run's `hardware-provider.json` / public registry;
+do not copy the test root or change the provider ID, slot, public key or tools.
+Have custodians authorize that key/principal and actual role scope in a separately
+signed production root through [trust-root operations](../security/artifact-trust-operations.md).
+Each approved key needs its own principal/approval entry and matching delegation.
+
+At your own foreground terminal, preview using the actual IDs and current
+registry digest from inspect, then review the writer and reapproval inventory:
+
+```text
+aiwg effect keys enroll --workspace ABS --principal ID --tier standard
+  --approval-ref ID --delegation ID --enable-strict --all-writers-upgraded
+  --expected-registry-digest sha256:HEX --dry-run --json
+```
+
+Apply the reviewed plan using the exact returned command and required terminal
+or administrative authorization. Existing policies still govern it; qualification
+alone grants no role authority. Obtain a fresh native MCP approval afterwards.
+Hardware remains approval-only; ordinary `--routine-ref` cannot select it.
+For custody, spare devices and loss, read [Use a YubiKey with PIV](../security/hardware-keys/yubikey-piv.md).

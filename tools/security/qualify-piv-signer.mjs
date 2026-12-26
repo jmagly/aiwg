@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Manual titan qualification entry; public inputs only, with no device access before grammar/account/TTY checks.
+// Manual Linux qualification entry; public inputs only, with no device access before grammar/account/TTY checks.
 import { pathToFileURL } from 'node:url';
 import { parsePivArguments, PIV_HELP } from './piv/qualification-input.mjs';
 import { qualifyPiv } from './piv/qualification-run.mjs';

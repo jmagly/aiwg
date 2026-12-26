@@ -1,63 +1,63 @@
-// Closed operator grammar and disposable-account instructions; no credential inputs.
+// Closed operator grammar and Linux user setup; no credential inputs.
 import { isAbsolute, normalize } from 'node:path';
 export const refuse = reason => { throw Object.assign(new Error(reason), { pivReason: reason }); };
 export const PIV_HELP = `Usage: node tools/security/qualify-piv-signer.mjs --workspace ABS --device-serial PUBLIC_ID --root-slot SLOT --approval-slot SLOT --evidence-dir ABS --operator LABEL --interactive [--test-wrong-pin-once]
 
-Run by hand on titan, in a foreground controlling terminal. No device is touched by --help.
-1. An administrator creates a disposable local account with files-only NSS:
-   sudo useradd --create-home --home-dir /var/lib/aiwg-piv-fixture --shell /bin/bash aiwg-piv-fixture
-   sudo chmod 0700 /var/lib/aiwg-piv-fixture
-   Grant only this fixture account access to the selected disposable token through
-   the host PCSC policy. Do not grant production home, key stores or agent sockets.
-2. In the operator's normal vendor tooling, pre-provision DISPOSABLE test keys:
+Qualify your own YubiKey on Linux in your foreground controlling terminal.
+--help never touches a device. Allow about 20 minutes; accept within one hour
+of the run starting (the review prompt shows "Accept by HH:MM").
+1. Use your normal non-root Linux account, uid == euid and its real HOME.
+   Start a clean shell with no PIN/PUK/MANAGEMENT KEY/TOKEN/SECRET/LD_/PYTHON/
+   NODE_OPTIONS/AIWG_CONFIG/XDG_ variables. No HOME or XDG relocation is allowed.
+   A dedicated account is optional extra isolation, not a requirement.
+   umask 077
+   mkdir -m 700 "$HOME/piv-qualification-workspace" "$HOME/piv-qualification-evidence"
+   Use absolute canonical paths under your account home. The workspace must be
+   empty and never enrolled: no config, effects ledger, trust files or pointers.
+   Other projects in your account are allowed and untouched.
+2. Preprovision test slots yourself using reviewed vendor tooling:
    slot 9a: P-256 offline root, PIN Always, touch Always;
    slot 9c: Ed25519 online approval, PIN Always, touch Always.
-   Use a dedicated test YubiKey; keep production slots disconnected. These are
-   manual prerequisites, not commands this script runs. Never reset, generate,
-   import, overwrite or change retry counts during qualification. Have an
-   independently provisioned successor Ed25519 identity for the rotation case.
-3. Log in: sudo -iu aiwg-piv-fixture
-   umask 077
-   mkdir -p /var/lib/aiwg-piv-fixture/workspace /var/lib/aiwg-piv-fixture/evidence
-   On Ubuntu check apt-cache policy ykcs11 (the package is ykcs11, not libykcs11).
-   Have the administrator install/review the RC and vendor closure in root-owned,
-   nonwritable paths before the run; libykcs11 is not installed on titan.
-   Resolve the vendor CKU_USER/context-specific login prerequisite first; local
-   source/docs were unavailable to the worker. One PIN entry, no login retry.
-   Helpers use python3 -I -B -S; ykman uses -I -B for dist-packages. Its package
-   closure and libykcs11 transitive libraries rely on root ownership, not hashes.
-   Register the pinned Python interpreter, all helper .py files, ykman and its
-   dependency closure, and libykcs11 closure in the existing host registry.
-   Use: aiwg effect keys register --workspace ABS --record-kind tool --record-file ABS
-     --expected-registry-digest sha256:HEX --interactive (one public tool at a time).
-   For the public hardware record use --record-kind provider. It requires a full
-   operator-accepted hardware qualification/report in the protected evidence store;
-   incomplete evidence refuses. Then keys enroll --principal ID --tier standard
-     --approval-ref ID --delegation ID --enable-strict --all-writers-upgraded
-     --workspace ABS --expected-registry-digest sha256:HEX --interactive.
-   Start with a fresh adopted software routine source and initialized custom ledger.
-   The script constructs a fixture-only candidate, authors/exports an offline P-256
-   root, pauses for an external DER signature, attaches/inspects/installs, enrolls
-   strict floors and asks a genuine native role form. Enter one PIN and touch.
-   It then verifies the public bundle and drives boundary/routine/failure cases.
-   Review the complete report before accepting the digest-linked qualification.
-   No synthetic or provisional qualification is published. No HOME/XDG override.
-   HARDWARE_SIGNING_QUALIFIED stays false: only this in-process candidate scope
-   can use hardware. A separate PR reviews real titan evidence before release.
-4. Run the command above with those absolute directories and actual public serial.
-   Firmware 5.7.1 is eligible: capability is measured, never threshold-refused.
-   The helper prefers vendor libykcs11 for pure CKM_EDDSA with NULL parameters;
-   OpenSC, FIDO/SSHSIG, prehash and P-256 approval substitution are unsupported.
+   YubiKey 5 series PIV, firmware tested 5.7.1; capability is measured.
+   Never reset, generate, import, overwrite keys or change retries during the run.
+   Arrange PCSC access and reviewed root-owned Python/ykman/ykcs11 tooling first.
+   On Ubuntu the package is ykcs11, not libykcs11. The helper requires raw
+   CKM_EDDSA with NULL parameters; OpenSC, FIDO/SSHSIG and prehash are unsupported.
+   Python helpers use -I -B -S; ykman uses -I -B for distribution packages.
+   Review root-owned transitive Python and libykcs11 dependencies; they are not
+   exhaustively hash-pinned. No package installation is performed by this tool.
+3. Prepare public python-tool.json and module-tool.json in the evidence directory
+   using HostKeyRegistry.v1.schema.json tool records: canonical paths, actual
+   owner/mode/version/digests and reviewed dependency closure. Exactly one
+   compatible Python/helper/ykman and vendor libykcs11 pair is required.
+   The run creates a fresh software routine source, adopts this workspace and
+   initializes its custom ledger through normal reviewed terminal transactions.
+   It registers your supplied public tool records through those same gates.
+   Existing compatible tool registrations may be reused without descriptor files.
+   The public registration command is:
+   aiwg effect keys register --workspace ABS --record-kind tool --record-file ABS
+     --expected-registry-digest sha256:HEX --interactive
+4. Run the command above. Review every displayed plan and type its exact digest.
+   In a SECOND terminal inspect and externally sign the displayed root-body.bin
+   with the offline P-256 slot: SHA-256 exactly once, DER signature. Save only
+   root-signature.der (0600) at the displayed path; return and type signature-ready.
+   The script attaches/inspects/installs the root, enrolls strict floors and opens
+   a genuine native role form. Confirm, enter one PIN at the trusted prompt and
+   touch once. Report observed counts. Follow the boundary and failure prompts:
+   cancel = empty Enter at PIN; remove = unplug after PIN before touch;
+   deadline = withhold touch. Reconnect only when instructed.
    PIN is entered only on helper fd 3 with echo disabled. Never put PIN, PUK or
-   management-key values in flags, environment, files or terminal transcripts.
-   Optional --test-wrong-pin-once requires reviewing sufficient remaining retries
-   and a separate explicit choice; never attempt real PIN lockout.
+   management-key values in flags, environment, files, chat or transcripts.
+   Review the report and accept the digest-linked qualification before its deadline.
 
-Offline root and online approval outcomes remain separate. Required unrun cases
-return nonzero; optional wrong-PIN, successor/history and lost-quorum exercises
-remain explicit not-run outcomes with reasons. A root-only pass cannot qualify online approvals. Evidence has
-public hashes/statuses only. Operator acceptance is not hardware attestation.
-No independent check.
+Hardware signing is available on Linux after your own qualification. Selection,
+strict enrollment and tool resolution still refuse missing/changed evidence or
+mismatched devices, tools, Node or kernel. Acceptance is not hardware attestation
+or an independent check. A root-only pass cannot qualify online approvals.
+Optional wrong-PIN, successor, historical verification and lost-quorum exercises
+remain deferred (#5113). --test-wrong-pin-once requires sufficient retries and
+separate explicit consent; never test lockout. Required unrun cases exit nonzero.
+See docs/guides/piv-qualification-operator.md for the walkthrough and real-project enrollment.
 `;
 export function parsePivArguments(argv) {
   if (argv.length === 1 && argv[0] === '--help') return { help: true };

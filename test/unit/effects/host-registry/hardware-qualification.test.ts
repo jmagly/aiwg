@@ -1,6 +1,6 @@
 // Hardware records cannot use TPM/plugin evidence and must bind the complete current report/device/resources.
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { release } from 'node:os';
 import { installHostRegistryUnitAccount } from '../../../helpers/host-registry-account.mjs';
@@ -10,7 +10,6 @@ import { emptyRegistry, objectDigest } from '../../../../src/effects/host-regist
 import { digest } from '../../../../src/effects/host-registry/files.mjs';
 import { processFixture } from '../process-signer-helpers.js';
 vi.mock('../../../../src/effects/hardware-terminal.js', () => ({ hardwareHelperArgs: () => [] }));
-vi.mock('../../../../src/effects/host-registry/hardware-release.js', () => ({ assertHardwareRelease() {} }));
 let fixture: ReturnType<typeof processFixture>, restore: () => void, record: any, report: any, provider: any, registry: any;
 beforeEach(() => {
   fixture = processFixture(); restore = installHostRegistryUnitAccount(fixture.directory, undefined, { allowTmpfs: true });
@@ -70,4 +69,12 @@ it.each(['extra', 'missing', 'duplicate', 'failed', 'budget', 'future', 'unaccep
   });
 it.each(['pinPolicy', 'touchPolicy', 'interaction'])('refuses provider %s mismatch before qualification', field => {
   provider[field] = 'invalid'; save(); expect(() => registeredHardwareTools(provider, registry)).toThrow('POLICY_MISMATCH');
+});
+
+it.each(['titan', 'personal-laptop'])('accepts protected records with report host %s, including the original titan format', host => {
+  report.host = host; save(); expect(() => registeredHardwareTools(provider, registry)).not.toThrow();
+});
+it('missing qualification directory still reports changed evidence', () => {
+  save(); rmSync(join(fixture.directory, '.config/aiwg/security/qualification'), { recursive: true });
+  expect(() => registeredHardwareTools(provider, registry)).toThrow('HARDWARE_QUALIFICATION_CHANGED');
 });

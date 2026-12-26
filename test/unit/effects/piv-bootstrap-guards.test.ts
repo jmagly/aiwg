@@ -5,23 +5,24 @@ import { emptyRegistry } from '../../../src/effects/host-registry/operation.js';
 const fixture = () => { const registry = emptyRegistry(), provider = { id: 'piv-test', kind: 'hardware', qualification: null } as any;
   registry.providers.push(provider); return { registry, provider }; };
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
-it('refuses to open a candidate scope outside the exact isolated titan account', async () => {
-  const { registry, provider } = fixture(); await expect(withHardwareCandidate(registry, provider, async () => {})).rejects.toThrow('HARDWARE_BOOTSTRAP_FIXTURE_REQUIRED');
+it('refuses to open a candidate scope outside a qualification account', async () => {
+  const { registry, provider } = fixture(); await expect(withHardwareCandidate(registry, provider, async () => {})).rejects.toThrow('HARDWARE_BOOTSTRAP_ACCOUNT_REQUIRED');
 });
 it('ordinary code cannot use an unqualified candidate, and scope revokes even after a throw', async () => {
-  vi.spyOn(hardwareBootstrapOS, 'fixtureOnly').mockImplementation(() => {});
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
   const { registry, provider } = fixture(); expect(hardwareCandidateActive(provider, registry)).toBe(false);
   await expect(withHardwareCandidate(registry, provider, async () => { expect(hardwareCandidateActive(provider, registry)).toBe(true); throw new Error('fail'); })).rejects.toThrow('fail');
   expect(hardwareCandidateActive(provider, registry)).toBe(false);
 });
-it.each(['kind', 'qualified', 'duplicate'])('refuses invalid bootstrap candidate %s', async mode => {
-  vi.spyOn(hardwareBootstrapOS, 'fixtureOnly').mockImplementation(() => {});
+it.each(['kind', 'qualified', 'duplicate', 'absent', 'record-mismatch'])('refuses invalid bootstrap candidate %s', async mode => {
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
   const { registry, provider } = fixture();
   if (mode === 'kind') provider.kind = 'file'; if (mode === 'qualified') provider.qualification = { digest: 'sha256:existing' }; if (mode === 'duplicate') registry.providers.push(provider);
+  if (mode === 'absent') registry.providers = []; if (mode === 'record-mismatch') registry.providers[0] = { ...provider, serial: 'different' };
   await expect(withHardwareCandidate(registry, provider, async () => {})).rejects.toThrow('HARDWARE_BOOTSTRAP_CANDIDATE_REQUIRED');
 });
 it.each(['expired', 'provider', 'tools', 'inputs', 'providers', 'refusals', 'tombstones'])('revokes a changed candidate/resource: %s', async mode => {
-  vi.spyOn(hardwareBootstrapOS, 'fixtureOnly').mockImplementation(() => {});
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
   const { registry, provider } = fixture();
   await withHardwareCandidate(registry, provider, async () => {
     if (mode === 'expired') { vi.useFakeTimers(); vi.setSystemTime(Date.now() + 3600001); }
@@ -35,7 +36,7 @@ it.each(['expired', 'provider', 'tools', 'inputs', 'providers', 'refusals', 'tom
   });
 });
 it('descendant async callbacks cannot retain an ended scope', async () => {
-  vi.spyOn(hardwareBootstrapOS, 'fixtureOnly').mockImplementation(() => {});
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
   const { registry, provider } = fixture(); let check: Promise<boolean>;
   let resume!: () => void; const barrier = new Promise<void>(resolve => { resume = resolve; });
   await withHardwareCandidate(registry, provider, async () => { check = (async () => { await barrier; return hardwareCandidateActive(provider, registry); })(); });
@@ -43,7 +44,7 @@ it('descendant async callbacks cannot retain an ended scope', async () => {
 });
 
 it.each(['old-kind', 'new-kind', 'old-qualified', 'new-unqualified', 'changed-key', 'outside-scope', 'exact-link'])('qualification-only attachment guard %s', async mode => {
-  vi.spyOn(hardwareBootstrapOS, 'fixtureOnly').mockImplementation(() => {});
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
   const { registry, provider } = fixture(), next = { ...provider, qualification: { digest: 'sha256:accepted' } };
   if (mode === 'outside-scope') { expect(hardwareQualificationLink(provider, next, registry)).toBe(false); return; }
   await withHardwareCandidate(registry, provider, async () => {
@@ -56,7 +57,7 @@ it.each(['old-kind', 'new-kind', 'old-qualified', 'new-unqualified', 'changed-ke
 });
 
 it('reports the candidate expiry only inside an open scope, without extending it', async () => {
-  vi.spyOn(hardwareBootstrapOS, 'fixtureOnly').mockImplementation(() => {});
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
   const { registry, provider } = fixture(); expect(hardwareCandidateExpiresAt()).toBeNull();
   const opened = Date.now();
   await withHardwareCandidate(registry, provider, async () => {
@@ -65,4 +66,30 @@ it('reports the candidate expiry only inside an open scope, without extending it
     expect(hardwareCandidateExpiresAt()).toBe(expires);
   });
   expect(hardwareCandidateExpiresAt()).toBeNull();
+});
+
+it('a concurrent async context outside the candidate scope cannot use it', async () => {
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
+  const { registry, provider } = fixture();
+  let entered!: () => void, release!: () => void;
+  const inside = new Promise<void>(resolve => { entered = resolve; });
+  const barrier = new Promise<void>(resolve => { release = resolve; });
+  const work = withHardwareCandidate(registry, provider, async () => {
+    entered(); await barrier; expect(hardwareCandidateActive(provider, registry)).toBe(true);
+  });
+  await inside; expect(hardwareCandidateActive(provider, registry)).toBe(false);
+  release(); await work;
+});
+
+it('the candidate window includes time spent bootstrapping the workspace', async () => {
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
+  const { registry, provider } = fixture(), started = Date.now() - 600_000;
+  await withHardwareCandidate(registry, provider, async () => {
+    expect(hardwareCandidateExpiresAt()).toBe(started + 3_600_000);
+  }, started);
+});
+it.each([NaN, Infinity, 0])('invalid candidate start %s cannot disable expiry', async started => {
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
+  const { registry, provider } = fixture();
+  await expect(withHardwareCandidate(registry, provider, async () => {}, started)).rejects.toThrow('HARDWARE_BOOTSTRAP_CHANGED');
 });

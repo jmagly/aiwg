@@ -4916,7 +4916,7 @@
           "$ref": "#/$defs/label"
         },
         "host": {
-          "const": "titan"
+          "$ref": "#/$defs/label"
         },
         "environment": {
           "type": "object",
