@@ -20,6 +20,7 @@ export async function bootstrap(ctx, work) {
     requireCase(!candidate.providers.some(p => p.id === provider.id), 'PIV_FRESH_CANDIDATE_REQUIRED');
     candidate.providers.push(provider);
   }
+  ctx.report.device.serial = provider.serial;
   ctx.providerPath = join(ctx.staging, 'hardware-provider.json');
   writeFileSync(ctx.providerPath, JSON.stringify(provider), { mode: 0o600, flag: 'wx' });
   await withHardwareCandidate(candidate, provider, async () => {

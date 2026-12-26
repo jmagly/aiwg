@@ -1,6 +1,7 @@
 // Publish an accepted record only after all required measured phases and the explicit operator review pass.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { assertQualificationTarget } from './qualification-candidate.mjs';
 import { guardQualificationWrite } from './qualification-plan.mjs';
 import { impl, requireCase } from './qualification-api.mjs';
 import { protectedDirectory, saveEvidence } from './qualification-evidence.mjs';
@@ -30,6 +31,7 @@ export async function recordQualification(ctx) {
   if (!ctx.dependencies.account) protectedDirectory(ctx.options['evidence-dir'], paths.account.uid);
   ctx.exportedEvidence = saveEvidence(ctx.options['evidence-dir'], ctx.report);
   const report = saveEvidence(directory, ctx.report), view = await readJevRegistry();
+  if (ctx.qualificationTarget) assertQualificationTarget(ctx, view.registry.providers.find(p => p.id === ctx.provider.id) ?? { id: ctx.provider.id, qualification: null });
   const { qualification: _q, ...configuration } = ctx.provider;
   const record = { schemaVersion: 'aiwg.host-key-qualification.v1', kind: 'hardware', providerId: ctx.provider.id,
     providerConfigDigest: objectDigest(configuration), resourcesDigest: hardwareResourcesDigest(view.registry), runtimeVersion: process.version,

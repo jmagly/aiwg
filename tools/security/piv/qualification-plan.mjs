@@ -1,6 +1,8 @@
 // Read-only descriptor validation and account-wide qualification invalidation consent precede every bootstrap write.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { assertGrantFreeCandidate, assertQualificationTarget } from './qualification-candidate.mjs';
+import { hash } from './qualification-evidence.mjs';
 import { impl, requireCase } from './qualification-api.mjs';
 export async function reviewedTools(ctx) {
   const { readJevRegistry } = await impl('effects/host-registry/store.mjs');
@@ -9,17 +11,19 @@ export async function reviewedTools(ctx) {
   const { validateShape } = await impl('effects/host-registry/schema.mjs');
   const { assertRegistrationTool } = await impl('effects/host-registry/registration-tools.js');
   const { objectDigest } = await impl('effects/host-registry/operation.js');
+  const { parseProtectedJson } = await impl('effects/host-registry/json.mjs');
   const view = await readJevRegistry(), tools = structuredClone(view?.registry.tools ?? []);
   ctx.newTools = [];
   for (const name of ['python-tool', 'module-tool']) {
     const path = join(ctx.options['evidence-dir'], name + '.json');
     if (!existsSync(path)) continue;
     const args = parseRegistryArgs(['--record-file', path]);
-    const record = validateShape('tool', JSON.parse(readRegistrationRecord(args).toString()));
+    const bytes = readRegistrationRecord(args), digest = hash(bytes);
+    const record = validateShape('tool', parseProtectedJson(bytes));
     assertRegistrationTool(record);
     const old = tools.find(t => t.id === record.id);
     requireCase(!old || objectDigest(old) === objectDigest(record), 'PIV_TOOL_REPIN_REQUIRED');
-    if (!old) { tools.push(record); ctx.newTools.push({ path, record }); }
+    if (!old) { tools.push(record); ctx.newTools.push({ path, record, digest }); }
   }
   ctx.reviewedTools = tools;
   return tools;
@@ -39,9 +43,10 @@ export async function invalidatedQualifications(before, after) {
     .map(p => ({ id: p.id, kind: p.kind })).sort((a, b) => a.id.localeCompare(b.id));
   return affected.map(p => ({ ...p, qualification: before.providers.find(row => row.id === p.id).qualification.digest }));
 }
-export async function invalidationGate(ctx, before, after) {
+export async function invalidationGate(ctx, before, after, candidate) {
   const affected = await invalidatedQualifications(before, after);
   ctx.invalidationConsent = structuredClone(affected);
+  if (candidate) ctx.qualificationTarget = Object.freeze({ id: candidate.id, qualification: candidate.qualification?.digest ?? null });
   ctx.invalidatedProviders = affected.map(({ id, kind }) => ({ id, kind }));
   if (!affected.length) return;
   requireCase(ctx.options.interactive, 'PIV_QUALIFICATION_WOULD_INVALIDATE');
@@ -56,7 +61,15 @@ export async function assertInvalidationConsent(ctx, before, after) {
     && old.qualification === p.qualification)), 'PIV_INVALIDATION_SET_GREW');
 }
 export async function guardQualificationWrite(ctx, prepared) {
-  const check = () => assertInvalidationConsent(ctx, prepared.view.registry, prepared.registry);
+  const check = async () => {
+    const before = prepared.view?.registry ?? (await impl('effects/host-registry/operation.js')).emptyRegistry();
+    if (ctx.qualificationTarget) {
+      const provider = before.providers.find(p => p.id === ctx.qualificationTarget.id);
+      assertQualificationTarget(ctx, provider ?? { id: ctx.qualificationTarget.id, qualification: null });
+      assertGrantFreeCandidate(before, ctx.qualificationTarget.id);
+    }
+    await assertInvalidationConsent(ctx, before, prepared.registry);
+  };
   await check();
   const recheck = prepared.recheck;
   prepared.recheck = async () => { await check(); await recheck(); };

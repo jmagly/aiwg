@@ -8,7 +8,8 @@ import { freshWorkspace } from './qualification-account.mjs';
 import { hash } from './qualification-evidence.mjs';
 import { recordWorkspaceOwnership, recordBootstrapProgress } from './qualification-recovery.mjs';
 import { guardQualificationWrite, invalidationGate, reviewedTools } from './qualification-plan.mjs';
-import { selectCandidate } from './qualification-candidate.mjs';
+import { refusedAdoptionCleanup } from './qualification-rollback.mjs';
+import { selectCandidate, canonicalSerial } from './qualification-candidate.mjs';
 export async function bootstrapWorkspace(ctx) {
   const ownership = await freshWorkspace(ctx.options);
   const { prepareAdoption, confirmAdoptionKeys } = await impl('effects/host-registry/adopt.js');
@@ -37,7 +38,7 @@ export async function bootstrapWorkspace(ctx) {
     after.projects.push({ id: ctx.bootstrapProjectId, workspace: identity, artifactRoot: { path: control }, ceilingPreimages: [], routine: {}, approvals: [], retiredApprovals: [] });
   } else if (!after.projects.some(p => p.id === ctx.bootstrapProjectId)) after.projects.push({ id: ctx.bootstrapProjectId, workspace: identity, artifactRoot: { path: control }, ceilingPreimages: [], routine: {}, approvals: [], retiredApprovals: [] });
   const selected = await selectCandidate(ctx, after);
-  requireCase(!ownership || ownership.providerId === selected.provider.id && ownership.approvalIdentity?.serial === ctx.options['device-serial']
+  requireCase(!ownership || ownership.providerId === selected.provider.id && canonicalSerial(ownership.approvalIdentity?.serial ?? '') === canonicalSerial(ctx.options['device-serial'])
     && ownership.approvalIdentity?.slot === ctx.options['approval-slot'] && ownership.approvalIdentity?.publicKey === ctx.measured.publicKey,
   'PIV_WORKSPACE_RECOVERY_REQUIRED');
   if (!selected.existing) after.providers.push(selected.provider);
@@ -45,7 +46,7 @@ export async function bootstrapWorkspace(ctx) {
   if (ownership && before.projects.some(p => p.id === ctx.bootstrapProjectId && p.approvalPolicy !== 'strict-independent')) {
     after.projects = after.projects.map(p => p.id === ctx.bootstrapProjectId ? { ...p, plannedStrictEnrollment: true } : p);
   }
-  await invalidationGate(ctx, before, after);
+  await invalidationGate(ctx, before, after, selected.provider);
   // Refuse an account race before the first write, including the run record.
   await freshWorkspace(ctx.options);
   requireCase(sameDirectoryIdentity(identity, directoryIdentity(workspace)), 'PIV_WORKSPACE_RECOVERY_REQUIRED');
@@ -92,8 +93,14 @@ export async function bootstrapWorkspace(ctx) {
       '--expected-config-digest', hash(config), '--expected-registry-digest', (await readJevRegistry())?.digest ?? 'absent', '--trust', 'none',
       '--subsystem', 'review', '--dormant', '--subsystem', 'job', '--dormant', '--subsystem', 'delivery', '--dormant',
       '--subsystem', 'custom', '--id', id, '--kind', 'file', '--path', keyPath, '--confirm-loaded-key', '--interactive']);
-    const adoption = await guardQualificationWrite(ctx, await prepareAdoption(adoptArgs));
-    await confirmAdoptionKeys(adoption, adoptArgs, ctx.interaction);
+    const cleanup = refusedAdoptionCleanup(ctx, ownership, [control, join(workspace, '.git'), keyPath, ctx.staging]);
+    let adoption;
+    try {
+      adoption = await guardQualificationWrite(ctx, await prepareAdoption(adoptArgs));
+      await confirmAdoptionKeys(adoption, adoptArgs, ctx.interaction);
+      await adoption.recheck();
+      requireCase((await readJevRegistry())?.digest === adoption.view?.digest, 'PIV_REGISTRY_CHANGED');
+    } catch (error) { await cleanup(); throw error; }
     await commitOperation(adoption, { method: 'terminal', planDigest: objectDigest(adoption.plan), receiptEffectIds: [], at: new Date().toISOString() });
     recordBootstrapProgress(ctx, { created: ['project:' + ctx.bootstrapProjectId, 'provider:' + id], registryDigest: (await readJevRegistry()).digest });
   }
@@ -102,12 +109,18 @@ export async function bootstrapWorkspace(ctx) {
     await authorizeOperation(await guardQualificationWrite(ctx, await prepareInit(args)), args, ctx.interaction);
     recordBootstrapProgress(ctx, { created: join(control, 'effects/custom/keyring.json'), registryDigest: (await readJevRegistry()).digest });
   }
-  for (const { path, record } of ctx.newTools ?? []) {
+  for (const { path, record, digest } of ctx.newTools ?? []) {
     const view = await readJevRegistry();
     if (view.registry.tools.some(t => t.id === record.id && objectDigest(t) === objectDigest(record))) continue;
     const args = parseRegistryArgs(['--workspace', workspace, '--record-kind', 'tool', '--record-file', path,
       '--expected-registry-digest', view.digest, '--interactive']);
-    await authorizeOperation(await guardQualificationWrite(ctx, await prepareRegisteredRecord(args)), args, ctx.interaction);
+    const { readRegistrationRecord } = await impl('effects/host-registry/registration-input.js');
+    const prepared = await prepareRegisteredRecord(args, input => {
+      const bytes = readRegistrationRecord(input);
+      requireCase(hash(bytes) === digest, 'PIV_REVIEWED_DESCRIPTOR_CHANGED');
+      return bytes;
+    });
+    await authorizeOperation(await guardQualificationWrite(ctx, prepared), args, ctx.interaction);
     recordBootstrapProgress(ctx, { created: 'tool:' + record.id, registryDigest: (await readJevRegistry()).digest });
   }
 }
