@@ -4,13 +4,19 @@ import { impl, requireCase } from './qualification-api.mjs';
 import { protectedDirectory } from './qualification-evidence.mjs';
 import { refuse } from './qualification-input.mjs';
 export async function freshWorkspace(options) {
-  // An empty canonical directory excludes all prior ledgers, config, enrollment pointers and trust state.
-  requireCase(readdirSync(options.workspace).length === 0, 'PIV_FRESH_WORKSPACE_REQUIRED');
+  const { resolveProjectAiwgDir } = await impl('config/project-artifacts-runtime.mjs');
+  requireCase(resolveProjectAiwgDir(options.workspace) === options.workspace + '/.aiwg', 'PIV_LOCAL_ARTIFACT_ROOT_REQUIRED');
   const { readJevRegistry } = await impl('effects/host-registry/store.mjs');
   const { directoryIdentity, sameFilesystemIdentity } = await impl('effects/host-registry/identity.mjs');
+  const { assertWorkspaceNotRetired } = await impl('effects/host-registry/retired-workspace.js');
   const view = await readJevRegistry(), identity = directoryIdentity(options.workspace);
-  requireCase(!view?.registry.projects.some(p => p.workspace.path === options.workspace
-    || sameFilesystemIdentity(p.workspace, identity)), 'PIV_FRESH_WORKSPACE_REQUIRED');
+  if (view) assertWorkspaceNotRetired(view.registry, identity);
+  const enrolled = view?.registry.projects.some(p => p.workspace.path === options.workspace || sameFilesystemIdentity(p.workspace, identity));
+  const { workspaceOwnership } = await import('./qualification-recovery.mjs');
+  const record = await workspaceOwnership(options, view, identity);
+  if (!enrolled && readdirSync(options.workspace).length === 0 && !record) return null;
+  requireCase(record, 'PIV_WORKSPACE_RECOVERY_REQUIRED');
+  return record;
 }
 export async function qualificationAccount(options) {
   const { qualificationAccount: check } = await impl('effects/host-registry/hardware-account.js');

@@ -6,6 +6,7 @@ const fixture = () => { const registry = emptyRegistry(), provider = { id: 'piv-
   registry.providers.push(provider); return { registry, provider }; };
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 it('refuses to open a candidate scope outside a qualification account', async () => {
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => { throw new Error('HARDWARE_BOOTSTRAP_ACCOUNT_REQUIRED'); });
   const { registry, provider } = fixture(); await expect(withHardwareCandidate(registry, provider, async () => {})).rejects.toThrow('HARDWARE_BOOTSTRAP_ACCOUNT_REQUIRED');
 });
 it('ordinary code cannot use an unqualified candidate, and scope revokes even after a throw', async () => {
@@ -14,7 +15,7 @@ it('ordinary code cannot use an unqualified candidate, and scope revokes even af
   await expect(withHardwareCandidate(registry, provider, async () => { expect(hardwareCandidateActive(provider, registry)).toBe(true); throw new Error('fail'); })).rejects.toThrow('fail');
   expect(hardwareCandidateActive(provider, registry)).toBe(false);
 });
-it.each(['kind', 'qualified', 'duplicate', 'absent', 'record-mismatch'])('refuses invalid bootstrap candidate %s', async mode => {
+it.each(['kind', 'duplicate', 'absent', 'record-mismatch'])('refuses invalid bootstrap candidate %s', async mode => {
   vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
   const { registry, provider } = fixture();
   if (mode === 'kind') provider.kind = 'file'; if (mode === 'qualified') provider.qualification = { digest: 'sha256:existing' }; if (mode === 'duplicate') registry.providers.push(provider);
@@ -92,4 +93,16 @@ it.each([NaN, Infinity, 0])('invalid candidate start %s cannot disable expiry', 
   vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
   const { registry, provider } = fixture();
   await expect(withHardwareCandidate(registry, provider, async () => {}, started)).rejects.toThrow('HARDWARE_BOOTSTRAP_CHANGED');
+});
+
+it('requalification scopes the same qualified provider, and a replacement reference must verify its evidence', async () => {
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
+  const { registry, provider } = fixture(); provider.qualification = { digest: 'sha256:old' };
+  registry.projects = [{ id: 'production', routine: {}, approvals: [{ providerRef: provider.id }], retiredApprovals: [] }] as any;
+  await withHardwareCandidate(registry, provider, async () => {
+    expect(hardwareCandidateActive(provider, registry)).toBe(true);
+    const next = { ...provider, qualification: { digest: 'sha256:new' } };
+    expect(hardwareQualificationLink(provider, next, registry)).toBe(true);
+    expect(hardwareCandidateActive(next, registry)).toBe(false);
+  });
 });

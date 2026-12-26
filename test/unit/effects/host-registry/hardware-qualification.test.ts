@@ -2,13 +2,14 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { release } from 'node:os';
+import { release, hostname } from 'node:os';
 import { installHostRegistryUnitAccount } from '../../../helpers/host-registry-account.mjs';
 import { registeredHardwareTools, HARDWARE_QUALIFICATION_OUTCOMES } from '../../../../src/effects/host-registry/hardware-qualification.js';
 import { hardwareResourcesDigest } from '../../../../src/effects/host-registry/hardware-qualification.js';
 import { emptyRegistry, objectDigest } from '../../../../src/effects/host-registry/operation.js';
 import { digest } from '../../../../src/effects/host-registry/files.mjs';
 import { processFixture } from '../process-signer-helpers.js';
+vi.mock('node:os', async original => ({ ...await original<typeof import('node:os')>(), hostname: () => 'qualification-host.example' }));
 vi.mock('../../../../src/effects/hardware-terminal.js', () => ({ hardwareHelperArgs: () => [] }));
 let fixture: ReturnType<typeof processFixture>, restore: () => void, record: any, report: any, provider: any, registry: any;
 beforeEach(() => {
@@ -19,7 +20,7 @@ beforeEach(() => {
     pinPolicy: 'always', touchPolicy: 'always', capability: 'measured' };
   const { qualification: _qualification, ...configuration } = provider;
   const now = new Date(Date.now() - 1000).toISOString(), hex = `sha256:${'1'.repeat(64)}`;
-  report = { schemaVersion: 'aiwg.piv-qualification-report.v1', startedAt: now, endedAt: now, operator: 'fixture', host: 'titan',
+  report = { schemaVersion: 'aiwg.piv-qualification-report.v1', startedAt: now, endedAt: now, operator: 'fixture', host: hostname().split('.')[0],
     environment: { runtime: process.version, kernel: release(), os: 'linux', packageDigest: hex, sourceDigest: hex, tools: [] }, device,
     digests: { root: hex, body: hex, spki: digest(Buffer.from(provider.publicSpkiDer, 'base64')), approval: hex, bundle: hex },
     phases: HARDWARE_QUALIFICATION_OUTCOMES.map(id => ({ id, status: 'passed', argv: [], exitCode: 0, reason: 'FIXTURE', durationMs: 1, newGrants: 0, committedGrantIds: [] })),
@@ -71,10 +72,26 @@ it.each(['pinPolicy', 'touchPolicy', 'interaction'])('refuses provider %s mismat
   provider[field] = 'invalid'; save(); expect(() => registeredHardwareTools(provider, registry)).toThrow('POLICY_MISMATCH');
 });
 
-it.each(['titan', 'personal-laptop'])('accepts protected records with report host %s, including the original titan format', host => {
-  report.host = host; save(); expect(() => registeredHardwareTools(provider, registry)).not.toThrow();
+it('binds qualification to this short hostname', () => {
+  report.host = hostname().split('.')[0] + '-other'; save(); expect(() => registeredHardwareTools(provider, registry)).toThrow('QUALIFICATION_CHANGED');
+});
+it.each(['late', 'deadline', 'before-ended'])('rejects acceptance %s', mode => {
+  if (mode === 'deadline') report.startedAt = new Date(Date.parse(record.acceptedAt) - 3_600_000).toISOString();
+  else if (mode === 'late') report.startedAt = new Date(Date.parse(record.acceptedAt) - 3_600_001).toISOString();
+  else record.acceptedAt = new Date(Date.parse(report.endedAt) - 1).toISOString();
+  save(); expect(() => registeredHardwareTools(provider, registry)).toThrow('QUALIFICATION_CHANGED');
 });
 it('missing qualification directory still reports changed evidence', () => {
   save(); rmSync(join(fixture.directory, '.config/aiwg/security/qualification'), { recursive: true });
   expect(() => registeredHardwareTools(provider, registry)).toThrow('HARDWARE_QUALIFICATION_CHANGED');
+});
+it.each(['acceptedAt', 'startedAt', 'endedAt'])('refuses unparseable leap-second %s instead of bypassing the acceptance window', field => {
+  if (field === 'acceptedAt') record.acceptedAt = '2016-12-31T23:59:60Z';
+  else report[field] = '2016-12-31T23:59:60Z';
+  save(); expect(() => registeredHardwareTools(provider, registry)).toThrow('HARDWARE_QUALIFICATION_CHANGED');
+});
+
+it('accepts the short hostname and refuses the full DNS hostname', () => {
+  report.host = hostname(); save(); expect(() => registeredHardwareTools(provider, registry)).toThrow('HARDWARE_QUALIFICATION_CHANGED');
+  report.host = hostname().split('.')[0]; save(); expect(() => registeredHardwareTools(provider, registry)).not.toThrow();
 });

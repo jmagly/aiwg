@@ -7,6 +7,10 @@ export async function boundaryVectors(ctx) {
   const { observeHardware } = await impl('effects/hardware-observation.js');
   const load = () => processSignerProvider(ctx.provider, { tool: ctx.tools.tool, hardware: { module: ctx.tools.module, lane: 'approval' } }).load();
   await ctx.confirm('Separate explicit boundary operation: sign 1024 PUBLIC bytes. Type the word below first; the PIN prompt and one touch come next.', 'boundary');
+  const { readJevRegistry } = await impl('effects/host-registry/store.mjs');
+  const { hardwareCandidateActive } = await impl('effects/host-registry/hardware-bootstrap.js');
+  const view = await readJevRegistry();
+  requireCase(view && hardwareCandidateActive(ctx.provider, view.registry), 'PIV_CANDIDATE_AUTHORITY_REQUIRED');
   const vector = Buffer.alloc(1024, 42), evidence = saveEvidence(ctx.staging, vector);
   const measured = await observeHardware(async () => {
     const signer = await load(); try { await signVerifiedBytes(signer, vector, signer); } finally { await signer.dispose(); }

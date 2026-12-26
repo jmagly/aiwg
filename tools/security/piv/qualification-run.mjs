@@ -38,6 +38,10 @@ const run = (path, argv) => {
 };
 export async function qualifyPiv(options, dependencies = {}) {
   const account = await (dependencies.account ?? qualificationAccount)(options);
+  const { withQualificationEnvironment } = await impl('effects/qualification-environment.js');
+  return withQualificationEnvironment(account.homedir, () => runQualification(options, dependencies, account));
+}
+async function runQualification(options, dependencies, account) {
   process.umask(0o077);
   await (dependencies.terminal ?? (async () => {
     const { realpathSync } = await import('node:fs');
@@ -69,10 +73,11 @@ export async function qualifyPiv(options, dependencies = {}) {
     return result.status === 'passed';
   };
   let record;
-  await (dependencies.workspace ?? bootstrapWorkspace)(ctx);
   await phase(0);
   if (report.phases[0].status === 'passed') {
-    try { await bootstrap(ctx, async () => {
+    try {
+      await (dependencies.workspace ?? bootstrapWorkspace)(ctx);
+      await bootstrap(ctx, async () => {
       let ready = true;
       for (let index = 1; index < PHASES.length; index++) {
         if (ready || index >= 12 || index === 11 && !options['test-wrong-pin-once']) { await phase(index); ready &&= hardwareCaseSatisfied(report.phases.at(-1)); }
@@ -80,13 +85,21 @@ export async function qualifyPiv(options, dependencies = {}) {
       }
       report.unmetCriteria = report.phases.filter(p => !hardwareCaseSatisfied(p)).map(p => p.id);
       if (!report.unmetCriteria.length) record = await recordQualification(ctx);
-    }); } catch (error) { report.unmetCriteria.push(/^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason : 'PIV_BOOTSTRAP_OR_ACCEPTANCE_FAILED'); }
+    }); } catch (error) {
+      const reason = /^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason
+        : error?.message === 'OPERATOR_CONSENT_DECLINED' ? 'OPERATOR_CONSENT_DECLINED' : 'PIV_BOOTSTRAP_OR_ACCEPTANCE_FAILED';
+      report.unmetCriteria.push(reason);
+      if (/RECOVERY_REQUIRED|REPIN_REQUIRED/.test(reason)) {
+        const { recoveryMessage } = await import('./qualification-recovery.mjs');
+        process.stderr.write(reason + ': ' + recoveryMessage(reason) + '\n');
+      }
+    }
   }
   while (report.phases.length < PHASES.length) report.phases.push({ id: PHASES[report.phases.length], status: 'not-run', argv: [], exitCode: null,
     reason: 'PREFLIGHT_OR_BOOTSTRAP_BLOCKED', durationMs: 0, newGrants: null, committedGrantIds: [] });
   report.unmetCriteria = [...new Set([...report.unmetCriteria, ...report.phases.filter(p => !hardwareCaseSatisfied(p)).map(p => p.id)])];
   if (!record) { report.operatorAccepted = false; report.endedAt = new Date().toISOString(); }
-  if (!dependencies.account) protectedDirectory(options['evidence-dir'], account.uid);
-  const evidence = saveEvidence(options['evidence-dir'], report);
+  if (!record && !dependencies.account) protectedDirectory(options['evidence-dir'], account.uid);
+  const evidence = record && ctx.exportedEvidence ? ctx.exportedEvidence : saveEvidence(options['evidence-dir'], report);
   return { status: record ? 'passed' : 'blocked', exitCode: record ? 0 : 2, ...evidence, report, record };
 }

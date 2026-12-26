@@ -40,7 +40,10 @@ it('required nonzero exit cannot be presented as passed', async () => {
   expect((await run()).exitCode).toBe(2); expect(state.record).not.toHaveBeenCalled();
 });
 it('failed preflight never enters candidate bootstrap', async () => {
-  state.drivers[0].mockResolvedValue({ status: 'blocked', reason: 'DEVICE_MISSING' }); expect((await run()).exitCode).toBe(2);
+  const workspace = vi.fn(); state.drivers[0].mockResolvedValue({ status: 'blocked', reason: 'DEVICE_MISSING' });
+  expect((await qualifyPiv({ workspace: directory, 'evidence-dir': directory, operator: 'synthetic' },
+    { account: () => ({}), workspace, terminal: () => {} })).exitCode).toBe(2);
+  expect(workspace).not.toHaveBeenCalled();
   expect(state.bootstrap).not.toHaveBeenCalled(); expect(state.record).not.toHaveBeenCalled();
 });
 it('bootstrap refusal is redacted, creates evidence and cannot call the publisher', async () => {

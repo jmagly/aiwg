@@ -14,9 +14,10 @@ export async function routineSeparation(ctx) {
   const session = await effectSession(ctx.options.workspace, 'custom'), ledger = openLedger(session, createVerifierRegistry([fileDigestVerifier({ root: ctx.options.workspace })]));
   const result = await observeHardware(async () => {
     const begin = performance.now(), data = 'public qualification audit vector', payloadDigest = hash(data);
+    const target = 'docs/piv-qualification-' + hash(ctx.staging).slice(7, 23) + '.txt';
     mkdirSync(join(ctx.options.workspace, 'docs'), { recursive: true, mode: 0o700 });
-    writeFileSync(join(ctx.options.workspace, 'docs/piv-qualification.txt'), data, { mode: 0o600, flag: 'wx' });
-    const receipt = await recordIntent(ledger, { kind: 'file.digest', target: `file:docs/piv-qualification.txt@${payloadDigest}`, context: { qualification: 'routine' }, payloadDigest });
+    writeFileSync(join(ctx.options.workspace, target), data, { mode: 0o600, flag: 'wx' });
+    const receipt = await recordIntent(ledger, { kind: 'file.digest', target: `file:${target}@${payloadDigest}`, context: { qualification: 'routine' }, payloadDigest });
     const verified = await reconcileEffect(ledger, receipt.effectId, { expected: { digest: payloadDigest } });
     requireCase(verified.result.exitCode === 0 && verified.completed, 'PIV_ROUTINE_AUDIT_FAILED');
     ctx.report.maxAuditPairMs = Math.ceil(performance.now() - begin);

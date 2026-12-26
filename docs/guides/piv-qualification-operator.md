@@ -8,11 +8,13 @@ Ask the steward for setup or the doctor for a refusal. They can inspect public
 status and explain plans. **You run qualification and signing yourself** in a
 foreground terminal; the agent must not supply terminal consent or handle PINs.
 
-Hardware signing is available in 2026.12.7 on Linux with YubiKey 5 PIV after
+File keys are the default, first-class setup and need no hardware qualification.
+Hardware is an advanced option. Hardware signing is available in 2026.12.7 on Linux with YubiKey 5 PIV after
 qualifying your own key on your own machine, Node and kernel. Allow **about
 20 minutes**, including review. Acceptance must finish within **one hour of
 starting the run**. The final prompt shows **“Accept by HH:MM”**; a late answer
-cannot save a qualification, and the run must be repeated in a fresh workspace.
+cannot save a qualification. Retry with the original workspace and evidence directory,
+or use a new empty workspace; the same physical approval key keeps its provider ID.
 
 ## Requirements
 
@@ -20,7 +22,11 @@ cannot save a qualification, and the run must be repeated in a fresh workspace.
   supported local storage (ext4 or XFS), and a foreground controlling terminal.
   macOS remains unqualified; Windows and containers remain unsupported for signing.
   A separate account is optional extra isolation. No particular host/account name
-  is required. Other projects in the account are allowed and untouched.
+  is required. Other projects in the account are allowed. Before any account write, the run lists
+  qualifications that its planned resource changes would invalidate and requires
+  the exact word `invalidate`. Declining leaves the registry unchanged. Headless
+  runs refuse with `PIV_QUALIFICATION_WOULD_INVALIDATE`. File-key setups need no
+  qualification or invalidation consent. Resource-binding narrowing is #5117.
 - A YubiKey **5 series with PIV**. The measured release setup used a YubiKey 5
   NFC, firmware **5.7.1**, ykcs11 **2.7.2**, and ykman **5.8**. Firmware is recorded;
   the tool measures raw Ed25519 support instead of trusting a version threshold.
@@ -53,7 +59,10 @@ or terminal transcripts. No automatic PIN retry is performed.
 
 Start a clean shell, preserving your actual account HOME and terminal type.
 Use an absolute reviewed Node executable and AIWG installation in the PATH if
-those are installed elsewhere. Do not relocate HOME or set XDG overrides.
+those are installed elsewhere. Do not relocate HOME or set XDG overrides,
+including `XDG_RUNTIME_DIR`. Artifact overrides (`AIWG_ARTIFACTS_PATH`,
+`AIWG_PROJECT_ARTIFACTS_PATH`, `AIWG_PROJECT_AIWG_DIR`) and every `GIT_*`
+variable are refused; the artifact root must be exactly the workspace’s `.aiwg`.
 
 ```sh
 env -i HOME="$HOME" PATH=/opt/aiwg/bin:/usr/local/bin:/usr/bin:/bin TERM="$TERM" SHELL=/bin/bash /bin/bash --noprofile --norc
@@ -146,15 +155,20 @@ node /opt/aiwg/tools/security/qualify-piv-signer.mjs \
   --operator 'local operator' --interactive
 ```
 
-Review each displayed plan and type the exact digest requested. Software
-adoption/init and tool registration come first. Preflight reads public metadata
-and probes the selected approval key without PIN/signature. Bootstrap then
-creates a new unqualified hardware provider with **no routine or approval project
-references**. Its temporary authority exists only in this process's async scope,
+Review each displayed plan and type the exact digest requested. Read-only
+preflight comes first: descriptors are validated in memory through the registration
+validator and helper-argument checks; public metadata and the selected approval key
+are probed without PIN/signature. After preflight, review any invalidation list
+and type `invalidate` only if you accept requalifying those providers. Bootstrap
+records its intended project, routine key, tools and physical workspace identity
+in the printed run directory’s `workspace.json` before creating them. It reuses
+an abandoned or qualified provider with the same serial/slot/SPKI instead of
+creating a duplicate. Software adoption/init and registration use public writers. Its temporary authority exists only in this process's async scope,
 for this provider and these resources, until the fixed one-hour deadline.
 It is never a provisional record or a configuration/environment switch.
 
-The offline-root phase exports `evidence/run-*/root-body.bin` and displays its
+The run prints its exact absolute run directory. The offline-root phase exports
+`root-body.bin` there and displays its
 SHA-256. **Open a second terminal** and independently inspect those exact bytes.
 Use your reviewed vendor signing procedure with slot 9a: P-256, SHA-256 exactly
 once, DER output. Save **only the public DER signature** at the displayed
@@ -164,8 +178,11 @@ One reviewed way to sign uses the `yubikit` library that ships with
 yubikey-manager. Save this as `sign-root.py` outside the evidence directory:
 
 ```python
-# Sign root-body.bin with PIV slot 9a (P-256, SHA-256 once, DER) and check it against root.pub.
-import getpass, os, sys
+# Slot 9a is the root slot chosen by --root-slot 9a (P-256, SHA-256 once, DER).
+import getpass, os, sys, warnings
+warnings.simplefilter("error", getpass.GetPassWarning)  # never fall back to echo
+if not sys.stdin.isatty() or not sys.stderr.isatty():
+    sys.exit("A foreground TTY is required for the PIN prompt.")
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from ykman.device import list_all_devices
@@ -180,7 +197,11 @@ if len(devices) != 1:
     sys.exit(f'Expected exactly one YubiKey with serial {serial}, found {len(devices)}.')
 with devices[0].open_connection(SmartCardConnection) as connection:
     piv = PivSession(connection)
-    piv.verify_pin(getpass.getpass('PIV PIN: '))   # echo off, never stored
+    pin = getpass.getpass('PIV PIN: ')  # echo failure raises; no fallback
+    if not pin:
+        sys.exit('An empty PIN is refused.')
+    piv.verify_pin(pin)
+    del pin
     print('Touch the YubiKey now...', flush=True)
     signature = piv.sign(SLOT.AUTHENTICATION, KEY_TYPE.ECCP256, body, hashes.SHA256())
 root_pub.verify(signature, body, ec.ECDSA(hashes.SHA256()))  # stops if it does not verify
@@ -191,11 +212,13 @@ print('Signature verified and written.')
 ```
 
 In the second terminal, compare the body's SHA-256 with the one the run shows,
-then sign with your own serial and the displayed run directory:
+then sign with your own serial and the exact absolute run directory printed
+by this run. Set `PIV_RUN` in this second terminal; do not use a wildcard:
 
 ```sh
-sha256sum "$PIV_EVIDENCE"/run-*/root-body.bin
-cd / && /usr/bin/python3 -I -B /path/to/sign-root.py 12345678 "$PIV_EVIDENCE/run-<id>"
+PIV_RUN=/home/YOUR_USER/piv-qualification-evidence/run-EXACT_ID_PRINTED_BY_RUN
+sha256sum "$PIV_RUN/root-body.bin"
+cd / && /usr/bin/python3 -I -B /path/to/sign-root.py 12345678 "$PIV_RUN"
 ```
 
 Enter the PIN at the prompt and touch the key once. Return to the first
@@ -237,13 +260,24 @@ within the hour. Review the final registry transaction too. The accepted report
 and digest-linked record are stored in `$HOME/.config/aiwg/security/qualification/`
 (0700 directory, 0600 files), and the provider receives the record reference.
 Evidence is also saved under your chosen evidence directory. `host` records your
-machine's short hostname. Earlier titan records still validate.
+machine's short hostname and binds the qualification to it.
 
 Exit zero means the real resolver accepts this measured provider outside the
-candidate scope. Nonzero or blocked evidence grants no qualification. Missing or
+candidate scope. Nonzero or blocked evidence grants no new qualification. Missing or
 changed records, device/configuration/resource drift, Node or kernel mismatch
 still refuse. Keep evidence and tool records intact; do not hand-edit a record
-to bypass refusal. Requalify after changing measured inputs.
+to bypass refusal. Requalify after changing measured inputs. Reuse the original workspace and evidence
+directory to resume a run-owned workspace: ownership and routine-key exclusivity
+are checked, and an installed run-owned root and strict tuple are reverified.
+Partial bootstrap resources remain listed in `workspace.json` and
+`bootstrap-progress.jsonl`; never delete
+registry records to retry. `PIV_WORKSPACE_RECOVERY_REQUIRED` means restore the
+original evidence directory and remove shared routine references through normal
+reviewed writers, or inspect and retire the old workspace with `aiwg effect keys
+retire` before starting in a new empty directory. `PIV_CANDIDATE_RECOVERY_REQUIRED`
+requires inspecting and repairing/retiring conflicting authority through the
+public writer. `PIV_TOOL_REPIN_REQUIRED` requires the normal reviewed tool-repin
+flow. Retired workspaces require old-authority gated reactivation.
 
 Release enablement follows the 2026-12-25 titan run 11 and its independent check,
 evidence `sha256:e8a522815c00150bbbff591b4b34a206fdfefb106417de91506b361c42eff00f`.

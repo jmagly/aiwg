@@ -109,3 +109,13 @@ it.each([
 ] as const)('aligns the registry headline with %s exit %s', (reason, exitCode) => {
   expect(registryStatusMessage({ reason, exitCode })).toMatch(exitCode ? /^This project can't sign approvals/ : /^This project can sign approvals/);
 });
+
+it('inspect exposes the current registry digest in text and JSON for CAS enrollment', async () => {
+  const adopted = await registryKeysCommand(ctx([...adoptArgs(), '--interactive', '--json']), {}, consent);
+  expect(adopted!.exitCode, adopted!.message).toBe(0);
+  const digest = (await readRegistry()).digest;
+  const json = await registryKeysCommand(ctx(['inspect', '--workspace', workspace, '--json']));
+  expect(JSON.parse(json!.message!).registryDigest).toBe(digest);
+  const text = await registryKeysCommand(ctx(['inspect', '--workspace', workspace]));
+  expect(text!.message).toContain('Registry digest: ' + digest);
+});

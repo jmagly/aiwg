@@ -31,7 +31,8 @@ beforeEach(() => {
   ctx = { options: { workspace: root }, dependencies: {}, staging: root, provider: {}, tools: {},
     report: { counts: { nativeCaptures: 0, pinPrompts: 0, touches: 0, routinePrompts: 0 }, vectors: [], digests: {}, protectedFiles: [], phases: [], unmetCriteria: [] },
     confirm: vi.fn(), counts: vi.fn().mockResolvedValue({ pinPrompts: 1, touches: 1 }), execute: vi.fn() };
-  state.apis = { 'effects/hardware-observation.js': { observeHardware: async (work: () => any) => ({ value: await work(), counts: state.counts.shift() ?? goodCounts() }) } };
+  state.apis = { 'effects/host-registry/store.mjs': { readJevRegistry: async () => ({ registry: {} }) },
+    'effects/host-registry/hardware-bootstrap.js': { hardwareCandidateActive: () => true }, 'effects/hardware-observation.js': { observeHardware: async (work: () => any) => ({ value: await work(), counts: state.counts.shift() ?? goodCounts() }) } };
   state.counts = []; state.capture.mockReset().mockResolvedValue({ status: 'recorded', prompts: 1 }); state.grants.mockReset();
 });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); vi.restoreAllMocks(); });
@@ -162,7 +163,7 @@ it.each(['missing', 'no-pair', 'many-pairs', 'tool-drift', 'good'])('pinned publ
 it.each(['missing', 'no-pair', 'many-pairs', 'no-project', 'accepted', 'strict', 'wrong-project', 'duplicate'])('bootstrap gate refuses %s before provisional publication', async mode => {
   const tool = { id: 'python', path: '/pinned/python', version: '1', digest: 'public' }, module = { id: 'module', path: '/pinned/module', version: '1', digest: 'public' };
   ctx.bootstrapProjectId = mode === 'wrong-project' ? 'project-other' : 'project-unit';
-  const project = { id: 'project-unit', workspace: { path: root }, acceptedRoot: mode === 'accepted' ? {} : null, approvalPolicy: mode === 'strict' ? 'strict-independent' : 'legacy-bound' };
+  const project = { id: 'project-unit', routine: {}, approvals: [], retiredApprovals: [], workspace: { path: root }, acceptedRoot: mode === 'accepted' ? {} : null, approvalPolicy: mode === 'strict' ? 'strict-independent' : 'legacy-bound' };
   const registry = { tools: [tool, module], projects: mode === 'no-project' ? [] : [project], providers: mode === 'duplicate' ? [{ id: 'piv-unit' }] : [] };
   ctx.options['evidence-dir'] = root; ctx.modulePath = module.path; ctx.measured = { publicKey: 'public' }; ctx.report.environment = {};
   state.apis['effects/host-registry/store.mjs'] = { readJevRegistry: async () => mode === 'missing' ? null : { registry } };
@@ -208,4 +209,15 @@ it.each(['device', 'firmware', 'model', 'slot-read', 'algorithm', 'pin', 'touch'
 it('failure snapshots refuse symlinks rather than following a mutable protected preimage', async () => {
   failureRows(); writeFileSync(join(root, 'public-file'), 'public'); symlinkSync('public-file', join(root, 'alias'));
   await expect(failureCase(ctx, 'cancel', 'CANCELLED', 'instructions')).rejects.toThrow('PIV_PROTECTED_SYMLINK');
+});
+
+it.each(['expired', 'authority-changed'])('boundary rechecks %s after the human prompt before dispatch', async mode => {
+  const load = vi.fn();
+  state.apis['effects/process-signer.js'] = { processSignerProvider: () => ({ load }) };
+  state.apis['effects/keys.js'] = { signVerifiedBytes: vi.fn() };
+  state.apis['effects/host-registry/hardware-bootstrap.js'] = { hardwareCandidateActive: () => {
+    if (mode === 'expired') throw new Error('HARDWARE_BOOTSTRAP_CHANGED'); return false;
+  } };
+  await expect(boundaryVectors(ctx)).rejects.toThrow(mode === 'expired' ? 'HARDWARE_BOOTSTRAP_CHANGED' : 'PIV_CANDIDATE_AUTHORITY_REQUIRED');
+  expect(ctx.confirm).toHaveBeenCalledOnce(); expect(load).not.toHaveBeenCalled();
 });

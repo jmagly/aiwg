@@ -8,13 +8,16 @@ Qualify your own YubiKey on Linux in your foreground controlling terminal.
 of the run starting (the review prompt shows "Accept by HH:MM").
 1. Use your normal non-root Linux account, uid == euid and its real HOME.
    Start a clean shell with no PIN/PUK/MANAGEMENT KEY/TOKEN/SECRET/LD_/PYTHON/
-   NODE_OPTIONS/AIWG_CONFIG/XDG_ variables. No HOME or XDG relocation is allowed.
+   NODE_OPTIONS/AIWG_CONFIG/XDG_ (including XDG_RUNTIME_DIR), artifact overrides
+   or any GIT_* variables. No HOME or XDG relocation is allowed.
    A dedicated account is optional extra isolation, not a requirement.
    umask 077
    mkdir -m 700 "$HOME/piv-qualification-workspace" "$HOME/piv-qualification-evidence"
    Use absolute canonical paths under your account home. The workspace must be
-   empty and never enrolled: no config, effects ledger, trust files or pointers.
-   Other projects in your account are allowed and untouched.
+   empty and never enrolled, or resume a workspace recorded by an earlier run
+   using its original evidence directory. Never delete authority to retry.
+   Other projects are allowed. Before any account write, review qualifications
+   that planned writes would invalidate and type exactly invalidate to consent.
 2. Preprovision test slots yourself using reviewed vendor tooling:
    slot 9a: P-256 offline root, PIN Always, touch Always;
    slot 9c: Ed25519 online approval, PIN Always, touch Always.
@@ -30,7 +33,8 @@ of the run starting (the review prompt shows "Accept by HH:MM").
    using HostKeyRegistry.v1.schema.json tool records: canonical paths, actual
    owner/mode/version/digests and reviewed dependency closure. Exactly one
    compatible Python/helper/ykman and vendor libykcs11 pair is required.
-   The run creates a fresh software routine source, adopts this workspace and
+   Read-only preflight validates descriptors in memory first. The run records
+   ownership, creates a fresh software routine source, adopts this workspace and
    initializes its custom ledger through normal reviewed terminal transactions.
    It registers your supplied public tool records through those same gates.
    Existing compatible tool registrations may be reused without descriptor files.

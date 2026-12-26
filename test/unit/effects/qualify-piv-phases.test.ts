@@ -6,6 +6,7 @@ import { treeBytes } from '../../fixtures/effects/authorization-trust-authoring.
 import { pivQualificationFixture } from '../../fixtures/effects/piv-qualification.js';
 import { qualifyPiv } from '../../../tools/security/qualify-piv-signer.mjs';
 import { readJevRegistry } from '../../../src/effects/host-registry/store.mjs';
+import * as registrationRouting from '../../../src/effects/host-registry/registration-routing.js';
 import { registeredHardwareTools } from '../../../src/effects/host-registry/hardware-qualification.js';
 const state = vi.hoisted(() => ({ args: [] as string[] }));
 vi.mock('../../../src/effects/hardware-terminal.js', () => ({ hardwareHelperArgs: () => state.args,
@@ -14,9 +15,11 @@ let fixture: Awaited<ReturnType<typeof pivQualificationFixture>>;
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); fixture?.cleanup(); });
 it('full fake run writes a digest-linked record accepted by the real resolver, including one opted-in wrong PIN', async () => {
   fixture = await pivQualificationFixture(state, { wrongPin: true, toolRecords: true });
+  const routed = vi.spyOn(registrationRouting, 'prepareRegisteredRecord');
   const result = await qualifyPiv(fixture.options, fixture.dependencies);
   expect(result.report.phases.map((p: any) => [p.id, p.status, p.reason]), JSON.stringify(result.report)).toEqual(expect.arrayContaining([['native-approval', 'passed', 'NATIVE_V3_ONE_PIN_ONE_TOUCH']]));
   expect(result.exitCode, JSON.stringify(result.report)).toBe(0);
+  expect(routed.mock.calls.some(([args]) => args.flags.get('record-kind') === 'tool')).toBe(true);
   const view = (await readJevRegistry())!, provider = view.registry.providers.find(p => p.kind === 'hardware')!;
   expect(() => registeredHardwareTools(provider as any, view.registry)).not.toThrow();
   expect(view.registry.projects.find(p => p.id === fixture.otherProject.id)).toEqual(fixture.otherProject);

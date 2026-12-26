@@ -25,6 +25,9 @@ export async function recordQualification(ctx) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   if (!ctx.dependencies.account) protectedDirectory(directory, paths.account.uid);
   validateShape('hardwareReport', ctx.report);
+  // Export is fallible: finish it before the authorized writer can activate the reference.
+  if (!ctx.dependencies.account) protectedDirectory(ctx.options['evidence-dir'], paths.account.uid);
+  ctx.exportedEvidence = saveEvidence(ctx.options['evidence-dir'], ctx.report);
   const report = saveEvidence(directory, ctx.report), view = await readJevRegistry();
   const { qualification: _q, ...configuration } = ctx.provider;
   const record = { schemaVersion: 'aiwg.host-key-qualification.v1', kind: 'hardware', providerId: ctx.provider.id,
@@ -37,13 +40,12 @@ export async function recordQualification(ctx) {
   ctx.provider.qualification = { digest: saved.digest };
   registeredHardwareTools(ctx.provider, view.registry);
   // Attach only the qualification reference, using the existing public writer and paired transaction.
-  const { prepareRegistration } = await impl('effects/host-registry/registration.js');
+  const { prepareRegisteredRecord } = await impl('effects/host-registry/registration-routing.js');
   const { parseRegistryArgs } = await impl('effects/host-registry/arguments.js');
   const { authorizeOperation } = await impl('effects/host-registry/authorize.js');
   const path = join(ctx.staging, 'qualified-provider.json'); writeFileSync(path, JSON.stringify(ctx.provider), { mode: 0o600, flag: 'wx' });
   const args = parseRegistryArgs(['--workspace', ctx.options.workspace, '--record-kind', 'provider', '--record-file', path,
     '--expected-registry-digest', view.digest, '--interactive']);
-  await authorizeOperation(await prepareRegistration(args), args, ctx.interaction);
-  const current = await readJevRegistry(); registeredHardwareTools(current.registry.providers.find(p => p.id === ctx.provider.id), current.registry);
+  await authorizeOperation(await prepareRegisteredRecord(args), args, ctx.interaction);
   return { ...saved, reportPath: report.path, record };
 }

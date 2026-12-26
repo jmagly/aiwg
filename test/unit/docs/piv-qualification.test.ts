@@ -1,4 +1,5 @@
 // Public PIV setup stays truthful about user qualification, human consent and shipped flags.
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { parsePivArguments } from '../../../tools/security/piv/qualification-input.mjs';
@@ -34,4 +35,33 @@ it('source and plugin signed-role references preserve the human qualification ha
     expect(text).toContain('Human only'); expect(text).toContain('never run qualification or signing for them');
     expect(text).toContain('piv-qualification-operator.md'); expect(text).toContain('#5113');
   }
+});
+
+it('all public references preserve file keys as default and normal-account hardware qualification', () => {
+  const cli = read('docs/cli/trust-reference.md'), piv = read('docs/security/hardware-keys/yubikey-piv.md');
+  expect(cli).not.toContain('Process, plugin and hardware remain unavailable');
+  expect(piv).not.toMatch(/qualification commands to your normal home/);
+  for (const text of [cli, piv, guide]) expect(text).toMatch(/File keys|file keys/);
+  expect(guide).toContain('XDG_RUNTIME_DIR'); expect(guide).toContain('PIV_QUALIFICATION_WOULD_INVALIDATE');
+  expect(guide).toContain('`invalidate`');
+});
+it('root-signing example refuses non-TTY and GetPassWarning without echo fallback', () => {
+  const script = guide.match(/```python\n(# Slot 9a[\s\S]*?)\n```/)![1];
+  const prefix = script.slice(0, script.indexOf('from cryptography'));
+  const noTty = spawnSync('/usr/bin/python3', ['-I', '-c', prefix], { encoding: 'utf8', timeout: 5000 });
+  expect(noTty.status).not.toBe(0); expect(noTty.stderr).toContain('foreground TTY');
+  const warning = spawnSync('/usr/bin/python3', ['-I', '-c', 'import sys\nsys.stdin.isatty = lambda: True\nsys.stderr.isatty = lambda: True\n'
+    + prefix + '\nwarnings.warn("echo refused", getpass.GetPassWarning)'], { encoding: 'utf8', timeout: 5000 });
+  expect(warning.status).not.toBe(0); expect(warning.stderr).toContain('GetPassWarning');
+  expect(script).toMatch(/if not pin:\n\s+sys.exit/);
+  expect(script).toContain('SLOT.AUTHENTICATION'); expect(script).toContain('--root-slot 9a');
+  const commands = guide.slice(guide.indexOf('In the second terminal'), guide.indexOf('Enter the PIN at the prompt'));
+  expect(commands).toContain('PIV_RUN='); expect(commands).toContain('"$PIV_RUN/root-body.bin"');
+  expect(commands).not.toMatch(/\$PIV_EVIDENCE|run-\*/);
+});
+it('the expected-registry-digest instructions point at inspect which exposes its digest in both formats', () => {
+  expect(guide).toContain('current\nregistry digest from inspect');
+  expect(read('src/effects/host-registry/status.ts')).toContain('result.registryDigest = diagnostic?.digest ?? null');
+  expect(read('src/cli/handlers/effect-registry.ts')).toContain('Registry digest:');
+  expect(JSON.parse(read('schemas/effects/HostKeyRegistry.v1.schema.json')).$defs.output.properties.registryDigest).toBeDefined();
 });

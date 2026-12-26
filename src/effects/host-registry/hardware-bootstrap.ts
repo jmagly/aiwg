@@ -11,13 +11,14 @@ function checkQualificationAccount(): void {
   const { account, paths } = qualificationAccount();
   checkedAncestors(paths.security, account.uid, paths.security);
 }
-export async function withHardwareCandidate<T>(registry: HostRegistry, provider: HostProvider, run: () => Promise<T>, startedAt = Date.now()): Promise<T> {
+export async function withHardwareCandidate<T>(registry: HostRegistry, provider: HostProvider, run: () => Promise<T>, startedAt = Date.now(), qualificationProjectId?: string): Promise<T> {
   hardwareBootstrapOS.qualificationAccount();
   if (!Number.isFinite(startedAt) || startedAt <= 0) throw new Error('HARDWARE_BOOTSTRAP_CHANGED');
-  if (provider.kind !== 'hardware' || provider.qualification !== null || registry.providers.filter(p => canonicalJson(p) === canonicalJson(provider)).length !== 1
+  if (provider.kind !== 'hardware' || registry.providers.filter(p => canonicalJson(p) === canonicalJson(provider)).length !== 1
     || registry.providers.filter(p => p.id === provider.id).length !== 1
     || registry.projects.some(p => Object.values(p.routine).some(r => r?.providerRef === provider.id)
-      || p.approvals.some(a => a.providerRef === provider.id))) throw new Error('HARDWARE_BOOTSTRAP_CANDIDATE_REQUIRED');
+      || !provider.qualification && (qualificationProjectId === undefined || p.id !== qualificationProjectId)
+        && [...p.approvals, ...p.retiredApprovals].some(a => a.providerRef === provider.id))) throw new Error('HARDWARE_BOOTSTRAP_CANDIDATE_REQUIRED');
   const scope = { provider: canonicalJson(provider), resources: resources(registry), expires: Math.min(Date.now(), startedAt) + 3_600_000 };
   return active.run(scope, async () => { try { return await run(); } finally { scope.expires = 0; } });
 }
@@ -30,12 +31,15 @@ export function hardwareCandidateActive(provider: HostProvider, registry: HostRe
   const scope = active.getStore();
   if (!scope) return false;
   hardwareBootstrapOS.qualificationAccount();
+  const original = JSON.parse(scope.provider);
+  // A replacement reference must be verified from its saved evidence, even while requalifying.
+  if (canonicalJson({ ...provider, qualification: original.qualification }) === scope.provider && canonicalJson(provider) !== scope.provider) return false;
   if (Date.now() >= scope.expires || canonicalJson(provider) !== scope.provider || resources(registry) !== scope.resources) throw new Error('HARDWARE_BOOTSTRAP_CHANGED');
   return true;
 }
 // Internal OS seam, like runtime.mjs; never supplied by configuration, argv or environment.
 export const hardwareBootstrapOS = { qualificationAccount: checkQualificationAccount };
 export function hardwareQualificationLink(old: HostProvider, next: HostProvider, registry: HostRegistry): boolean {
-  return old.kind === 'hardware' && next.kind === 'hardware' && old.qualification === null && next.qualification !== null
+  return old.kind === 'hardware' && next.kind === 'hardware' && next.qualification !== null
     && canonicalJson({ ...old, qualification: null }) === canonicalJson({ ...next, qualification: null }) && hardwareCandidateActive(old, registry);
 }

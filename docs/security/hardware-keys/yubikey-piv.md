@@ -80,8 +80,10 @@ aiwg effect keys enroll --workspace ABS --principal ID --tier standard
 ```
 
 Enrollment requires a matching qualification and signed delegation. An ordinary `--routine-ref` enrollment cannot use a hardware provider.
-Keep the full operator test procedure in the runbook rather than applying its
-qualification commands to your normal home.
+Follow the [operator guide](../../guides/piv-qualification-operator.md) in your
+real non-root account HOME with dedicated workspace and evidence directories.
+Review any invalidation list before allowing account-resource changes. File keys
+remain the default and require no hardware qualification.
 
 ## What an approval looks like
 

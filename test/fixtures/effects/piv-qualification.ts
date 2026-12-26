@@ -53,6 +53,7 @@ export async function pivQualificationFixture(state: { args: string[] }, options
   const operatorEvents: string[] = [];
   const interaction = { confirm: async (display: string, expected: string) => {
     operatorEvents.push(expected);
+    if (expected === 'signature-ready' && options.fail === 'root') throw new Error('OPERATOR_CONSENT_DECLINED');
     if (expected === 'signature-ready') {
       const path = /Save ONLY the public DER signature as (.+) \(0600\)/.exec(display)![1];
       const body = readFileSync(join(dirname(path), 'root-body.bin'));
@@ -62,6 +63,7 @@ export async function pivQualificationFixture(state: { args: string[] }, options
     if (modes[expected]) setMode(options.fail === expected ? 'good' : 'sign-error-' + modes[expected]);
     if (expected === 'continue') setMode('good');
     if (expected === 'boundary' && options.fail === 'boundary-vectors') setMode('wrong-signature');
+    if (expected === 'accept-qualification' && options.fail === 'declined') throw new Error('OPERATOR_CONSENT_DECLINED');
     if (expected === 'accept-qualification' && options.fail === 'acceptance') throw new Error('SECRET_CANARY_PIN=76543210');
   }, prompt: async (label: string) => {
     if (label.endsWith('confirm or decline: ')) return options.fail === 'native-approval' ? 'decline' : 'confirm';
@@ -77,5 +79,6 @@ export async function pivQualificationFixture(state: { args: string[] }, options
     } };
   return { h, f, otherProject, otherBytes, operatorEvents, dependencies, options: { workspace: qualificationWorkspace, 'device-serial': '12345678', 'root-slot': '9a', 'approval-slot': '9c',
     'evidence-dir': h.staging, operator: 'synthetic operator', interactive: true, ...(options.wrongPin ? { 'test-wrong-pin-once': true } : {}) },
+    setFailure(fail?: string) { options.fail = fail; },
     cleanup() { writerInventoryOS.pids = pids; f.cleanup(); h.cleanup(); } };
 }

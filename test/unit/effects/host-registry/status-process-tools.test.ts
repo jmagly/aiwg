@@ -18,7 +18,7 @@ beforeEach(() => {
   fixture = processFixture(); restore = installHostRegistryUnitAccount(fixture.directory, undefined, { allowTmpfs: true });
   mkdirSync(join(fixture.directory, '.config/aiwg/security'), { recursive: true, mode: 0o700 });
   state.view = { project: { id: 'fixture', routine: {}, acceptedRoot: null },
-    registry: { tools: [fixture.tool], providers: [fixture.record()] } };
+    registry: { credentialInputs: [], tools: [fixture.tool], providers: [fixture.record()] } };
 });
 afterEach(() => { restore(); fixture.cleanup(); });
 it.each([false, true])('checks even an unselected plugin tool read-only (changed=%s)', async changed => {
@@ -31,9 +31,8 @@ it.each([false, true])('checks even an unselected plugin tool read-only (changed
   expect(existsSync(join(fixture.directory, 'leader.pid'))).toBe(false);
 });
 
-it.each(['shared-keychain', 'unreferenced'])('retains native tool checks for %s tools', async kind => {
-  if (kind === 'shared-keychain') state.view.registry.providers.push({ ...fixture.record(), kind: 'keychain' });
-  else state.view.registry.providers = [];
+it('retains native tool checks for shared-keychain tools', async () => {
+  state.view.registry.providers.push({ ...fixture.record(), kind: 'keychain' });
   expect((await registryStatus(fixture.directory)).reason).toBe('NATIVE_TOOL_CLOSURE_CHANGED');
 });
 
@@ -47,4 +46,16 @@ it.each(['onepassword', 'bitwarden', 'tpm-credential'])('does not apply the nati
   state.view.registry.providers = [{ ...fixture.record(), kind }];
   expect((await registryStatus(fixture.directory)).reason).toBe('HOST_PROJECT_ENROLLED_NO_ROOT');
   expect(existsSync(join(fixture.directory, 'leader.pid'))).toBe(false);
+});
+
+it('an unreferenced abandoned tool does not break status for an unrelated project', async () => {
+  state.view.registry.providers = [];
+  writeFileSync(fixture.fixture, 'changed abandoned tool', { mode: 0o600 });
+  expect((await registryStatus(fixture.directory)).reason).toBe('HOST_PROJECT_ENROLLED_NO_ROOT');
+});
+
+it('retains checks for a native credential input referencing a tool', async () => {
+  state.view.registry.providers = [];
+  state.view.registry.credentialInputs = [{ kind: 'native', toolRef: fixture.tool.id }];
+  expect((await registryStatus(fixture.directory)).reason).toBe('NATIVE_TOOL_CLOSURE_CHANGED');
 });
