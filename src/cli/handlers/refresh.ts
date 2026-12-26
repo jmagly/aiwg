@@ -1,3 +1,4 @@
+import { refreshInstallationRefusal } from './refresh-installation-guard.js';
 import { updateInputs } from './update-inputs.js';
 import { withDeploymentAuthorization } from '../deployment-authorization.js';
 /**
@@ -614,6 +615,8 @@ export const refreshHandler: CommandHandler = {
     let selectors: ReturnType<typeof updateInputs>;
     try { selectors = updateInputs(ctx.args); }
     catch (error) { return { exitCode: 2, message: String(error) }; }
+    const refusal = refreshInstallationRefusal(ctx);
+    if (refusal) return refusal;
     const dryRun = hasFlag(ctx.args, '--dry-run');
     const quiet = hasFlag(ctx.args, '--quiet');
     const skipUpdate = hasFlag(ctx.args, '--skip-update');

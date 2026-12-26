@@ -357,19 +357,34 @@ export function formatInstallationDiagnostic(status, options = {}) {
   ].join('\n');
 }
 
+/** Match the manager-invoking branches of the update and refresh handlers. */
+export function requiresInstallationUpdate(args) {
+  if (args.includes('--help') || args.includes('-h')) return false;
+  if (['update', '-update', '--update', 'upgrade'].includes(args[0])) return !args.includes('--skip-check');
+  if (['refresh', '--refresh', 'sync', '--sync'].includes(args[0])) {
+    return !args.includes('--skip-update') && !args.includes('--packages-only');
+  }
+  return false;
+}
+
 /** Refuse npm maintenance without a recorded manager, independently of drift. */
 export function assertInstallationUpdateManager(status) {
   const method = status.identity?.method ?? status.actualMethod;
-  if (method !== 'npm') return;
+  if (method !== 'npm' && method !== 'web') return;
   // A no-write preview may be unrecorded even on a host that has npm.
   const identity = status.identity ?? createInstallationIdentity({ actualRoot: status.actualRoot, method });
   if (identity.managerExecutable) return;
+  // Legacy web records may use the owning-npm fallback in the update service.
+  if (method === 'web' && createInstallationIdentity({ actualRoot: status.actualRoot, method }).managerExecutable) return;
   const root = status.identity?.root ?? status.actualRoot;
-  const quotedRoot = process.platform === 'win32' ? JSON.stringify(root) : `'${root.replaceAll("'", "'\\''")}'`;
+  const quotedRoot = process.platform === 'win32' ? `'${root.replaceAll("'", "''")}'` : `'${root.replaceAll("'", "'\\''")}'`;
   const error = new Error([
     'AIWG update and refresh are blocked: no npm package manager executable is recorded. Other commands remain available.',
-    'Make npm available at an absolute path, then record it with:',
-    `aiwg installation switch --root ${quotedRoot} --method npm --manager <absolute-path-to-npm>`,
+    process.platform === 'win32'
+      ? 'Make npm available at an absolute path, then record it with this PowerShell command:'
+      : 'Make npm available at an absolute path, then record it with:',
+    `aiwg installation switch --root ${quotedRoot} --method ${method} --manager <absolute-path-to-npm>`,
+    'This switch resets the channel to stable, enables startup update notifications, clears the last check, and restores the 24-hour check interval. Add --channel <current-channel> to preserve the channel.',
   ].join('\n'));
   error.code = 'AIWG_INSTALLATION_MANAGER_MISSING';
   throw error;

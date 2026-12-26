@@ -99,6 +99,9 @@ export const updateHandler: CommandHandler = {
           return await continueInUpdatedRelease(createScriptRunner(ctx.frameworkRoot), 'update', args);
         }
       } catch (error) {
+        if ((error as { code?: string }).code === 'AIWG_INSTALLATION_MANAGER_MISSING') {
+          return { exitCode: 1, message: error instanceof Error ? error.message : String(error) };
+        }
         if ((error as { code?: string }).code === 'AIWG_INSTALLATION_DRIFT'
           || (error as { code?: string }).code === 'AIWG_INSTALLATION_INVALID') {
           return { exitCode: 78, message: error instanceof Error ? error.message : String(error) };

@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { buildCliPackage } from '../../../tools/release/build-cli-package.mjs';
 import { assertCanonicalInstallation, inspectInstallation } from '../../../src/installation/manager.mjs';
 import { updateInstallation } from '../../../src/update/service.mjs';
@@ -23,7 +24,9 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => { if (shared) fs.rmSync(shared, { recursive: true, force: true }); });
 
-async function fixture() {
+async function fixture(method: 'npm' | 'web' = 'npm') {
+  const manifest = path.join(packageRoot, 'package.json');
+  fs.writeFileSync(manifest, JSON.stringify({ ...JSON.parse(fs.readFileSync(manifest, 'utf8')), name: method === 'web' ? '@aiwg/cli' : 'aiwg' }));
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aiwg-no-npm-'));
   roots.push(root);
   const runtime = path.join(root, 'runtime');
@@ -41,8 +44,13 @@ async function fixture() {
     NO_UPDATE_NOTIFIER: '1', AIWG_NO_UPDATE_CHECK: '1', AIWG_TELEMETRY_DISABLED: '1',
     ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot } : {}),
   };
-  function run(args: string[]) {
-    const result = spawnSync(node, [path.join(packageRoot, 'bin/aiwg.mjs'), ...args], {
+  function run(args: string[], api = false) {
+    // The packaged API is the compiled public src/api/index.ts entry point.
+    const entry = pathToFileURL(path.join(packageRoot, 'dist/src/api/index.js')).href;
+    const invocation = api ? ['--input-type=module', '--eval',
+      `const { run } = await import(${JSON.stringify(entry)}); await run(${JSON.stringify(args)});`]
+      : [path.join(packageRoot, 'bin/aiwg.mjs'), ...args];
+    const result = spawnSync(node, invocation, {
       cwd: project, env, encoding: 'utf8', timeout: 30_000,
     });
     expect(result.error).toBeUndefined();
@@ -55,11 +63,11 @@ async function fixture() {
 }
 
 function expectMissingManager(result: ReturnType<Awaited<ReturnType<typeof fixture>>['run']>) {
-  expect(result.status, result.stderr).not.toBe(0);
+  expect(result.status, result.stderr).toBe(1);
   expect(result.stderr).toContain('no npm package manager executable is recorded');
   expect(result.stderr).toContain('Other commands remain available');
   expect(result.stderr).toContain('aiwg installation switch --root');
-  expect(result.stderr).toContain('--method npm --manager <absolute-path-to-npm>');
+  expect(result.stderr).toMatch(/--method (?:npm|web) --manager <absolute-path-to-npm>/);
   expect(result.stderr).not.toContain('installation identity drift');
 }
 
@@ -82,6 +90,57 @@ describe('npm package on a Node-only host (#5091)', () => {
       expectMissingManager(f.run([command, '--dry-run']));
       expect(fs.readFileSync(path.join(f.configDir, 'installation.json'))).toEqual(before);
     }
+  }, 60_000);
+
+  it.each(['npm', 'web'] as const)('refuses all public API maintenance paths for %s without redeploying', async method => {
+    const f = await fixture(method);
+    expect(f.run(['config', 'set', '--project', 'parallelism.worker_dispatch', 'false']).status).toBe(0);
+    for (const command of ['update', 'refresh', 'sync', 'upgrade']) {
+      for (const flags of [[], ['--dry-run']]) {
+        const result = f.run([command, ...flags, '--provider', 'claude'], true);
+        expectMissingManager(result);
+        expect(result.stdout).not.toMatch(/Continuing with re-deployment|Would re-deploy|Refresh complete/);
+      }
+    }
+  }, 120_000);
+
+  it.each(['npm', 'web'] as const)('keeps help and manager-free flags usable for %s', async method => {
+    const f = await fixture(method);
+    for (const command of ['update', 'refresh', 'sync', 'upgrade']) {
+      for (const flag of ['--help', '-h']) {
+        const result = f.run([command, flag]);
+        expect(result.status, result.stderr).toBe(0);
+        expect(result.stderr).not.toContain('no npm package manager');
+      }
+    }
+    for (const args of [
+      ['update', '--skip-check'], ['upgrade', '--skip-check'],
+      ['refresh', '--skip-update'], ['sync', '--skip-update'],
+      ['refresh', '--packages-only'], ['sync', '--packages-only'],
+    ]) {
+      // No configured frameworks/packages: these paths stay entirely local.
+      const result = f.run([...args, '--provider', 'claude', '--dry-run']);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).not.toContain('no npm package manager');
+    }
+    expectMissingManager(f.run(['update', '--dry-run']));
+    expectMissingManager(f.run(['refresh', '--dry-run']));
+  }, 120_000);
+
+  it('supports a newer launcher with an older installation manager', async () => {
+    const f = await fixture();
+    const file = path.join(f.packageRoot, 'dist/src/installation/manager.mjs');
+    const before = fs.readFileSync(file, 'utf8');
+    const router = path.join(f.packageRoot, 'dist/src/cli/router.js');
+    const beforeRouter = fs.readFileSync(router, 'utf8');
+    try {
+      fs.writeFileSync(router, "export async function run() { console.log('OLDER_ROUTER'); }");
+      fs.writeFileSync(file, before.replace('export function assertInstallationUpdateManager(', 'function assertInstallationUpdateManager('));
+      const result = f.run(['update', '--dry-run']);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain('OLDER_ROUTER');
+      expect(result.stderr).not.toContain('is not a function');
+    } finally { fs.writeFileSync(file, before); fs.writeFileSync(router, beforeRouter); }
   }, 60_000);
 
   it('keeps an unrecorded preview available when npm resolves beside Node', async () => {
