@@ -97,7 +97,9 @@ The draft's `hostKeyId` identifies the first listed key.
 
 Do not combine `--delegation-key` with the singular `--principal`,
 `--approval-ref`, `--host-key-id` or `--host-keyring-file` options.
-Duplicate identity IDs refuse with `DELEGATION_KEY_DUPLICATE`; an empty or
+Duplicate identity IDs within one list refuse with `DELEGATION_KEY_DUPLICATE`.
+The same ID may appear in both the role and administrative lists when bound
+to the same public key. An empty or
 missing list value gives `DELEGATION_KEYS_EMPTY`; malformed identity/provider
 pairs, unknown providers and invalid public identities give
 `DELEGATION_KEY_IDENTITY_INVALID`. Mixed selectors or a list without its
@@ -125,7 +127,7 @@ For several administrative keys, use repeated
 `--admin-delegation-key ID=PROVIDER` instead of `--admin-principal`,
 `--admin-approval-ref` and the administrative host-key assertion flags.
 The same list rules and refusal codes apply. An administrative-only init
-using this list needs no singular principal. A role's singular `--principal`
+using this list refuses a bare `--principal`. A role's singular `--principal`
 may still be supplied alongside a separate administrative list.
 
 These optional sets replace the corresponding derived root ceiling:

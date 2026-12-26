@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { ARTIFACT_TRUST_ROOT_SCHEMA_VERSION, bootstrapTrustRoot, canonicalJson, publicKeyFingerprint,
   type ArtifactTrustRoot, type ArtifactDelegation, type PublicKeyTrustIdentity } from './artifact-trust.js';
 import { readPublicFile, utcDate } from './trust-public-io.js';
-import { approvalPublicIdentity, readPublicHostContext } from './trust-host-read.mjs';
+import { approvalPublicIdentity, readPublicHostContext, PublicHostReadError, type PublicHostContext } from './trust-host-read.mjs';
 import { asRoot, DRAFT_TYPE, keyId, publicIdentity, validateAuthoringBody, validateNextBody, type TrustDraft } from './trust-authoring.js';
 import { usableAdministrativePaths } from './trust-paired-installer.js';
 import { compileAccessRole } from '../roles/compile.js';
@@ -48,10 +48,19 @@ function addIdentity(draft: TrustDraft, identity: PublicKeyTrustIdentity): void 
     if (canonicalJson(existing) !== canonicalJson(identity)) throw new Error('Identity rebinding requires a new ID');
   } else draft.signed.identities.push(identity);
 }
-function approval(draft: TrustDraft, flags: AuthoringFlags, cwd: string, workspace: string, admin: boolean, selection?: { principal: string; provider: string }): { identity: PublicKeyTrustIdentity; project: string } {
+function approval(draft: TrustDraft, flags: AuthoringFlags, cwd: string, workspace: string, admin: boolean, selection?: { principal: string; provider: string; context: PublicHostContext }): { identity: PublicKeyTrustIdentity; project: string } {
   const prefix = admin ? '--admin-' : '--';
   const principal = id(selection?.principal ?? optional(flags, `${prefix}principal`) ?? required(flags, '--principal'));
-  const selected = approvalPublicIdentity(workspace, principal, admin ? 'administrative' : 'standard', selection?.provider ?? optional(flags, `${prefix}approval-ref`));
+  let selected: ReturnType<typeof approvalPublicIdentity>;
+  try {
+    selected = approvalPublicIdentity(workspace, principal, admin ? 'administrative' : 'standard',
+      selection?.provider ?? optional(flags, `${prefix}approval-ref`), selection?.context);
+  } catch (error) {
+    if (selection && error instanceof PublicHostReadError && error.code === 'HOST_APPROVAL_PUBLIC_IDENTITY_MISSING') {
+      throw delegationKeyError('DELEGATION_KEY_IDENTITY_INVALID');
+    }
+    throw error;
+  }
   const existing = draft.signed.identities.find(item => item.id === principal);
   const identity = publicIdentity(principal, existing?.independenceGroup ?? principal, Buffer.from(selected.publicSpkiDer, 'base64'));
   if (identity.algorithm !== 'ed25519') throw new Error('Approval keys must use Ed25519');
@@ -75,16 +84,12 @@ function approvals(draft: TrustDraft, flags: AuthoringFlags, cwd: string, worksp
     return { keyIds: [identity.id], project };
   }
   const prefix = admin ? '--admin-' : '--';
-  if (['principal', 'approval-ref', 'host-key-id', 'host-keyring-file'].some(name => flags.has(`${prefix}${name}`))) {
+  if (['principal', 'approval-ref', 'host-key-id', 'host-keyring-file'].some(name => flags.has(`${prefix}${name}`))
+    || admin && !flags.has('--role-file') && flags.has('--principal')) {
     throw delegationKeyError('DELEGATION_KEY_OPTIONS_CONFLICT');
   }
-  const selected = selections.map(selection => {
-    try { return approval(draft, flags, cwd, workspace, admin, selection); }
-    catch (error) {
-      if (error instanceof Error && 'code' in error && error.code !== 'HOST_APPROVAL_PUBLIC_IDENTITY_MISSING') throw error;
-      throw delegationKeyError('DELEGATION_KEY_IDENTITY_INVALID');
-    }
-  });
+  const context = readPublicHostContext(workspace, true)!;
+  const selected = selections.map(selection => approval(draft, flags, cwd, workspace, admin, { ...selection, context }));
   if (!admin) draft.hostKeyId = keyId(selected[0].identity);
   return { keyIds: selected.map(item => item.identity.id), project: selected[0].project };
 }

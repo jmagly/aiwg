@@ -1,7 +1,7 @@
 // Multi-key drafts use registered public metadata and the unchanged root/grant validators.
 import { createPublicKey } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authoringFixture, treeBytes, type AuthoringFixture } from '../../fixtures/effects/authorization-trust-authoring.js';
 import { testKey } from '../effects/helpers.js';
 import { bootstrapTrustRoot, canonicalJson, publicKeyFingerprint, sha256, validateTrustRoot } from '../../../src/security/artifact-trust.js';
@@ -12,6 +12,7 @@ import { delegationKeys } from '../../../src/security/trust-delegation-keys.js';
 import { approvalDelegationFailure, grantDelegationFailure } from '../../../src/effects/authorization-trust.js';
 import { grantFixture } from '../../fixtures/effects/build-grant-fixtures.js';
 import type { AuthorizationGrantV2 } from '../../../src/effects/authorization-grant.js';
+import { runtime } from '../../../src/effects/host-registry/runtime.mjs';
 
 let h: AuthoringFixture;
 const issuedAt = '2026-12-25T00:00:00Z';
@@ -45,6 +46,25 @@ async function refuses(args: string[], code: string, exit = 2) {
 }
 
 describe('several registered identities in one draft delegation', () => {
+  it.each([false, true].flatMap(admin => [false, true].map(inline => ({ admin, inline }))))('preserves reversed key order (administrative=$admin, inline=$inline)', async ({ admin, inline }) => {
+    const flag = admin ? '--admin-delegation-key' : '--delegation-key';
+    const keys = ['backup=spare', 'operator=routine'].flatMap(value => inline ? [`${flag}=${value}`] : [flag, value]);
+    const { response } = await h.run([...initArgs('reversed.json', admin), ...keys]);
+    expect(response.exitCode, response.message).toBe(0);
+    const draft = parseDraft(readFileSync(h.file('reversed.json')));
+    expect(draft.signed.delegations[0].keyIds).toEqual(['backup', 'operator']);
+    expect(draft.hostKeyId).toBe(admin ? null : `sha256:${publicKeyFingerprint(h.registry.providers[1].publicSpkiDer)}`);
+  });
+  it.each([false, true])('uses one double-sampled registry snapshot per list (administrative=%s)', async admin => {
+    const fs = runtime.fs;
+    const openSync = vi.fn(fs.openSync);
+    runtime.fs = { ...fs, openSync };
+    try {
+      const { response } = await h.run([...initArgs('snapshot.json', admin), ...keyArgs(admin)]);
+      expect(response.exitCode, response.message).toBe(0);
+      expect(openSync.mock.calls.filter(([path]) => path === h.registryFile)).toHaveLength(2);
+    } finally { runtime.fs = fs; }
+  });
   it.each([false, true])('authors, signs and validates multi-key roots (administrative=%s)', async admin => {
     const { response } = await h.run([...initArgs('draft.json', admin), ...keyArgs(admin)]);
     expect(response.exitCode, response.message).toBe(0);
@@ -133,7 +153,7 @@ describe('specific multi-key refusals without publication', () => {
     const flags = value === 'missing' ? [flag] : value === 'next-flag' ? [flag, '--dry-run'] : [`${flag}=${value}`];
     await refuses([...initArgs('no.json', admin), ...flags], 'DELEGATION_KEYS_EMPTY');
   });
-  it.each([false, true].flatMap(admin => ['root=routine', 'bad/id=spare', 'bad\nid=spare', 'offline=routine', 'backup=missing', 'unknown', '=spare', 'backup=', 'backup=spare=extra'].map(value => ({ admin, value }))))('refuses invalid identity $value (administrative=$admin)', async ({ admin, value }) => {
+  it.each([false, true].flatMap(admin => ['root=routine', 'bad/id=spare', 'bad\nid=spare', 'backup=missing', 'unknown', '=spare', 'backup=', 'backup=spare=extra'].map(value => ({ admin, value }))))('refuses invalid identity $value (administrative=$admin)', async ({ admin, value }) => {
     const flag = admin ? '--admin-delegation-key' : '--delegation-key';
     await refuses([...initArgs('no.json', admin), flag, value], 'DELEGATION_KEY_IDENTITY_INVALID');
   });
@@ -146,6 +166,42 @@ describe('specific multi-key refusals without publication', () => {
       await refuses([...initArgs('no.json', admin), ...keyArgs(admin), `${prefix}${name}`, 'operator'], 'DELEGATION_KEY_OPTIONS_CONFLICT');
     }
   });
+  it.each(['init', 'add-admin-delegation', 'replace-admin-delegation'])('refuses a bare principal with admin keys in %s', async change => {
+    let args = initArgs('no.json', true);
+    if (change !== 'init') {
+      await h.init(['--admin-delegation-ref', 'maintenance', '--admin-resource', 'host:effect-key-registry']);
+      expect((await h.attach()).response.exitCode).toBe(0);
+      const bytes = readFileSync(h.file('root.json'));
+      writeFileSync(h.file('state.json'), canonicalJson(bootstrapTrustRoot(bytes, sha256(bytes)).state));
+      args = ['trust', 'draft', 'next', '--current', h.file('root.json'), '--state', h.file('state.json'),
+        '--change', change, '--out', h.file('no.json'), '--expires-at', '2099-01-01T00:00:00Z',
+        '--admin-delegation-ref', change.startsWith('add') ? 'second-maintenance' : 'maintenance',
+        '--admin-resource', 'host:effect-key-registry'];
+    }
+    await refuses([...args, ...keyArgs(true), '--principal', 'ignored'], 'DELEGATION_KEY_OPTIONS_CONFLICT');
+  });
+  it.each([false, true])('preserves draft identity rebinding errors (administrative=%s)', async admin => {
+    const args = [...initArgs('no.json', admin), admin ? '--admin-delegation-key' : '--delegation-key', 'offline=routine'];
+    const before = treeBytes(h.home);
+    const response = await h.text(args);
+    expect(response.exitCode).toBe(2);
+    expect(response.message).toContain('Identity rebinding requires a new ID');
+    expect(response.message).not.toContain('DELEGATION_KEY_IDENTITY_INVALID');
+    expect(treeBytes(h.home)).toEqual(before);
+  });
+  it.each([false, true])('preserves git-dir safety errors (administrative=%s)', async admin => {
+    writeFileSync(`${h.workspace}/.git`, 'unsafe git routing');
+    const before = treeBytes(h.home);
+    const response = await h.text([...initArgs('no.json', admin), ...keyArgs(admin)]);
+    expect(response.exitCode).toBe(2);
+    expect(response.message).toContain('HOST_GITDIR_UNSAFE');
+    expect(response.message).not.toContain('DELEGATION_KEY_IDENTITY_INVALID');
+    expect(treeBytes(h.home)).toEqual(before);
+  });
+  it.each([false, true])('classifies an inline option-looking identity as invalid (administrative=%s)', async admin => {
+    await refuses([...initArgs('no.json', admin), `${admin ? '--admin-delegation-key' : '--delegation-key'}=--bad=provider`],
+      'DELEGATION_KEY_IDENTITY_INVALID');
+  });
   it.each([false, true])('refuses a key list without its delegation flags (administrative=%s)', async admin => {
     const args = initArgs('no.json', admin);
     args.splice(args.indexOf(admin ? '--admin-delegation-ref' : '--role-file'), 2);
@@ -157,6 +213,27 @@ describe('specific multi-key refusals without publication', () => {
     expect(response.exitCode, response.message).toBe(0);
     expect(parseDraft(readFileSync(h.file('draft.json'))).signed.delegations.map(entry => entry.keyIds))
       .toEqual([['operator'], ['operator', 'backup']]);
+  });
+  it('keeps a role key list separate from administrative singular selectors and assertions', async () => {
+    writeFileSync(h.file('admin-ring.json'), JSON.stringify({ keys: [{
+      keyid: `sha256:${publicKeyFingerprint(h.registry.providers[0].publicSpkiDer)}`,
+      publicKey: h.registry.providers[0].publicSpkiDer,
+    }] }));
+    const { response } = await h.run([...initArgs(), ...keyArgs(), '--admin-delegation-ref', 'maintenance',
+      '--admin-resource', 'host:effect-key-registry', '--admin-principal', 'operator', '--admin-approval-ref', 'routine',
+      '--admin-host-key-id', `sha256:${publicKeyFingerprint(h.registry.providers[0].publicSpkiDer)}`,
+      '--admin-host-keyring-file', h.file('admin-ring.json')]);
+    expect(response.exitCode, response.message).toBe(0);
+    expect(parseDraft(readFileSync(h.file('draft.json'))).signed.delegations.map(entry => entry.keyIds))
+      .toEqual([['operator', 'backup'], ['operator']]);
+  });
+  it('allows the same identity IDs in role and admin lists when bound to the same keys', async () => {
+    const { response } = await h.run([...initArgs(), ...keyArgs(), '--admin-delegation-ref', 'maintenance',
+      '--admin-resource', 'host:effect-key-registry', ...keyArgs(true)]);
+    expect(response.exitCode, response.message).toBe(0);
+    const draft = parseDraft(readFileSync(h.file('draft.json')));
+    expect(draft.signed.delegations.map(entry => entry.keyIds)).toEqual([['operator', 'backup'], ['operator', 'backup']]);
+    expect(draft.signed.identities.map(identity => identity.id)).toEqual(['offline', 'operator', 'backup']);
   });
   it('preserves enrolled identity rebinding refusals', async () => {
     h.registry.projects[0].approvals.push({ principal: 'operator', tier: 'standard', providerRef: 'routine', mode: 'legacy-bound',

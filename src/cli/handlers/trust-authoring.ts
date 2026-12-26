@@ -37,7 +37,7 @@ function parseFlags(args: string[], operation: AuthoringOperation): AuthoringFla
     const at = args[index].indexOf('='), name = at < 0 ? args[index] : args[index].slice(0, at);
     if (!authoringOptions[operation].includes(name) || flags.has(name) && !repeated.has(name)) throw new Error('Unknown or duplicate trust option');
     const value = boolean.has(name) ? 'true' : at >= 0 ? args[index].slice(at + 1) : args[++index];
-    if (delegationKeyFlags.includes(name) && (!value || value.startsWith('--') || !value.trim())) throw delegationKeyError('DELEGATION_KEYS_EMPTY');
+    if (delegationKeyFlags.includes(name) && (!value || at < 0 && value.startsWith('--') || !value.trim())) throw delegationKeyError('DELEGATION_KEYS_EMPTY');
     if (!value || at < 0 && !boolean.has(name) && value.startsWith('--') || boolean.has(name) && at >= 0
       || /[\u0000-\u001f\u007f]/.test(value)) throw delegationKeyFlags.includes(name)
       ? delegationKeyError('DELEGATION_KEY_IDENTITY_INVALID') : new Error('Invalid or missing trust option value');
