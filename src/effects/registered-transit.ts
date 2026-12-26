@@ -10,9 +10,10 @@ import { assertNativeTool } from './host-registry/native-tool.js';
 import { runtime } from './host-registry/runtime.mjs';
 import { transitSignerProvider, assertTransitEnvironment, type TransitProvider } from './transit-signer.js';
 import { assertTransitQualification } from './host-registry/transit-qualification.js';
+import type { HostRegistry } from './host-registry/schema-types.js';
 import type { Session } from './host.js';
 
-export function registeredTransitProvider(provider: TransitProvider, session: Session, generation: string) {
+function registeredTransitClient(provider: TransitProvider, session: Session, generation: string, enrollment?: { registry: HostRegistry; recheck(): Promise<void> }, measurement?: { hooks?: import('./transit-measurement-probes.js').TransitMeasurementHooks; wrongCa?: Buffer; caDigest: string }) {
   const context = () => {
     assertTransitEnvironment(session.env);
     signingPreflight(session.env, true);
@@ -31,13 +32,16 @@ export function registeredTransitProvider(provider: TransitProvider, session: Se
   };
   const readCa = async () => {
     const ca = readProtected(provider.caFile, 64 * 1024);
-    assertTransitQualification(provider, context().registry, digest(ca));
-    return ca;
+    if (measurement && digest(ca) !== measurement.caDigest) throw new Error('TRANSIT_CA_CHANGED');
+    if (!measurement) assertTransitQualification(provider, enrollment?.registry ?? context().registry, digest(ca));
+    return measurement?.wrongCa ?? ca;
   };
   // Fixed, value-free notice codes only; never server text, URLs or credentials.
   const notice = (code: string) => process.emitWarning(`OpenBao transit signer: ${code}`, { code: 'AIWG_TRANSIT_NOTICE' });
-  return transitSignerProvider(provider, { env: session.env, readCa, notice, operationTimeoutMs: 8000, loadTimeoutMs: 2000, signTimeoutMs: 1500,
+  return transitSignerProvider(provider, { env: session.env, readCa, notice, measurement: measurement?.hooks, operationTimeoutMs: 8000, loadTimeoutMs: 2000, signTimeoutMs: 1500,
     preflight: async () => {
+      if (measurement) { context(); await readCa(); return; }
+      if (enrollment) { await enrollment.recheck(); context(); await readCa(); return; }
       const { selectedProvider } = await import('./host-registry/selection.js');
       const selected = await selectedProvider(session, true);
       if (selected.generation !== generation || selected.provider.id !== provider.id) throw new Error('HOST_REGISTRY_CHANGED');
@@ -75,4 +79,14 @@ export function registeredTransitProvider(provider: TransitProvider, session: Se
       if (!value) throw new Error('Signing input unavailable');
       return value;
     } });
+}
+
+export function registeredTransitProvider(provider: TransitProvider, session: Session, generation: string, enrollment?: { registry: HostRegistry; recheck(): Promise<void> }) {
+  return registeredTransitClient(provider, session, generation, enrollment);
+}
+/** Explicit operator-only unqualified client; it cannot enroll or attach evidence. */
+export function unqualifiedTransitMeasurementProvider(provider: TransitProvider, session: Session, generation: string,
+  measurement: { hooks?: import('./transit-measurement-probes.js').TransitMeasurementHooks; wrongCa?: Buffer; caDigest: string }) {
+  if (provider.qualification) throw new Error('TRANSIT_ALREADY_QUALIFIED');
+  return registeredTransitClient(provider, session, generation, undefined, measurement);
 }

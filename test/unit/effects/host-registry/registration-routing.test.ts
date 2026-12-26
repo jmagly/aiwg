@@ -1,11 +1,11 @@
 // Registration preview, proposal approval and recovery retain each provider's owning gate.
 import { beforeEach, expect, it, vi } from 'vitest';
 const gates = vi.hoisted(() => ({ hardware: vi.fn(), source: vi.fn(), validateSource: vi.fn(),
-  prepareHardware: vi.fn(), prepareSource: vi.fn(), verifyHardware: vi.fn(), record: {} as any }));
+  prepareHardware: vi.fn(), prepareSource: vi.fn(), verifyHardware: vi.fn(), verifySource: vi.fn(), record: {} as any }));
 vi.mock('../../../../src/effects/host-registry/registration.js', () => ({ prepareRegistration: gates.prepareHardware,
   recheckRegistration: gates.hardware, verifyRegistrationSource: gates.verifyHardware }));
 vi.mock('../../../../src/effects/host-registry/source-registration.js', () => ({ prepareSourceRegistration: gates.prepareSource,
-  recheckSourceRegistration: gates.source, validateSourceRegistration: gates.validateSource }));
+  recheckSourceRegistration: gates.source, validateSourceRegistration: gates.validateSource, verifySourceRegistration: gates.verifySource }));
 vi.mock('../../../../src/effects/host-registry/files.mjs', () => ({ accountPaths: () => ({ account: { uid: 1 } }),
   checkedAncestors: () => () => {}, checkedFile: () => Buffer.from(JSON.stringify(gates.record)) }));
 import { parseRegistryArgs } from '../../../../src/effects/host-registry/arguments.js';
@@ -15,7 +15,7 @@ beforeEach(() => { vi.clearAllMocks(); gates.record = {}; });
 const prepared = (kind: string): PreparedOperation => ({ registry: { providers: [{ id: 'candidate', kind }] },
   view: { registry: { providers: [] } }, plan: { inputPreimages: [] }, project: { workspace: { path: '/fixture' } } } as any);
 
-it.each(['hardware', 'vault-kv-v2', 'tpm-credential', 'onepassword', 'bitwarden', 'keychain'])(
+it.each(['hardware', 'vault-kv-v2', 'tpm-credential', 'onepassword', 'bitwarden', 'keychain', 'file', 'transit'])(
   'routes %s descriptors through one registration owner', async kind => {
     gates.record = { kind };
     const args = parseRegistryArgs(['--workspace', '/fixture', '--record-kind', 'provider', '--record-file', '/fixture/public.json']);
@@ -57,8 +57,8 @@ it.each([false, true])('keeps source validation on proposal/recovery (recovery=%
   expect(recovery ? gates.validateSource : gates.source).toHaveBeenCalledOnce();
   expect(gates.hardware).not.toHaveBeenCalled();
 });
-it.each(['hardware', 'onepassword'])('retains the %s precommit gate after proposal reload', async kind => {
+it.each(['hardware', 'onepassword', 'file', 'transit'])('retains the %s precommit gate after proposal reload', async kind => {
   await verifyRegisteredRecord(prepared(kind));
   expect(gates.verifyHardware).toHaveBeenCalledTimes(kind === 'hardware' ? 1 : 0);
-  expect(gates.source).toHaveBeenCalledTimes(kind === 'hardware' ? 0 : 1);
+  expect(gates.verifySource).toHaveBeenCalledTimes(kind === 'hardware' ? 0 : 1);
 });

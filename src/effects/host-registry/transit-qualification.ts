@@ -27,10 +27,20 @@ export function assertTransitQualification(provider: TransitProvider, registry: 
   if (!provider.qualification) throw new Error('TRANSIT_QUALIFICATION_REQUIRED');
   const paths = accountPaths();
   const directory = join(paths.security, 'qualification');
-  const recheck = checkedAncestors(directory, paths.account.uid);
-  const bytes = checkedFile(join(directory, `${provider.qualification.digest.slice(7)}.json`), paths.account.uid, 64 * 1024);
+  let recheck: () => void, bytes: Buffer;
+  try {
+    recheck = checkedAncestors(directory, paths.account.uid);
+    bytes = checkedFile(join(directory, `${provider.qualification.digest.slice(7)}.json`), paths.account.uid, 64 * 1024);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('TRANSIT_QUALIFICATION_REQUIRED');
+    throw error;
+  }
   if (digest(bytes) !== provider.qualification.digest) throw new Error('TRANSIT_QUALIFICATION_CHANGED');
-  const record = validateShape<HostTransitQualification>('transitQualification', parseProtectedJson(bytes));
+  validateTransitQualification(provider, registry, parseProtectedJson(bytes), caDigest);
+  recheck();
+}
+export function validateTransitQualification(provider: TransitProvider, registry: HostRegistry, value: unknown, caDigest: string): HostTransitQualification {
+  const record = validateShape<HostTransitQualification>('transitQualification', value);
   const { qualification: _qualification, ...configuration } = provider;
   if (record.providerId !== provider.id || record.providerConfigDigest !== objectDigest(configuration)
     || record.resourcesDigest !== transitResourcesDigest(registry) || record.caDigest !== caDigest
@@ -45,5 +55,5 @@ export function assertTransitQualification(provider: TransitProvider, registry: 
     if (!tool) throw new Error('TRANSIT_QUALIFICATION_CHANGED');
     assertNativeTool(tool);
   }
-  recheck();
+  return record;
 }

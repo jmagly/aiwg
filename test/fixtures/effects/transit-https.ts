@@ -34,7 +34,7 @@ export async function transitHttpsFixture() {
       operations.push(`${req.method} ${path}`);
       connections.push(String(req.headers.connection));
       const chunks: Buffer[] = [];
-      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      try { for await (const chunk of req) chunks.push(Buffer.from(chunk)); } catch { return; }
       if (state.intercept(path, res)) return;
       res.setHeader('content-type', 'application/json');
       if (path === '/v1/auth/approle/login') {
@@ -45,6 +45,7 @@ export async function transitHttpsFixture() {
       else if (path === '/v1/transit/keys/ledger') res.end(JSON.stringify({ data: state.metadata }));
       else if (path === '/v1/transit/sign/ledger') {
         const body = JSON.parse(Buffer.concat(chunks).toString()); signBodies.push(body);
+        if (body.key_version !== 1 && !state.signature) return res.writeHead(400).end('{}');
         const bytes = Buffer.from(body.input, 'base64'); inputs.push(bytes);
         res.end(JSON.stringify({ data: state.signature ?? { signature: `vault:v1:${sign(null, bytes, privateKey).toString('base64')}`, key_version: 1 } }));
       } else if (path === '/v1/auth/token/revoke-self') res.writeHead(204).end();

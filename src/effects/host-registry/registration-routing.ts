@@ -4,7 +4,7 @@ import { readRegistrationRecord } from './registration-input.js';
 import { parseProtectedJson } from './json.mjs';
 import { objectDigest, type PreparedOperation } from './operation.js';
 import { prepareRegistration, recheckRegistration, verifyRegistrationSource } from './registration.js';
-import { prepareSourceRegistration, recheckSourceRegistration, validateSourceRegistration } from './source-registration.js';
+import { prepareSourceRegistration, recheckSourceRegistration, validateSourceRegistration, verifySourceRegistration } from './source-registration.js';
 import { projectControlPath } from '../../config/project-artifacts.js';
 
 export function isHardwareRegistration(prepared: PreparedOperation): boolean {
@@ -39,5 +39,5 @@ export async function recheckRegisteredRecord(prepared: PreparedOperation, recov
 
 export async function verifyRegisteredRecord(prepared: PreparedOperation): Promise<void> {
   if (isHardwareRegistration(prepared)) await verifyRegistrationSource(prepared);
-  else await recheckSourceRegistration(prepared);
+  else await verifySourceRegistration(prepared);
 }

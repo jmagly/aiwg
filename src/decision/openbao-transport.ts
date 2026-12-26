@@ -9,7 +9,7 @@ export class OpenBaoTransportError extends Error {
 export interface OpenBaoReply { status: number; json: any }
 interface RequestOptions {
   method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal;
-  deadline?: number; timeoutMs?: number;
+  deadline?: number; timeoutMs?: number; onDispatched?(): void;
 }
 type Policy = { kind: 'jev'; ca?: Buffer } | { kind: 'signing'; origin: string; agent: Agent };
 
@@ -56,6 +56,7 @@ export function requestOpenBaoJson(url: URL, policy: Policy, options: RequestOpt
     options.signal?.addEventListener('abort', abort, { once: true });
     req.on('error', (error: NodeJS.ErrnoException) => finish(policy.kind === 'signing'
       && /^(?:CERT_|ERR_TLS_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT)/.test(error.code ?? '') ? 'tls-refused' : 'unreachable'));
+    req.once('finish', () => options.onDispatched?.());
     req.on('timeout', () => finish('timeout'));
     req.end(options.body);
   });

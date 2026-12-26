@@ -5,6 +5,8 @@ import { effectSession, type Session } from '../host.js';
 import { LedgerSigningKey, parseLedgerPrivateKey, type LedgerSigner } from '../keys.js';
 import { isExportedSource } from '../key-sources.js';
 import { registeredKeySource } from '../registered-key-sources.js';
+import { registeredTransitProvider } from '../registered-transit.js';
+import { registeredTransitCa } from './transit-qualification.js';
 import { assertSourceQualification } from './source-qualification.js';
 import { maintenanceContext } from './trust-maintenance.js';
 import { loadRegisteredNativeKey } from '../registered-native.js';
@@ -19,7 +21,7 @@ import { directoryIdentity, sameDirectoryIdentity } from './identity.mjs';
 import { assertArchiveIntact } from './history.js';
 import { administrativeReadiness, acceptedPolicyLayers } from './administrative.js';
 import { newPlan, objectDigest, sealOperation, type PreparedOperation } from './operation.js';
-import type { HostProvider } from './schema-types.js';
+import type { HostProvider, HostRegistry } from './schema-types.js';
 import { absolute, onlyFlags, required, shellCommand, type RegistryArgs } from './arguments.js';
 export async function prepareEnrollment(args: RegistryArgs): Promise<PreparedOperation> {
   if (args.flags.has('enable-strict')) {
@@ -44,7 +46,7 @@ export async function prepareEnrollment(args: RegistryArgs): Promise<PreparedOpe
   if (!provider) throw new Error('REGISTERED_ROUTINE_SOURCE_REQUIRED');
   if (provider.kind === 'hardware') throw new Error('HARDWARE_APPROVAL_LANE_REQUIRED');
   if (isExportedSource(provider)) assertSourceQualification(provider, registry);
-  else if (provider.kind !== 'file' && provider.kind !== 'keychain') throw new Error('ROUTINE_SOURCE_UNSUPPORTED');
+  else if (!['file', 'keychain', 'transit'].includes(provider.kind)) throw new Error('ROUTINE_SOURCE_UNSUPPORTED');
   const session = await effectSession(workspace, subsystem);
   const ring = publicRing(session);
   if (ring && ring.key.publicKey !== provider.publicSpkiDer) throw new Error('ROTATION_REQUIRED: a registered source cannot replace an existing genesis');
@@ -72,6 +74,13 @@ export async function recheckEnrollment(prepared: PreparedOperation): Promise<vo
   next.routine = prepared.project.routine; next.dormantSubsystems = prepared.project.dormantSubsystems; next.formatFloors = prepared.project.formatFloors;
   if (objectDigest(expected) !== objectDigest(prepared.registry)) throw new Error('MIXED_ROUTINE_ENROLLMENT_REFUSED');
   if (!sameDirectoryIdentity(old.workspace, directoryIdentity(old.workspace.path)) || !sameDirectoryIdentity(old.artifactRoot, directoryIdentity(old.artifactRoot.path)) || old.gitDir && !sameDirectoryIdentity(old.gitDir, directoryIdentity(old.gitDir.path))) throw new Error('HOST_PROJECT_IDENTITY_CHANGED');
+  for (const binding of Object.values(prepared.project.routine)) {
+    const provider = prepared.registry.providers.find(p => p.id === binding!.providerRef)!;
+    if (provider.kind === 'transit') {
+      if (!provider.qualification) throw new Error('TRANSIT_QUALIFICATION_REQUIRED');
+      registeredTransitCa(provider, prepared.registry);
+    }
+  }
   assertArchiveIntact(old);
   const layers = await acceptedPolicyLayers(old);
   if (old.acceptedRoot) {
@@ -89,7 +98,7 @@ export async function verifyEnrollmentSource(prepared: PreparedOperation): Promi
     if (objectDigest(binding) === objectDigest(old.routine[subsystem as keyof typeof old.routine] ?? null)) continue;
     const provider = prepared.registry.providers.find(provider => provider.id === binding!.providerRef)!;
     const session = await effectSession(old.workspace.path, subsystem as 'review' | 'job' | 'delivery' | 'custom');
-    await verifyRoutineSource(provider, session);
+    await verifyRoutineSource(provider, session, { registry: prepared.registry, recheck: () => recheckEnrollment(prepared) });
   }
   if (prepared.plan.strictActivation) for (const tuple of prepared.project.approvals.filter(tuple => tuple.mode === 'independent')) {
     const provider = prepared.registry.providers.find(provider => provider.id === tuple.providerRef);
@@ -99,7 +108,7 @@ export async function verifyEnrollmentSource(prepared: PreparedOperation): Promi
   }
 }
 
-export async function verifyRoutineSource(provider: HostProvider, session: Session): Promise<void> {
+export async function verifyRoutineSource(provider: HostProvider, session: Session, enrollment?: { registry: HostRegistry; recheck(): Promise<void> }): Promise<void> {
   if (provider.kind === 'hardware') throw new Error('HARDWARE_APPROVAL_LANE_REQUIRED');
   let key: LedgerSigner;
   if (provider.kind === 'file') {
@@ -110,7 +119,11 @@ export async function verifyRoutineSource(provider: HostProvider, session: Sessi
     const context = maintenanceContext(session.projectDir) ?? readPublicHostContext(session.projectDir, true)!;
     key = await registeredKeySource(provider, session, context.digest, true).load();
   }
-  else throw new Error('not implemented in this part: asynchronous opaque routine signer integration');
+  else if (provider.kind === 'transit') {
+    const context = maintenanceContext(session.projectDir) ?? readPublicHostContext(session.projectDir, true)!;
+    key = await registeredTransitProvider(provider, session, context.digest, enrollment).load();
+  }
+  else throw new Error('ROUTINE_SOURCE_UNSUPPORTED');
   try { if (key.publicKey !== provider.publicSpkiDer) throw new Error('ENROLLED_SOURCE_KEY_MISMATCH'); }
   finally { await key.dispose(); }
 }

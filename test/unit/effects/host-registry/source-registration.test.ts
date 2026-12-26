@@ -237,7 +237,7 @@ function refusedProvider(kind: string) {
   const fixture = JSON.parse(readFileSync('test/fixtures/host-registry/schema/valid-strict-transit.json', 'utf8'));
   return { ...fixture.providers.find((p: any) => p.kind === kind), id: 'refused', ...(kind === 'unknown' ? { kind } : {}) };
 }
-it.each(['file', 'plugin', 'transit', 'unknown'].flatMap(kind => ['dry-run', 'interactive'].map(mode => ({ kind, mode })) ))(
+it.each(['plugin', 'unknown'].flatMap(kind => ['dry-run', 'interactive'].map(mode => ({ kind, mode })) ))(
   'N1 routing refuses $kind registration at $mode', async ({ kind, mode }) => {
     const view = await readRegistry(), file = join(home, 'refused.json');
     writeFileSync(file, JSON.stringify(refusedProvider(kind)), { mode: 0o600 });
@@ -247,14 +247,14 @@ it.each(['file', 'plugin', 'transit', 'unknown'].flatMap(kind => ['dry-run', 'in
     expect(result?.message).toContain(kind === 'unknown' ? 'REGISTRY_SCHEMA_INVALID' : 'SOURCE_REGISTRATION_KIND_UNSUPPORTED');
     expect((await readRegistry()).digest).toBe(view.digest);
   });
-it.each(['file', 'plugin', 'transit'])('N1 preparation independently refuses %s', async kind => {
+it.each(['plugin'])('N1 preparation independently refuses %s', async kind => {
   const view = await readRegistry(), file = join(home, 'prepare-refused.json');
   writeFileSync(file, JSON.stringify(refusedProvider(kind)), { mode: 0o600 });
   vi.spyOn(proposalRecheck, 'recheckLoadedOperation').mockResolvedValue(undefined);
   await expect(prepareSourceRegistration(parseRegistryArgs(['--workspace', workspace, '--record-kind', 'provider', '--record-file', file,
     '--expected-registry-digest', view.digest]))).rejects.toThrow('SOURCE_REGISTRATION_KIND_UNSUPPORTED');
 });
-it.each(['file', 'plugin', 'transit'])('N1 frozen commit independently refuses %s', async kind => {
+it.each(['plugin'])('N1 frozen commit independently refuses %s', async kind => {
   const staged = await stage('tool', helperTool()), prepared = await loadOperationProposal(staged.body.planDigest);
   prepared.registry.tools = prepared.view!.registry.tools;
   prepared.registry.providers.push(refusedProvider(kind)); sealOperation(prepared);

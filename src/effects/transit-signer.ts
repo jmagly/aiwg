@@ -2,6 +2,7 @@ import { assertCaptureSigningAllowed } from '../policy/authorization-prepare-con
 // Built-in OpenBao transit Ed25519 signer: host pin, exact bytes, operation-owned auth.
 import { createHash, createPublicKey } from 'node:crypto';
 import { OpenBaoTransportError, signingOpenBaoTransport } from '../decision/openbao-transport.js';
+import { transitMeasurementProbes, type TransitMeasurementHooks } from './transit-measurement-probes.js';
 import { EffectLedgerError } from './errors.js';
 // Keep this adapter importable by a standalone protocol wrapper without the ledger/schema graph.
 const sha256Digest = (bytes: Uint8Array) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
@@ -35,7 +36,7 @@ function metadataSpki(data: any, version: number): { publicKey: string; latest: 
     || !Number.isSafeInteger(data.latest_version) || data.latest_version < 1) throw failure('malformed');
   const pinned = data.keys[String(version)];
   if (!pinned || data.latest_version < version) throw failure('version-missing');
-  for (const name of ['min_encryption_version', 'min_available_version']) {
+  for (const name of ['min_encryption_version', 'min_decryption_version', 'min_available_version']) {
     if (data[name] !== undefined && (!Number.isSafeInteger(data[name]) || data[name] < 0)) throw failure('malformed');
     if (data[name] > version) throw failure('version-disabled');
   }
@@ -49,6 +50,8 @@ function metadataSpki(data: any, version: number): { publicKey: string; latest: 
   return { publicKey: der.toString('base64'), latest: data.latest_version };
 }
 export interface TransitSignerOptions {
+  /** Fixed, non-destructive operator qualification probes; absent for routine signing. */
+  measurement?: TransitMeasurementHooks;
   readCa(): Promise<Buffer>;
   readInput(ref: string): Promise<string>;
   preflight?(): Promise<void>;
@@ -96,14 +99,15 @@ export function transitSignerProvider(record: TransitProvider, options: TransitS
     let transport: ReturnType<typeof signingOpenBaoTransport> | undefined;
     let token: string | undefined, owned = false, disposed = false, failed = false, signing = false, tokenDeadline = workDeadline;
     let disposing: Promise<void> | undefined;
-    const request = async (path: string, method: string, body?: string, cleanup = false) => {
+    const request = async (path: string, method: string, body?: string, cleanup = false, probe = false) => {
       if (!cleanup) { check(); if (Date.now() >= tokenDeadline) throw failure('timeout'); await bounded(preflight); }
       assertTransitEnvironment(options.env);
       try {
         const reply = await transport!.request(path, { method, headers: { accept: 'application/json',
           ...(token ? { 'X-Vault-Token': token } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body,
           deadline: cleanup ? deadline : Math.min(workDeadline, tokenDeadline, phaseDeadline), timeoutMs: Math.min(cleanup ? 2000 : 10_000, options.requestTimeoutMs ?? 10_000),
-          ...(!cleanup ? { signal: abort.signal } : {}) });
+          ...(!cleanup ? { signal: abort.signal, onDispatched: () => options.measurement?.dispatched?.(path) } : {}) });
+        if (probe) return reply;
         if (reply.status === 403) throw failure('denied');
         if (reply.status === 404) throw failure('key-missing');
         if (reply.status === 429 || reply.status >= 500) throw failure('unavailable');
@@ -124,13 +128,14 @@ export function transitSignerProvider(record: TransitProvider, options: TransitS
         // Revoke an owned token once. A failure after commit must not turn a saved record into a reported
         // failure (signer design §4), so cleanup reports a sanitized notice and never rejects. Past the
         // operation deadline no request is sent (§6: cleanup counts toward it); the lease is at most 60 s.
+        let revoked = false;
         try {
           if (owned && token) {
-            if (remaining() > 0) await request('/v1/auth/token/revoke-self', 'POST', undefined, true);
+            if (remaining() > 0) { await request('/v1/auth/token/revoke-self', 'POST', undefined, true); revoked = true; }
             else options.notice?.('transit-revoke-skipped-deadline');
           }
         } catch { options.notice?.('transit-revoke-failed'); }
-        finally { token = undefined; transport?.dispose(); }
+        finally { token = undefined; transport?.dispose(); options.measurement?.cleaned?.({ owned, revoked }); }
       })();
       return disposing;
     };
@@ -165,6 +170,8 @@ export function transitSignerProvider(record: TransitProvider, options: TransitS
       const response = await request(`/v1/${provider.mount}/keys/${provider.key}`, 'GET');
       const descriptor = metadataSpki(response?.data, provider.keyVersion);
       if (descriptor.publicKey !== provider.publicSpkiDer) throw failure('integrity');
+      if (options.measurement?.probe) await transitMeasurementProbes(options.measurement, provider, response.data,
+        (path, method, body) => request(path, method, body, false, true));
       if (descriptor.latest > provider.keyVersion) options.notice?.('transit-latest-version-grew');
       await bounded(preflight); check();
       const publicKey = descriptor.publicKey;
