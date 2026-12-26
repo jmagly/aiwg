@@ -13,7 +13,7 @@ it.each(['GIT_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', '
     const root = mkdtempSync(join(tmpdir(), 'piv-git-')); roots.push(root);
     const repo = join(root, 'workspace'), outside = join(root, 'outside'); mkdirSync(repo); mkdirSync(outside);
     const env = { PATH: '/usr/bin:/bin', LC_ALL: 'C', HOME: root, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
-    execFileSync('/usr/bin/git', ['-c', 'init.templateDir=', 'init', '-q', repo], { env });
+    execFileSync('/usr/bin/git', ['-c', 'init.templateDir=', 'init', '-q', repo], { env, timeout: 10_000 });
     vi.stubEnv(name, name === 'GIT_CONFIG_COUNT' ? '1' : outside);
     await withQualificationEnvironment(root, async () => {
       expect(qualificationGitEnvironment()).not.toHaveProperty(name === 'GIT_CONFIG_COUNT' ? 'GIT_CONFIG_COUNT' : name);
