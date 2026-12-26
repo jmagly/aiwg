@@ -5,6 +5,7 @@ import { recheckRebind } from './rebind-validation.js';
 import { recheckRegisteredRecord } from './registration-routing.js';
 import { recheckStrictEnrollment } from './strict-enrollment.js';
 import { acceptedSnapshots } from './trust-maintenance.js';
+import { assertCredentialKeySeparation } from './credential-key-separation.js';
 import { validateRenewal } from './renewal-validation.js';
 // Precommit recovery repeats frozen identities, input preimages and candidate maintenance checks without credential access.
 import { join, dirname } from 'node:path';
@@ -27,6 +28,7 @@ import { rootQuorumRevocation } from './root-quorum.js';
 import { objectDigest, type PreparedOperation } from './operation.js';
 import type { HostJournal, HostRegistry } from './schema-types.js';
 export async function recheckRecoveryCandidates(journal: HostJournal, before: HostRegistry | null, registry: HostRegistry): Promise<void> {
+  if (journal.operation === 'adopt') for (const provider of registry.providers.filter(p => !before?.providers.some(old => old.id === p.id))) assertCredentialKeySeparation(registry, provider);
   if (journal.operation === 'retire') {
     if (!before) throw new Error('RETIREMENT_OLD_REGISTRY_MISSING');
     await recheckRetirementAuthority(journal.plan, before);

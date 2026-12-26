@@ -16,8 +16,12 @@ The existing register --record-kind qualification writer publishes the accepted
 record. Enrollment is a separate operator action. --help makes no network requests.
 Terminal-or-grant asks a third confirmation for the full plan digest. Grant-required
 saves the accepted record and prints a record-kind qualification --dry-run preview,
-then a register --workspace ABS --grant "$GRANT" command selecting that saved plan;
-status not-yet-registered exits 0. Final registration failures print the saved path.
+then per-project aiwg_authorization_grant_request commands for its saved plan digest.
+One consumer applies register --workspace ABS --grant "$GRANT"; multiple grant-required
+consumers confirm grants in each workspace, then apply --authorize "$PLAN".
+Mixed grant-required and terminal-or-grant consumers refuse before measurement
+with TRANSIT_MIXED_ADMIN_POLICIES, naming the projects and policies.
+Status not-yet-registered exits 0. Final registration failures print the saved path.
 Evidence directory must already exist, be account-owned mode 0700, and have safe
 ancestors. Evidence contains public measurements and digests, never credentials.
 It must be outside ~/.config/aiwg and every workspace .aiwg control tree.

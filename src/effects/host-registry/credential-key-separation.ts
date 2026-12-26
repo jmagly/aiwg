@@ -1,14 +1,16 @@
 // Keep credential locators outside registered signing files and their private directories.
-import { homedir } from 'node:os';
 import { basename, dirname, join, parse, resolve, sep } from 'node:path';
+import { accountPaths } from './files.mjs';
+import { isCanonicalPath } from './schema.mjs';
 import { runtime } from './runtime.mjs';
 import type { HostCredentialInput, HostProvider, HostRegistry } from './schema-types.js';
 
 function realLocation(path: string): string {
   const suffix: string[] = [];
-  let current = resolve(path);
+  // Native realpath preserves symlink/.. semantics; Node's JS realpath normalizes first.
+  let current = path;
   for (;;) {
-    try { return join(runtime.fs.realpathSync(current), ...suffix); }
+    try { return join(runtime.fs.realpathSync.native(current), ...suffix); }
     catch (error) {
       if (!['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '') || dirname(current) === current) {
         throw new Error('CREDENTIAL_SIGNING_PATH_UNAVAILABLE');
@@ -22,14 +24,17 @@ const inside = (path: string, parent: string) => path === parent || path.startsW
 // A key kept directly in the home directory or filesystem root must not reserve that whole tree.
 function keyDirectory(path: string): string[] {
   const directory = resolve(path);
-  return directory === resolve(homedir()) || directory === parse(directory).root ? [] : [directory];
+  return directory === resolve(accountPaths().account.homedir) || directory === parse(directory).root ? [] : [directory];
+}
+function signingFile(path: string): string[] {
+  return [path, ...keyDirectory(dirname(path)), ...keyDirectory(dirname(realLocation(path)))];
 }
 function keyLocations(provider: HostProvider): string[] {
-  if (provider.kind === 'file') return [provider.path, provider.path + '.next', ...keyDirectory(dirname(provider.path)), ...keyDirectory(dirname(realLocation(provider.path)))];
-  if (provider.kind === 'tpm-credential') return [provider.blobPath, ...keyDirectory(dirname(provider.blobPath))];
-  if (provider.kind === 'keychain' && provider.keychainPath) return [provider.keychainPath, ...keyDirectory(dirname(provider.keychainPath))];
-  if (provider.kind === 'onepassword') return [provider.configDir];
-  if (provider.kind === 'bitwarden') return [provider.stateDir];
+  if (provider.kind === 'file') return [...signingFile(provider.path), provider.path + '.next'];
+  if (provider.kind === 'tpm-credential') return signingFile(provider.blobPath);
+  if (provider.kind === 'keychain' && provider.keychainPath) return signingFile(provider.keychainPath);
+  if (provider.kind === 'onepassword') return [...keyDirectory(provider.configDir), ...keyDirectory(realLocation(provider.configDir))];
+  if (provider.kind === 'bitwarden') return [...keyDirectory(provider.stateDir), ...keyDirectory(realLocation(provider.stateDir))];
   return [];
 }
 export function assertCredentialKeySeparation(registry: HostRegistry, added: HostProvider | HostCredentialInput): void {
@@ -38,6 +43,7 @@ export function assertCredentialKeySeparation(registry: HostRegistry, added: Hos
   const keys = credential ? registry.providers : [added as HostProvider];
   for (const input of inputs) {
     if (input.kind !== 'private-file') continue;
+    if (!isCanonicalPath(input.path)) throw new Error('REGISTRY_SEMANTIC_INVALID');
     const path = realLocation(input.path);
     for (const key of keys) for (const location of keyLocations(key)) {
       const signing = realLocation(location);

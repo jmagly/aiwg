@@ -63,8 +63,10 @@ the displayed delegation and finite expiry placeholders with reviewed values.
 Request and confirm grants separately in every consuming project (and meet each
 policy threshold), then apply `register --workspace ABS --authorize "$PLAN"`.
 The grammar accepts only one `--grant` ID; `--authorize` resolves each project's
-own grants without filtering all consumers by a single ID. In a mixed-policy
-handoff the writer requires grants from every affected consumer too.
+own grants without filtering all consumers by a single ID. Mixed `grant-required`
+and `terminal-or-grant` consumers refuse before measurement with
+`TRANSIT_MIXED_ADMIN_POLICIES`, naming each project and policy. There is no shared
+authorization path for that combination; no AppRole uses are spent.
 If final registration fails, the saved record path is still printed. When all
 consumers use `terminal-or-grant`, the retry command uses `--interactive`.
 Enrollment remains a separate preview:

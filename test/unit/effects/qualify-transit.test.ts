@@ -12,7 +12,7 @@ import { TRANSIT_UNSAFE_ENV } from '../../../src/effects/transit-signer.js';
 import { transitResourcesDigest, registeredTransitCa } from '../../../src/effects/host-registry/transit-qualification.js';
 import { directoryIdentity } from '../../../src/effects/host-registry/identity.mjs';
 import { runtime } from '../../../src/effects/host-registry/runtime.mjs';
-import { printTransitHandoff } from '../../../tools/security/transit/handoff.mjs';
+import { printTransitHandoff, transitHandoff } from '../../../tools/security/transit/handoff.mjs';
 import { parseRegistryArgs } from '../../../src/effects/host-registry/arguments.js';
 import { canonicalBytes } from '../../../src/effects/host-registry/json.mjs';
 let h: Awaited<ReturnType<typeof publicRegistrationFixture>>, f: Awaited<ReturnType<typeof transitHttpsFixture>>;
@@ -287,4 +287,44 @@ it('prints a native grant command for each of two grant-required consumers and a
   const printed = printTransitHandoff(result);
   expect(printed.match(/Grant command for /g)).toHaveLength(2);
   expect(printed).toContain(sibling.workspace.path); expect(printed).toContain('--authorize'); expect(printed).not.toContain('--interactive');
+});
+it.each(['token-file', 'approle'])('refuses mixed-policy %s consumers before consent, authentication, measurement or evidence, naming their policies', async method => {
+  const view = await readRegistry(), first = view.registry.projects[0];
+  first.adminPolicy = 'grant-required'; first.routine.job = { providerRef: f.provider.id };
+  first.dormantSubsystems = first.dormantSubsystems.filter(s => s !== 'job');
+  const sibling = structuredClone(first); sibling.id = 'terminal-project'; sibling.project = 'terminal-project';
+  sibling.adminPolicy = 'terminal-or-grant'; sibling.ceilingPreimages = [];
+  const second = join(h.home, 'second'); mkdirSync(join(second, '.aiwg'), { recursive: true, mode: 0o700 });
+  sibling.workspace = directoryIdentity(second); sibling.artifactRoot = directoryIdentity(join(second, '.aiwg'));
+  view.registry.projects.push(sibling);
+  if (method === 'approle') {
+    view.registry.tools.push({ id: 'native', path: process.execPath, digest: `sha256:${'1'.repeat(64)}`, version: 'fixture', ownerUid: process.getuid!(), mode: 0o755, dependencies: [] });
+    for (const id of ['role-id', 'secret-id']) view.registry.credentialInputs.push({ id, kind: 'native', service: 'aiwg.effect-signing.inputs', account: `input/${id}`, toolRef: 'native' });
+    const provider = view.registry.providers.find(p => p.id === f.provider.id)!;
+    if (provider.kind !== 'transit') throw new Error('fixture provider');
+    provider.auth = { method: 'approle', mount: 'approle', role: 'signer', roleIdRef: 'role-id', secretIdRef: 'secret-id', maxTtlSeconds: 60, secretIdUseBudget: 9, policyEvidence: { digest: `sha256:${'1'.repeat(64)}` } };
+    view.registry.jevRefusals.push({ kind: 'approle', origin: provider.origin, authMount: 'approle', role: 'signer' });
+  }
+  writeFileSync(join(h.home, '.config/aiwg/security/key-registry.json'), canonicalBytes(view.registry));
+  const before = await readRegistry(), confirm = vi.fn();
+  await expect(qualifyTransit(options, { interaction: { confirm } })).rejects.toThrow(/TRANSIT_MIXED_ADMIN_POLICIES:.*grant-required.*terminal-or-grant/);
+  expect(() => transitHandoff(view.registry, first.id, [{ projectId: sibling.id, subsystem: 'job' }], h.workspace, [], String))
+    .toThrow('TRANSIT_MIXED_ADMIN_POLICIES');
+  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const args = Object.entries(options).flatMap(([key, value]) => value === true ? ['--' + key] : ['--' + key, String(value)]);
+  expect(await main(args, { interaction: { confirm } })).toBe(2);
+  expect(stderr.mock.calls.flat().join('')).toContain('TRANSIT_MIXED_ADMIN_POLICIES');
+  for (const project of [first, sibling]) {
+    expect(stderr.mock.calls.flat().join('')).toContain(project.id);
+    expect(stderr.mock.calls.flat().join('')).toContain(project.adminPolicy);
+  }
+  expect(confirm).not.toHaveBeenCalled(); expect(f.operations).toEqual([]);
+  expect(readdirSync(options['evidence-dir'])).toEqual([]); expect((await readRegistry()).digest).toBe(before.digest);
+});
+it('help documents per-project grants, saved-plan application and mixed-policy preflight', async () => {
+  const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  expect(await main(['--help'])).toBe(0);
+  const help = stdout.mock.calls.flat().join('');
+  for (const text of ['per-project aiwg_authorization_grant_request', '--grant "$GRANT"', '--authorize "$PLAN"', 'TRANSIT_MIXED_ADMIN_POLICIES']) expect(help).toContain(text);
+  expect(f.operations).toEqual([]);
 });

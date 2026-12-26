@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { release } from 'node:os';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { refuse } from './input.mjs';
-import { transitHandoff } from './handoff.mjs';
+import { transitConsumers, transitHandoff } from './handoff.mjs';
 import { transitEvidence } from './evidence.mjs';
 const impl = name => importImpl(import.meta.url, name);
 export async function qualifyTransit(options, { interaction = {} } = {}) {
@@ -40,7 +40,7 @@ export async function qualifyTransit(options, { interaction = {} } = {}) {
     if (!project.formatFloors.some(f => f.subsystem === options.subsystem)) project.formatFloors.push({
       subsystem: options.subsystem, minimumGrantVersion: 1, minimumBundleVersion: 1, v3RecordVersion: 1 });
   } else if (project.routine[options.subsystem]?.providerRef !== provider.id) refuse('TRANSIT_BOUND_SUBSYSTEM_REQUIRED');
-  const grantRequired = view.registry.projects.some(p => (p.id === project.id || bindings.some(b => b.projectId === p.id)) && p.adminPolicy === 'grant-required');
+  const grantRequired = transitConsumers(view.registry, project.id, bindings).some(p => p.adminPolicy === 'grant-required');
   if (provider.auth.method === 'approle' && provider.auth.secretIdUseBudget < 9) refuse('TRANSIT_AUTH_USE_BUDGET_REQUIRED');
   const recheck = () => {
     recheckDirectory(); caRecheck();

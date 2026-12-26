@@ -20,7 +20,9 @@ export async function main(argv = process.argv.slice(2), dependencies) {
     if (error.savedRecord) process.stdout.write(`Accepted record (not yet registered): ${error.savedRecord.path} (${error.savedRecord.digest})\n${printTransitHandoff(error)}`);
     // Never echo dependency exception text, response bodies, URLs or credentials.
     const code = error?.transitReason ?? (/^[A-Z][A-Z0-9_]+$/.test(error?.message ?? '') ? error.message : 'TRANSIT_QUALIFICATION_REFUSED');
-    process.stderr.write(`${code}\n`); return 2;
+    process.stderr.write(`${code}\n`);
+    if (code === 'TRANSIT_MIXED_ADMIN_POLICIES') process.stderr.write(`${error.transitPolicyDetail}\n`);
+    return 2;
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = await main();
