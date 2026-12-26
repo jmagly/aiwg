@@ -568,14 +568,15 @@ async function main() {
       console.error(`  Or switch back: aiwg --use-stable`);
       process.exit(1);
     }
-    const { assertCanonicalInstallation, formatInstallationDiagnostic } = await import(pathToFileURL(identityPath).href);
+    const { assertCanonicalInstallation, assertInstallationUpdateManager, formatInstallationDiagnostic } = await import(pathToFileURL(identityPath).href);
     const readOnlyPreview = args.includes('--dry-run') || indexRefresh || readOnlyReport || administrativeInvocation;
     try {
-      assertCanonicalInstallation({
+      const installation = assertCanonicalInstallation({
         actualRoot: activePackageRoot,
         createIfMissing: !readOnlyPreview,
         allowUnrecorded: readOnlyPreview,
       });
+      if (['update', '-update', '--update', 'upgrade', 'refresh', '--refresh', 'sync', '--sync'].includes(args[0])) assertInstallationUpdateManager(installation);
     } catch (error) {
       if (error?.code !== 'AIWG_INSTALLATION_DRIFT' || !isRecoverySafeCommand(args)) throw error;
       // Read-only diagnostics stay reachable under drift so the documented

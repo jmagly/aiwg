@@ -45,5 +45,6 @@ export interface InstallationCopy {
 export function inspectInstallationCopies(options?: Record<string, any>): InstallationCopy[];
 export function formatInstallationDiagnostic(status: InstallationStatus, options?: { readOnlyCommand?: string }): string;
 export function assertCanonicalInstallation(options: Record<string, any>): InstallationStatus;
+export function assertInstallationUpdateManager(status: InstallationStatus): void;
 export function adoptInstallation(options: Record<string, any>): InstallationStatus;
 export function switchInstallation(options: Record<string, any>): InstallationStatus;
