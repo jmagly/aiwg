@@ -112,8 +112,8 @@ export function verificationHostContext(workspace, rootFile, stateFile, rootByte
   return { mode: 'host-accepted', context };
 }
 
-export function approvalPublicIdentity(workspace, principal, tier, prospective) {
-  const context = readPublicHostContext(workspace, true);
+// A validated snapshot keeps repeated selections on the same registry revision.
+export function approvalPublicIdentity(workspace, principal, tier, prospective, context = readPublicHostContext(workspace, true)) {
   const tuple = context.project.approvals.find(item => item.principal === principal && item.tier === tier);
   if (prospective && tuple && tuple.providerRef !== prospective) refuse('HOST_APPROVAL_REBIND_REQUIRED');
   const provider = context.registry.providers.find(item => item.id === (prospective ?? tuple?.providerRef

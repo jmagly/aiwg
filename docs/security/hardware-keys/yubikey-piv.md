@@ -120,18 +120,34 @@ A private key generated and kept on a hardware token cannot be recovered.
 Where your setup allows it, register more than one key before you need a spare.
 Use separate devices and custody appropriate to your risk.
 
-Today one role's delegation can name several key identities in `keyIds`.
-Each key is enrolled as its own approval entry for its principal and tier.
-Adding or removing a key from that authorized set needs a **new signed root**
-and the applicable host enrollment or maintenance approval. A second physical
-key does not gain authority merely by being plugged in. Do not reuse an old
+Name both registered providers while preparing the root:
+
+```bash
+aiwg verify trust draft init --out root-draft.json \
+  --root-key offline=root-public.pem --custodian offline=Operator \
+  --delegation-key primary=approval-primary --delegation-key spare=approval-spare \
+  --role-file research.yaml --agent researcher --repo OWNER/REPO \
+  --environment local --expires-at 2027-12-25T00:00:00Z
+```
+
+Replace the provider IDs, role file and assignment inputs with your own.
+The repeated flags create one delegation with both identity IDs in `keyIds`
+and threshold one. Either key can act within that role's scope once the signed
+root and each principal/tier approval entry are accepted. For administrative
+delegations, use repeated `--admin-delegation-key ID=PROVIDER` with explicit
+administrative scope; see the [draft reference](../../cli/trust-reference.md#prepare-a-first-root).
+A second physical key does not gain authority merely by being plugged in. Do not reuse an old
 principal for a different public key: `APPROVAL_IDENTITY_REBIND_REFUSED` blocks it.
 Break-glass must use a different key from ordinary approvals and root members.
 
+Keep the spare's separate approval entry ready and have the operator verify it
+before relying on the device for recovery.
+
+Name every key you want when you prepare the root. Adding or removing a key
+later needs a **new signed root**, prepared with `trust draft next --change
+replace-delegation` and the full key list, and the applicable host enrollment
+or maintenance approval. Use the [root update procedure](../artifact-trust-operations.md#rotate-before-expiry).
 Easier add/revoke with any registered key is planned and is not available today.
-The current root editor works on delegations; there is no spare-key enrollment
-wizard or automatic recovery. Use the [root update procedure](../artifact-trust-operations.md#rotate-before-expiry)
-and have the operator verify the separate approval entries.
 
 ## Lost or stolen key
 
