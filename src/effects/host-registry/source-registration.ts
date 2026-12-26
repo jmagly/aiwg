@@ -9,6 +9,7 @@ import { readJevRegistry } from './store.mjs';
 import { newPlan, objectDigest, sealOperation, type PreparedOperation } from './operation.js';
 import { recheckLoadedOperation } from './proposal-recheck.js';
 import { validateSourceQualification } from './source-qualification.js';
+import { assertCredentialKeySeparation } from './credential-key-separation.js';
 import { assertRoutineKeySeparation } from './strict-key-separation.js';
 import { loadApprovalSigner } from '../approval-signer.js';
 import { validateTransitRegistration } from './transit-registration.js';
@@ -19,7 +20,7 @@ import { assertArchiveIntact } from './history.js';
 import { acceptedPolicyLayers, administrativeReadiness } from './administrative.js';
 import { readRegistrationRecord } from './registration-input.js';
 import { assertRegistrationTool } from './registration-tools.js';
-import type { HostProvider, HostRegistry, HostTool } from './schema-types.js';
+import type { HostCredentialInput, HostProvider, HostRegistry, HostTool } from './schema-types.js';
 const kinds = { provider: ['providers', 'provider'], tool: ['tools', 'tool'], 'credential-input': ['credentialInputs', 'credentialInput'] } as const;
 export function sourceRegistrationScope(registry: HostRegistry, projectId: string, providerId?: string) {
   const consumers = registry.projects.filter(row => row.id === projectId || providerId &&
@@ -84,6 +85,7 @@ export function validateSourceRegistration(prepared: PreparedOperation): void {
     if (expected[collection].some(old => old.id === added.id)) throw new Error('SOURCE_REGISTRATION_ID_EXISTS');
     (expected[collection] as unknown[]).push(added);
     if (collection === 'tools') assertRegistrationTool(added as HostTool);
+    else assertCredentialKeySeparation(registry, added as HostProvider | HostCredentialInput);
     if (collection === 'providers') {
       const provider = added as HostProvider;
       if (!isExportedSource(provider) && !['keychain', 'file', 'transit'].includes(provider.kind)) throw new Error('SOURCE_REGISTRATION_KIND_UNSUPPORTED');
@@ -127,6 +129,7 @@ export async function prepareSourceRegistration(args: RegistryArgs, input?: Buff
     const [collection, definition] = kinds[kind as keyof typeof kinds];
     const record = validateShape(definition, value);
     if (collection === 'tools') assertRegistrationTool(record as HostTool);
+    else assertCredentialKeySeparation(registry, record as HostProvider | HostCredentialInput);
     (registry[collection] as unknown[]).push(record);
     if (collection === 'providers') {
       const provider = record as HostProvider;

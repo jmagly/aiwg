@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Foreground optional transit qualification; public inputs only and network-free help.
+import { printTransitHandoff } from './transit/handoff.mjs';
 import { pathToFileURL } from 'node:url';
 import { HELP, parseTransitArguments } from './transit/input.mjs';
 export { HELP, parseTransitArguments };
@@ -13,10 +14,10 @@ export async function main(argv = process.argv.slice(2), dependencies) {
     const result = await qualifyTransit(options, dependencies);
     process.stdout.write(`${JSON.stringify(result.report, null, 2)}\nTransit qualification: ${result.status}\nEvidence: ${result.path} (${result.digest})\n`);
     if (result.record) process.stdout.write(`Accepted record: ${result.record.path} (${result.record.digest})\n`);
-    if (result.registrationCommand) process.stdout.write(`Not yet registered. Preview the qualification record:\n${result.registrationPreviewCommand}\nObtain a grant for that saved plan digest, set GRANT to its ID, then apply:\n${result.registrationCommand}\n`);
+    if (result.registrationCommand) process.stdout.write(`Not yet registered. ${printTransitHandoff(result)}`);
     return result.exitCode;
   } catch (error) {
-    if (error.savedRecord) process.stdout.write(`Accepted record (not yet registered): ${error.savedRecord.path} (${error.savedRecord.digest})\nPreview: ${error.registrationPreviewCommand}\nObtain a grant for that saved plan digest, set GRANT to its ID, then apply:\n${error.registrationCommand}\n`);
+    if (error.savedRecord) process.stdout.write(`Accepted record (not yet registered): ${error.savedRecord.path} (${error.savedRecord.digest})\n${printTransitHandoff(error)}`);
     // Never echo dependency exception text, response bodies, URLs or credentials.
     const code = error?.transitReason ?? (/^[A-Z][A-Z0-9_]+$/.test(error?.message ?? '') ? error.message : 'TRANSIT_QUALIFICATION_REFUSED');
     process.stderr.write(`${code}\n`); return 2;

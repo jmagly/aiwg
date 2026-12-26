@@ -39,6 +39,13 @@ Only the exact word `accept-qualification` accepts it. The existing
 `aiwg effect keys register --record-kind qualification` prepare/authorize writer
 publishes the record and its reference together. No hand-authored evidence is
 needed. A declined, expired, failed or changed run cannot attach qualification.
+`register --record-kind qualification` imports an **operator-attested record**.
+AIWG verifies its shape and bindings, but does not verify that the measurements
+happened. The foreground qualifier measures the probes; acceptance and imported
+records remain the operator’s attestation. Unbound transit imports must bind the
+prospective enrollment digest produced by the tool; a current unbound digest
+refuses with `TRANSIT_PROSPECTIVE_BINDING_REQUIRED`.
+
 For terminal-or-grant projects, a third confirmation asks for the full plan digest
 (`sha256:...`) before the authorized transaction publishes anything.
 The ordinary administrative policy still applies; this foreground tool cannot
@@ -49,7 +56,17 @@ Run the preview, obtain a grant for its saved plan digest, set GRANT to that ID,
 and run the printed `register --workspace ABS --grant "$GRANT"` command.
 The grant selects the saved proposal; omit mutable record-file/record-kind flags
 from that apply command.
-If final registration fails, the saved record path is still printed.
+For multiple consuming projects, the tool prints one native
+`aiwg_authorization_grant_request` command per consumer, naming its MCP server
+workspace. Run the preview once, set PLAN to its saved plan digest, and replace
+the displayed delegation and finite expiry placeholders with reviewed values.
+Request and confirm grants separately in every consuming project (and meet each
+policy threshold), then apply `register --workspace ABS --authorize "$PLAN"`.
+The grammar accepts only one `--grant` ID; `--authorize` resolves each project's
+own grants without filtering all consumers by a single ID. In a mixed-policy
+handoff the writer requires grants from every affected consumer too.
+If final registration fails, the saved record path is still printed. When all
+consumers use `terminal-or-grant`, the retry command uses `--interactive`.
 Enrollment remains a separate preview:
 
 ```bash
@@ -69,9 +86,18 @@ strict-approval format lift preserves the exact-byte signing contract too.
 Changing these dependencies, CA, runtime or kernel requires new evidence.
 Rerun the same tool for requalification, selecting an already-bound subsystem.
 Consent and the authorization plan name every bound project/subsystem and the
-stale before-image. A still-valid qualification refuses with
+stale before-image. A missing prior record is captured as verified absence and
+rechecked absent before publication; a reappearing file invalidates the plan.
+Unsafe prior evidence refuses before any authentication session is spent.
+A still-valid bound qualification refuses with
 `TRANSIT_ALREADY_QUALIFIED`. Requalification replaces only the qualification;
 routine bindings, pinned key versions and ledger history remain unchanged.
+
+Credential-input file locators must stay outside registered signing-key files
+and their private directories, including resolved symlink aliases. Registration
+refuses with `CREDENTIAL_INPUT_SIGNING_KEY_COLLISION`, or
+`SIGNING_KEY_CREDENTIAL_INPUT_COLLISION` in the reverse direction. Keep auth
+inputs in a separate private directory; file-only setups need no credential inputs.
 
 A host transit provider pins `origin`, `caFile`, `mount`, `key`, a positive
 `keyVersion`, and the Ed25519 `publicSpkiDer`. Configure the key in OpenBao with

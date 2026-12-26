@@ -97,8 +97,10 @@ async function transit() {
 }
 async function qualify(provider: TransitProvider, fault = '') {
   const { registry } = await readRegistry(), project = registry.projects[0];
-  project.routine.job = { providerRef: provider.id }; project.dormantSubsystems = project.dormantSubsystems.filter(s => s !== 'job');
-  project.formatFloors.push({ subsystem: 'job', minimumGrantVersion: 1, minimumBundleVersion: 1, v3RecordVersion: 1 });
+  if (fault !== 'unbound') {
+    project.routine.job = { providerRef: provider.id }; project.dormantSubsystems = project.dormantSubsystems.filter(s => s !== 'job');
+    project.formatFloors.push({ subsystem: 'job', minimumGrantVersion: 1, minimumBundleVersion: 1, v3RecordVersion: 1 });
+  }
   const { qualification: _, ...configuration } = provider;
   const record = { schemaVersion: 'aiwg.host-key-qualification.v1', kind: 'transit', providerId: provider.id,
     providerConfigDigest: objectDigest(configuration), resourcesDigest: transitResourcesDigest(registry, provider), caDigest: digest(server!.ca),
@@ -207,4 +209,15 @@ it('stale transit does not block sibling file-key enrollment', async () => {
   const result = await h.run(['enroll', '--workspace', h.workspace, '--subsystem', 'review', '--routine-ref', 'routine',
     '--expected-registry-digest', (await readRegistry()).digest, '--interactive']);
   expect(result.exitCode, JSON.stringify(result.body)).toBe(0); expect(server!.operations).toEqual(operations);
+});
+
+it('refuses current-unbound imports, then accepts prospective evidence and enrolls without a dead end', async () => {
+  const provider = await transit(), before = await readRegistry();
+  const refused = await qualify(provider, 'unbound');
+  expect(refused.body.reason).toBe('TRANSIT_PROSPECTIVE_BINDING_REQUIRED');
+  expect((await readRegistry()).digest).toBe(before.digest); expect(server!.operations).toEqual([]);
+  expect((await qualify(provider)).exitCode).toBe(0);
+  const enrolled = await enrollTransit(); expect(enrolled.exitCode, JSON.stringify(enrolled.body)).toBe(0);
+  const after = await readRegistry();
+  expect(() => registeredTransitCa(after.registry.providers.find(p => p.id === provider.id) as TransitProvider, after.registry)).not.toThrow();
 });

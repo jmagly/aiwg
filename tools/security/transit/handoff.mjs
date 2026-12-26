@@ -1,0 +1,26 @@
+// Render existing native grant requests per consumer and the matching proposal apply selector.
+export function transitHandoff(registry, currentId, bindings, workspace, registration, shellCommand) {
+  const consumers = registry.projects.filter(p => p.id === currentId || bindings.some(b => b.projectId === p.id)).sort((a, b) => a.id.localeCompare(b.id));
+  const grantRequired = consumers.some(p => p.adminPolicy === 'grant-required');
+  const base = ['aiwg', 'effect', 'keys', 'register'];
+  const registrationPreviewCommand = shellCommand([...base, ...registration, '--dry-run']);
+  const registrationCommand = grantRequired
+    ? shellCommand([...base, '--workspace', workspace]) + (consumers.length === 1 ? ' --grant "$GRANT"' : ' --authorize "$PLAN"')
+    : shellCommand([...base, ...registration, '--interactive']);
+  const registrationGrantCommands = grantRequired ? consumers.map(project => ({ projectId: project.id, workspace: project.workspace.path,
+    tool: 'aiwg_authorization_grant_request', arguments: { tier: 'administrative', actionDigest: '$PLAN',
+      delegationRef: '$DELEGATION', expiresAt: '$EXPIRES_AT', categories: ['admin.effect-keys.write'],
+      targets: [`repo:${project.project}`], environments: ['local'], resources: ['host:effect-key-registry'],
+      verbs: ['write'], maxImpact: 'medium', maxUses: 1 } })) : [];
+  return { registrationPreviewCommand, registrationCommand, registrationGrantCommands };
+}
+export function printTransitHandoff(value) {
+  const requests = value.registrationGrantCommands ?? [];
+  let text = `Preview: ${value.registrationPreviewCommand}\n`;
+  if (requests.length) {
+    text += 'Run the preview once. Set PLAN to its saved plan digest. Request native confirmation in each listed workspace; replace $PLAN, $DELEGATION and $EXPIRES_AT with reviewed values. Policy thresholds may require additional approvals.\n';
+    for (const request of requests) text += `Grant command for ${request.projectId} (MCP server workspace ${request.workspace}):\n${request.tool} ${JSON.stringify(request.arguments)}\n`;
+    text += requests.length === 1 ? 'Set GRANT to the confirmed grant ID, then apply:\n' : 'After grants exist in every consuming project, apply the same saved plan:\n';
+  } else text += 'Retry at your terminal and confirm the plan digest:\n';
+  return text + value.registrationCommand + '\n';
+}

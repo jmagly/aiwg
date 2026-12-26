@@ -17,7 +17,8 @@ export async function publicRegistrationFixture(onHome: (home: string) => void =
   onHome(home);
   const workspace = join(home, 'workspace'); mkdirSync(join(workspace, '.aiwg'), { recursive: true, mode: 0o700 });
   const routineKey = new LedgerSigningKey(testKey('a')), approvalKey = new LedgerSigningKey(testKey('approval'));
-  const routinePath = join(home, 'routine.key'), approvalPath = join(home, 'approval.key');
+  const keyDirectory = join(home, 'signing-keys'); mkdirSync(keyDirectory, { mode: 0o700 });
+  const routinePath = join(keyDirectory, 'routine.key'), approvalPath = join(keyDirectory, 'approval.key');
   for (const [path, label] of [[routinePath, 'a'], [approvalPath, 'approval']]) {
     writeFileSync(path, testKey(label).export({ type: 'pkcs8', format: 'der' }).toString('base64'), { mode: 0o600 });
   }

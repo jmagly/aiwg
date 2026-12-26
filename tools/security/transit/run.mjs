@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { release } from 'node:os';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { refuse } from './input.mjs';
+import { transitHandoff } from './handoff.mjs';
 import { transitEvidence } from './evidence.mjs';
 const impl = name => importImpl(import.meta.url, name);
 export async function qualifyTransit(options, { interaction = {} } = {}) {
@@ -12,6 +13,7 @@ export async function qualifyTransit(options, { interaction = {} } = {}) {
   const { accountPaths, checkedAncestors, checkedFile, digest } = await impl('effects/host-registry/files.mjs');
   const { objectDigest } = await impl('effects/host-registry/operation.js');
   const { transitResourcesDigest, assertTransitMeasurementAllowed } = await impl('effects/host-registry/transit-qualification.js');
+  const { transitRegistrationPreimage } = await impl('effects/host-registry/transit-registration-review.js');
   const { transitBindings } = await impl('effects/host-registry/transit-resources.js');
   const { unqualifiedTransitMeasurementProvider } = await impl('effects/registered-transit.js');
   const { measureTransit } = await impl('effects/transit-measurements.js');
@@ -28,6 +30,7 @@ export async function qualifyTransit(options, { interaction = {} } = {}) {
   const caRecheck = checkedAncestors(dirname(provider.caFile), account.uid);
   const caDigest = digest(checkedFile(provider.caFile, account.uid, 64 * 1024)); caRecheck();
   assertTransitMeasurementAllowed(provider, view.registry, caDigest);
+  const priorEvidence = transitRegistrationPreimage(provider, view.registry, caDigest);
   const action = provider.qualification ? 'requalification' : 'qualification', bindings = transitBindings(view.registry, provider);
   const candidate = structuredClone(view.registry), project = candidate.projects.find(p => p.id === view.project.id);
   if (!bindings.length) {
@@ -41,6 +44,7 @@ export async function qualifyTransit(options, { interaction = {} } = {}) {
   if (provider.auth.method === 'approle' && provider.auth.secretIdUseBudget < 9) refuse('TRANSIT_AUTH_USE_BUDGET_REQUIRED');
   const recheck = () => {
     recheckDirectory(); caRecheck();
+    if (JSON.stringify(transitRegistrationPreimage(provider, view.registry, caDigest)) !== JSON.stringify(priorEvidence)) refuse('TRANSIT_PRIOR_QUALIFICATION_CHANGED');
     if (digest(checkedFile(provider.caFile, account.uid, 64 * 1024)) !== caDigest) refuse('TRANSIT_CA_CHANGED');
     if (readPublicHostContext(options.workspace, true)?.digest !== view.digest) refuse('TRANSIT_REGISTRY_CHANGED');
   };
@@ -75,19 +79,18 @@ export async function qualifyTransit(options, { interaction = {} } = {}) {
     acceptedAt: new Date().toISOString(), outcomes: measured.outcomes.map(({ id, status, durationMs }) => ({ id, status, durationMs, evidenceDigest: evidence.digest })) };
   caRecheck();
   const saved = save(record);
-  let registrationCommand = '', registrationPreviewCommand = '';
+  let handoff = {};
   try {
     const { parseRegistryArgs, shellCommand } = await impl('effects/host-registry/arguments.js');
     const { prepareRegisteredRecord } = await impl('effects/host-registry/registration-routing.js');
     const { authorizeOperation } = await impl('effects/host-registry/authorize.js');
     const registration = ['--workspace', options.workspace, '--record-kind', 'qualification', '--record-file', saved.path, '--expected-registry-digest', view.digest];
-    registrationPreviewCommand = shellCommand(['aiwg', 'effect', 'keys', 'register', ...registration, '--dry-run']);
-    registrationCommand = shellCommand(['aiwg', 'effect', 'keys', 'register', '--workspace', options.workspace]) + ' --grant "$GRANT"';
-    if (grantRequired) return { status: 'not-yet-registered', exitCode: 0, ...evidence, report, record: saved, registrationPreviewCommand, registrationCommand };
+    handoff = transitHandoff(view.registry, project.id, bindings, options.workspace, registration, shellCommand);
+    if (grantRequired) return { status: 'not-yet-registered', exitCode: 0, ...evidence, report, record: saved, ...handoff };
     const args = parseRegistryArgs([...registration, '--interactive']);
     const prepared = await prepareRegisteredRecord(args), original = prepared.recheck;
     prepared.recheck = async () => { assertDeadline(); await original(); };
     await authorizeOperation(prepared, args, interaction);
-  } catch (error) { error.savedRecord = saved; error.registrationCommand = registrationCommand; error.registrationPreviewCommand = registrationPreviewCommand; throw error; }
+  } catch (error) { error.savedRecord = saved; Object.assign(error, handoff); throw error; }
   return { status: 'completed', exitCode: 0, ...evidence, report, record: saved };
 }

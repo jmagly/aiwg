@@ -158,6 +158,13 @@ from Jev. The private key stays on OpenBao; registration and enrollment never
 export it. An operator must qualify the actual installation; a synthetic test or
 passing-looking record is not that qualification.
 
+`register --record-kind qualification` imports an **operator-attested record**.
+AIWG verifies its shape and bindings, but does not verify that the measurements
+happened. The foreground qualifier measures the probes; acceptance and imported
+records remain the operator’s attestation. Unbound transit imports must bind the
+prospective enrollment digest produced by the tool; a current unbound digest
+refuses with `TRANSIT_PROSPECTIVE_BINDING_REQUIRED`.
+
 In an adopted workspace, register protected public credential-input records and a
 transit provider matching the existing HostKeyRegistry schema, initially with
 `qualification:null`. Token-file auth references a protected private-file input;

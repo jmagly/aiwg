@@ -36,6 +36,18 @@ describe('aiwg effect documentation', () => {
     expect(transit).toContain('requalification'); expect(transit).toContain('Resolved symlink');
   });
 
+  it('states the operator attestation boundary for qualification imports in both operator references', () => {
+    for (const path of ['docs/cli/trust-reference.md', 'docs/security/key-storage-options.md']) {
+      const doc = read(path);
+      expect(doc).toContain('`register --record-kind qualification` imports an **operator-attested record**');
+      expect(doc).toContain('AIWG verifies its shape and bindings, but does not verify that the measurements\nhappened.');
+      expect(doc).toContain('TRANSIT_PROSPECTIVE_BINDING_REQUIRED');
+    }
+    const reference = read('docs/cli/trust-reference.md');
+    expect(reference).toContain('one native\n`aiwg_authorization_grant_request` command per consumer');
+    expect(reference).toContain('--authorize "$PLAN"');
+  });
+
   it('lists every subcommand in the help text, the reference and the man page', () => {
     expect(section).not.toBe('');
     for (const sub of EFFECT_SUBCOMMANDS) {

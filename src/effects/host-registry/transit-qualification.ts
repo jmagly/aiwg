@@ -5,7 +5,7 @@ import { accountPaths, checkedAncestors, checkedFile, digest } from './files.mjs
 import { parseProtectedJson } from './json.mjs';
 import { validateShape } from './schema.mjs';
 import { objectDigest } from './operation.js';
-import { transitInputs, transitResourcesDigest } from './transit-resources.js';
+import { transitBindings, transitInputs, transitResourcesDigest } from './transit-resources.js';
 export { transitResourcesDigest } from './transit-resources.js';
 import { assertNativeTool } from './native-tool.js';
 import type { HostRegistry, HostTransitQualification } from './schema-types.js';
@@ -37,7 +37,8 @@ export function assertTransitQualification(provider: TransitProvider, registry: 
   recheck();
 }
 export function assertTransitMeasurementAllowed(provider: TransitProvider, registry: HostRegistry, caDigest: string): void {
-  if (!provider.qualification) return;
+  // Recover legacy unbound imports by measuring the prospective enrollment instead.
+  if (!provider.qualification || !transitBindings(registry, provider).length) return;
   try { assertTransitQualification(provider, registry, caDigest); }
   catch { return; } // Measurement does not grant signing authority or enrollment.
   throw new Error('TRANSIT_ALREADY_QUALIFIED');

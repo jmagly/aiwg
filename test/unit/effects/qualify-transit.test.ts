@@ -1,6 +1,6 @@
 // Public writer, consent, protected evidence and refusal paths in an isolated account.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync, symlinkSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync, symlinkSync, unlinkSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { publicRegistrationFixture } from '../../fixtures/effects/public-registration.js';
 import { transitHttpsFixture } from '../../fixtures/effects/transit-https.js';
@@ -9,8 +9,11 @@ import { parseTransitArguments, qualifyTransit, main } from '../../../tools/secu
 import { readRegistry } from '../../../src/effects/host-registry/store.mjs';
 import { digest } from '../../../src/effects/host-registry/files.mjs';
 import { TRANSIT_UNSAFE_ENV } from '../../../src/effects/transit-signer.js';
-import { registeredTransitCa } from '../../../src/effects/host-registry/transit-qualification.js';
+import { transitResourcesDigest, registeredTransitCa } from '../../../src/effects/host-registry/transit-qualification.js';
+import { directoryIdentity } from '../../../src/effects/host-registry/identity.mjs';
 import { runtime } from '../../../src/effects/host-registry/runtime.mjs';
+import { printTransitHandoff } from '../../../tools/security/transit/handoff.mjs';
+import { parseRegistryArgs } from '../../../src/effects/host-registry/arguments.js';
 import { canonicalBytes } from '../../../src/effects/host-registry/json.mjs';
 let h: Awaited<ReturnType<typeof publicRegistrationFixture>>, f: Awaited<ReturnType<typeof transitHttpsFixture>>;
 let options: any;
@@ -164,6 +167,8 @@ it('grant-required stages a measured accepted record and an executable grant han
   expect(result.registrationPreviewCommand).toContain(result.record.path); expect(result.registrationPreviewCommand).toContain('--record-kind qualification');
   expect(result.registrationPreviewCommand).toContain(staged.digest); expect(result.registrationPreviewCommand).toContain('--dry-run');
   expect(words).toEqual(['qualify-transit', 'accept-qualification']); expect(displays[0]).toContain('Grant-required');
+  const printed = printTransitHandoff(result); expect(printed).toContain('aiwg_authorization_grant_request');
+  expect(printed).toContain('--grant'); expect(printed).not.toContain('--interactive');
   expect((await readRegistry()).digest).toBe(staged.digest); expect(readFileSync(result.record.path).length).toBeGreaterThan(0);
 });
 it('prints the accepted saved path even when final registration consent fails', async () => {
@@ -175,7 +180,8 @@ it('prints the accepted saved path even when final registration consent fails', 
   expect(status).toBe(2); expect(stderr).toHaveBeenCalledWith('OPERATOR_CONSENT_DECLINED\n');
   const records = readdirSync(options['evidence-dir']).map(name => join(options['evidence-dir'], name));
   const record = records.find(path => JSON.parse(readFileSync(path, 'utf8')).kind === 'transit')!;
-  expect(record).toBeTruthy(); expect(stdout.mock.calls.flat().join('')).toContain(record);
+  expect(record).toBeTruthy(); const printed = stdout.mock.calls.flat().join(''); expect(printed).toContain(record);
+  expect(printed).toContain('--interactive'); expect(printed).not.toContain('--grant'); expect(printed).not.toContain('Obtain a grant');
   expect((await readRegistry()).registry.providers.find(p => p.id === f.provider.id)?.qualification).toBeNull();
 });
 it('requalifies stale runtime evidence on an active binding without changing pins, routine or ledger history', async () => {
@@ -211,4 +217,74 @@ it('requalifies stale runtime evidence on an active binding without changing pin
     expect(plan.inputPreimages).toContainEqual({ path: join(h.home, '.config/aiwg/security/qualification', initial.record.digest.slice(7) + '.json'), digest: initial.record.digest });
     await expect(qualifyTransit(options)).rejects.toThrow('TRANSIT_ALREADY_QUALIFIED');
   } finally { Object.defineProperty(process, 'version', { value: previous, configurable: true }); }
+});
+
+async function activateTransit() {
+  const initial = await qualifyTransit(options, { interaction: { confirm: async () => {} } });
+  writeFileSync(h.configPath, JSON.stringify({ effects: { tenant: 'local', project: 'fixture' } }));
+  const result = await h.run(['enroll', '--workspace', h.workspace, '--subsystem', 'job', '--routine-ref', f.provider.id,
+    '--expected-registry-digest', (await readRegistry()).digest, '--interactive']);
+  expect(result.exitCode, JSON.stringify(result.body)).toBe(0);
+  return { initial, priorPath: join(h.home, '.config/aiwg/security/qualification', initial.record.digest.slice(7) + '.json') };
+}
+it.each(['file', 'directory', 'reappeared'])('requalifies proven missing prior evidence: %s', async fault => {
+  const { initial, priorPath } = await activateTransit(), bytes = readFileSync(priorPath);
+  if (fault === 'directory') rmSync(join(h.home, '.config/aiwg/security/qualification'), { recursive: true });
+  else unlinkSync(priorPath);
+  const before = await readRegistry(); let absentPlan = false;
+  const run = () => qualifyTransit(options, { interaction: { confirm: async (display: string, word: string) => {
+    if (!word.startsWith('sha256:')) return;
+    const plan = JSON.parse(display).plan;
+    expect(plan.inputPreimages).toContainEqual({ path: priorPath, digest: null }); absentPlan = true;
+    if (fault === 'reappeared') writeFileSync(priorPath, bytes, { mode: 0o600 });
+  } } });
+  if (fault === 'reappeared') {
+    await expect(run()).rejects.toThrow(/TRANSIT_ALREADY_QUALIFIED|TRANSIT_REQUALIFICATION_PLAN_CHANGED|PROPOSAL_INPUT_CHANGED/);
+    expect((await readRegistry()).digest).toBe(before.digest);
+  } else {
+    const result = await run(); expect(result.status).toBe('completed'); expect(result.record.digest).not.toBe(initial.record.digest);
+    const after = await readRegistry(), provider = after.registry.providers.find(p => p.id === f.provider.id)!;
+    expect(() => registeredTransitCa(provider as any, after.registry)).not.toThrow();
+    expect(after.registry.projects).toEqual(before.registry.projects);
+  }
+  expect(absentPlan).toBe(true);
+});
+it('refuses unsafe prior evidence before consent or consuming authentication sessions', async () => {
+  const { priorPath } = await activateTransit(); chmodSync(priorPath, 0o644); f.operations.length = 0;
+  const confirm = vi.fn();
+  await expect(qualifyTransit(options, { interaction: { confirm } })).rejects.toThrow('REGISTRY_FILE_UNSAFE');
+  expect(confirm).not.toHaveBeenCalled(); expect(f.operations).toEqual([]);
+});
+it('recovers an already-imported valid unbound record by measuring prospective enrollment', async () => {
+  const initial = await qualifyTransit(options, { interaction: { confirm: async () => {} } });
+  const view = await readRegistry(), provider = view.registry.providers.find(p => p.id === f.provider.id)!;
+  const record = JSON.parse(readFileSync(initial.record.path, 'utf8'));
+  record.resourcesDigest = transitResourcesDigest(view.registry, provider as any);
+  const bytes = canonicalBytes(record), hash = digest(bytes); provider.qualification = { digest: hash };
+  writeFileSync(join(h.home, '.config/aiwg/security/qualification', hash.slice(7) + '.json'), bytes, { mode: 0o600 });
+  writeFileSync(join(h.home, '.config/aiwg/security/key-registry.json'), canonicalBytes(view.registry));
+  expect(() => registeredTransitCa(provider as any, view.registry)).not.toThrow();
+  expect((await qualifyTransit(options, { interaction: { confirm: async () => {} } })).status).toBe('completed');
+});
+it('prints a native grant command for each of two grant-required consumers and applies by plan', async () => {
+  const view = await readRegistry(), first = view.registry.projects[0];
+  first.adminPolicy = 'grant-required'; first.routine.job = { providerRef: f.provider.id };
+  first.dormantSubsystems = first.dormantSubsystems.filter(s => s !== 'job');
+  const sibling = structuredClone(first); sibling.id = 'second'; sibling.project = 'second';
+  const second = join(h.home, 'second'); mkdirSync(join(second, '.aiwg'), { recursive: true, mode: 0o700 });
+  sibling.workspace = directoryIdentity(second); sibling.artifactRoot = directoryIdentity(join(second, '.aiwg'));
+  view.registry.projects.push(sibling);
+  writeFileSync(join(h.home, '.config/aiwg/security/key-registry.json'), canonicalBytes(view.registry));
+  const result = await qualifyTransit(options, { interaction: { confirm: async () => {} } });
+  expect(result.status).toBe('not-yet-registered');
+  expect(result.registrationGrantCommands.map((r: any) => r.projectId).sort()).toEqual([first.id, sibling.id].sort());
+  for (const project of [first, sibling]) expect(result.registrationGrantCommands).toContainEqual(expect.objectContaining({
+    workspace: project.workspace.path, tool: 'aiwg_authorization_grant_request', arguments: expect.objectContaining({
+      actionDigest: '$PLAN', targets: [`repo:${project.project}`], categories: ['admin.effect-keys.write'] }) }));
+  expect(result.registrationCommand).toBe(`aiwg effect keys register --workspace ${h.workspace} --authorize "$PLAN"`);
+  const parsed = parseRegistryArgs(['--workspace', h.workspace, '--authorize', `sha256:${'1'.repeat(64)}`]);
+  expect(parsed.flags.has('grant')).toBe(false); expect(parsed.flags.has('authorize')).toBe(true);
+  const printed = printTransitHandoff(result);
+  expect(printed.match(/Grant command for /g)).toHaveLength(2);
+  expect(printed).toContain(sibling.workspace.path); expect(printed).toContain('--authorize'); expect(printed).not.toContain('--interactive');
 });
