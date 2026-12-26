@@ -1,6 +1,7 @@
 // Scope an existing physical approval identity, registering only genuinely new candidates.
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
+import { guardQualificationWrite } from './qualification-plan.mjs';
 import { impl, requireCase } from './qualification-api.mjs';
 import { selectCandidate } from './qualification-candidate.mjs';
 import { recordBootstrapProgress } from './qualification-recovery.mjs';
@@ -28,7 +29,7 @@ export async function bootstrap(ctx, work) {
       const { authorizeOperation } = await impl('effects/host-registry/authorize.js');
       const args = parseRegistryArgs(['--workspace', ctx.options.workspace, '--record-kind', 'provider', '--record-file', ctx.providerPath,
         '--expected-registry-digest', view.digest, '--interactive']);
-      await authorizeOperation(await prepareRegisteredRecord(args), args, ctx.interaction);
+      await authorizeOperation(await guardQualificationWrite(ctx, await prepareRegisteredRecord(args)), args, ctx.interaction);
       recordBootstrapProgress(ctx, { created: 'provider:' + provider.id, registryDigest: (await readJevRegistry()).digest });
     }
     await work();

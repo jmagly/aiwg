@@ -24,7 +24,7 @@ export async function reviewedTools(ctx) {
   ctx.reviewedTools = tools;
   return tools;
 }
-export async function invalidationGate(ctx, before, after) {
+export async function invalidatedQualifications(before, after) {
   const { hardwareResourcesDigest } = await impl('effects/host-registry/hardware-qualification.js');
   const { transitResourcesDigest } = await impl('effects/host-registry/transit-qualification.js');
   const hardwareChanged = hardwareResourcesDigest(before) !== hardwareResourcesDigest(after);
@@ -37,9 +37,28 @@ export async function invalidationGate(ctx, before, after) {
   }
   const affected = before.providers.filter(p => p.qualification && (p.kind === 'hardware' ? hardwareChanged : p.kind === 'tpm-credential' ? tpmChanged : otherChanged))
     .map(p => ({ id: p.id, kind: p.kind })).sort((a, b) => a.id.localeCompare(b.id));
-  ctx.invalidatedProviders = affected;
+  return affected.map(p => ({ ...p, qualification: before.providers.find(row => row.id === p.id).qualification.digest }));
+}
+export async function invalidationGate(ctx, before, after) {
+  const affected = await invalidatedQualifications(before, after);
+  ctx.invalidationConsent = structuredClone(affected);
+  ctx.invalidatedProviders = affected.map(({ id, kind }) => ({ id, kind }));
   if (!affected.length) return;
   requireCase(ctx.options.interactive, 'PIV_QUALIFICATION_WOULD_INVALIDATE');
   await ctx.confirm('These planned account-resource writes invalidate existing qualifications. Requalify each affected provider afterwards:\n'
     + affected.map(p => `${p.id} (${p.kind})`).join('\n'), 'invalidate');
+}
+
+// The prepared view is CAS-bound by the transaction; races after review fail the existing registry CAS.
+export async function assertInvalidationConsent(ctx, before, after) {
+  const affected = await invalidatedQualifications(before, after);
+  requireCase(affected.every(p => ctx.invalidationConsent?.some(old => old.id === p.id && old.kind === p.kind
+    && old.qualification === p.qualification)), 'PIV_INVALIDATION_SET_GREW');
+}
+export async function guardQualificationWrite(ctx, prepared) {
+  const check = () => assertInvalidationConsent(ctx, prepared.view.registry, prepared.registry);
+  await check();
+  const recheck = prepared.recheck;
+  prepared.recheck = async () => { await check(); await recheck(); };
+  return prepared;
 }

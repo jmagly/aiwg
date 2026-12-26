@@ -1,6 +1,7 @@
 // Publish an accepted record only after all required measured phases and the explicit operator review pass.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { guardQualificationWrite } from './qualification-plan.mjs';
 import { impl, requireCase } from './qualification-api.mjs';
 import { protectedDirectory, saveEvidence } from './qualification-evidence.mjs';
 export async function recordQualification(ctx) {
@@ -46,6 +47,6 @@ export async function recordQualification(ctx) {
   const path = join(ctx.staging, 'qualified-provider.json'); writeFileSync(path, JSON.stringify(ctx.provider), { mode: 0o600, flag: 'wx' });
   const args = parseRegistryArgs(['--workspace', ctx.options.workspace, '--record-kind', 'provider', '--record-file', path,
     '--expected-registry-digest', view.digest, '--interactive']);
-  await authorizeOperation(await prepareRegisteredRecord(args), args, ctx.interaction);
+  await authorizeOperation(await guardQualificationWrite(ctx, await prepareRegisteredRecord(args)), args, ctx.interaction);
   return { ...saved, reportPath: report.path, record };
 }

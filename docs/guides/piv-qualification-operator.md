@@ -75,15 +75,16 @@ node /opt/aiwg/tools/security/qualify-piv-signer.mjs --help
 
 Both directories must be canonical, owned by you, mode 0700, beneath your home,
 with no writable or foreign-owned ancestors. They must be separate and cannot
-contain the account security store. `--workspace` must be **empty and never
-enrolled**: no `.git`, configuration, `.aiwg-location`, effects directory,
+contain the account security store. For a first run, `--workspace` must be
+**empty and never enrolled**: no `.git`, configuration, `.aiwg-location`, effects directory,
 ledger keyring or trust files, and no matching path or filesystem identity in
 the host registry. Do not adopt or initialize it yourself. The run creates its
 own Git repository (for checkpoints), software routine key, configuration,
 adoption and custom ledger through the
 existing reviewed transactions. Its routine key stays in the protected account
 security store, outside project and public evidence directories. There is no reset or cleanup bypass for a used
-workspace; preserve it and choose new directories for another run.
+workspace. Resume a run-owned workspace with its original evidence directory;
+otherwise preserve it and choose new directories for another run.
 
 Have the agent/operator prepare mode-0600 public `python-tool.json` and
 `module-tool.json` in the evidence directory. Use the tool branch of
@@ -92,7 +93,10 @@ actual ownerUid/mode/version/digest and reviewed dependency path/digest lists.
 Python's closure includes `piv-signer.py`, `piv-terminal.py`, `piv-pkcs11.py`,
 the ykman entry point and reviewed runtime dependencies. The module descriptor
 pins the actual `libykcs11.so` and explicit dependencies. Exactly one compatible
-pair must be registered. Never use synthetic test descriptors on a real account.
+pair must be supplied or already registered. Never use synthetic test descriptors on a real account.
+Descriptors are operator-owned executable input: preflight validates their paths,
+owner, mode and digests before probing them, and those probes run before the
+registration plan is reviewed. Review the descriptor and its closure first.
 
 Each descriptor has this shape. The values below come from a measured Ubuntu
 setup with the Python interpreter and `libykcs11` installed from distribution
@@ -276,8 +280,34 @@ original evidence directory and remove shared routine references through normal
 reviewed writers, or inspect and retire the old workspace with `aiwg effect keys
 retire` before starting in a new empty directory. `PIV_CANDIDATE_RECOVERY_REQUIRED`
 requires inspecting and repairing/retiring conflicting authority through the
-public writer. `PIV_TOOL_REPIN_REQUIRED` requires the normal reviewed tool-repin
-flow. Retired workspaces require old-authority gated reactivation.
+public writer. `PIV_TOOL_REPIN_REQUIRED` means restore the exact reviewed Python,
+ykman, libykcs11 and dependency files pinned by the existing tool records.
+Hardware tools have no in-place repin command: `aiwg effect keys rebind --repin-tool`
+repins only the OS native credential tool. If restoration is impossible, inspect
+and retire conflicting consumers and provider authority through the public writers,
+then register new tool IDs and qualify a new provider. Retired workspaces require
+old-authority gated reactivation.
+
+The disposable root expires after **24 hours**. Once it expires, retire the old
+qualification workspace through `aiwg effect keys retire`, retain its evidence,
+and start in a new empty workspace; an expired root cannot be resumed. If a run
+is declined after strict enrollment but before qualification acceptance, the
+unqualified hardware provider may leave that workspace without usable approval
+authority. Resume with the original evidence while its root is valid. If that
+is impossible, wait for the root's remaining validity period (up to 24 hours),
+then retire the expired workspace and retry in a new empty directory. Never
+remove registry records or weaken production policy to shorten that wait.
+
+Requalification of a shared provider lists every consuming project in the
+registration plan. A grant-required consumer refuses this terminal-only runner
+before bootstrap with `PIV_ADMINISTRATIVE_GRANT_REQUIRED`. Each project requires its normal
+`aiwg effect keys register` administrative grant step for `admin.effect-keys.write`.
+This terminal-only runner cannot apply those grants: leave the existing
+qualification in place and arrange administrative review. If a consumer policy
+changes during a run, retain its staged evidence for review; do not attempt to
+install a staged reference outside its checked candidate scope.
+`PIV_INVALIDATION_SET_GREW` means a later write would invalidate a new or replaced
+qualification outside the consented set; restart and review the expanded list.
 
 Release enablement follows the 2026-12-25 titan run 11 and its independent check,
 evidence `sha256:e8a522815c00150bbbff591b4b34a206fdfefb106417de91506b361c42eff00f`.

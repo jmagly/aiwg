@@ -12,11 +12,12 @@ vi.mock('../../../tools/security/piv/qualification-api.mjs', async original => (
   'effects/host-registry/files.mjs': { accountPaths: () => ({ security: join(state.home, 'security'), account: { uid: process.getuid() } }) },
   'effects/host-registry/store.mjs': { readJevRegistry: async () => ({ digest: 'sha256:x', registry: {} }) },
   'effects/host-registry/operation.js': { objectDigest: () => 'sha256:x' },
+  'effects/host-registry/transit-qualification.js': { transitResourcesDigest: () => 'sha256:x' },
   'effects/host-registry/hardware-qualification.js': { hardwareResourcesDigest: () => 'sha256:x', registeredHardwareTools: () => ({}), HARDWARE_QUALIFICATION_OUTCOMES: ['a'] },
   'effects/host-registry/schema.mjs': { validateShape() {} },
   'effects/host-registry/hardware-qualification-policy.js': { hardwareCaseSatisfied: () => true },
   'effects/host-registry/hardware-bootstrap.js': { hardwareCandidateExpiresAt: () => Date.now() + 60_000 },
-  'effects/host-registry/registration-routing.js': { prepareRegisteredRecord: async () => { state.events.push('prepare'); return {}; } },
+  'effects/host-registry/registration-routing.js': { prepareRegisteredRecord: async () => { state.events.push('prepare'); return { view: { registry: { providers: [] } }, registry: { providers: [] }, recheck: vi.fn() }; } },
   'effects/host-registry/arguments.js': { parseRegistryArgs: (args: any) => args },
   'effects/host-registry/authorize.js': { authorizeOperation: state.authorize },
 } as any)[name] }));

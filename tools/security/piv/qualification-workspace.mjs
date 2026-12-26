@@ -7,7 +7,7 @@ import { impl, requireCase } from './qualification-api.mjs';
 import { freshWorkspace } from './qualification-account.mjs';
 import { hash } from './qualification-evidence.mjs';
 import { recordWorkspaceOwnership, recordBootstrapProgress } from './qualification-recovery.mjs';
-import { invalidationGate, reviewedTools } from './qualification-plan.mjs';
+import { guardQualificationWrite, invalidationGate, reviewedTools } from './qualification-plan.mjs';
 import { selectCandidate } from './qualification-candidate.mjs';
 export async function bootstrapWorkspace(ctx) {
   const ownership = await freshWorkspace(ctx.options);
@@ -92,14 +92,14 @@ export async function bootstrapWorkspace(ctx) {
       '--expected-config-digest', hash(config), '--expected-registry-digest', (await readJevRegistry())?.digest ?? 'absent', '--trust', 'none',
       '--subsystem', 'review', '--dormant', '--subsystem', 'job', '--dormant', '--subsystem', 'delivery', '--dormant',
       '--subsystem', 'custom', '--id', id, '--kind', 'file', '--path', keyPath, '--confirm-loaded-key', '--interactive']);
-    const adoption = await prepareAdoption(adoptArgs);
+    const adoption = await guardQualificationWrite(ctx, await prepareAdoption(adoptArgs));
     await confirmAdoptionKeys(adoption, adoptArgs, ctx.interaction);
     await commitOperation(adoption, { method: 'terminal', planDigest: objectDigest(adoption.plan), receiptEffectIds: [], at: new Date().toISOString() });
     recordBootstrapProgress(ctx, { created: ['project:' + ctx.bootstrapProjectId, 'provider:' + id], registryDigest: (await readJevRegistry()).digest });
   }
   if (!existsSync(join(control, 'effects/custom/keyring.json'))) {
     const args = parseRegistryArgs(['--workspace', workspace, '--subsystem', 'custom', '--expected-registry-digest', (await readJevRegistry()).digest, '--interactive']);
-    await authorizeOperation(await prepareInit(args), args, ctx.interaction);
+    await authorizeOperation(await guardQualificationWrite(ctx, await prepareInit(args)), args, ctx.interaction);
     recordBootstrapProgress(ctx, { created: join(control, 'effects/custom/keyring.json'), registryDigest: (await readJevRegistry()).digest });
   }
   for (const { path, record } of ctx.newTools ?? []) {
@@ -107,7 +107,7 @@ export async function bootstrapWorkspace(ctx) {
     if (view.registry.tools.some(t => t.id === record.id && objectDigest(t) === objectDigest(record))) continue;
     const args = parseRegistryArgs(['--workspace', workspace, '--record-kind', 'tool', '--record-file', path,
       '--expected-registry-digest', view.digest, '--interactive']);
-    await authorizeOperation(await prepareRegisteredRecord(args), args, ctx.interaction);
+    await authorizeOperation(await guardQualificationWrite(ctx, await prepareRegisteredRecord(args)), args, ctx.interaction);
     recordBootstrapProgress(ctx, { created: 'tool:' + record.id, registryDigest: (await readJevRegistry()).digest });
   }
 }

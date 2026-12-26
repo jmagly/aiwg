@@ -48,8 +48,10 @@ export function recordBootstrapProgress(ctx, resource) {
     mode: 0o600, flag: constants.O_APPEND | constants.O_CREAT | constants.O_WRONLY | constants.O_NOFOLLOW });
 }
 export function recoveryMessage(code) {
+  if (code === 'PIV_INVALIDATION_SET_GREW') return 'A later write would invalidate a qualification outside the consented set (including a replacement record). No such write was authorized; restart and review the new invalidation list.';
+  if (code === 'PIV_ADMINISTRATIVE_GRANT_REQUIRED') return 'The qualification reference was not replaced. Every consuming project requires its normal aiwg effect keys register administrative grant step for admin.effect-keys.write. This terminal-only qualification runner cannot apply those grants; retain the staged evidence for administrative review and leave the existing qualification in place.';
   if (code === 'PIV_ROUTINE_RECOVERY_REQUIRED') return 'Restore the run-owned routine key from its protected backup, or inspect and retire its project through the reviewed writer; retain the run evidence and retry in a new empty workspace.';
   return code === 'PIV_WORKSPACE_RECOVERY_REQUIRED'
     ? 'Resume with the original evidence directory containing workspace.json and no shared routine source; otherwise inspect and retire the old workspace through aiwg effect keys retire before using a new empty directory.'
-    : 'Inspect the existing provider; reuse its pinned tool IDs or repair them through aiwg effect keys rebind --repin-tool. Retire conflicting authority through the reviewed public writer before retrying.';
+    : 'Inspect the existing provider and restore the exact reviewed Python, ykman and libykcs11 files and dependencies pinned by its tool IDs. Hardware tools have no in-place repin command; rebind --repin-tool only repins the OS native credential tool. If restoration is impossible, retire conflicting consumers and provider authority through the reviewed public writers, then register new tool IDs and qualify a new provider.';
 }

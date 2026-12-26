@@ -18,9 +18,17 @@ it('the user walkthrough uses the shipped qualification grammar', () => {
 });
 it('explains fresh workspace, the fixed deadline and every human failure exercise', () => {
   expect(guide).toMatch(/^# Qualify your own YubiKey/);
-  for (const phrase of ['about\n20 minutes', 'Accept by HH:MM', 'one hour', 'empty and never\nenrolled', 'second terminal',
+  for (const phrase of ['about\n20 minutes', 'Accept by HH:MM', 'one hour', 'empty and never enrolled', 'second terminal',
     '**cancel:**', '**remove:**', '**deadline:**', 'real projects afterwards', '#5113']) expect(guide).toContain(phrase);
   expect(guide).not.toMatch(/useradd|aiwg-piv-fixture|HARDWARE_SIGNING_QUALIFIED = false/);
+});
+it('D01/D04/D07/D11 document pre-registration execution, actual hardware recovery and bounded resume', () => {
+  for (const phrase of ['operator-owned executable input', 'before the\nregistration plan is reviewed',
+    'Hardware tools have no in-place repin command', 'repins only the OS native credential tool',
+    'expires after **24 hours**', 'up to 24 hours', 'expired root cannot be resumed',
+    'Resume a run-owned workspace with its original evidence directory', 'PIV_ADMINISTRATIVE_GRANT_REQUIRED',
+    'PIV_INVALIDATION_SET_GREW']) expect(guide).toContain(phrase);
+  expect(guide).not.toContain('`--workspace` must be **empty and never');
 });
 it('all public status pages describe available Linux hardware and scoped qualification', () => {
   for (const path of ['hardware-keys/index.md', 'hardware-keys/yubikey-piv.md', 'key-storage-options.md']) {

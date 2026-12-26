@@ -115,7 +115,9 @@ it('offline bundle refuses an invalid public verification', async () => {
   await expect(offlineBundle(ctx)).rejects.toThrow('PIV_OFFLINE_V3_VERIFICATION_FAILED');
 });
 it.each(['policy', 'floor'])('strict enrollment checks installed %s', async mode => {
-  state.apis['effects/host-registry/enrollment.js'] = { prepareEnrollment: async () => ({}) };
+  state.apis['effects/host-registry/hardware-qualification.js'] = { hardwareResourcesDigest: () => 'same' };
+  state.apis['effects/host-registry/transit-qualification.js'] = { transitResourcesDigest: () => 'same' };
+  state.apis['effects/host-registry/enrollment.js'] = { prepareEnrollment: async () => ({ view: { registry: { providers: [] } }, registry: { providers: [] }, recheck: vi.fn() }) };
   state.apis['effects/host-registry/arguments.js'] = { parseRegistryArgs: (v: any) => v };
   state.apis['effects/host-registry/authorize.js'] = { authorizeOperation: vi.fn() };
   state.apis['effects/host-registry/store.mjs'] = { readJevRegistry: async () => ({ digest: 'sha256:public', registry: { projects: [{ workspace: { path: root }, approvalPolicy: mode === 'policy' ? 'legacy-bound' : 'strict-independent', formatFloors: [{ minimumGrantVersion: mode === 'floor' ? 2 : 3 }] }] } }) };
@@ -184,7 +186,11 @@ it.each(['export', 'key', 'author', 'routine-missing', 'routine-hardware', 'rout
   } };
   const routine = { id: 'routine', kind: mode === 'routine-hardware' ? 'hardware' : 'file', publicSpkiDer: mode === 'routine-same' ? 'approval' : 'routine' };
   state.apis['effects/host-registry/store.mjs'] = { readJevRegistry: async () => ({ registry: { providers: mode === 'routine-missing' ? [] : [routine] } }) };
-  state.apis['security/trust-paired-installer.js'] = { installAcceptedTrust: async () => ({ exitCode: 2 }) };
+  state.apis['security/trust-paired-installer.js'] = { prepareTrustInstall: async () => ({ view: { registry: { providers: [] } }, registry: { providers: [] }, recheck: vi.fn() }) };
+  state.apis['effects/host-registry/hardware-qualification.js'] = { hardwareResourcesDigest: () => 'same' };
+  state.apis['effects/host-registry/transit-qualification.js'] = { transitResourcesDigest: () => 'same' };
+  state.apis['effects/host-registry/arguments.js'] = { parseRegistryArgs: (v: any) => v };
+  state.apis['effects/host-registry/authorize.js'] = { authorizeOperation: async () => ({ exitCode: 2 }) };
   const reason = mode === 'export' ? 'PIV_ROOT_PUBLIC_EXPORT_REFUSED' : mode === 'key' ? 'PIV_ROOT_P256_REQUIRED' : mode === 'author' ? 'PIV_ROOT_AUTHORING_REFUSED' : mode === 'install' ? 'PIV_ROOT_INSTALL_REFUSED' : 'PIV_DISTINCT_ROUTINE_REQUIRED';
   await expect(offlineRoot(ctx)).rejects.toThrow(reason);
 });

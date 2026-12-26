@@ -1,6 +1,6 @@
 // Existing qualified hardware/transit and file-key projects remain unchanged until read-only preflight and explicit consent pass.
 import { afterEach, expect, it, vi } from 'vitest';
-import { openSync, closeSync, readFileSync, readdirSync } from 'node:fs';
+import { openSync, closeSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createPublicKey } from 'node:crypto';
 import { release } from 'node:os';
@@ -8,7 +8,9 @@ import { pivQualificationFixture } from '../../fixtures/effects/piv-qualificatio
 import { syntheticHardwareQualification } from '../../fixtures/effects/hardware-qualification.js';
 import { testKey } from './helpers.js';
 import { qualifyPiv } from '../../../tools/security/piv/qualification-run.mjs';
-import { reviewedTools, invalidationGate } from '../../../tools/security/piv/qualification-plan.mjs';
+import { reviewedTools, invalidationGate, guardQualificationWrite } from '../../../tools/security/piv/qualification-plan.mjs';
+import { preflight } from '../../../tools/security/piv/phase-preflight.mjs';
+import { recoveryMessage } from '../../../tools/security/piv/qualification-recovery.mjs';
 import { saveEvidence } from '../../../tools/security/piv/qualification-evidence.mjs';
 import { hardwareResourcesDigest, registeredHardwareTools } from '../../../src/effects/host-registry/hardware-qualification.js';
 import { assertTransitQualification, transitResourcesDigest, TRANSIT_QUALIFICATION_OUTCOMES } from '../../../src/effects/host-registry/transit-qualification.js';
@@ -106,4 +108,69 @@ it('computes TPM invalidation from its resource manifest and tool closure', asyn
   after.providers.push({ id: 'new-routine', kind: 'file', path: join(fixture.h.home, 'new-routine') } as any);
   await invalidationGate(ctx, before, after);
   expect(ctx.invalidatedProviders).toContainEqual({ id: 'tpm', kind: 'tpm-credential' });
+});
+it.each(['digest', 'owner', 'mode', 'path'])('D01 rejects an unregistered descriptor with wrong %s before executing preflight', async fault => {
+  fixture = await pivQualificationFixture(state, { toolRecords: true });
+  const tool = { ...fixture.f.tool };
+  if (fault === 'digest') tool.digest = 'sha256:' + 'f'.repeat(64);
+  if (fault === 'owner') tool.ownerUid += 1;
+  if (fault === 'mode') tool.mode = 0o777;
+  if (fault === 'path') tool.path += '-missing';
+  writeFileSync(join(fixture.h.staging, 'python-tool.json'), JSON.stringify(tool), { mode: 0o600 });
+  const execute = vi.fn();
+  await expect(preflight({ options: fixture.options, report: {}, dependencies: {}, execute })).rejects.toThrow();
+  expect(execute).not.toHaveBeenCalled();
+});
+it.each(['new-provider', 'replacement-record'])('D02 refuses %s outside the frozen invalidation consent before a later write', async mode => {
+  const { registry } = await existingQualifications(), before = structuredClone(registry), after = structuredClone(registry);
+  after.projects[0].project += '-planned';
+  const ctx: any = { options: { interactive: true }, confirm: vi.fn() };
+  await invalidationGate(ctx, before, after);
+  const live = structuredClone(before);
+  if (mode === 'new-provider') live.providers.push({ ...live.providers.find(p => p.kind === 'transit')!, id: 'new-consumer' });
+  else live.providers.find(p => p.kind === 'transit')!.qualification = { digest: 'sha256:' + '9'.repeat(64) };
+  const next = structuredClone(live); next.projects[0].project += '-write';
+  const recheck = vi.fn(), prepared = { view: { registry: live }, registry: next, recheck };
+  await expect(guardQualificationWrite(ctx, prepared)).rejects.toThrow('PIV_INVALIDATION_SET_GREW');
+  expect(recheck).not.toHaveBeenCalled(); expect(ctx.confirm).toHaveBeenCalledOnce();
+});
+it('D02 rechecks each guarded write and permits the originally consented set', async () => {
+  const { registry } = await existingQualifications(), after = structuredClone(registry); after.projects[0].project += '-planned';
+  const ctx: any = { options: { interactive: true }, confirm: vi.fn() };
+  await invalidationGate(ctx, registry, after);
+  const recheck = vi.fn(), prepared = await guardQualificationWrite(ctx, { view: { registry }, registry: after, recheck });
+  await prepared.recheck(); expect(recheck).toHaveBeenCalledOnce();
+});
+it('D02 a replacement qualification after root installation blocks strict enrollment with a stable reason', async () => {
+  await existingQualifications();
+  const dependencies = { ...fixture.dependencies, phaseFinished: (_phase: any) => {} };
+  // phaseFinished is synchronous; install the concurrent public fixture before the next phase reads its view.
+  dependencies.phaseFinished = (phase: any) => {
+    if (phase.id !== 'offline-root' || phase.status !== 'passed') return;
+    const live = JSON.parse(readFileSync(fixture.h.registryFile, 'utf8'));
+    live.providers.find((p: any) => p.id === 'existing-transit').qualification = { digest: 'sha256:' + '9'.repeat(64) };
+    Object.assign(fixture.h.registry, live); fixture.h.save();
+  };
+  const result = await qualifyPiv(fixture.options, dependencies);
+  expect(result.exitCode).toBe(2);
+  expect(result.report.phases.find((p: any) => p.id === 'strict-enrollment')).toMatchObject({ status: 'blocked', reason: 'PIV_INVALIDATION_SET_GREW' });
+  expect((await readJevRegistry())!.registry.projects.find(p => p.workspace.path === fixture.options.workspace)!.approvalPolicy).toBe('legacy-bound');
+}, 60_000);
+it('D04 names restoration and the lack of a hardware tool repin command', () => {
+  const message = recoveryMessage('PIV_TOOL_REPIN_REQUIRED');
+  for (const text of ['Python', 'ykman', 'libykcs11', 'no in-place repin', 'only repins the OS native credential tool']) expect(message).toContain(text);
+});
+it('D03 terminal-only requalification refuses a grant-required consumer before any bootstrap write', async () => {
+  const { hardware, registry } = await existingQualifications();
+  hardware.serial = fixture.options['device-serial']; hardware.publicSpkiDer = fixture.f.record().publicSpkiDer;
+  syntheticHardwareQualification(fixture.h.security, registry, hardware);
+  registry.projects[0].adminPolicy = 'grant-required';
+  registry.projects[0].approvals = [{ principal: 'production-operator', tier: 'standard', providerRef: hardware.id,
+    publicSpkiDer: hardware.publicSpkiDer, mode: 'independent', delegationIds: ['production-delegation'] }];
+  fixture.h.save();
+  const before = (await readJevRegistry())!.bytes;
+  const result = await qualifyPiv(fixture.options, fixture.dependencies);
+  expect(result.exitCode).toBe(2); expect(result.report.unmetCriteria).toContain('PIV_ADMINISTRATIVE_GRANT_REQUIRED');
+  expect((await readJevRegistry())!.bytes.equals(before)).toBe(true); expect(readdirSync(fixture.options.workspace)).toEqual([]);
+  expect(recoveryMessage('PIV_ADMINISTRATIVE_GRANT_REQUIRED')).toContain('aiwg effect keys register administrative grant step');
 });

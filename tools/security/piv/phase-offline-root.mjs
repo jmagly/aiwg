@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createPublicKey } from 'node:crypto';
+import { guardQualificationWrite } from './qualification-plan.mjs';
 import { impl, passed, requireCase } from './qualification-api.mjs';
 import { hash } from './qualification-evidence.mjs';
 import { resumeRoot, recordRootEvidence } from './qualification-resume-root.mjs';
@@ -29,7 +30,7 @@ export async function offlineRoot(ctx) {
   const { initTrustDraft } = await impl('security/trust-authoring-edits.js');
   const { parseDraft, publicIdentity } = await impl('security/trust-authoring.js');
   const { readJevRegistry } = await impl('effects/host-registry/store.mjs');
-  const { installAcceptedTrust } = await impl('security/trust-paired-installer.js');
+  const { prepareTrustInstall } = await impl('security/trust-paired-installer.js');
   const file = name => join(ctx.staging, name);
   const call = async args => {
     const response = await trustAuthoringCommand({ cwd: ctx.options.workspace, args: ['trust', ...args, '--json'] });
@@ -70,9 +71,13 @@ Return after signing; no PIN, private key or backend transcript is accepted here
   ctx.rootBytes = readFileSync(file('root.json')); ctx.root = JSON.parse(ctx.rootBytes); ctx.report.digests.root = hash(ctx.rootBytes);
   recordRootEvidence(ctx);
   await ctx.confirm(`Independently check root fingerprint ${ctx.report.digests.root} against ${file('root.json')}. Accept only this disposable root.`, ctx.report.digests.root);
-  const installed = await installAcceptedTrust({ operation: 'bootstrap', workspace: ctx.options.workspace, interaction: ctx.interaction,
+  const { parseRegistryArgs } = await impl('effects/host-registry/arguments.js');
+  const { authorizeOperation } = await impl('effects/host-registry/authorize.js');
+  const request = { operation: 'bootstrap', workspace: ctx.options.workspace,
     args: ['--workspace', ctx.options.workspace, '--root', file('root.json'), '--fingerprint', ctx.report.digests.root.slice(7),
-      '--expected-registry-digest', (await readJevRegistry()).digest, '--first-enrollment', '--ack-first-enrollment-no-admin', '--interactive'] });
+      '--expected-registry-digest', (await readJevRegistry()).digest, '--first-enrollment', '--ack-first-enrollment-no-admin', '--interactive'] };
+  const prepared = await guardQualificationWrite(ctx, await prepareTrustInstall(request));
+  const installed = await authorizeOperation(prepared, parseRegistryArgs(request.args), ctx.interaction);
   requireCase(installed.exitCode === 0, 'PIV_ROOT_INSTALL_REFUSED');
   return passed('P256_EXTERNAL_DER_ATTACHED_INSPECTED_INSTALLED');
 }

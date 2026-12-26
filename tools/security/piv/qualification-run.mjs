@@ -62,7 +62,8 @@ async function runQualification(options, dependencies, account) {
     try { result = await drivers[index](ctx); }
     catch (error) {
       // Name an operator decline; every other unexpected error stays opaque so no detail leaks into evidence.
-      const reason = /^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason
+      const reason = error?.message?.startsWith('ADMINISTRATIVE_GRANT_REQUIRED') ? 'PIV_ADMINISTRATIVE_GRANT_REQUIRED'
+        : /^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason
         : error?.message === 'OPERATOR_CONSENT_DECLINED' ? 'OPERATOR_CONSENT_DECLINED' : 'PIV_PHASE_UNAVAILABLE';
       result = { status: 'blocked', reason };
     }
@@ -86,10 +87,11 @@ async function runQualification(options, dependencies, account) {
       report.unmetCriteria = report.phases.filter(p => !hardwareCaseSatisfied(p)).map(p => p.id);
       if (!report.unmetCriteria.length) record = await recordQualification(ctx);
     }); } catch (error) {
-      const reason = /^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason
+      const reason = error?.message?.startsWith('ADMINISTRATIVE_GRANT_REQUIRED') ? 'PIV_ADMINISTRATIVE_GRANT_REQUIRED'
+        : /^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason
         : error?.message === 'OPERATOR_CONSENT_DECLINED' ? 'OPERATOR_CONSENT_DECLINED' : 'PIV_BOOTSTRAP_OR_ACCEPTANCE_FAILED';
       report.unmetCriteria.push(reason);
-      if (/RECOVERY_REQUIRED|REPIN_REQUIRED/.test(reason)) {
+      if (/RECOVERY_REQUIRED|REPIN_REQUIRED|GRANT_REQUIRED|INVALIDATION_SET_GREW/.test(reason)) {
         const { recoveryMessage } = await import('./qualification-recovery.mjs');
         process.stderr.write(reason + ': ' + recoveryMessage(reason) + '\n');
       }

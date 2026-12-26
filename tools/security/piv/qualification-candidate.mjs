@@ -5,6 +5,10 @@ export async function selectCandidate(ctx, registry) {
   const matches = registry.providers.filter(p => p.kind === 'hardware' && p.serial === ctx.options['device-serial']
     && p.slot === ctx.options['approval-slot'] && p.publicSpkiDer === ctx.measured.publicKey);
   requireCase(matches.length <= 1, 'PIV_CANDIDATE_RECOVERY_REQUIRED');
+  // This runner has terminal consent only: refuse before bootstrap can invalidate a grant-governed consumer.
+  requireCase(!matches.length || !registry.projects.some(p => p.adminPolicy === 'grant-required'
+    && (Object.values(p.routine).some(r => r?.providerRef === matches[0].id)
+      || p.approvals.some(a => a.providerRef === matches[0].id))), 'PIV_ADMINISTRATIVE_GRANT_REQUIRED');
   const pairs = registry.tools.flatMap(tool => registry.tools.filter(m => m.path === ctx.modulePath).flatMap(module => {
     try { hardwareHelperArgs(tool, module); return [{ tool, module }]; } catch { return []; }
   }));
