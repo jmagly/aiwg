@@ -9,18 +9,19 @@ import { parsePublicJson, publishPublicFile, readPublicFile, utcDate, PUBLIC_LIM
 import { asRoot, DRAFT_TYPE, parseDraft, parsePublicTrustRoot, signatureProgress, inspectionProgress, ignoredInvalidSignatures, validateAuthoringBody, validateNextBody, validateSignatureEncoding,
   type TrustDraft } from '../../security/trust-authoring.js';
 import { initTrustDraft, nextTrustDraft, optional, required, type AuthoringFlags } from '../../security/trust-authoring-edits.js';
+import { delegationKeyFlags, delegationKeyError, delegationKeys } from '../../security/trust-delegation-keys.js';
 import { authoringReport, hostResult, renderTrustResult, type AuthoringOperation } from '../../security/trust-authoring-report.js';
 import { verificationHostContext, publicWorkerChannel } from '../../security/trust-host-read.mjs';
 import { validateShape } from '../../effects/host-registry/schema.mjs';
 import { compileAccessRole } from '../../roles/compile.js';
 import type { HandlerContext, HandlerResult } from './types.js';
 
-const repeated = new Set(['--root-key', '--custodian', '--admin-category', '--admin-resource', '--ceiling-asset-type',
+const repeated = new Set([...delegationKeyFlags, '--root-key', '--custodian', '--admin-category', '--admin-resource', '--ceiling-asset-type',
   '--ceiling-namespace', '--ceiling-channel', '--ceiling-tier', '--ceiling-category', '--ceiling-repo', '--ceiling-environment', '--ceiling-resource']);
 const boolean = new Set(['--json', '--dry-run', '--show-scopes']);
 const common = ['--workspace', '--current', '--state', '--json', '--dry-run'];
-const role = ['--principal', '--role-file', '--agent', '--repo', '--environment', '--delegation-ref', '--delegation-expires-at', '--host-key-id', '--host-keyring-file', '--approval-ref'];
-const admin = ['--admin-delegation-ref', '--admin-principal', '--admin-host-key-id', '--admin-host-keyring-file', '--admin-approval-ref', '--admin-delegation-expires-at', '--admin-category', '--admin-resource'];
+const role = ['--principal', '--delegation-key', '--role-file', '--agent', '--repo', '--environment', '--delegation-ref', '--delegation-expires-at', '--host-key-id', '--host-keyring-file', '--approval-ref'];
+const admin = ['--admin-delegation-ref', '--admin-delegation-key', '--admin-principal', '--admin-host-key-id', '--admin-host-keyring-file', '--admin-approval-ref', '--admin-delegation-expires-at', '--admin-category', '--admin-resource'];
 const edit = ['--out', '--root-key', '--custodian', '--root-threshold', '--issued-at', '--expires-at', ...role, ...admin, ...repeated].filter(flag => !['--root-key', '--custodian'].includes(flag));
 export const authoringOptions: Record<AuthoringOperation, string[]> = {
   'draft-init': [...common.filter(flag => !['--current', '--state'].includes(flag)), ...edit, '--root-key', '--custodian'],
@@ -36,11 +37,16 @@ function parseFlags(args: string[], operation: AuthoringOperation): AuthoringFla
     const at = args[index].indexOf('='), name = at < 0 ? args[index] : args[index].slice(0, at);
     if (!authoringOptions[operation].includes(name) || flags.has(name) && !repeated.has(name)) throw new Error('Unknown or duplicate trust option');
     const value = boolean.has(name) ? 'true' : at >= 0 ? args[index].slice(at + 1) : args[++index];
+    if (delegationKeyFlags.includes(name) && (!value || value.startsWith('--') || !value.trim())) throw delegationKeyError('DELEGATION_KEYS_EMPTY');
     if (!value || at < 0 && !boolean.has(name) && value.startsWith('--') || boolean.has(name) && at >= 0
-      || /[\u0000-\u001f\u007f]/.test(value)) throw new Error('Invalid or missing trust option value');
+      || /[\u0000-\u001f\u007f]/.test(value)) throw delegationKeyFlags.includes(name)
+      ? delegationKeyError('DELEGATION_KEY_IDENTITY_INVALID') : new Error('Invalid or missing trust option value');
     const values = [...flags.get(name) ?? [], value];
-    flags.set(name, repeated.has(name) && !['--root-key', '--custodian'].includes(name) ? [...new Set(values)] : values);
+    flags.set(name, repeated.has(name) && !['--root-key', '--custodian', ...delegationKeyFlags].includes(name) ? [...new Set(values)] : values);
   }
+  for (const admin of [false, true]) delegationKeys(flags, admin);
+  if (flags.has('--delegation-key') && !flags.has('--role-file')
+    || flags.has('--admin-delegation-key') && !flags.has('--admin-delegation-ref')) throw delegationKeyError('DELEGATION_KEY_OPTIONS_CONFLICT');
   if (flags.has('--workspace') && (flags.has('--current') || flags.has('--state')) || flags.has('--current') !== flags.has('--state')) throw new Error('Choose --workspace or both --current and --state');
   if (flags.has('--workspace') && !isAbsolute(optional(flags, '--workspace')!)) throw new Error('--workspace must be absolute');
   if (optional(flags, '--out') === '-') throw new Error('--out requires an exclusive file destination');
@@ -102,6 +108,8 @@ export function trustAuthoringUsage(): string {
   const suggestion = new Date(Date.now() + 90 * 86400_000).toISOString();
   return ['aiwg verify trust draft init --out FILE --root-key ID=PUBLIC_FILE --custodian ID=NAME',
     '  --principal ID --role-file YAML --agent ID --repo OWNER/REPO --environment ENV --expires-at UTC',
+    '  Replace --principal/--approval-ref with repeated --delegation-key ID=PROVIDER for several role keys.',
+    '  Use repeated --admin-delegation-key ID=PROVIDER instead of --admin-principal/--admin-approval-ref for administrative keys.',
     'aiwg verify trust draft next --current FILE --state FILE --out FILE --change KIND --expires-at UTC',
     '  KIND: add-delegation, replace-delegation, remove-delegation, rotate-root-key, revoke-host-key,',
     '        add-admin-delegation, replace-admin-delegation, change-root-ceiling',

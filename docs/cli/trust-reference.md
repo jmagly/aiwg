@@ -77,6 +77,33 @@ enroll a signer. The host-key flags only assert the selected public identity.
 The delegation ID defaults to the compiled role name. Its expiry defaults to
 the root expiry. Omit `--issued-at` to sample the current time.
 
+For several keys in the same role delegation, replace `--principal` and
+`--approval-ref` with a repeated `--delegation-key ID=PROVIDER` pair:
+
+```bash
+aiwg verify trust draft init --out root-draft.json \
+  --root-key offline=root-public.pem --custodian offline=Operator \
+  --delegation-key primary=approval-primary --delegation-key spare=approval-spare \
+  --role-file research.yaml --agent researcher --repo OWNER/REPO \
+  --environment local --expires-at 2027-12-25T00:00:00Z
+```
+
+Each ID is a distinct identity in the root; each PROVIDER is an already
+registered provider with a valid Ed25519 public key. Existing enrolled
+principal/tier bindings must match. The list is the complete `keyIds` set
+for this delegation, in flag order, with threshold one: either key can act
+within its scope after the root and each key's approval entry are accepted.
+The draft's `hostKeyId` identifies the first listed key.
+
+Do not combine `--delegation-key` with the singular `--principal`,
+`--approval-ref`, `--host-key-id` or `--host-keyring-file` options.
+Duplicate identity IDs refuse with `DELEGATION_KEY_DUPLICATE`; an empty or
+missing list value gives `DELEGATION_KEYS_EMPTY`; malformed identity/provider
+pairs, unknown providers and invalid public identities give
+`DELEGATION_KEY_IDENTITY_INVALID`. Mixed selectors or a list without its
+delegation flags give `DELEGATION_KEY_OPTIONS_CONFLICT`. These are usage
+refusals (exit 2), and no output file is published.
+
 To include an administrative delegation, add:
 
 ```text
@@ -91,7 +118,15 @@ The principal falls back to `--principal`. The default categories are
 Repeated categories replace that default set. Resources must be explicit
 control paths or registered logical host resources. Administrative scope uses
 the enrolled effects project. It does not use the role's `--repo`.
-An administrative-only init can omit role flags, but still needs a principal.
+With singular selectors, an administrative-only init can omit role flags,
+but still needs a principal.
+
+For several administrative keys, use repeated
+`--admin-delegation-key ID=PROVIDER` instead of `--admin-principal`,
+`--admin-approval-ref` and the administrative host-key assertion flags.
+The same list rules and refusal codes apply. An administrative-only init
+using this list needs no singular principal. A role's singular `--principal`
+may still be supplied alongside a separate administrative list.
 
 These optional sets replace the corresponding derived root ceiling:
 
@@ -119,11 +154,11 @@ Each draft makes one edit, advances the version by one, and clears signatures.
 
 | `--change` | Flags for that edit |
 | --- | --- |
-| `add-delegation`, `replace-delegation` | Init's role, principal, assignment, delegation and public-key assertion flags. Add requires an absent delegation ID; replace requires an existing ID. |
+| `add-delegation`, `replace-delegation` | Init's role, principal, assignment, delegation and public-key assertion flags, including repeated `--delegation-key ID=PROVIDER` as the complete key set. Add requires an absent delegation ID; replace requires an existing ID. |
 | `remove-delegation` | `--delegation-ref ID`; it must exist and have no children. |
 | `rotate-root-key` | `--old-root-key-id ID --root-key NEW_ID=PUBLIC_FILE --custodian NEW_ID=NAME [--root-threshold N]`; one fresh identity replaces the old member. |
 | `revoke-host-key` | `--key-id sha256:HEX --effective-at UTC --compromised-from UTC --reason TEXT [--compromised-until UTC]`; a known non-root key. |
-| `add-admin-delegation`, `replace-admin-delegation` | The administrative flags above, with `--admin-delegation-ref ID` and `--admin-principal ID` or fallback `--principal ID`. |
+| `add-admin-delegation`, `replace-admin-delegation` | The administrative flags above, with `--admin-delegation-ref ID` and `--admin-principal ID`, fallback `--principal ID`, or repeated `--admin-delegation-key ID=PROVIDER`. |
 | `change-root-ceiling` | All the ceiling dimensions above are required, even unchanged dimensions. |
 
 Adding a delegation never silently widens the ceiling. Prepare a separate

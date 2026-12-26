@@ -48,12 +48,26 @@ uses. [Authorization roles](../../authorization-roles.md) and
 
 ## Plan for more than one key
 
-Where your setup allows it, register more than one separately held key before
-one is lost. A role delegation can name several key identities. Each key needs
-its own approval entry, and changing the authorized key set needs a new signed
-root. Break-glass uses a different key from ordinary approvals and root members.
-A spare approval key does not replace the offline root quorum.
+Where your setup allows it, register separately held keys before one is lost.
+Prepare one role delegation with both registered providers in the public root
+draft:
 
-Easier add/revoke using any registered key is planned. It is not available today.
+```bash
+aiwg verify trust draft init --out root-draft.json \
+  --root-key offline=root-public.pem --custodian offline=Operator \
+  --delegation-key primary=approval-primary --delegation-key spare=approval-spare \
+  --role-file research.yaml --agent researcher --repo OWNER/REPO \
+  --environment local --expires-at 2027-12-25T00:00:00Z
+```
+
+Use your registered provider IDs and role/assignment inputs; see the
+[draft reference](../../cli/trust-reference.md#prepare-a-first-root).
+Either listed identity can approve within that role's scope once the signed
+root and its separate approval entry are accepted. Break-glass uses a different
+key from ordinary approvals and root members.
+A spare approval key does not replace the offline root quorum.
+Adding or removing a key later needs a new signed root. Easier add/revoke
+using any registered key is planned. It is not available today.
+
 See [multiple keys and loss](yubikey-piv.md#use-more-than-one-key) before choosing
 custody arrangements.

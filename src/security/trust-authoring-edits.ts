@@ -11,6 +11,7 @@ import { roleAuthorityScope, type RoleAssignment } from '../roles/bundle.js';
 import type { AuthorizationDelegationScope } from './authorization-scope.js';
 import { hostActionResource } from '../policy/host-resource.js';
 import { normalizeCustodianLabel } from './custodian-label.js';
+import { delegationKeyError, delegationKeys } from './trust-delegation-keys.js';
 
 export type AuthoringFlags = Map<string, string[]>;
 export function required(flags: AuthoringFlags, name: string): string {
@@ -47,10 +48,10 @@ function addIdentity(draft: TrustDraft, identity: PublicKeyTrustIdentity): void 
     if (canonicalJson(existing) !== canonicalJson(identity)) throw new Error('Identity rebinding requires a new ID');
   } else draft.signed.identities.push(identity);
 }
-function approval(draft: TrustDraft, flags: AuthoringFlags, cwd: string, workspace: string, admin: boolean): { identity: PublicKeyTrustIdentity; project: string } {
+function approval(draft: TrustDraft, flags: AuthoringFlags, cwd: string, workspace: string, admin: boolean, selection?: { principal: string; provider: string }): { identity: PublicKeyTrustIdentity; project: string } {
   const prefix = admin ? '--admin-' : '--';
-  const principal = id(optional(flags, `${prefix}principal`) ?? required(flags, '--principal'));
-  const selected = approvalPublicIdentity(workspace, principal, admin ? 'administrative' : 'standard', optional(flags, `${prefix}approval-ref`));
+  const principal = id(selection?.principal ?? optional(flags, `${prefix}principal`) ?? required(flags, '--principal'));
+  const selected = approvalPublicIdentity(workspace, principal, admin ? 'administrative' : 'standard', selection?.provider ?? optional(flags, `${prefix}approval-ref`));
   const existing = draft.signed.identities.find(item => item.id === principal);
   const identity = publicIdentity(principal, existing?.independenceGroup ?? principal, Buffer.from(selected.publicSpkiDer, 'base64'));
   if (identity.algorithm !== 'ed25519') throw new Error('Approval keys must use Ed25519');
@@ -67,6 +68,26 @@ function approval(draft: TrustDraft, flags: AuthoringFlags, cwd: string, workspa
   if (!admin) draft.hostKeyId = keyId(identity);
   return { identity, project: selected.project };
 }
+function approvals(draft: TrustDraft, flags: AuthoringFlags, cwd: string, workspace: string, admin: boolean): { keyIds: string[]; project: string } {
+  const selections = delegationKeys(flags, admin);
+  if (!selections) {
+    const { identity, project } = approval(draft, flags, cwd, workspace, admin);
+    return { keyIds: [identity.id], project };
+  }
+  const prefix = admin ? '--admin-' : '--';
+  if (['principal', 'approval-ref', 'host-key-id', 'host-keyring-file'].some(name => flags.has(`${prefix}${name}`))) {
+    throw delegationKeyError('DELEGATION_KEY_OPTIONS_CONFLICT');
+  }
+  const selected = selections.map(selection => {
+    try { return approval(draft, flags, cwd, workspace, admin, selection); }
+    catch (error) {
+      if (error instanceof Error && 'code' in error && error.code !== 'HOST_APPROVAL_PUBLIC_IDENTITY_MISSING') throw error;
+      throw delegationKeyError('DELEGATION_KEY_IDENTITY_INVALID');
+    }
+  });
+  if (!admin) draft.hostKeyId = keyId(selected[0].identity);
+  return { keyIds: selected.map(item => item.identity.id), project: selected[0].project };
+}
 import * as publicIo from './trust-public-io.js';
 function roleDelegation(draft: TrustDraft, flags: AuthoringFlags, cwd: string, workspace: string): ArtifactDelegation {
   const file = resolve(cwd, required(flags, '--role-file'));
@@ -74,24 +95,24 @@ function roleDelegation(draft: TrustDraft, flags: AuthoringFlags, cwd: string, w
   const role = compileAccessRole(yaml);
   const assignment: RoleAssignment = { agent: required(flags, '--agent'), repo: required(flags, '--repo'), environment: required(flags, '--environment') as RoleAssignment['environment'] };
   if (!['local', 'development', 'test', 'testnet'].includes(assignment.environment)) throw new Error('Invalid role environment');
-  const { identity } = approval(draft, flags, cwd, workspace, false);
+  const { keyIds } = approvals(draft, flags, cwd, workspace, false);
   const ref = id(optional(flags, '--delegation-ref') ?? role.name);
   draft.roleInputs = draft.roleInputs.filter(input => input.delegationRef !== ref);
   draft.roleInputs.push({ delegationRef: ref, roleFile: file, roleSha256: role.digest, ...assignment });
-  return { id: ref, parent: 'root', keyIds: [identity.id], threshold: 1,
+  return { id: ref, parent: 'root', keyIds, threshold: 1,
     scope: { assetTypes: ['authorization-grant'], namespaces: [assignment.repo], channels: ['standard'] },
     authorizationScope: roleAuthorityScope(role, assignment), notBefore: draft.signed.issuedAt,
     expiresAt: optional(flags, '--delegation-expires-at') ?? draft.signed.expiresAt };
 }
 function adminDelegation(draft: TrustDraft, flags: AuthoringFlags, cwd: string, workspace: string): ArtifactDelegation {
-  const { identity, project } = approval(draft, flags, cwd, workspace, true);
+  const { keyIds, project } = approvals(draft, flags, cwd, workspace, true);
   const categories = flags.get('--admin-category') ?? ['admin.delegation.write', 'admin.policy.write', 'admin.effect-keys.write'];
   if (categories.some(category => !['admin.delegation.write', 'admin.policy.write', 'admin.effect-keys.write'].includes(category))) throw new Error('Unsupported administrative category');
   const resources = flags.get('--admin-resource');
   if (!resources?.length) throw new Error('--admin-resource is required; use exact control-plane paths or registered logical host resources');
   if (resources.some(resource => !['.aiwg/security/artifact-trust-root.json', '.aiwg/security/artifact-trust-state.json', '.aiwg/aiwg.config'].includes(resource)
     && !categories.some(category => hostActionResource(resource, category)))) throw new Error('Unsupported administrative resource; obtain exact control-plane or registered host resources');
-  return { id: id(required(flags, '--admin-delegation-ref')), parent: 'root', keyIds: [identity.id], threshold: 1,
+  return { id: id(required(flags, '--admin-delegation-ref')), parent: 'root', keyIds, threshold: 1,
     scope: { assetTypes: ['authorization-grant'], namespaces: [project], channels: ['administrative'] },
     authorizationScope: { tiers: ['administrative'], categories, repos: [project], environments: ['local'], resources },
     notBefore: draft.signed.issuedAt, expiresAt: optional(flags, '--admin-delegation-expires-at') ?? draft.signed.expiresAt };
