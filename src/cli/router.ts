@@ -16,7 +16,8 @@ import { deploymentAuthorized } from './deployment-authorization-context.js';
  */
 
 import { loadRegistry, type LoadedRegistry } from '../extensions/loader.js';
-import { getFrameworkRoot } from '../channel/manager.mjs';
+import { assertInstallationUpdateManager, inspectInstallation, requiresInstallationUpdate } from '../installation/manager.mjs';
+import { getPackageRoot, getFrameworkRoot } from '../channel/manager.mjs';
 import type { HandlerContext } from './handlers/types.js';
 import { HookRegistry, HookExecutor } from './hooks/index.js';
 import type { HookContext } from './hooks/index.js';
@@ -105,6 +106,12 @@ export async function run(
     const report = await runIndexRefresh(args.slice(2), options.cwd ?? process.cwd(), options.signal);
     if (report.totals.errors) process.exit(1);
     return;
+  }
+  // API callers bypass the launcher; refuse a missing package manager before
+  // authorization previews or deployment effects. Read-only: never records an
+  // installation identity here (drift stays with the launcher and handlers).
+  if (requiresInstallationUpdate(args)) {
+    assertInstallationUpdateManager(inspectInstallation({ actualRoot: getPackageRoot(), createIfMissing: false }));
   }
   if (!deploymentAuthorized()) {
     const governing = await deploymentGoverningProject(args[0], args.slice(1), options.cwd ?? process.cwd());

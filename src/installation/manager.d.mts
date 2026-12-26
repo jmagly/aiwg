@@ -26,7 +26,7 @@ export interface InstallationStatus {
   /** Edge/customize mode only: the running executable's own package root (#2505). */
   launcher: { root: string; method: InstallationMethod } | null;
   drift: string[];
-  managerProbe: { state: 'usable' | 'failed'; error?: string } | null;
+  managerProbe?: { state: 'usable' | 'failed'; error?: string } | null;
 }
 export const INSTALLATION_IDENTITY_VERSION: 1;
 export const INSTALLATION_FILE: string;
@@ -45,5 +45,7 @@ export interface InstallationCopy {
 export function inspectInstallationCopies(options?: Record<string, any>): InstallationCopy[];
 export function formatInstallationDiagnostic(status: InstallationStatus, options?: { readOnlyCommand?: string }): string;
 export function assertCanonicalInstallation(options: Record<string, any>): InstallationStatus;
+export function requiresInstallationUpdate(args: string[]): boolean;
+export function assertInstallationUpdateManager(status: InstallationStatus): void;
 export function adoptInstallation(options: Record<string, any>): InstallationStatus;
 export function switchInstallation(options: Record<string, any>): InstallationStatus;

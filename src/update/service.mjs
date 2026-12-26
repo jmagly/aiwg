@@ -11,6 +11,7 @@ import path from 'node:path';
 import { getPackageRoot, loadConfig } from '../channel/manager.mjs';
 import {
   assertCanonicalInstallation,
+  assertInstallationUpdateManager,
   createInstallationIdentity,
   loadInstallationIdentity,
   saveInstallationIdentity,
@@ -90,6 +91,7 @@ function npmTag(channel) {
 export async function updateInstallation(options = {}) {
   const config = options.config ?? await loadConfig();
   const detected = await detectInstallMode({ ...options, config });
+  if (detected.installation) assertInstallationUpdateManager(detected.installation);
   const channel = options.channel ?? detected.identity?.channel ?? config.channel ?? 'stable';
   const dryRun = options.dryRun === true;
   const offline = options.offline === true;

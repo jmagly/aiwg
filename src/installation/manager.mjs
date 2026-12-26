@@ -231,7 +231,9 @@ export function inspectInstallation(options = {}) {
   if (identity.method !== actualMethod && !launcherRedirect) {
     drift.push(`actual method ${actualMethod} differs from canonical method ${identity.method}`);
   }
-  if (identity.method !== 'web' && !identity.managerExecutable) {
+  // An npm package can run without npm (for example, with a Node-only runtime).
+  // A null manager restricts updates; it does not contradict the recorded install.
+  if (identity.method === 'source' && !identity.managerExecutable) {
     drift.push(`canonical ${identity.method} installation has no recorded manager executable`);
   }
   if (identity.managerExecutable && !executableIsUsable(identity.managerExecutable)) {
@@ -342,8 +344,8 @@ export function formatInstallationDiagnostic(status, options = {}) {
   if (status.state === 'aligned') return 'Canonical installation is aligned.';
   return [
     options.readOnlyCommand
-      ? `installation identity drift detected; \`${options.readOnlyCommand}\` is read-only and continues, but update, refresh, and deployment stay blocked until the identity is repaired.`
-      : 'AIWG installation identity drift detected; update and refresh are blocked.',
+      ? `installation identity drift detected; \`${options.readOnlyCommand}\` is read-only and continues, but all commands outside read-only recovery and installation repair stay blocked until the identity is repaired.`
+      : 'AIWG installation identity drift detected; update and refresh are blocked, as are all commands outside read-only recovery and installation repair.',
     `Running installation: ${status.actualMethod} at ${status.actualRoot}`,
     `Registered installation: ${status.identity?.method ?? 'unrecorded'} at ${status.identity?.root ?? '(none)'}`,
     ...status.drift.map((item) => `- ${item}`),
@@ -353,6 +355,39 @@ export function formatInstallationDiagnostic(status, options = {}) {
     'To keep the registered install, put its executable first on PATH; remove unwanted npm copies using npm from their Node prefix (npm uninstall -g aiwg).',
     'Switch deliberately: aiwg installation switch --root <path> --method <npm|web|source> [--manager <absolute-path>]',
   ].join('\n');
+}
+
+/** Match the manager-invoking branches of the update and refresh handlers. */
+export function requiresInstallationUpdate(args) {
+  if (args.includes('--help') || args.includes('-h')) return false;
+  if (['update', '-update', '--update', 'upgrade'].includes(args[0])) return !args.includes('--skip-check');
+  if (['refresh', '--refresh', 'sync', '--sync'].includes(args[0])) {
+    return !args.includes('--skip-update') && !args.includes('--packages-only');
+  }
+  return false;
+}
+
+/** Refuse npm maintenance without a recorded manager, independently of drift. */
+export function assertInstallationUpdateManager(status) {
+  const method = status.identity?.method ?? status.actualMethod;
+  if (method !== 'npm' && method !== 'web') return;
+  // A no-write preview may be unrecorded even on a host that has npm.
+  const identity = status.identity ?? createInstallationIdentity({ actualRoot: status.actualRoot, method });
+  if (identity.managerExecutable) return;
+  // Legacy web records may use the owning-npm fallback in the update service.
+  if (method === 'web' && createInstallationIdentity({ actualRoot: status.actualRoot, method }).managerExecutable) return;
+  const root = status.identity?.root ?? status.actualRoot;
+  const quotedRoot = process.platform === 'win32' ? `'${root.replaceAll("'", "''")}'` : `'${root.replaceAll("'", "'\\''")}'`;
+  const error = new Error([
+    'AIWG update and refresh are blocked: no npm package manager executable is recorded. Other commands remain available.',
+    process.platform === 'win32'
+      ? 'Make npm available at an absolute path, then record it with this PowerShell command:'
+      : 'Make npm available at an absolute path, then record it with:',
+    `aiwg installation switch --root ${quotedRoot} --method ${method} --manager <absolute-path-to-npm>`,
+    'This switch resets the channel to stable, enables startup update notifications, clears the last check, and restores the 24-hour check interval. Add --channel <current-channel> to preserve the channel.',
+  ].join('\n'));
+  error.code = 'AIWG_INSTALLATION_MANAGER_MISSING';
+  throw error;
 }
 
 export function assertCanonicalInstallation(options = {}) {
