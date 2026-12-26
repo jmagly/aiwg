@@ -457,9 +457,13 @@ export function workerInvocationDiagnostic(error: unknown, pointer: string,
   if (error instanceof WorkerInvocationCheckError) return { code: error.code, reason: error.reason, ...invocationChecks[error.reason],
     ...(error instanceof WorkerQualifiedWorkspaceError ? { message: error.message } : {}) };
   const code = error instanceof WorkerPolicyError ? error.code : fallback;
-  const signatureReason = error instanceof WorkerPolicyError
-    ? error.details?.rejections.find(row => row.reason.startsWith('signature-'))?.reason : undefined;
+  const signatureRejection = error instanceof WorkerPolicyError
+    ? error.details?.rejections.find(row => row.reason === 'signature-trust-unavailable' && row.reasonCode && row.message)
+      ?? error.details?.rejections.find(row => row.reason.startsWith('signature-')) : undefined;
+  const signatureReason = signatureRejection?.reason;
   if (code === 'OG_ADAPTER_UNQUALIFIED' && signatureReason) {
+    if (signatureRejection?.message && signatureRejection.reasonCode) return { code, pointer,
+      message: signatureRejection.message };
     const messages: Record<string, string> = {
       'signature-missing': 'Unsigned worker installation approval is unqualified. This requires deliberate one-time requalification: re-run aiwg doctor --probe-workers --qualify.',
       'signature-trust-unavailable': 'Worker qualification signing trust is unavailable. Check effects.keyProvider in aiwg.config and the existing delivery effect-ledger keyring (aiwg effect keys list); restore trust, then re-run aiwg doctor --probe-workers --qualify.',

@@ -22,6 +22,8 @@ import * as signingHost from '../../../src/effects/host.js';
 import { LedgerSigningKey } from '../../../src/effects/keys.js';
 import { prepareRoleHookSettings } from '../../../src/roles/launch.js';
 import { prepareInstalledWorkerInvocation } from '../../../src/models/worker-installation.mjs';
+import { EffectLedgerError } from '../../../src/effects/errors.js';
+import { HostRegistryError } from '../../../src/effects/host-registry/errors.mjs';
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -73,6 +75,54 @@ async function fixture() {
 function qualificationDigestRaw(value: string) { return `sha256:${createHash('sha256').update(value).digest('hex')}`; }
 
 describe('recorded approval maintenance', () => {
+  it.each(['load', 'sign', 'recheck'] as const)('preserves adoption and registry refusals during %s', async stage => {
+    for (const error of [new EffectLedgerError('usage', 'Approve this location once. Next: aiwg effect keys adopt --workspace /synthetic --interactive', 'host-adoption-required'),
+      new HostRegistryError('HOST_TRANSACTION_PENDING'),
+      new EffectLedgerError('integrity', 'HARDWARE_APPROVAL_LANE_REQUIRED', 'HARDWARE_APPROVAL_LANE_REQUIRED')]) {
+      const f = await fixture(), opened = signingHost.openLedger;
+      const ledger = opened(await signingHost.effectSession(f.cwd)), signer = await ledger.signer();
+      const dispose = vi.spyOn(signer, 'dispose');
+      if (stage === 'load') vi.spyOn(ledger, 'signer').mockRejectedValue(error);
+      else {
+        vi.spyOn(ledger, 'signer').mockResolvedValue(signer);
+        if (stage === 'sign') vi.spyOn(signer, 'sign').mockRejectedValue(error);
+        else vi.spyOn(ledger, 'signingPreflight').mockRejectedValue(error);
+      }
+      const selected = vi.spyOn(signingHost, 'openLedger').mockReturnValue(ledger);
+      try {
+        expect(await recordWorkerInstallation(f.instance, { cli: 'fixture', binding: f.binding, installation: f.installation }))
+          .toEqual({ status: 'DISABLED', reason: error.message, reasonCode: error instanceof EffectLedgerError ? error.reason : error.code });
+        if (stage !== 'load') expect(dispose).toHaveBeenCalledTimes(1);
+        await expect(access(path.join(f.config, 'worker-installations.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+      } finally { selected.mockRestore(); if (stage === 'load') await signer.dispose(); }
+    }
+  });
+  it.each(['missing-ring', 'locked', 'absent'] as const)('keeps generic key recovery advice for %s', async mode => {
+    const f = await fixture(), ledger = signingHost.openLedger(await signingHost.effectSession(f.cwd));
+    if (mode === 'missing-ring') await rm(ledger.paths().keyring);
+    else if (mode === 'absent') await rm(path.join(f.root, 'synthetic-ledger-key'));
+    else vi.spyOn(ledger, 'signer').mockRejectedValue(new EffectLedgerError('key-unavailable', `private ${mode} backend detail`, 'key-unavailable'));
+    const selected = vi.spyOn(signingHost, 'openLedger').mockReturnValue(ledger);
+    try {
+      const result = await recordWorkerInstallation(f.instance, { cli: 'fixture', binding: f.binding, installation: f.installation });
+      expect(result).toEqual({ status: 'DISABLED', reason: 'Worker qualification signing trust is unavailable. Check effects.keyProvider in aiwg.config, unlock or restore the existing effect-ledger key, and run aiwg effect keys init if its keyring is not initialized; then re-run aiwg doctor --probe-workers --qualify.' });
+      await expect(access(path.join(f.config, 'worker-installations.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally { selected.mockRestore(); }
+  });
+  it('retains typed trust failures through recorded installation listing and invocation diagnostics', async () => {
+    const f = await fixture();
+    expect(await recordWorkerInstallation(f.instance, { cli: 'fixture', binding: f.binding, installation: f.installation })).toMatchObject({ status: 'ENABLED' });
+    const error = new EffectLedgerError('usage', 'Next: aiwg effect keys adopt --workspace /synthetic --interactive', 'host-adoption-required');
+    const session = vi.spyOn(signingHost, 'effectSession').mockRejectedValue(error);
+    try {
+      await expect(loadRecordedWorkerInstallations({ registry: loadProviderModelCapabilities(), cwd: f.cwd })).rejects.toMatchObject({
+        message: expect.stringContaining(error.message), details: { rejections: [{ registration: 0,
+          reason: 'signature-trust-unavailable', reasonCode: 'host-adoption-required', message: error.message }] } });
+      try { await loadRecordedWorkerInstallations({ registry: loadProviderModelCapabilities(), cwd: f.cwd }); }
+      catch (failure) { expect(invocationOwner.workerInvocationDiagnostic(failure, '/request')).toMatchObject({
+        code: 'OG_ADAPTER_UNQUALIFIED', message: error.message }); }
+    } finally { session.mockRestore(); }
+  });
   it.each(['delayed', 'wrong-bytes', 'wrong-key', 'short', 'prehash'] as const)('awaits the %s software signer before saving qualification', async mode => {
     const f = await fixture(), opened = vi.mocked(signingHost.openLedger).getMockImplementation() ?? signingHost.openLedger;
     const signerLedger = opened(await signingHost.effectSession(f.cwd));

@@ -747,13 +747,13 @@ async function qualificationPayload(record, signedAt, projectDir, scope) {
   return Buffer.from(canonicalJson({ record: JSON.parse(JSON.stringify(body)), signedAt, projectDir, scope }), 'utf8');
 }
 
-async function qualificationSignatureFailure(record, trust) {
+async function qualificationSignatureFailure(record, trust, onTrustError = () => {}) {
   if (!record.signature) return 'signature-missing';
   const { keyid, sig, signedAt, projectDir, scope } = record.signature;
   if (typeof keyid !== 'string' || typeof sig !== 'string' || typeof signedAt !== 'string'
     || typeof projectDir !== 'string' || !path.isAbsolute(projectDir) || !scope) return 'signature-invalid';
   let keyring;
-  try { ({ keyring } = await trust(projectDir, scope)); } catch { return 'signature-trust-unavailable'; }
+  try { ({ keyring } = await trust(projectDir, scope)); } catch (error) { onTrustError((await import('./worker-installation-signer.js')).qualificationTrustDiagnostic(error)); return 'signature-trust-unavailable'; }
   const { checkSignature } = await import('../effects/keyring.js');
   const result = checkSignature(keyring, keyid, sig, qualificationPayloadType,
     await qualificationPayload(record, signedAt, projectDir, scope), signedAt);
@@ -808,7 +808,7 @@ export async function recordWorkerInstallation(instance, options) {
   const installation = structuredClone(options.installation);
   const result = await qualifyWorkerInstallation(instance, { ...installation, now: Date.now() });
   if (result.status !== 'ENABLED') return result;
-  const { signQualificationPayload, qualificationSigningCurrent } = await import('./worker-installation-signer.js');
+  const { signQualificationPayload, qualificationSigningCurrent, qualificationSigningFailure } = await import('./worker-installation-signer.js');
   let signingKey, keyring, signingProjectDir, signingLedger;
   try {
     signingProjectDir = await realpath(options.projectDir ?? installation.cwd);
@@ -818,7 +818,7 @@ export async function recordWorkerInstallation(instance, options) {
     signingKey = await trust.ledger.signer();
     const { activeKey } = await import('../effects/keyring.js');
     if (activeKey(keyring).keyid !== signingKey.keyid) throw new Error('inactive key');
-  } catch { await signingKey?.dispose(); return { status: 'DISABLED', reason: keyRecoveryMessage }; }
+  } catch (error) { await signingKey?.dispose(); return qualificationSigningFailure(error, keyRecoveryMessage); }
   try {
   const adapter = structuredClone(installation.adapter);
   adapter.invocationProfiles[installation.profile].installationQualification = {
@@ -848,9 +848,10 @@ export async function recordWorkerInstallation(instance, options) {
       const { checkSignature } = await import('../effects/keyring.js');
       if (checkSignature(keyring, signingKey.keyid, sig, qualificationPayloadType, payload, signedAt) !== 'ok') throw new Error('invalid signature');
       record.signature = { keyid: signingKey.keyid, sig, signedAt, projectDir: signingProjectDir, scope: keyring.scope };
-    } catch { return { status: 'DISABLED', reason: keyRecoveryMessage }; }
+    } catch (error) { return qualificationSigningFailure(error, keyRecoveryMessage); }
     stored.registrations = await retainWorkerApprovals(stored.registrations, record);
-    if (!await qualificationSigningCurrent(signingLedger, keyring, signingKey)) return { status: 'DISABLED', reason: keyRecoveryMessage };
+    try { if (!await qualificationSigningCurrent(signingLedger, keyring, signingKey)) return qualificationSigningFailure(null, keyRecoveryMessage); }
+    catch (error) { return qualificationSigningFailure(error, keyRecoveryMessage); }
     await writeWorkerInstallationStore(filename, stored, installation.workerWritableRoots);
     const { markSourceRecorded } = await import('../effects/key-source-cleanup.js');
     markSourceRecorded(signingKey);
@@ -863,12 +864,13 @@ export async function recordWorkerInstallation(instance, options) {
  * version, then load the same approved factory used by Ralph. */
 export async function loadRecordedWorkerInstallations({ registry, cwd, policy, parallelism, cli: requestedCli, storePath, storeDigest, precheckPolicy }) {
   const { WorkerPolicyError, WorkerQualificationPolicyError, parseProviderModelCapabilities } = await import('./provider-policy.js');
+  const { qualificationTrustRecovery } = await import('./worker-installation-signer.js');
   // Compiled TS modules load lazily so the managed launcher's ESM-only import chain stays minimal (#3851).
   const { workerQualificationPolicyDiagnostic } = await import('./worker-qualification-policy.js');
   const { workerQualificationEnvironmentError } = await import('./worker-qualification-environment.js');
   const { qualificationDigest } = await import('./qualification-digest.mjs');
-  // Only fixed stages, bounded indexes, signed policy summaries and environment names leave this boundary.
-  // Underlying errors can contain probe output, environment values or paths.
+  // Only fixed stages, signed summaries, environment names and public typed signing diagnostics leave this boundary.
+  // Untyped errors can contain probe output, environment values or paths.
   const rejections = [];
   const fail = () => {
     const environmentMismatch = workerQualificationEnvironmentError(rejections, stored?.registrations);
@@ -876,7 +878,7 @@ export async function loadRecordedWorkerInstallations({ registry, cwd, policy, p
     const mismatch = workerQualificationPolicyDiagnostic(rejections, stored?.registrations, policy);
     return mismatch ? new WorkerQualificationPolicyError(mismatch, rejections) : new WorkerPolicyError('OG_ADAPTER_UNQUALIFIED',
     `Trusted installation qualification is required (${[...new Set(rejections.map(row => row.reason))].join(', ')})${rejections.some(row => row.reason.startsWith('signature-'))
-      ? `. ${rejections.some(row => row.reason === 'signature-trust-unavailable') ? keyRecoveryMessage : requalifyMessage}` : ''}`,
+      ? `. ${rejections.some(row => row.reason === 'signature-trust-unavailable') ? qualificationTrustRecovery(rejections, keyRecoveryMessage) : requalifyMessage}` : ''}`,
     { rejections });
   };
   let reason = 'store-binding';
@@ -922,6 +924,7 @@ export async function loadRecordedWorkerInstallations({ registry, cwd, policy, p
     if ((parallelism && !Object.keys(parallelism.clis ?? {}).includes(record?.cli))
       || (requestedCli !== undefined && record?.cli !== requestedCli)) continue;
     reason = 'record-identity';
+    let trustDiagnostic;
     try {
       const { cli, binding, adapter } = record;
       if (!/^[a-z][a-z0-9-]{0,62}$/.test(cli)) throw fail();
@@ -930,7 +933,7 @@ export async function loadRecordedWorkerInstallations({ registry, cwd, policy, p
       // A conductor-pinned store digest also binds the original config source.
       // Framing from a worker cwd must never read that cwd's configuration.
       reason = await qualificationSignatureFailure(record, (projectDir, scope) => storePath === undefined
-        ? qualificationTrust(cwd) : qualificationTrust(projectDir, scope));
+        ? qualificationTrust(cwd) : qualificationTrust(projectDir, scope), diagnostic => { trustDiagnostic = diagnostic; });
       if (reason) throw fail();
       const installation = { ...record.installation, adapter, now: Date.now(), environment: {} };
       reason = 'environment-name';
@@ -1058,7 +1061,7 @@ export async function loadRecordedWorkerInstallations({ registry, cwd, policy, p
       // One rejected installation cannot grant authority or hide qualified peers.
       const failureReason = reason === 'module-registration' && error?.code === 'WORKER_ADAPTER_CONFLICT'
         ? 'adapter-conflict' : reason;
-      rejections.push({ registration, reason: failureReason });
+      rejections.push({ registration, reason: failureReason, ...trustDiagnostic });
       if (typeof record?.cli === 'string' && /^[a-z][a-z0-9-]{0,62}$/.test(record.cli)) qualificationFailures[record.cli] = failureReason;
     }
   }
