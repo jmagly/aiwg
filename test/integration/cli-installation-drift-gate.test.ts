@@ -180,6 +180,16 @@ describe('installation drift gate (#2559)', () => {
       expect(fs.readdirSync(configDir, { recursive: true })).toEqual(before);
     });
 
+    it('blocks a dashed mutating alias whose flag value names a read-only command', { timeout: CLI_TEST_TIMEOUT }, () => {
+      const configDir = makeConfig();
+      const identity = fs.readFileSync(path.join(configDir, 'installation.json'));
+      const result = runCli(['--refresh', '--frameworks', 'status', '--dry-run'], configDir);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('update and refresh are blocked');
+      expect(result.stderr).not.toContain('is read-only and continues');
+      expect(fs.readFileSync(path.join(configDir, 'installation.json'))).toEqual(identity);
+    });
+
     it('blocks a representative mutation with AIWG_INSTALLATION_DRIFT semantics', { timeout: CLI_TEST_TIMEOUT }, () => {
       const result = runCli(['use', 'all', '--dry-run'], makeConfig());
       expect(result.exitCode).toBe(1);

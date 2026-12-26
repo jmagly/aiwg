@@ -519,11 +519,13 @@ function isRecoverySafeCommand(args) {
   if (isReadOnlyReport(args)) return true;
   // Version aliases are commands only in the router's first argument slot.
   if (args[0] === '--version' || args[0] === '-version') return true;
-  const command = args.find((arg) => !arg.startsWith('-'));
+  // The router dispatches on the first token, including dashed aliases
+  // (`--refresh`, `-doctor`); a later bare word is a flag value, never the command.
+  const command = (args[0] ?? '').replace(/^-{1,2}/, '');
   if (!command) return false;
   if (RECOVERY_SAFE_COMMANDS.has(command)) return true;
   if (command === 'index') {
-    const sub = args.slice(args.indexOf(command) + 1).find((arg) => !arg.startsWith('-'));
+    const sub = args.slice(1).find((arg) => !arg.startsWith('-'));
     return sub !== undefined && RECOVERY_SAFE_INDEX_SUBCOMMANDS.has(sub);
   }
   return false;
