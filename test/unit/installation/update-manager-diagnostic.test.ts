@@ -6,6 +6,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { assertInstallationUpdateManager, createInstallationIdentity, inspectInstallation, saveInstallationIdentity, switchInstallation } from '../../../src/installation/manager.mjs';
 import type { InstallationStatus } from '../../../src/installation/manager.mjs';
+import { withPlatform } from '../../helpers/windows-simulation.mjs';
 
 const roots: string[] = [];
 afterEach(() => { vi.restoreAllMocks(); roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })); });
@@ -18,24 +19,16 @@ function diagnostic(root: string): string {
 describe('missing manager recovery diagnostic', () => {
   it.each(['$(Write-Output injected)', '`whoami`', '%VAR%', 'a path with spaces', "owner's path"])(
     'quotes %s as a literal PowerShell argument', root => {
-      const descriptor = Object.getOwnPropertyDescriptor(process, 'platform')!;
-      try {
-        Object.defineProperty(process, 'platform', { value: 'win32' });
-        const message = diagnostic(root);
-        expect(message).toContain('PowerShell');
-        const quoted = message.match(/switch --root (.*) --method npm/)![1];
-        expect(quoted).toBe(`'${root.replaceAll("'", "''")}'`);
-        expect(quoted.slice(1, -1).replaceAll("''", "'")).toBe(root);
-      } finally { Object.defineProperty(process, 'platform', descriptor); }
+      const message = withPlatform('win32', () => diagnostic(root));
+      expect(message).toContain('PowerShell');
+      const quoted = message.match(/switch --root (.*) --method npm/)![1];
+      expect(quoted).toBe(`'${root.replaceAll("'", "''")}'`);
+      expect(quoted.slice(1, -1).replaceAll("''", "'")).toBe(root);
     });
 
   it('keeps POSIX apostrophe escaping', () => {
-    const descriptor = Object.getOwnPropertyDescriptor(process, 'platform')!;
-    try {
-      Object.defineProperty(process, 'platform', { value: 'linux' });
-      expect(diagnostic("/a path/owner's $(literal)`%VAR%"))
-        .toContain("--root '/a path/owner'\\''s $(literal)`%VAR%' --method npm");
-    } finally { Object.defineProperty(process, 'platform', descriptor); }
+    expect(withPlatform('linux', () => diagnostic("/a path/owner's $(literal)`%VAR%")))
+      .toContain("--root '/a path/owner'\\''s $(literal)`%VAR%' --method npm");
   });
 
   it('documents the channel and notification defaults restored by switch', () => {

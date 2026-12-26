@@ -16,7 +16,7 @@ import { deploymentAuthorized } from './deployment-authorization-context.js';
  */
 
 import { loadRegistry, type LoadedRegistry } from '../extensions/loader.js';
-import { assertCanonicalInstallation, assertInstallationUpdateManager, requiresInstallationUpdate } from '../installation/manager.mjs';
+import { assertInstallationUpdateManager, inspectInstallation, requiresInstallationUpdate } from '../installation/manager.mjs';
 import { getPackageRoot, getFrameworkRoot } from '../channel/manager.mjs';
 import type { HandlerContext } from './handlers/types.js';
 import { HookRegistry, HookExecutor } from './hooks/index.js';
@@ -107,12 +107,11 @@ export async function run(
     if (report.totals.errors) process.exit(1);
     return;
   }
-  // API callers bypass the launcher; refuse before authorization previews or deployment effects.
+  // API callers bypass the launcher; refuse a missing package manager before
+  // authorization previews or deployment effects. Read-only: never records an
+  // installation identity here (drift stays with the launcher and handlers).
   if (requiresInstallationUpdate(args)) {
-    const dryRun = args.includes('--dry-run');
-    const installation = assertCanonicalInstallation({ actualRoot: getPackageRoot(),
-      createIfMissing: !dryRun, allowUnrecorded: dryRun });
-    assertInstallationUpdateManager(installation);
+    assertInstallationUpdateManager(inspectInstallation({ actualRoot: getPackageRoot(), createIfMissing: false }));
   }
   if (!deploymentAuthorized()) {
     const governing = await deploymentGoverningProject(args[0], args.slice(1), options.cwd ?? process.cwd());
