@@ -1,7 +1,8 @@
 // Each qualification outcome has a real synthetic-TLS pass and an independent failure.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { performance } from 'node:perf_hooks';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { transitHttpsFixture } from '../../fixtures/effects/transit-https.js';
 import { enableTransitQualificationFixture } from '../../fixtures/effects/transit-qualification.js';
 import { transitSignerProvider, TRANSIT_UNSAFE_ENV } from '../../../src/effects/transit-signer.js';
@@ -73,6 +74,12 @@ it('measurement modules import no alternate HTTP client', () => {
     expect(readFileSync(file, 'utf8')).not.toMatch(/(?:from|import\()\s*['"](?:node:)?(?:https?|tls|net)|\bfetch\(/);
   }
   expect(readFileSync('src/effects/transit-signer.ts', 'utf8')).toContain('signingOpenBaoTransport(provider.origin, ca)');
+});
+it('keeps the measurement-only registered client confined to the foreground qualification runner', () => {
+  const references = ['src', 'tools'].flatMap(root => readdirSync(resolve(root), { recursive: true, withFileTypes: true })
+    .filter(file => file.isFile() && /\.(ts|mjs)$/.test(file.name)).map(file => join(file.parentPath, file.name)))
+    .filter(path => readFileSync(path, 'utf8').includes('unqualifiedTransitMeasurementProvider'));
+  expect(references.sort()).toEqual(['src/effects/registered-transit.ts', 'tools/security/transit/run.mjs'].map(path => join(process.cwd(), path)).sort());
 });
 
 it('fails an actually measured audit pair above the 8000 ms budget', async () => {

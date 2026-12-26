@@ -1,6 +1,6 @@
 // Public writer, consent, protected evidence and refusal paths in an isolated account.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { publicRegistrationFixture } from '../../fixtures/effects/public-registration.js';
 import { transitHttpsFixture } from '../../fixtures/effects/transit-https.js';
@@ -9,6 +9,9 @@ import { parseTransitArguments, qualifyTransit, main } from '../../../tools/secu
 import { readRegistry } from '../../../src/effects/host-registry/store.mjs';
 import { digest } from '../../../src/effects/host-registry/files.mjs';
 import { TRANSIT_UNSAFE_ENV } from '../../../src/effects/transit-signer.js';
+import { registeredTransitCa } from '../../../src/effects/host-registry/transit-qualification.js';
+import { runtime } from '../../../src/effects/host-registry/runtime.mjs';
+import { canonicalBytes } from '../../../src/effects/host-registry/json.mjs';
 let h: Awaited<ReturnType<typeof publicRegistrationFixture>>, f: Awaited<ReturnType<typeof transitHttpsFixture>>;
 let options: any;
 beforeEach(async () => {
@@ -92,4 +95,120 @@ it('refuses an active subsystem and unsafe evidence directory before network', a
   chmodSync(options['evidence-dir'], 0o755);
   await expect(qualifyTransit(options)).rejects.toThrow(/REGISTRY_DIRECTORY_MODE|TRANSIT_EVIDENCE_DIRECTORY_UNSAFE/);
   expect(f.operations).toEqual([]);
+});
+it.each(['account', 'account-nested', 'security', 'qualification', 'workspace-root', 'workspace', 'other-workspace', 'symlink', 'workspace-symlink'])(
+  'refuses reserved %s evidence before consent, network or writes', async kind => {
+    const account = join(h.home, '.config/aiwg'), security = join(account, 'security');
+    const paths: Record<string, string> = { account, 'account-nested': join(account, 'review'), security, qualification: join(security, 'qualification'),
+      'workspace-root': join(h.workspace, '.aiwg'), workspace: join(h.workspace, '.aiwg/review'), 'other-workspace': join(h.home, 'other/.aiwg/evidence'),
+      symlink: join(h.home, 'linked-evidence'), 'workspace-symlink': join(h.home, 'linked-workspace') };
+    const directory = paths[kind];
+    if (kind.includes('symlink')) symlinkSync(kind === 'symlink' ? security : join(h.workspace, '.aiwg'), directory);
+    else mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const confirm = vi.fn(), before = readdirSync(security), original = await readRegistry();
+    await expect(qualifyTransit({ ...options, 'evidence-dir': directory }, { interaction: { confirm } })).rejects.toThrow('TRANSIT_EVIDENCE_DIRECTORY_RESERVED');
+    expect(confirm).not.toHaveBeenCalled(); expect(f.operations).toEqual([]);
+    expect(readdirSync(security)).toEqual(before); expect((await readRegistry()).digest).toBe(original.digest);
+  });
+it.each([
+  ...TRANSIT_UNSAFE_ENV.map(name => [name, 'synthetic']),
+  ['NODE_PATH', '/synthetic'], ['NODE_OPTIONS', '--require synthetic'], ['LD_PRELOAD', '/synthetic'], ['LD_LIBRARY_PATH', '/synthetic'],
+  ['DYLD_INSERT_LIBRARIES', '/synthetic'], ['SSLKEYLOGFILE', '/synthetic'], ['AIWG_CONFIG', '/synthetic'],
+  [['AIWG', 'EFFECT', 'LEDGER', 'TEST', 'KEY'].join('_'), 'synthetic'], ['NODE_USE_ENV_PROXY', '1'], ['NODE_DEBUG', 'https'],
+  ['NODE_TLS_REJECT_UNAUTHORIZED', '0'], ['AIWG_ROLE_BOUNDARY', ''],
+])('preflights unsafe %s before context, consent, network or evidence', async (name, value) => {
+  vi.stubEnv(name, value); const confirm = vi.fn();
+  const contextRead = vi.spyOn(runtime.fs, 'readFileSync');
+  await expect(qualifyTransit(options, { interaction: { confirm } })).rejects.toThrow(/UNSAFE_SIGNING_ENVIRONMENT|ROLE_BOUNDARY_REFUSED|OpenBao transit: configuration|Unset /);
+  expect(confirm).not.toHaveBeenCalled(); expect(f.operations).toEqual([]); expect(readdirSync(options['evidence-dir'])).toEqual([]);
+  expect(contextRead.mock.calls.some(([path]) => String(path).endsWith('key-registry.json'))).toBe(false);
+});
+it('atomically renames complete evidence files', async () => {
+  const rename = vi.spyOn(runtime.fs, 'renameSync');
+  await qualifyTransit(options, { interaction: { confirm: async () => {} } });
+  const evidenceRenames = rename.mock.calls.filter(([, to]) => String(to).startsWith(options['evidence-dir']));
+  expect(evidenceRenames).toHaveLength(2);
+  expect(evidenceRenames.every(([from, to]) => String(from).endsWith('.tmp') && String(to).endsWith('.json'))).toBe(true);
+  expect(readdirSync(options['evidence-dir']).every(name => name.endsWith('.json'))).toBe(true);
+});
+it('failed atomic evidence publication leaves no partial report or temporary file', async () => {
+  const original = runtime.fs.writeFileSync;
+  vi.spyOn(runtime.fs, 'writeFileSync').mockImplementation((...args: any[]) => {
+    if (typeof args[0] === 'number') { original(args[0], 'partial'); throw new Error('SYNTHETIC_WRITE_FAILURE'); }
+    return (original as any)(...args);
+  });
+  await expect(qualifyTransit(options, { interaction: { confirm: async () => {} } })).rejects.toThrow('SYNTHETIC_WRITE_FAILURE');
+  expect(readdirSync(options['evidence-dir'])).toEqual([]);
+});
+it('SIGINT aborts measurements, removes the handler and saves no partial evidence', async () => {
+  const once = process.once.bind(process); let interrupt: (() => void) | undefined;
+  vi.spyOn(process, 'once').mockImplementation(((name: string, callback: any) => {
+    if (name === 'SIGINT') { interrupt = callback; return process; }
+    return once(name, callback);
+  }) as any);
+  const remove = vi.spyOn(process, 'removeListener'), previous = f.state.intercept;
+  f.state.intercept = (path, response) => { if (path.includes('/sys/health')) interrupt!(); return previous(path, response); };
+  await expect(qualifyTransit(options, { interaction: { confirm: async () => {} } })).rejects.toThrow('TRANSIT_QUALIFICATION_CANCELLED');
+  expect(remove).toHaveBeenCalledWith('SIGINT', interrupt);
+  expect(readdirSync(options['evidence-dir'])).toEqual([]); expect(f.operations.some(op => op.includes('/sign/'))).toBe(false);
+  expect((await readRegistry()).registry.providers.find(p => p.id === f.provider.id)?.qualification).toBeNull();
+});
+it('grant-required stages a measured accepted record and an executable grant handoff without registering', async () => {
+  const before = await readRegistry(); before.registry.projects[0].adminPolicy = 'grant-required';
+  writeFileSync(join(h.home, '.config/aiwg/security/key-registry.json'), canonicalBytes(before.registry));
+  const staged = await readRegistry(), words: string[] = [], displays: string[] = [];
+  const result = await qualifyTransit(options, { interaction: { confirm: async (display: string, word: string) => { displays.push(display); words.push(word); } } });
+  expect(result.status).toBe('not-yet-registered'); expect(result.exitCode).toBe(0);
+  expect(result.registrationCommand).toContain('aiwg effect keys register');
+  expect(result.registrationCommand).toBe(`aiwg effect keys register --workspace ${h.workspace} --grant "$GRANT"`);
+  expect(result.registrationPreviewCommand).toContain(result.record.path); expect(result.registrationPreviewCommand).toContain('--record-kind qualification');
+  expect(result.registrationPreviewCommand).toContain(staged.digest); expect(result.registrationPreviewCommand).toContain('--dry-run');
+  expect(words).toEqual(['qualify-transit', 'accept-qualification']); expect(displays[0]).toContain('Grant-required');
+  expect((await readRegistry()).digest).toBe(staged.digest); expect(readFileSync(result.record.path).length).toBeGreaterThan(0);
+});
+it('prints the accepted saved path even when final registration consent fails', async () => {
+  const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true), stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+  const args = Object.entries(options).flatMap(([name, value]) => name === 'interactive' ? ['--interactive'] : ['--' + name, String(value)]);
+  const status = await main(args, { interaction: { confirm: async (_display: string, word: string) => {
+    if (word.startsWith('sha256:')) throw new Error('OPERATOR_CONSENT_DECLINED');
+  } } });
+  expect(status).toBe(2); expect(stderr).toHaveBeenCalledWith('OPERATOR_CONSENT_DECLINED\n');
+  const records = readdirSync(options['evidence-dir']).map(name => join(options['evidence-dir'], name));
+  const record = records.find(path => JSON.parse(readFileSync(path, 'utf8')).kind === 'transit')!;
+  expect(record).toBeTruthy(); expect(stdout.mock.calls.flat().join('')).toContain(record);
+  expect((await readRegistry()).registry.providers.find(p => p.id === f.provider.id)?.qualification).toBeNull();
+});
+it('requalifies stale runtime evidence on an active binding without changing pins, routine or ledger history', async () => {
+  const confirm = async () => {};
+  const initial = await qualifyTransit(options, { interaction: { confirm } });
+  writeFileSync(h.configPath, JSON.stringify({ effects: { tenant: 'local', project: 'fixture' } }));
+  for (const command of ['enroll', 'init']) {
+    const args = [command, '--workspace', h.workspace, '--subsystem', 'job'];
+    if (command === 'enroll') args.push('--routine-ref', f.provider.id);
+    const result = await h.run([...args, '--expected-registry-digest', (await readRegistry()).digest, '--interactive']);
+    expect(result.exitCode, JSON.stringify(result.body)).toBe(0);
+  }
+  await expect(qualifyTransit(options)).rejects.toThrow('TRANSIT_ALREADY_QUALIFIED');
+  const before = await readRegistry(), previous = process.version;
+  const snapshots = (root: string): Record<string, string> => Object.fromEntries(readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter(row => row.isFile()).map(row => { const path = join(row.parentPath, row.name); return [path, digest(readFileSync(path))]; }));
+  const ledgerBefore = snapshots(join(h.workspace, '.aiwg/effects'));
+  const oldProvider = before.registry.providers.find(p => p.id === f.provider.id)!;
+  const displays: string[] = [];
+  try {
+    Object.defineProperty(process, 'version', { value: 'v99.0.0', configurable: true });
+    expect(() => registeredTransitCa(oldProvider as any, before.registry)).toThrow('TRANSIT_QUALIFICATION_CHANGED');
+    const result = await qualifyTransit(options, { interaction: { confirm: async (display: string) => { displays.push(display); } } });
+    expect(result.status).toBe('completed'); expect(result.record.digest).not.toBe(initial.record.digest);
+    const after = await readRegistry(), provider = after.registry.providers.find(p => p.id === f.provider.id)!;
+    expect(provider).toEqual({ ...oldProvider, qualification: { digest: result.record.digest } });
+    expect(after.registry.projects).toEqual(before.registry.projects); expect(snapshots(join(h.workspace, '.aiwg/effects'))).toEqual(ledgerBefore);
+    expect(() => registeredTransitCa(provider as any, after.registry)).not.toThrow();
+    expect(displays[0]).toContain('requalification'); expect(displays[0]).toContain(`${before.registry.projects[0].id}/job`);
+    const plan = JSON.parse(displays.at(-1)!).plan;
+    expect(plan.transitQualification).toMatchObject({ action: 'requalification', previousDigest: initial.record.digest,
+      bindings: [{ projectId: before.registry.projects[0].id, subsystem: 'job' }] });
+    expect(plan.inputPreimages).toContainEqual({ path: join(h.home, '.config/aiwg/security/qualification', initial.record.digest.slice(7) + '.json'), digest: initial.record.digest });
+    await expect(qualifyTransit(options)).rejects.toThrow('TRANSIT_ALREADY_QUALIFIED');
+  } finally { Object.defineProperty(process, 'version', { value: previous, configurable: true }); }
 });

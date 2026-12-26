@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { installHostRegistryUnitAccount } from '../../../helpers/host-registry-account.mjs';
 import { manager } from '../../../fixtures/effects/key-source-inputs.js';
 import { emptyRegistry, objectDigest } from '../../../../src/effects/host-registry/operation.js';
-import { transitResourcesDigest } from '../../../../src/effects/host-registry/transit-qualification.js';
+import { sourceResourcesDigest } from '../../../../src/effects/host-registry/source-resources.js';
 import { assertSourceQualification, validateSourceQualification, SOURCE_OUTCOMES, SOURCE_PRODUCT_QUALIFIED } from '../../../../src/effects/host-registry/source-qualification.js';
 let home: string, restore: () => void;
 beforeEach(() => { home = mkdtempSync(join(tmpdir(), 'source-qualification-')); restore = installHostRegistryUnitAccount(home, undefined, { allowTmpfs: true }); });
@@ -15,7 +15,7 @@ function fixture(kind: 'onepassword' | 'bitwarden' = 'onepassword') {
   const provider = manager(kind), registry = emptyRegistry(); registry.providers = [provider];
   const { qualification: _, ...config } = provider;
   const record = { schemaVersion: 'aiwg.host-key-qualification.v1', kind, providerId: provider.id,
-    providerConfigDigest: objectDigest(config), resourcesDigest: transitResourcesDigest(registry), toolClosureDigest: objectDigest(registry.tools),
+    providerConfigDigest: objectDigest(config), resourcesDigest: sourceResourcesDigest(registry), toolClosureDigest: objectDigest(registry.tools),
     runtimeVersion: process.version, kernelVersion: release(), productVersion: 'synthetic-shape-only', productMode: kind === 'onepassword' ? 'service-account' : 'dedicated-account',
     uid: process.getuid!(), ipcScope: 'synthetic-no-qualification', budgetMs: 8000, measuredMaxMs: 1200, readMaxMs: 800, cleanupMaxMs: 100,
     outcomes: SOURCE_OUTCOMES.map(id => ({ id, status: 'passed', durationMs: 1, evidenceDigest: `sha256:${'1'.repeat(64)}` })), acceptedAt: new Date().toISOString() };

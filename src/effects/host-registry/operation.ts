@@ -52,6 +52,7 @@ export function operationOutput(prepared: PreparedOperation, dryRun: boolean): H
     reapprovalRequired: plan.reapprovalRequired, earlierApprovalsPreserved: !plan.reapprovalRequired.length, localAuthority: !dryRun && !['retire', 'unenroll'].includes(plan.operation) && !!project.acceptedRoot,
     status: dryRun ? 'draft' : plan.operation === 'adopt' ? 'adopted' : 'installed' });
   if (plan.retirementAuthorization) result.retirementAuthorization = plan.retirementAuthorization;
+  if (plan.transitQualification) result.reasonDetail = `Transit ${plan.transitQualification.action} for ${plan.transitQualification.providerId}; bound projects/subsystems: ${plan.transitQualification.bindings.map(b => `${b.projectId}/${b.subsystem}`).join(', ') || 'none'}.`;
   if (plan.operation === 'adopt' && project.acceptedRoot) result.reasonDetail = adoptionApprovalMessage(plan.reapprovalRequired);
   if (plan.strictActivation) result.reasonDetail = 'Strict independent approvals are enabled by this one-way transaction. Listed approvals require native approval again. Legacy positive approvals cannot be restored by removing a provider or lowering a format version.';
   if (plan.repin) result.reasonDetail = `Review all ${plan.repin.changedDelegations.length} delegation changes in the repin plan; earlier approvals remain bound by delegation ID.`;

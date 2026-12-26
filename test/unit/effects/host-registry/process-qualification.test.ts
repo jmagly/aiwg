@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { release } from 'node:os';
 import { installHostRegistryUnitAccount } from '../../../helpers/host-registry-account.mjs';
 import { registeredProcessTool, PROCESS_QUALIFICATION_OUTCOMES } from '../../../../src/effects/host-registry/process-qualification.js';
-import { transitResourcesDigest } from '../../../../src/effects/host-registry/transit-qualification.js';
+import { sourceResourcesDigest } from '../../../../src/effects/host-registry/source-resources.js';
 import { emptyRegistry, objectDigest } from '../../../../src/effects/host-registry/operation.js';
 import { digest } from '../../../../src/effects/host-registry/files.mjs';
 import { processFixture } from '../process-signer-helpers.js';
@@ -17,7 +17,7 @@ beforeEach(() => {
   provider = fixture.record(); registry.providers = [provider]; registry.tools = [fixture.tool];
   const { qualification: _qualification, ...configuration } = provider;
   record = { schemaVersion: 'aiwg.host-key-qualification.v1', kind: 'plugin', providerId: provider.id, providerConfigDigest: objectDigest(configuration),
-    resourcesDigest: transitResourcesDigest(registry), runtimeVersion: process.version, kernelVersion: release(), protocol: 'aiwg-signer.v1',
+    resourcesDigest: sourceResourcesDigest(registry), runtimeVersion: process.version, kernelVersion: release(), protocol: 'aiwg-signer.v1',
     budgetMs: 8000, measuredMaxMs: 100, acceptedAt: new Date(Date.now() - 1000).toISOString(),
     outcomes: PROCESS_QUALIFICATION_OUTCOMES.map(id => ({ id, status: 'passed', durationMs: 1, evidenceDigest: `sha256:${'1'.repeat(64)}` })) };
 });

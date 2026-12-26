@@ -12,6 +12,7 @@ import { validateSourceQualification } from './source-qualification.js';
 import { assertRoutineKeySeparation } from './strict-key-separation.js';
 import { loadApprovalSigner } from '../approval-signer.js';
 import { validateTransitRegistration } from './transit-registration.js';
+import { transitRegistrationReview, transitRegistrationPreimage } from './transit-registration-review.js';
 import { isExportedSource } from '../key-sources.js';
 import { matchedProjectTrust } from './live-trust.js';
 import { assertArchiveIntact } from './history.js';
@@ -64,6 +65,12 @@ export function validateSourceRegistration(prepared: PreparedOperation): void {
     const provider = changedProviders[0], old = expected.providers.find(p => p.id === provider.id);
     qualifiedProviderId = provider.id;
     if (!old || !provider.qualification || !isExportedSource(provider) && !['keychain', 'transit'].includes(provider.kind)) throw new Error('SOURCE_QUALIFICATION_PROVIDER_REQUIRED');
+    if (old.kind === 'transit') {
+      const caDigest = digest(checkedFile(old.caFile, accountPaths().account.uid, 64 * 1024));
+      const preimages = transitRegistrationPreimage(old, view.registry, caDigest);
+      if (objectDigest(plan.transitQualification) !== objectDigest(transitRegistrationReview(old, view.registry))
+        || preimages.some(before => !plan.inputPreimages.some(input => objectDigest(input) === objectDigest(before)))) throw new Error('TRANSIT_REQUALIFICATION_PLAN_CHANGED');
+    } else if (plan.transitQualification) throw new Error('TRANSIT_REQUALIFICATION_PLAN_CHANGED');
     old.qualification = provider.qualification;
     const file = files[0];
     if (file.before !== null || !file.after || file.path !== join(accountPaths().security, 'qualification', provider.qualification.digest.slice(7) + '.json')
@@ -86,6 +93,7 @@ export function validateSourceRegistration(prepared: PreparedOperation): void {
       addGuards(expected, provider);
     }
   }
+  if (plan.transitQualification && (!qualifiedProviderId || registry.providers.find(p => p.id === qualifiedProviderId)?.kind !== 'transit')) throw new Error('TRANSIT_REQUALIFICATION_PLAN_CHANGED');
   if (objectDigest(expected) !== objectDigest(registry)) throw new Error('SOURCE_REGISTRATION_MIXED_MUTATION');
   const scope = sourceRegistrationScope(view.registry, plan.projectId, qualifiedProviderId);
   if (!scope.affectedProjects.some(row => row.projectId === plan.projectId)
@@ -130,6 +138,13 @@ export async function prepareSourceRegistration(args: RegistryArgs, input?: Buff
     }
   }
   const plan = newPlan('register', project, view, registry, ''); plan.inputPreimages.push({ path, digest: digest(bytes) });
+  if (kind === 'qualification') {
+    const old = view.registry.providers.find(p => p.id === qualifiedProviderId)!;
+    if (old.kind === 'transit') {
+      plan.transitQualification = transitRegistrationReview(old, view.registry);
+      plan.inputPreimages.push(...transitRegistrationPreimage(old, view.registry, digest(checkedFile(old.caFile, accountPaths().account.uid, 64 * 1024))));
+    }
+  }
   Object.assign(plan, sourceRegistrationScope(view.registry, project.id, qualifiedProviderId));
   const prepared: PreparedOperation = { registry, view, project, files, plan, recheck: () => recheckLoadedOperation(prepared) };
   prepared.beforeCommit = () => verifySourceRegistration(prepared);

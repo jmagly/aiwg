@@ -28,6 +28,14 @@ describe('aiwg effect documentation', () => {
   const man = read('man/aiwg.1');
   const help = effectUsage();
 
+  it('documents the transit build prerequisite, third consent and grant staging', () => {
+    const transit = read('docs/cli/trust-reference.md').split('## OpenBao transit signing')[1].split('## Prepare a first root')[0];
+    expect(transit).toContain('npm run build:cli'); expect(transit).toContain('`dist/`');
+    expect(transit).toContain('third confirmation'); expect(transit).toContain('full plan digest');
+    expect(transit).toContain('not-yet-registered'); expect(transit).toContain('--grant "$GRANT"');
+    expect(transit).toContain('requalification'); expect(transit).toContain('Resolved symlink');
+  });
+
   it('lists every subcommand in the help text, the reference and the man page', () => {
     expect(section).not.toBe('');
     for (const sub of EFFECT_SUBCOMMANDS) {

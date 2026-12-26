@@ -2,6 +2,12 @@
 import type * as T from './schema-types.js';
 import type { ArtifactRevocation } from '../../security/artifact-trust-types.js';
 
+export type HostSignatureProgress = {
+  "oldQuorum": T.HostQuorumProgress | null;
+  "newQuorum": T.HostQuorumProgress | null;
+  "missingPossession": Array<T.HostId>;
+};
+
 export type HostPublicOutput = {
   "kind": "draft" | "root" | "signing-bytes" | "public-key";
   "operatorPath": T.HostPath | null;

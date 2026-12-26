@@ -14,6 +14,7 @@ let home: string, restore: () => void, provider: TransitProvider, record: HostTr
 const caDigest = `sha256:${'1'.repeat(64)}`;
 const registry = emptyRegistry();
 beforeEach(() => {
+  Object.assign(registry, emptyRegistry());
   home = mkdtempSync(join(tmpdir(), 'transit-qualification-')); restore = installHostRegistryUnitAccount(home, undefined, { allowTmpfs: true });
   provider = { id: 'transit', kind: 'transit', publicSpkiDer: generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
     qualification: null, escrowLocations: [], interaction: 'none', origin: 'https://bao.example', caFile: join(home, 'ca.pem'), mount: 'transit', key: 'ledger', keyVersion: 1,
@@ -21,7 +22,7 @@ beforeEach(() => {
   registry.providers = [provider]; registry.credentialInputs = [{ id: 'token', kind: 'private-file', path: join(home, 'token') }];
   const { qualification: _qualification, ...config } = provider;
   record = { schemaVersion: 'aiwg.host-key-qualification.v1', kind: 'transit', providerId: 'transit', providerConfigDigest: objectDigest(config),
-    resourcesDigest: transitResourcesDigest(registry), caDigest, runtimeVersion: process.version, kernelVersion: release(), clientVersion: 'node-https-v1',
+    resourcesDigest: transitResourcesDigest(registry, provider), caDigest, runtimeVersion: process.version, kernelVersion: release(), clientVersion: 'node-https-v1',
     serverVersion: 'OpenBao v2.5.0', budgetMs: 8000, measuredMaxMs: 1200, acceptedAt: new Date(Date.now() - 1000).toISOString(),
     outcomes: TRANSIT_QUALIFICATION_OUTCOMES.map(id => ({ id, status: 'passed', durationMs: 1, evidenceDigest: caDigest })) };
 });
@@ -54,4 +55,9 @@ it('refuses changed input coordinates even with the same provider', () => {
 });
 it('checks the evidence content digest before parsing', () => {
   const file = save(); writeFileSync(file, '{}'); expect(() => assertTransitQualification(provider, registry, caDigest)).toThrow('TRANSIT_QUALIFICATION_CHANGED');
+});
+it('does not inspect an unrelated native credential tool when validating transit', () => {
+  save();
+  registry.credentialInputs.push({ id: 'unrelated-native', kind: 'native', service: 'aiwg.effect-signing.inputs', account: 'input/unrelated-native', toolRef: 'unavailable' });
+  expect(() => assertTransitQualification(provider, registry, caDigest)).not.toThrow();
 });

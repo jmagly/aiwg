@@ -74,7 +74,8 @@ export async function recheckEnrollment(prepared: PreparedOperation): Promise<vo
   next.routine = prepared.project.routine; next.dormantSubsystems = prepared.project.dormantSubsystems; next.formatFloors = prepared.project.formatFloors;
   if (objectDigest(expected) !== objectDigest(prepared.registry)) throw new Error('MIXED_ROUTINE_ENROLLMENT_REFUSED');
   if (!sameDirectoryIdentity(old.workspace, directoryIdentity(old.workspace.path)) || !sameDirectoryIdentity(old.artifactRoot, directoryIdentity(old.artifactRoot.path)) || old.gitDir && !sameDirectoryIdentity(old.gitDir, directoryIdentity(old.gitDir.path))) throw new Error('HOST_PROJECT_IDENTITY_CHANGED');
-  for (const binding of Object.values(prepared.project.routine)) {
+  for (const [subsystem, binding] of Object.entries(prepared.project.routine)) {
+    if (objectDigest(binding) === objectDigest(old.routine[subsystem as keyof typeof old.routine] ?? null)) continue;
     const provider = prepared.registry.providers.find(p => p.id === binding!.providerRef)!;
     if (provider.kind === 'transit') {
       if (!provider.qualification) throw new Error('TRANSIT_QUALIFICATION_REQUIRED');

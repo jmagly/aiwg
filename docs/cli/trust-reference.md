@@ -20,6 +20,9 @@ Transit is optional. Use file routine keys and a separate file approval key for
 normal local setup; those paths need no transit qualification. After registering
 protected credential inputs and a provider with `qualification:null`, run:
 
+From a source checkout, run `npm run build:cli` first: the Node tool needs the
+compiled `dist/` modules. Packaged installs already include those modules.
+
 ```bash
 node "$AIWG_ROOT/tools/security/qualify-transit.mjs" --workspace "$WORKSPACE" \
   --provider-ref "$PROVIDER" --subsystem job --evidence-dir "$EVIDENCE" \
@@ -27,15 +30,27 @@ node "$AIWG_ROOT/tools/security/qualify-transit.mjs" --workspace "$WORKSPACE" \
 ```
 
 All inputs have flags; `--help` opens no network connection. EVIDENCE must already
-be account-owned mode 0700 beneath protected ancestors. The subsystem must be
-dormant. Register all prerequisites first. The person types `qualify-transit` to
+be account-owned mode 0700 beneath protected ancestors, outside the account
+`~/.config/aiwg` tree (including security/qualification) and every workspace
+`.aiwg` control tree. Resolved symlink paths cannot bypass this restriction.
+For initial qualification the subsystem must be dormant. Register prerequisites first. The person types `qualify-transit` to
 start and reviews the public report, hashes and ten-minute acceptance deadline.
 Only the exact word `accept-qualification` accepts it. The existing
 `aiwg effect keys register --record-kind qualification` prepare/authorize writer
 publishes the record and its reference together. No hand-authored evidence is
 needed. A declined, expired, failed or changed run cannot attach qualification.
+For terminal-or-grant projects, a third confirmation asks for the full plan digest
+(`sha256:...`) before the authorized transaction publishes anything.
 The ordinary administrative policy still applies; this foreground tool cannot
-bypass a grant-required workspace. Enrollment remains a separate preview:
+bypass a grant-required workspace. For `grant-required`, it saves the accepted
+record, exits 0 with `not-yet-registered`, and prints its path and the exact
+`aiwg effect keys register --record-kind qualification` preview with `--dry-run`.
+Run the preview, obtain a grant for its saved plan digest, set GRANT to that ID,
+and run the printed `register --workspace ABS --grant "$GRANT"` command.
+The grant selects the saved proposal; omit mutable record-file/record-kind flags
+from that apply command.
+If final registration fails, the saved record path is still printed.
+Enrollment remains a separate preview:
 
 ```bash
 aiwg effect keys inspect --workspace "$WORKSPACE" --json
@@ -46,7 +61,17 @@ aiwg effect keys enroll --workspace "$WORKSPACE" --subsystem job --routine-ref "
 Refresh REGISTRY from inspect after qualification. Complete the preview's terminal
 handoff before initializing an absent ledger. The qualification anticipates only
 that exact dormant enrollment, including its routine binding and format floor.
-Changing registered resources, CA, runtime or kernel requires new evidence.
+Only this provider's signing dependencies affect its resource digest: its
+configuration, referenced inputs/native tools, routed projects' identities,
+bindings and format floors, and related refusals/tombstones. Unrelated providers,
+tools, file approval keys and sibling file enrollments preserve it. The standard
+strict-approval format lift preserves the exact-byte signing contract too.
+Changing these dependencies, CA, runtime or kernel requires new evidence.
+Rerun the same tool for requalification, selecting an already-bound subsystem.
+Consent and the authorization plan name every bound project/subsystem and the
+stale before-image. A still-valid qualification refuses with
+`TRANSIT_ALREADY_QUALIFIED`. Requalification replaces only the qualification;
+routine bindings, pinned key versions and ledger history remain unchanged.
 
 A host transit provider pins `origin`, `caFile`, `mount`, `key`, a positive
 `keyVersion`, and the Ed25519 `publicSpkiDer`. Configure the key in OpenBao with
@@ -83,7 +108,9 @@ Unqualified providers refuse. Process, plugin and hardware remain unavailable.
 Public reports and records are saved by content hash with mode 0600. Failed
 reports remain reviewable without being accepted. No server bodies, tokens or
 credential values appear in them. Tool refusal codes match `[A-Z][A-Z0-9_]+`;
-exit 0 means accepted/published, 1 means measured failure, 2 means refusal.
+exit 0 means published or explicitly staged as not yet registered, 1 means measured
+failure, 2 means refusal. SIGINT cancels measurements, cleans up the owned session,
+and exits with `TRANSIT_QUALIFICATION_CANCELLED` without saving partial evidence.
 `TRANSIT_DORMANT_SUBSYSTEM_REQUIRED`, `TRANSIT_AUTH_USE_BUDGET_REQUIRED`,
 `TRANSIT_ACCEPTANCE_WINDOW_EXPIRED`, `TRANSIT_CA_CHANGED` and
 `TRANSIT_REGISTRY_CHANGED` require correcting the indicated input or repeating

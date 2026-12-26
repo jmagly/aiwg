@@ -12,7 +12,8 @@ async function exact(signer: LedgerSigner, bytes: Buffer) {
   const signature = await signer.sign(bytes);
   check(verify(null, bytes, { key: Buffer.from(signer.publicKey, 'base64'), type: 'spki', format: 'der' }, signature), 'TRANSIT_EXACT_BYTES_FAILED');
 }
-export async function measureTransit(factory: MeasurementFactory) {
+export async function measureTransit(factory: MeasurementFactory, { signal }: { signal?: AbortSignal } = {}) {
+  const assertRunning = () => { if (signal?.aborted) throw new Error('TRANSIT_QUALIFICATION_CANCELLED'); };
   const outcomes: Array<{ id: string; status: 'passed' | 'failed'; durationMs: number; reason: string }> = [];
   let serverVersion = '', measuredMaxMs = 0;
   const observations = { vectorSizes: vectors().map(bytes => bytes.length),
@@ -24,12 +25,15 @@ export async function measureTransit(factory: MeasurementFactory) {
     if (value.versionRefusalStatus) observations.versionRefusalStatus = value.versionRefusalStatus;
   };
   const run = async (id: string, work: () => Promise<void>) => {
+    assertRunning();
     const start = performance.now();
     try { await work(); outcomes.push({ id, status: 'passed', durationMs: Math.ceil(performance.now() - start), reason: 'MEASURED' }); }
     catch { outcomes.push({ id, status: 'failed', durationMs: Math.ceil(performance.now() - start), reason: `TRANSIT_${id.replaceAll('-', '_').toUpperCase()}_FAILED` }); }
+    assertRunning();
   };
   const session = async (hooks: TransitMeasurementHooks, work: (signer: LedgerSigner) => Promise<void>) => {
-    const signer = await factory({ hooks }).load();
+    assertRunning();
+    const signer = await factory({ hooks }).load({ signal });
     try { await work(signer); } finally { await signer.dispose(); }
   };
   // Successful load checks the non-exportable Ed25519 metadata and exact SPKI pin.
@@ -50,7 +54,7 @@ export async function measureTransit(factory: MeasurementFactory) {
   await run('tls-ca', async () => {
     await session({}, async () => {});
     let reason = '';
-    try { const signer = await factory({ wrongCa: Buffer.from(WRONG_TRANSIT_CA) }).load(); await signer.dispose(); }
+    try { const signer = await factory({ wrongCa: Buffer.from(WRONG_TRANSIT_CA) }).load({ signal }); await signer.dispose(); }
     catch (error) { reason = (error as { reason?: string }).reason ?? ''; }
     observations.wrongCaReason = reason;
     check(reason === 'transit-tls-refused', 'TRANSIT_TLS_CA_FAILED');

@@ -101,7 +101,7 @@ async function qualify(provider: TransitProvider, fault = '') {
   project.formatFloors.push({ subsystem: 'job', minimumGrantVersion: 1, minimumBundleVersion: 1, v3RecordVersion: 1 });
   const { qualification: _, ...configuration } = provider;
   const record = { schemaVersion: 'aiwg.host-key-qualification.v1', kind: 'transit', providerId: provider.id,
-    providerConfigDigest: objectDigest(configuration), resourcesDigest: transitResourcesDigest(registry), caDigest: digest(server!.ca),
+    providerConfigDigest: objectDigest(configuration), resourcesDigest: transitResourcesDigest(registry, provider), caDigest: digest(server!.ca),
     runtimeVersion: process.version, kernelVersion: release(), clientVersion: 'node-https-v1', serverVersion: 'OpenBao v2.5.0',
     budgetMs: 8000, measuredMaxMs: 100, acceptedAt: new Date(Date.now() - 1000).toISOString(),
     outcomes: TRANSIT_QUALIFICATION_OUTCOMES.map(id => ({ id, status: 'passed', durationMs: 1, evidenceDigest: digest(server!.ca) })) };
@@ -176,4 +176,35 @@ it('refuses a transit metadata key mismatch before committing enrollment', async
   const before = await readRegistry(), result = await enrollTransit();
   expect(result.exitCode).not.toBe(0); expect((await readRegistry()).digest).toBe(before.digest);
   expect(server!.operations).toEqual(['GET /v1/transit/keys/ledger']);
+});
+it.each(['unrelated-provider', 'file-approval', 'sibling-file-enrollment', 'strict-approvals'])(
+  'keeps enrolled transit valid after %s', async change => {
+    vi.spyOn(writerInventoryOS, 'pids').mockReturnValue([]);
+    const provider = await transit(); expect((await qualify(provider)).exitCode).toBe(0);
+    expect((await enrollTransit()).exitCode).toBe(0);
+    const initialized = await h.run(['init', '--workspace', h.workspace, '--subsystem', 'job',
+      '--expected-registry-digest', (await readRegistry()).digest, '--interactive']);
+    expect(initialized.exitCode, JSON.stringify(initialized.body)).toBe(0);
+    if (change === 'unrelated-provider') {
+      const result = await h.register('provider', { ...provider, id: 'unrelated-transit', key: 'other-ledger' });
+      expect(result.exitCode, JSON.stringify(result.body)).toBe(0);
+    } else if (change === 'file-approval' || change === 'strict-approvals') {
+      const approval = await h.register('provider', h.approval()); expect(approval.exitCode, JSON.stringify(approval.body)).toBe(0);
+      if (change === 'strict-approvals') {
+        const result = await enroll(['--interactive']); expect(result.exitCode, JSON.stringify(result.body)).toBe(0);
+      }
+    } else {
+      const result = await h.run(['enroll', '--workspace', h.workspace, '--subsystem', 'review', '--routine-ref', 'routine',
+        '--expected-registry-digest', (await readRegistry()).digest, '--interactive']);
+      expect(result.exitCode, JSON.stringify(result.body)).toBe(0);
+    }
+    const view = await readRegistry(), accepted = view.registry.providers.find(p => p.id === provider.id) as TransitProvider;
+    expect(() => registeredTransitCa(accepted, view.registry)).not.toThrow();
+  });
+it('stale transit does not block sibling file-key enrollment', async () => {
+  const provider = await transit(); expect((await qualify(provider)).exitCode).toBe(0); expect((await enrollTransit()).exitCode).toBe(0);
+  writeFileSync(provider.caFile, 'stale CA'); const operations = [...server!.operations];
+  const result = await h.run(['enroll', '--workspace', h.workspace, '--subsystem', 'review', '--routine-ref', 'routine',
+    '--expected-registry-digest', (await readRegistry()).digest, '--interactive']);
+  expect(result.exitCode, JSON.stringify(result.body)).toBe(0); expect(server!.operations).toEqual(operations);
 });

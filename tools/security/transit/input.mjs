@@ -6,14 +6,22 @@ export const HELP = `Usage: node tools/security/qualify-transit.mjs --workspace 
 Optional advanced OpenBao qualification. File routine and separate file approval
 keys remain the default and need no transit qualification.
 Register an unqualified transit provider and its protected credential inputs first.
-Choose a dormant subsystem for the exact prospective routine enrollment.
+Choose a dormant subsystem for initial enrollment, or a bound subsystem for stale
+evidence requalification. A still-valid qualification refuses. Requalification
+preserves routine bindings, key pins and ledgers and names every bound consumer.
 Run in a foreground terminal as the registered account. No credentials in flags.
 Review the non-destructive probes, type qualify-transit to start, then review the
 public report and type accept-qualification within ten minutes of measurement start.
 The existing register --record-kind qualification writer publishes the accepted
 record. Enrollment is a separate operator action. --help makes no network requests.
+Terminal-or-grant asks a third confirmation for the full plan digest. Grant-required
+saves the accepted record and prints a record-kind qualification --dry-run preview,
+then a register --workspace ABS --grant "$GRANT" command selecting that saved plan;
+status not-yet-registered exits 0. Final registration failures print the saved path.
 Evidence directory must already exist, be account-owned mode 0700, and have safe
 ancestors. Evidence contains public measurements and digests, never credentials.
+It must be outside ~/.config/aiwg and every workspace .aiwg control tree.
+From a source checkout run npm run build:cli first (dist/); packages include it.
 AppRole needs at least nine available SecretID uses for this run, plus enrollment.
 No retries. Fixed probes include route help, invalid export/version reads, an
 unrelated metadata read, and reasserting exportable=false. See trust-reference.md.

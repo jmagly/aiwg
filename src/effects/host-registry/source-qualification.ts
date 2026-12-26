@@ -5,7 +5,7 @@ import { accountPaths, checkedAncestors, checkedFile, digest } from './files.mjs
 import { parseProtectedJson } from './json.mjs';
 import { validateShape } from './schema.mjs';
 import { objectDigest } from './operation.js';
-import { transitResourcesDigest } from './transit-qualification.js';
+import { sourceResourcesDigest } from './source-resources.js';
 import { sourceFailure } from '../key-source-errors.js';
 import { validateTpmQualification } from './source-tpm-qualification.js';
 import type { HostProvider, HostRegistry, HostSourceKvQualification, HostSourceOnepasswordQualification,
@@ -24,7 +24,7 @@ export function validateSourceQualification(provider: HostProvider, registry: Ho
   const record = validateShape<Exclude<SourceQualification, HostQualification>>(definitions[provider.kind as keyof typeof definitions], value);
   const { qualification: _qualification, ...configuration } = provider;
   if (record.kind !== provider.kind || record.providerId !== provider.id || record.providerConfigDigest !== objectDigest(configuration)
-    || record.resourcesDigest !== transitResourcesDigest(registry) || record.toolClosureDigest !== objectDigest(registry.tools)
+    || record.resourcesDigest !== sourceResourcesDigest(registry) || record.toolClosureDigest !== objectDigest(registry.tools)
     || record.runtimeVersion !== process.version || record.kernelVersion !== release() || record.uid !== accountPaths().account.uid
     || record.measuredMaxMs > record.budgetMs || Date.parse(record.acceptedAt) > Date.now()
     || new Set(record.outcomes.map(o => o.id)).size !== record.outcomes.length || record.outcomes.some(o => o.status !== 'passed')

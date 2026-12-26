@@ -9,7 +9,7 @@ import { linuxNativeEnvironment, macOsKeychainRead, signingPreflight } from './h
 import { assertNativeTool } from './host-registry/native-tool.js';
 import { runtime } from './host-registry/runtime.mjs';
 import { transitSignerProvider, assertTransitEnvironment, type TransitProvider } from './transit-signer.js';
-import { assertTransitQualification } from './host-registry/transit-qualification.js';
+import { assertTransitQualification, assertTransitMeasurementAllowed } from './host-registry/transit-qualification.js';
 import type { HostRegistry } from './host-registry/schema-types.js';
 import type { Session } from './host.js';
 
@@ -84,9 +84,11 @@ function registeredTransitClient(provider: TransitProvider, session: Session, ge
 export function registeredTransitProvider(provider: TransitProvider, session: Session, generation: string, enrollment?: { registry: HostRegistry; recheck(): Promise<void> }) {
   return registeredTransitClient(provider, session, generation, enrollment);
 }
-/** Explicit operator-only unqualified client; it cannot enroll or attach evidence. */
+/** Explicit operator-only measurement client, including stale records; never enrolls. */
 export function unqualifiedTransitMeasurementProvider(provider: TransitProvider, session: Session, generation: string,
   measurement: { hooks?: import('./transit-measurement-probes.js').TransitMeasurementHooks; wrongCa?: Buffer; caDigest: string }) {
-  if (provider.qualification) throw new Error('TRANSIT_ALREADY_QUALIFIED');
+  const view = readPublicHostContext(session.projectDir, true);
+  if (!view || view.digest !== generation) throw new Error('HOST_REGISTRY_CHANGED');
+  assertTransitMeasurementAllowed(provider, view.registry, measurement.caDigest);
   return registeredTransitClient(provider, session, generation, undefined, measurement);
 }
