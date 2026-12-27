@@ -288,6 +288,24 @@ and retire conflicting consumers and provider authority through the public write
 then register new tool IDs and qualify a new provider. Retired workspaces require
 old-authority gated reactivation.
 
+Before adoption commits, refusal cleanup checks the workspace, routine key and
+run metadata as one group. Any changed entry (including `.git/HEAD`), unrecorded
+content or registry consumer retains the entire group. Read `cleanup.json` in the
+run directory for every retained path and recovery steps. Inspect the changed
+files, then resume with the original workspace and evidence directory while its
+routine key and reviewed configuration remain intact. The retry reuses that key;
+never delete individual leftovers to force a retry. If recovery is impossible,
+retain evidence and retire enrolled authority through the reviewed public writers
+before starting in a new empty workspace. An unchanged refused first install
+removes its own entries, including newly created account directories, after
+releasing its registry lock.
+
+Workspace leases use the existing directory-lock recovery protocol: a crashed
+owner proven dead on this host is reclaimed on retry. A live, remote, malformed
+or otherwise uncertain owner remains in place and reports `PIV_WORKSPACE_BUSY`.
+Inspect the owner and resolve its state before retrying; do not delete a lease
+whose ownership is uncertain.
+
 The disposable root expires after **24 hours**. Once it expires, retire the old
 qualification workspace through `aiwg effect keys retire`, retain its evidence,
 and start in a new empty workspace; an expired root cannot be resumed. If a run

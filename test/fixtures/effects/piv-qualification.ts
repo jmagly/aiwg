@@ -1,5 +1,5 @@
 // Full operator-driver fixture with real host transactions/native tool, a fake PIV child and isolated public roots.
-import { closeSync, copyFileSync, chmodSync, mkdirSync, openSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { closeSync, copyFileSync, chmodSync, mkdirSync, openSync, readFileSync, writeFileSync, unlinkSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { vi } from 'vitest';
@@ -11,7 +11,7 @@ import { authoringFixture } from './authorization-trust-authoring.js';
 import { processFixture, fileDigest } from '../../unit/effects/process-signer-helpers.js';
 import { hardwareBootstrapOS } from '../../../src/effects/host-registry/hardware-bootstrap.js';
 import { writerInventoryOS } from '../../../src/effects/host-registry/writer-inventory.js';
-export async function pivQualificationFixture(state: { args: string[] }, options: { fail?: string; wrongPin?: boolean; pkcs11?: boolean; toolRecords?: boolean; noRegistry?: boolean } = {}) {
+export async function pivQualificationFixture(state: { args: string[] }, options: { fail?: string; wrongPin?: boolean; pkcs11?: boolean; toolRecords?: boolean; noRegistry?: boolean; securityAbsent?: boolean } = {}) {
   const ec = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   const h = authoringFixture(ec.privateKey), f = processFixture();
   vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src'); vi.stubEnv('AIWG_CONFIG', join(h.home, '.config/aiwg'));
@@ -47,10 +47,11 @@ export async function pivQualificationFixture(state: { args: string[] }, options
     writer: 'cli', keyProvider: staticKeyProvider(testKey('a')) }));
   const otherProject = structuredClone(h.registry.projects[0]), otherBytes = treeBytes(h.workspace);
   const qualificationWorkspace = join(h.home, 'qualification-workspace'); mkdirSync(qualificationWorkspace, { mode: 0o700 });
-  const toolRecords = options.toolRecords || options.noRegistry;
+  const toolRecords = options.toolRecords || options.noRegistry || options.securityAbsent;
   h.registry.tools = toolRecords ? [] : [f.tool]; h.save();
   if (toolRecords) writeFileSync(join(h.staging, 'python-tool.json'), JSON.stringify(f.tool), { mode: 0o600 });
-  if (options.noRegistry) { unlinkSync(h.registryFile); h.registry.providers = []; h.registry.projects = []; }
+  if (options.noRegistry || options.securityAbsent) { unlinkSync(h.registryFile); h.registry.providers = []; h.registry.projects = []; }
+  if (options.securityAbsent) rmSync(h.security, { recursive: true });
   const approval = f.record().publicSpkiDer;
   const operatorEvents: string[] = [];
   const interaction = { confirm: async (display: string, expected: string) => {

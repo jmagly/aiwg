@@ -73,3 +73,8 @@ it('the expected-registry-digest instructions point at inspect which exposes its
   expect(read('src/cli/handlers/effect-registry.ts')).toContain('Registry digest:');
   expect(JSON.parse(read('schemas/effects/HostKeyRegistry.v1.schema.json')).$defs.output.properties.registryDigest).toBeDefined();
 });
+it('D4 documents coherent refused-adoption recovery and conservative crashed-lease handling', () => {
+  for (const phrase of ['as one group', 'including `.git/HEAD`', '`cleanup.json`',
+    'original workspace and evidence directory', 'retry reuses that key',
+    'owner proven dead on this host', '`PIV_WORKSPACE_BUSY`', 'do not delete a lease']) expect(guide).toContain(phrase);
+});

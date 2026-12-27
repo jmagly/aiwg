@@ -81,7 +81,7 @@ async function lockedBootstrap(ctx) {
     ctx.dependencies.runStarted?.(ctx.staging);
     const { initializeSecurityDirectory } = await impl('effects/host-registry/initialize.mjs');
     manifest.parents(paths.security); initializeSecurityDirectory();
-    manifest.directory(control);
+    requireCase(manifest.directory(control) || ownership, 'PIV_WORKSPACE_CHANGED');
     checkedAncestors(control, paths.account.uid, control);
     if (!existsSync(join(workspace, '.git'))) createWorkspaceGit(ctx, manifest);
     requireCase(lstatSync(join(workspace, '.git')).isDirectory(), 'PIV_WORKSPACE_RECOVERY_REQUIRED');

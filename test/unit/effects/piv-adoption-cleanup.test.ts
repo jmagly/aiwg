@@ -117,3 +117,12 @@ it('R02 a resumed refusal cleans only this attempt while preserving the earlier 
   expect(existsSync(staging)).toBe(false);
   expect(ctx.report.vectors).toEqual([{ name: 'bootstrap-ownership' }]);
 });
+it('D4-04 validates the manifest log before removing any resource in its group', async () => {
+  writeFileSync(manifest.logPath, 'changed manifest', { mode: 0o600 });
+  const snapshots = manifest.entries.map((entry: any) => creationSnapshot(entry.path));
+  await refusedAdoptionCleanup(ctx, null, manifest)();
+  expect(manifest.entries.map((entry: any) => creationSnapshot(entry.path))).toEqual(snapshots);
+  const record = JSON.parse(readFileSync(join(ctx.staging, 'cleanup.json'), 'utf8'));
+  expect(record.removed).toEqual([]);
+  expect(record.kept).toContainEqual({ path: manifest.logPath, reason: 'manifest changed' });
+});
