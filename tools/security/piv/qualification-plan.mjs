@@ -45,6 +45,7 @@ export async function invalidatedQualifications(before, after) {
 }
 export async function invalidationGate(ctx, before, after, candidate) {
   const affected = await invalidatedQualifications(before, after);
+  for (const provider of affected) if (provider.kind === 'hardware') assertGrantFreeCandidate(before, provider.id);
   ctx.invalidationConsent = structuredClone(affected);
   if (candidate) ctx.qualificationTarget = Object.freeze({ id: candidate.id, qualification: candidate.qualification?.digest ?? null });
   ctx.invalidatedProviders = affected.map(({ id, kind }) => ({ id, kind }));
@@ -67,6 +68,9 @@ export async function guardQualificationWrite(ctx, prepared) {
       const provider = before.providers.find(p => p.id === ctx.qualificationTarget.id);
       assertQualificationTarget(ctx, provider ?? { id: ctx.qualificationTarget.id, qualification: null });
       assertGrantFreeCandidate(before, ctx.qualificationTarget.id);
+    }
+    for (const consent of ctx.invalidationConsent ?? []) {
+      if (consent.kind === 'hardware') assertGrantFreeCandidate(before, consent.id);
     }
     await assertInvalidationConsent(ctx, before, prepared.registry);
   };

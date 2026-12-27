@@ -1,16 +1,27 @@
 // Bootstrap through public writers; every intended resource is recorded before mutation and can be resumed.
-import { mkdirSync, writeFileSync, existsSync, readFileSync, mkdtempSync, lstatSync } from 'node:fs';
+import { existsSync, readFileSync, mkdtempSync, lstatSync } from 'node:fs';
 import { generateKeyPairSync, randomUUID, createPrivateKey } from 'node:crypto';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { impl, requireCase } from './qualification-api.mjs';
 import { freshWorkspace } from './qualification-account.mjs';
 import { hash } from './qualification-evidence.mjs';
-import { recordWorkspaceOwnership, recordBootstrapProgress } from './qualification-recovery.mjs';
+import { recordBootstrapProgress } from './qualification-recovery.mjs';
 import { guardQualificationWrite, invalidationGate, reviewedTools } from './qualification-plan.mjs';
 import { refusedAdoptionCleanup } from './qualification-rollback.mjs';
 import { selectCandidate, canonicalSerial } from './qualification-candidate.mjs';
+import { workspaceLease } from './qualification-workspace-lock.mjs';
+import { creationManifest } from './qualification-creation.mjs';
+import { createWorkspaceGit } from './qualification-git.mjs';
 export async function bootstrapWorkspace(ctx) {
+  const { directoryIdentity } = await impl('effects/host-registry/identity.mjs');
+  const identity = directoryIdentity(ctx.options.workspace);
+  const lease = await workspaceLease(identity);
+  let failed = false;
+  try { return await lockedBootstrap(ctx); }
+  catch (error) { failed = true; throw error; }
+  finally { try { await lease.release(); } catch (error) { if (!failed) throw error; } }
+}
+async function lockedBootstrap(ctx) {
   const ownership = await freshWorkspace(ctx.options);
   const { prepareAdoption, confirmAdoptionKeys } = await impl('effects/host-registry/adopt.js');
   const { commitOperation, objectDigest, emptyRegistry } = await impl('effects/host-registry/operation.js');
@@ -48,61 +59,63 @@ export async function bootstrapWorkspace(ctx) {
   }
   await invalidationGate(ctx, before, after, selected.provider);
   // Refuse an account race before the first write, including the run record.
-  await freshWorkspace(ctx.options);
+  let currentOwnership;
+  try { currentOwnership = await freshWorkspace(ctx.options); } catch { requireCase(false, 'PIV_WORKSPACE_CHANGED'); }
+  requireCase(JSON.stringify(currentOwnership) === JSON.stringify(ownership), 'PIV_WORKSPACE_CHANGED');
   requireCase(sameDirectoryIdentity(identity, directoryIdentity(workspace)), 'PIV_WORKSPACE_RECOVERY_REQUIRED');
   requireCase((await readJevRegistry())?.digest === initial?.digest, 'PIV_REGISTRY_CHANGED');
   ctx.staging = mkdtempSync(join(ctx.options['evidence-dir'], 'run-'));
-  ctx.dependencies.runStarted?.(ctx.staging);
-  const record = ownership ?? { createdBy: 'aiwg-piv-qualification', workspace: identity, projectId: ctx.bootstrapProjectId,
-    projectScope: project, providerId: selected.provider.id, configDigest: hash(config),
-    approvalIdentity: { serial: ctx.options['device-serial'], slot: ctx.options['approval-slot'], publicKey: ctx.measured.publicKey },
-    routine: { id, path: keyPath, publicKey: key.publicKey.export({ format: 'der', type: 'spki' }).toString('base64') },
-    intendedResources: [control, join(workspace, '.git'), keyPath, 'project:' + ctx.bootstrapProjectId,
-      'provider:' + selected.provider.id, ...(ctx.newTools ?? []).map(t => 'tool:' + t.record.id)] };
-  if (!ownership) recordWorkspaceOwnership(ctx, record);
-  ctx.ownership = { ...record, directory: ownership?.directory ?? ctx.staging };
-  ctx.report.vectors.push({ name: 'bootstrap-ownership', digest: hash(readFileSync(join(ctx.ownership.directory, 'workspace.json'))) });
-  if (!existsSync(control)) { mkdirSync(control, { mode: 0o700 }); recordBootstrapProgress(ctx, { created: control }); }
-  checkedAncestors(control, paths.account.uid, control);
-  if (!existsSync(join(workspace, '.git'))) {
-    const git = spawnSync('/usr/bin/git', ['-c', 'init.templateDir=', '-C', workspace, 'init', '--quiet'],
-      { cwd: '/', env: { PATH: '/usr/bin:/bin', LC_ALL: 'C', HOME: ctx.account.homedir, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
-        encoding: 'utf8', timeout: 5000, killSignal: 'SIGKILL', maxBuffer: 8192 });
-    requireCase(!git.error && git.status === 0, 'PIV_WORKSPACE_GIT_INIT_FAILED');
-    recordBootstrapProgress(ctx, { created: join(workspace, '.git') });
-  }
-  requireCase(lstatSync(join(workspace, '.git')).isDirectory(), 'PIV_WORKSPACE_RECOVERY_REQUIRED');
-  const { initializeSecurityDirectory } = await impl('effects/host-registry/initialize.mjs');
-  initializeSecurityDirectory();
-  mkdirSync(keyDirectory, { recursive: true, mode: 0o700 }); checkedAncestors(keyDirectory, paths.account.uid, keyDirectory);
-  if (!existsSync(keyPath)) {
-    requireCase(key, 'PIV_ROUTINE_RECOVERY_REQUIRED');
-    writeFileSync(keyPath, key.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'), { mode: 0o600, flag: 'wx' });
-    recordBootstrapProgress(ctx, { created: keyPath, providerId: id, publicKey: record.routine.publicKey });
-  } else {
-    const { checkedFile } = await impl('effects/host-registry/files.mjs');
-    const privateKey = createPrivateKey({ key: Buffer.from(checkedFile(keyPath, paths.account.uid, 16384).toString(), 'base64'), type: 'pkcs8', format: 'der' });
-    const { createPublicKey } = await import('node:crypto');
-    requireCase(createPublicKey(privateKey).export({ type: 'spki', format: 'der' }).toString('base64') === record.routine.publicKey, 'PIV_ROUTINE_RECOVERY_REQUIRED');
-  }
-  if (!existsSync(join(control, 'aiwg.config'))) {
-    writeFileSync(join(control, 'aiwg.config'), config, { mode: 0o600, flag: 'wx' }); recordBootstrapProgress(ctx, { created: join(control, 'aiwg.config'), digest: hash(config) });
-  }
-  if (!(await readJevRegistry())?.registry.projects.some(p => p.id === ctx.bootstrapProjectId)) {
-    const adoptArgs = parseRegistryArgs(['--workspace', workspace, '--tenant', 'local', '--project', project,
-      '--expected-config-digest', hash(config), '--expected-registry-digest', (await readJevRegistry())?.digest ?? 'absent', '--trust', 'none',
-      '--subsystem', 'review', '--dormant', '--subsystem', 'job', '--dormant', '--subsystem', 'delivery', '--dormant',
-      '--subsystem', 'custom', '--id', id, '--kind', 'file', '--path', keyPath, '--confirm-loaded-key', '--interactive']);
-    const cleanup = refusedAdoptionCleanup(ctx, ownership, [control, join(workspace, '.git'), keyPath, ctx.staging]);
-    let adoption;
-    try {
-      adoption = await guardQualificationWrite(ctx, await prepareAdoption(adoptArgs));
+  const manifest = creationManifest(ctx);
+  manifest.record(ctx.staging);
+  let adopted = false;
+  try {
+    const record = ownership ?? { createdBy: 'aiwg-piv-qualification', workspace: identity, projectId: ctx.bootstrapProjectId,
+      projectScope: project, providerId: selected.provider.id, configDigest: hash(config),
+      approvalIdentity: { serial: ctx.options['device-serial'], slot: ctx.options['approval-slot'], publicKey: ctx.measured.publicKey },
+      routine: { id, path: keyPath, publicKey: key.publicKey.export({ format: 'der', type: 'spki' }).toString('base64') },
+      intendedResources: [control, join(workspace, '.git'), keyPath, 'project:' + ctx.bootstrapProjectId,
+        'provider:' + selected.provider.id, ...(ctx.newTools ?? []).map(t => 'tool:' + t.record.id)] };
+    if (!ownership) manifest.file(join(ctx.staging, 'workspace.json'), JSON.stringify(record, null, 2) + '\n');
+    ctx.ownership = { ...record, directory: ownership?.directory ?? ctx.staging };
+    ctx.report.vectors.push({ name: 'bootstrap-ownership', digest: hash(readFileSync(join(ctx.ownership.directory, 'workspace.json'))) });
+    ctx.dependencies.runStarted?.(ctx.staging);
+    const { initializeSecurityDirectory } = await impl('effects/host-registry/initialize.mjs');
+    manifest.parents(paths.security); initializeSecurityDirectory();
+    manifest.directory(control);
+    checkedAncestors(control, paths.account.uid, control);
+    if (!existsSync(join(workspace, '.git'))) createWorkspaceGit(ctx, manifest);
+    requireCase(lstatSync(join(workspace, '.git')).isDirectory(), 'PIV_WORKSPACE_RECOVERY_REQUIRED');
+    manifest.directory(keyDirectory); checkedAncestors(keyDirectory, paths.account.uid, keyDirectory);
+    if (!existsSync(keyPath)) {
+      requireCase(key, 'PIV_ROUTINE_RECOVERY_REQUIRED');
+      requireCase(manifest.file(keyPath, key.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64')), 'PIV_ROUTINE_RECOVERY_REQUIRED');
+    } else {
+      const { checkedFile } = await impl('effects/host-registry/files.mjs');
+      const privateKey = createPrivateKey({ key: Buffer.from(checkedFile(keyPath, paths.account.uid, 16384).toString(), 'base64'), type: 'pkcs8', format: 'der' });
+      const { createPublicKey } = await import('node:crypto');
+      requireCase(createPublicKey(privateKey).export({ type: 'spki', format: 'der' }).toString('base64') === record.routine.publicKey, 'PIV_ROUTINE_RECOVERY_REQUIRED');
+    }
+    if (!existsSync(join(control, 'aiwg.config'))) {
+      requireCase(manifest.file(join(control, 'aiwg.config'), config), 'PIV_WORKSPACE_CHANGED');
+    }
+    if (!(await readJevRegistry())?.registry.projects.some(p => p.id === ctx.bootstrapProjectId)) {
+      const adoptArgs = parseRegistryArgs(['--workspace', workspace, '--tenant', 'local', '--project', project,
+        '--expected-config-digest', hash(config), '--expected-registry-digest', (await readJevRegistry())?.digest ?? 'absent', '--trust', 'none',
+        '--subsystem', 'review', '--dormant', '--subsystem', 'job', '--dormant', '--subsystem', 'delivery', '--dormant',
+        '--subsystem', 'custom', '--id', id, '--kind', 'file', '--path', keyPath, '--confirm-loaded-key', '--interactive']);
+      const adoption = await guardQualificationWrite(ctx, await prepareAdoption(adoptArgs));
       await confirmAdoptionKeys(adoption, adoptArgs, ctx.interaction);
       await adoption.recheck();
       requireCase((await readJevRegistry())?.digest === adoption.view?.digest, 'PIV_REGISTRY_CHANGED');
-    } catch (error) { await cleanup(); throw error; }
-    await commitOperation(adoption, { method: 'terminal', planDigest: objectDigest(adoption.plan), receiptEffectIds: [], at: new Date().toISOString() });
-    recordBootstrapProgress(ctx, { created: ['project:' + ctx.bootstrapProjectId, 'provider:' + id], registryDigest: (await readJevRegistry()).digest });
+      await commitOperation(adoption, { method: 'terminal', planDigest: objectDigest(adoption.plan), receiptEffectIds: [], at: new Date().toISOString() });
+      adopted = true;
+      recordBootstrapProgress(ctx, { created: ['project:' + ctx.bootstrapProjectId, 'provider:' + id], registryDigest: (await readJevRegistry()).digest });
+    }
+  } catch (error) {
+    if (!adopted && ctx.ownership) {
+      try { await refusedAdoptionCleanup(ctx, ownership, manifest)(); } catch { /* preserve the original refusal */ }
+    }
+    throw error;
   }
   if (!existsSync(join(control, 'effects/custom/keyring.json'))) {
     const args = parseRegistryArgs(['--workspace', workspace, '--subsystem', 'custom', '--expected-registry-digest', (await readJevRegistry()).digest, '--interactive']);

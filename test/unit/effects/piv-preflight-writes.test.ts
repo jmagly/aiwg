@@ -174,3 +174,16 @@ it('D03 terminal-only requalification refuses a grant-required consumer before a
   expect((await readJevRegistry())!.bytes.equals(before)).toBe(true); expect(readdirSync(fixture.options.workspace)).toEqual([]);
   expect(recoveryMessage('PIV_ADMINISTRATIVE_GRANT_REQUIRED')).toContain('aiwg effect keys register administrative grant step');
 });
+it('R04 an affected hardware consumer requiring grants refuses before consent or the first bootstrap creation', async () => {
+  const { hardware, registry } = await existingQualifications();
+  registry.projects[0].adminPolicy = 'grant-required';
+  registry.projects[0].approvals = [{ principal: 'production-operator', tier: 'standard', providerRef: hardware.id,
+    publicSpkiDer: hardware.publicSpkiDer, mode: 'independent', delegationIds: ['production-delegation'] }];
+  fixture.h.save();
+  const before = (await readJevRegistry())!.bytes, runStarted = vi.fn(), confirm = vi.fn();
+  const result = await qualifyPiv(fixture.options, { ...fixture.dependencies, runStarted, interaction: { ...fixture.dependencies.interaction, confirm } });
+  expect(result.report.unmetCriteria).toContain('PIV_ADMINISTRATIVE_GRANT_REQUIRED');
+  expect(runStarted).not.toHaveBeenCalled(); expect(confirm).not.toHaveBeenCalled();
+  expect((await readJevRegistry())!.bytes).toEqual(before); expect(readdirSync(fixture.options.workspace)).toEqual([]);
+  expect(readdirSync(fixture.h.staging).filter(name => name.startsWith('run-'))).toEqual([]);
+});

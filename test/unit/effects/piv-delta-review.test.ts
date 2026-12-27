@@ -168,3 +168,15 @@ it('F03 zero-padded serial requalification preserves ownership and the registere
   expect(matches).toHaveLength(1); expect(matches[0].id).toBe(provider.id);
   expect(result.report.device.serial).toBe(provider.serial);
 }, 120_000);
+it.each(['initial', 'recheck'])('R04 checks every consented hardware provider for grant-required enrollment at %s', async when => {
+  vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
+  const before = emptyRegistry(), candidate = { id: 'candidate', qualification: null } as any;
+  const affected = { id: 'other-hardware', kind: 'hardware', qualification: { digest: 'old' } } as any;
+  before.providers.push(candidate, affected);
+  const ctx: any = { qualificationTarget: { id: candidate.id, qualification: null },
+    invalidationConsent: [{ id: affected.id, kind: 'hardware', qualification: 'old' }] };
+  const prepared = { view: { registry: before }, registry: structuredClone(before), recheck: vi.fn() };
+  const enroll = () => before.projects.push({ adminPolicy: 'grant-required', routine: {}, approvals: [{ providerRef: affected.id }] } as any);
+  if (when === 'initial') { enroll(); await expect(guardQualificationWrite(ctx, prepared)).rejects.toThrow('PIV_ADMINISTRATIVE_GRANT_REQUIRED'); }
+  else { await guardQualificationWrite(ctx, prepared); enroll(); await expect(prepared.recheck()).rejects.toThrow('PIV_ADMINISTRATIVE_GRANT_REQUIRED'); }
+});
