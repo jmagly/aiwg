@@ -16,6 +16,8 @@ export async function qualifyTransit(options, { interaction = {} } = {}) {
   const { transitRegistrationPreimage } = await impl('effects/host-registry/transit-registration-review.js');
   const { transitBindings } = await impl('effects/host-registry/transit-resources.js');
   const { unqualifiedTransitMeasurementProvider } = await impl('effects/registered-transit.js');
+  const { assertTransitCredentialKeySeparation } = await impl('effects/host-registry/transit-credential-separation.js');
+  const { sourceRegistrationScope } = await impl('effects/host-registry/source-registration.js');
   const { measureTransit } = await impl('effects/transit-measurements.js');
   const { assertTransitEnvironment } = await impl('effects/transit-signer.js');
   const { signingPreflight } = await impl('effects/host-registry/environment.mjs');
@@ -27,6 +29,7 @@ export async function qualifyTransit(options, { interaction = {} } = {}) {
   if (!view) refuse('TRANSIT_REGISTRY_REQUIRED');
   const provider = view.registry.providers.find(p => p.id === options['provider-ref']);
   if (!provider || provider.kind !== 'transit') refuse('TRANSIT_PROVIDER_REQUIRED');
+  assertTransitCredentialKeySeparation(view.registry, provider);
   const caRecheck = checkedAncestors(dirname(provider.caFile), account.uid);
   const caDigest = digest(checkedFile(provider.caFile, account.uid, 64 * 1024)); caRecheck();
   assertTransitMeasurementAllowed(provider, view.registry, caDigest);
@@ -40,7 +43,8 @@ export async function qualifyTransit(options, { interaction = {} } = {}) {
     if (!project.formatFloors.some(f => f.subsystem === options.subsystem)) project.formatFloors.push({
       subsystem: options.subsystem, minimumGrantVersion: 1, minimumBundleVersion: 1, v3RecordVersion: 1 });
   } else if (project.routine[options.subsystem]?.providerRef !== provider.id) refuse('TRANSIT_BOUND_SUBSYSTEM_REQUIRED');
-  const grantRequired = transitConsumers(view.registry, project.id, bindings).some(p => p.adminPolicy === 'grant-required');
+  const scope = sourceRegistrationScope(view.registry, project.id, provider.id);
+  const grantRequired = transitConsumers(view.registry, scope).some(p => p.adminPolicy === 'grant-required');
   if (provider.auth.method === 'approle' && provider.auth.secretIdUseBudget < 9) refuse('TRANSIT_AUTH_USE_BUDGET_REQUIRED');
   const recheck = () => {
     recheckDirectory(); caRecheck();
@@ -85,7 +89,7 @@ export async function qualifyTransit(options, { interaction = {} } = {}) {
     const { prepareRegisteredRecord } = await impl('effects/host-registry/registration-routing.js');
     const { authorizeOperation } = await impl('effects/host-registry/authorize.js');
     const registration = ['--workspace', options.workspace, '--record-kind', 'qualification', '--record-file', saved.path, '--expected-registry-digest', view.digest];
-    handoff = transitHandoff(view.registry, project.id, bindings, options.workspace, registration, shellCommand);
+    handoff = transitHandoff(view.registry, scope, options.workspace, registration, shellCommand);
     if (grantRequired) return { status: 'not-yet-registered', exitCode: 0, ...evidence, report, record: saved, ...handoff };
     const args = parseRegistryArgs([...registration, '--interactive']);
     const prepared = await prepareRegisteredRecord(args), original = prepared.recheck;

@@ -1,6 +1,6 @@
 // Render existing native grant requests per consumer and the matching proposal apply selector.
-export function transitConsumers(registry, currentId, bindings) {
-  const consumers = registry.projects.filter(p => p.id === currentId || bindings.some(b => b.projectId === p.id)).sort((a, b) => a.id.localeCompare(b.id));
+export function transitConsumers(registry, scope) {
+  const consumers = scope.affectedProjects.map(row => registry.projects.find(p => p.id === row.projectId));
   if (new Set(consumers.map(p => p.adminPolicy)).size > 1) {
     const code = 'TRANSIT_MIXED_ADMIN_POLICIES';
     const detail = JSON.stringify(consumers.map(p => ({ projectId: p.id, project: p.project, policy: p.adminPolicy })));
@@ -8,8 +8,8 @@ export function transitConsumers(registry, currentId, bindings) {
   }
   return consumers;
 }
-export function transitHandoff(registry, currentId, bindings, workspace, registration, shellCommand) {
-  const consumers = transitConsumers(registry, currentId, bindings);
+export function transitHandoff(registry, scope, workspace, registration, shellCommand) {
+  const consumers = transitConsumers(registry, scope);
   const grantRequired = consumers.some(p => p.adminPolicy === 'grant-required');
   const base = ['aiwg', 'effect', 'keys', 'register'];
   const registrationPreviewCommand = shellCommand([...base, ...registration, '--dry-run']);

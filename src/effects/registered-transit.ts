@@ -10,6 +10,7 @@ import { assertNativeTool } from './host-registry/native-tool.js';
 import { runtime } from './host-registry/runtime.mjs';
 import { transitSignerProvider, assertTransitEnvironment, type TransitProvider } from './transit-signer.js';
 import { assertTransitQualification, assertTransitMeasurementAllowed } from './host-registry/transit-qualification.js';
+import { assertTransitCredentialKeySeparation } from './host-registry/transit-credential-separation.js';
 import type { HostRegistry } from './host-registry/schema-types.js';
 import type { Session } from './host.js';
 
@@ -49,6 +50,7 @@ function registeredTransitClient(provider: TransitProvider, session: Session, ge
     },
     async readInput(ref) {
       const registry = context().registry;
+      assertTransitCredentialKeySeparation(registry, provider);
       const input = registry.credentialInputs.find(input => input.id === ref);
       if (!input) throw new Error('HOST_CREDENTIAL_INPUT_MISSING');
       if (input.kind === 'private-file') {
@@ -89,6 +91,7 @@ export function unqualifiedTransitMeasurementProvider(provider: TransitProvider,
   measurement: { hooks?: import('./transit-measurement-probes.js').TransitMeasurementHooks; wrongCa?: Buffer; caDigest: string }) {
   const view = readPublicHostContext(session.projectDir, true);
   if (!view || view.digest !== generation) throw new Error('HOST_REGISTRY_CHANGED');
+  assertTransitCredentialKeySeparation(view.registry, provider);
   assertTransitMeasurementAllowed(provider, view.registry, measurement.caDigest);
   return registeredTransitClient(provider, session, generation, undefined, measurement);
 }

@@ -15,6 +15,7 @@ import { runtime } from '../../../src/effects/host-registry/runtime.mjs';
 import { printTransitHandoff, transitHandoff } from '../../../tools/security/transit/handoff.mjs';
 import { parseRegistryArgs } from '../../../src/effects/host-registry/arguments.js';
 import { canonicalBytes } from '../../../src/effects/host-registry/json.mjs';
+import { sourceRegistrationScope } from '../../../src/effects/host-registry/source-registration.js';
 let h: Awaited<ReturnType<typeof publicRegistrationFixture>>, f: Awaited<ReturnType<typeof transitHttpsFixture>>;
 let options: any;
 beforeEach(async () => {
@@ -308,7 +309,7 @@ it.each(['token-file', 'approle'])('refuses mixed-policy %s consumers before con
   writeFileSync(join(h.home, '.config/aiwg/security/key-registry.json'), canonicalBytes(view.registry));
   const before = await readRegistry(), confirm = vi.fn();
   await expect(qualifyTransit(options, { interaction: { confirm } })).rejects.toThrow(/TRANSIT_MIXED_ADMIN_POLICIES:.*grant-required.*terminal-or-grant/);
-  expect(() => transitHandoff(view.registry, first.id, [{ projectId: sibling.id, subsystem: 'job' }], h.workspace, [], String))
+  expect(() => transitHandoff(view.registry, sourceRegistrationScope(view.registry, first.id, f.provider.id), h.workspace, [], String))
     .toThrow('TRANSIT_MIXED_ADMIN_POLICIES');
   const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const args = Object.entries(options).flatMap(([key, value]) => value === true ? ['--' + key] : ['--' + key, String(value)]);
