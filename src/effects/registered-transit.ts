@@ -21,6 +21,7 @@ function registeredTransitClient(provider: TransitProvider, session: Session, ge
     const view = maintenanceContext(session.projectDir) ?? readPublicHostContext(session.projectDir, true);
     if (!view || view.digest !== generation) throw new Error('HOST_REGISTRY_CHANGED');
     if (!view.registry.providers.some(p => p.id === provider.id && canonicalJson(p) === canonicalJson(provider))) throw new Error('HOST_REGISTRY_CHANGED');
+    if (provider.auth.method === 'approle') assertTransitCredentialKeySeparation(view.registry, provider);
     return view;
   };
   const readProtected = (path: string, limit: number) => {

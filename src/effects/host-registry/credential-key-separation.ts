@@ -1,8 +1,9 @@
-// Keep credential locators outside registered signing files and their private directories.
+// Keep credential locators separate from registered signing files and native-store entries.
 import { basename, dirname, join, parse, resolve, sep } from 'node:path';
 import { accountPaths } from './files.mjs';
 import { isCanonicalPath } from './schema.mjs';
 import { runtime } from './runtime.mjs';
+import { HostRegistryError } from './errors.mjs';
 import type { HostCredentialInput, HostProvider, HostRegistry } from './schema-types.js';
 
 function realLocation(path: string): string {
@@ -38,17 +39,25 @@ function keyLocations(provider: HostProvider): string[] {
   return [];
 }
 export function assertCredentialKeySeparation(registry: HostRegistry, added: HostProvider | HostCredentialInput): void {
-  const credential = added.kind === 'private-file';
-  const inputs = credential ? [added] : registry.credentialInputs.filter(input => input.kind === 'private-file');
+  const credential = added.kind === 'private-file' || added.kind === 'native';
+  const inputs = credential ? [added as HostCredentialInput] : registry.credentialInputs;
   const keys = credential ? registry.providers : [added as HostProvider];
+  const collision = () => { throw new HostRegistryError(credential
+    ? 'CREDENTIAL_INPUT_SIGNING_KEY_COLLISION' : 'SIGNING_KEY_CREDENTIAL_INPUT_COLLISION'); };
   for (const input of inputs) {
-    if (input.kind !== 'private-file') continue;
+    if (input.kind === 'native') {
+      // Helpers use literal service/account argv values; Linux lookup spans collections.
+      // Tool IDs do not scope an entry. macOS inputs always use the account's fixed keychain.
+      for (const key of keys) if (key.kind === 'keychain' && key.service === input.service && key.account === input.account
+        && (runtime.platform() !== 'darwin' || key.keychainPath === accountPaths().context.platformPaths.keychain)) collision();
+      continue;
+    }
     if (!isCanonicalPath(input.path)) throw new Error('REGISTRY_SEMANTIC_INVALID');
     const path = realLocation(input.path);
     for (const key of keys) for (const location of keyLocations(key)) {
       const signing = realLocation(location);
       if (inside(path, signing) || inside(signing, path)) {
-        throw new Error(credential ? 'CREDENTIAL_INPUT_SIGNING_KEY_COLLISION' : 'SIGNING_KEY_CREDENTIAL_INPUT_COLLISION');
+        collision();
       }
     }
   }

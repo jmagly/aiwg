@@ -1,6 +1,10 @@
 // Render existing native grant requests per consumer and the matching proposal apply selector.
 export function transitConsumers(registry, scope) {
   const consumers = scope.affectedProjects.map(row => registry.projects.find(p => p.id === row.projectId));
+  if (consumers.some(project => !project)) {
+    const code = 'TRANSIT_CONSUMER_MISSING';
+    throw Object.assign(new Error(code), { transitReason: code });
+  }
   if (new Set(consumers.map(p => p.adminPolicy)).size > 1) {
     const code = 'TRANSIT_MIXED_ADMIN_POLICIES';
     const detail = JSON.stringify(consumers.map(p => ({ projectId: p.id, project: p.project, policy: p.adminPolicy })));

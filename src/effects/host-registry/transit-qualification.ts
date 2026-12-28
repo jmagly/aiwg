@@ -7,12 +7,14 @@ import { validateShape } from './schema.mjs';
 import { objectDigest } from './operation.js';
 import { transitBindings, transitInputs, transitResourcesDigest } from './transit-resources.js';
 export { transitResourcesDigest } from './transit-resources.js';
+import { assertTransitCredentialKeySeparation } from './transit-credential-separation.js';
 import { assertNativeTool } from './native-tool.js';
 import type { HostRegistry, HostTransitQualification } from './schema-types.js';
 import type { TransitProvider } from '../transit-signer.js';
 export const TRANSIT_QUALIFICATION_OUTCOMES = Object.freeze(['openbao-real-offline', 'exact-bytes', 'jev-acl-denied',
   'pinned-version', 'tls-ca', 'cancel', 'audit-pair-budget']);
 export function registeredTransitCa(provider: TransitProvider, registry: HostRegistry): Buffer {
+  if (provider.auth.method === 'approle') assertTransitCredentialKeySeparation(registry, provider);
   const paths = accountPaths();
   const recheck = checkedAncestors(dirname(provider.caFile), paths.account.uid);
   const ca = checkedFile(provider.caFile, paths.account.uid, 64 * 1024);
