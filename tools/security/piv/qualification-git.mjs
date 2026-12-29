@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { requireCase } from './qualification-api.mjs';
 import { MAX_CREATION_BYTES } from './qualification-creation.mjs';
-export function createWorkspaceGit(ctx, manifest) {
+export function createWorkspaceGit(ctx, manifest, reuse) {
   const scratch = mkdtempSync(join(tmpdir(), 'aiwg-piv-git-'));
   try {
     const git = spawnSync('/usr/bin/git', ['-c', 'init.templateDir=', '-C', scratch, 'init', '--quiet'],
@@ -16,11 +16,17 @@ export function createWorkspaceGit(ctx, manifest) {
       const st = lstatSync(source);
       requireCase(!st.isSymbolicLink(), 'PIV_WORKSPACE_GIT_INIT_FAILED');
       if (st.isDirectory()) {
-        requireCase(manifest.directory(target), 'PIV_WORKSPACE_CHANGED');
+        if (!manifest.directory(target)) {
+          requireCase(reuse, 'PIV_WORKSPACE_CHANGED');
+          reuse(target, 'directory');
+        }
         for (const name of readdirSync(source)) copy(join(source, name), join(target, name));
       } else {
         requireCase(st.isFile() && st.size <= MAX_CREATION_BYTES, 'PIV_WORKSPACE_GIT_INIT_FAILED');
-        requireCase(manifest.file(target, readFileSync(source)), 'PIV_WORKSPACE_CHANGED');
+        if (!manifest.file(target, readFileSync(source))) {
+          requireCase(reuse, 'PIV_WORKSPACE_CHANGED');
+          reuse(target, 'file');
+        }
       }
     };
     copy(join(scratch, '.git'), join(ctx.options.workspace, '.git'));

@@ -1,8 +1,9 @@
 // Verify the coupled workspace/key/run group before refusal cleanup, preserving coherent recovery on any doubt.
-import { unlinkSync, rmdirSync, existsSync, writeFileSync, readdirSync } from 'node:fs';
+import { unlinkSync, rmdirSync, existsSync, writeFileSync, readdirSync, accessSync, constants } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { impl } from './qualification-api.mjs';
 import { creationSnapshot } from './qualification-creation.mjs';
+import { finishRefusalCleanup } from './qualification-rollback-final.mjs';
 export function refusedAdoptionCleanup(ctx, ownership, manifest) {
   return async () => {
     const kept = [], removed = [];
@@ -13,12 +14,19 @@ export function refusedAdoptionCleanup(ctx, ownership, manifest) {
       const { withRegistryLock, readUnlocked, pendingJournal } = await impl('effects/host-registry/store.mjs');
       const { sameFilesystemIdentity, directoryIdentity, sameDirectoryIdentity } = await impl('effects/host-registry/identity.mjs');
       const account = accountPaths();
-      const metadata = new Set([ctx.staging, join(ctx.staging, 'workspace.json')]), deferred = [];
+      const routinePath = ctx.ownership.routine.path;
+      const metadata = new Set([ctx.staging, join(ctx.staging, 'workspace.json'), routinePath]), deferred = [];
+      const parents = new Map([...manifest.entries.map(entry => dirname(entry.path)), dirname(manifest.logPath)]
+        .map(path => [path, creationSnapshot(path)]));
       const verify = entry => {
         for (let parent = dirname(entry.path); parent !== dirname(parent); parent = dirname(parent)) {
           const expected = manifest.entries.find(row => row.path === parent);
           if (expected && JSON.stringify(creationSnapshot(parent)) !== JSON.stringify(expected.before)) return 'ancestor changed';
         }
+        const parent = dirname(entry.path), expected = parents.get(parent);
+        if (!expected || expected.kind !== 'directory' || JSON.stringify(creationSnapshot(parent)) !== JSON.stringify(expected)) return 'parent changed or unsafe';
+        try { accessSync(parent, constants.W_OK | constants.X_OK); }
+        catch { return 'parent not writable and searchable'; }
         if (!entry.before || JSON.stringify(creationSnapshot(entry.path)) !== JSON.stringify(entry.before)) return 'changed, missing or unsafe';
         return null;
       };
@@ -49,6 +57,10 @@ export function refusedAdoptionCleanup(ctx, ownership, manifest) {
           if (reason) retain(entry, reason);
         }
         if (!manifest.logUnchanged()) retain({ path: manifest.logPath }, 'manifest changed');
+        else {
+          const entry = { path: manifest.logPath, before: creationSnapshot(manifest.logPath) }, reason = verify(entry);
+          if (reason) retain(entry, reason);
+        }
         if (kept.length) return;
         const ownedLock = path => {
           if (!held || path !== held.path || path !== account.lock) return false;
@@ -61,26 +73,24 @@ export function refusedAdoptionCleanup(ctx, ownership, manifest) {
           && readdirSync(entry.path).some(name => !recorded.has(join(entry.path, name)) && !ownedLock(join(entry.path, name))));
         if (unrecorded) { for (const entry of manifest.entries) retain(entry, 'unrecorded directory contents'); return; }
         for (const entry of [...manifest.entries].reverse()) if (!metadata.has(entry.path)) {
-          // The lock protocol still needs these directories to check ownership and release its exact inode.
-          if (held && (entry.path === account.security || account.security.startsWith(entry.path + '/'))) deferred.push(entry);
+          // Empty ancestors of the key and lock are optional, and can only be removed after finalization/release.
+          if (entry.before.kind === 'directory' && (routinePath.startsWith(entry.path + '/')
+            || held && (entry.path === account.security || account.security.startsWith(entry.path + '/')))) deferred.push(entry);
           else remove(entry);
           if (kept.length) return;
         }
+        // Keep terminal removals under the registry lock, after every required resource removal succeeded.
+        finishRefusalCleanup(ctx, manifest, verify, retain, removed);
       };
       if (existsSync(account.security)) await withRegistryLock(account, clean);
       else clean();
-      const finish = () => {
-        for (const entry of deferred) { remove(entry); if (kept.length) break; }
-        if (kept.length) return;
-        // The manifest log is bookkeeping: verify its own exclusive inode and exact appended bytes before unlinking it.
-        if (!manifest.logUnchanged()) { retain({ path: manifest.logPath }, 'manifest changed'); return; }
-        for (const entry of manifest.entries.filter(e => e.path === join(ctx.staging, 'workspace.json'))) remove(entry);
-        if (kept.length) return;
-        unlinkSync(manifest.logPath); removed.push(manifest.logPath);
-        for (const entry of manifest.entries.filter(e => e.path === ctx.staging)) remove(entry);
-        if (!kept.length && !ownership) ctx.report.vectors = ctx.report.vectors.filter(v => v.name !== 'bootstrap-ownership');
-      };
-      if (!kept.length) finish();
+      if (!kept.length) {
+        // A new registry lock may appear immediately after release. Empty-directory cleanup is best effort only.
+        for (const entry of [...deferred, ...manifest.entries.filter(e => e.path === ctx.staging)]) {
+          try { if (!verify(entry)) { rmdirSync(entry.path); removed.push(entry.path); } } catch { /* optional directory */ }
+        }
+        if (!ownership) ctx.report.vectors = ctx.report.vectors.filter(v => v.name !== 'bootstrap-ownership');
+      }
     } catch {
       for (const entry of manifest.entries) if (!removed.includes(entry.path) && !kept.some(row => row.path === entry.path)) retain(entry, 'cleanup unavailable');
     }

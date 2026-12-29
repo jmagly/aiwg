@@ -10,7 +10,7 @@ import { guardQualificationWrite, invalidationGate, reviewedTools } from './qual
 import { refusedAdoptionCleanup } from './qualification-rollback.mjs';
 import { selectCandidate, canonicalSerial } from './qualification-candidate.mjs';
 import { workspaceLease } from './qualification-workspace-lock.mjs';
-import { creationManifest } from './qualification-creation.mjs';
+import { creationManifest, MAX_CREATION_BYTES } from './qualification-creation.mjs';
 import { createWorkspaceGit } from './qualification-git.mjs';
 export async function bootstrapWorkspace(ctx) {
   const { directoryIdentity } = await impl('effects/host-registry/identity.mjs');
@@ -31,7 +31,7 @@ async function lockedBootstrap(ctx) {
   const { parseRegistryArgs } = await impl('effects/host-registry/arguments.js');
   const { authorizeOperation } = await impl('effects/host-registry/authorize.js');
   const { directoryIdentity, sameDirectoryIdentity } = await impl('effects/host-registry/identity.mjs');
-  const { accountPaths, checkedAncestors } = await impl('effects/host-registry/files.mjs');
+  const { accountPaths, checkedAncestors, checkedFile } = await impl('effects/host-registry/files.mjs');
   const workspace = ctx.options.workspace, control = join(workspace, '.aiwg'), paths = accountPaths();
   const initial = await readJevRegistry(), before = initial?.registry ?? emptyRegistry();
   const key = ownership ? null : generateKeyPairSync('ed25519');
@@ -83,14 +83,17 @@ async function lockedBootstrap(ctx) {
     manifest.parents(paths.security); initializeSecurityDirectory();
     requireCase(manifest.directory(control) || ownership, 'PIV_WORKSPACE_CHANGED');
     checkedAncestors(control, paths.account.uid, control);
-    if (!existsSync(join(workspace, '.git'))) createWorkspaceGit(ctx, manifest);
+    // A refused cleanup may have removed only part of the template-free Git skeleton.
+    if (!existsSync(join(workspace, '.git')) || ownership) createWorkspaceGit(ctx, manifest, ownership ? (path, kind) => {
+      if (kind === 'directory') checkedAncestors(path, paths.account.uid, path);
+      else checkedFile(path, paths.account.uid, MAX_CREATION_BYTES);
+    } : undefined);
     requireCase(lstatSync(join(workspace, '.git')).isDirectory(), 'PIV_WORKSPACE_RECOVERY_REQUIRED');
     manifest.directory(keyDirectory); checkedAncestors(keyDirectory, paths.account.uid, keyDirectory);
     if (!existsSync(keyPath)) {
       requireCase(key, 'PIV_ROUTINE_RECOVERY_REQUIRED');
       requireCase(manifest.file(keyPath, key.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64')), 'PIV_ROUTINE_RECOVERY_REQUIRED');
     } else {
-      const { checkedFile } = await impl('effects/host-registry/files.mjs');
       const privateKey = createPrivateKey({ key: Buffer.from(checkedFile(keyPath, paths.account.uid, 16384).toString(), 'base64'), type: 'pkcs8', format: 'der' });
       const { createPublicKey } = await import('node:crypto');
       requireCase(createPublicKey(privateKey).export({ type: 'spki', format: 'der' }).toString('base64') === record.routine.publicKey, 'PIV_ROUTINE_RECOVERY_REQUIRED');
