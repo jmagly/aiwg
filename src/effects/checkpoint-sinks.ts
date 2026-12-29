@@ -12,6 +12,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import { qualificationGitEnvironment } from './qualification-environment.js';
 import { canonicalJson } from '../security/artifact-trust.js';
 import { EffectLedgerError } from './errors.js';
 import type { EffectCheckpoint, EffectScope, EffectSubsystem } from './types.js';
@@ -35,7 +36,7 @@ const sinkError = (message: string) => new EffectLedgerError('internal', message
 
 function defaultGitRunner(repoDir: string): GitRunner {
   return (args, stdin = '') => new Promise((resolve, reject) => {
-    const child = spawn('git', ['-C', repoDir, ...args], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+    const child = spawn('git', ['-C', repoDir, ...args], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, env: { ...qualificationGitEnvironment(), GIT_TERMINAL_PROMPT: '0' } });
     const chunks: Buffer[] = [];
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.once('error', reject);

@@ -1,36 +1,38 @@
-// Construct a candidate only from pinned registry tools and measured public describe.
+// Scope an existing physical approval identity, registering only genuinely new candidates.
 import { join } from 'node:path';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
+import { guardQualificationWrite } from './qualification-plan.mjs';
 import { impl, requireCase } from './qualification-api.mjs';
+import { selectCandidate } from './qualification-candidate.mjs';
+import { recordBootstrapProgress } from './qualification-recovery.mjs';
 export async function bootstrap(ctx, work) {
   const { readJevRegistry } = await impl('effects/host-registry/store.mjs');
-  const { hardwareHelperArgs } = await impl('effects/hardware-terminal.js');
   const { withHardwareCandidate } = await impl('effects/host-registry/hardware-bootstrap.js');
   const view = await readJevRegistry(); requireCase(view, 'PIV_ADOPTION_REQUIRED');
-  const candidates = view.registry.tools.flatMap(tool => view.registry.tools.filter(m => m.path === ctx.modulePath).flatMap(module => {
-    try { hardwareHelperArgs(tool, module); return [{ tool, module }]; } catch { return []; }
-  }));
-  requireCase(candidates.length === 1, 'PIV_PINNED_TOOL_PAIR_REQUIRED');
-  const { tool, module } = candidates[0];
-  ctx.provider = { id: 'piv-qualification-approval', kind: 'hardware', toolRef: tool.id, moduleRef: module.id,
-    serial: ctx.options['device-serial'], slot: ctx.options['approval-slot'], protocol: 'aiwg-signer.v1', maxMessageBytes: 1024,
-    pinPolicy: 'always', touchPolicy: 'always', interaction: 'required', publicSpkiDer: ctx.measured.publicKey, qualification: null, escrowLocations: [] };
-  ctx.tools = { tool, module };
+  const { provider, tool, module, existing } = await selectCandidate(ctx, view.registry);
+  ctx.provider = provider; ctx.tools = { tool, module };
   ctx.report.environment.tools = [tool, module].map(t => ({ name: t.id, version: t.version, digest: t.digest }));
   ctx.project = view.registry.projects.find(p => p.workspace.path === ctx.options.workspace);
-  requireCase(ctx.project && !ctx.project.acceptedRoot && ctx.project.approvalPolicy === 'legacy-bound', 'PIV_FRESH_FIXTURE_REQUIRED');
-  requireCase(!view.registry.providers.some(p => p.id === ctx.provider.id), 'PIV_FRESH_CANDIDATE_REQUIRED');
-  const candidate = structuredClone(view.registry); candidate.providers.push(ctx.provider);
-  ctx.staging = join(ctx.options['evidence-dir'], 'run-' + Date.now()); mkdirSync(ctx.staging, { mode: 0o700 });
+  requireCase(ctx.project && ctx.project.id === ctx.bootstrapProjectId
+    && (ctx.ownership || !ctx.project.acceptedRoot && ctx.project.approvalPolicy === 'legacy-bound'), 'PIV_FRESH_WORKSPACE_REQUIRED');
+  const candidate = structuredClone(view.registry);
+  if (!existing) {
+    requireCase(!candidate.providers.some(p => p.id === provider.id), 'PIV_FRESH_CANDIDATE_REQUIRED');
+    candidate.providers.push(provider);
+  }
+  ctx.report.device.serial = provider.serial;
   ctx.providerPath = join(ctx.staging, 'hardware-provider.json');
-  writeFileSync(ctx.providerPath, JSON.stringify(ctx.provider), { mode: 0o600, flag: 'wx' });
-  await withHardwareCandidate(candidate, ctx.provider, async () => {
-    const { prepareRegistration } = await impl('effects/host-registry/registration.js');
-    const { parseRegistryArgs } = await impl('effects/host-registry/arguments.js');
-    const { authorizeOperation } = await impl('effects/host-registry/authorize.js');
-    const args = parseRegistryArgs(['--workspace', ctx.options.workspace, '--record-kind', 'provider', '--record-file', ctx.providerPath,
-      '--expected-registry-digest', view.digest, '--interactive']);
-    await authorizeOperation(await prepareRegistration(args), args, ctx.interaction);
+  writeFileSync(ctx.providerPath, JSON.stringify(provider), { mode: 0o600, flag: 'wx' });
+  await withHardwareCandidate(candidate, provider, async () => {
+    if (!existing) {
+      const { prepareRegisteredRecord } = await impl('effects/host-registry/registration-routing.js');
+      const { parseRegistryArgs } = await impl('effects/host-registry/arguments.js');
+      const { authorizeOperation } = await impl('effects/host-registry/authorize.js');
+      const args = parseRegistryArgs(['--workspace', ctx.options.workspace, '--record-kind', 'provider', '--record-file', ctx.providerPath,
+        '--expected-registry-digest', view.digest, '--interactive']);
+      await authorizeOperation(await guardQualificationWrite(ctx, await prepareRegisteredRecord(args)), args, ctx.interaction);
+      recordBootstrapProgress(ctx, { created: 'provider:' + provider.id, registryDigest: (await readJevRegistry()).digest });
+    }
     await work();
-  });
+  }, Date.parse(ctx.report.startedAt), ctx.ownership ? ctx.bootstrapProjectId : undefined);
 }

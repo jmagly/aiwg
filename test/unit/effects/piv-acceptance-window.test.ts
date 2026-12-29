@@ -33,6 +33,6 @@ it('refuses after the prompt when the window expired while the operator was read
 it('shows the acceptance deadline in the prompt and proceeds to saving inside the window', async () => {
   state.expires = Date.now() + 600_000; const ctx = context();
   await expect(recordQualification(ctx)).rejects.toThrow('WRITE_PATH_REACHED');
-  expect(ctx.confirm.mock.calls[0][0]).toMatch(/Accept by .+ \(one hour after this run started using the key\)/);
+  expect(ctx.confirm.mock.calls[0][0]).toMatch(/Accept by .+ \(one hour after this run started\)/);
   expect(ctx.report.operatorAccepted).toBe(true); expect(state.saved).toBe(1);
 });

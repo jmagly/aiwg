@@ -1,7 +1,7 @@
-// Ordered operator phases produce an accepted record only from complete public evidence in the disposable account.
+// Ordered operator phases produce an accepted record only from complete public evidence in the qualification account.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hostname, userInfo, release, platform } from 'node:os';
+import { hostname, release } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { refuse } from './qualification-input.mjs';
@@ -9,6 +9,8 @@ import { impl } from './qualification-api.mjs';
 import { hash, protectedDirectory, saveEvidence, sourceDigest } from './qualification-evidence.mjs';
 import { operatorContext } from './qualification-operator.mjs';
 import { bootstrap } from './qualification-bootstrap.mjs';
+import { qualificationAccount } from './qualification-account.mjs';
+import { bootstrapWorkspace } from './qualification-workspace.mjs';
 import { recordQualification } from './qualification-record.mjs';
 import { preflight } from './phase-preflight.mjs';
 import { offlineRoot } from './phase-offline-root.mjs';
@@ -34,19 +36,12 @@ const run = (path, argv) => {
   const result = spawnSync(path, argv, { env: { LC_ALL: 'C' }, cwd: '/', encoding: 'utf8', input: '', timeout: 5000, killSignal: 'SIGKILL', maxBuffer: 8192 });
   return { status: result.error || result.signal ? 2 : result.status, stdout: result.stdout ?? '' };
 };
-export function fixtureAccount(options) {
-  const account = userInfo();
-  if (platform() !== 'linux' || hostname().split('.')[0] !== 'titan' || account.username !== 'aiwg-piv-fixture'
-    || account.uid === 0 || account.homedir !== '/var/lib/aiwg-piv-fixture' || process.geteuid() !== account.uid
-    || process.env.HOME !== account.homedir || Object.keys(process.env).some(k => /PIN|PUK|MANAGEMENT.?KEY|TOKEN|SECRET|LD_|PYTHON|NODE_OPTIONS|AIWG_CONFIG|XDG_/i.test(k))) refuse('PIV_FIXTURE_ACCOUNT_REQUIRED');
-  for (const path of [options.workspace, options['evidence-dir']]) {
-    if (!path.startsWith(account.homedir + '/')) refuse('PIV_FIXTURE_ACCOUNT_REQUIRED');
-    protectedDirectory(path, account.uid);
-  }
-  return account;
-}
 export async function qualifyPiv(options, dependencies = {}) {
-  const account = (dependencies.account ?? fixtureAccount)(options);
+  const account = await (dependencies.account ?? qualificationAccount)(options);
+  const { withQualificationEnvironment } = await impl('effects/qualification-environment.js');
+  return withQualificationEnvironment(account.homedir, () => runQualification(options, dependencies, account));
+}
+async function runQualification(options, dependencies, account) {
   process.umask(0o077);
   await (dependencies.terminal ?? (async () => {
     const { realpathSync } = await import('node:fs');
@@ -55,7 +50,7 @@ export async function qualifyPiv(options, dependencies = {}) {
     catch { refuse('PIV_FOREGROUND_TERMINAL_REQUIRED'); }
   }))();
   const startedAt = new Date().toISOString();
-  const report = { schemaVersion: 'aiwg.piv-qualification-report.v1', startedAt, endedAt: startedAt, operator: options.operator, host: 'titan',
+  const report = { schemaVersion: 'aiwg.piv-qualification-report.v1', startedAt, endedAt: startedAt, operator: options.operator, host: hostname().split('.')[0],
     environment: { runtime: process.version, kernel: release(), os: 'linux', packageDigest: hash(readFileSync(join(packageRoot, 'package.json'))), sourceDigest: sourceDigest(), tools: [] },
     device: null, digests: { root: null, body: null, spki: null, approval: null, bundle: null }, phases: [],
     counts: { nativeCaptures: 0, pinPrompts: 0, touches: 0, routinePrompts: 0 }, protectedFiles: [], maxAuditPairMs: null, vectors: [],
@@ -67,7 +62,8 @@ export async function qualifyPiv(options, dependencies = {}) {
     try { result = await drivers[index](ctx); }
     catch (error) {
       // Name an operator decline; every other unexpected error stays opaque so no detail leaks into evidence.
-      const reason = /^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason
+      const reason = error?.message?.startsWith('ADMINISTRATIVE_GRANT_REQUIRED') ? 'PIV_ADMINISTRATIVE_GRANT_REQUIRED'
+        : /^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason
         : error?.message === 'OPERATOR_CONSENT_DECLINED' ? 'OPERATOR_CONSENT_DECLINED' : 'PIV_PHASE_UNAVAILABLE';
       result = { status: 'blocked', reason };
     }
@@ -80,7 +76,9 @@ export async function qualifyPiv(options, dependencies = {}) {
   let record;
   await phase(0);
   if (report.phases[0].status === 'passed') {
-    try { await bootstrap(ctx, async () => {
+    try {
+      await (dependencies.workspace ?? bootstrapWorkspace)(ctx);
+      await bootstrap(ctx, async () => {
       let ready = true;
       for (let index = 1; index < PHASES.length; index++) {
         if (ready || index >= 12 || index === 11 && !options['test-wrong-pin-once']) { await phase(index); ready &&= hardwareCaseSatisfied(report.phases.at(-1)); }
@@ -88,13 +86,22 @@ export async function qualifyPiv(options, dependencies = {}) {
       }
       report.unmetCriteria = report.phases.filter(p => !hardwareCaseSatisfied(p)).map(p => p.id);
       if (!report.unmetCriteria.length) record = await recordQualification(ctx);
-    }); } catch (error) { report.unmetCriteria.push(/^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason : 'PIV_BOOTSTRAP_OR_ACCEPTANCE_FAILED'); }
+    }); } catch (error) {
+      const reason = error?.message?.startsWith('ADMINISTRATIVE_GRANT_REQUIRED') ? 'PIV_ADMINISTRATIVE_GRANT_REQUIRED'
+        : /^[A-Z][A-Z0-9_]{1,100}$/.test(error?.pivReason ?? '') ? error.pivReason
+        : error?.message === 'OPERATOR_CONSENT_DECLINED' ? 'OPERATOR_CONSENT_DECLINED' : 'PIV_BOOTSTRAP_OR_ACCEPTANCE_FAILED';
+      report.unmetCriteria.push(reason);
+      if (/RECOVERY_REQUIRED|REPIN_REQUIRED|GRANT_REQUIRED|INVALIDATION_SET_GREW/.test(reason)) {
+        const { recoveryMessage } = await import('./qualification-recovery.mjs');
+        process.stderr.write(reason + ': ' + recoveryMessage(reason) + '\n');
+      }
+    }
   }
   while (report.phases.length < PHASES.length) report.phases.push({ id: PHASES[report.phases.length], status: 'not-run', argv: [], exitCode: null,
     reason: 'PREFLIGHT_OR_BOOTSTRAP_BLOCKED', durationMs: 0, newGrants: null, committedGrantIds: [] });
   report.unmetCriteria = [...new Set([...report.unmetCriteria, ...report.phases.filter(p => !hardwareCaseSatisfied(p)).map(p => p.id)])];
   if (!record) { report.operatorAccepted = false; report.endedAt = new Date().toISOString(); }
-  if (!dependencies.account) protectedDirectory(options['evidence-dir'], account.uid);
-  const evidence = saveEvidence(options['evidence-dir'], report);
+  if (!record && !dependencies.account) protectedDirectory(options['evidence-dir'], account.uid);
+  const evidence = record && ctx.exportedEvidence ? ctx.exportedEvidence : saveEvidence(options['evidence-dir'], report);
   return { status: record ? 'passed' : 'blocked', exitCode: record ? 0 : 2, ...evidence, report, record };
 }

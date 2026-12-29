@@ -1,7 +1,7 @@
 // Synthetic hardware evidence for offline registry tests; this never qualifies a real device.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { release } from 'node:os';
+import { release, hostname } from 'node:os';
 import { digest } from '../../../src/effects/host-registry/files.mjs';
 import { hardwareResourcesDigest, HARDWARE_QUALIFICATION_OUTCOMES } from '../../../src/effects/host-registry/hardware-qualification.js';
 import { objectDigest } from '../../../src/effects/host-registry/operation.js';
@@ -14,7 +14,7 @@ export function syntheticHardwareQualification(security: string, registry: HostR
   const now = new Date(Date.now() - 1000).toISOString(), hex = `sha256:${'1'.repeat(64)}`;
   const device = { serial: provider.serial, slot: provider.slot, model: 'YubiKey 5 NFC', firmware: '5.7.1',
     algorithm: 'ed25519', pinPolicy: 'always', touchPolicy: 'always', capability: 'measured' };
-  const report = { schemaVersion: 'aiwg.piv-qualification-report.v1', startedAt: now, endedAt: now, operator: 'synthetic fixture', host: 'titan',
+  const report = { schemaVersion: 'aiwg.piv-qualification-report.v1', startedAt: now, endedAt: now, operator: 'synthetic fixture', host: hostname().split('.')[0],
     environment: { runtime: process.version, kernel: release(), os: 'linux', packageDigest: hex, sourceDigest: hex, tools: [] }, device,
     digests: { root: hex, body: hex, spki: digest(Buffer.from(provider.publicSpkiDer, 'base64')), approval: hex, bundle: hex },
     phases: HARDWARE_QUALIFICATION_OUTCOMES.map(id => ({ id, status: 'passed', argv: [], exitCode: 0, reason: 'SYNTHETIC_ONLY', durationMs: 1, newGrants: 0, committedGrantIds: [] })),

@@ -1,3 +1,4 @@
+import { assertWorkspaceNotRetired } from './retired-workspace.js';
 import { escapePublicText } from '../../security/trust-authoring-report.js';
 import { delegationReapprovals } from '../../security/trust-delegation-review.js';
 import { adoptionNext, unchangedAdoptionApprovals, adoptionApprovalMessage } from './adoption-next.js';
@@ -107,12 +108,7 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
   } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   const identity = projectIdentity({ workspace, gitDir, artifactRoot: resolveProjectAiwgDir(workspace) });
   if (registry.projects.some(p => sameFilesystemIdentity(p.workspace, identity.workspace))) throw new Error('HOST_PROJECT_REBIND_REQUIRED: filesystem identity already enrolled');
-  for (const tombstone of registry.tombstones.filter(t => t.kind === 'project')) {
-    const bytes = checkedFile(join(accountPaths().security, 'retired', `${tombstone.recordDigest.slice(7)}.json`), accountPaths().account.uid);
-    const record = parsePublicJson(bytes) as HostProject;
-    if (objectDigest(record) !== tombstone.recordDigest) throw new Error('HOST_RETIRED_RECORD_INVALID');
-    if (record.workspace.path === workspace || sameFilesystemIdentity(record.workspace, identity.workspace)) throw new Error('PROJECT_RETIRED: use old-authority gated reactivation');
-  }
+  assertWorkspaceNotRetired(registry, identity.workspace);
   const { path: _path, ...filesystemIdentity } = identity.workspace;
   const id = `project-${objectDigest(filesystemIdentity).slice(7, 62)}`;
   if (registry.tombstones.some(t => t.kind === 'project' && t.id === id)) throw new Error('PROJECT_RETIRED: use old-authority gated reactivation');

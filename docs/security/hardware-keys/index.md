@@ -10,10 +10,13 @@ YubiKey PIV adapter, you confirm an approval form, enter a PIN and touch the
 key. PIV means Personal Identity Verification, the smart-card application on
 the token. This is separate from a browser passkey or a security-key login.
 
-**Current status:** hardware signing is planned and not yet qualified for
-released builds. `HARDWARE_SIGNING_QUALIFIED` is false, so selection and strict
-enrollment refuse with `HARDWARE_SIGNING_NOT_QUALIFIED`. A separate release
-change must enable it; an accepted qualification report does not enable it.
+**Current status:** hardware signing is available on Linux with YubiKey 5 PIV
+in 2026.12.7 after [qualifying your own key](../../guides/piv-qualification-operator.md)
+on your machine, Node and kernel. `HARDWARE_SIGNING_QUALIFIED` is true.
+Missing or changed qualification and measured-input mismatches still refuse.
+Claims are limited to the measured setup. macOS/Windows signing status is unchanged.
+Optional wrong-PIN, successor, historical verification and lost-quorum exercises
+remain deferred (#5113).
 
 ## Decide whether it fits
 
@@ -24,11 +27,11 @@ change must enable it; an accepted qualification report does not enable it.
 3. Plan spare devices and offline root custody before relying on a token.
    A private key generated and kept on the device cannot be recovered from it.
 4. Use the [YubiKey PIV guide](yubikey-piv.md) for requirements and the approval
-   walkthrough. Operators use the [qualification runbook](../../guides/piv-qualification-operator.md).
+   walkthrough. Start with the [qualification guide](../../guides/piv-qualification-operator.md).
 
 ## Devices and signing uses
 
-The measured candidate is a **YubiKey 5 NFC with firmware 5.7.1** on Linux.
+The measured release setup is a **YubiKey 5 NFC with firmware 5.7.1** on Linux.
 YubiKey 5 firmware 5.7 or later is required for the Ed25519 approval profile;
 the capability check must still measure the actual key and policies. Firmware
 alone does not establish support. No other device is qualified by that result.

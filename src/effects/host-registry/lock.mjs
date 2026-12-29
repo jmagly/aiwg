@@ -143,7 +143,8 @@ export async function withRegistryLock(paths, callback) {
     checkedFile(paths.lock, paths.account.uid, 4096, true);
     fsyncDirectory(paths.security);
     check();
-    return await callback(check);
+    const held = fs.fstatSync(fd, { bigint: true });
+    return await callback(check, { path: paths.lock, dev: String(held.dev), inode: String(held.ino) });
   } finally {
     fs.closeSync(fd);
     check();

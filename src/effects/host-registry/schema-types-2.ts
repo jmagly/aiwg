@@ -235,6 +235,7 @@ export type HostReapproval = {
 };
 
 export type HostOutput = {
+  "registryDigest"?: T.HostDigest | null;
   "retirementAuthorization"?: T.HostRetirementAuthorization;
   "registryState"?: "enrolled" | "not-enrolled" | "needs-adopt" | "repair-needed" | "retired";
   "schemaVersion": "aiwg.host-key-result.v1";

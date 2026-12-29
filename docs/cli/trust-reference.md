@@ -121,7 +121,10 @@ Host activation requires accepted, content-addressed `transitQualification`
 evidence in the existing host qualification store. It binds configuration,
 registered resources, CA, Node/kernel versions, OpenBao version, and passed
 real-server, exact-byte, Jev ACL, pin, TLS, cancel and audit-pair budget checks.
-Unqualified providers refuse. Process, plugin and hardware remain unavailable.
+Unqualified providers refuse. File keys remain the default, first-class path.
+Hardware is an advanced option available on Linux after
+[user-run qualification](../guides/piv-qualification-operator.md). Process and
+plugin sources remain subject to their own release and qualification gates.
 
 | Outcome | Measurement required for a pass |
 |---|---|

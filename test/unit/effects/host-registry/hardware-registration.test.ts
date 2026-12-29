@@ -1,6 +1,6 @@
 // Public registration, frozen proposal/recovery and strict activation use real writers with a fake PIV child.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { closeSync, copyFileSync, chmodSync, existsSync, openSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, chmodSync, existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { strictEnrollmentFixture } from '../../../fixtures/effects/strict-enrollment.js';
 import { syntheticHardwareQualification } from '../../../fixtures/effects/hardware-qualification.js';
@@ -21,10 +21,13 @@ import { effectSession, openLedger } from '../../../../src/effects/host.js';
 import { prepareRegisteredRecord } from '../../../../src/effects/host-registry/registration-routing.js';
 import { digest } from '../../../../src/effects/host-registry/files.mjs';
 import * as proposalRecheck from '../../../../src/effects/host-registry/proposal-recheck.js';
+import * as administrative from '../../../../src/effects/host-registry/administrative.js';
+import { hardwareBootstrapOS, withHardwareCandidate } from '../../../../src/effects/host-registry/hardware-bootstrap.js';
+import { authorizeOperation } from '../../../../src/effects/host-registry/authorize.js';
+import { directoryIdentity } from '../../../../src/effects/host-registry/identity.mjs';
 const state = vi.hoisted(() => ({ args: [] as string[] }));
 vi.mock('../../../../src/effects/hardware-terminal.js', () => ({ hardwareHelperArgs: () => state.args,
   openHardwareTerminal: () => { const fd = openSync('/dev/null', 'r+'); return { fd, pgid: 1, check() {}, watchExit() {}, close() { closeSync(fd); } }; } }));
-vi.mock('../../../../src/effects/host-registry/hardware-release.js', () => ({ assertHardwareRelease() {} }));
 let h: Awaited<ReturnType<typeof strictEnrollmentFixture>>, f: ReturnType<typeof processFixture>, provider: any, path: string;
 beforeEach(async () => {
   h = await strictEnrollmentFixture(); f = processFixture();
@@ -131,4 +134,42 @@ it('N2 hardware preparation uses and hashes the single routed byte snapshot', as
   expect(prepared.plan.inputPreimages).toContainEqual({ path, digest: digest(bytes) });
   recheck.mockRestore();
   await expect(prepared.recheck()).rejects.toThrow('PROPOSAL_INPUT_CHANGED');
+});
+it.each(['grant-required', 'terminal-or-grant', 'no-consumers'])('D03 qualification replacement respects %s consumers', async mode => {
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
+  h.registry.providers.push(structuredClone(provider));
+  const consumer = structuredClone(h.registry.projects[0]); consumer.id = 'production'; consumer.project = 'production';
+  const workspace = join(h.home, 'production'); mkdirSync(join(workspace, '.aiwg/security'), { recursive: true, mode: 0o700 });
+  copyFileSync(join(h.workspace, '.aiwg/aiwg.config'), join(workspace, '.aiwg/aiwg.config'));
+  consumer.workspace = directoryIdentity(workspace); consumer.artifactRoot = directoryIdentity(join(workspace, '.aiwg'));
+  consumer.acceptedRoot = null; consumer.acceptedStateDigest = undefined;
+  consumer.approvals = [{ principal: 'operator@example.test', tier: 'standard', providerRef: provider.id,
+    publicSpkiDer: provider.publicSpkiDer, mode: 'independent', delegationIds: ['operator-standard'] }];
+  if (mode !== 'no-consumers') h.registry.projects.push(consumer);
+  if (mode === 'grant-required') {
+    consumer.adminPolicy = 'grant-required'; consumer.acceptedRoot = h.registry.projects[0].acceptedRoot;
+    consumer.acceptedStateDigest = h.registry.projects[0].acceptedStateDigest;
+    for (const name of ['artifact-trust-root.json', 'artifact-trust-state.json']) copyFileSync(join(h.workspace, '.aiwg/security', name), join(workspace, '.aiwg/security', name));
+    vi.spyOn(administrative, 'acceptedPolicyLayers').mockResolvedValue([]);
+    vi.spyOn(administrative, 'administrativeReadiness').mockResolvedValue([]);
+  }
+  h.save();
+  const view = await readRegistry(), old = view.registry.providers.find(p => p.id === provider.id)!;
+  syntheticHardwareQualification(h.security, view.registry, provider);
+  writeFileSync(path, JSON.stringify(provider), { mode: 0o600 });
+  await withHardwareCandidate(view.registry, old, async () => {
+    const parsed = parseRegistryArgs(await args(['--interactive'])), prepared = await prepareRegistration(parsed);
+    expect(prepared.plan.affectedProjects.map(p => p.projectId)).toEqual(mode === 'no-consumers' ? ['fixture'] : ['fixture', 'production']);
+    const confirm = vi.fn(async (display: string) => { expect(display).toContain('production'); });
+    if (mode === 'grant-required') {
+      await expect(authorizeOperation(prepared, parsed, { confirm })).rejects.toThrow('ADMINISTRATIVE_GRANT_REQUIRED');
+      expect(confirm).not.toHaveBeenCalled(); expect((await readRegistry()).digest).toBe(view.digest);
+      expect(administrative.administrativeReadiness).toHaveBeenCalledWith(workspace, expect.anything(), expect.objectContaining({ id: 'production' }), expect.anything(), []);
+    } else {
+      await authorizeOperation(prepared, parsed, { confirm: mode === 'no-consumers' ? async () => {} : confirm });
+      if (mode === 'terminal-or-grant') expect(confirm).toHaveBeenCalledOnce();
+    }
+    prepared.plan.affectedProjects = prepared.plan.affectedProjects.filter(p => p.projectId !== 'production');
+    if (mode !== 'no-consumers') await expect(recheckRegistration(prepared)).rejects.toThrow('REGISTRATION_CONSUMER_CLOSURE_CHANGED');
+  });
 });

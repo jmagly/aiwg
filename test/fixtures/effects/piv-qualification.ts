@@ -1,22 +1,21 @@
 // Full operator-driver fixture with real host transactions/native tool, a fake PIV child and isolated public roots.
-import { closeSync, copyFileSync, chmodSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, chmodSync, mkdirSync, openSync, readFileSync, writeFileSync, unlinkSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { vi } from 'vitest';
-import * as checkpointSinks from '../../../src/effects/checkpoint-sinks.js';
+import { treeBytes } from './authorization-trust-authoring.js';
+import { testKey } from '../../unit/effects/helpers.js';
+import { staticKeyProvider } from '../../../src/effects/keys.js';
+import { initLedgerKeyring, openEffectLedger } from '../../../src/effects/ledger.js';
 import { authoringFixture } from './authorization-trust-authoring.js';
 import { processFixture, fileDigest } from '../../unit/effects/process-signer-helpers.js';
-import { testKey } from '../../unit/effects/helpers.js';
-import { LedgerSigningKey, staticKeyProvider } from '../../../src/effects/keys.js';
-import { initLedgerKeyring, openEffectLedger } from '../../../src/effects/ledger.js';
 import { hardwareBootstrapOS } from '../../../src/effects/host-registry/hardware-bootstrap.js';
 import { writerInventoryOS } from '../../../src/effects/host-registry/writer-inventory.js';
-export async function pivQualificationFixture(state: { args: string[] }, options: { fail?: string; wrongPin?: boolean; pkcs11?: boolean } = {}) {
-  vi.spyOn(checkpointSinks, 'gitRefCheckpointSink').mockReturnValue(checkpointSinks.memoryCheckpointSink());
+export async function pivQualificationFixture(state: { args: string[] }, options: { fail?: string; wrongPin?: boolean; pkcs11?: boolean; toolRecords?: boolean; noRegistry?: boolean; securityAbsent?: boolean } = {}) {
   const ec = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   const h = authoringFixture(ec.privateKey), f = processFixture();
   vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src'); vi.stubEnv('AIWG_CONFIG', join(h.home, '.config/aiwg'));
-  vi.spyOn(hardwareBootstrapOS, 'fixtureOnly').mockImplementation(() => {});
+  vi.spyOn(hardwareBootstrapOS, 'qualificationAccount').mockImplementation(() => {});
   const pids = writerInventoryOS.pids; writerInventoryOS.pids = () => [];
   const wrapper = join(dirname(f.fixture), 'piv-signer.mjs'); copyFileSync('test/fixtures/effects/piv-signer.mjs', wrapper); chmodSync(wrapper, 0o600);
   f.tool.dependencies.push({ path: wrapper, digest: fileDigest(wrapper) });
@@ -41,16 +40,23 @@ export async function pivQualificationFixture(state: { args: string[] }, options
       f.tool.dependencies.push({ path, digest: fileDigest(path) });
     }
   }
+  // Keep another enrolled project intact while the run bootstraps its own empty workspace.
   const routine = h.registry.providers[0]; if (routine.kind !== 'file') throw new Error('fixture');
   writeFileSync(routine.path, testKey('a').export({ format: 'der', type: 'pkcs8' }).toString('base64'), { mode: 0o600 });
-  h.registry.tools = [f.tool]; h.save();
-  writeFileSync(join(h.workspace, '.aiwg/aiwg.config'), JSON.stringify({ effects: { tenant: 'local', project: 'effects-project', keyProvider: { type: 'registered', ref: 'routine' } } }), { mode: 0o600 });
-  const ledger = openEffectLedger({ projectDir: h.workspace, scope: { tenant: 'local', project: 'effects-project', subsystem: 'custom' }, writer: 'cli', keyProvider: staticKeyProvider(testKey('a')) });
-  await initLedgerKeyring(ledger);
+  await initLedgerKeyring(openEffectLedger({ projectDir: h.workspace, scope: { tenant: 'local', project: 'effects-project', subsystem: 'custom' },
+    writer: 'cli', keyProvider: staticKeyProvider(testKey('a')) }));
+  const otherProject = structuredClone(h.registry.projects[0]), otherBytes = treeBytes(h.workspace);
+  const qualificationWorkspace = join(h.home, 'qualification-workspace'); mkdirSync(qualificationWorkspace, { mode: 0o700 });
+  const toolRecords = options.toolRecords || options.noRegistry || options.securityAbsent;
+  h.registry.tools = toolRecords ? [] : [f.tool]; h.save();
+  if (toolRecords) writeFileSync(join(h.staging, 'python-tool.json'), JSON.stringify(f.tool), { mode: 0o600 });
+  if (options.noRegistry || options.securityAbsent) { unlinkSync(h.registryFile); h.registry.providers = []; h.registry.projects = []; }
+  if (options.securityAbsent) rmSync(h.security, { recursive: true });
   const approval = f.record().publicSpkiDer;
   const operatorEvents: string[] = [];
   const interaction = { confirm: async (display: string, expected: string) => {
     operatorEvents.push(expected);
+    if (expected === 'signature-ready' && options.fail === 'root') throw new Error('OPERATOR_CONSENT_DECLINED');
     if (expected === 'signature-ready') {
       const path = /Save ONLY the public DER signature as (.+) \(0600\)/.exec(display)![1];
       const body = readFileSync(join(dirname(path), 'root-body.bin'));
@@ -60,6 +66,7 @@ export async function pivQualificationFixture(state: { args: string[] }, options
     if (modes[expected]) setMode(options.fail === expected ? 'good' : 'sign-error-' + modes[expected]);
     if (expected === 'continue') setMode('good');
     if (expected === 'boundary' && options.fail === 'boundary-vectors') setMode('wrong-signature');
+    if (expected === 'accept-qualification' && options.fail === 'declined') throw new Error('OPERATOR_CONSENT_DECLINED');
     if (expected === 'accept-qualification' && options.fail === 'acceptance') throw new Error('SECRET_CANARY_PIN=76543210');
   }, prompt: async (label: string) => {
     if (label.endsWith('confirm or decline: ')) return options.fail === 'native-approval' ? 'decline' : 'confirm';
@@ -73,7 +80,8 @@ export async function pivQualificationFixture(state: { args: string[] }, options
       if (args.includes('piv')) return { status: 0, stdout: 'PIN tries remaining: 3/3\n' };
       return { status: options.fail === 'preflight' ? 1 : 0, stdout: 'Device type: YubiKey 5 NFC\nFirmware version: 5.7.1\n' };
     } };
-  return { h, f, operatorEvents, dependencies, options: { workspace: h.workspace, 'device-serial': '12345678', 'root-slot': '9a', 'approval-slot': '9c',
+  return { h, f, otherProject, otherBytes, operatorEvents, dependencies, options: { workspace: qualificationWorkspace, 'device-serial': '12345678', 'root-slot': '9a', 'approval-slot': '9c',
     'evidence-dir': h.staging, operator: 'synthetic operator', interactive: true, ...(options.wrongPin ? { 'test-wrong-pin-once': true } : {}) },
+    setFailure(fail?: string) { options.fail = fail; },
     cleanup() { writerInventoryOS.pids = pids; f.cleanup(); h.cleanup(); } };
 }

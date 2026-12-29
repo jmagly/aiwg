@@ -63,6 +63,7 @@ export async function registryStatus(workspace: string): Promise<HostOutput> {
       return pendingResult(journal, owner?.workspace.path);
     }
     const diagnostic = readDiagnosticRegistry();
+    result.registryDigest = diagnostic?.digest ?? null;
     for (const tombstone of diagnostic?.registry.tombstones.filter(t => t.kind === 'project') ?? []) {
       const bytes = checkedFile(join(paths.security, 'retired', `${tombstone.recordDigest.slice(7)}.json`), paths.account.uid);
       const record = parseProtectedJson(bytes) as import('./schema-types.js').HostProject;
@@ -88,9 +89,10 @@ export async function registryStatus(workspace: string): Promise<HostOutput> {
     for (const tool of context.registry.tools) {
       const providers = context.registry.providers.filter(p => 'toolRef' in p && p.toolRef === tool.id);
       const modules = context.registry.providers.filter(p => p.kind === 'hardware' && p.moduleRef === tool.id);
+      const inputs = context.registry.credentialInputs.filter(i => i.kind === 'native' && i.toolRef === tool.id);
       if (modules.length) assertProcessSignerTool(tool, '/', false);
       if (providers.some(p => p.kind === 'plugin' || p.kind === 'hardware')) assertProcessSignerTool(tool);
-      if (!providers.length && !modules.length || providers.some(p => p.kind === 'keychain')) assertNativeTool(tool);
+      if (inputs.length || providers.some(p => p.kind === 'keychain')) assertNativeTool(tool);
     }
     result.registryState = 'enrolled';
     Object.assign(result, { projectId: project.id, acceptedRoot: project.acceptedRoot, approvalPolicy: project.approvalPolicy, adminPolicy: project.adminPolicy });

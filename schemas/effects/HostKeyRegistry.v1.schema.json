@@ -2974,6 +2974,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "registryDigest": { "anyOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] },
         "retirementAuthorization": { "$ref": "#/$defs/retirementAuthorization" },
         "registryState": { "enum": ["enrolled", "not-enrolled", "needs-adopt", "repair-needed", "retired"] },
         "schemaVersion": {
@@ -4916,7 +4917,7 @@
           "$ref": "#/$defs/label"
         },
         "host": {
-          "const": "titan"
+          "$ref": "#/$defs/label"
         },
         "environment": {
           "type": "object",

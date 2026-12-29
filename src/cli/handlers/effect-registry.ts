@@ -111,6 +111,6 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
   }
   validateShape('output', result);
   const json = ctx.args.includes('--json') || ctx.args[ctx.args.indexOf('--format') + 1] === 'json';
-  const next = result.remediationArgv.length ? `\nNext: ${shellCommand(result.remediationArgv)}` : '';
+  const next = (result.registryDigest ? `\nRegistry digest: ${result.registryDigest}` : '') + (result.remediationArgv.length ? `\nNext: ${shellCommand(result.remediationArgv)}` : '');
   return { exitCode: result.exitCode, message: json ? JSON.stringify(result, null, 2) : `${result.review ? JSON.stringify(result.review, null, 2) + '\n' : ''}${(verb === 'status' || ['inspect', 'init'].includes(verb) && result.exitCode !== 0 && !result.reasonDetail) ? registryStatusMessage(result) : result.reasonDetail ?? result.reason}\n${result.diagnostic}${next}`, rawOutput: true };
 }

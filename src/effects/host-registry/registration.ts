@@ -16,6 +16,7 @@ import { newPlan, objectDigest, sealOperation, type PreparedOperation } from './
 import { absolute, onlyFlags, required, type RegistryArgs } from './arguments.js';
 import { registeredHardwareTools } from './hardware-qualification.js';
 import { hardwareQualificationLink as qualificationLink } from './hardware-bootstrap.js';
+import { sourceRegistrationScope } from './source-registration.js';
 import { processSignerProvider } from '../process-signer.js';
 import type { HardwareProvider } from '../process-signer.js';
 import type { HostTool } from './schema-types.js';
@@ -30,11 +31,15 @@ export async function prepareRegistration(args: RegistryArgs, input?: Buffer): P
   const path = absolute(args, 'record-file'), bytes = input ?? readRegistrationRecord(args), record = parseProtectedJson(bytes);
   validateShape(kind, record);
   const registry = structuredClone(view.registry); registry.revision++;
+  let qualificationProviderId: string | undefined;
   if (kind === 'tool') registry.tools.push(record as HostTool);
   else {
     if ((record as HardwareProvider).kind !== 'hardware') throw new Error('PUBLIC_REGISTRATION_KIND_UNSUPPORTED');
     const index = registry.providers.findIndex(p => p.id === (record as HardwareProvider).id);
-    if (index >= 0 && qualificationLink(registry.providers[index], record as HardwareProvider, view.registry)) registry.providers[index] = record as HardwareProvider;
+    if (index >= 0 && qualificationLink(registry.providers[index], record as HardwareProvider, view.registry)) {
+      qualificationProviderId = (record as HardwareProvider).id;
+      registry.providers[index] = record as HardwareProvider;
+    }
     else registry.providers.push(record as HardwareProvider);
   }
   // Shape/semantic validation rejects duplicate/tombstoned IDs, private fields and routine hardware.
@@ -42,6 +47,7 @@ export async function prepareRegistration(args: RegistryArgs, input?: Buffer): P
   const project = registry.projects.find(project => project.id === context.project.id)!;
   const prepared: PreparedOperation = { view, registry, project, files: [],
     plan: newPlan('register', project, view, registry, objectDigest(record)), recheck: async () => recheckLoadedOperation(prepared) };
+  Object.assign(prepared.plan, sourceRegistrationScope(view.registry, project.id, qualificationProviderId));
   prepared.plan.inputPreimages.push({ path, digest: digest(bytes) });
   for (const name of ['artifact-trust-root.json', 'artifact-trust-state.json']) {
     const path = projectControlPath(workspace, `security/${name}`), bytes = optionalPublic(path);
@@ -66,15 +72,20 @@ export async function recheckRegistration(prepared: PreparedOperation): Promise<
   }
   expected.tools.push(...addedTools); expected.providers.push(...addedProviders);
   if (objectDigest(expected) !== objectDigest(registry)) throw new Error('MIXED_REGISTRATION_REFUSED');
+  const scope = sourceRegistrationScope(view.registry, prepared.project.id, links[0]?.id);
+  if (objectDigest(plan.affectedProjects) !== objectDigest(scope.affectedProjects)
+    || objectDigest(plan.policyPreimages) !== objectDigest(scope.policyPreimages)) throw new Error('REGISTRATION_CONSUMER_CLOSURE_CHANGED');
   validateRegistry(registry);
-  const old = view.registry.projects.find(p => p.id === prepared.project.id);
-  if (!old) throw new Error('HOST_PROJECT_NOT_ENROLLED');
-  assertArchiveIntact(old);
-  const layers = await acceptedPolicyLayers(old);
-  if (old.acceptedRoot) {
-    const { root } = matchedProjectTrust(old);
-    if ((await administrativeReadiness(old.workspace.path, root, prepared.project, registry, layers)).some(p => !p.usable)) throw new Error('ADMINISTRATIVE_PATH_UNUSABLE');
-  } else if (old.adminPolicy === 'grant-required') throw new Error('HOST_ROOT_NOT_ACCEPTED');
+  for (const affected of plan.affectedProjects) {
+    const old = view.registry.projects.find(p => p.id === affected.projectId);
+    if (!old) throw new Error('HOST_PROJECT_NOT_ENROLLED');
+    assertArchiveIntact(old);
+    const layers = await acceptedPolicyLayers(old);
+    if (old.acceptedRoot) {
+      const { root } = matchedProjectTrust(old);
+      if ((await administrativeReadiness(old.workspace.path, root, old, registry, layers)).some(p => !p.usable)) throw new Error('ADMINISTRATIVE_PATH_UNUSABLE');
+    } else if (old.adminPolicy === 'grant-required') throw new Error('HOST_ROOT_NOT_ACCEPTED');
+  }
   for (const tool of addedTools) assertRegistrationTool(tool);
   for (const provider of addedProviders) {
     if (provider.kind !== 'hardware') throw new Error('PUBLIC_REGISTRATION_KIND_UNSUPPORTED');

@@ -1,7 +1,7 @@
 // Hardware qualification is content-bound to this device, tool closure and current host configuration.
 import { assertHardwareRelease } from './hardware-release.js';
 import { join } from 'node:path';
-import { release } from 'node:os';
+import { release, hostname } from 'node:os';
 import { hardwareCandidateActive } from './hardware-bootstrap.js';
 import { hardwareCaseSatisfied } from './hardware-qualification-policy.js';
 import { accountPaths, checkedAncestors, checkedFile, digest } from './files.mjs';
@@ -30,18 +30,19 @@ export function registeredHardwareTools(provider: HardwareProvider, registry: Ho
   const tool = registry.tools.find(t => t.id === provider.toolRef), module = registry.tools.find(t => t.id === provider.moduleRef);
   if (!tool || !module) throw new Error('HARDWARE_TOOL_MISSING');
   assertProcessSignerTool(tool); assertProcessSignerTool(module, '/', false); hardwareHelperArgs(tool, module);
-  if (!provider.qualification && hardwareCandidateActive(provider, registry)) return { tool, module };
+  if (hardwareCandidateActive(provider, registry)) return { tool, module };
   if (!provider.qualification) throw new Error('HARDWARE_QUALIFICATION_REQUIRED');
   const paths = accountPaths(), directory = join(paths.security, 'qualification');
-  const recheck = checkedAncestors(directory, paths.account.uid);
   const read = (id: string) => {
     const bytes = checkedFile(join(directory, `${id.slice(7)}.json`), paths.account.uid, 65536);
     if (digest(bytes) !== id) throw new Error('HARDWARE_QUALIFICATION_CHANGED');
     return parseSignerLine(bytes);
   };
   try {
+    const recheck = checkedAncestors(directory, paths.account.uid);
     const record = validateShape<HostHardwareQualification>('hardwareQualification', read(provider.qualification.digest));
     const report = validateShape<HostHardwareReport>('hardwareReport', read(record.reportDigest));
+    const started = Date.parse(report.startedAt), ended = Date.parse(report.endedAt), accepted = Date.parse(record.acceptedAt);
     const { qualification: _qualification, ...configuration } = provider;
     if (record.providerId !== provider.id || record.providerConfigDigest !== objectDigest(configuration)
       || record.resourcesDigest !== hardwareResourcesDigest(registry) || record.runtimeVersion !== process.version
@@ -50,7 +51,8 @@ export function registeredHardwareTools(provider: HardwareProvider, registry: Ho
       || record.device.pinPolicy !== provider.pinPolicy || record.device.touchPolicy !== provider.touchPolicy
       || !report.operatorAccepted || report.unmetCriteria.length || report.unqualifiedVendorBehaviours.length || objectDigest(report.device) !== objectDigest(record.device)
       || report.environment.runtime !== record.runtimeVersion || report.environment.kernel !== record.kernelVersion
-      || Date.parse(report.endedAt) > Date.parse(record.acceptedAt) || Date.parse(report.startedAt) > Date.parse(report.endedAt)
+      || report.host !== hostname().split('.')[0] || ![started, ended, accepted].every(Number.isFinite)
+      || accepted - started >= 3_600_000 || ended > accepted || started > ended
       || record.outcomes.length !== HARDWARE_QUALIFICATION_OUTCOMES.length || report.phases.length !== HARDWARE_QUALIFICATION_OUTCOMES.length
       || HARDWARE_QUALIFICATION_OUTCOMES.some(id => record.outcomes.filter(o => o.id === id).length !== 1
         || report.phases.filter(o => o.id === id).length !== 1 || !hardwareCaseSatisfied(report.phases.find(o => o.id === id)!)

@@ -1,4 +1,3 @@
-import { withHardwareCandidate, hardwareBootstrapOS } from '../../../src/effects/host-registry/hardware-bootstrap.js';
 import * as approvalSources from '../../../src/effects/approval-signer.js';
 import * as hardwareQualification from '../../../src/effects/host-registry/hardware-qualification.js';
 import { readRegistry } from '../../../src/effects/host-registry/store.mjs';
@@ -224,8 +223,7 @@ it('T08 loads hardware only after native acceptance and never in routine audit/c
     publicSpkiDer: source.publicSpkiDer, interaction: 'required', qualification: null, escrowLocations: [],
     serial: '12345678', slot: '9c', protocol: 'aiwg-signer.v1', maxMessageBytes: 1024, pinPolicy: 'always', touchPolicy: 'always' };
   h.save();
-  vi.spyOn(hardwareBootstrapOS, 'fixtureOnly').mockImplementation(() => {});
-  await withHardwareCandidate(h.registry, h.registry.providers.find(p => p.id === 'approval')!, async () => {
+  // Qualification is isolated here; the enabled release no longer needs a bootstrap scope for this dispatch test.
   vi.spyOn(hardwareQualification, 'registeredHardwareTools').mockReturnValue({ tool, module: tool });
   const loads = vi.spyOn(approvalSources, 'loadApprovalSigner').mockImplementation(async () => new LedgerSigningKey(testKey('approval')));
   const { grant } = await prepare();
@@ -239,5 +237,4 @@ it('T08 loads hardware only after native acceptance and never in routine audit/c
   await writeCheckpoint(ledger); await verifyLedger(ledger); await listAuthorizationGrants(h.workspace);
   await exportAuthorizationBundle(ledger, { grant: grant.grantId });
   expect(loads).not.toHaveBeenCalled();
-  });
 });
