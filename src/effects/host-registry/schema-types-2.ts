@@ -103,6 +103,15 @@ export type HostAuthorization = {
 };
 
 export type HostPlan = {
+  "transitQualification"?: {
+    "action": "qualification" | "requalification";
+    "providerId": T.HostId;
+    "previousDigest": T.HostDigest | null;
+    "bindings": Array<{
+      "projectId": T.HostId;
+      "subsystem": T.HostSubsystem;
+    }>;
+  };
   "acceptForward"?: true;
   "strictActivation"?: {
     "historyDigest": T.HostDigest;
@@ -273,10 +282,4 @@ export type HostQuorumProgress = {
   "validIdentityIds": Array<T.HostId>;
   "normalizedGroups": Array<T.HostLabel>;
   "satisfied": boolean;
-};
-
-export type HostSignatureProgress = {
-  "oldQuorum": T.HostQuorumProgress | null;
-  "newQuorum": T.HostQuorumProgress | null;
-  "missingPossession": Array<T.HostId>;
 };

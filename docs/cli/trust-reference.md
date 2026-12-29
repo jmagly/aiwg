@@ -13,6 +13,94 @@ syntax, including authoring, adoption and inspection. Subcommands accept
 
 ## OpenBao transit signing
 
+> I want the advanced OpenBao routine signer. Explain the public registration
+> and measured qualification steps, then give me commands to review at my terminal.
+
+Transit is optional. Use file routine keys and a separate file approval key for
+normal local setup; those paths need no transit qualification. After registering
+protected credential inputs and a provider with `qualification:null`, run:
+
+From a source checkout, run `npm run build:cli` first: the Node tool needs the
+compiled `dist/` modules. Packaged installs already include those modules.
+
+```bash
+node "$AIWG_ROOT/tools/security/qualify-transit.mjs" --workspace "$WORKSPACE" \
+  --provider-ref "$PROVIDER" --subsystem job --evidence-dir "$EVIDENCE" \
+  --operator "Local operator" --interactive
+```
+
+All inputs have flags; `--help` opens no network connection. EVIDENCE must already
+be account-owned mode 0700 beneath protected ancestors, outside the account
+`~/.config/aiwg` tree (including security/qualification) and every workspace
+`.aiwg` control tree. Resolved symlink paths cannot bypass this restriction.
+For initial qualification the subsystem must be dormant. Register prerequisites first. The person types `qualify-transit` to
+start and reviews the public report, hashes and ten-minute acceptance deadline.
+Only the exact word `accept-qualification` accepts it. The existing
+`aiwg effect keys register --record-kind qualification` prepare/authorize writer
+publishes the record and its reference together. No hand-authored evidence is
+needed. A declined, expired, failed or changed run cannot attach qualification.
+`register --record-kind qualification` imports an **operator-attested record**.
+AIWG verifies its shape and bindings, but does not verify that the measurements
+happened. The foreground qualifier measures the probes; acceptance and imported
+records remain the operator’s attestation. Unbound transit imports must bind the
+prospective enrollment digest produced by the tool; a current unbound digest
+refuses with `TRANSIT_PROSPECTIVE_BINDING_REQUIRED`.
+
+For terminal-or-grant projects, a third confirmation asks for the full plan digest
+(`sha256:...`) before the authorized transaction publishes anything.
+The ordinary administrative policy still applies; this foreground tool cannot
+bypass a grant-required workspace. For `grant-required`, it saves the accepted
+record, exits 0 with `not-yet-registered`, and prints its path and the exact
+`aiwg effect keys register --record-kind qualification` preview with `--dry-run`.
+Run the preview, obtain a grant for its saved plan digest, set GRANT to that ID,
+and run the printed `register --workspace ABS --grant "$GRANT"` command.
+The grant selects the saved proposal; omit mutable record-file/record-kind flags
+from that apply command.
+For multiple consuming projects, the tool prints one native
+`aiwg_authorization_grant_request` command per consumer, naming its MCP server
+workspace. Run the preview once, set PLAN to its saved plan digest, and replace
+the displayed delegation and finite expiry placeholders with reviewed values.
+Request and confirm grants separately in every consuming project (and meet each
+policy threshold), then apply `register --workspace ABS --authorize "$PLAN"`.
+The grammar accepts only one `--grant` ID; `--authorize` resolves each project's
+own grants without filtering all consumers by a single ID. Mixed `grant-required`
+and `terminal-or-grant` consumers refuse before measurement with
+`TRANSIT_MIXED_ADMIN_POLICIES`, naming each project and policy. There is no shared
+authorization path for that combination; no AppRole uses are spent.
+If final registration fails, the saved record path is still printed. When all
+consumers use `terminal-or-grant`, the retry command uses `--interactive`.
+Enrollment remains a separate preview:
+
+```bash
+aiwg effect keys inspect --workspace "$WORKSPACE" --json
+aiwg effect keys enroll --workspace "$WORKSPACE" --subsystem job --routine-ref "$PROVIDER" \
+  --expected-registry-digest "$REGISTRY" --dry-run
+```
+
+Refresh REGISTRY from inspect after qualification. Complete the preview's terminal
+handoff before initializing an absent ledger. The qualification anticipates only
+that exact dormant enrollment, including its routine binding and format floor.
+Only this provider's signing dependencies affect its resource digest: its
+configuration, referenced inputs/native tools, routed projects' identities,
+bindings and format floors, and related refusals/tombstones. Unrelated providers,
+tools, file approval keys and sibling file enrollments preserve it. The standard
+strict-approval format lift preserves the exact-byte signing contract too.
+Changing these dependencies, CA, runtime or kernel requires new evidence.
+Rerun the same tool for requalification, selecting an already-bound subsystem.
+Consent and the authorization plan name every bound project/subsystem and the
+stale before-image. A missing prior record is captured as verified absence and
+rechecked absent before publication; a reappearing file invalidates the plan.
+Unsafe prior evidence refuses before any authentication session is spent.
+A still-valid bound qualification refuses with
+`TRANSIT_ALREADY_QUALIFIED`. Requalification replaces only the qualification;
+routine bindings, pinned key versions and ledger history remain unchanged.
+
+Credential-input file locators must stay outside registered signing-key files
+and their private directories, including resolved symlink aliases. Registration
+refuses with `CREDENTIAL_INPUT_SIGNING_KEY_COLLISION`, or
+`SIGNING_KEY_CREDENTIAL_INPUT_COLLISION` in the reverse direction. Keep auth
+inputs in a separate private directory; file-only setups need no credential inputs.
+
 A host transit provider pins `origin`, `caFile`, `mount`, `key`, a positive
 `keyVersion`, and the Ed25519 `publicSpkiDer`. Configure the key in OpenBao with
 `type=ed25519`, `derived=false`, `exportable=false`, and
@@ -23,8 +111,11 @@ Auth is either AppRole (registered auth mount and role, native role-ID and
 SecretID input refs, TTL at most 60 seconds, reviewed use budget and policy)
 or a registered private token-file input. AIWG revokes owned AppRole tokens
 on disposal; it never renews or revokes borrowed tokens. Keep Jev and signing
-roles separate. Only login, exact key metadata, exact sign and owned
-revoke-self requests are sent. There is no health probe or retry.
+roles separate. Routine signing sends only login, exact key metadata, exact sign
+and owned revoke-self requests, with no health probe or retry. Qualification uses
+the same registered client, auth, CA and timeouts for its additional fixed probes.
+AppRole needs nine available SecretID uses for qualification, plus uses for
+enrollment and later signing; owned tokens are revoked after each session.
 
 Host activation requires accepted, content-addressed `transitQualification`
 evidence in the existing host qualification store. It binds configuration,
@@ -32,17 +123,46 @@ registered resources, CA, Node/kernel versions, OpenBao version, and passed
 real-server, exact-byte, Jev ACL, pin, TLS, cancel and audit-pair budget checks.
 Unqualified providers refuse. Process, plugin and hardware remain unavailable.
 
+| Outcome | Measurement required for a pass |
+|---|---|
+| `openbao-real-offline` | Route-specific `/sys/health?help=1` OpenAPI identifies OpenBao and a version matching `OpenBao vX.Y.Z`; runtime metadata validates non-derived, non-exportable Ed25519, no plaintext backup, pinned version present, usable against minimum encryption/decryption/available versions, and exact SPKI. No private key export. |
+| `exact-bytes` | Empty, binary/newline, text and exactly 1 MiB public vectors sign and verify locally over precisely those bytes with the pinned SPKI. |
+| `jev-acl-denied` | Provider auth gets HTTP 403 for a read-only export request with a deliberately invalid version, an unrelated metadata read, and idempotent `exportable=false` config. Any other status fails; no destructive probe or actual private-key export is attempted. This measures signing-identity limits; keep the separate Jev identity denied by server policy too. |
+| `pinned-version` | A signature passes runtime `vault:vN`/`key_version` checks; a request for the just-observed latest+1 version explicitly refuses (400, or 500 on OpenBao v2.7.3), followed immediately by a successful pinned signature. No silent fallback. |
+| `tls-ca` | Registered CA succeeds; an unrelated public throwaway CA fails during TLS before any HTTP credential bytes can be sent. |
+| `cancel` | Abort after the HTTPS request is dispatched; no signature returns. Owned AppRole token revocation succeeds; borrowed token cleanup does not revoke it. |
+| `audit-pair-budget` | Worst of three fresh sessions, each loading, signing two 1 MiB vectors sequentially, verifying locally and disposing. Runtime ceilings are 8000 ms total, 2000 ms load, 1500 ms per signature, with cleanup inside the total. `measuredMaxMs` must be at most 8000. |
+
+Public reports and records are saved by content hash with mode 0600. Failed
+reports remain reviewable without being accepted. No server bodies, tokens or
+credential values appear in them. Tool refusal codes match `[A-Z][A-Z0-9_]+`;
+exit 0 means published or explicitly staged as not yet registered, 1 means measured
+failure, 2 means refusal. SIGINT cancels measurements, cleans up the owned session,
+and exits with `TRANSIT_QUALIFICATION_CANCELLED` without saving partial evidence.
+`TRANSIT_DORMANT_SUBSYSTEM_REQUIRED`, `TRANSIT_AUTH_USE_BUDGET_REQUIRED`,
+`TRANSIT_ACCEPTANCE_WINDOW_EXPIRED`, `TRANSIT_CA_CHANGED` and
+`TRANSIT_REGISTRY_CHANGED` require correcting the indicated input or repeating
+the run. Files with unsafe ownership, modes or ancestors refuse before probes.
+
 Unset every variable named by `transit-environment` for that command.
 `transit-unavailable` covers 429 and server failures (503 means possibly
 sealed); `transit-denied` means 403; `transit-unreachable` covers connection
-and CA failures; `transit-timeout` and `transit-cancelled` stop the operation.
+failures; `transit-tls-refused` covers CA failures; `transit-timeout` and `transit-cancelled` stop the operation.
 `transit-key-missing`, `transit-version-missing` and `transit-version-disabled`
 are distinct. Invalid or oversized replies give `transit-malformed`; a wrong
 pin/version gives `transit-integrity`. Local signature verification reports
 `signer-signature-invalid`. Invalid host options give `transit-configuration`.
 Diagnostics omit response text, secrets and server URLs.
 
-The optional test uses only a fresh local dev server, never a shared server:
+The manual-only qualification integration test uses a fresh local TLS dev server,
+registers and qualifies a provider, enrolls it and verifies a signature. It is
+skipped without the binary variable and always skipped in CI:
+
+```bash
+AIWG_TEST_BAO=/absolute/path/to/bao nice -n 19 npx vitest run --config config/vitest.config.js test/unit/effects/qualify-transit-real.test.ts
+```
+
+The separate optional signer test also uses a fresh local dev server:
 
 ```bash
 AIWG_TEST_OPENBAO_DEV=1 npx vitest run --config config/vitest.config.js test/unit/effects/transit-real.test.ts

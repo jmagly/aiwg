@@ -29,6 +29,7 @@ import { registeredTransitCa } from './transit-qualification.js';
 import { isExportedSource } from '../key-sources.js';
 import { registeredKeySource } from '../registered-key-sources.js';
 import { assertSourceQualification } from './source-qualification.js';
+import { assertCredentialKeySeparation } from './credential-key-separation.js';
 import { loadRegisteredNativeKey } from '../registered-native.js';
 const conflict = (reason: string) => new EffectLedgerError('integrity', reason, reason);
 export async function selectedProvider(session: Session, allowNoRing = false): Promise<{ provider: HostProvider; generation: string }> {
@@ -53,6 +54,7 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   if (!binding) throw new EffectLedgerError('usage', `SUBSYSTEM_NOT_ENROLLED: select a registered routine source through the ordinary host gate, then initialize the new ledger. Inspect with: ${shellCommand(['aiwg', 'effect', 'keys', 'inspect', '--workspace', session.projectDir, '--format', 'json'])}`, 'host-subsystem-not-enrolled');
   const provider = registry.providers.find(p => p.id === binding.providerRef);
   if (!provider) throw conflict('HOST_PROVIDER_MISSING');
+  if (provider.kind === 'keychain') assertCredentialKeySeparation(registry, provider);
   if (provider.kind === 'hardware') throw conflict('HARDWARE_APPROVAL_LANE_REQUIRED');
   if (['transit', 'vault-kv-v2', 'onepassword', 'bitwarden'].includes(provider.kind)) assertTransitEnvironment(session.env);
   const assertion = session.config.keyProvider;
@@ -142,6 +144,7 @@ export function registeredKeyProvider(session: Session) {
 // Approval dispatch validates qualification without loading a provider or prompting for PIN.
 export async function selectedApprovalProvider(provider: HostProvider, registry: import('./schema-types.js').HostRegistry): Promise<void> {
   if (!registry.providers.some(p => canonicalJson(p) === canonicalJson(provider))) throw conflict('HOST_REGISTRY_CHANGED');
+  if (provider.kind === 'keychain') assertCredentialKeySeparation(registry, provider);
   if (provider.kind === 'hardware') {
     assertHardwareRelease(provider, registry);
     const { registeredHardwareTools } = await import('./hardware-qualification.js');

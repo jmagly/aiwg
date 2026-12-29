@@ -33,6 +33,7 @@ export function validateShape(definition, value) {
   return value;
 }
 const key = value => canonicalBytes(value).toString();
+export const isCanonicalPath = path => isAbsolute(path) && resolve(path) === path;
 export function validateRegistry(value) {
   validateShape('registry', value);
   const invalid = () => refuse('REGISTRY_SEMANTIC_INVALID');
@@ -60,7 +61,7 @@ export function validateRegistry(value) {
   for (const input of value.credentialInputs) if (input.kind === 'native') {
     reference('tools', input.toolRef);
     if (input.account !== `input/${input.id}`) invalid();
-  }
+  } else if (!isCanonicalPath(input.path)) invalid();
   for (const provider of value.providers) {
     if (provider.kind === 'keychain' && provider.service === 'aiwg.openbao') invalid();
     try {
@@ -86,7 +87,7 @@ export function validateRegistry(value) {
   }
   const contained = (path, parent) => path === parent || path.startsWith(`${parent}/`);
   for (const provider of value.providers) if (provider.path && isAbsolute(provider.path)) {
-    if (resolve(provider.path) !== provider.path) invalid();
+    if (!isCanonicalPath(provider.path)) invalid();
     for (const project of value.projects) for (const directory of [project.workspace, project.gitDir, project.artifactRoot].filter(Boolean)) {
       if (contained(provider.path, directory.path)) invalid();
     }

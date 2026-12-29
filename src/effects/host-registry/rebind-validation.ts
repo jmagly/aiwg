@@ -10,6 +10,7 @@ import { objectDigest, type PreparedOperation } from './operation.js';
 import { administrativeReadiness, policyLayers } from './administrative.js';
 import { acceptedSnapshots } from './trust-maintenance.js';
 import { assertArchiveIntact } from './history.js';
+import { assertCredentialKeySeparation } from './credential-key-separation.js';
 import type { FrozenPlan } from './frozen-plan.js';
 export type RebindMaterial = Pick<FrozenPlan, 'plan' | 'before' | 'after' | 'files'>;
 export function recheckRebindIdentities(material: RebindMaterial): void {
@@ -37,6 +38,7 @@ export function validateRebind(material: RebindMaterial): void {
   for (const provider of changedProviders) {
     const old = expected.providers.find(p => p.id === provider.id);
     if (provider.kind !== 'file' || old?.kind !== 'file') throw new Error('REBIND_PROVIDER_KIND_REFUSED');
+    assertCredentialKeySeparation(after, provider);
     old.path = provider.path;
     if (objectDigest(old) !== objectDigest(provider)) throw new Error('REBIND_PROVIDER_MUTATION_REFUSED');
     for (const row of before.projects) if (Object.values(row.routine).some(b => b?.providerRef === provider.id) && !affected.has(row.id)) throw new Error('REBIND_PROVIDER_CONSUMER_MISSING');
@@ -98,6 +100,7 @@ export async function recheckRebind(prepared: PreparedOperation, recovering = fa
   }
   for (const affected of prepared.plan.affectedProjects) {
     const old = prepared.view!.registry.projects.find(p => p.id === affected.projectId)!, next = prepared.registry.projects.find(p => p.id === affected.projectId)!;
+    for (const binding of Object.values(next.routine)) assertCredentialKeySeparation(prepared.registry, prepared.registry.providers.find(p => p.id === binding!.providerRef)!);
     assertArchiveIntact(next);
     const layers = await policyLayers(next.workspace.path), accepted = oldRebindLayers(old, next);
     if (old.adminPolicy === 'grant-required' && objectDigest(layers) !== objectDigest(accepted)) throw new Error('REBIND_POLICY_TOPOLOGY_CHANGED');

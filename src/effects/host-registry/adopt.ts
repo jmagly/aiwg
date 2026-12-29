@@ -24,6 +24,7 @@ import { signingPreflight, adoptionPlanningPreflight } from './environment.mjs';
 import { accountPaths, checkedFile } from './files.mjs';
 import { readJevRegistry } from './store.mjs';
 import { validateRegistry } from './schema.mjs';
+import { assertCredentialKeySeparation } from './credential-key-separation.js';
 import { required, absolute, onlyFlags, SUBSYSTEMS, type RegistryArgs } from './arguments.js';
 import { optionalPublic, publicRing, legacySelector, byteDigest } from './inventory.js';
 import { emptyRegistry, newPlan, objectDigest, sealOperation, type PreparedOperation, type MutationFile } from './operation.js';
@@ -247,6 +248,7 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
       if (!existing) registry.tools.push(tool);
     }
     if (registry.providers.some(p => p.id === providerId)) throw new Error('PROVIDER_ID_ALREADY_REGISTERED');
+    assertCredentialKeySeparation(registry, provider);
     registry.providers.push(provider); project.routine[group.subsystem] = { providerRef: providerId, legacySelector: selector };
     project.formatFloors.push({ subsystem: group.subsystem, minimumGrantVersion: 1, minimumBundleVersion: 1, v3RecordVersion: 1 });
     if (ring) captured.set(projectAiwgPath(workspace, 'effects', group.subsystem, 'keyring.json'), ring.bytes);
@@ -320,6 +322,7 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
   plan.inputPreimages = [...captured].map(([path, bytes]) => ({ path, digest: bytes ? byteDigest(bytes) : null }));
   plan.policyPreimages = project.ceilingPreimages;
   const prepared: PreparedOperation = { registry, plan, files, project, view, recheck: async () => {
+    for (const provider of registry.providers.filter(p => !view?.registry.providers.some(old => old.id === p.id))) assertCredentialKeySeparation(registry, provider);
     const currentIdentity = projectIdentity({ workspace, gitDir, artifactRoot: resolveProjectAiwgDir(workspace) });
     if (!sameDirectoryIdentity(identity.workspace, currentIdentity.workspace) || !sameDirectoryIdentity(identity.artifactRoot, currentIdentity.artifactRoot)
       || identity.gitDir && (!currentIdentity.gitDir || !sameDirectoryIdentity(identity.gitDir, currentIdentity.gitDir))) throw new Error('WORKSPACE_IDENTITY_CHANGED');

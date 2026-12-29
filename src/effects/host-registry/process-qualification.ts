@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { release } from 'node:os';
 import { accountPaths, checkedAncestors, checkedFile, digest } from './files.mjs';
 import { objectDigest } from './operation.js';
-import { transitResourcesDigest } from './transit-qualification.js';
+import { sourceResourcesDigest } from './source-resources.js';
 import { validateShape } from './schema.mjs';
 import type { HostProcessQualification, HostRegistry } from './schema-types.js';
 import type { PluginProvider } from '../process-signer.js';
@@ -29,7 +29,7 @@ export function registeredProcessTool(provider: PluginProvider, registry: HostRe
   if (!closed(record, ['schemaVersion', 'kind', 'providerId', 'providerConfigDigest', 'resourcesDigest', 'runtimeVersion',
     'kernelVersion', 'protocol', 'budgetMs', 'measuredMaxMs', 'acceptedAt', 'outcomes'])
     || record.schemaVersion !== 'aiwg.host-key-qualification.v1' || record.kind !== 'plugin' || record.providerId !== provider.id
-    || record.providerConfigDigest !== objectDigest(configuration) || record.resourcesDigest !== transitResourcesDigest(registry)
+    || record.providerConfigDigest !== objectDigest(configuration) || record.resourcesDigest !== sourceResourcesDigest(registry)
     || record.runtimeVersion !== process.version || record.kernelVersion !== release() || record.protocol !== 'aiwg-signer.v1'
     || !Number.isSafeInteger(record.budgetMs) || record.budgetMs < 1 || record.budgetMs > 8000
     || !Number.isSafeInteger(record.measuredMaxMs) || record.measuredMaxMs < 1 || record.measuredMaxMs > record.budgetMs

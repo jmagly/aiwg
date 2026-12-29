@@ -27,3 +27,9 @@ export function sourceResourceManifest(registry: HostRegistry) {
   const resources = [...paths].sort();
   return { resources, digest: objectDigest(resources) };
 }
+
+export function sourceResourcesDigest(registry: HostRegistry): string {
+  return objectDigest({ tools: registry.tools, credentialInputs: registry.credentialInputs,
+    providers: registry.providers.map(({ qualification: _qualification, ...provider }) => provider),
+    projects: registry.projects, jevRefusals: registry.jevRefusals, tombstones: registry.tombstones });
+}

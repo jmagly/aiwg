@@ -1771,6 +1771,26 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "transitQualification": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "action": { "enum": ["qualification", "requalification"] },
+            "providerId": { "$ref": "#/$defs/id" },
+            "previousDigest": { "anyOf": [{ "$ref": "#/$defs/digest" }, { "type": "null" }] },
+            "bindings": {
+              "type": "array", "maxItems": 4096,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "properties": {
+                  "projectId": { "$ref": "#/$defs/id" },
+                  "subsystem": { "$ref": "#/$defs/subsystem" }
+                },
+                "required": ["projectId", "subsystem"]
+              }
+            }
+          },
+          "required": ["action", "providerId", "previousDigest", "bindings"]
+        },
         "acceptForward": { "const": true },
         "strictActivation": {
           "type": "object",

@@ -96,7 +96,8 @@ approval policy or rewrite historical public verification keys.
 ## Registration and enrollment
 
 These are technical record and preview interfaces, not instructions to enable
-an unqualified source. File keys and transit use different setup paths; see the
+an unqualified source. Public registration also accepts a separate file approval
+provider and transit routine provider; see the
 [key storage walkthrough](key-storage-options.md#choose-and-check-before-changing-anything).
 
 Use the existing host registry transaction and `aiwg effect keys` surface. In an
@@ -116,8 +117,30 @@ for digest confirmation. Records contain public descriptors, never secret values
 Registration is insert-only. Qualification uses the same command with
 `--record-kind qualification`; its closed kind-specific record is content-hashed
 and installed in the existing host qualification store through that transaction.
-Provider/closure/manifest/version/budget/outcome mismatches refuse. Source kinds
-remain release-disabled even if an accepted record has passing-looking fields.
+Provider/closure/manifest/version/budget/outcome mismatches refuse. Exported
+source product switches remain false even with passing-looking fields. Transit
+is an advanced, optional routine-signing path after the default file-key setup.
+Ask: “Give me the OpenBao qualification command and explain its probes before
+I run it at my terminal.” After registering inputs and the unqualified provider:
+
+```bash
+node "$AIWG_ROOT/tools/security/qualify-transit.mjs" --workspace "$WORKSPACE" \
+  --provider-ref "$PROVIDER" --subsystem job --evidence-dir "$EVIDENCE" \
+  --operator "Local operator" --interactive
+```
+
+Use an existing protected mode-0700 evidence directory. The person types
+`qualify-transit`, reviews real measurements and the ten-minute deadline, and
+types `accept-qualification`. The tool imports its measured record through the
+existing qualification writer. File keys require none of these transit steps.
+Qualification accepts current resources or the exact next dormant routine
+enrollment in that workspace. Enrollment checks the resulting registry digest of
+resources and loads only public server metadata, never the transit private key.
+File approval registration reuses strict enrollment's routine identity/history
+separation, adds path separation, and verifies the protected file's SPKI after
+consent. It does not activate strict policy or grant authority. Missing files,
+unsafe permissions, repeated IDs, shared routine paths and shared key fingerprints
+refuse. See the [full file and transit commands](key-storage-options.md#use-a-file-key).
 
 `aiwg effect keys enroll --workspace ABS --subsystem S --routine-ref ID
 --expected-registry-digest sha256:HEX --dry-run` uses the same source factory and

@@ -19,9 +19,9 @@ an approval form.
 
 | Key location | Current status | What it adds | What it does not protect against | When to choose it |
 | --- | --- | --- | --- | --- |
-| File you point AIWG at: “here is my key” | **Available for new setups.** Supply an existing file and adopt its location. | Private file permissions limit access by other accounts. | Software running as you can read or copy it. The signing process receives the private key. | You want the simplest supported local setup and can protect the account and backups. |
+| File you point AIWG at: “here is my key” | **Available for new setups.** Adopt a routine file; register a separate file for strict approvals. | Private file permissions limit access by other accounts. | Software running as you can read or copy it. The signing process receives the private key. | You want the simplest supported local setup and can protect the account and backups. |
 | OS keychain | **Adopted-only.** Existing keys from an older install can be adopted. New entries are refused until qualified. | The system secret store holds the key instead of a loose file. | An unlocked store or software with your account's access may expose it. AIWG loads the private key to sign. | You already have an eligible keychain key and want to preserve it while upgrading. |
-| OpenBao transit signer | **Available for signing with an already registered, qualified provider.** The public CLI cannot register or enroll a new transit provider in this release. | Transit means the server signs the message; the private key stays on that server. | Stolen signing credentials can authorize signatures within their server policy. Server compromise and outages remain risks. | Your operator already manages a qualified OpenBao signer and its access policy. |
+| OpenBao transit signer (advanced, optional) | **Available after qualification.** Register the transit provider and enroll it for routine signing through the public CLI. | Transit means the server signs the message; the private key stays on that server. | Stolen signing credentials can authorize signatures within their server policy. Server compromise and outages remain risks. | Your operator manages OpenBao, its qualification and a dedicated signing access policy. |
 | TPM-sealed key | **Planned and not yet qualified; refused today.** | A Trusted Platform Module (TPM) binds an encrypted key to the expected host and selected boot-state checks. | After unsealing, the private key enters the signing process. This does not require a person's touch. | Consider it for host-bound storage after qualification; use an available source today. |
 | Hardware key: YubiKey PIV | **Planned and not yet qualified; refused today.** Released builds keep `HARDWARE_SIGNING_QUALIFIED` false until a separate release change enables it. | The private key stays on the token. PIN and touch authorize each approval. | A compromised host can present a misleading request. Loss can remove access permanently. | You want physical confirmation for approvals and can manage spare keys. Read the [hardware overview](hardware-keys/index.md). |
 
@@ -88,9 +88,45 @@ Use the complete adoption command printed by status. Preview with `--dry-run`,
 then complete the required terminal consent. For a fresh root, follow the
 [one-person root walkthrough](artifact-trust-operations.md#create-a-root-for-one-person).
 `keys init` initializes an absent ledger using an adopted source; it does not
-register a separate strict approval key. Strict enrollment needs that distinct
-file provider to be registered already; this release has no public file-provider
-registration command. Ask your operator to check that prerequisite.
+register a separate strict approval key. Register that independent provider with
+`keys register`, then enable strict enrollment. The approval file must have a
+different path, provider ID and key fingerprint from routine keys and their
+history. Hardware is not required. Same-account software can still read a file key.
+
+Prepare a mode-0600 public provider record outside the project, under private
+parents, using the reviewed approval SPKI (base64 Ed25519 public DER):
+
+```json
+{"id":"approval-file","kind":"file","path":"/absolute/private/approval.key","encoding":"legacy-auto","access":"read-only","publicSpkiDer":"BASE64_SPKI","interaction":"none","qualification":null,"escrowLocations":[]}
+```
+
+`legacy-auto` here is the existing file encoding, not permission to register a
+new legacy keychain. Prepare the compatible private key outside chat. Registration
+reads it only after consent to verify its public pin; missing files, unsafe
+permissions and mismatched keys refuse without registering the provider.
+
+```bash
+aiwg effect keys inspect --workspace "$WORKSPACE" --json
+aiwg effect keys register --workspace "$WORKSPACE" --record-kind provider \
+  --record-file "$PUBLIC/approval-file.json" --expected-registry-digest "$REGISTRY" --dry-run
+```
+
+Human only: review the preview and rerun that exact candidate with `--interactive`
+in place of `--dry-run` in a terminal-policy workspace. Under administrative grant
+policy, use the existing grant/authorize handoff. Reinspect after every committed
+operation for the next registry digest. Authorize this provider's public identity
+and delegation through the [root walkthrough](artifact-trust-operations.md),
+selecting `--approval-ref approval-file` when drafting. Once that signed root is
+accepted and every writer is upgraded, preview strict activation:
+
+```bash
+aiwg effect keys enroll --workspace "$WORKSPACE" --approval-ref approval-file \
+  --principal operator --tier standard --delegation operator-standard \
+  --enable-strict --all-writers-upgraded --expected-registry-digest "$REGISTRY" --dry-run
+```
+
+Review the one-way floors and reapproval list. Human only: complete the same
+consent handoff, then inspect again. Strict activation does not create a role grant.
 
 ### Keep an older OS keychain key
 
@@ -106,23 +142,75 @@ registration command. Ask your operator to check that prerequisite.
 Advanced users use the same status, inspect and adoption help commands above.
 The `legacy-auto` encoding is reserved for adoption; it is not a new setup flag.
 
-### Use an existing qualified OpenBao transit signer
+### Register and enroll an OpenBao transit signer
 
-> Check whether this host already has a qualified OpenBao transit signer. Show
-> me its public key pin and policy limits without opening its credentials.
+> I want the advanced OpenBao transit option. Show the public registration
+> preview, then give me the qualification command to run at my terminal. Explain
+> every probe and let me review the measured report before I accept enrollment.
 
-1. Have the operator confirm the registered provider, accepted qualification,
-   pinned key version and server access policy. A working OpenBao server alone
-   is insufficient.
-2. Keep signing access separate from other service identities. The server key
-   must be non-exportable, not derived, and disallow plaintext backup.
-3. Check the current binding with `aiwg effect keys inspect --workspace "$WORKSPACE" --json`.
-   Preserve its public pin and history. Use the existing operator procedure for
-   that installation; do not hand-edit the host registry.
+File routine keys and a separate file approval key are the default. They require
+no transit server or transit qualification. Choose this optional path only when
+you already operate OpenBao and want server custody for routine signing.
 
-There is no confirmed public CLI path here to create a new transit binding.
-Unqualified providers refuse. See [transit requirements](../cli/trust-reference.md#openbao-transit-signing)
-for policy, credential handling and failure reasons.
+The server key must be non-exportable, not derived, and disallow plaintext backup.
+Keep its pinned positive key version, dedicated CA and signing credentials separate
+from Jev. The private key stays on OpenBao; registration and enrollment never
+export it. An operator must qualify the actual installation; a synthetic test or
+passing-looking record is not that qualification.
+
+`register --record-kind qualification` imports an **operator-attested record**.
+AIWG verifies its shape and bindings, but does not verify that the measurements
+happened. The foreground qualifier measures the probes; acceptance and imported
+records remain the operator’s attestation. Unbound transit imports must bind the
+prospective enrollment digest produced by the tool; a current unbound digest
+refuses with `TRANSIT_PROSPECTIVE_BINDING_REQUIRED`.
+
+In an adopted workspace, register protected public credential-input records and a
+transit provider matching the existing HostKeyRegistry schema, initially with
+`qualification:null`. Token-file auth references a protected private-file input;
+AppRole references registered native inputs and retains their existing platform
+refusals. Records carry locators and public pins, never token values.
+
+```bash
+aiwg effect keys register --workspace "$WORKSPACE" --record-kind credential-input \
+  --record-file "$PUBLIC/transit-input.json" --expected-registry-digest "$REGISTRY" --dry-run
+aiwg effect keys register --workspace "$WORKSPACE" --record-kind provider \
+  --record-file "$PUBLIC/transit-provider.json" --expected-registry-digest "$REGISTRY" --dry-run
+node "$AIWG_ROOT/tools/security/qualify-transit.mjs" --workspace "$WORKSPACE" \
+  --provider-ref transit-file --subsystem job --evidence-dir "$EVIDENCE" \
+  --operator "Local operator" --interactive
+aiwg effect keys enroll --workspace "$WORKSPACE" --subsystem job --routine-ref transit-file \
+  --expected-registry-digest "$REGISTRY" --dry-run
+```
+
+Complete each registration preview's human consent handoff before preparing the
+next command; refresh REGISTRY with inspect after each commit. Before qualification,
+create an account-owned mode-0700 EVIDENCE directory under protected ancestors.
+Run the qualifier yourself in a foreground terminal: type `qualify-transit` to
+start, review all seven measured outcomes and the displayed ten-minute deadline,
+then type exactly `accept-qualification`. It saves content-addressed public
+evidence and calls the existing `register --record-kind qualification` writer;
+do not author the evidence record by hand. Refresh REGISTRY before the separate
+enrollment preview. AppRole requires nine available SecretID uses for qualification,
+plus uses for enrollment and later signing. There are no retries.
+
+Qualification binds the exact
+resources **after the intended dormant subsystem enrollment**, including its
+routine binding, dormant list and format floor. The existing qualification import
+accepts that one prospective binding; enrollment and later signing enforce the
+complete resulting resource digest. Register all prerequisites first. Changes to
+those resources require renewed qualification. `transit-file` above is the provider
+ID in the public record, not a private key file.
+
+Use an unconfigured selector for a newly enrolled subsystem; a configured different
+provider requires the existing reviewed rebind path, and a different genesis key
+requires rotation. After enrollment, inspect and explicitly initialize the absent
+ledger with `aiwg effect keys init --workspace "$WORKSPACE" --subsystem job
+--expected-registry-digest "$REGISTRY" --dry-run`, then complete terminal consent.
+Missing qualification refuses with `TRANSIT_QUALIFICATION_REQUIRED`; stale or
+failed evidence refuses with `TRANSIT_QUALIFICATION_CHANGED`. See
+[transit requirements](../cli/trust-reference.md#openbao-transit-signing) for the
+existing schema fields, policy and credential handling.
 
 ### Plan for TPM or a hardware key
 

@@ -13,6 +13,7 @@ import { validateRebind, recheckRebind } from './rebind-validation.js';
 import { verifyRoutineSource } from './enrollment.js';
 import { isExportedSource } from '../key-sources.js';
 import { assertSourceQualification } from './source-qualification.js';
+import { assertCredentialKeySeparation } from './credential-key-separation.js';
 export async function prepareRebind(args: RegistryArgs): Promise<PreparedOperation> {
   if (args.flags.has('repin-tool')) return prepareToolRepin(args);
   onlyFlags(args, ['workspace', 'project-id', 'expected-record-digest', 'expected-registry-digest', 'routine-ref', 'key-path', 'interactive', 'grant', 'authorize']);
@@ -30,6 +31,7 @@ export async function prepareRebind(args: RegistryArgs): Promise<PreparedOperati
   if (args.flags.has('key-path')) {
     if (provider.kind !== 'file') throw new Error('SOURCE_READ_ONLY');
     provider.path = absolute(args, 'key-path');
+    assertCredentialKeySeparation(registry, provider);
   }
   if (isExportedSource(provider)) assertSourceQualification(provider, registry);
   for (const group of args.groups) {

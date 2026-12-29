@@ -9,6 +9,7 @@ import { createEffectHandler } from '../../../src/cli/handlers/effect.js';
 import { artifactVerifyHandler } from '../../../src/cli/handlers/artifact-verify.js';
 import { authoringOptions } from '../../../src/cli/handlers/trust-authoring.js';
 import { parseRegistryArgs } from '../../../src/effects/host-registry/arguments.js';
+import { HELP as transitHelp, parseTransitArguments } from '../../../tools/security/qualify-transit.mjs';
 
 const root = resolve(import.meta.dirname, '../../..');
 const base = 'agentic/code/addons/aiwg-utils/skills';
@@ -104,8 +105,20 @@ describe('signed-roles command and flag audit against shipped help and parsers',
     expect(effect.exitCode).toBe(0); expect(trust.exitCode).toBe(0);
     for (const text of [doctor, journey]) {
       for (const match of text.matchAll(/--[a-z][a-z0-9-]*/g)) {
-        expect(effect.message! + trust.message!, match[0]).toContain(match[0]);
+        expect(effect.message! + trust.message! + transitHelp, match[0]).toContain(match[0]);
       }
+    }
+    // The optional transit qualification is a shipped tool with its own closed grammar.
+    const transitCommands = [...(doctor + '\n' + journey).replace(/\\\n\s*/g, ' ')
+      .matchAll(/node "\$AIWG_ROOT\/tools\/security\/qualify-transit\.mjs"([^\n`]*)/g)].map(match => match[1].trim());
+    expect(transitCommands.length).toBeGreaterThan(0);
+    for (const command of transitCommands) {
+      const args = argv(command);
+      for (const flag of args.filter(arg => /^--[a-z]/.test(arg))) expect(transitHelp, command).toContain(flag);
+      // Shell placeholders stand for an absolute path after path flags and a plain ID elsewhere.
+      const concrete = args.map((arg, i) => !arg.startsWith('$') ? arg
+        : ['--workspace', '--evidence-dir'].includes(args[i - 1]) ? '/abs/' + arg.slice(1).toLowerCase() : 'placeholder-1');
+      expect(() => parseTransitArguments(concrete), command).not.toThrow();
     }
     for (const command of commands(doctor + '\n' + journey)) {
       const args = argv(command).slice(1);

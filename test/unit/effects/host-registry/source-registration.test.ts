@@ -15,7 +15,7 @@ import { loadOperationProposal } from '../../../../src/effects/host-registry/pro
 import { validateSourceRegistration, sourceRegistrationScope, prepareSourceRegistration } from '../../../../src/effects/host-registry/source-registration.js';
 import { manager } from '../../../fixtures/effects/key-source-inputs.js';
 import { prepareRoleHookSettings, readRoleHookSettings } from '../../../../src/roles/launch.js';
-import { transitResourcesDigest } from '../../../../src/effects/host-registry/transit-qualification.js';
+import { sourceResourcesDigest } from '../../../../src/effects/host-registry/source-resources.js';
 import { SOURCE_OUTCOMES, assertSourceQualification } from '../../../../src/effects/host-registry/source-qualification.js';
 import { validateFileTargets } from '../../../../src/effects/host-registry/transaction-files.mjs';
 import { parseRegistryArgs } from '../../../../src/effects/host-registry/arguments.js';
@@ -74,7 +74,7 @@ it('registers a source descriptor without loading it or changing an existing bin
   expect(JSON.parse(enrollment!.message!).reason).toBe('SOURCE_QUALIFICATION_REQUIRED');
   expect((await readRegistry()).digest).toBe(after.digest);
 });
-it.each(['file', 'mixed', 'replacement', 'scope', 'stale-input'])('refuses %s tampering of the frozen registration', async mode => {
+it.each(['file', 'mixed', 'replacement', 'scope', 'stale-input', 'false-requalification'])('refuses %s tampering of the frozen registration', async mode => {
   const staged = await stage('tool', helperTool());
   expect(staged.result?.exitCode, staged.result?.message).toBe(0);
   const prepared = await loadOperationProposal(staged.body.planDigest);
@@ -82,6 +82,7 @@ it.each(['file', 'mixed', 'replacement', 'scope', 'stale-input'])('refuses %s ta
   if (mode === 'mixed') prepared.registry.projects[0].adminPolicy = 'grant-required';
   if (mode === 'replacement') prepared.registry.tools = [{ ...prepared.registry.tools[0], id: 'changed' }];
   if (mode === 'scope') prepared.plan.categories = ['admin.policy.write'];
+  if (mode === 'false-requalification') prepared.plan.transitQualification = { action: 'requalification', providerId: 'op', previousDigest: null, bindings: [] };
   if (mode === 'stale-input') {
     writeFileSync(staged.file, JSON.stringify({ changed: true }));
     await expect(loadOperationProposal(staged.body.planDigest)).rejects.toThrow('PROPOSAL_INPUT_CHANGED');
@@ -117,7 +118,7 @@ it('publishes kind-specific public qualification through the normal transaction 
   const view = await readRegistry(), provider = view.registry.providers.find(row => row.id === 'source-test')!;
   const { qualification: _, ...configuration } = provider;
   const record = { schemaVersion: 'aiwg.host-key-qualification.v1', kind: 'onepassword', providerId: provider.id,
-    providerConfigDigest: objectDigest(configuration), resourcesDigest: transitResourcesDigest(view.registry), runtimeVersion: process.version,
+    providerConfigDigest: objectDigest(configuration), resourcesDigest: sourceResourcesDigest(view.registry), runtimeVersion: process.version,
     kernelVersion: release(), productVersion: 'synthetic-shape-only', productMode: 'service-account', uid: process.getuid!(), ipcScope: 'synthetic-only',
     toolClosureDigest: objectDigest(view.registry.tools), budgetMs: 8000, measuredMaxMs: 100, readMaxMs: 50, cleanupMaxMs: 50,
     outcomes: SOURCE_OUTCOMES.map(id => ({ id, status: 'passed', durationMs: 1, evidenceDigest: `sha256:${'1'.repeat(64)}` })), acceptedAt: new Date().toISOString() };
@@ -237,7 +238,7 @@ function refusedProvider(kind: string) {
   const fixture = JSON.parse(readFileSync('test/fixtures/host-registry/schema/valid-strict-transit.json', 'utf8'));
   return { ...fixture.providers.find((p: any) => p.kind === kind), id: 'refused', ...(kind === 'unknown' ? { kind } : {}) };
 }
-it.each(['file', 'plugin', 'transit', 'unknown'].flatMap(kind => ['dry-run', 'interactive'].map(mode => ({ kind, mode })) ))(
+it.each(['plugin', 'unknown'].flatMap(kind => ['dry-run', 'interactive'].map(mode => ({ kind, mode })) ))(
   'N1 routing refuses $kind registration at $mode', async ({ kind, mode }) => {
     const view = await readRegistry(), file = join(home, 'refused.json');
     writeFileSync(file, JSON.stringify(refusedProvider(kind)), { mode: 0o600 });
@@ -247,14 +248,14 @@ it.each(['file', 'plugin', 'transit', 'unknown'].flatMap(kind => ['dry-run', 'in
     expect(result?.message).toContain(kind === 'unknown' ? 'REGISTRY_SCHEMA_INVALID' : 'SOURCE_REGISTRATION_KIND_UNSUPPORTED');
     expect((await readRegistry()).digest).toBe(view.digest);
   });
-it.each(['file', 'plugin', 'transit'])('N1 preparation independently refuses %s', async kind => {
+it.each(['plugin'])('N1 preparation independently refuses %s', async kind => {
   const view = await readRegistry(), file = join(home, 'prepare-refused.json');
   writeFileSync(file, JSON.stringify(refusedProvider(kind)), { mode: 0o600 });
   vi.spyOn(proposalRecheck, 'recheckLoadedOperation').mockResolvedValue(undefined);
   await expect(prepareSourceRegistration(parseRegistryArgs(['--workspace', workspace, '--record-kind', 'provider', '--record-file', file,
     '--expected-registry-digest', view.digest]))).rejects.toThrow('SOURCE_REGISTRATION_KIND_UNSUPPORTED');
 });
-it.each(['file', 'plugin', 'transit'])('N1 frozen commit independently refuses %s', async kind => {
+it.each(['plugin'])('N1 frozen commit independently refuses %s', async kind => {
   const staged = await stage('tool', helperTool()), prepared = await loadOperationProposal(staged.body.planDigest);
   prepared.registry.tools = prepared.view!.registry.tools;
   prepared.registry.providers.push(refusedProvider(kind)); sealOperation(prepared);

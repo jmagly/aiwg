@@ -73,7 +73,7 @@ permissions` and gives `chmod 600 <path>` as the fix. Symlinks, non-files and
 missing files each have their own cause and recovery step.
 
 A legacy file setup may share its key between approval and worker ledgers.
-Strict approvals require a separate approval key. Follow the
+Strict approvals require a separate approval key. Register a distinct file with `aiwg effect keys register --workspace ABS --record-kind provider --record-file ABS --expected-registry-digest sha256:HEX --dry-run`, then preview `aiwg effect keys enroll --workspace ABS --approval-ref ID --principal ID --tier standard --delegation ID --enable-strict --all-writers-upgraded --expected-registry-digest sha256:HEX --dry-run`. Complete each human consent handoff and refresh the digest. Hardware signing remains release-disabled. Follow the
 [key storage guide](security/key-storage-options.md) and the status command's
 reviewed setup path before changing an enrolled source. Registered ledgers
 require explicit initialization. Status, init and list accept `--json` and

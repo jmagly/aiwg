@@ -7,10 +7,35 @@ Ask which protection level they want: a file they already hold, an existing OS
 keychain, server custody, host binding, or a physical approval step. Read
 `$AIWG_ROOT/docs/security/key-storage-options.md` before
 recommending a source. Offer only sources available for their signing use:
-file keys for new local setups, adopted older keychain keys, or an already
-registered and qualified OpenBao transit routine signer. The public CLI does
-not register/enroll new transit providers. Strict independent approvals accept
-file keys among available sources, and need an already registered distinct key.
+file routine keys and a separate file approval key by default; adopted older
+keychain keys remain supported. OpenBao transit is an advanced, optional routine
+signer. File setups require no transit qualification. Public registration accepts transit and separate file
+approval providers. Strict independent approvals need a distinct file path,
+provider ID and key fingerprint, current delegation and verified writers.
+
+Preview records using `aiwg effect keys register --workspace ABS --record-kind provider --record-file ABS --expected-registry-digest sha256:HEX --dry-run`.
+For optional transit, ask: “Show me registration and explain the real qualification
+probes before I run them at my terminal.” Register credential inputs first, then
+an unqualified provider. Human only, in a foreground terminal:
+
+```bash
+node "$AIWG_ROOT/tools/security/qualify-transit.mjs" --workspace "$WORKSPACE" \
+  --provider-ref "$PROVIDER" --subsystem job --evidence-dir "$EVIDENCE" \
+  --operator "Local operator" --interactive
+```
+
+Use a protected account-owned mode-0700 evidence directory and a dormant subsystem.
+The person types `qualify-transit`, reviews all seven outcomes and the ten-minute
+deadline, then types `accept-qualification`. The tool saves content-addressed
+public evidence and uses the existing `register --record-kind qualification`
+writer; never ask the person to invent the evidence. AppRole needs nine available
+SecretID uses plus later enrollment/signing uses. Hand off this command; do not
+run qualification as an automated repair. Refresh the registry digest afterward.
+Preview its binding with `aiwg effect keys enroll --workspace ABS --subsystem job --routine-ref ID --expected-registry-digest sha256:HEX --dry-run`.
+For a separate file approval provider, preview `aiwg effect keys enroll --workspace ABS --approval-ref ID --principal ID --tier standard --delegation ID --enable-strict --all-writers-upgraded --expected-registry-digest sha256:HEX --dry-run`.
+Human only: the person completes each consent handoff and refreshes the registry
+digest before the next operation. Follow the key storage guide for exact public
+record fields and transit evidence bound to the intended resulting resources.
 New keychain entries, TPM-sealed keys, KV and password-manager sources refuse.
 
 Use `$AIWG_ROOT/docs/security/hardware-keys/index.md` and
