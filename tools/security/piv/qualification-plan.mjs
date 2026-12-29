@@ -32,14 +32,24 @@ export async function invalidatedQualifications(before, after) {
   const { hardwareResourcesDigest } = await impl('effects/host-registry/hardware-qualification.js');
   const { transitResourcesDigest } = await impl('effects/host-registry/transit-qualification.js');
   const hardwareChanged = hardwareResourcesDigest(before) !== hardwareResourcesDigest(after);
-  const otherChanged = transitResourcesDigest(before) !== transitResourcesDigest(after);
+  let sourceChanged = false;
+  if (before.providers.some(p => p.qualification && !['hardware', 'tpm-credential', 'transit'].includes(p.kind))) {
+    const { sourceResourcesDigest } = await impl('effects/host-registry/source-resources.js');
+    sourceChanged = sourceResourcesDigest(before) !== sourceResourcesDigest(after);
+  }
+  // Transit measurements bind only the provider's own signing closure (#5110); other sources stay registry-wide.
+  const transitChanged = provider => {
+    const next = after.providers.find(row => row.id === provider.id);
+    return !next || transitResourcesDigest(before, provider) !== transitResourcesDigest(after, next);
+  };
   let tpmChanged = false;
   if (before.providers.some(p => p.kind === 'tpm-credential' && p.qualification)) {
     const { sourceResourceManifest } = await impl('effects/host-registry/source-resources.js');
     const { objectDigest } = await impl('effects/host-registry/operation.js');
     tpmChanged = sourceResourceManifest(before).digest !== sourceResourceManifest(after).digest || objectDigest(before.tools) !== objectDigest(after.tools);
   }
-  const affected = before.providers.filter(p => p.qualification && (p.kind === 'hardware' ? hardwareChanged : p.kind === 'tpm-credential' ? tpmChanged : otherChanged))
+  const affected = before.providers.filter(p => p.qualification && (p.kind === 'hardware' ? hardwareChanged : p.kind === 'tpm-credential' ? tpmChanged
+    : p.kind === 'transit' ? transitChanged(p) : sourceChanged))
     .map(p => ({ id: p.id, kind: p.kind })).sort((a, b) => a.id.localeCompare(b.id));
   return affected.map(p => ({ ...p, qualification: before.providers.find(row => row.id === p.id).qualification.digest }));
 }

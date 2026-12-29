@@ -37,7 +37,7 @@ async function existingQualifications() {
   const { qualification: _q, ...config } = transit;
   transit.qualification = { digest: saveEvidence(join(fixture.h.security, 'qualification'), {
     schemaVersion: 'aiwg.host-key-qualification.v1', kind: 'transit', providerId: transit.id, providerConfigDigest: objectDigest(config),
-    resourcesDigest: transitResourcesDigest(registry), caDigest: hex, runtimeVersion: process.version, kernelVersion: release(),
+    resourcesDigest: transitResourcesDigest(registry, transit), caDigest: hex, runtimeVersion: process.version, kernelVersion: release(),
     clientVersion: 'node-https-v1', serverVersion: 'OpenBao v2.5.0', budgetMs: 8000, measuredMaxMs: 100,
     acceptedAt: new Date(Date.now() - 1000).toISOString(), outcomes: TRANSIT_QUALIFICATION_OUTCOMES.map(id => ({ id, status: 'passed', durationMs: 1, evidenceDigest: hex })),
   }).digest };
@@ -46,6 +46,8 @@ async function existingQualifications() {
   expect(() => assertTransitQualification(transit, registry, hex)).not.toThrow();
   return { hardware, transit, registry, hex };
 }
+// In-memory only: route the other enrolled project's job to transit so that project's changes fall in transit's closure (#5110).
+const bindTransit = (registry: any) => { registry.projects[0].routine.job = { providerRef: 'existing-transit' }; };
 it.each(['decline', 'headless', 'preflight'])('%s protects every existing qualification and leaves registry byte-identical', async mode => {
   const { hardware, transit, registry, hex } = await existingQualifications();
   const before = (await readJevRegistry())!.bytes;
@@ -60,7 +62,8 @@ it.each(['decline', 'headless', 'preflight'])('%s protects every existing qualif
   expect(() => assertTransitQualification(transit, registry, hex)).not.toThrow();
   if (mode === 'decline') {
     expect(confirm).toHaveBeenCalledOnce(); expect(confirm.mock.calls[0]).toEqual([expect.stringContaining('existing-hardware (hardware)'), 'invalidate']);
-    expect(confirm.mock.calls[0][0]).toContain('existing-transit (transit)');
+    // Transit binds only its own signing closure (#5110); PIV writes outside it leave the qualification valid.
+    expect(confirm.mock.calls[0][0]).not.toContain('existing-transit');
   } else expect(confirm).not.toHaveBeenCalled();
   if (mode === 'headless') expect(result.report.unmetCriteria).toContain('PIV_QUALIFICATION_WOULD_INVALIDATE');
 }, 30_000);
@@ -77,16 +80,19 @@ it('validates supplied public descriptors in memory with the registration valida
   await expect(reviewedTools({ options: fixture.options })).rejects.toThrow();
   expect((await readJevRegistry())!.bytes.equals(before)).toBe(true);
 });
-it('project-only changes protect transit/plugin/source qualifications while hardware bindings stay broad and unchanged', async () => {
+it('project-only changes invalidate transit only when it signs for that project, plugin/source stay registry-wide, hardware is unchanged', async () => {
   const { registry } = await existingQualifications();
   const before = structuredClone(registry), after = structuredClone(before);
   after.projects[0].project += '-planned';
   expect(hardwareResourcesDigest(before)).toBe(hardwareResourcesDigest(after));
   const confirm = vi.fn(), ctx: any = { options: { interactive: true }, confirm };
   await invalidationGate(ctx, before, after);
-  expect(ctx.invalidatedProviders).toEqual([{ id: 'existing-transit', kind: 'transit' }]);
+  expect(ctx.invalidatedProviders).toEqual([]);
   before.providers.push({ id: 'plugin', kind: 'plugin', qualification: { digest: 'sha256:' + '2'.repeat(64) } } as any);
   after.providers.push(before.providers.at(-1)!);
+  await invalidationGate(ctx, before, after);
+  expect(ctx.invalidatedProviders.map((p: any) => p.id)).toEqual(['plugin']);
+  before.projects[0].routine.job = after.projects[0].routine.job = { providerRef: 'existing-transit' };
   await invalidationGate(ctx, before, after);
   expect(ctx.invalidatedProviders.map((p: any) => p.id)).toEqual(['existing-transit', 'plugin']);
 });
@@ -122,12 +128,15 @@ it.each(['digest', 'owner', 'mode', 'path'])('D01 rejects an unregistered descri
   expect(execute).not.toHaveBeenCalled();
 });
 it.each(['new-provider', 'replacement-record'])('D02 refuses %s outside the frozen invalidation consent before a later write', async mode => {
-  const { registry } = await existingQualifications(), before = structuredClone(registry), after = structuredClone(registry);
+  const { registry } = await existingQualifications(); bindTransit(registry); const before = structuredClone(registry), after = structuredClone(registry);
   after.projects[0].project += '-planned';
   const ctx: any = { options: { interactive: true }, confirm: vi.fn() };
   await invalidationGate(ctx, before, after);
   const live = structuredClone(before);
-  if (mode === 'new-provider') live.providers.push({ ...live.providers.find(p => p.kind === 'transit')!, id: 'new-consumer' });
+  if (mode === 'new-provider') {
+    live.providers.push({ ...live.providers.find(p => p.kind === 'transit')!, id: 'new-consumer' });
+    live.projects[0].routine.review = { providerRef: 'new-consumer' };
+  }
   else live.providers.find(p => p.kind === 'transit')!.qualification = { digest: 'sha256:' + '9'.repeat(64) };
   const next = structuredClone(live); next.projects[0].project += '-write';
   const recheck = vi.fn(), prepared = { view: { registry: live }, registry: next, recheck };
@@ -135,26 +144,28 @@ it.each(['new-provider', 'replacement-record'])('D02 refuses %s outside the froz
   expect(recheck).not.toHaveBeenCalled(); expect(ctx.confirm).toHaveBeenCalledOnce();
 });
 it('D02 rechecks each guarded write and permits the originally consented set', async () => {
-  const { registry } = await existingQualifications(), after = structuredClone(registry); after.projects[0].project += '-planned';
+  const { registry } = await existingQualifications(); bindTransit(registry); const after = structuredClone(registry); after.projects[0].project += '-planned';
   const ctx: any = { options: { interactive: true }, confirm: vi.fn() };
   await invalidationGate(ctx, registry, after);
   const recheck = vi.fn(), prepared = await guardQualificationWrite(ctx, { view: { registry }, registry: after, recheck });
   await prepared.recheck(); expect(recheck).toHaveBeenCalledOnce();
 });
-it('D02 a replacement qualification after root installation blocks strict enrollment with a stable reason', async () => {
+// The blocking path (a provider in the write's closure gains a replacement qualification) is covered by the D02 guard tests above.
+it('D02 a concurrent replacement of an unrelated transit qualification after root installation does not block strict enrollment (#5110)', async () => {
   await existingQualifications();
+  const replaced = 'sha256:' + '9'.repeat(64);
   const dependencies = { ...fixture.dependencies, phaseFinished: (_phase: any) => {} };
   // phaseFinished is synchronous; install the concurrent public fixture before the next phase reads its view.
   dependencies.phaseFinished = (phase: any) => {
     if (phase.id !== 'offline-root' || phase.status !== 'passed') return;
     const live = JSON.parse(readFileSync(fixture.h.registryFile, 'utf8'));
-    live.providers.find((p: any) => p.id === 'existing-transit').qualification = { digest: 'sha256:' + '9'.repeat(64) };
+    live.providers.find((p: any) => p.id === 'existing-transit').qualification = { digest: replaced };
     Object.assign(fixture.h.registry, live); fixture.h.save();
   };
   const result = await qualifyPiv(fixture.options, dependencies);
-  expect(result.exitCode).toBe(2);
-  expect(result.report.phases.find((p: any) => p.id === 'strict-enrollment')).toMatchObject({ status: 'blocked', reason: 'PIV_INVALIDATION_SET_GREW' });
-  expect((await readJevRegistry())!.registry.projects.find(p => p.workspace.path === fixture.options.workspace)!.approvalPolicy).toBe('legacy-bound');
+  expect(result.exitCode).toBe(0);
+  expect(result.report.phases.find((p: any) => p.id === 'strict-enrollment')).toMatchObject({ status: 'passed' });
+  expect((await readJevRegistry())!.registry.providers.find(p => p.id === 'existing-transit')!.qualification).toEqual({ digest: replaced });
 }, 60_000);
 it('D04 names restoration and the lack of a hardware tool repin command', () => {
   const message = recoveryMessage('PIV_TOOL_REPIN_REQUIRED');
