@@ -44,7 +44,9 @@ function expectRecovery(ctx: any) {
     expect(listing(ctx).kept.some((entry: any) => entry.path === path), path).toBe(true);
   }
 }
-it.each([true, false])('D5-01 retains the whole group with a 0500 workspace root (first install: %s)', async first => {
+// Root ignores directory mode bits, so a 0500 parent cannot make cleanup fail (CI job containers run as root).
+const rootIgnoresModeBits = process.getuid?.() === 0;
+it.skipIf(rootIgnoresModeBits).each([true, false])('D5-01 retains the whole group with a 0500 workspace root (first install: %s)', async first => {
   const ctx = await context(first), interaction = ctx.interaction;
   let entries: any[], snapshots: any[], log: string;
   ctx.interaction = { confirm: async () => {
@@ -67,7 +69,7 @@ it.each([true, false])('D5-01 retains the whole group with a 0500 workspace root
   expect(ctx.ownership.routine).toEqual(routine);
   expect((await readJevRegistry())!.registry.providers.filter(p => p.id === routine.id)).toHaveLength(1);
 });
-it('D5-01 checks the pre-existing parent of the first-install security directory', async () => {
+it.skipIf(rootIgnoresModeBits)('D5-01 checks the pre-existing parent of the first-install security directory', async () => {
   const ctx = await context(true), parent = dirname(fixture.h.security), interaction = ctx.interaction;
   ctx.interaction = { confirm: async () => {
     chmodSync(parent, 0o500); modes.push(parent);
