@@ -2,7 +2,7 @@
 
 > Explain my project’s roles and tiers. Show permissions before requesting approval.
 
-Choose custody in [key storage options](security/key-storage-options.md) and [hardware keys](security/hardware-keys/index.md).
+First project? Follow the [signed roles setup guide](guides/signed-roles-setup.md). Choose custody in [key storage options](security/key-storage-options.md) and [hardware keys](security/hardware-keys/index.md).
 Moving an older project over? Start with the read-only
 [adoption plan](configuration/hitl-authorization.md#move-an-older-project-to-the-current-authorization-model).
 OpsRole and WorkflowRole limit tools, paths, blast radius, HITL, gates and audit; selection roles choose a model.
