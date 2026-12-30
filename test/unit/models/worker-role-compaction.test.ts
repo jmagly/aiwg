@@ -26,7 +26,8 @@ async function boundary(context: any, script: string) {
   const grants = [...await roleSystemGrants(), ...workspace.grants, ...runtime.grants];
   const sockets = await roleSocketMasks(grants);
   const argv = wrapBwrapVerification([process.execPath, '-e', script, context.cwd], { cwd: context.cwd, home: homedir(),
-    roleProfile: { grants, directories: workspace.directories, sockets, environment: { HOME: homedir(), PATH: '/usr/bin:/bin' }, denyNetwork: true } });
+    roleProfile: { grants, directories: workspace.directories, sockets, hidden: context.hiddenAuthorityPaths,
+      environment: { HOME: homedir(), PATH: '/usr/bin:/bin' }, denyNetwork: true } });
   const bytes = Buffer.from(argv.slice(1).join('\0') + '\0'), path = context.finalPath + '.args';
   await writeFile(path, bytes);
   const preparationMs = performance.now() - start;
@@ -61,6 +62,24 @@ describe('role subtree grant proof', () => {
 let unavailable = '';
 try { requireRoleIsolation('compaction'); } catch (error) { unavailable = String(error); }
 describe.skipIf(Boolean(unavailable))('real compact workspace boundary', () => {
+  it('keeps existing hidden config unreadable and unwritable with a broad writable workspace', async () => {
+    const context = await fixture(undefined, 'workspace-write', [], ['**']);
+    await mkdir(join(context.cwd, '.aiwg')); await mkdir(join(context.cwd, 'docs'));
+    await writeFile(join(context.cwd, '.aiwg/aiwg.config'), '{}');
+    await writeFile(join(context.cwd, '.aiwg-location'), '.aiwg\n');
+    await writeFile(join(context.cwd, 'docs/a'), 'ordinary');
+    const measured = await boundary({ ...context, hiddenAuthorityPaths: [join(context.cwd, '.aiwg/aiwg.config'), join(context.cwd, '.aiwg-location')] },
+      `const fs=require('node:fs'),assert=require('node:assert/strict'),root=process.argv[1];
+      fs.writeFileSync(root+'/docs/new','allowed');
+      for (const name of ['.aiwg/aiwg.config','.aiwg-location']) {
+        assert.throws(()=>fs.readFileSync(root+'/'+name));
+        assert.throws(()=>fs.writeFileSync(root+'/'+name,'denied'));
+        assert.throws(()=>fs.writeFileSync(root+'/'+name+'/new','denied'));
+        assert.throws(()=>fs.chmodSync(root+'/'+name,0o700));
+        assert.throws(()=>fs.renameSync(root+'/'+name,root+'/'+name+'.moved'));
+      }`);
+    expect(measured.grants).toEqual([{ source: join(context.cwd, 'docs'), target: join(context.cwd, 'docs'), writable: true }]);
+  });
   it('supports more than 5,000 writable files and creates in-scope files while refusing future excluded paths', async () => {
     const context = await fixture(undefined, 'workspace-write', ['docs/private/**']);
     await mkdir(join(context.cwd, 'docs/public'), { recursive: true });

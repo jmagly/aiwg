@@ -4,15 +4,16 @@ import { installAccountSigning } from '../../helpers/account-signing.js';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { chmod, link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyConfig } from '../../../src/config/aiwg-config.js';
 import { payloadDigest } from '../../../src/effects/identity.js';
 import { workerRoleRuntimeBinding } from '../../../src/models/worker-role-runtime.mjs';
-import { prepareRoleHookSettings } from '../../../src/roles/launch.js';
+import { prepareRoleHookSettings, readRoleHookSettings, renderRoleHookSettings } from '../../../src/roles/launch.js';
 import { ClaudeAdapter } from '../../../tools/ralph-external/lib/claude-adapter.mjs';
 import * as isolation from '../../../tools/ralph-external/lib/verification-isolation.mjs';
+import * as grantInputs from '../../../tools/ralph-external/lib/worker-role-grants.mjs';
 import { prepareRoleBoundary, requireRoleIsolation } from '../../../tools/ralph-external/lib/worker-role-boundary.mjs';
 import { ROLE_SOCKET_SOURCE, ROLE_SOCKET_TARGET } from '../../../tools/ralph-external/lib/worker-role-channel.mjs';
 import { launchRoleBwrap, readRoleArguments, workerRoleExecCommand } from '../../../tools/ralph-external/lib/worker-role-exec.mjs';
@@ -36,6 +37,10 @@ afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const fn 
 const proxyNames = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy'];
 const enforced: any = { mode: 'bwrap', backend: 'bwrap', reason: 'fixture', ...Object.fromEntries(['writeConfinement',
   'homeReadIsolation', 'networkIsolation', 'noNewPrivileges', 'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced'])) };
+const hostHidden = (cwd: string) => [`/run/user/${process.getuid!()}/aiwg-ledger`, `${homedir()}/.ssh`, `${homedir()}/.gnupg`,
+  '/dev/tpm0', '/dev/tpmrm0', `${homedir()}/.config/aiwg/security`, `${homedir()}/.local/share/keyrings`,
+  join(cwd, '.aiwg-location'), join(cwd, '.aiwg/aiwg.config'), join(cwd, '.aiwg/security'),
+  join(cwd, 'signing-key'), join(cwd, 'signing-key.next'), '/run/dbus', '/run/pcscd', '/run/systemd', `/run/user/${process.getuid!()}`];
 
 async function signed() {
   const f = await signedRoleFixture('ops', new Date().toISOString(), undefined, true); cleanup.push(f.h.cleanup);
@@ -52,7 +57,7 @@ async function signed() {
 }
 
 describe('role boundary preparation', () => {
-  async function prepared(permissions: Record<string, unknown> = {}) {
+  async function prepared(permissions: Record<string, unknown> = {}, hidden?: (cwd: string) => string[]) {
     const f = await signed();
     vi.spyOn(isolation, 'probeVerificationIsolationCapabilities').mockReturnValue(enforced);
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
@@ -60,8 +65,93 @@ describe('role boundary preparation', () => {
       accessRole: f.accessRole, permissions: { ...f.role.permissions, roleName: f.role.name, network: 'deny', allowedPaths: ['docs/**'], ...permissions } };
     const settings = await prepareRoleHookSettings(base);
     const invocation: any = { ...base, argv: ['/usr/bin/true', '--settings', settings], isolation: 'systemd-unit', limits: { wallSeconds: 30 }, envNames: ['PATH', 'HOME'] };
+    if (hidden) {
+      const context = await readRoleHookSettings(invocation);
+      const rendered = renderRoleHookSettings({ ...context, hiddenAuthorityPaths: hidden(f.cwd) });
+      await writeFile(rendered.path, rendered.settings, { mode: 0o400 });
+      invocation.argv[2] = rendered.path;
+    }
     return { ...f, invocation };
   }
+  it('launches a profile with existing project config and the host-registry hidden list', async () => {
+    const { invocation, cwd } = await prepared({}, hostHidden);
+    await writeFile(join(cwd, '.aiwg-location'), '.aiwg\n');
+    const boundary = await prepareRoleBoundary(invocation);
+    for (const path of [join(cwd, '.aiwg/aiwg.config'), join(cwd, '.aiwg-location')]) {
+      expect(boundary.grants.some((g: any) => g.source === path || g.target === path)).toBe(false);
+    }
+    const args = (await readFile(boundary.argumentPath, 'utf8')).split('\0');
+    for (const path of hostHidden(cwd)) {
+      expect(args.some((arg: string, index: number) => arg === '--tmpfs'
+        && (path === args[index + 1] || path.startsWith(`${args[index + 1]}/`))
+        && args[index + 2] === '--chmod' && args[index + 3] === '000' && args[index + 4] === args[index + 1])).toBe(true);
+    }
+    const pipe = new (await import('node:stream')).PassThrough();
+    const spawnChild = vi.fn((_command: string, _args: string[], _options: unknown) => ({ stdio: [null, null, null, pipe] }));
+    launchRoleBwrap(boundary.argumentPath, boundary.argumentDigest, spawnChild, '/synthetic/decision.sock');
+    expect(spawnChild).toHaveBeenCalledOnce();
+    expect(spawnChild.mock.calls[0][0]).toBe('/usr/bin/bwrap');
+  });
+  it('keeps legacy project config and location read-only under a writable workspace', async () => {
+    const { invocation, cwd } = await prepared({ sandbox: 'workspace-write' });
+    await writeFile(join(cwd, '.aiwg-location'), '.aiwg\n');
+    const boundary = await prepareRoleBoundary(invocation);
+    for (const path of [join(cwd, '.aiwg/aiwg.config'), join(cwd, '.aiwg-location')]) {
+      expect(boundary.grants).toContainEqual({ source: path, target: path });
+    }
+  });
+  it('excludes guard manager connections from the sandbox environment even when explicitly named', async () => {
+    const { invocation } = await prepared();
+    const connections = { XDG_RUNTIME_DIR: '/synthetic/runtime', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/synthetic/bus',
+      SYSTEMD_BUS_ADDRESS: 'unix:path=/synthetic/systemd' };
+    for (const [name, value] of Object.entries(connections)) vi.stubEnv(name, value);
+    const envNames = [...invocation.envNames, ...Object.keys(connections)];
+    const boundary = await prepareRoleBoundary(invocation, { envNames });
+    const args = (await readFile(boundary.argumentPath, 'utf8')).split('\0');
+    expect(args).toContain('--clearenv');
+    for (const [name, value] of Object.entries(connections)) {
+      expect(args).not.toContain(name);
+      expect(args).not.toContain(value);
+    }
+    expect(args).toContain('HOME'); expect(args).toContain('PATH');
+    expect(invocation.envNames).toEqual(['PATH', 'HOME']);
+  });
+  it('never exposes hidden config through writable workspace grants', async () => {
+    const { invocation, cwd } = await prepared({ sandbox: 'workspace-write', allowedPaths: ['**'] }, hostHidden);
+    await writeFile(join(cwd, '.aiwg-location'), '.aiwg\n');
+    await writeFile(invocation.briefPath, '---\nallowedPaths: ["**"]\nforbiddenPaths: []\nscopePolicy: reject\n---\nOffline');
+    // Rebind the fixture after broadening its brief, as a real resolution would.
+    const context = { ...await readRoleHookSettings(invocation), briefDigest: payloadDigest(await readFile(invocation.briefPath)) };
+    const rendered = renderRoleHookSettings(context);
+    await writeFile(rendered.path, rendered.settings, { mode: 0o400 });
+    invocation.briefDigest = context.briefDigest; invocation.argv[2] = rendered.path;
+    const boundary = await prepareRoleBoundary(invocation);
+    expect(boundary.grants.some((g: any) => g.writable && g.source === join(cwd, 'docs'))).toBe(true);
+    expect(boundary.grants.some((g: any) => g.writable && [cwd, join(cwd, '.aiwg'), join(cwd, '.aiwg/aiwg.config')].includes(g.source))).toBe(false);
+    const args = (await readFile(boundary.argumentPath, 'utf8')).split('\0');
+    const mask = args.indexOf(join(cwd, '.aiwg/aiwg.config'));
+    expect(args.slice(mask - 1, mask + 4)).toEqual(['--tmpfs', join(cwd, '.aiwg/aiwg.config'), '--chmod', '000', join(cwd, '.aiwg/aiwg.config')]);
+    expect(mask).toBeGreaterThan(args.lastIndexOf('--bind'));
+  });
+  it('omits optional system inputs whose source or target is hidden, including runtime aliases', async () => {
+    const { invocation } = await prepared({}, hostHidden);
+    vi.spyOn(grantInputs, 'roleSystemGrants').mockResolvedValue([
+      { source: '/run/systemd/resolve/stub-resolv.conf', target: '/etc/resolv.conf' },
+      { source: `/run/user/${process.getuid!()}/resolver`, target: '/etc/hosts' },
+      { source: '/synthetic/ordinary', target: '/run/dbus/alias' },
+    ]);
+    const boundary = await prepareRoleBoundary(invocation);
+    expect(boundary.grants.some((g: any) => ['/etc/resolv.conf', '/etc/hosts', '/run/dbus/alias'].includes(g.target))).toBe(false);
+  });
+  it.each(['runtime', 'auth', 'capture', 'input'])('still refuses a required %s grant inside hidden authority', async family => {
+    const { invocation } = await prepared({}, cwd => [...hostHidden(cwd), join(cwd, 'final')]);
+    const path = `/run/user/${process.getuid!()}/required`;
+    if (family === 'runtime') vi.spyOn(grantInputs, 'roleRuntimeGrants').mockResolvedValue({ executable: path, grants: [{ source: path, target: '/synthetic/cli' }] });
+    if (family === 'auth') vi.spyOn(grantInputs, 'roleVendorAuthGrants').mockResolvedValue([{ source: path, target: '/synthetic/auth' }]);
+    if (family === 'capture') await writeFile(invocation.finalPath, '');
+    await expect(prepareRoleBoundary(invocation, family === 'input' ? { inputPaths: [join(invocation.cwd, '.aiwg/aiwg.config')] } : {}))
+      .rejects.toThrow('overlaps a private key');
+  });
   it('names a missing capability or a different backend', () => {
     expect(() => requireRoleIsolation('ops', () => ({ ...enforced, networkIsolation: 'unavailable' }))).toThrow(/ISOLATION_UNAVAILABLE.*networkIsolation/);
     expect(() => requireRoleIsolation('ops', () => ({ ...enforced, backend: 'systemd' }))).toThrow('bwrap required');

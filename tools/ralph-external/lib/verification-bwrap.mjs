@@ -37,8 +37,15 @@ export function wrapBwrapVerification(argv, { worktree, outputDir, scratch = [],
     }
     for (const dir of roleProfile.directories ?? []) args.push('--dir', dir);
     for (const socket of roleProfile.sockets ?? []) args.push('--ro-bind', '/dev/null', socket);
-    for (const dir of roleProfile.recordDirectories ?? []) args.push('--remount-ro', dir);
-    for (const hidden of roleProfile.hidden ?? []) args.push('--tmpfs', hidden, '--chmod', '000', hidden);
+    const authority = [...new Set(roleProfile.hidden ?? [])];
+    const hidden = authority.filter(input => !authority.some(parent => parent !== input && within(parent, input)));
+    // Create missing mask targets before locking their record-directory parents.
+    // A hidden ancestor replaces its descendants, including empty record mounts.
+    for (const input of hidden) args.push('--tmpfs', input, '--chmod', '000', input);
+    for (const dir of roleProfile.recordDirectories ?? []) {
+      if (!hidden.some(input => within(input, dir))) args.push('--remount-ro', dir);
+    }
+    for (const input of hidden) args.push('--remount-ro', input);
     // A vendor may scrub its hook's environment, so the marker is also a fixed path.
     // Read-only /run keeps the decision and proxy sockets from being moved aside.
     if (roleProfile.marker) args.push('--symlink', roleProfile.marker, ROLE_MARKER_TARGET);

@@ -1,6 +1,7 @@
 // Bind host role decisions to the existing signed effect history, without
 // exposing receipt references or signing material through the decision socket.
 import { withAuditSigningOperation } from '../effects/key-source-operation.js';
+import { observeWrittenFile } from '../storage/written-files.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { effectSession, openLedger, signerProvider } from '../effects/host.js';
 import { recordIntent, reconcileEffect } from '../effects/ledger.js';
@@ -19,7 +20,7 @@ export async function signWorkerRoleAudit(cwd: string, record: unknown): Promise
     await ensurePrivateDirectory(root, 'Role receipt directory must be private');
     const bytes = JSON.stringify(record) + '\n', hash = payloadDigest(bytes);
     const file = projectAiwgWritePath(cwd, 'effects', 'authorization', `role-audit-${hash.slice(7)}.json`);
-    try { await writeFile(file, bytes, { flag: 'wx', mode: 0o600 }); }
+    try { await writeFile(file, bytes, { flag: 'wx', mode: 0o600 }); await observeWrittenFile(file); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || await readFile(file, 'utf8') !== bytes) throw error;
     }

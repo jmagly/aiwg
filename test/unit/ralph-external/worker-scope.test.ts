@@ -1,7 +1,7 @@
 // Offline result-boundary scope regressions using the existing fake worker.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readFile, writeFile, mkdir, rename, unlink } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename, unlink, chmod, symlink, truncate } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,14 +12,146 @@ import { parseWorkerVerificationArgs } from '../../../tools/ralph-external/lib/w
 import { requireWorkerScope } from '../../../tools/ralph-external/lib/worker-delivery-guards.mjs';
 import { reserveShellWorkerCapture, completeShellWorkerCapture } from '../../../tools/ralph-external/lib/worker-shell-capture.mjs';
 import { resolveWorkerInvocation } from '../../../src/serve/worker-invocation.js';
+import { prepareLaunchWorkerScope } from '../../../tools/ralph-external/lib/worker-scope.mjs';
+import * as roleLaunch from '../../../src/roles/launch.js';
+import * as roleTools from '../../../src/roles/tool-hook.js';
+import { withRoleScopeRecords } from '../../../src/roles/scope-records.js';
+import { publishExclusive } from '../../../src/storage/protected-files.js';
+import { fingerprintScopePath, scopeSnapshotLimits } from '../../../src/serve/worker-scope-snapshot.mjs';
 
 const roots: string[] = [], breakers: any[] = [], trees: string[] = [];
 const git = (cwd: string, args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL' });
 afterEach(async () => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   for (const breaker of breakers.splice(0)) breaker.destroy();
   for (const tree of trees.splice(0)) git(process.cwd(), ['worktree', 'remove', '--force', tree]);
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+});
+
+describe('T-OG-09 pre-launch scope attribution', () => {
+  it('accepts untouched dirty tracked, untracked and ignored paths, including earlier launch files', async () => {
+    const f = await fixture('reject');
+    await writeFile(path.join(f.cwd, 'WORKSPACE.md'), 'operator edit');
+    await writeFile(path.join(f.cwd, '.gitignore'), '.operator-ignored\n');
+    await writeFile(path.join(f.cwd, '.operator-ignored'), 'operator ignored file');
+    await writeFile(path.join(f.cwd, 'result.role-earlier.json'), 'earlier launch');
+    const scope = captureWorkerScope(await readFile(f.brief), f.cwd)!;
+    expect(scope.snapshot!['.operator-ignored']).toMatchObject({ type: 'file', digest: expect.stringMatching(/^sha256:/) });
+    expect(inspectWorkerScope(scope, f.cwd)).toMatchObject({ acceptableForIntegration: true, scopeViolations: [] });
+    await writeFile(path.join(f.cwd, 'WORKSPACE.md'), 'worker edit');
+    expect(inspectWorkerScope(scope, f.cwd).scopeViolations).toEqual([{ path: 'WORKSPACE.md', reason: 'outside-allowed-paths' }]);
+  });
+
+  it.each(['restore', 'mode', 'type', 'delete', 'ignored-edit', 'new-ignored'])('judges worker %s changes against the scope', async kind => {
+    const f = await fixture('reject');
+    const original = await readFile(path.join(f.cwd, 'WORKSPACE.md'));
+    await writeFile(path.join(f.cwd, 'WORKSPACE.md'), 'operator edit');
+    await writeFile(path.join(f.cwd, '.gitignore'), '.operator-ignored\n.new-ignored\n');
+    await writeFile(path.join(f.cwd, '.operator-ignored'), 'operator ignored file');
+    const scope = captureWorkerScope(await readFile(f.brief), f.cwd)!;
+    const target = path.join(f.cwd, 'WORKSPACE.md');
+    if (kind === 'restore') await writeFile(target, original);
+    if (kind === 'mode') await chmod(target, 0o755);
+    if (kind === 'type') { await unlink(target); await symlink('README.md', target); }
+    if (kind === 'delete') await unlink(target);
+    if (kind === 'ignored-edit') await writeFile(path.join(f.cwd, '.operator-ignored'), 'worker edit');
+    if (kind === 'new-ignored') await writeFile(path.join(f.cwd, '.new-ignored'), 'worker created');
+    expect(inspectWorkerScope(scope, f.cwd)).toMatchObject({ acceptableForIntegration: false,
+      scopeViolations: [{ path: kind === 'new-ignored' ? '.new-ignored' : kind === 'ignored-edit' ? '.operator-ignored' : 'WORKSPACE.md', reason: 'outside-allowed-paths' }] });
+  });
+
+  it('hashes symlink text without following leaf or replaced ancestor links', async () => {
+    const f = await fixture('reject');
+    await symlink('/unavailable-target', path.join(f.cwd, 'operator-link'));
+    await mkdir(path.join(f.cwd, 'operator-dir'));
+    await writeFile(path.join(f.cwd, 'operator-dir/file'), 'before');
+    const scope = captureWorkerScope(await readFile(f.brief), f.cwd)!;
+    expect(scope.snapshot!['operator-link'].type).toBe('symlink');
+    expect(inspectWorkerScope(scope, f.cwd).acceptableForIntegration).toBe(true);
+    await unlink(path.join(f.cwd, 'operator-dir/file'));
+    await rm(path.join(f.cwd, 'operator-dir'), { recursive: true });
+    await symlink(f.root, path.join(f.cwd, 'operator-dir'));
+    expect(inspectWorkerScope(scope, f.cwd)).toMatchObject({ acceptableForIntegration: false,
+      scopeViolations: expect.arrayContaining([expect.objectContaining({ path: 'operator-dir/file' })]) });
+  });
+
+  it('retains pre-existing deletions and detects their recreation', async () => {
+    const f = await fixture('reject');
+    const file = path.join(f.cwd, 'WORKSPACE.md'); await unlink(file);
+    const scope = captureWorkerScope(await readFile(f.brief), f.cwd)!;
+    expect(scope.snapshot!['WORKSPACE.md'].type).toBe('missing');
+    expect(inspectWorkerScope(scope, f.cwd).acceptableForIntegration).toBe(true);
+    await writeFile(file, 'worker recreated');
+    expect(inspectWorkerScope(scope, f.cwd).scopeViolations).toEqual([{ path: 'WORKSPACE.md', reason: 'outside-allowed-paths' }]);
+  });
+
+  it('fingerprints directory contents and link text without reading a linked directory', async () => {
+    const f = await fixture('reject');
+    await mkdir(path.join(f.cwd, 'operator-dir'));
+    await symlink('/unavailable-directory', path.join(f.cwd, 'operator-dir/link'));
+    await writeFile(path.join(f.cwd, 'operator-dir/file'), 'before');
+    const before = fingerprintScopePath(f.cwd, 'operator-dir');
+    await writeFile(path.join(f.cwd, 'operator-dir/file'), 'after');
+    expect(fingerprintScopePath(f.cwd, 'operator-dir')).toMatchObject({ type: 'directory', mode: before.mode });
+    expect(fingerprintScopePath(f.cwd, 'operator-dir').digest).not.toBe(before.digest);
+    const limit = scopeSnapshotLimits.files;
+    try {
+      scopeSnapshotLimits.files = 2;
+      expect(() => fingerprintScopePath(f.cwd, 'operator-dir')).toThrow('Worker scope snapshot file count limit exceeded');
+    } finally { scopeSnapshotLimits.files = limit; }
+  });
+
+  it.each(['files', 'bytes', 'metadataBytes'])('fails closed when the snapshot %s bound is exceeded', async dimension => {
+    const f = await fixture('warn');
+    await writeFile(path.join(f.cwd, 'operator-file'), 'operator edit');
+    const original = scopeSnapshotLimits[dimension as keyof typeof scopeSnapshotLimits];
+    try {
+      scopeSnapshotLimits[dimension as keyof typeof scopeSnapshotLimits] = 1;
+      if (dimension === 'files') await writeFile(path.join(f.cwd, 'operator-file-2'), 'second');
+      const scope = captureWorkerScope(await readFile(f.brief), f.cwd)!;
+      expect(inspectWorkerScope(scope, f.cwd)).toMatchObject({ acceptableForIntegration: false,
+        scopeCheckError: expect.stringMatching(/Worker scope snapshot .* limit exceeded/) });
+    } finally { scopeSnapshotLimits[dimension as keyof typeof scopeSnapshotLimits] = original; }
+  });
+
+  it('rejects a sparse file above the content bound before reading it', async () => {
+    const f = await fixture('reject');
+    const file = path.join(f.cwd, 'large-file'); await writeFile(file, '');
+    await truncate(file, scopeSnapshotLimits.bytes + 1);
+    expect(captureWorkerScope(await readFile(f.brief), f.cwd)).toMatchObject({ scopeCheckError: 'Worker scope snapshot content bytes limit exceeded' });
+  });
+
+  it('accepts exact launch settings, last-message, relocated audit and written receipt files, with no sibling grants', async () => {
+    vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
+    const f = await fixture('reject');
+    const final = path.join(f.cwd, 'result.json'), settings = `${final}.role-current.json`;
+    const audit = path.join(f.cwd, 'host-log/activity.log'), receipts = path.join(f.cwd, 'host-receipts');
+    await mkdir(path.dirname(audit)); await mkdir(receipts);
+    await writeFile(audit, ''); await writeFile(settings, 'host settings');
+    vi.spyOn(roleLaunch, 'readRoleHookSettings').mockResolvedValue({ settingsPath: settings } as any);
+    vi.spyOn(roleTools, 'prepareWorkerRoleAudit').mockResolvedValue(audit);
+    vi.spyOn(roleTools, 'prepareWorkerRoleReceiptPaths').mockResolvedValue([receipts]);
+    const paths = { final, stdout: path.join(f.root, 'stdout'), stderr: path.join(f.root, 'stderr') };
+    const scope = await prepareLaunchWorkerScope(await readFile(f.brief), { ...f.plan.invocation, accessRole: {}, finalPath: final }, paths, f.runDir);
+    expect(scope.runtimeFiles).toEqual(expect.arrayContaining(['result.json.role-current.json', 'result.json.last-message', 'host-log/activity.log']));
+    await writeFile(audit, 'host appended'); await writeFile(`${final}.last-message`, 'host final');
+    const receipt = path.join(receipts, 'this-launch.json');
+    await withRoleScopeRecords(final, () => publishExclusive(receipts, receipt, '{}', 'receipt'));
+    expect(inspectWorkerScope(scope, f.cwd)).toMatchObject({ acceptableForIntegration: true, scopeViolations: [] });
+    expect(scope.runtimeFiles).not.toContain('host-log'); expect(scope.runtimeFiles).not.toContain('host-receipts');
+    for (const file of ['host-log/extra', 'host-receipts/extra', 'result.json.role-other.json']) {
+      await writeFile(path.join(f.cwd, file), 'worker');
+    }
+    expect(inspectWorkerScope(scope, f.cwd).scopeViolations.map((value: any) => value.path))
+      .toEqual(['host-log/extra', 'host-receipts/extra', 'result.json.role-other.json']);
+    await unlink(`${final}.last-message`); await mkdir(`${final}.last-message`);
+    await writeFile(`${final}.last-message/extra`, 'worker');
+    expect(inspectWorkerScope(scope, f.cwd).scopeViolations).toContainEqual({ path: 'result.json.last-message/extra', reason: 'outside-allowed-paths' });
+    await writeFile(scope.hostRecordFile, JSON.stringify(receipts) + '\n');
+    expect(inspectWorkerScope({ ...scope, scopePolicy: 'warn' }, f.cwd)).toMatchObject({ acceptableForIntegration: false,
+      scopeCheckError: 'Invalid worker scope host receipt path' });
+  });
 });
 
 async function fixture(policy = 'warn', effect?: string) {

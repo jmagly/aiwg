@@ -20,7 +20,7 @@ type Decision = { decision: 'allow' | 'deny'; reason: string };
 /** Host metadata is not an operational grant, even under a broad brief. */
 export function workerRoleRuntimeForbidden(context: { cwd: string; briefPath: string; finalPath: string; accessRole: { bundlePath: string } }): string[] {
   const root = resolveProjectAiwgDir(context.cwd);
-  return [context.briefPath, context.accessRole.bundlePath, `${context.finalPath}.role-*`, `${context.finalPath}.bwrap-*`,
+  return [context.briefPath, context.accessRole.bundlePath, `${context.finalPath}.role-*`, `${context.finalPath}.bwrap-*`, `${context.finalPath}.scope-records.jsonl`,
     join(context.cwd, '.aiwg-location'), join(context.cwd, '.aiwg/aiwg.config'), join(root, 'activity.log'),
     join(root, 'effects/**'), join(root, 'security/**')].map(path => relative(context.cwd, path))
     .filter(path => path && !path.startsWith('../'));

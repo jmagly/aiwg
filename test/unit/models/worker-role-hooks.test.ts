@@ -37,6 +37,7 @@ vi.mock('../../../tools/_resolve-impl.mjs', async original => {
     'roles/worker.js': () => import('../../../src/roles/worker.js'),
     'roles/compile.js': () => import('../../../src/roles/compile.js'),
     'roles/tool-hook.js': () => import('../../../src/roles/tool-hook.js'),
+    'roles/scope-records.js': () => import('../../../src/roles/scope-records.js'),
     'roles/launch.js': () => import('../../../src/roles/launch.js'),
     'models/worker-role-runtime.mjs': () => import('../../../src/models/worker-role-runtime.mjs'),
     'models/worker-role-controls.mjs': () => import('../../../src/models/worker-role-controls.mjs'),
@@ -159,6 +160,23 @@ describe('Claude per-launch role enforcement', () => {
     expect(decision(await runWorkerRoleHook(context, { ...event('Write'), category: 'repo.read', approved: true, blastRadius: 'low' }))).toBe('deny');
     vi.mocked(hitl.checkHitlAuthorization).mockResolvedValue({ decision: 'deny', reason: 'platform-constraint' } as any);
     expect(decision(await runWorkerRoleHook(context, event()))).toBe('deny');
+  });
+  it('records exact signed host receipt writes for this launch only', async () => {
+    const { context } = await fixture(false, true); autoGate();
+    const config = emptyConfig();
+    config.effects = { tenant: 'local', project: 'example/repo', writer: 'writer-a' };
+    await writeFile(join(context.cwd, '.aiwg/aiwg.config'), JSON.stringify(config));
+    const manifest = `${context.finalPath}.scope-records.jsonl`;
+    await writeFile(manifest, '', { mode: 0o600 });
+    expect(await runWorkerRoleHook(context, event(), { host: true })).toMatchObject({ decision: 'allow' });
+    const records = (await readFile(manifest, 'utf8')).trim().split('\n').map(line => JSON.parse(line) as string);
+    expect(records).toContainEqual(expect.stringMatching(/\/authorization\/role-audit-[a-f0-9]{64}\.json$/));
+    expect(records).toContainEqual(expect.stringMatching(/\/custom\/segments\/[^/]+\.jsonl$/));
+    expect(records).toContainEqual(expect.stringMatching(/\/custom\/index\/[a-f0-9]{64}\.json$/));
+    for (const file of records) {
+      expect(file.startsWith(`${context.cwd}/.aiwg/effects/`)).toBe(true);
+      if (!file.endsWith('.pending')) expect((await readFile(file)).length).toBeGreaterThan(0);
+    }
   });
   it('rechecks bundle and brief before every decision and preserves inherited ceilings', async () => {
     const { context, bundle } = await fixture(false); autoGate();

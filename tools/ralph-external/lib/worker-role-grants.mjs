@@ -9,6 +9,8 @@ import { verificationWriteGrants } from './verification-backend.mjs';
 import { proxyVariables } from './worker-role-network-policy.mjs';
 
 const exists = async path => { try { return await lstat(path); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
+export const roleGrantIsHidden = (grant, hidden) => hidden.some(path =>
+  [grant.source, grant.target].some(input => input === path || input.startsWith(`${path}/`)));
 export const roleAuthorityEnvironment = name => /^(DBUS_|SYSTEMD_|SSH_|GPG_|GNUPGHOME$|DOCKER_|CONTAINER_HOST$|CONTAINER_CONNECTION$|CONTAINERD_ADDRESS$|BUILDKIT_HOST$|PODMAN_|XDG_RUNTIME_DIR$|AIWG_EFFECT_LEDGER_|AIWG_RESOLVE_IMPL_FROM$|NODE_OPTIONS$|NODE_PATH$|LD_|PYTHONPATH$|PYTHONHOME$)/.test(name);
 export function roleEnvironment(context, environment, home) {
   const env = {};

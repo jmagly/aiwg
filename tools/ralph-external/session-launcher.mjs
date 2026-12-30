@@ -27,7 +27,7 @@ import { assertManagedWorkerLaunch, validateManagedAttempt } from './lib/managed
 export { assertManagedWorkerLaunch } from './lib/managed-worker-attempt.mjs';
 import { buildSessionEnvironment } from './lib/session-environment.mjs';
 import { withWorkerPath, withWorkerDirectory, boundedPrivateRead } from './lib/worker-inputs.mjs';
-import { prepareWorkerScope } from './lib/worker-scope.mjs';
+import { prepareLaunchWorkerScope } from './lib/worker-scope.mjs';
 import { collectWorkerFinal } from './lib/worker-final.mjs';
 import { workerRunDirectoryRefusal } from './lib/worker-run-directory-refusal.mjs';
 import { createAttemptRunDirectory } from './lib/worker-run-directory.mjs';
@@ -652,7 +652,7 @@ async function launchOneWorker(owner, options) {
   let outcome;
   let artifacts;
   try {
-    const scope = await prepareWorkerScope(brief, invocation.cwd, Object.values(paths).flatMap(filename => [filename, `${filename}.launch-owner`]));
+    const scope = await prepareLaunchWorkerScope(brief, invocation, paths, runDir);
     artifacts = await materializeWorkerArtifacts(invocation, runDir, { brief, invocationId });
     const displayArgv = artifacts.argv.map((token, i) => i === 0 ? token : `<argument:${bytesDigest(token)}>`);
     // #2915 review 4 (finding 4): a STABLE task-chain identity, never the
@@ -1569,7 +1569,7 @@ async function launchOneWorkerBaseline(owner, options, ctx) {
   let artifacts;
   let managedSpawnAttempted = false;
   try {
-    const scope = await prepareWorkerScope(ctx.brief, invocation.cwd, Object.values(paths).flatMap(filename => [filename, `${filename}.launch-owner`]));
+    const scope = await prepareLaunchWorkerScope(ctx.brief, invocation, paths, runDir);
     artifacts = await materializeWorkerArtifacts(invocation, runDir, { brief: ctx.brief, invocationId });
     const displayArgv = artifacts.argv.map((token, i) => i === 0 ? token : `<argument:${bytesDigest(token)}>`);
     await publish('invocation.json', { version: 1, origin: 'launcher', invocationId, attemptId: invocationId,

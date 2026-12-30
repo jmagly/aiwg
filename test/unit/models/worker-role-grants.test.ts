@@ -148,4 +148,21 @@ describe('role named grants and bootstrap', () => {
     expect(() => wrapBwrapVerification(['/usr/bin/true'], { home: '/private', cwd: '/workspace', roleProfile: { ...profile,
       grants: [{ source: 'relative', target: '/target' }] } })).toThrow('invalid role');
   });
+  it('creates config masks before locking record parents and locks covering authority masks read-only', () => {
+    const config = '/workspace/.aiwg/aiwg.config', runtime = '/run/user/42', ledger = `${runtime}/aiwg-ledger`;
+    const argv = wrapBwrapVerification(['/usr/bin/true'], { home: '/private', cwd: '/workspace', roleProfile: {
+      grants: [], environment: {}, recordDirectories: ['/workspace/.aiwg', ledger], hidden: [ledger, runtime, runtime, config],
+    } });
+    const configMask = argv.findIndex((arg: string, i: number) => arg === '--tmpfs' && argv[i + 1] === config);
+    const recordLock = argv.findIndex((arg: string, i: number) => arg === '--remount-ro' && argv[i + 1] === '/workspace/.aiwg');
+    expect(configMask).toBeGreaterThan(0); expect(recordLock).toBeGreaterThan(configMask);
+    for (const input of [config, runtime]) {
+      const mask = argv.findIndex((arg: string, i: number) => arg === '--tmpfs' && argv[i + 1] === input);
+      expect(argv.slice(mask, mask + 5)).toEqual(['--tmpfs', input, '--chmod', '000', input]);
+      expect(argv.findIndex((arg: string, i: number) => arg === '--remount-ro' && argv[i + 1] === input)).toBeGreaterThan(mask);
+      expect(argv.filter((arg: string, i: number) => arg === '--tmpfs' && argv[i + 1] === input)).toHaveLength(1);
+    }
+    // The empty record mount is replaced by its hidden ancestor, so it cannot be locked afterward.
+    expect(argv.some((arg: string, i: number) => arg === '--remount-ro' && argv[i + 1] === ledger)).toBe(false);
+  });
 });

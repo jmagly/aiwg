@@ -1,5 +1,5 @@
 // Reserve raw shell outputs using the one-shot launcher's predecessor and capture owners.
-import { prepareWorkerScope, workerScopeVerdict } from './worker-scope.mjs';
+import { prepareLaunchWorkerScope, workerScopeVerdict } from './worker-scope.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, realpath } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -36,6 +36,7 @@ export async function reserveShellWorkerCapture({ request, invocation, paths }) 
   const { inspectWorkerPath: inspect } = await importImpl(import.meta.url, 'serve/worker-invocation-paths.js');
   const { checkWorkerAuthorization } = await importImpl(import.meta.url, 'serve/worker-authorization.js');
   await checkWorkerAuthorization(invocation, invocation.authorization);
+  if (invocation.accessRole && invocation.finalPath !== paths.final) throw new Error('Role hook final path differs from capture');
   const cwd = await realpath(invocation.cwd);
   const key = createHash('sha256').update(JSON.stringify([request.role, request.task, cwd])).digest('hex');
   const captureRoot = dirname(paths.final), runDir = join(captureRoot, `.shell-${key}`);
@@ -53,7 +54,7 @@ export async function reserveShellWorkerCapture({ request, invocation, paths }) 
       throw new Error('Worker prompt digest changed; resolve again');
     }
   }
-  const scope = await prepareWorkerScope(brief, cwd, [runDir, ...Object.values(paths).flatMap(filename => [filename, `${filename}.launch-owner`])]);
+  const scope = await prepareLaunchWorkerScope(brief, { ...invocation, cwd }, paths, runDir);
   // Atomic task reservation also refuses concurrent commands with distinct finals.
   // Keep it after failures: raw execution cannot establish owned termination.
   await withWorkerPath(runDir, target => mkdir(target, { mode: 0o700 }));

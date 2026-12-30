@@ -37,7 +37,7 @@ export function workerRoleRuntimeBinding() {
   const entries = files.map(name => ({ name, digest: digest(readFileSync(new URL(name, root))) }));
   const vendor = 'src/models/worker-role-vendors.mjs';
   entries.push({ name: vendor, digest: digest(readFileSync(new URL(existsSync(new URL(vendor, root)) ? vendor : `dist/${vendor}`, root))) });
-  for (const name of ['dist/src/roles/launch.js', 'dist/src/roles/worker.js', 'dist/src/roles/tool-hook.js', 'dist/src/roles/audit.js', 'dist/src/policy/hitl-check.js', 'dist/src/models/worker-invocation-policy.js']) {
+  for (const name of ['dist/src/roles/launch.js', 'dist/src/roles/worker.js', 'dist/src/roles/tool-hook.js', 'dist/src/roles/audit.js', 'dist/src/roles/scope-records.js', 'dist/src/storage/written-files.js', 'dist/src/policy/hitl-check.js', 'dist/src/models/worker-invocation-policy.js']) {
     entries.push({ name, digest: digest(readFileSync(new URL(name, root))) });
   }
   return { script: fileURLToPath(new URL(files[0], root)), scriptDigest: entries[0].digest,

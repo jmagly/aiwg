@@ -7,6 +7,10 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+### Fixed
+
+- **Signed-role workers start and finish on a clean install (#5155).** A worker launched with a signed role was refused before it started ("Role grant overlaps a private key"), could not reach the user service manager, was blamed for files AIWG itself wrote during the run, and was refused by the shell handoff. All four are fixed: the worker runs, the role's limits apply, and the run's scope check passes.
+
 ## [2026.12.6] - 2026-12-13
 
 An approvals release. Agent loops no longer bypass permission limits unless you say so, wider repository access needs a person, and older projects get a read-only plan for moving to the current permission model. It also fixes two skill deployment bugs reported by [@BreezBlox](https://github.com/BreezBlox).

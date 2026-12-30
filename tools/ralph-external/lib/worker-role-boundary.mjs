@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { probeVerificationIsolationCapabilities, missingRequiredCapabilities } from './verification-isolation.mjs';
 import { wrapBwrapVerification } from './verification-bwrap.mjs';
-import { roleEnvironment, roleWorkspaceGrants, roleRuntimeGrants, roleSocketMasks, roleSystemGrants, roleVendorAuthGrants } from './worker-role-grants.mjs';
+import { roleEnvironment, roleWorkspaceGrants, roleRuntimeGrants, roleSocketMasks, roleSystemGrants, roleVendorAuthGrants, roleGrantIsHidden } from './worker-role-grants.mjs';
 import { roleBoundaryMarker } from './worker-role-boundary-check.mjs';
 import { ROLE_SOCKET_SOURCE, ROLE_SOCKET_TARGET } from './worker-role-channel.mjs';
 import { ROLE_PROXY_SOURCE, ROLE_PROXY_TARGET, requireDirectRoleEgress } from './worker-role-network-policy.mjs';
@@ -46,14 +46,18 @@ export async function prepareRoleBoundary(invocation, { argv: command = invocati
   const receipts = await prepareWorkerRoleReceiptPaths(invocation.cwd);
   const environment = env, home = homedir();
   const inputEnvironment = { ...process.env, ...environment };
-  const workspace = await roleWorkspaceGrants({ ...context, hostRecordPaths: [audit, ...receipts] });
+  const workspace = await roleWorkspaceGrants({ ...context, hostRecordPaths: [audit, ...receipts, `${context.finalPath}.scope-records.jsonl`] });
   if (context.provider === 'claude') {
     let count = 0;
     for (const grant of workspace.grants) if (grant.writable && (await lstat(grant.source)).isFile()) count++;
     if (count) process.stderr.write(`Role '${context.accessRole.name}': Claude has ${count} single-file writable grants; Edit requires a sibling temporary file and may fail with EROFS; grants remain unchanged\n`);
   }
   const runtime = await roleRuntimeGrants(command[0], inputEnvironment, context.provider);
-  const grants = [...await roleSystemGrants(), ...workspace.grants, ...runtime.grants];
+  const hidden = context.hiddenAuthorityPaths;
+  // Optional system inputs (e.g. resolved /etc/resolv.conf under /run/systemd)
+  // never restore an authority source through a different target spelling.
+  const system = (await roleSystemGrants()).filter(grant => !roleGrantIsHidden(grant, hidden));
+  const grants = [...system, ...workspace.grants, ...runtime.grants];
   const immutable = [];
   for (const input of [context.briefPath, context.accessRole.bundlePath, context.settingsPath, ...inputPaths]) immutable.push({ source: await realpath(input), target: input });
   // Capture owners reserve these exact files before launch; no parent write grant.
@@ -64,20 +68,26 @@ export async function prepareRoleBoundary(invocation, { argv: command = invocati
       grants.push({ source: await realpath(target), target, writable: true });
     } catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
-  // Configuration is an input, never the entire artifact/security or home directory.
+  // Legacy projects retain read-only configuration. Adopted authority stays hidden;
+  // the sandbox hook uses its pinned context and asks the host for policy decisions.
   for (const input of [`${context.cwd}/.aiwg/aiwg.config`, `${context.cwd}/.aiwg-location`]) {
-    try { if ((await lstat(input)).isFile()) immutable.push({ source: await realpath(input), target: input }); }
+    if (roleGrantIsHidden({ source: input, target: input }, hidden)) continue;
+    try {
+      if ((await lstat(input)).isFile()) {
+        const grant = { source: await realpath(input), target: input };
+        if (!roleGrantIsHidden(grant, hidden)) immutable.push(grant);
+      }
+    }
     catch (e) { if (e.code !== 'ENOENT') throw e; }
   }
   // Records remain host-only, even for Bash-capable roles.
   grants.push(...immutable, ...await roleVendorAuthGrants(context.provider, inputEnvironment, home));
-  const records = [audit, ...receipts];
+  const records = [audit, ...receipts, `${context.finalPath}.scope-records.jsonl`];
   for (const grant of grants) if (records.some(path => grant.source === path || grant.source.startsWith(`${path}/`)
     || path.startsWith(`${grant.source}/`) || grant.target === path || grant.target.startsWith(`${path}/`) || path.startsWith(`${grant.target}/`))) {
     throw new Error('Role grant overlaps host audit or receipt records');
   }
-  const hidden = context.hiddenAuthorityPaths;
-  for (const grant of grants) if (hidden.some(path => grant.source === path || grant.source.startsWith(`${path}/`) || grant.target === path || grant.target.startsWith(`${path}/`))) {
+  for (const grant of grants) if (roleGrantIsHidden(grant, hidden)) {
     throw new Error('Role grant overlaps a private key, credential directory or SSH/GPG home');
   }
   const roleProfile = { marker: roleBoundaryMarker(context), grants, recordDirectories: [dirname(audit), ...receipts],
