@@ -64,7 +64,9 @@ describe('T-OG-01 #2642 schema-first worker selection', () => {
 
   it('defaults legacy worker config and retains normal strategy precedence', async () => {
     const f = await project(); const loader = new ConfigLoader(f.root);
-    const policy = (await loader.load()).defaults.workerSelection!;
+    const models = await loader.load();
+    expect(models.projectDataClasses).toEqual([]);
+    const policy = models.defaults.workerSelection!;
     expect(policy).not.toHaveProperty('strategy');
     expect(policy).not.toHaveProperty('maxAutoTier');
     expect(merge({ strategy: 'balanced' }, { strategy: 'quality' }).policy.strategy).toBe('quality');

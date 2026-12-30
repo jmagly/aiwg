@@ -112,6 +112,7 @@ export class ConfigLoader {
       ]);
       if (result.diagnostics.length) throw new Error(result.diagnostics.map(d => `${d.code}: ${d.pointer}: ${d.message}; origins=${JSON.stringify(d.origins ?? [])}`).join('; '));
       merged.defaults.workerSelection = result.policy;
+      merged.projectDataClasses = Object.keys(projectConfig?.defaults?.workerSelection?.dataClasses ?? {});
       merged.workerPolicyOrigins = { ...result.origins, ...expansion.origins };
     }
     if (parallelism?.worker_dispatch) {

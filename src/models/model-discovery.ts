@@ -1,3 +1,4 @@
+import { isVeniceModel } from './venice-review.js';
 import { signalChild } from '../process/signal-child.mjs';
 import { hasSelectionRelevantConflicts, validateWorkerCatalogDiscovery } from './provider-policy.js';
 import type { WorkerModelObservation } from './types.js';
@@ -387,7 +388,8 @@ export async function discoverPiModels(
       diagnostics.push(`Pi --list-models line ${index + 1}: malformed provider/model row`);
       return [];
     }
-    return [{ id: `${columns[0]}/${columns[1]}` }];
+    const id = `${columns[0]}/${columns[1]}`;
+    return [columns[0].toLowerCase() === 'venice' ? { id, llmProvider: 'venice', apiModelId: id } : { id }];
   });
   return { provider: 'pi', source: 'native', observedAt,
     ...(version ? { runtimeVersion: version } : {}), accountScope: 'local-runtime', models,
@@ -521,6 +523,7 @@ export function selectRoleModels(models: DiscoveredModel[]): {
   // Flagship families are user-elected only (epic #2642): discovery never
   // assigns them to a role, even when the provider marks one as its default.
   const visible = models.filter(model => {
+    if (isVeniceModel(model.llmProvider, model.id)) return false;
     // Keep the legacy name-based selection only for unenriched providers.
     const worker = model.worker;
     return !retirementGuard(null, model).blocked && !model.hidden && !FLAGSHIP_FAMILY.test(model.id)

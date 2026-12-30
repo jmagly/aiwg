@@ -1,5 +1,7 @@
 // Offline collection receipts, resolver fidelity, budget/resume and calibration integration.
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+import { example, fixture as veniceFixture, flash } from '../../fixtures/venice-review.js';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, rm, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -33,6 +35,45 @@ async function setup(overrides: any = {}) {
   return { collectJudges, options };
 }
 describe('T-OG-10 judge vote collection (partial)', () => {
+  it.each([0, 7])('resolves, captures and archives a settled Pi judge stream (exit %s)', async exit => {
+    const { collectJudges } = await import('../../../tools/eval/src/judge-collect.js');
+    const root = await mkdtemp(path.join(os.tmpdir(), 'venice-judge-')); temporary.push(root);
+    const judgeProject = path.join(root, 'project'), runDir = path.join(root, 'archive');
+    const config = { id: 'flash', transport: 'cli', group: 'venice-review',
+      role: 'judge', task: 'judge', dataClass: 'review-approved' } as const;
+    const projectConfig = path.join(root, 'project.json'), models = path.join(root, 'models.json');
+    await writeFile(projectConfig, JSON.stringify({ parallelism: veniceFixture().snapshot.config.parallelism }));
+    await writeFile(models, JSON.stringify({ defaults: example.defaults }));
+    await setupJudgeProject(judgeProject, projectConfig, models, [config]);
+    vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
+    vi.stubEnv('NODE_OPTIONS', '--import=' + createRequire(import.meta.url).resolve('tsx'));
+    try {
+      const { study: result } = await collectJudges({ study, records, runDir, judgeProject, evaluators: [config],
+        tranche: 'dev', seed: 4240, maxCalls: 1, maxAttempts: 1,
+        resolver: { file: process.execPath, args: [path.resolve('test/fixtures/venice-resolver.mjs'), String(exit)] } });
+      const vote = result.votes[0], attempt = path.join(runDir, vote.execution_id);
+      const stderr = await readFile(path.join(attempt, 'resolver.stderr'), 'utf8');
+      expect(vote.raw_response, stderr || vote.rationale).toContain('agent_settled');
+      expect(vote.status, vote.rationale).toBe(exit ? 'provider-error' : 'completed');
+      if (exit) expect(vote.critical_flags).toContain('nonzero-exit');
+      else expect(vote.label).toBe('CANNOT_ASSESS');
+      expect(vote.settings?.dataClass).toBe(config.dataClass);
+      const run = (await readdir(attempt)).find(name => name.startsWith('.shell-'))!;
+      const receipt = JSON.parse(await readFile(path.join(attempt, run, 'invocation.json'), 'utf8'));
+      expect(receipt.usage).toMatchObject({ model: flash, role: 'judge', billing: 'per-token' });
+    } finally { vi.unstubAllEnvs(); }
+  }, 30_000);
+
+  it('rejects unlabeled Venice, HTTP labels and excluded remote judges before collection', async () => {
+    const { collectJudges, options } = await setup();
+    const cli = { id: 'pi', transport: 'cli', group: 'venice-review', role: 'judge', task: 'judge' };
+    const http = { id: 'http', transport: 'openrouter', model: 'gateway/model', max_call_usd: 1, max_tokens: 100 };
+    const run = (evaluator: object) => collectJudges({ ...options, maxUsd: 1, evaluators: [evaluator] });
+    await expect(run(cli)).rejects.toThrow(/dataClass/);
+    await expect(run({ ...http, dataClass: 'review-approved' })).rejects.toThrow(/HTTP judges/);
+    await expect(run({ ...http, model: 'anthropic/claude-opus' })).rejects.toThrow(/Anthropic/);
+    await expect(run({ ...http, model: 'venice/deepseek-v4-1-flash-1214-unrestricted' })).rejects.toThrow(/Pi shell/);
+  });
   it('archives the same complete packet digest for every judge, independent of evaluator identity', async () => {
     const { collectJudges, options } = await setup({ maxCalls: 2, evaluators: [
       { id: 'one', transport: 'cli', group: 'workers', role: 'efficiency' },
@@ -245,7 +286,7 @@ describe('T-OG-10 judge vote collection (partial)', () => {
       expect(row.prompt).not.toMatch(/arm_id|hypothesis|observed_model|h1-none|h2-|offline-fixture-model|task_id|corpus-verification/);
       const args = JSON.parse(await readFile(path.join(options.runDir, row.execution_id, 'brief.txt.resolve.json'), 'utf8'));
       const staged = path.join(options.judgeProject, '.judge-attempts', row.execution_id);
-      expect(args).toEqual(['models', 'resolve', '--role', 'efficiency', '--task', 'inventory', '--group', 'workers', '--brief', path.join(staged, 'brief.txt'), '--workdir', options.judgeProject, '--final-output', path.join(staged, 'final.json'), '--transport', 'shell', '--format', 'shell']);
+      expect(args).toEqual(['models', 'resolve', '--review', '--role', 'efficiency', '--task', 'inventory', '--group', 'workers', '--brief', path.join(staged, 'brief.txt'), '--workdir', options.judgeProject, '--final-output', path.join(staged, 'final.json'), '--transport', 'shell', '--format', 'shell']);
       expect(JSON.parse(await readFile(path.join(options.runDir, row.execution_id, 'brief.txt.cwd.json'), 'utf8'))).toBe(options.judgeProject);
       expect(row.settings.resolver.cwd).toBe(options.judgeProject);
     }

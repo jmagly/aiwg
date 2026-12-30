@@ -2,6 +2,9 @@
 import { spawn } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isAnthropicReview, isVeniceModel } from '../../../src/models/venice-review.js';
+import { inspectWorkerPath } from '../../../src/serve/worker-invocation-paths.js';
+import { boundedPrivateRead } from '../../ralph-external/lib/worker-inputs.mjs';
 import { observeCli } from './judge-cli-observation.js';
 import { stageJudgeAttempt } from './judge-project.js';
 import { captureJudgmentArtifact } from './judge-artifact.js';
@@ -23,7 +26,15 @@ export function httpPayload(config: JudgeConfiguration, prompt: string) {
   return { model: config.model, messages: [{ role: 'user', content: prompt }], temperature: 0,
     max_tokens: config.max_tokens, stream: false, usage: { include: true } };
 }
+export function assertJudgeRoute(config: JudgeConfiguration) {
+  if (config.group === 'venice-review' && !config.dataClass) throw new Error('Venice judges require dataClass');
+  if (config.transport === 'openrouter' && config.model) {
+    if (isAnthropicReview('judge', config.model)) throw new Error('Anthropic models are excluded from review judges');
+    if (isVeniceModel(undefined, config.model)) throw new Error('Venice judges require recorded Pi shell dispatch');
+  }
+}
 export async function invokeJudge(config: JudgeConfiguration, prompt: string, attemptDir: string, options: CollectOptions): Promise<Observation> {
+  assertJudgeRoute(config);
   const observation = unavailable();
   await writeFile(path.join(attemptDir, 'brief.txt'), prompt);
   if (config.transport === 'cli') {
@@ -33,13 +44,14 @@ export async function invokeJudge(config: JudgeConfiguration, prompt: string, at
       const brief = path.join(staged.directory, 'brief.txt'), final = path.join(staged.directory, 'final.json');
       await writeFile(brief, prompt);
       const resolver = options.resolver ?? { file: 'aiwg', args: [] };
-      const args = [...resolver.args, 'models', 'resolve', '--role', config.role!, '--task', config.task ?? 'inventory', '--group', config.group!,
+      const args = [...resolver.args, 'models', 'resolve', '--review', '--role', config.role!, '--task', config.task ?? 'inventory', '--group', config.group!,
+        ...(config.dataClass ? ['--data-class', config.dataClass] : []),
         '--brief', brief, '--workdir', workdir, '--final-output', final, '--transport', 'shell', '--format', 'shell'];
       const rendered = await execute(resolver.file, args, workdir);
       await writeFile(path.join(attemptDir, 'resolver.stdout'), rendered.stdout);
       await writeFile(path.join(attemptDir, 'resolver.stderr'), rendered.stderr);
       observation.settings = { transport: 'cli', group: config.group, role: config.role, task: config.task ?? 'inventory',
-        resolver: { file: resolver.file, args, cwd: workdir }, command: rendered.stdout, defaults: 'unknown' };
+        ...(config.dataClass ? { dataClass: config.dataClass } : {}), resolver: { file: resolver.file, args, cwd: workdir }, command: rendered.stdout, defaults: 'unknown' };
       const blocked = resolverBlock(rendered);
       if (blocked) {
         observation.status = 'provider-error'; observation.raw = JSON.stringify(rendered);
@@ -54,10 +66,16 @@ export async function invokeJudge(config: JudgeConfiguration, prompt: string, at
       await writeFile(path.join(attemptDir, 'stdout'), result.stdout);
       await writeFile(path.join(attemptDir, 'stderr'), result.stderr);
       let finalText = ''; try { finalText = await readFile(final, 'utf8'); } catch (error: any) { if (error.code !== 'ENOENT') throw error; }
-      observation.raw = JSON.stringify({ ...result, final: finalText }); observation.content = finalText;
       if (result.code !== 0) { observation.status = 'provider-error'; observation.flags.push('nonzero-exit'); }
-      else if (!finalText) observation.status = 'missing';
-      await observeCli(config, result.stdout, observation);
+      // Pi emits the settled answer as JSONL. A raw shell handoff reserves
+      // and redirects that stream beside the requested final output.
+      const capture = `${final}.stdout`;
+      const stream = config.group === 'venice-review' && await inspectWorkerPath(capture, 'file')
+        ? (await boundedPrivateRead(capture, 10485760, inspectWorkerPath)).toString('utf8') : result.stdout;
+      observation.raw = JSON.stringify({ ...result, stdout: stream, final: finalText });
+      observation.content = finalText;
+      await observeCli(config, stream, observation);
+      if (!observation.status && !observation.content) observation.status = 'missing';
       if (!observation.status) await captureJudgmentArtifact(observation, staged.directory);
       return observation;
     } finally { await staged.archive(); }

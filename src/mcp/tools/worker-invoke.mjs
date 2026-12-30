@@ -180,6 +180,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { mcpError, mcpJson } from '../helpers.mjs';
 import { buildShellStopControl, waitForUnitTermination } from './worker-shell-control.mjs';
+import { requiresWorkerReceipt } from '../../models/worker-receipts.mjs';
 import { recordedShellLauncher } from './worker-recorded-launch.mjs';
 import { launchPreparedShellWorker, sweepWorkerStdin, markWorkerServer } from './worker-stdin-runtime.mjs';
 // NOTE: no static import of ../../config/worker-context.js here. That
@@ -1603,6 +1604,7 @@ async function defaultCallMcpWorkerGated(mcpBinding, server, options = {}) {
  * never includes the key at all). Absent routes to the literal baseline
  * reimplementation; present routes to the gated implementation. */
 async function defaultCallMcpWorker(mcpBinding, server, options = {}) {
+  if (requiresWorkerReceipt(options.invocation?.selected)) throw new Error('MCP transport cannot provide required worker receipts');
   if (options.admission === undefined) {
     return defaultCallMcpWorkerBaseline(mcpBinding, server, options);
   }
@@ -1854,6 +1856,13 @@ export async function registerWorkerInvokeToolset(server, options = {}) {
       plan = await recordedShell.bindPlan(plan, { resolve: resolveWorkerInvocation, snapshot, drivers, at: now().toISOString(), invocationId: entry.invocationId, input });
       if (plan.invocation?.readiness !== 'launchable') {
         return markTerminal({ status: 'blocked', termination: 'confirmed', diagnostics: plan.diagnostics ?? [] });
+      }
+      // The MCP bridge may delegate to an unrecorded direct planner. Keep
+      // paid reviews on the shell handoff or SessionLauncher instead.
+      if (requiresWorkerReceipt(plan.invocation.selected) || plan.selected?.usageLogRequired
+        || (requiresWorkerReceipt(plan.selected) && (plan.invocation.transport !== 'shell'
+          || (plan.invocation.isolation !== 'native-sandbox' && input.run_dir === undefined)))) {
+        return markTerminal({ status: 'blocked', termination: 'confirmed', diagnostics: ['Worker requires a recorded shell launch'] });
       }
       prefix = { root, snapshot, drivers, invocation: plan.invocation };
       recordedShell.prepare(plan.invocation, { plan, input, invocationId: entry.invocationId, releaseOutput: cleanupReservation });

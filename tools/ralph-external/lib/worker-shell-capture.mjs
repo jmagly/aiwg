@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { boundedPrivateRead, withWorkerPath } from './worker-inputs.mjs';
-import { assertWorkerCapturePathsAvailable, WorkerCaptureOwner } from './worker-capture.mjs';
+import { assertWorkerCapturePathsAvailable, workerBillingRecord, WorkerCaptureOwner } from './worker-capture.mjs';
 import { observeWorkerQuotaCapture } from './worker-quota-capture.mjs';
 import { prepareWorkerRetry } from './worker-retry-evidence.mjs';
 import { publishWorkerRecord, stableTaskChainDigest } from '../session-launcher.mjs';
@@ -17,6 +17,8 @@ import { buildWorkerIsolationArgs, resolveManagerEnvNames, proposeWorkerUnitName
 import { buildSystemdClientEnv, resolveSystemdRun } from './systemd-client.mjs';
 
 export async function executeRoleShellWorker(invocation) {
+  const { requiresWorkerReceipt } = await importImpl(import.meta.url, 'models/worker-receipts.mjs');
+  if (requiresWorkerReceipt(invocation.selected)) throw new Error('Role execution cannot provide required worker receipts');
   const boundary = await prepareRoleBoundary(invocation);
   try {
   const envNames = invocation.envNames;
@@ -59,6 +61,7 @@ export async function reserveShellWorkerCapture({ request, invocation, paths }) 
   await withWorkerPath(runDir, target => mkdir(target, { mode: 0o700 }));
   const invocationId = randomUUID();
   await publishWorkerRecord(runDir, 'invocation.json', { origin: 'shell-handoff', invocationId,
+    ...workerBillingRecord(invocation.selected, request.role),
     ...(scope ? { scope } : {}), ...(invocation.authorization ? { authorizationBundleDigest: invocation.authorization.bundleDigest } : {}), cwd, selected: invocation.selected, prompt: { path: invocation.briefPath, digest: invocation.briefDigest },
     taskBindingDigest: await stableTaskChainDigest(request, invocation.briefDigest), paths }, inspect);
   const owner = new WorkerCaptureOwner({ runDir, paths, captures: {}, inspect, invocationId });

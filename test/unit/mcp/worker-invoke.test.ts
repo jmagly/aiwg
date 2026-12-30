@@ -1644,6 +1644,24 @@ async function buildStructuredBrief(f: ReturnType<typeof buildFixture>, request:
 // user manager (CI runs as root with none) or a real provider installation.
 // ---------------------------------------------------------------------------
 describe('run/status/cancel lifecycle (shell transport, injected launch)', () => {
+  it('blocks a receipts-required group before the unrecorded shell launcher', async () => {
+    const root = await tempRoot();
+    const work = path.join(root, 'work'); await mkdir(work);
+    const brief = path.join(root, 'brief.md'); await writeFile(brief, 'Synthetic task.');
+    const f = buildFixture(root, 'shell');
+    f.snapshot.config.parallelism!.groups!.workers.execution!.receipts = 'required';
+    const launchShellWorker = vi.fn();
+    const tools = await captureTool(undefined, { projectRoot: root, workerWorktreesRoot: work,
+      loadWorkerInputs: async () => ({ snapshot: f.snapshot, drivers: f.drivers }),
+      launchShellWorker, now: () => new Date(f.now) });
+    const result = await tools.get('worker-invoke').handler({
+      operation: 'run', request_id: 'requires-receipt', role: 'coding', task: 'implementation', group: 'workers',
+      brief, workdir: work, final_output: path.join(work, 'final.json'), transport: 'shell',
+    });
+    expect(JSON.parse(result.content[0].text)).toMatchObject({ status: 'blocked', diagnostics: ['Worker requires a recorded shell launch'] });
+    expect(launchShellWorker).not.toHaveBeenCalled();
+  });
+
   it.each(['native-sandbox', 'systemd-unit'] as const)('honors pinned %s isolation before MCP shell dispatch', async launchMode => {
     const root = await tempRoot();
     const work = path.join(root, 'work'); await mkdir(work);

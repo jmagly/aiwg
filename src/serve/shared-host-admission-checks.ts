@@ -1,4 +1,5 @@
 // Shared read-only eligibility checks keep admission and starvation diagnostics consistent.
+import { equivalentWorkerModelKeys } from '../models/worker-selection-policy.js';
 import type { AdmissionRecord, AdmissionSnapshot, SharedHostPolicy } from './shared-host-scheduler.js';
 
 export interface AdmissionBlock {
@@ -73,8 +74,14 @@ export function capacityBlock(snapshot: AdmissionSnapshot, candidate: AdmissionR
     { dimension: 'global', cap: policy.maxConcurrent, matches: () => true },
   ];
   if (policy.managed) for (const key of candidate.dimensions ?? []) {
-    const cap = policy.managed.dimensionCaps[key];
-    if (cap !== undefined) limits.push({ dimension: key, cap, matches: record => !record.dimensions || record.dimensions.includes(key) });
+    // Match existing reservations as well as configured caps, preserving project scope.
+    const model = /^((?:project\/[a-f0-9]{64}\/)?model\/)(venice\/.+)$/.exec(key);
+    const keys = model ? equivalentWorkerModelKeys(model[2]).map(id => model[1] + id) : [key];
+    for (const dimension of keys) {
+      const cap = policy.managed.dimensionCaps[dimension];
+      if (cap !== undefined) limits.push({ dimension, cap, matches: record =>
+        !record.dimensions || keys.some(id => record.dimensions!.includes(id)) });
+    }
   }
   for (const [field, quotas] of [
     ['environment', policy.environmentQuotas], ['provider', policy.providerQuotas],

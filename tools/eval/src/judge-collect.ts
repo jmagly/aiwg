@@ -6,7 +6,7 @@ import type { PilotDataset } from './pilot-types.js';
 import { validateStudy, blindedPacket } from './calibration-validate.js';
 import { validateEvalContract } from './contracts.js';
 import { digest, shuffle, random, opaque, loadPilot } from './pilot-files.js';
-import { invokeJudge, httpPayload } from './judge-transport.js';
+import { assertJudgeRoute, invokeJudge, httpPayload } from './judge-transport.js';
 import { prepareJudgeProject, lockJudgeProject, JudgeProjectIsolationError } from './judge-project.js';
 import { evidencePacketPanels } from './calibration-authority.js';
 import type { Bundle, CalibrationStudy, Criterion, Vote, Evaluator } from './calibration-types.js';
@@ -20,9 +20,10 @@ function validateOptions(options: CollectOptions) {
   if (!options.runDir || !options.evaluators.length) throw new Error('Run directory and evaluator configurations are required');
   if (new Set(options.evaluators.map(e => e.id)).size !== options.evaluators.length) throw new Error('Duplicate evaluator');
   for (const config of options.evaluators) {
+    assertJudgeRoute(config);
     validateEvalContract('JudgeConfiguration', config);
     if (config.transport === 'cli' && (!config.role || !config.group || config.model || config.max_tokens || config.max_call_usd)) throw new Error('CLI judges require group and role, with optional task');
-    if (config.transport === 'openrouter' && (!config.model || !config.max_call_usd || !config.max_tokens || config.group || config.role || config.task)) throw new Error('HTTP judges require model, max_tokens and max_call_usd');
+    if (config.transport === 'openrouter' && (!config.model || !config.max_call_usd || !config.max_tokens || config.group || config.role || config.task || config.dataClass)) throw new Error('HTTP judges require model, max_tokens and max_call_usd');
   }
   if (options.evaluators.some(e => e.transport === 'openrouter') && (options.maxUsd === undefined || !Number.isFinite(options.maxUsd) || options.maxUsd < 0)) throw new Error('--max-usd requires a nonnegative HTTP budget');
 }

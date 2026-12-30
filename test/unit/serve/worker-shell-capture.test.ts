@@ -5,8 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { reserveShellWorkerCapture } from '../../../tools/ralph-external/lib/worker-shell-capture.mjs';
-import { stableTaskChainDigest } from '../../../tools/ralph-external/session-launcher.mjs';
+import { launchPreparedShellWorker } from '../../../src/mcp/tools/worker-stdin-runtime.mjs';
+import { __testOnlyDefaultCallMcpWorker as callMcpWorker } from '../../../src/mcp/tools/worker-invoke.mjs';
+import { workerBillingRecord, WorkerCaptureOwner } from '../../../tools/ralph-external/lib/worker-capture.mjs';
+import { executeRoleShellWorker, reserveShellWorkerCapture } from '../../../tools/ralph-external/lib/worker-shell-capture.mjs';
+import { planDirectWorkerLaunch, stableTaskChainDigest } from '../../../tools/ralph-external/session-launcher.mjs';
 import { rm } from '../../helpers/worker-capture-cleanup.mjs';
 
 const roots: string[] = [];
@@ -25,6 +28,40 @@ async function fixture() {
 }
 
 describe('raw shell capture preflight', () => {
+  it.each([['VeNiCe', 'bare'], ['gateway', 'VENICE/model']])('recognizes %s/%s for billing and refuses unrecorded launch', async (inferenceProvider, model) => {
+    const selected = { model, inferenceProvider, effort: { value: 'high' } };
+    expect(workerBillingRecord(selected, 'judge').usage).toMatchObject({ provider: 'venice', model, billing: 'per-token' });
+    const spawn = vi.fn();
+    const invocation = { selected, argv: ['synthetic'] };
+    expect(() => planDirectWorkerLaunch({ invocation, spawn })).toThrow(/receipt/);
+    await expect(launchPreparedShellWorker(invocation, { spawn }, {})).rejects.toThrow(/receipt/);
+    await expect(callMcpWorker({}, {}, { invocation })).rejects.toThrow(/receipt/);
+    await expect(executeRoleShellWorker(invocation)).rejects.toThrow(/receipt/);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('records the launcher attempt even if a billed worker later fails', async () => {
+    const { root, binding } = await fixture();
+    const owner = new WorkerCaptureOwner({ runDir: path.join(root, 'run'), paths: binding.paths,
+      captures: {}, inspect: vi.fn(), invocationId: 'attempt' });
+    const writer = vi.fn();
+    const selected = { model: 'venice/obliteratus-kimi-k3-1-pro', inferenceProvider: 'venice', effort: { value: 'high' } };
+    await owner.writer(writer)(owner.runDir, 'invocation.json', { role: 'cross-check', selected }, owner.inspect);
+    expect(writer.mock.calls[0][2].usage).toMatchObject({ billing: 'per-token', model: selected.model, role: 'cross-check' });
+  });
+
+  it('persists per-token Venice use before handing the worker any input', async () => {
+    const { binding } = await fixture();
+    binding.request.role = binding.request.task = 'judge';
+    const model = 'venice/deepseek-v4-1-flash-1214-unrestricted';
+    Object.assign(binding.invocation.selected, { model, inferenceProvider: 'venice', effort: { value: 'high' } });
+    await reserveShellWorkerCapture(binding);
+    const owner = JSON.parse(await readFile(`${binding.paths.final}.launch-owner`, 'utf8'));
+    const receipt = JSON.parse(await readFile(path.join(owner.runDir, 'invocation.json'), 'utf8'));
+    expect(receipt.usage).toMatchObject({ billing: 'per-token', provider: 'venice', model,
+      role: 'judge', effort: 'high', event: 'dispatch-attempt', at: expect.any(String) });
+  });
+
   it.each([true, false])('CLI entry reports reservation success or refusal (valid input: %s)', async valid => {
     const { binding } = await fixture();
     binding.invocation.stdin = 'closed'; await unlink(binding.invocation.briefPath);

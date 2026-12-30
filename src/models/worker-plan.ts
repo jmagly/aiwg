@@ -1,11 +1,12 @@
 import { antigravityWorkerModel } from './antigravity-worker-model.js';
+import { isAnthropicReview, isReviewTask, rankReviewWorkers, veniceReviewModel } from './venice-review.js';
 import { workerQuotaExhaustion, type WorkerQuotaObservation } from './worker-quota-observations.mjs';
 import { hostResourceReport, type HostResourceReport } from '../config/host-resource-report.mjs';
 import type { HostResourceSample } from '../config/host-resource-runtime.mjs';
 import { workerReviewLineageDiagnostics } from './worker-review-lineage.js';
 // Resolves eligible worker tuples against current config, catalog and installation snapshots.
-import { isFlagshipModel, flagshipElected, normalizeModelTier } from './tiers.js';
-import { ownWorkerRoleGuidance } from './worker-selection-policy.js';
+import { flagshipElected } from './tiers.js';
+import { equivalentWorkerModelKeys, ownWorkerRoleGuidance, workerModelCap } from './worker-selection-policy.js';
 import { exceedsWorkerAutoTier, rankWorkerChoices, workerSelectionTier } from './worker-tier-selection.js';
 import { resolveWorkerCeilings } from './worker-ceilings.js';
 import { mergeGroupWorkerPolicy } from '../config/worker-group-templates.js';
@@ -75,6 +76,7 @@ export interface WorkerChoice {
 export interface WorkerPlanRequest {
   role?: string;
   taskClass?: string;
+  reviewTask?: boolean;
   group?: string;
   member?: string;
   model?: string;
@@ -110,6 +112,9 @@ export interface WorkerEligibleTuple extends WorkerChoice {
   observedAt: string;
   verifiedAt: string;
   observationRef: string;
+  reviewRank?: number;
+  billing?: 'per-token';
+  usageLogRequired?: true;
   effectiveMaxParallel: number | null;
   resources?: HostResourceReport;
   diagnostics: WorkerPolicyDiagnostic[];
@@ -261,11 +266,13 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
   }
   if (plan.diagnostics.length || !role || !guidance) return plan;
   const baseRole = guidance.baseRole ?? role;
+  const baseTier = ownWorkerRoleGuidance(policy, baseRole)?.tier ?? guidance.tier;
   const wrapperPin = snapshot.models.agentOverrides[MODEL_WRAPPERS[baseRole as keyof typeof MODEL_WRAPPERS]]?.['model-override'];
   const groupPolicies = new Map<string, typeof policy>();
   const groups = qualifiedGroups;
   for (const groupId of groups) {
     const group = parallelism.groups![groupId];
+    const reviewTask = request.reviewTask || isReviewTask(request.taskClass) || !!request.reviewOf || groupId === 'venice-review';
     const narrowed = mergeGroupWorkerPolicy(policy, group);
     groupPolicies.set(groupId, narrowed.policy);
     if (narrowed.diagnostics.length) { plan.diagnostics.push(...narrowed.diagnostics); continue; }
@@ -316,9 +323,10 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
           }
           if (group.efforts && (effort === null || !group.efforts.includes(effort))) deny('OG_EFFORT_DENIED', pointer, 'Effort is outside group ceiling');
           reasons.push(...validateWorkerPolicyRoute({ policy: groupPolicy, role, inferenceProvider: row.llmProvider, apiModelId: row.apiModelId,
-            selectedModel: member.model, effort, identityEvidence: binding.identityEvidence, observation,
+            selectedModel: member.model, reviewTask, projectDataClasses: snapshot.models.projectDataClasses, effort, identityEvidence: binding.identityEvidence, observation,
             wrapperPin, ...(substitution ? { substitution: request.substitution } : {}), dataClass: request.dataClass, now, context: request.context }));
           reasons.push(...workerReviewLineageDiagnostics({ ...request, reviewer: observation }));
+          const review = veniceReviewModel(member.model);
           try {
             const { adapter } = resolveWorkerGroupInstallation(parallelism, member.cli, snapshot.registry);
             // agy encodes effort in --model. Pins, observations and model caps must all name that exact selector.
@@ -326,6 +334,9 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
               || antigravityWorkerModel(member.model, effort, binding.cliVersion, row.llmProvider) !== member.model)) {
               deny('OG_MODEL_UNAPPROVED', pointer, 'Antigravity requires a supported Gemini model matching the observed ID and requested effort');
             }
+            if (isAnthropicReview(reviewTask ? 'review' : role, adapter.provider, row.id)) deny('OG_MODEL_UNAPPROVED', pointer, 'Anthropic workers are excluded from reviews');
+            if (review && permissions.receipts === 'off') deny('OG_POLICY_RELAXATION', pointer, 'Venice requires usage receipts');
+            if (review && (adapter.provider !== 'pi' || transport !== 'shell')) deny('OG_MODEL_UNAPPROVED', pointer, 'Venice reviews require the Pi shell adapter');
             const configuredProfile = parallelism.clis?.[member.cli]?.invocationProfile;
             const profilePointer = `/parallelism/clis/${member.cli}/invocationProfile`;
             if (configuredProfile && !Object.hasOwn(adapter.invocationProfiles ?? {}, configuredProfile)) {
@@ -356,17 +367,17 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
           let key: string;
           try { key = workerModelKey(row.llmProvider, row.apiModelId); }
           catch { plan.exclusions.push({ ...tuple, diagnostics: reasons }); continue; }
-          if (snapshot.constraints?.revokedModels?.includes(key)) deny('OG_MODEL_UNAPPROVED', '/constraints/revokedModels', 'Current model revocation');
+          if (equivalentWorkerModelKeys(key).some(id => snapshot.constraints?.revokedModels?.includes(id))) deny('OG_MODEL_UNAPPROVED', '/constraints/revokedModels', 'Current model revocation');
           if (snapshot.constraints?.unavailableMembers?.includes(`${groupId}/${member.id}`)) deny('OG_ADAPTER_UNQUALIFIED', pointer, 'Member is currently unavailable');
-          const flagship = normalizeModelTier(guidance.tier) === 'flagship' || isFlagshipModel(row.apiModelId);
+          const tier = workerSelectionTier(baseTier, row.apiModelId, observation.pricing, guidance.tier);
+          const flagship = tier === 'flagship';
           if (flagship && !flagshipElected(request.authority ?? {})) deny('OG_MODEL_UNAPPROVED', '/request/authority', 'Flagship models are user-elected only');
-          const premium = ['premium', 'flagship', 'max-quality'].includes(guidance.tier) || observation.pricing.costClass === 'premium';
-          if (exceedsWorkerAutoTier(workerSelectionTier(guidance.tier, row.apiModelId, observation.pricing), policy, request.authority)) {
+          if (exceedsWorkerAutoTier(tier, policy, request.authority)) {
             deny('OG_MODEL_UNAPPROVED', '/defaults/workerSelection/maxAutoTier', 'Candidate exceeds the automatic worker tier ceiling; pins and conductor choices do not grant user authority');
           }
           // Worker candidates always invoke a model; deterministic/routine hints must not bypass premium authority.
           const authority = routeModelTier({ ...request.authority, deterministic: false, routine: false, requestedTier: flagship ? 'flagship' : undefined,
-            defaultTier: guidance.tier === 'economy' ? 1 : 2, requestedPremium: premium || request.authority?.requestedPremium });
+            defaultTier: baseTier === 'economy' ? 1 : 2, requestedPremium: tier === 'premium' || request.authority?.requestedPremium });
           if (authority.requiresConfirmation) deny('OG_MODEL_UNAPPROVED', '/request/authority', `${authority.rationale.join('; ')}; agents may pass --authorize-premium only after the human explicitly confirmed the premium escalation (escalation-discipline rule)`);
           const installation = parallelism.clis?.[member.cli];
           const admission = parallelism.admission;
@@ -377,7 +388,7 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
             ['max_parallel_subagents', parallelism.max_parallel_subagents], ['group.maxParallel', group.maxParallel],
             ['admission.groupCaps', admission?.groupCaps?.[groupId]],
             ['admission.memberCaps', admission?.memberCaps?.[`${groupId}/${member.id}`]],
-            ['admission.cliCaps', admission?.cliCaps?.[member.cli]], ['admission.modelCaps', admission?.modelCaps?.[key]],
+            ['admission.cliCaps', admission?.cliCaps?.[member.cli]], ['admission.modelCaps', workerModelCap(admission?.modelCaps, key)],
             ['admission.quotaCaps', quota ? 0 : installation && admission?.quotaCaps?.[installation.quotaScope]],
           ] as const;
           const caps = [...capEntries.map(([, value]) => value), snapshot.constraints?.maxParallel, request.maxParallel]
@@ -396,8 +407,9 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
           if (effectiveMaxParallel === 0) deny('OG_HOST_CAPACITY', '/constraints/maxParallel', 'Current capacity ceiling is zero');
           if (!reasons.some(reason => reason.blocking !== false)) plan.eligible.push({ ...tuple, cli: member.cli,
             inferenceProvider: row.llmProvider, modelKey: key, family: observation.family, identityEvidence: binding.identityEvidence,
+            ...(review ? { reviewRank: review.rank, billing: review.billing, usageLogRequired: true } : {}),
             profile: binding.profile, transport,
-            permissions: structuredClone(permissions), context: workerContextHeadroom(request.context, observation),
+            permissions: structuredClone(review ? { ...permissions, receipts: 'required' } : permissions), context: workerContextHeadroom(request.context, observation),
             observedAt: observation.observedAt, verifiedAt: observation.verifiedAt, observationRef: observation.recordId,
             effectiveMaxParallel, ...(resources ? { resources } : {}), diagnostics: reasons });
         }
@@ -406,7 +418,8 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
     }
   }
   rankWorkerChoices(plan.eligible, policy.strategy, tuple =>
-    findWorkerModelRow(snapshot.catalog.discovery?.instances?.[tuple.cli]?.models, tuple.model)!.worker!.pricing, guidance.tier);
+    findWorkerModelRow(snapshot.catalog.discovery?.instances?.[tuple.cli]?.models, tuple.model)!.worker!.pricing, baseTier);
+  rankReviewWorkers(plan.eligible);
   if (request.choice) {
     if (!request.choice.rationale.trim()) block('OG_CONFIG_REFERENCE', '/request/choice/rationale', 'Conductor choice requires a rationale');
     plan.selected = plan.eligible.find(tuple => matchesChoice(tuple, request.choice!)) ?? null;
@@ -418,7 +431,9 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
     plan.policy = groupPolicies.get(plan.selected.group);
     plan.status = 'eligible';
     plan.diagnostics.push(...plan.selected.diagnostics.filter(item => item.code === 'OG_SANDBOX_EXTERNAL'));
-    plan.choice = { source: request.choice ? 'conductor' : 'default', rationale: request.choice?.rationale ?? (policy.strategy === undefined
+    plan.choice = { source: request.choice ? 'conductor' : 'default', rationale: request.choice?.rationale ?? (plan.selected.reviewRank
+      ? `Per-token Venice review fallback, catalog rank ${plan.selected.reviewRank}`
+      : policy.strategy === undefined
       ? 'Role group order, member priority/declaration order, then qualified effort ladder'
       : `${policy.strategy} strategy; ties use role group order, member priority/declaration order, then qualified effort ladder`),
       ...(request.substitution && matchesChoice(plan.selected, request.substitution) ? { substitution: structuredClone(request.substitution) } : {}) };
