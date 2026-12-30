@@ -1,5 +1,6 @@
 // Synthetic qualification isolates model restrictions from the bundled health-only status.
 import { describe, expect, it } from 'vitest';
+import { antigravityWorkerModel } from '../../../src/models/antigravity-worker-model.js';
 import { assertWorkerSelectionAllowed } from '../../../src/models/provider-policy.js';
 import { resolveWorkerPlan } from '../../../src/models/resolver.js';
 import { workerResolutionFixture } from '../../fixtures/worker-resolution.js';
@@ -37,6 +38,20 @@ function fixture(model: string, apiModelId = model, inferenceProvider = 'google'
 
 describe('Antigravity worker selection', () => {
   const gemini = 'gemini-4-neon-medium';
+  it.each([
+    ['1.5.9', 'gemini-4-neon', 'medium', null],
+    ['1.5.10', 'gemini-4-argon', 'high', 'gemini-4-argon-high'],
+    ['1.5.10', 'gemini-4-carbon', 'high', null],
+    ['1.5.10', 'gemini-helium', 'high', null],
+    ['1.6.0', 'gemini-4-argon', 'high', null],
+    ['1.6.5', 'gemini-4-carbon', 'high', 'gemini-4-carbon-high'],
+    ['1.6.5', 'gemini-4-carbon', 'xhigh', null],
+    ['1.6.5', 'gemini-4-carbon-xhigh', 'low', null],
+    ['1.7.0', 'gemini-4-neon', 'medium', null],
+  ] as const)('checks agy %s support for %s at %s effort', (version, model, effort, expected) => {
+    expect(antigravityWorkerModel(model, effort, version)).toBe(expected);
+  });
+
   it('allows an otherwise qualified Gemini route', () => {
     const { plan, checkDispatch } = fixture(gemini);
     expect(plan.selected?.model, JSON.stringify([...plan.diagnostics, ...plan.exclusions])).toBe(gemini);

@@ -28,11 +28,18 @@ async function fixture() {
   return { dir, b, input: { authorizationBundle: bundle, authorizationTrustRoot: root } };
 }
 
+const workerArgs = ['--role', 'coding', '--task', 'implementation', '--group', 'workers', '--brief', '/brief', '--workdir', '/work', '--final-output', '/final'];
+
+it('marks only explicit review requests and rejects duplicate --review flags', () => {
+  expect(parseWorkerCommandArgs(workerArgs)).not.toHaveProperty('reviewTask');
+  expect(parseWorkerCommandArgs(['--review', ...workerArgs])).toMatchObject({ reviewTask: true, task: 'implementation' });
+  expect(() => parseWorkerCommandArgs(['--review', ...workerArgs, '--review'])).toThrow('Duplicate --review');
+});
+
 it('parses explicit bundle/root flags and refuses missing values without prompting', () => {
-  const args = ['--role', 'coding', '--task', 'implementation', '--group', 'workers', '--brief', '/brief', '--workdir', '/work', '--final-output', '/final'];
-  expect(parseWorkerCommandArgs([...args, '--authorization-bundle', '/bundle', '--authorization-trust-root', '/root']))
+  expect(parseWorkerCommandArgs([...workerArgs, '--authorization-bundle', '/bundle', '--authorization-trust-root', '/root']))
     .toMatchObject({ authorizationBundle: '/bundle', authorizationTrustRoot: '/root' });
-  expect(() => parseWorkerCommandArgs([...args, '--authorization-bundle'])).toThrow('requires a value');
+  expect(() => parseWorkerCommandArgs([...workerArgs, '--authorization-bundle'])).toThrow('requires a value');
   expect(parseWorkerLaunchArgs(['--launch-worker', '--invocation', '/plan', '--run-dir', '/run',
     '--authorization-bundle', '/bundle', '--authorization-trust-root', '/root']))
     .toMatchObject({ authorizationBundle: '/bundle', authorizationTrustRoot: '/root' });

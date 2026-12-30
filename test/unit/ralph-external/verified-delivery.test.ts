@@ -7,6 +7,7 @@ import path from 'node:path';
 
 const fake = vi.hoisted(() => ({ status: 'accepted', workerRoot: '', degraded: false, record: {}, complete: vi.fn(), prepare: vi.fn(), lookup: vi.fn(), verify: vi.fn() }));
 vi.mock('../../../tools/_resolve-impl.mjs', () => ({ importImpl: async (_url: string, name: string) => {
+  if (name === 'models/worker-receipts.mjs') return import('../../../src/models/worker-receipts.mjs');
   if (name === 'serve/worker-scope.mjs') return import('../../../src/serve/worker-scope.mjs');
   if (name === 'serve/worker-invocation-paths.js') return { inspectWorkerPath: vi.fn().mockResolvedValue(true) };
   if (name === 'cli/handlers/models.js') return { loadWorkerInputs: async () => ({ drivers: { fake: { qualification: { installation: { workerWritableRoots: [fake.workerRoot] } } } } }) };
