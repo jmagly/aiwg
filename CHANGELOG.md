@@ -11,11 +11,14 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 You can now check which keys a project uses and keep your approval key separate from the one that signs everyday records. AIWG also asks before converting old permissions and tells you when it can't repair a project skill's header.
 
+File keys are still the default. You can use one key file for everyday records and a separate key file for approvals.
+
 ### Added
 
 - **A signing key check for each project (#5042, #5051, #5123).** `aiwg effect keys status --workspace "$PWD"` shows where the keys are kept, whether they work and what they can approve. It changes nothing. Each machine now records which keys each project may use. If an older project needs to register its key, the check prints the [adoption command](docs/security/artifact-trust-operations.md#adopt-after-upgrading).
-- **Separate keys for approvals (#5074, #5138).** With [strict approvals](docs/security/artifact-trust-operations.md#enable-strict-independent-approvals), the key that signs routine records cannot approve work. Use a separate file key or qualify a YubiKey 5 with PIV on your Linux machine. Each hardware approval needs a PIN and a touch. Switching to strict approvals is one-way. The preview lists earlier grants that need approval again.
-- **OpenBao transit for routine signing (#5067, #5136).** Once you qualify the setup, OpenBao signs records on the server and the private key stays there. Strict approvals still need a separate key. See [key storage options](docs/security/key-storage-options.md).
+- **Separate keys for approvals (#5074, #5138).** With [strict approvals](docs/security/artifact-trust-operations.md#enable-strict-independent-approvals), the key that signs routine records cannot approve work. Switching to strict approvals is one-way. The preview lists earlier grants that need approval again.
+- **Hardware signing with a YubiKey 5 (PIV) is a new advanced option for approvals.** Qualify your key on a supported Linux machine. Each approval needs a PIN and a touch. If an OS update changes a pinned library, you must requalify your hardware setup (#5140).
+- **OpenBao transit is an advanced option for routine signing (#5067, #5136).** Once you qualify the setup, OpenBao signs records on the server and the private key stays there. Strict approvals still need a separate key. See [key storage options](docs/security/key-storage-options.md).
 - **More than one key for a role (#5054, #5118).** You can name several registered keys in one delegation, inspect the proposed trust root before signing it and [replace an expired root](docs/security/artifact-trust-operations.md#repin-an-expired-accepted-root).
 - [Venice reviews through Pi](docs/getting-started/worker-dispatch.md#optional-venice-reviews-through-pi) support DeepSeek V4.1 Flash with Pi 1.12.0 (#5154). Paid dispatch requires a project data class that allows remote processing and records a per-token billing attempt before launch.
 
