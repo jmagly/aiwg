@@ -107,10 +107,20 @@ export async function roleWorkspaceGrants(context) {
       context.finalPath, `${context.finalPath}.last-message`, `${context.finalPath}.stdout`, `${context.finalPath}.stderr`,
       `${context.finalPath}.worker-brief`, ...context.hostRecordPaths ?? [], ...hidden]
       .filter(Boolean).map(file => relative(cwd, file)).filter(path => path && !path.startsWith('../'))];
-  const allowed = (path, directory = false) => {
-    // A directory can be named directly or by a subtree pattern such as docs/keys/**.
-    const matches = pattern => glob(pattern, path) || directory && glob(pattern, `${path}/`);
-    return ceilings.every(patterns => patterns.some(matches)) && !forbidden.some(matches);
+  const allowed = path => ceilings.every(patterns => patterns.some(pattern => glob(pattern, path)))
+    && !forbidden.some(pattern => glob(pattern, path));
+  const authorityInScope = path => {
+    const matches = pattern => glob(pattern, path) || glob(pattern, `${path}/`);
+    if (forbidden.some(matches)) return false;
+    if (ceilings.every(patterns => patterns.some(matches))) return true;
+    // Check named descendants against all ceilings without walking a hidden tree
+    // or following an alias. The directory prefix itself may be a glob.
+    for (const pattern of ceilings.flat()) {
+      for (let i = pattern.indexOf('/'); i >= 0; i = pattern.indexOf('/', i + 1)) {
+        if (glob(pattern.slice(0, i), path) && allowed(path + pattern.slice(i))) return true;
+      }
+    }
+    return false;
   };
   // Prove coverage of *future* descendants, not just the entries present today.
   // A trailing ** matched at the directory slash accepts every possible suffix.
@@ -130,18 +140,16 @@ export async function roleWorkspaceGrants(context) {
     let regular = true;
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const file = join(dir, entry.name), path = relative(cwd, file);
-      if (excluded.includes(path)) {
-        // Refuse an in-scope authority directory before pruning it. Hidden files
-        // and future paths still block compaction without exposing their parent.
-        if (entry.isDirectory() && hidden.includes(file) && allowed(path, true)) {
-          throw new Error('Role grant overlaps a private key, credential directory or SSH/GPG home');
-        }
-        regular = false; continue;
-      }
       // Other launches' settings/argument files are control-plane inputs, and
       // argument files can contain explicitly allowed vendor environment values.
       if (/^\.shell-[a-f0-9]{64}$/.test(entry.name)
         || /\.(?:bwrap-[a-f0-9]{64}\.args|role-[a-f0-9]{64}\.json|scope-records\.jsonl|launch-owner)$/.test(entry.name)) {
+        regular = false; continue;
+      }
+      if (excluded.includes(path)) {
+        if (hidden.includes(file) && (entry.isDirectory() || entry.isSymbolicLink()) && authorityInScope(path)) {
+          throw new Error('Role grant overlaps a private key, credential directory or SSH/GPG home');
+        }
         regular = false; continue;
       }
       if (++visited > 100000) throw new Error('Role boundary path enumeration exceeds bound');
