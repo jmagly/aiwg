@@ -4,7 +4,7 @@ import { splitFrontmatter, repairYamlFields } from './frontmatter.mjs';
 
 export function normalizeSkillFrontmatter(content, source = 'SKILL.md') {
   const input = content.charCodeAt(0) === 0xfeff ? content.slice(1) : content;
-  const { frontmatter, body } = splitFrontmatter(input);
+  const { frontmatter } = splitFrontmatter(input);
   if (frontmatter === null) {
     if (/^---[ \t]*(?:\r?\n|$)/.test(input)) {
       throw new Error(`${source}: invalid skill header: missing closing ---; close the header and quote the value of name and description`);
@@ -25,7 +25,8 @@ export function normalizeSkillFrontmatter(content, source = 'SKILL.md') {
         throw new Error(`cannot recover non-empty ${key}`);
       }
     }
-    return `---\n${repaired}\n---\n${body}`;
+    const start = content.indexOf('\n') + 1;
+    return content.slice(0, start) + repaired + content.slice(start + frontmatter.length);
   } catch (error) {
     throw new Error(`${source}: invalid skill header: ${error.message.split('\n')[0]}; fix the YAML and quote the value, for example description: "Use when: things break: badly"`);
   }
