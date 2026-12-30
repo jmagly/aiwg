@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { delimiter } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createRequire, stripTypeScriptTypes } from 'node:module';
 import { homedir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
@@ -73,7 +74,7 @@ async function executablePath(executable) {
 }
 
 /** Only the shipped package selects driver modules; project config cannot supply code. */
-async function installedDriver(packageRoot, adapter) {
+export async function installedDriver(packageRoot, adapter) {
   const { normalizeProviderDefinitionId } = await importImpl(import.meta.url, 'providers/provider-definitions.js');
   const id = normalizeProviderDefinitionId(adapter.provider);
   if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new Error('Unsupported bundled worker driver');
@@ -88,20 +89,27 @@ async function installedDriver(packageRoot, adapter) {
     adapterIds: [adapter.id], platforms: ['linux'] }];
   // Bind the bundled driver's local dependency closure, including shared owners.
   const runtimeFiles = new Set();
-  async function visit(file) {
+  async function visit(file, commonJS = false) {
     file = await fs.realpath(file);
     if (runtimeFiles.has(file)) return;
     if (!file.startsWith(`${packageRoot}${path.sep}`)) throw new Error('Worker dependency escapes installed package');
     runtimeFiles.add(file);
-    const text = await fs.readFile(file, 'utf8');
+    if (file.endsWith('.json')) return;
+    const source = await fs.readFile(file, 'utf8');
+    const text = file.endsWith('.ts') ? stripTypeScriptTypes(source) : source;
     // Parse executable imports only: JSDoc import() type references in .mjs
     // point at TS source projections, not installed runtime dependencies.
-    const nodes = [parse(text, { ecmaVersion: 'latest', sourceType: 'module' })];
+    const nodes = [parse(text, { ecmaVersion: 'latest', sourceType: commonJS ? 'script' : 'module' })];
     while (nodes.length) {
       const node = nodes.pop();
       if (['ImportDeclaration', 'ImportExpression', 'ExportNamedDeclaration', 'ExportAllDeclaration'].includes(node.type)
         && typeof node.source?.value === 'string' && /^\..*\.(?:mjs|js)$/.test(node.source.value)) {
         await visit(path.resolve(path.dirname(file), node.source.value));
+      }
+      // Package-local semver uses extensionless CommonJS imports.
+      if (commonJS && node.type === 'CallExpression' && node.callee.name === 'require'
+        && typeof node.arguments[0]?.value === 'string' && node.arguments[0].value.startsWith('.')) {
+        await visit(createRequire(file).resolve(node.arguments[0].value), true);
       }
       for (const child of Object.values(node)) {
         if (Array.isArray(child)) nodes.push(...child.filter(value => value && typeof value.type === 'string'));
@@ -110,6 +118,17 @@ async function installedDriver(packageRoot, adapter) {
     }
   }
   await visit(filename);
+  if (id === 'antigravity') {
+    const helper = resolveImpl(pathToFileURL(filename).href, 'models/antigravity-worker-model.js');
+    await visit(helper);
+    // A hoisted dependency is outside the installed package's trust boundary.
+    const resolve = createRequire(helper).resolve;
+    const semver = await fs.realpath(resolve('semver'));
+    if (semver.startsWith(`${packageRoot}${path.sep}`)) {
+      await visit(resolve('semver/package.json'));
+      await visit(semver, true);
+    }
+  }
   if (id === 'codex') await visit(resolveImpl(pathToFileURL(filename).href, 'config/codex-worker-sandbox.mjs'));
   if (['codex', 'claude'].includes(id)) await visit(resolveImpl(pathToFileURL(filename).href, 'models/worker-role-controls.mjs'));
   // Muse's renderer has no dynamic import, but qualification must still pin the mapping bytes.
@@ -133,11 +152,13 @@ async function installedDriver(packageRoot, adapter) {
 export async function checkWorkerInvocationBuilds({ projectDir, config, policy, cli, driver, observations }) {
   const { buildWorkerInvocationTransport, resolveWorkerEffectiveHealth, workerInvocationDiagnostic,
     WorkerQualifiedWorkspaceError } = await importImpl(import.meta.url, 'serve/worker-invocation.js');
-  const { workerModelKey, assertWorkerRoleEffort } = await importImpl(import.meta.url, 'models/provider-policy.js');
+  const { workerModelKey, assertWorkerRoleEffort, WorkerPolicyError } = await importImpl(import.meta.url, 'models/provider-policy.js');
   const checks = [];
   const workdir = await fs.realpath(projectDir);
-  const adapter = driver.qualification.adapter;
-  const profileRef = driver.qualification.installation.profile;
+  const { adapter, installation, cliVersion = installation.cliVersion } = driver.qualification;
+  const antigravityModel = adapter.provider === 'antigravity'
+    ? (await importImpl(import.meta.url, 'models/antigravity-worker-model.js')).antigravityWorkerModel : null;
+  const profileRef = installation.profile;
   for (const [groupId, group] of Object.entries(config.parallelism.groups ?? {})) {
     for (const member of group.members) {
       if (member.cli !== cli || member.enabled === false || config.parallelism.clis?.[cli]?.enabled === false) continue;
@@ -150,6 +171,11 @@ export async function checkWorkerInvocationBuilds({ projectDir, config, policy, 
           assertWorkerRoleEffort(policy, role, row.worker.effortSupport === 'explicit');
           if (workdir !== await fs.realpath(driver.qualification.installation.cwd)) {
             throw new WorkerQualifiedWorkspaceError(projectDir, await fs.realpath(driver.qualification.installation.cwd), workdir);
+          }
+          if (antigravityModel && (member.model !== row.apiModelId
+            || antigravityModel(member.model, effort, cliVersion, row.llmProvider) !== member.model)) {
+            throw new WorkerPolicyError('OG_MODEL_UNAPPROVED',
+              'Antigravity requires a supported Gemini model matching the observed ID and requested effort');
           }
           const selected = { group: groupId, member: member.id, cli, model: row.apiModelId, inferenceProvider: row.llmProvider,
             family: row.worker.family, effort: { support: effort === null ? 'not-applicable' : 'explicit', value: effort },

@@ -17,6 +17,12 @@ export async function readRoleHookContext(encoded, expected) {
   return context;
 }
 export async function runWorkerRoleHook(context, payload, { host = false } = {}) {
+  const run = () => decideWorkerRoleHook(context, payload, host);
+  if (!host) return run();
+  const { withRoleScopeRecords } = await importImpl(import.meta.url, 'roles/scope-records.js');
+  return withRoleScopeRecords(context.finalPath, run);
+}
+async function decideWorkerRoleHook(context, payload, host) {
   const { normalizeRoleHookPayload, roleHookWireOutput } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
   payload = normalizeRoleHookPayload(context.provider ?? 'claude', payload);
   const { recheckWorkerRoleBinding } = await importImpl(import.meta.url, 'roles/worker.js');

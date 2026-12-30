@@ -15,6 +15,7 @@ export { inspectWorkerPath } from './worker-invocation-paths.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { resolveWorkerPlan, type WorkerPlanSnapshot, type WorkerResolutionPlan } from '../models/resolver.js';
 import { workerConfigDigest, validateWorkerHealthConfig } from '../config/aiwg-config.js';
+import { equivalentWorkerModelKeys } from '../models/worker-selection-policy.js';
 import { intersectWorkerCeilings } from '../models/worker-ceilings.js';
 import type { McpServerRegistry, McpWorkerQualificationInput } from '../mcp/registry.js';
 import type { McpProfile } from '../mcp/profiles.js';
@@ -44,19 +45,22 @@ export function resolveWorkerEffectiveHealth(config: ParallelismConfig['health']
   for (const value of [input.wallSeconds, input.transportSeconds, input.remainingSteps, input.startupCeilingSeconds, input.checkSeconds, input.profileSteps]) {
     if (value !== undefined && (!Number.isFinite(value) || value <= 0)) throw new Error('Invalid remaining worker health ceiling');
   }
+  const modelKeys = equivalentWorkerModelKeys(input.modelKey);
+  const scaleKey = modelKeys.find(key => config?.modelScale?.[key] !== undefined) ?? input.modelKey;
+  const startupKey = modelKeys.find(key => config?.modelStartupSeconds?.[key] !== undefined) ?? input.modelKey;
   const factors = [config?.roleScale?.[input.role as 'efficiency' | 'coding' | 'reasoning'] ?? roleDefaults[input.role] ?? 1,
     input.effort === null ? 1 : config?.effortScale?.[input.effort] ?? effortDefaults[input.effort] ?? 1,
-    config?.modelScale?.[input.modelKey] ?? 1];
+    config?.modelScale?.[scaleKey] ?? 1];
   if (factors.some(factor => !Number.isFinite(factor) || factor < 1)) throw new Error('Invalid worker health scale');
   const scale = Math.max(1, Math.min(6, Math.max(...factors)));
   const pointer = (field: keyof NonNullable<ParallelismConfig['health']>): string => config?.[field] === undefined ? `defaults/parallelism.health.${field}` : `/parallelism/health/${field}`;
   const origins: Record<string, string[]> = {};
   for (const field of ['startupSeconds', 'checkSeconds', 'quietSeconds', 'stallSeconds', 'diagnosticGraceSeconds', 'terminateGraceSeconds', 'hardTimeoutSeconds', 'maxSteps'] as const) origins[field] = [pointer(field)];
-  const modelPointer = input.modelKey.replace(/~/g, '~0').replace(/\//g, '~1');
-  if (config?.modelStartupSeconds?.[input.modelKey] !== undefined) origins.startupSeconds = [`/parallelism/health/modelStartupSeconds/${modelPointer}`];
+  const modelPointer = (key: string) => key.replace(/~/g, '~0').replace(/\//g, '~1');
+  if (config?.modelStartupSeconds?.[startupKey] !== undefined) origins.startupSeconds = [`/parallelism/health/modelStartupSeconds/${modelPointer(startupKey)}`];
   const factorOrigins = [config?.roleScale?.[input.role as 'efficiency' | 'coding' | 'reasoning'] === undefined ? `defaults/parallelism.health.roleScale.${input.role}` : `/parallelism/health/roleScale/${input.role}`,
     input.effort === null || config?.effortScale?.[input.effort] === undefined ? `defaults/parallelism.health.effortScale.${input.effort ?? 'not-applicable'}` : `/parallelism/health/effortScale/${input.effort.replace(/~/g, '~0').replace(/\//g, '~1')}`,
-    config?.modelScale?.[input.modelKey] === undefined ? 'defaults/parallelism.health.modelScale' : `/parallelism/health/modelScale/${modelPointer}`];
+    config?.modelScale?.[scaleKey] === undefined ? 'defaults/parallelism.health.modelScale' : `/parallelism/health/modelScale/${modelPointer(scaleKey)}`];
   origins.scale = factorOrigins.filter((_, index) => factors[index] === Math.max(...factors));
   const limitingOrigins = (values: Array<[number | undefined, string]>): string[] => {
     const minimum = Math.min(...values.map(([value]) => value ?? Infinity));
@@ -66,14 +70,14 @@ export function resolveWorkerEffectiveHealth(config: ParallelismConfig['health']
   origins.maxSteps = limitingOrigins([[config?.maxSteps ?? 100, pointer('maxSteps')], [input.remainingSteps, 'runtime/remainingSteps'], [input.profileSteps, 'profile/maxSteps']]);
   origins.stepEnforcement = ['profile/controls/stepCap'];
   const health: WorkerEffectiveHealth = { version: 1,
-    startupSeconds: Math.min(config?.modelStartupSeconds?.[input.modelKey] ?? config?.startupSeconds ?? 60, input.startupCeilingSeconds ?? Infinity),
+    startupSeconds: Math.min(config?.modelStartupSeconds?.[startupKey] ?? config?.startupSeconds ?? 60, input.startupCeilingSeconds ?? Infinity),
     checkSeconds: Math.min(config?.checkSeconds ?? 15, input.checkSeconds ?? Infinity), quietSeconds: (config?.quietSeconds ?? 90) * scale,
     stallSeconds: (config?.stallSeconds ?? 300) * scale, diagnosticGraceSeconds: config?.diagnosticGraceSeconds ?? 60,
     terminateGraceSeconds: config?.terminateGraceSeconds ?? 5,
     hardTimeoutSeconds: Math.min(config?.hardTimeoutSeconds ?? 1800, input.wallSeconds, input.transportSeconds ?? Infinity),
     maxSteps: Math.min(config?.maxSteps ?? 100, input.remainingSteps ?? Infinity, input.profileSteps ?? Infinity),
     stepEnforcement: input.stepEnforcement, scale, profileRef: input.profileRef, runDir: null, origins };
-  if (input.startupCeilingSeconds !== undefined) origins.startupSeconds = limitingOrigins([[config?.modelStartupSeconds?.[input.modelKey] ?? config?.startupSeconds ?? 60, origins.startupSeconds[0]], [input.startupCeilingSeconds, 'runtime/startupCeilingSeconds']]);
+  if (input.startupCeilingSeconds !== undefined) origins.startupSeconds = limitingOrigins([[config?.modelStartupSeconds?.[startupKey] ?? config?.startupSeconds ?? 60, origins.startupSeconds[0]], [input.startupCeilingSeconds, 'runtime/startupCeilingSeconds']]);
   if (input.checkSeconds !== undefined) origins.checkSeconds = limitingOrigins([[config?.checkSeconds ?? 15, pointer('checkSeconds')], [input.checkSeconds, 'task/checkSeconds']]);
   health.truncatedWindows = (['startup', 'quiet', 'stall'] as const).filter(window => health[`${window}Seconds`] > health.hardTimeoutSeconds);
   health.diagnosticGraceSeconds = Math.min(health.diagnosticGraceSeconds, health.hardTimeoutSeconds);
@@ -240,13 +244,17 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
     }
     // Brief and parent authority restrict caller ceilings; neither can overwrite them.
     const intent = managedIntent ?? brief?.intent;
+    if (intent && request.dataClass !== undefined && request.dataClass !== intent.dataClass) {
+      throw new WorkerPolicyError('OG_DATA_POLICY', 'Request data class conflicts with worker intent');
+    }
+    const dataClass = intent?.dataClass ?? request.dataClass;
     if (intent) snapshot.constraints = { ...snapshot.constraints, ceilings: intersectWorkerCeilings(
       snapshot.constraints?.ceilings, { ...intent.limits, costUsd: intent.limits.costUsd ?? undefined }) };
     snapshot.quotaObservations = await loadWorkerQuotaObservations(request.workdir);
-    plan = resolveWorkerPlan(snapshot, { role: request.role, taskClass: request.task, group: request.group,
+    plan = resolveWorkerPlan(snapshot, { role: request.role, taskClass: request.task, reviewTask: request.reviewTask, group: request.group,
       transport: request.transport, authority: request.authority, now, expectedDigests: expected?.digests,
-      ceilings: request.ceilings,
-      ...(intent ? { dataClass: intent.dataClass, member: intent.pins.member,
+      ceilings: request.ceilings, dataClass,
+      ...(intent ? { member: intent.pins.member,
         model: intent.pins.model, effort: intent.pins.effort?.value } : {}),
       context: { estimator: 'utf8-byte-upper-bound-v1', briefTokens: bytes?.length ?? 0,
         inputTokens: 0, toolOutputAllowance: 1024, reservedOutput: 1024 },
@@ -351,7 +359,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
       pointer = '/request/brief';
       throw new WorkerInvocationCheckError('OG_CONFIG_REFERENCE', 'brief_missing');
     }
-    for (const output of Object.values(workerOutputPaths({ ...transport, selected, transport: tuple.transport, finalPath, stdoutPath, stderrPath }))) {
+    for (const output of Object.values(workerOutputPaths({ ...transport, transport: tuple.transport, finalPath, stdoutPath, stderrPath }, adapter.provider))) {
       await inspectPath(output, 'output');
       if (path.resolve(request.brief) === output) throw new Error('Brief and output paths must be distinct');
     }
@@ -385,8 +393,9 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
       health: effectiveHealth,
     };
     const invocationQualification: WorkerInvocationQualification = { ...qualification, now: Date.parse(now),
-      scopeEnabled: Boolean(scope), ceilings: request.ceilings, task: request.task, quotaScope: snapshot.config.parallelism?.clis?.[tuple.cli]?.quotaScope,
+      scopeEnabled: Boolean(scope), ceilings: request.ceilings, task: request.task, reviewTask: request.reviewTask, quotaScope: snapshot.config.parallelism?.clis?.[tuple.cli]?.quotaScope,
       policy: plan.policy, permissions: tuple.permissions, role: request.role, modelObservation: observation,
+      dataClass, projectDataClasses: snapshot.models.projectDataClasses,
       expectedDigests: { policyDigest, catalogDigest: plan.digests.catalogDigest, profileDigest: plan.digests.profileDigest, briefDigest },
       requiredControls: controls };
     let prepared: WorkerResolvedInvocation;
@@ -432,7 +441,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
     }
     return plan;
   } catch (error) {
-    plan ??= resolveWorkerPlan(snapshot, { role: request.role, taskClass: request.task, group: request.group, now,
+    plan ??= resolveWorkerPlan(snapshot, { role: request.role, taskClass: request.task, reviewTask: request.reviewTask, group: request.group, now,
       context: { estimator: 'blocked-path-v1', briefTokens: 0, inputTokens: 0, toolOutputAllowance: 0, reservedOutput: 0 } });
     delete plan.invocation;
     plan.status = 'blocked';

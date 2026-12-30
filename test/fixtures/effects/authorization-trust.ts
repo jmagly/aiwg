@@ -23,7 +23,7 @@ export function authorizationRoot(tiers: AuthorizationTier[] = ['standard'], lab
         { id: 'operator@example.test', independenceGroup: 'operator', kind: 'public-key', algorithm: 'ed25519', publicKey: key.publicKey },
       ], sigstoreProfiles: [], root: { keyIds: ['root'], threshold: 1, scope, authorizationScope },
       delegations: [{ id: 'operator-standard', parent: 'root', keyIds: ['operator@example.test'], threshold: 1,
-        scope, authorizationScope: structuredClone(authorizationScope), notBefore: '2026-01-01T00:00:00Z', expiresAt: '2027-01-01T00:00:00Z' }],
+        scope, authorizationScope: structuredClone(authorizationScope), notBefore: '2026-01-01T00:00:00Z', expiresAt: '2028-01-01T00:00:00Z' }],
       revocations: [], policy: { name: 'synthetic', requireMaterialDigests: false, maxFreezeSeconds: 86400, allowPolicyExempt: [] },
     }, signatures: [{ sig: 'unsigned-synthetic-placeholder' }],
   };

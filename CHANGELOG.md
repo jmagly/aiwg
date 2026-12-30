@@ -7,6 +7,19 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+### Added
+
+- [Venice reviews through Pi](docs/getting-started/worker-dispatch.md#optional-venice-reviews-through-pi) support DeepSeek V4.1 Flash with Pi 1.12.0 (#5154). Paid dispatch requires a project data class that allows remote processing and records a per-token billing attempt before launch.
+
+### Changed
+
+- [Antigravity direct workers](docs/providers/antigravity-direct.md) now accept agy 1.6.5 in version checks and support Gemini Carbon and Helium effort suffixes (#5149). Coding defaults to Neon Medium. Argon remains available on supported 1.5.x versions only. Worker selection excludes Claude and Anthropic models. Live dispatch remains unqualified.
+- After upgrading, requalify approvals for Claude, Codex, or Muse worker profiles that bind external audit controls (`audit.support: external`). The shared worker planning and policy modules included in those approvals changed.
+
+### Fixed
+
+- **Signed-role workers start and finish on a clean install (#5155).** A worker launched with a signed role was refused before it started ("Role grant overlaps a private key"), could not reach the user service manager, was blamed for files AIWG itself wrote during the run, and was refused by the shell handoff. All four are fixed: the worker runs, the role's limits apply, and the run's scope check passes.
+
 ## [2026.12.6] - 2026-12-13
 
 An approvals release. Agent loops no longer bypass permission limits unless you say so, wider repository access needs a person, and older projects get a read-only plan for moving to the current permission model. It also fixes two skill deployment bugs reported by [@BreezBlox](https://github.com/BreezBlox).

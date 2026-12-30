@@ -163,6 +163,19 @@ describe('PiAdapter', () => {
     expect(adapter.parseOutput('{bad}\n')).toBeNull();
   });
 
+  it.each([true, false])('reports agent_settled aborted=%s consistently in live health and direct output', aborted => {
+    const adapter = new PiAdapter();
+    const answer = { type: 'agent_end', messages: [{ role: 'assistant', text: 'ok' }] };
+    const event = { type: 'agent_settled', aborted };
+    expect(adapter.observeHealthEvent({ type: 'message_end' }, { kind: 'stdout' }, {})).toBeNull();
+    expect(adapter.observeHealthEvent(answer, { kind: 'stdout' }, {})).toMatchObject({ kind: 'progress' });
+    expect(adapter.observeHealthEvent(event, { kind: 'stdout' }, {})).toEqual(aborted
+      ? { kind: 'terminal', key: 'agent_settled', success: false, reasonCode: 'CANCELLED' }
+      : { kind: 'terminal', key: 'agent_settled', success: true });
+    expect(adapter.parseDirectFinal(`${JSON.stringify(answer)}\n${JSON.stringify(event)}\n`))
+      .toMatchObject(aborted ? { settled: false, text: null } : { settled: true, text: 'ok' });
+  });
+
   it('parseDirectFinal() is the strict, text-requiring direct-worker-profile contract, separate from parseOutput()', () => {
     const adapter = new PiAdapter();
     // Settlement alone (agent_settled with no error signal) is not a

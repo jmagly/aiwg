@@ -56,11 +56,11 @@ describe('T-OG-14 packaged managed one-shot entry point', () => {
     await copyFile(join(source, capabilities), join(root, capabilities));
     // These runtime sources are already ESM; stage their published dist locations without a build.
     for (const file of ['process/signal-child.mjs', 'process/bounded-child-process.mjs', 'models/worker-role-runtime.mjs', 'models/worker-role-vendors.mjs', 'models/worker-installation.mjs', 'models/cursor-worker-version.mjs', 'models/worker-installation-store.mjs', 'models/qualification-digest.mjs', 'models/worker-environment-binding.mjs',
-      'models/worker-artifact-binding.mjs', 'serve/worker-artifacts.mjs', 'config/codex-worker-sandbox.mjs', 'config/dispatch-thresholds-runtime.mjs', 'config/host-resource-runtime.mjs', 'config/worker-invocation-marker.mjs', 'config/worker-attribution.mjs', 'config/project-artifacts-runtime.mjs']) {
+      'models/worker-artifact-binding.mjs', 'models/worker-receipts.mjs', 'serve/worker-artifacts.mjs', 'config/codex-worker-sandbox.mjs', 'config/dispatch-thresholds-runtime.mjs', 'config/host-resource-runtime.mjs', 'config/worker-invocation-marker.mjs', 'config/worker-attribution.mjs', 'config/project-artifacts-runtime.mjs']) {
       await mkdir(dirname(join(root, 'dist/src', file)), { recursive: true });
       await copyFile(join(source, 'src', file), join(root, 'dist/src', file));
     }
-    for (const file of ['cli/ralph-permissions.js', 'roles/audit.js', 'roles/launch.js', 'roles/worker.js', 'roles/tool-hook.js', 'policy/hitl-check.js', 'models/worker-invocation-policy.js']) {
+    for (const file of ['cli/ralph-permissions.js', 'roles/audit.js', 'roles/launch.js', 'roles/worker.js', 'roles/tool-hook.js', 'roles/scope-records.js', 'storage/written-files.js', 'policy/hitl-check.js', 'models/worker-invocation-policy.js']) {
       await mkdir(dirname(join(root, 'dist/src', file)), { recursive: true });
       await copyFile(join(source, 'dist/src', file), join(root, 'dist/src', file));
     }

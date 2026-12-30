@@ -1,0 +1,31 @@
+{
+  "parallelism": {
+    "groups": {
+      "venice-review": {
+        "maxParallel": 1,
+        "execution": { "sandbox": "external", "approval": "never", "transport": "shell", "receipts": "required" },
+        "members": [
+          { "id": "kimi-oblit", "cli": "pi", "model": "venice/obliteratus-kimi-k3-1-pro", "roles": ["reasoning"], "priority": 10 },
+          { "id": "deepseek-flash", "cli": "pi", "model": "venice/deepseek-v4-1-flash-1214-unrestricted", "roles": ["reasoning"], "priority": 11 }
+        ],
+        "fallback": ["deepseek-flash"]
+      }
+    }
+  },
+  "defaults": {
+    "workerSelection": {
+      "taskClasses": { "judge": "judge", "cross-check": "cross-check", "impartial-review": "impartial-review" },
+      "roleGuidance": {
+        "reasoning": { "groups": ["workers"], "tier": "premium", "initialEffort": "high", "effortLadder": ["high", "xhigh"] },
+        "judge": { "baseRole": "reasoning", "groups": ["workers", "venice-review"], "tier": "standard", "initialEffort": "high", "effortLadder": ["high"] },
+        "cross-check": { "baseRole": "reasoning", "groups": ["workers", "venice-review"], "tier": "standard", "initialEffort": "high", "effortLadder": ["high"] },
+        "impartial-review": { "baseRole": "reasoning", "groups": ["workers", "venice-review"], "tier": "standard", "initialEffort": "high", "effortLadder": ["high"] }
+      },
+      "dataClasses": {
+        "review-approved": {},
+        "restricted-a": { "allowedProcessing": ["local"] },
+        "restricted-b": { "allowedProcessing": ["local"] }
+      }
+    }
+  }
+}

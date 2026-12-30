@@ -3,6 +3,8 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { basename, dirname, isAbsolute } from 'node:path';
 
+export const invocationRecordLimit = 1024 * 1024;
+
 // Linux directory handles pin each ancestor. O_NOFOLLOW on a pathname alone
 // cannot protect an ancestor that the worker replaces after inspection.
 export async function withWorkerPath(filename, operation) {

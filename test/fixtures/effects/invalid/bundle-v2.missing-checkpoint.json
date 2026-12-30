@@ -102,7 +102,7 @@
             ]
           },
           "notBefore": "2026-01-01T00:00:00Z",
-          "expiresAt": "2027-01-01T00:00:00Z"
+          "expiresAt": "2028-01-01T00:00:00Z"
         }
       ],
       "revocations": [],
@@ -116,7 +116,7 @@
     "signatures": [
       {
         "identityId": "root",
-        "sig": "0a/BHVkL7mo+PVp/V0mpbVm9H0X9DKCXhX2OQFa7yZOPfIYopcdvQAzp9YcprDFAV0gtLrVLRPNIONBIUYSeBA=="
+        "sig": "iwTqKV0UY9ghfSOESIaIN5U44wXQBP9NroGlhBB8jIS3imH3uDSYGTqPyWmT/f085KG4RDfYbjLBfQDO5iI4Cw=="
       }
     ]
   },

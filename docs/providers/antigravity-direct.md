@@ -1,41 +1,59 @@
 # Antigravity (`agy`) direct-worker profile (B-OG-43, #2908)
 
-This is the lightweight CLI profile for dispatching `agy` (Google
-Antigravity CLI) as a direct worker.
+The bundled `direct-shell` profile accepts `agy >=1.5.10 <1.7.0`, including
+**1.6.5**. The upper bound leaves the next minor release for review because
+the model inventory changed between 1.5 and 1.6. Passing this version check
+does not enable dispatch. The registry ships a health adapter only, with
+**unqualified** controls and degraded health coverage.
 
-The bundled `direct-shell` invocation profile in
-`agentic/code/providers/model-capabilities.v1.json` is version-bound to
-`agy >=1.5.10 <1.6.0` and stays `unqualified` for dispatch until a human qualifier
-reviews a live run. The adapter (`tools/ralph-external/lib/antigravity-adapter.mjs`)
-renders:
+After upgrading, requalify approvals for Claude, Codex, or Muse worker profiles
+that bind external audit controls (`audit.support: external`). The shared worker
+planning and policy modules included in those approvals changed.
 
+## Gemini models and effort
+
+The adapter encodes effort in the model suffix. Worker planning and dispatch
+require the configured and observed IDs to match the full `--model` value.
+For Helium at `high` effort, use `gemini-helium-high`. A bare family name
+or a `gemini-helium-low` pin cannot qualify for that effort.
+
+The supported combinations come from the
+reported `agy models` lists on 1.5.10 (#4348) and 1.6.5 (titan).
+
+| Family | Supported release lines | Effort suffixes |
+| --- | --- | --- |
+| `gemini-4-neon` | Both | low, medium, high, xhigh |
+| `gemini-4-hydrogen` | Both | low, medium, high, xhigh |
+| `gemini-4-carbon` | 1.6.x | low, medium, high |
+| `gemini-helium` | 1.6.x | low, medium, high, xhigh |
+| `gemini-4-argon` | 1.5.x from 1.5.10 | low, medium, high, xhigh |
+
+The catalog uses `gemini-4-neon-high` for reasoning, `gemini-4-neon-medium`
+for coding and `gemini-4-hydrogen-low` for efficiency. All three appear in
+both lists. Each role still needs local verification.
+
+Although 1.6.5 help includes `--effort`, it gives no per-model guarantee.
+Workers never emit it. They reject `none`, `max`, Carbon `xhigh`, unknown
+IDs and both `gemini-pro-orchestrator-neon` and `gemini-pro-orchestrator`
+because the listings show no matching suffix. The resolver and adapter
+exclude Claude and Anthropic models even when `agy models` lists them.
+
+## Direct invocation
+
+`tools/ralph-external/lib/antigravity-adapter.mjs` sends one NDJSON user
+message on stdin followed by EOF. The command has this form.
+
+```sh
+printf '%s\n' '{"event":"user","message":{"content":"Example brief"}}' |
+  agy --input-format stream-json --output-format stream-json \
+    --model gemini-4-neon-low --sandbox --disable-slash-commands
 ```
-agy --input-format stream-json --output-format stream-json \
-  --model gemini-4-neon-low --sandbox \
-  --disable-slash-commands <<< '{"event":"user","message":{"content":<brief>}}'
-```
 
-## agy 1.5.10 correction (#4348, 2026-11-19)
-
-The #3005 manual smoke reported two failures: `gemini-3-pro --effort low`
-is rejected, and a string-valued `message` cannot decode into
-`printmode.StreamInputUserMessage`. The reported `agy models` list includes
-`gemini-4-{neon,argon,hydrogen}-{low,medium,high,xhigh}` and
-`gemini-pro-orchestrator-neon`.
-
-The adapter maps the selected effort into the Gemini 4 model suffix,
-replacing an existing suffix when present. It emits no `--effort`. `max`,
-legacy models, the orchestrator, and unknown models are refused because
-no compatible effort mapping is evidenced. Catalog role pins now use
-`gemini-4-neon-high`, `gemini-4-argon-medium`, and `gemini-4-hydrogen-low`.
-They remain unverified for dispatch.
-
-**The nested `message: {content: brief}` is a candidate.** The error proves
-that `message` must be an object, but does not identify its fields. The
-offline host has agy 1.2.12; its help does not establish the 1.5.10 fields.
-`buildAntigravityStdinFrame` isolates this candidate. Synthetic tests prove
-framing and mapping only. The conductor must run the exact probe below on
-titan with agy 1.5.10 and confirm the content field before claiming success.
+**The nested content field still needs live confirmation.** The #3005
+smoke on 1.5.10 rejected `gemini-3-pro --effort low` and failed to decode
+a string-valued `message` into `printmode.StreamInputUserMessage`.
+That error establishes that an object is required. The manual probe below
+checks whether agy accepts the candidate object from `buildAntigravityStdinFrame`.
 
 ## Fix round 1 (conductor-run LIVE argument-parse probes, 2026-10-11)
 
@@ -96,7 +114,7 @@ remains unqualified until one authenticated smoke run confirms the envelope.
 ## Unchanged invariants
 
 `--model` encodes both the model family and selected reasoning effort
-for the supported Gemini 4 ids. `--effort` is never emitted. **Only the `read-only` sandbox contract is
+for the supported Gemini IDs. `--effort` is never emitted. **Only the `read-only` sandbox contract is
 accepted**: there is no evidence `--mode accept-edits` is scoped to
 workspace-write only rather than a blanket approval, so `workspace-write`
 is refused outright; `--dangerously-skip-permissions` and
@@ -133,7 +151,8 @@ valid provider authentication on the target host.**
 ```sh
 d=$(mktemp -d) && cd "$d" || exit 1
 agy --version
-MODEL="gemini-4-neon-low"
+agy models
+MODEL="gemini-4-neon-medium"
 printf '%s\n' '{"event":"user","message":{"content":"Reply with exactly: antigravity-smoke-ok"}}' \
   | agy --input-format stream-json --output-format stream-json \
     --model "$MODEL" --sandbox --disable-slash-commands \
@@ -147,8 +166,9 @@ cat err.txt
 
 ### Reading the result
 
-- **Exit code**: `echo "exit=$?"` must print `exit=0`. Any non-zero exit
-  is a fail.
+- **Exit code** — Check the `exit=` line printed from the saved `code`
+  variable above. Only `exit=0` passes. After the block, `$?` reports the
+  status of `cat err.txt`.
 - **Reject the whole stream on any malformed line or unknown event**:
   every line of `out.jsonl` must be valid JSON with an `event` field of
   exactly `init`, `step_update`, or `result`.
@@ -169,7 +189,7 @@ contents + stderr) on the tracking issue. This manual run is evidence
 only; it never marks the registry profile as qualified for automated
 dispatch.
 
-#3005's Antigravity row must remain unticked until this probe yields
-`init → step_update → result(SUCCESS)`, `antigravity-smoke-ok`, exit 0,
-and zero stderr bytes on agy 1.5.10. This offline worker cannot record a
-successful live result or write to the tracker.
+Keep #3005 open until the exact direct probe yields
+`init → step_update → result(SUCCESS)`, `antigravity-smoke-ok`, exit 0
+and zero stderr bytes. Record the installed version with each result.
+A 1.6.5 run cannot establish what happened on 1.5.10.

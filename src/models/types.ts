@@ -404,6 +404,8 @@ export interface UserProjectConfig {
  */
 export interface MergedModelConfig {
   workerPolicyOrigins?: Record<string, WorkerPolicyOrigin[]>;
+  /** Explicit project declarations, including empty policies that have no leaf origins. */
+  projectDataClasses?: string[];
   defaults: ConfigDefaults;
   tiers: { [tier: string]: TierDefinition };
   providers: { [provider: string]: ProviderDefinition };

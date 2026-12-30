@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Synthetic candidate for `agy` 1.5.10 (#4348), retaining #2908 probes.
+ * Synthetic candidate for `agy` 1.6.5 and 1.5.10 (#4348), retaining #2908 probes.
  * Implements the reported model surface and provisional stdin shape of the
  * version-bound direct-shell profile:
  *
@@ -25,7 +25,7 @@
  *     auth gate.
  * The updated stream-json path accepts one candidate NDJSON line shaped
  * `{"event":"user","message":{"content":<text>}}`. The content field is
- * synthetic, pending confirmation on 1.5.10. A missing "event" field,
+ * synthetic, pending live confirmation. A missing "event" field,
  *     an unsupported event name, or a missing "message" field on a "user"
  *     event are each distinct, real error strings.
  * The `init`/`step_update`/`result.status: SUCCESS` event vocabulary for
@@ -62,7 +62,7 @@ if (!args.length || args[0] === '--help' || args[0] === 'help') {
   process.exit(0);
 }
 if (args[0] === '--version') {
-  process.stdout.write('1.5.10\n');
+  process.stdout.write(`${config.version ?? '1.6.5'}\n`);
   process.exit(0);
 }
 
@@ -116,7 +116,10 @@ if (printValue === '') {
 if (dangerous) fail('--dangerously-skip-permissions is refused by this fixture (blanket bypass)');
 if (remoteControl) fail('--remote-control is refused by this fixture (opens a remote daemon)');
 if (effort !== null) fail(`--effort is not supported for model ${model}`);
-if (!/^gemini-4-(neon|argon|hydrogen)-(low|medium|high|xhigh)$/.test(model)) fail(`unknown model: ${model}`);
+const supported = config.version === '1.5.10'
+  ? /^gemini-4-(neon|argon|hydrogen)-(low|medium|high|xhigh)$/
+  : /^(?:(?:gemini-4-(?:neon|hydrogen)|gemini-helium)-(?:low|medium|high|xhigh)|gemini-4-carbon-(?:low|medium|high))$/;
+if (!supported.test(model)) fail(`unknown model: ${model}`);
 if (!sandbox) fail('sandbox is required for every mode, including read-only');
 if (Array.isArray(config.knownModels) && !config.knownModels.includes(model)) {
   fail(`unknown model: ${model ?? '(no model)'}`);

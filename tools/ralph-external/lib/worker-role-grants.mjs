@@ -6,9 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { roleBoundaryMarker } from './worker-role-boundary-check.mjs';
 import { verificationWriteGrants } from './verification-backend.mjs';
+import { roleMountPath } from './verification-bwrap.mjs';
 import { proxyVariables } from './worker-role-network-policy.mjs';
 
 const exists = async path => { try { return await lstat(path); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
+export function roleGrantIsHidden(grant, hidden, { system = false } = {}) {
+  const inputs = [grant.source, grant.target].map(roleMountPath);
+  return hidden.map(roleMountPath).some(path => inputs.some(input => input === path || input.startsWith(`${path}/`)
+    || (!system || grant.writable) && path.startsWith(`${input}/`)));
+}
 export const roleAuthorityEnvironment = name => /^(DBUS_|SYSTEMD_|SSH_|GPG_|GNUPGHOME$|DOCKER_|CONTAINER_HOST$|CONTAINER_CONNECTION$|CONTAINERD_ADDRESS$|BUILDKIT_HOST$|PODMAN_|XDG_RUNTIME_DIR$|AIWG_EFFECT_LEDGER_|AIWG_RESOLVE_IMPL_FROM$|NODE_OPTIONS$|NODE_PATH$|LD_|PYTHONPATH$|PYTHONHOME$)/.test(name);
 export function roleEnvironment(context, environment, home) {
   const env = {};
@@ -94,15 +100,45 @@ export async function roleWorkspaceGrants(context) {
   if (scope?.scopePolicy !== 'reject') throw new Error(`Role '${context.accessRole.name}': enforced brief unavailable`);
   const ceilings = [context.permissions.allowedPaths, scope.allowedPaths, context.permissions.inheritedAllowedPaths].filter(Boolean);
   const forbidden = [...scope.forbiddenPaths, ...scope.runtimeExcludes, ...workerRuntimeExcludes,
-    ...context.permissions.forbiddenPaths ?? [], ...workerRoleRuntimeForbidden(context)];
+    ...context.permissions.forbiddenPaths ?? [], ...workerRoleRuntimeForbidden(context, { includeSiblingPatterns: false })];
+  const hidden = (context.hiddenAuthorityPaths ?? []).map(roleMountPath);
   const excluded = ['.aiwg', '.git', '.aiwg-location', 'node_modules', '.ssh', '.gnupg',
     ...[artifactRoot, context.briefPath, context.accessRole.bundlePath, context.settingsPath,
-      context.finalPath, `${context.finalPath}.last-message`, ...context.hostRecordPaths ?? []]
+      context.finalPath, `${context.finalPath}.last-message`, `${context.finalPath}.stdout`, `${context.finalPath}.stderr`,
+      `${context.finalPath}.worker-brief`, ...context.hostRecordPaths ?? [], ...hidden]
       .filter(Boolean).map(file => relative(cwd, file)).filter(path => path && !path.startsWith('../'))];
-  const allowed = path => ceilings.every(patterns => patterns.some(pattern => glob(pattern, path))) && !forbidden.some(pattern => glob(pattern, path));
+  const allowed = path => ceilings.every(patterns => patterns.some(pattern => glob(pattern, path)))
+    && !forbidden.some(pattern => glob(pattern, path));
+  const coversSubtree = (pattern, path) => pattern.endsWith('**') && glob(pattern, `${path}/`);
+  const authorityInScope = path => {
+    const matches = pattern => glob(pattern, path) || glob(pattern, `${path}/`);
+    // Project each glob below the directory without walking it or following
+    // an alias. A recursive prefix can keep matching deeper descendants.
+    const descendants = pattern => {
+      if (coversSubtree(pattern, path)) return ['**'];
+      const suffixes = [];
+      for (let i = pattern.indexOf('/'); i >= 0; i = pattern.indexOf('/', i + 1)) {
+        const prefix = pattern.slice(0, i);
+        if (glob(prefix, path)) suffixes.push(pattern.slice(prefix.endsWith('**') ? i - 2 : i + 1));
+      }
+      return suffixes;
+    };
+    const denied = new Set(forbidden.flatMap(descendants));
+    if (denied.has('**')) return false;
+    if (!forbidden.some(matches) && ceilings.every(patterns => patterns.some(matches))) return true;
+    const groups = ceilings.map(patterns => patterns.flatMap(descendants));
+    if (groups.flat().some(suffix => !/[?*]/.test(suffix) && allowed(`${path}/${suffix}`))) return true;
+    // Conflicting fixed prefixes or suffixes prove disjointness. Refuse
+    // ambiguous intersections rather than treating wildcard text as a filename.
+    const compatible = (a, b) => (a[0].startsWith(b[0]) || b[0].startsWith(a[0]))
+      && (a.at(-1).endsWith(b.at(-1)) || b.at(-1).endsWith(a.at(-1)));
+    const wildcards = groups.map(group => group.filter(suffix => /[?*]/.test(suffix) && !denied.has(suffix))
+      .map(suffix => suffix.split(/[?*]/)));
+    return wildcards.every(group => group.some(a => wildcards.every(other => other.some(b => compatible(a, b)))));
+  };
   // Prove coverage of *future* descendants, not just the entries present today.
   // A trailing ** matched at the directory slash accepts every possible suffix.
-  const covers = path => ceilings.every(patterns => patterns.some(pattern => pattern.endsWith('**') && glob(pattern, `${path}/`)));
+  const covers = path => ceilings.every(patterns => patterns.some(pattern => coversSubtree(pattern, path)));
   // Conservative prefix overlap. Wildcards before a fixed prefix can match any
   // descendant, so ambiguous patterns retain leaf grants (and the hard limit).
   const overlaps = (pattern, path) => {
@@ -118,10 +154,18 @@ export async function roleWorkspaceGrants(context) {
     let regular = true;
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const file = join(dir, entry.name), path = relative(cwd, file);
-      if (excluded.includes(path)) { regular = false; continue; }
       // Other launches' settings/argument files are control-plane inputs, and
       // argument files can contain explicitly allowed vendor environment values.
-      if (/\.(?:bwrap-[a-f0-9]{64}\.args|role-[a-f0-9]{64}\.json)$/.test(entry.name)) { regular = false; continue; }
+      if (/^\.shell-[a-f0-9]{64}$/.test(entry.name)
+        || /\.(?:bwrap-[a-f0-9]{64}\.args|role-[a-f0-9]{64}\.json|scope-records\.jsonl|launch-owner)$/.test(entry.name)) {
+        regular = false; continue;
+      }
+      if (excluded.includes(path)) {
+        if (hidden.includes(file) && (entry.isDirectory() || entry.isSymbolicLink()) && authorityInScope(path)) {
+          throw new Error('Role grant overlaps a private key, credential directory or SSH/GPG home');
+        }
+        regular = false; continue;
+      }
       if (++visited > 100000) throw new Error('Role boundary path enumeration exceeds bound');
       if (entry.isDirectory()) {
         if (!ceilings.every(patterns => patterns.some(pattern => overlaps(pattern, path))) || !await walk(file)) regular = false;

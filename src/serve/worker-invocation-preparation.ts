@@ -13,6 +13,7 @@ import { assertValidWorkerPayload } from '../mission-protocol/codecs.js';
 import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
 import type { WorkerExecution } from '../config/aiwg-config.js';
 import type { WorkerResolutionCeilings } from '../models/worker-plan.js';
+import { isVeniceModel } from '../models/worker-receipts.mjs';
 import { qualificationDigest } from '../models/qualification-digest.mjs';
 import { qualifyWorkerInvocationProfile, assertOperatorWorkerNativeArgv, assertWorkerSelectionAllowed,
   assertWorkerLaunchMode, requiresWorkerExternalBoundary, assertWorkerHealthQualification, WorkerPolicyError,
@@ -108,6 +109,13 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
     throw new Error('Worker installation qualification is stale or invalid');
   }
   assertWorkerSelectionAllowed(result.selected, qualification);
+  if (isVeniceModel(result.selected.inferenceProvider, result.selected.model)
+    && (qualification.adapter.provider !== 'pi' || result.transport !== 'shell' || qualification.permissions?.receipts !== 'required')) {
+    throw new WorkerPolicyError('OG_POLICY_RELAXATION', 'Venice requires Pi shell execution with mandatory usage receipts');
+  }
+  if (result.transport === 'mcp' && qualification.permissions?.receipts === 'required') {
+    throw new WorkerPolicyError('OG_POLICY_RELAXATION', 'MCP transport cannot provide required worker receipts');
+  }
   const profile = qualifyWorkerInvocationProfile(qualification.adapter, {
     profile: result.selected.profileRef, transport: result.transport,
     cliVersion: qualification.cliVersion,
@@ -173,9 +181,15 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
     } else {
       const argv = result.argv.map(token => token === result.briefPath ? promptPath : token);
       const guard = path.join(root, 'tools/ralph-external/lib/worker-shell-capture.mjs');
-      const command = result.accessRole && ['claude', 'codex', 'muse'].includes(qualification.adapter.provider)
+      const roleGuard = result.accessRole && ['claude', 'codex', 'muse'].includes(qualification.adapter.provider);
+      const command = roleGuard
         ? [process.execPath, guard, '--execute-role', JSON.stringify(result)] : argv;
-      const worker = `${deadline}env -i${environment ? ` ${environment}` : ''} ${markers} ${command.map(quote).join(' ')}`;
+      // Only the host guard needs the conductor's manager connection; these
+      // references are not worker envNames and roleEnvironment strips them.
+      // Preserve unset addresses: an empty address can select a different bus.
+      const connection = roleGuard ? ['XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'SYSTEMD_BUS_ADDRESS']
+        .map(name => ` \${${name}+${name}="\${${name}-}"}`).join('') : '';
+      const worker = `${deadline}env -i${environment ? ` ${environment}` : ''}${connection} ${markers} ${command.map(quote).join(' ')}`;
       const outputs = `> ${quote(result.stdoutPath)} 2> ${quote(result.stderrPath)}`;
       if (result.stdin === 'brief-json') {
         const frame = [process.execPath, promptRuntime, '--brief-json', root, result.briefPath, result.briefDigest ?? '', result.finalPath, result.selected.model, result.cwd].map(quote).join(' ');
@@ -199,8 +213,11 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
       const needsPrompt = result.stdin !== 'closed' || result.argv.includes(result.briefPath);
       const binding = { quotaScope: qualification.quotaScope, request: { role: qualification.role, task: qualification.task ?? null,
         group: result.selected.group, workdir: result.cwd },
-        invocation: { ...(result.accessRole ? { accessRole: result.accessRole } : {}), ...(result.authorization ? { authorization: result.authorization } : {}), cwd: result.cwd, briefPath: result.briefPath, briefDigest: result.briefDigest, stdin: result.stdin, selected: result.selected },
-        paths: { ...workerOutputPaths(result), ...(needsPrompt ? { workerBrief: promptPath } : {}) } };
+        // The reserve guard validates the same content-addressed hook context as
+        // --execute-role. Keep its inputs in the revalidated plan's shell syntax.
+        invocation: { ...(result.accessRole ? { accessRole: result.accessRole, argv: result.argv,
+          finalPath: result.finalPath, envNames: result.envNames } : {}), ...(result.authorization ? { authorization: result.authorization } : {}), cwd: result.cwd, briefPath: result.briefPath, briefDigest: result.briefDigest, stdin: result.stdin, selected: result.selected },
+        paths: { ...workerOutputPaths(result, qualification.adapter.provider), ...(needsPrompt ? { workerBrief: promptPath } : {}) } };
       // Reserve every output before shell redirection or vendor-owned final writes.
       // Noclobber also protects stream files created between reservation and exec.
       const stage = needsPrompt ? [process.execPath, promptRuntime, '--stage', root, result.briefPath, result.briefDigest ?? '', result.finalPath].map(quote).join(' ') + ' && ' : '';

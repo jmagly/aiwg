@@ -4,16 +4,32 @@ import { mkdir, open, readdir, lstat, rmdir, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { getSystemErrorName } from 'node:util';
 import { join, dirname, basename } from 'node:path';
-import { withWorkerPath } from './worker-inputs.mjs';
+import { invocationRecordLimit, withWorkerPath } from './worker-inputs.mjs';
 import { observeWorkerQuotaCapture } from './worker-quota-capture.mjs';
 import { importImpl } from '../../_resolve-impl.mjs';
 
+const { isVeniceModel } = await importImpl(import.meta.url, 'models/worker-receipts.mjs');
 const hash = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 const reservationPath = filename => `${filename}.launch-owner`;
 const directoryPath = runDir => join(dirname(runDir), `.captures-${basename(runDir)}`);
 const fileFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 const sameFile = (a, b) => a.dev === b.dev && a.ino === b.ino;
+
+export function serializeWorkerRecord(name, value) {
+  const text = `${JSON.stringify(value, null, 2)}\n`;
+  if (name === 'invocation.json' && Buffer.byteLength(text) > invocationRecordLimit) {
+    throw new Error('Worker invocation record exceeds 1 MiB reader limit');
+  }
+  return text;
+}
+
+export async function createCaptureFile(filename, owner) {
+  const handle = await withWorkerPath(filename, target => open(target,
+    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600));
+  try { if (owner) await owner.reserveOutput(filename, handle); }
+  finally { await handle.close(); }
+}
 
 // Preserve failed-spawn settlement across an asynchronous isolation/capture handoff.
 export function observeWorkerSpawnError(child, observe) {
@@ -88,6 +104,14 @@ async function digestFile(filename, expectedMode) {
   });
 }
 
+// Part of the mandatory pre-spawn invocation receipt. A reservation records
+// an attempt, not evidence of completed inference or measured token counts.
+export function workerBillingRecord(selected, role) {
+  if (!isVeniceModel(selected?.inferenceProvider, selected?.model)) return {};
+  return { usage: { billing: 'per-token', event: 'dispatch-attempt', at: new Date().toISOString(),
+    provider: 'venice', model: selected.model, role, effort: selected.effort.value } };
+}
+
 export class WorkerCaptureOwner {
   constructor({ runDir, paths, captures, inspect, invocationId }) {
     Object.assign(this, { runDir, paths, captures, inspect, invocationId });
@@ -101,6 +125,9 @@ export class WorkerCaptureOwner {
     this.publishSeal = publishSeal;
     return async (runDir, name, value, inspect) => {
       if (name === 'invocation.json') {
+        value.captureDirectory = this.directory;
+        Object.assign(value, workerBillingRecord(value.selected, value.role));
+        serializeWorkerRecord(name, value);
         // Exclusive even if a conductor has deleted the old mutable run directory.
         try { await withWorkerPath(this.directory, target => mkdir(target, { mode: 0o700 })); }
         catch (error) {
@@ -108,7 +135,6 @@ export class WorkerCaptureOwner {
           throw error;
         }
         this.started = true;
-        value.captureDirectory = this.directory;
         this.invocationRecord = value;
       }
       if (name === 'exit.json') {
@@ -134,10 +160,10 @@ export class WorkerCaptureOwner {
     }
   }
 
-  async releaseUnstarted() {
-    // Only revalidation refusals reach here; no child has been spawned. Remove
-    // only our original inodes through pinned ancestors, never replacement files.
+  async releaseFiles(only) {
+    // No child has been spawned. Remove only our original inodes through pinned ancestors.
     for (const [filename, created] of this.createdFiles) {
+      if (only && filename !== only) continue;
       try {
         await withWorkerPath(filename, async target => {
           if (sameFile(created, await lstat(target, { bigint: true }))) await unlink(target);
@@ -145,7 +171,13 @@ export class WorkerCaptureOwner {
       } catch (error) {
         if (!['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) throw error;
       }
+      this.createdFiles.delete(filename);
     }
+  }
+
+  async releaseUnstarted() {
+    await this.releaseFiles();
+    if (!this.started) return;
     await withWorkerPath(this.directory, target => rmdir(target));
     this.started = false;
     delete this.invocationRecord.captureDirectory;
@@ -154,7 +186,11 @@ export class WorkerCaptureOwner {
   }
 
   async finish() {
-    if (!this.started) return;
+    if (!this.started) return this.releaseFiles();
+    // Preserve failed-attempt evidence, but a pre-spawn refusal will never
+    // produce host receipts. The manifest is not part of the capture seal.
+    const manifest = this.invocationRecord.scope?.hostRecordFile;
+    if (manifest && this.result?.descendants === 'not-started') await this.releaseFiles(manifest);
     const files = [];
     for (const [name, source] of Object.entries(this.sources)) {
       const path = join(this.directory, name);

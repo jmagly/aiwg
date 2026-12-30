@@ -52,33 +52,18 @@
  * only, and this profile's own parser still rejects it (`status !==
  * 'SUCCESS'`).
  *
- * #4348 (agy 1.5.10): the earlier string-valued message is rejected as
- * StreamInputUserMessage, and Gemini models reject --effort. The supplied
- * `agy models` observation lists gemini-4-{neon,argon,hydrogen} effort ids.
- * Resolve the requested effort into those ids; refuse other models until
- * their effort contract is evidenced. Never guess --effort support.
- *
- * The candidate nested message {content: brief} below is isolated in the
- * envelope builder. The installed offline binary is 1.2.12; its help does
- * not establish 1.5.10's message fields. This candidate needs the exact
- * live probe in docs/providers/antigravity-direct.md before qualification.
- * Framing tests establish byte safety, not vendor acceptance.
+ * #4348 (agy 1.5.10) rejected a string message and gemini-3-pro
+ * with --effort low. The 1.6.5 help lists --effort, but per-model
+ * support is unconfirmed. Use the observed Gemini suffixes only.
+ * The nested message is still a candidate pending the authenticated
+ * probe in docs/providers/antigravity-direct.md.
  *
  * Only read-only sandbox requests are accepted; --sandbox and
  * --disable-slash-commands are always emitted. No --print, permission
  * bypass, remote control, or unverified write-approval flag is emitted.
  *
- * Auth: no environment-variable credential path is evidenced for this
- * CLI. Probes (D)/(E) show a bare, unauthenticated run stops at "Error:
- * authentication required. Run 'agy' to log in, then retry." — this is an
- * interactive Google-account login (`agy` with no args walks through
- * sign-in), not an API-key flag or env var. `GEMINI_API_KEY` in the
- * registry `envAllowlist` (round 0) was a `strings`-sourced GUESS and is
- * NOT confirmed to authenticate this CLI; it is kept in the allowlist
- * (harmless if absent/unused) but the docs now say plainly that the
- * manual smoke run is BLOCKED until an operator completes an interactive
- * `agy` login on the target host, and that no CLI-documented env-key path
- * was found.
+ * Authentication prerequisites, including the gemini provider setting
+ * for GEMINI_API_KEY, are documented in docs/providers/antigravity-direct.md.
  *
  * Installed-module shape unchanged from round 0: static `interfaceVersion`
  * and `register` exports (`installed:antigravity`); direct-only, no
@@ -89,9 +74,13 @@
  */
 import { ProviderAdapter, registerProvider } from './provider-adapter.mjs';
 
+import { importImpl } from '../../_resolve-impl.mjs';
+const { antigravityWorkerModel, ANTIGRAVITY_SUPPORTED_VERSIONS } =
+  await importImpl(import.meta.url, 'models/antigravity-worker-model.js');
+
 export const interfaceVersion = 1;
-export const ANTIGRAVITY_SUPPORTED_VERSIONS = Object.freeze(['>=1.5.10 <1.6.0']);
-/** AIWG effort inputs; the 1.5.10 Gemini mapping below refuses max. */
+export { ANTIGRAVITY_SUPPORTED_VERSIONS };
+/** AIWG effort inputs. No observed Gemini suffix supports max. */
 export const ANTIGRAVITY_DIRECT_EFFORT_VALUES = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 /** One adapter-supplied NDJSON user line, then EOF. */
 export const ANTIGRAVITY_DIRECT_STDIN = 'adapter-frame';
@@ -174,7 +163,7 @@ export class AntigravityAdapter extends ProviderAdapter {
    * model with reasoning-effort suffix, the one accepted (`read-only`)
    * sandbox contract, and slash-command/skill expansion disabled.
    *
-   * @param {{ selected?: { model?: unknown, effort?: { value?: unknown } }, cwd?: unknown, brief?: unknown }} invocation
+   * @param {{ cliVersion?: string, selected?: { model?: unknown, inferenceProvider?: string, effort?: { value?: unknown } }, cwd?: unknown, brief?: unknown }} invocation
    * @param {unknown} _profile
    * @param {{ sandbox?: unknown }} [permissions]
    * @returns {string[]}
@@ -196,12 +185,10 @@ export class AntigravityAdapter extends ProviderAdapter {
       throw new Error('Antigravity worker requires an explicit qualified reasoning effort (never a CLI default)');
     }
     assertSingleTokenValue(effort, 'reasoning effort');
-    // 1.5.10 lists effort-suffixed Gemini ids; --effort is rejected.
-    const family = /^(gemini-4-(?:neon|argon|hydrogen))(?:-(?:low|medium|high|xhigh))?$/.exec(model);
-    if (!family || effort === 'max') {
-      throw new Error(`Antigravity worker model/effort mapping is not evidenced: ${model} / ${effort}`);
+    const selectedModel = antigravityWorkerModel(model, effort, invocation.cliVersion, invocation.selected.inferenceProvider);
+    if (!selectedModel) {
+      throw new Error(`Antigravity worker requires a supported Gemini model/effort mapping: ${model} / ${effort}`);
     }
-    const selectedModel = `${family[1]}-${effort}`;
     const sandbox = permissions?.sandbox ?? 'read-only';
     if (!ANTIGRAVITY_DIRECT_SANDBOX_MODES.includes(sandbox)) {
       throw new Error(`Antigravity worker sandbox is not a qualified direct mode (write is unavailable: no verified `

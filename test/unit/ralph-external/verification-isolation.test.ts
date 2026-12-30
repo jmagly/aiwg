@@ -7,7 +7,7 @@
  *
  * @source @tools/ralph-external/lib/verification-isolation.mjs
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawnSync as realSpawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { systemdClientFixture } from '../../fixtures/systemd-client.js';
@@ -22,6 +22,14 @@ import {
 } from '../../../tools/ralph-external/lib/verification-isolation.mjs';
 
 import { probeSystemdVerificationCapabilities } from '../../../tools/ralph-external/lib/verification-systemd.mjs';
+import { cleanupVerificationProbeFiles } from '../../fixtures/verification-probe-files.js';
+
+vi.mock('node:fs', async original => {
+  const actual = await original<typeof import('node:fs')>();
+  const { verificationProbeFiles } = await import('../../fixtures/verification-probe-files.js');
+  return { ...actual, ...verificationProbeFiles(actual) };
+});
+afterAll(cleanupVerificationProbeFiles);
 
 let clientFixture: ReturnType<typeof systemdClientFixture>;
 const clientRoots: string[] = [];
@@ -418,12 +426,12 @@ describe('B1 (round 2): a launch requests EXACTLY the property set the probe pro
 describe.skipIf(process.platform !== 'linux')('B1 (round 2): the /tmp probe marker is checked and cleaned up from OUTSIDE the unit, never by the unit itself', () => {
   it('a marker left on the real filesystem by the fake "probe" is detected as a leak and removed afterward', () => {
     // Simulate a host where PrivateTmp is degraded: the marker path the
-    // probe "reports" is a REAL file this test creates directly (standing
-    // in for a write that actually landed on host /tmp), never deleted by
+    // probe "reports" has real backing bytes in the private TMPDIR fixture
+    // (with its /tmp wire name preserved), never deleted by
     // the (fake) unit itself -- proving the outside check, not a
     // self-report, is what detects and cleans it up.
-    const scratchHome = mkdtempSync('/tmp/aiwg-verify-fake-tmpmark-');
-    const markerPath = path.join(scratchHome, 'leaked-marker');
+    const scratchHome = mkdtempSync(path.join(tmpdir(), 'aiwg-verify-fake-tmpmark-'));
+    const markerPath = `/tmp/${path.basename(scratchHome)}/leaked-marker`;
     writeFileSync(markerPath, 'leaked\n');
     const fields = { ...SYSTEMD_UNIT_FIELDS, TMPMARK: markerPath };
     const spawn = fakeSpawnFactory({ probeStdout: stdoutFromFields(fields) });
@@ -434,9 +442,9 @@ describe.skipIf(process.platform !== 'linux')('B1 (round 2): the /tmp probe mark
   });
 
   it('a marker path that was never created (the realistic "PrivateTmp enforced" case) reports tmpIsolation enforced without error', () => {
-    const notMarkDir = mkdtempSync('/tmp/aiwg-verify-fake-notmark-');
+    const notMarkDir = mkdtempSync(path.join(tmpdir(), 'aiwg-verify-fake-notmark-'));
     try {
-      const fields = { ...SYSTEMD_UNIT_FIELDS, TMPMARK: path.join(notMarkDir, 'never-created') };
+      const fields = { ...SYSTEMD_UNIT_FIELDS, TMPMARK: `/tmp/${path.basename(notMarkDir)}/never-created` };
       const spawn = fakeSpawnFactory({ probeStdout: stdoutFromFields(fields) });
       const result = probeSystemdVerificationCapabilities({ spawn, force: true });
       expect(result.tmpIsolation).toBe('enforced');

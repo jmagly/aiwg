@@ -4,9 +4,10 @@ import type { CalibrationStudy, FixedOutput, Vote } from './calibration-types.js
 export interface JudgeConfiguration {
   id: string;
   transport: 'cli' | 'openrouter';
-  group?: 'workers' | 'cursor' | 'muse-external';
+  group?: 'workers' | 'cursor' | 'muse-external' | 'venice-review';
   role?: string;
   task?: string;
+  dataClass?: string;
   model?: string;
   max_call_usd?: number;
   max_tokens?: number;

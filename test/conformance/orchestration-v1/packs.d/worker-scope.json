@@ -3,6 +3,8 @@
     "test/unit/ralph-external/worker-scope.test.ts"
   ],
   "T-OG-09": [
-    "test/unit/ralph-external/worker-scope.test.ts"
+    "test/unit/ralph-external/worker-scope.test.ts",
+    "test/unit/models/worker-role-hooks.test.ts",
+    "test/unit/serve/worker-shell-role-scope.test.ts"
   ]
 }

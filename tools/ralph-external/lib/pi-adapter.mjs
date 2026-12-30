@@ -7,6 +7,16 @@ import { healthEventMatchesBinding } from './worker-health.mjs';
 /**
  * Version-bound direct-worker surface (roctinam/aiwg#2910, B-OG-45).
  *
+ * Pi 1.12.0 offline check (2026-12-30): --version prints 1.12.0 and
+ * --help retains all flags below. Installed chunk-I52WLI6L.js retains
+ * resolveAppMode, readPipedStdin, buildInitialMessage and context gating.
+ * runPrintMode writes JSONL. toJsonEvent passes agent_end (messages,
+ * willRetry) and agent_settled (aborted) through unchanged.
+ * D: @earendil-works/pi-coding-agent@1.12.0 docs/json.md, "Agent and turn
+ * events", defines agent_settled.aborted as true for an aborted run.
+ * This checks direct-shell compatibility only. Installation qualification
+ * is separate.
+ *
  * Qualified against pi 1.1.0 `--help` (help/version syntax only,
  * 2026-10-09; never live qualification; upgraded from the originally
  * qualified 0.87.1 -- the `--help` diff at
@@ -52,7 +62,7 @@ import { healthEventMatchesBinding } from './worker-health.mjs';
  * sufficient -- and an all-whitespace brief would trim to nothing and
  * must never be sent.
  */
-export const PI_DIRECT_VERSION = '1.1.0';
+export const PI_DIRECT_VERSION = '1.12.0';
 /** Mirrors providers.pi.effortValues in model-capabilities.v1.json (hardcoded,
  * not read via a repo-relative path: the installed-module loader copies this
  * file to an arbitrary package root, so import.meta.url-relative reads to the
@@ -95,7 +105,9 @@ export class PiAdapter extends ProviderAdapter {
       }
       return { kind: 'activity' };
     }
-    if (event.type === 'agent_settled') return { kind: 'terminal', success: true, key: 'agent_settled' };
+    if (event.type === 'agent_settled') return event.aborted === true
+      ? { kind: 'terminal', success: false, key: 'agent_settled', reasonCode: 'CANCELLED' }
+      : { kind: 'terminal', success: true, key: 'agent_settled' };
     return null;
   }
   getBinary() { return process.env.AIWG_PI_BIN || 'pi'; }
@@ -237,7 +249,11 @@ export class PiAdapter extends ProviderAdapter {
       // post-terminal check.
       if (settledEvent) { failed = true; continue; }
       if (event.type === 'error') failed = true;
-      if (event.type === 'agent_settled') { settledEvent = true; continue; }
+      if (event.type === 'agent_settled') {
+        if (event.aborted === true) failed = true;
+        settledEvent = true;
+        continue;
+      }
       if (event.type !== 'agent_end') continue;
       // #2995 round 3: an `agent_end` with NO `messages` array at all (not
       // just an explicit empty array) must CLEAR any earlier candidate

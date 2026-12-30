@@ -10,10 +10,10 @@ import type { WorkerCommandPlan, WorkerInvocationDriver } from './worker-invocat
 
 /** Include the Codex transport capture in the existing output ownership checks. */
 export function workerOutputPaths(invocation: Pick<WorkerResolvedInvocation,
-  'stdoutPath' | 'stderrPath' | 'finalPath' | 'selected' | 'transport' | 'argv'>): Record<string, string> {
+  'stdoutPath' | 'stderrPath' | 'finalPath' | 'transport' | 'argv'>, provider: string): Record<string, string> {
   const paths: Record<string, string> = { stdout: invocation.stdoutPath!, stderr: invocation.stderrPath!, final: invocation.finalPath! };
   const lastMessage = `${invocation.finalPath}.last-message`;
-  if (invocation.transport === 'shell' && invocation.selected.cli === 'codex' && invocation.argv?.includes(lastMessage)) {
+  if (invocation.transport === 'shell' && provider === 'codex' && invocation.argv?.includes(lastMessage)) {
     paths.lastMessage = lastMessage;
   }
   return paths;
