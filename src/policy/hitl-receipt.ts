@@ -5,7 +5,6 @@ import { protectedRenewal } from './renewal-authority.js';
 // Records a credential-free decision artifact through existing effect intent/reconcile receipts.
 import { ensurePrivateDirectory, matchesPrivateFile, publishExclusive } from '../storage/protected-files.js';
 import { dirname, join } from 'node:path';
-import { projectAiwgWritePath, resolveProjectAiwgDirForWrite } from '../config/project-artifacts.js';
 import { recordIntent, reconcileEffect, type EffectLedger } from '../effects/ledger.js';
 import { payloadDigest } from '../effects/identity.js';
 import { assertDigestOnly } from '../effects/redaction.js';
@@ -55,9 +54,8 @@ async function recordReceipt(ledger: EffectLedger, action: unknown, context: Hit
   assertDigestOnly(receipt);
   const bytes = JSON.stringify(receipt) + '\n';
   const digest = payloadDigest(bytes);
-  const root = resolveProjectAiwgDirForWrite(ledger.projectDir);
-  const relativePath = join('effects', 'authorization', `${digest.slice(7)}.json`);
-  const file = projectAiwgWritePath(ledger.projectDir, relativePath);
+  const root = dirname(dirname(ledger.paths().root));
+  const file = join(root, 'effects', 'authorization', `${digest.slice(7)}.json`);
   await ensurePrivateDirectory(dirname(file), 'HITL receipt directory must be private');
   const signal = auditOperationSignal();
   signal?.throwIfAborted();

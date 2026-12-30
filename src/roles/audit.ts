@@ -6,7 +6,7 @@ import { recordIntent, reconcileEffect } from '../effects/ledger.js';
 import { payloadDigest } from '../effects/identity.js';
 import { fileDigestVerifier } from '../effects/verifiers/file.js';
 import { createVerifierRegistry } from '../effects/verifiers/registry.js';
-import { projectAiwgWritePath, resolveProjectAiwgDir } from '../config/project-artifacts.js';
+import { dirname, join } from 'node:path';
 import { ensurePrivateDirectory, matchesPrivateFile, publishExclusive } from '../storage/protected-files.js';
 
 export async function signWorkerRoleAudit(cwd: string, record: unknown): Promise<void> {
@@ -14,10 +14,11 @@ export async function signWorkerRoleAudit(cwd: string, record: unknown): Promise
     const session = await effectSession(cwd, 'custom');
     await signerProvider(session).preflight?.();
     const ledger = openLedger(session);
-    const root = projectAiwgWritePath(cwd, 'effects', 'authorization');
+    const effects = dirname(ledger.paths().root);
+    const root = join(effects, 'authorization');
     await ensurePrivateDirectory(root, 'Role receipt directory must be private');
     const bytes = JSON.stringify(record) + '\n', hash = payloadDigest(bytes);
-    const file = projectAiwgWritePath(cwd, 'effects', 'authorization', `role-audit-${hash.slice(7)}.json`);
+    const file = join(root, `role-audit-${hash.slice(7)}.json`);
     signal.throwIfAborted();
     if (!await publishExclusive(root, file, bytes, 'role-audit', signal) && !await matchesPrivateFile(file, bytes)) {
       throw new Error('Role audit receipt identity conflict');
@@ -27,7 +28,7 @@ export async function signWorkerRoleAudit(cwd: string, record: unknown): Promise
       context: { roleAuditDigest: hash } });
     let reconciled;
     try { reconciled = await reconcileEffect(ledger, intent.effectId, {
-      verifiers: createVerifierRegistry([fileDigestVerifier({ root: resolveProjectAiwgDir(cwd) })]),
+      verifiers: createVerifierRegistry([fileDigestVerifier({ root: dirname(effects) })]),
     });
     } catch { throw new Error(`Role audit failed after saving intent ${intent.effectId}; the tool is blocked.`); }
     if (reconciled.result.verification.result !== 'present') throw new Error('Role audit verification unavailable');

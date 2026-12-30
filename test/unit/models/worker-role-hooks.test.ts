@@ -23,6 +23,7 @@ import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import * as operations from '../../../src/policy/authorization-operations.js';
 import * as hitl from '../../../src/policy/hitl-check.js';
 import * as locks from '../../../src/artifacts/prebuilt-build-lock.js';
+import * as store from '../../../src/effects/store.js';
 import * as effects from '../../../src/effects/ledger.js';
 import { verifyLedger } from '../../../src/effects/verify.js';
 import { signWorkerRoleAudit } from '../../../src/roles/audit.js';
@@ -268,6 +269,45 @@ describe('Claude per-launch role enforcement', () => {
     const cwd = join(context.cwd, 'docs');
     await expect(withRoleHookLock(cwd, AbortSignal.abort(), async () => true)).rejects.toMatchObject({ name: 'AbortError' });
     await expect(stat(join(cwd, '.aiwg'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('admits eight 1.3s checks sharing a single channel deadline', async () => {
+    const { context } = await hostFixture();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const deadline = Date.now() + channel.ROLE_REQUEST_MS;
+      await Promise.all(Array.from({ length: 8 }, () => withRoleHookLock(context.cwd, undefined, async () => {
+        vi.setSystemTime(Date.now() + 1300);
+      }, deadline)));
+      expect(deadline - Date.now()).toBe(channel.ROLE_REQUEST_MS - 8 * 1300);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('rejects admission if the final root check exhausts the queue budget', async () => {
+    const { context, ledger } = await hostFixture();
+    const work = vi.fn(async () => true);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const ensure = store.ensureLedgerDirectories;
+      vi.spyOn(store, 'ensureLedgerDirectories').mockImplementationOnce(ensure).mockImplementationOnce(async paths => {
+        await ensure(paths);
+        vi.setSystemTime(Date.now() + 12_000);
+      });
+      await expect(withRoleHookLock(context.cwd, undefined, work)).rejects.toThrow('Timed out waiting');
+      expect(work).not.toHaveBeenCalled();
+      expect(await readdir(ledger.paths().locks)).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('refuses to write receipts or ledger records to an unlocked root after admission', async () => {
+    const { context } = await hostFixture();
+    const next = join(context.cwd, 'external');
+    await mkdir(join(next, 'effects/custom/locks'), { recursive: true });
+    await withRoleHookLock(context.cwd, undefined, async () => {
+      await writeFile(join(context.cwd, '.aiwg-location'), next);
+      await expect(signWorkerRoleAudit(context.cwd, { decision: 'allow' })).rejects.toThrow('root changed after admission');
+    });
+    expect(await readdir(join(next, 'effects'))).toEqual(['custom']);
   });
 
   it('releases the old lock and acquires the new canonical root when the pointer changes while queued', async () => {

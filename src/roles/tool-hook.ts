@@ -9,9 +9,9 @@ import { loadHitlLayers } from '../policy/hitl-config.js';
 import { resolveStorage, FilesystemAdapter, loadStorageConfig, resolveSubsystemRootRuntime } from '../storage/index.js';
 import { formatEntry } from '../activity-log/types.js';
 import { payloadDigest } from '../effects/identity.js';
-import { AUDIT_OPERATION_MS, withAuditSigningOperation } from '../effects/key-source-operation.js';
+import { AUDIT_CLEANUP_MS, withAuditSigningOperation } from '../effects/key-source-operation.js';
 import { effectSession, openLedger } from '../effects/host.js';
-import { ensureLedgerDirectories, resolveLedgerPaths } from '../effects/store.js';
+import { ensureLedgerDirectories, resolveLedgerPaths, withRoleLedgerLocks } from '../effects/store.js';
 import { projectAiwgWritePath, resolveProjectAiwgDir } from '../config/project-artifacts.js';
 import { ensurePrivateDirectory } from '../storage/protected-files.js';
 import { parseRolePatch } from './patch.js';
@@ -34,19 +34,25 @@ async function roleHookLocks(cwd: string, signal?: AbortSignal): Promise<string[
   return [...locks].sort();
 }
 
+const CHANNEL_MS = 17_000;
+const REPLY_MS = 500;
+const MIN_WORK_MS = 3_500; // One full transit load and signature phase.
+
 /** Outermost only: verification, authorization-index and writer locks all run inside. */
 export async function withRoleHookLock<T>(cwd: string, signal: AbortSignal | undefined,
-  work: (signal: AbortSignal) => Promise<T>, requestDeadline = Date.now() + 17_000): Promise<T> {
+  work: (signal: AbortSignal) => Promise<T>, requestDeadline = Date.now() + CHANNEL_MS): Promise<T> {
   signal?.throwIfAborted();
-  // One queue budget including root resolution and retries. Reserve the full
-  // signing operation and 500ms for lock release and the channel reply.
-  const deadline = requestDeadline - AUDIT_OPERATION_MS - 500;
+  // Root resolution, retries and signing share one channel deadline.
+  const signingEnd = Math.min(requestDeadline, Date.now() + CHANNEL_MS) - REPLY_MS;
+  const deadline = signingEnd - AUDIT_CLEANUP_MS - MIN_WORK_MS;
   const retry = Symbol('roots changed');
   let ordered = await roleHookLocks(cwd, signal);
   async function enter(index: number): Promise<T | typeof retry> {
     signal?.throwIfAborted();
     if (index === ordered.length) {
       const current = await roleHookLocks(cwd, signal);
+      const now = Date.now();
+      if (now >= deadline) throw new Error('Timed out waiting for the role hook lock');
       if (current.length !== ordered.length || current.some((path, i) => path !== ordered[i])) {
         ordered = current;
         return retry;
@@ -54,8 +60,10 @@ export async function withRoleHookLock<T>(cwd: string, signal: AbortSignal | und
       // A signing deadline can win its race while a ledger commit is
       // unwinding. Keep both locks until the protected work has settled.
       let pending: Promise<T> | undefined;
-      try { return await withAuditSigningOperation(active => pending = work(active), undefined, signal); }
-      finally { await pending?.catch(() => {}); }
+      try {
+        return await withRoleLedgerLocks(ordered, () =>
+          withAuditSigningOperation(active => pending = work(active), undefined, signal, signingEnd - now));
+      } finally { await pending?.catch(() => {}); }
     }
     const timeoutMs = deadline - Date.now();
     if (timeoutMs <= 0) throw new Error('Timed out waiting for the role hook lock');

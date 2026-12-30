@@ -1,5 +1,6 @@
 import { readPrebuiltExport } from '../../../src/artifacts/fortemi-core-compact.js';
-import { describe, expect, it, vi } from 'vitest';
+import * as fs from 'node:fs/promises';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { getEventListeners } from 'node:events';
 import { randomUUID } from 'node:crypto';
@@ -9,6 +10,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { acquireDirectoryLock, DirectoryLockContentionError } from '../../../src/artifacts/prebuilt-build-lock.js';
+
+vi.mock('node:fs/promises', async original => ({ ...await original<typeof fs>() }));
+afterEach(() => { vi.restoreAllMocks(); });
 
 function deadPid(): number {
   const child = spawnSync(process.execPath, ['-e', ''], { timeout: 5_000, stdio: 'ignore' });
@@ -77,12 +81,11 @@ describe('prebuilt package build lock', () => {
     },
   );
 
-  it.each(['missing', 'empty'])('reclaims a %s owner only after the publication grace period', async kind => {
+  it('reclaims a missing owner only after the publication grace period', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-unpublished-'));
     const lock = path.join(root, 'role-hook.lock');
     try {
       await mkdir(lock);
-      if (kind === 'empty') await writeFile(path.join(lock, 'owner'), '');
       const options = { reclaimDeadOwner: true, timeoutMs: 0 };
       await expect(acquireDirectoryLock(lock, options)).rejects.toBeInstanceOf(DirectoryLockContentionError);
       const stale = new Date(Date.now() - 3000);
@@ -94,19 +97,72 @@ describe('prebuilt package build lock', () => {
     } finally { await rm(root, { recursive: true, force: true }); }
   });
 
-  it('does not recursively reclaim a busy recovery guard under contention', async () => {
+  it.each(['dead', 'missing', 'live', 'empty'])('handles a %s recovery guard without nesting guards', async kind => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-recovery-'));
-    const lock = path.join(root, 'role-hook.lock');
+    const lock = path.join(root, 'role-hook.lock'), guard = lock + '.recovery';
     try {
       const token = `${deadPid()}:${randomUUID()}:${os.hostname()}`;
-      for (const dir of [lock, lock + '.recovery']) {
-        await mkdir(dir);
-        await writeFile(path.join(dir, 'owner'), token);
+      await mkdir(lock);
+      await writeFile(path.join(lock, 'owner'), token);
+      await mkdir(guard);
+      if (kind !== 'missing') await writeFile(path.join(guard, 'owner'), kind === 'dead' ? token
+        : kind === 'empty' ? '' : `${process.pid}:${randomUUID()}:${os.hostname()}`);
+      const stale = new Date(Date.now() - 3000);
+      await utimes(guard, stale, stale);
+      const attempts = vi.spyOn(fs, 'mkdir');
+      const pending = acquireDirectoryLock(lock, { reclaimDeadOwner: true, timeoutMs: 0 });
+      if (kind === 'live' || kind === 'empty') {
+        await expect(pending).rejects.toBeInstanceOf(DirectoryLockContentionError);
+        expect(await readFile(path.join(lock, 'owner'), 'utf8')).toBe(token);
+      } else {
+        const release = await pending;
+        await release();
+        expect(await readdir(root)).toEqual([]);
       }
-      await Promise.all(Array.from({ length: 8 }, () => expect(acquireDirectoryLock(lock,
-        { reclaimDeadOwner: true, timeoutMs: 0 })).rejects.toBeInstanceOf(DirectoryLockContentionError)));
-      expect(await readdir(root)).toEqual(['role-hook.lock', 'role-hook.lock.recovery']);
-      expect(await readFile(path.join(lock, 'owner'), 'utf8')).toBe(token);
+      expect(attempts.mock.calls.flat()).not.toContain(guard + '.recovery');
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it.each(['publish', 'disappear'])('treats a last-moment ownerless directory race as contention (%s)', async race => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-unpublished-'));
+    const lock = path.join(root, 'role-hook.lock'), owner = path.join(lock, 'owner');
+    const token = `${process.pid}:${randomUUID()}:${os.hostname()}`;
+    try {
+      await mkdir(lock);
+      const stale = new Date(Date.now() - 3000);
+      await utimes(lock, stale, stale);
+      const remove = fs.rmdir;
+      vi.spyOn(fs, 'rmdir').mockImplementationOnce(async dir => {
+        expect(dir).toBe(lock);
+        if (race === 'publish') await writeFile(owner, token);
+        else await remove(dir);
+        return remove(dir);
+      });
+      await expect(acquireDirectoryLock(lock, { reclaimDeadOwner: true, timeoutMs: 0 }))
+        .rejects.toBeInstanceOf(DirectoryLockContentionError);
+      if (race === 'publish') expect(await readFile(owner, 'utf8')).toBe(token);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it.each(['before', 'after'])('refuses a replacement lease %s atomic publication', async when => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-publication-'));
+    const lock = path.join(root, 'role-hook.lock'), owner = path.join(lock, 'owner');
+    const replacement = `${process.pid}:${randomUUID()}:${os.hostname()}\n`;
+    try {
+      const publish = fs.link;
+      vi.spyOn(fs, 'link').mockImplementationOnce(async (temp, destination) => {
+        expect(destination).toBe(owner);
+        await expect(readFile(owner)).rejects.toMatchObject({ code: 'ENOENT' });
+        expect(await readFile(temp, 'utf8')).toMatch(new RegExp('^' + process.pid + ':'));
+        if (when === 'after') await publish(temp, destination);
+        await rm(lock, { recursive: true });
+        await mkdir(lock);
+        await writeFile(owner, replacement);
+        if (when === 'before') await publish(temp, destination);
+      });
+      await expect(acquireDirectoryLock(lock, { timeoutMs: 0 })).rejects.toBeInstanceOf(DirectoryLockContentionError);
+      expect(await readFile(owner, 'utf8')).toBe(replacement);
+      expect(await readdir(root)).toEqual(['role-hook.lock']);
     } finally { await rm(root, { recursive: true, force: true }); }
   });
 

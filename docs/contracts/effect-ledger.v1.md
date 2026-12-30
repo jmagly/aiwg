@@ -570,11 +570,12 @@ Ledger locks are same-host directory locks under `locks/<name>.lock`. Names
 include `writer-<writer-id>`, `checkpoint`, `keyring`, `authorization-index` and
 `role-hook`. The `owner` file records the PID, a random token and the hostname.
 A role hook can reclaim its outer lock after confirming the local owner is dead
-or the owner file is still missing or empty after two seconds. Writers and
+or the owner file is still missing after two seconds. Writers and
 authorization consumers require explicit operator recovery for their own locks.
 The following rules apply to manual recovery.
 
-- The owner MUST be dead (`ESRCH`). A live owner is refused. On Linux, a live
+- The owner MUST be dead (`ESRCH`) or the file still missing after two seconds.
+  A live owner is refused. On Linux, a live
   PID whose process started after the owner file was written is a reused PID
   and is refused. A malformed or unreadable owner file, or a PID that cannot be
   signalled (`EPERM`), is unverifiable and refused.
@@ -582,8 +583,10 @@ The following rules apply to manual recovery.
   the inspected owner. A guard directory serializes concurrent recoveries.
 - The recovery appends a signed intent of kind `x.aiwg.ledger-lock-recovery`
   (target `x-aiwg:effects/<subsystem>/locks/<name>`, context `{lock, ownerPid,
-  ownerDigest}` where `ownerDigest` is the SHA-256 of the owner file value),
-  re-checks that the same dead owner still holds the lock, removes it, and
+  ownerDigest}` where `ownerDigest` is the SHA-256 of the owner file value).
+  For a missing owner, the digest binds the directory identity and modification
+  time and `ownerPid` is omitted. Recovery re-checks the observation,
+  removes the lock, and
   appends `completed` once the lock-state verifier reports `present`. A
   recovery of the CLI's own writer lock appends under the `lock-recovery`
   writer.

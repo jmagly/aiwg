@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, utimes, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,6 +33,7 @@ describe('effect ledger recovery uses the directory lock writer contract', () =>
     expect(await inspectLedgerLock(ledger, lock)).toMatchObject({ state: 'dead' });
     expect(await recoverStaleLedgerLock(ledger, lock, { authorize: async () => false }))
       .toMatchObject({ outcome: 'not-authorized' });
+    if (lock === 'role-hook') abandonedLock(join(ledger.paths().locks, lock + '.lock.recovery'));
     const recovered = await recoverStaleLedgerLock(ledger, lock, { authorize: async () => true });
     expect(recovered)
       .toMatchObject({ outcome: 'recovered', verification: { result: 'present' }, completed: { phase: 'completed' } });
@@ -42,6 +43,23 @@ describe('effect ledger recovery uses the directory lock writer contract', () =>
     expect(stored.records.map(record => record.phase)).toEqual(['intent', 'completed']);
     expect(stored.records[1].recordHash).toBe(recovered.completed!.recordHash);
     expect(await verifyLedger(h.ledger())).toMatchObject({ ok: true, records: 2, failures: [] });
+  });
+
+  it.each(['writer-writer-a', 'authorization-index'])('requires approval to reclaim an unpublished %s', async lock => {
+    const ledger = h.ledger();
+    const dir = join(ledger.paths().locks, lock + '.lock');
+    await ensureLedgerDirectories(ledger.paths());
+    await mkdir(dir);
+    const authorize = vi.fn(async () => true);
+    expect(await recoverStaleLedgerLock(ledger, lock, { authorize })).toMatchObject({ outcome: 'refused' });
+    expect(authorize).not.toHaveBeenCalled();
+    const stale = new Date(Date.now() - 3000);
+    await utimes(dir, stale, stale);
+    expect(await recoverStaleLedgerLock(ledger, lock, { authorize: async () => false })).toMatchObject({ outcome: 'not-authorized' });
+    expect(await recoverStaleLedgerLock(ledger, lock, { authorize })).toMatchObject({
+      outcome: 'recovered', inspection: { reason: 'owner-missing' }, completed: { phase: 'completed' },
+    });
+    expect(await verifyLedger(ledger)).toMatchObject({ ok: true, records: 2 });
   });
 
   it('refuses a real live owner and a remote dead PID without probing the remote PID', async () => {

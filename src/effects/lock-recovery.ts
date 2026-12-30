@@ -21,10 +21,10 @@ import { bindHostAcceptance, requiresHostAcceptance } from './host-registry/host
  * @see docs/contracts/effect-ledger.v1.md "Stale lock recovery"
  */
 
-import { lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { lstat, readdir, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { hostname } from 'node:os';
-import { acquireDirectoryLock, DirectoryLockContentionError, parseDirectoryLockOwner } from '../artifacts/prebuilt-build-lock.js';
+import { abandonedDirectory, acquireRecoveryGuard, DirectoryLockContentionError, parseDirectoryLockOwner, removeEmptyLock } from '../artifacts/prebuilt-build-lock.js';
 import { EFFECT_EXIT_CODES, EffectLedgerError, usageError, type EffectExitCode } from './errors.js';
 import { payloadDigest, sha256Digest } from './identity.js';
 import { EffectLedger, lookupEffect, recordIntent, recordOutcome, recordReconciled, type EffectReceipt } from './ledger.js';
@@ -48,10 +48,10 @@ export interface LedgerLockInspection {
   lock: string;
   held: boolean;
   state?: LedgerLockOwnerState;
-  /** `owner-dead`, `owner-other-host`, `owner-live`, `owner-pid-reused`, `owner-unreadable`, `owner-malformed`, `owner-permission-denied` or `not-held`. */
+  /** `owner-dead`, `owner-missing`, `owner-other-host`, `owner-live`, `owner-pid-reused`, `owner-unreadable`, `owner-malformed`, `owner-permission-denied` or `not-held`. */
   reason: string;
   pid?: number;
-  /** `sha256:` over the owner file value. The value itself is never returned. */
+  /** `sha256:` over the owner file value or abandoned directory identity. The value itself is never returned. */
   ownerDigest?: string;
   lockedAt?: string;
 }
@@ -130,7 +130,10 @@ async function inspectAt(paths: LedgerPaths, lock: string): Promise<LedgerLockIn
       return { lock, held: true, state: 'unverifiable', reason: 'owner-malformed' };
     }
     token = (await readFile(ownerFile, 'utf8')).trim();
-  } catch {
+  } catch (error) {
+    const missing = (error as NodeJS.ErrnoException).code === 'ENOENT' && abandonedDirectory(info);
+    if (missing) return { lock, held: true, state: 'dead', reason: 'owner-missing',
+      ownerDigest: sha256Digest(missing), lockedAt: info.mtime.toISOString() };
     return { lock, held: true, state: 'unverifiable', reason: 'owner-unreadable' };
   }
   const owner = parseDirectoryLockOwner(token);
@@ -224,10 +227,10 @@ export async function recoverStaleLedgerLock(ledger: EffectLedger, lock: string,
   });
   const first = await inspectAt(paths, lock);
   if (!first.held) return refuse('not-held', first, EFFECT_EXIT_CODES.absent);
-  const guard = join(paths.locks, RECOVERY_GUARD);
-  try { await mkdir(guard, { mode: 0o700 }); }
+  let releaseGuard;
+  try { releaseGuard = await acquireRecoveryGuard(join(paths.locks, RECOVERY_GUARD)); }
   catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return refuse('recovery-in-progress', first, EFFECT_EXIT_CODES.conflict);
+    if (error instanceof DirectoryLockContentionError) return refuse('recovery-in-progress', first, EFFECT_EXIT_CODES.conflict);
     throw error;
   }
   try {
@@ -242,7 +245,7 @@ export async function recoverStaleLedgerLock(ledger: EffectLedger, lock: string,
 
     const recorder = recoveryWriter(ledger, lock);
     await (await recorder.signer()).dispose();
-    const context = { lock, ownerPid: inspection.pid!, ownerDigest: inspection.ownerDigest! };
+    const context = { lock, ...(inspection.pid === undefined ? {} : { ownerPid: inspection.pid }), ownerDigest: inspection.ownerDigest! };
     const digest = payloadDigest({ schemaVersion: 'aiwg.effect.lock-recovery.v1', ...context, authorizedBy: 'operator' });
     const identity = { kind: LOCK_RECOVERY_KIND, target: lockRecoveryTarget(ledger.scope, lock), context };
     const intent = await recordIntent(recorder, { ...identity, payloadDigest: digest, links: options.links });
@@ -251,7 +254,7 @@ export async function recoverStaleLedgerLock(ledger: EffectLedger, lock: string,
     // the final owner comparison and removal with that same recovery guard.
     let release;
     if (lock === 'role-hook') {
-      try { release = await acquireDirectoryLock(`${lockDir(paths, lock)}.recovery`, { timeoutMs: 0, reclaimDeadOwner: false }); }
+      try { release = await acquireRecoveryGuard(`${lockDir(paths, lock)}.recovery`); }
       catch (error) {
         if (error instanceof DirectoryLockContentionError) return { ...refuse('recovery-in-progress', inspection, EFFECT_EXIT_CODES.conflict), effectId: intent.effectId, intent };
         throw error;
@@ -262,7 +265,11 @@ export async function recoverStaleLedgerLock(ledger: EffectLedger, lock: string,
       if (recheck.held && (recheck.state !== 'dead' || recheck.ownerDigest !== inspection.ownerDigest)) {
         return { ...refuse('refused', recheck, EFFECT_EXIT_CODES.conflict), effectId: intent.effectId, intent };
       }
-      if (recheck.held) await rm(lockDir(paths, lock), { recursive: true });
+      if (recheck.held) {
+        const dir = lockDir(paths, lock);
+        if (recheck.pid !== undefined) await unlink(join(dir, 'owner'));
+        if (!await removeEmptyLock(dir)) return { ...refuse('refused', recheck, EFFECT_EXIT_CODES.conflict), effectId: intent.effectId, intent };
+      }
     } finally { await release?.(); }
 
     const found = await lookupEffect(recorder, intent.effectId);
@@ -287,6 +294,6 @@ export async function recoverStaleLedgerLock(ledger: EffectLedger, lock: string,
     if (error instanceof EffectLedgerError) throw error;
     throw new EffectLedgerError('internal', 'Effect ledger lock recovery failed', 'lock-recovery-failed');
   } finally {
-    await rm(guard, { recursive: true, force: true });
+    await releaseGuard();
   }
 }

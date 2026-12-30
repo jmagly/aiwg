@@ -257,7 +257,7 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
       await appendSegmentLine(paths, ledger.writer, line);
       await clearPending(paths, ledger.writer);
     } else {
-      await appendSegmentLine(paths, ledger.writer, line);
+      await appendSegmentLine(paths, ledger.writer, line, signal);
       markSourceRecorded(key);
     }
     return { line };

@@ -1,4 +1,7 @@
 // Exercise the host provider factory with protected synthetic inputs and a real local TLS signer.
+import { setTimeout as sleep } from 'node:timers/promises';
+import { withRoleHookLock } from '../../../src/roles/tool-hook.js';
+import { operationSignerProvider } from '../../../src/effects/key-source-operation.js';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -47,6 +50,21 @@ it('dispatches a registered transit signer through the existing factory', async 
   finally { await handle.dispose(); }
   expect(fixture.operations).toEqual(['GET /v1/transit/keys/ledger', 'POST /v1/transit/sign/ledger']);
 });
+it('shares one registered transit load and seven signatures within the role channel deadline', async () => {
+  fixture.state.intercept = async path => {
+    await sleep(path.includes('/keys/') ? 1100 : 900);
+    return false;
+  };
+  await withRoleHookLock(home, undefined, async () => {
+    for (let i = 0; i < 7; i++) {
+      const handle = await operationSignerProvider(registeredKeyProvider(session), home).load();
+      await signVerifiedBytes(handle, Buffer.from(String(i)), handle);
+      await handle.dispose();
+    }
+  });
+  expect(fixture.operations).toEqual(['GET /v1/transit/keys/ledger', ...Array(7).fill('POST /v1/transit/sign/ledger')]);
+});
+
 it('refuses registry drift after an awaited metadata request', async () => {
   fixture.state.intercept = path => { if (path.includes('/keys/')) state.view.digest = 'generation-2'; return false; };
   await expect(registeredKeyProvider(session).load()).rejects.toMatchObject({ reason: 'transit-configuration' });

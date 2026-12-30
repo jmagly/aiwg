@@ -27,7 +27,7 @@ export async function transitHttpsFixture(privateKey = generateKeyPairSync('ed25
         keys: { '1': { public_key: publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64') } } } as any,
       login: { auth: { client_token: 'synthetic-owned-token', lease_duration: 60, renewable: false } } as any,
       signature: undefined as any,
-      intercept: (_path: string, _response: ServerResponse): boolean => false,
+      intercept: (_path: string, _response: ServerResponse): boolean | Promise<boolean> => false,
     };
     const server = createServer({ key: await readFile(join(directory, 'server.key')), cert: await readFile(join(directory, 'server.pem')) }, async (req, res) => {
       const path = req.url!;
@@ -35,7 +35,7 @@ export async function transitHttpsFixture(privateKey = generateKeyPairSync('ed25
       connections.push(String(req.headers.connection));
       const chunks: Buffer[] = [];
       try { for await (const chunk of req) chunks.push(Buffer.from(chunk)); } catch { return; }
-      if (state.intercept(path, res)) return;
+      if (await state.intercept(path, res)) return;
       res.setHeader('content-type', 'application/json');
       if (path === '/v1/auth/approle/login') {
         const body = JSON.parse(Buffer.concat(chunks).toString());
