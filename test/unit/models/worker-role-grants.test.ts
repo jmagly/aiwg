@@ -60,6 +60,25 @@ describe('role named grants and bootstrap', () => {
     const { grants } = await roleWorkspaceGrants(context);
     expect(grants.map((g: any) => g.source).sort()).toEqual(['docs/plain', 'future/plain', 'nested/plain'].map(name => join(cwd, name)));
   });
+  it('refuses protected directory grants while respecting inherited scope and subtree exclusions', async () => {
+    const cwd = await fixture(), keys = join(cwd, 'docs/keys');
+    const context = { cwd, briefPath: join(cwd, 'brief'), finalPath: join(cwd, 'result'),
+      accessRole: { name: 'ops', bundlePath: join(cwd, 'bundle') },
+      permissions: { sandbox: 'workspace-write', allowedPaths: ['docs/**'], inheritedAllowedPaths: ['docs/plain'] },
+      hiddenAuthorityPaths: [keys] };
+    await mkdir(keys, { recursive: true });
+    await writeFile(join(cwd, 'docs/plain'), 'ordinary');
+    await writeFile(context.briefPath, '---\nallowedPaths: [docs/**]\nscopePolicy: reject\n---\n');
+    const plain = [{ source: join(cwd, 'docs/plain'), target: join(cwd, 'docs/plain'), writable: true }];
+    expect((await roleWorkspaceGrants(context)).grants).toEqual(plain);
+    for (const pattern of ['docs/keys', 'docs/keys/**']) {
+      context.permissions.inheritedAllowedPaths = [pattern];
+      await expect(roleWorkspaceGrants(context)).rejects.toThrow('overlaps a private key');
+    }
+    context.permissions.inheritedAllowedPaths = ['docs/**'];
+    await writeFile(context.briefPath, '---\nallowedPaths: [docs/**]\nforbiddenPaths: [docs/keys/**]\nscopePolicy: reject\n---\n');
+    expect((await roleWorkspaceGrants(context)).grants).toEqual(plain);
+  });
   it('projects regular file and directory masks onto every read-only alias and rejects writable ancestors', async () => {
     const source = await fixture(), file = join(source, 'key');
     await writeFile(file, 'fixture'); await mkdir(join(source, 'hidden'));

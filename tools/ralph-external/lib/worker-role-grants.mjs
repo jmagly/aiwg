@@ -101,12 +101,17 @@ export async function roleWorkspaceGrants(context) {
   const ceilings = [context.permissions.allowedPaths, scope.allowedPaths, context.permissions.inheritedAllowedPaths].filter(Boolean);
   const forbidden = [...scope.forbiddenPaths, ...scope.runtimeExcludes, ...workerRuntimeExcludes,
     ...context.permissions.forbiddenPaths ?? [], ...workerRoleRuntimeForbidden(context, { includeSiblingPatterns: false })];
+  const hidden = (context.hiddenAuthorityPaths ?? []).map(roleMountPath);
   const excluded = ['.aiwg', '.git', '.aiwg-location', 'node_modules', '.ssh', '.gnupg',
     ...[artifactRoot, context.briefPath, context.accessRole.bundlePath, context.settingsPath,
       context.finalPath, `${context.finalPath}.last-message`, `${context.finalPath}.stdout`, `${context.finalPath}.stderr`,
-      `${context.finalPath}.worker-brief`, ...context.hostRecordPaths ?? [], ...(context.hiddenAuthorityPaths ?? []).map(roleMountPath)]
+      `${context.finalPath}.worker-brief`, ...context.hostRecordPaths ?? [], ...hidden]
       .filter(Boolean).map(file => relative(cwd, file)).filter(path => path && !path.startsWith('../'))];
-  const allowed = path => ceilings.every(patterns => patterns.some(pattern => glob(pattern, path))) && !forbidden.some(pattern => glob(pattern, path));
+  const allowed = (path, directory = false) => {
+    // A directory can be named directly or by a subtree pattern such as docs/keys/**.
+    const matches = pattern => glob(pattern, path) || directory && glob(pattern, `${path}/`);
+    return ceilings.every(patterns => patterns.some(matches)) && !forbidden.some(matches);
+  };
   // Prove coverage of *future* descendants, not just the entries present today.
   // A trailing ** matched at the directory slash accepts every possible suffix.
   const covers = path => ceilings.every(patterns => patterns.some(pattern => pattern.endsWith('**') && glob(pattern, `${path}/`)));
@@ -125,7 +130,14 @@ export async function roleWorkspaceGrants(context) {
     let regular = true;
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const file = join(dir, entry.name), path = relative(cwd, file);
-      if (excluded.includes(path)) { regular = false; continue; }
+      if (excluded.includes(path)) {
+        // Refuse an in-scope authority directory before pruning it. Hidden files
+        // and future paths still block compaction without exposing their parent.
+        if (entry.isDirectory() && hidden.includes(file) && allowed(path, true)) {
+          throw new Error('Role grant overlaps a private key, credential directory or SSH/GPG home');
+        }
+        regular = false; continue;
+      }
       // Other launches' settings/argument files are control-plane inputs, and
       // argument files can contain explicitly allowed vendor environment values.
       if (/^\.shell-[a-f0-9]{64}$/.test(entry.name)
