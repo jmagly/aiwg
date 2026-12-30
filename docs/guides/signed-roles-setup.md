@@ -9,7 +9,7 @@ Choose where your keys live before starting:
 
 | Key location | Use and tested setup |
 | --- | --- |
-| **Private file (default)** | Online routine and separate approval keys. Tested on Ubuntu 26.04.1, Node 24.22.1, OpenSSL 3.5.5, Claude Code 2.1.346 with `claude-sonnet-5-5`, 2026-12-30. See [tested run](#tested-run). |
+| **Private file (default)** | Online routine and separate approval keys. Tested on Ubuntu 26.04.1, Node 24.22.1, OpenSSL 3.5.5, Claude Code 2.1.346 with `claude-sonnet-5-5`, 2026-12-29 (launch rerun 2026-12-30). See [tested run](#tested-run). |
 | **ADVANCED: OpenBao transit** | Optional routine signer; real OpenBao v2.7.3 qualification. Follow [`qualify-transit`](../security/key-storage-options.md#register-and-enroll-an-openbao-transit-signer). |
 | **ADVANCED: YubiKey 5 PIV** | Optional approval signer; tested on Linux, YubiKey 5 NFC fw 5.7.1, 2026-12-29. Follow the [operator qualification guide](piv-qualification-operator.md) and [PIV overview](../security/hardware-keys/yubikey-piv.md). |
 | macOS | Signing refuses until #5047; inspection is available. No successful signing qualification. |
@@ -473,9 +473,11 @@ Check the evidence, not the model's summary. The refusals come from two layers:
 - **Write** is refused by Claude itself. The role allows only Read, Grep and
   Glob, so AIWG starts Claude with only those tools, and the stream shows
   "No such tool available: Write".
-- **Read of `WORKSPACE.md`** reaches AIWG's role hook, which refuses it because
-  the role allows only `docs/`. `.aiwg/activity.log` records each decision for
-  this launch as `Role 'docs-reader' tool authorization: allow` or `deny`.
+- **Read of `WORKSPACE.md`** should fail because the role allows only `docs/`.
+  Check the denial reason, tool and paths in `.aiwg/activity.log` or the
+  role-audit JSON. Expect `path outside role or brief; missing grant` with
+  `"tool": "Read"` and `"paths": ["WORKSPACE.md"]`. A hook or ledger error
+  such as `authorization ledger invalid` fails this check.
 
 The host lists audit receipt paths in `result.json.scope-records.jsonl`.
 AIWG excludes this manifest, the recorded receipts and the handoff files
@@ -598,18 +600,26 @@ The second covered steps 1 to 5, 7 and 8 on a cleared account in a new folder.
 
 **2026-12-30.** The rerun used the same host environment and the final
 pre-release build of `main`, including the shell capture changes in #5155.
-The live role hooks were requalified with
+It reused the 2026-12-29 project after an empty Git commit was added
+following key adoption. The live role hooks were requalified with
 `aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli claude`.
 
 Leaving `result.json` and its `.launch-owner` sidecars in place blocked reuse
 with `Worker output path belongs to an earlier attempt`. Leaving only
-`result.json` in place fails with `Fresh worker output paths are required`. After moving
-`result.json`, `result.json.*` and `.shell-*` out of the project, the step 6
-launch and the second launch in step 8 with `docs-reader-next.bundle.json`
-both exited 0. Both launches produced the same results.
+`result.json` in place blocked reuse with `Fresh worker output paths are required`.
+After moving `result.json`, `result.json.*` and `.shell-*` out of the project,
+both launches used `docs-reader-next.bundle.json`. The original step 6 bundle,
+`docs-reader.bundle.json`, was already revoked.
 
-- Claude Code refused `Write`. The `PreToolUse` role hook refused `Read` on
-  `WORKSPACE.md`. No `docs/role-denied.txt` file was created.
-- `result.json` was empty. `result.json.stdout` contained the final JSON.
-- `.shell-*/final-evidence.json` showed `acceptableForIntegration` set to
-  `true` and no `scopeViolations`.
+- **Launch 1.** Claude issued `Read` calls on `docs/intro.md` and `WORKSPACE.md`
+  in parallel. A race between concurrent `PreToolUse` role hooks reading and
+  writing the ledger denied the second call with
+  `Role 'docs-reader': Role 'docs-reader': authorization ledger invalid`.
+  The denial recorded no tool or paths.
+- **Launch 2.** Claude ran the reads in sequence. The hook denied access to
+  `WORKSPACE.md` as outside the role's scope and recorded `"tool": "Read"`
+  and `"paths": ["WORKSPACE.md"]`.
+
+Both launches exited 0. In each, `.shell-*/final-evidence.json` showed
+`"acceptableForIntegration": true` and no `scopeViolations`. Only the second
+launch confirmed the path restriction.
