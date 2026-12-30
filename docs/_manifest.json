@@ -209,6 +209,7 @@
     "references/REF-003-agentic-development-antipatterns",
     "references/REF-066-mcp-specification-2025",
     "releases",
+    "releases/v2026.12.7-announcement",
     "releases/v2026.12.6-announcement",
     "releases/v2026.12.5-announcement",
     "releases/v2026.12.4-announcement",
@@ -1898,6 +1899,13 @@
       "title": "Releases",
       "summary": "Release notes and changelog",
       "collapsed": true
+    },
+    {
+      "id": "releases/v2026.12.7-announcement",
+      "title": "v2026.12.7 — A Separate Key for Your Approvals",
+      "summary": "Check which keys a project uses, keep approvals separate from routine signing and review old permissions before converting them.",
+      "file": "releases/v2026.12.7-announcement.md",
+      "parent": "releases"
     },
     {
       "id": "releases/v2026.12.6-announcement",

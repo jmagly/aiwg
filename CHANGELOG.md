@@ -7,18 +7,49 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+## [2026.12.7] - 2026-12-30
+
+You can now check which keys a project uses and keep your approval key separate from the one that signs everyday records. AIWG also asks before converting old permissions and tells you when it can't repair a project skill's header.
+
+File keys are still the default. You can use one key file for everyday records and a separate key file for approvals.
+
 ### Added
 
+- **A signing key check for each project (#5042, #5051, #5123).** `aiwg effect keys status --workspace "$PWD"` shows where the keys are kept, whether they work and what they can approve. It changes nothing. Each machine now records which keys each project may use. If an older project needs to register its key, the check prints the [adoption command](docs/security/artifact-trust-operations.md#adopt-after-upgrading).
+- **Separate keys for approvals (#5074, #5138).** With [strict approvals](docs/security/artifact-trust-operations.md#enable-strict-independent-approvals), the key that signs routine records cannot approve work. Switching to strict approvals is one-way. The preview lists earlier grants that need approval again.
+- **Hardware signing with a YubiKey 5 (PIV) is a new advanced option for approvals.** Qualify your key on a supported Linux machine. Each approval needs a PIN and a touch. If an OS update changes a pinned library, you must requalify your hardware setup (#5140).
+- **OpenBao transit is an advanced option for routine signing (#5067, #5136).** Once you qualify the setup, OpenBao signs records on the server and the private key stays there. Strict approvals still need a separate key. See [key storage options](docs/security/key-storage-options.md).
+- **More than one key for a role (#5054, #5118).** You can name several registered keys in one delegation, inspect the proposed trust root before signing it and [replace an expired root](docs/security/artifact-trust-operations.md#repin-an-expired-accepted-root).
+- **[Set up signed roles for the first time](docs/guides/signed-roles-setup.md) (#5033).** The guide shows how to use the default private key files, qualify live role hooks, revoke a role and replace an approval key. The walkthrough was tested end to end with Claude Code and the shell capture changes in #5155.
 - [Venice reviews through Pi](docs/getting-started/worker-dispatch.md#optional-venice-reviews-through-pi) support DeepSeek V4.1 Flash with Pi 1.12.0 (#5154). Paid dispatch requires a project data class that allows remote processing and records a per-token billing attempt before launch.
 
 ### Changed
 
+- **AIWG asks before converting old permissions (#5018).** `aiwg steward permissions migrate --apply` shows every change and asks in the terminal before writing. It stops without a terminal, and `--yes` cannot approve it. If your policy requires signed approval, use the [adoption plan](docs/configuration/hitl-authorization.md#move-an-older-project-to-the-current-authorization-model).
+- **Linked Git worktrees inherit repository access (#5043).** A listed repository's permissions now apply to its linked worktrees. Set `"worktrees": "none"` to turn this off or [list the actions to keep](docs/security/repo-access-manifest.md#linked-git-worktrees).
+- **Claude Code keeps its own commands (#5027).** Eight AIWG skills now have an `aiwg-` prefix so that commands such as `/config` and `/export` work again. Updates replace unchanged AIWG copies and flag edited ones for review.
+- AIWG no longer installs the obsolete `aiwg-permissions` hook, which had no effect in current Claude Code (#5019).
+- `aiwg doctor` runs its discovery checks together. The CLI compiles shared validators on first use (#5082, #5089).
+- Removed internal host names and paths from shipped defaults and examples. The OpenBao commit-signing helper now needs `BAO_CACERT` or the Git setting `aiwg.vault.cacert` (#5106, #5115).
 - [Antigravity direct workers](docs/providers/antigravity-direct.md) now accept agy 1.6.5 in version checks and support Gemini Carbon and Helium effort suffixes (#5149). Coding defaults to Neon Medium. Argon remains available on supported 1.5.x versions only. Worker selection excludes Claude and Anthropic models. Live dispatch remains unqualified.
 - After upgrading, requalify approvals for Claude, Codex, or Muse worker profiles that bind external audit controls (`audit.support: external`). The shared worker planning and policy modules included in those approvals changed.
 
 ### Fixed
 
-- **Signed-role workers start and finish on a clean install (#5155).** A worker launched with a signed role was refused before it started ("Role grant overlaps a private key"), could not reach the user service manager, was blamed for files AIWG itself wrote during the run, and was refused by the shell handoff. All four are fixed: the worker runs, the role's limits apply, and the run's scope check passes.
+- **Project skills with a bad header (#5017, #5142).** AIWG repairs unquoted names and descriptions when it can, keeping standalone comments and Windows line endings. Otherwise it names the file and explains the fix. It never guesses at tools or permissions.
+- **Signed-role workers start and finish on a clean install (#5155).** The shell handoff now applies the role's limits, reaches the user service manager and returns the result. Workers no longer get blamed for files AIWG wrote or for unchanged edits that predate the run.
+- **Clearer role refusals (#5020).** AIWG names the missing tool, path, category or approval. For a path, it says whether the role, the task brief or both left it out.
+- A key presented in two formats can no longer count as two signers. A role's file paths cannot name another role (#5026).
+- `aiwg effect keys init` now stops on a Linux keychain connection error. It could replace a key it could not read (#5042).
+- An installed copy of AIWG works on hosts with Node but no npm. Operations that need npm stop before making changes (#5124).
+- Gitea projects with more than 50 labels, milestones or open issues now see every page (#5025).
+- Searches of your own index keep words such as "agent" and "skill". Read-only `index` and `ops` commands no longer add entries to the activity log (#5068, #5069).
+- Repaired broken links in shipped skills, templates and documentation. CI now checks those links (#5111).
+
+### Known limits
+
+- Signing requires a supported Linux host and local storage. Windows and containers are unsupported. macOS signing has yet to be qualified. YubiKey qualification covers the tested device, host, Node version and kernel only.
+- Existing OS keychain keys can be adopted for routine signing. AIWG still refuses new keychain entries.
 
 ## [2026.12.6] - 2026-12-13
 
