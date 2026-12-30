@@ -7,7 +7,7 @@
     "packageVersion": "1",
     "modulePath": "lib/antigravity-adapter.mjs",
     "interfaceVersion": 1,
-    "sha256": "sha256:550ac75316793e62945cba9c4871ecd1fcffc63d2d3dfe96a9891a2a6b6e4391",
+    "sha256": "sha256:c42bb6df26fe51a248b15c6b4bbfa1fa3afe0d4821406b1440be2c8be62db530",
     "adapterIds": ["antigravity"],
     "platforms": ["linux"]
   }

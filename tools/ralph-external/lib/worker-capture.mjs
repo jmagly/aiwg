@@ -8,6 +8,7 @@ import { invocationRecordLimit, withWorkerPath } from './worker-inputs.mjs';
 import { observeWorkerQuotaCapture } from './worker-quota-capture.mjs';
 import { importImpl } from '../../_resolve-impl.mjs';
 
+const { isVeniceModel } = await importImpl(import.meta.url, 'models/worker-receipts.mjs');
 const hash = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 const reservationPath = filename => `${filename}.launch-owner`;
 const directoryPath = runDir => join(dirname(runDir), `.captures-${basename(runDir)}`);
@@ -103,6 +104,14 @@ async function digestFile(filename, expectedMode) {
   });
 }
 
+// Part of the mandatory pre-spawn invocation receipt. A reservation records
+// an attempt, not evidence of completed inference or measured token counts.
+export function workerBillingRecord(selected, role) {
+  if (!isVeniceModel(selected?.inferenceProvider, selected?.model)) return {};
+  return { usage: { billing: 'per-token', event: 'dispatch-attempt', at: new Date().toISOString(),
+    provider: 'venice', model: selected.model, role, effort: selected.effort.value } };
+}
+
 export class WorkerCaptureOwner {
   constructor({ runDir, paths, captures, inspect, invocationId }) {
     Object.assign(this, { runDir, paths, captures, inspect, invocationId });
@@ -117,6 +126,7 @@ export class WorkerCaptureOwner {
     return async (runDir, name, value, inspect) => {
       if (name === 'invocation.json') {
         value.captureDirectory = this.directory;
+        Object.assign(value, workerBillingRecord(value.selected, value.role));
         serializeWorkerRecord(name, value);
         // Exclusive even if a conductor has deleted the old mutable run directory.
         try { await withWorkerPath(this.directory, target => mkdir(target, { mode: 0o700 })); }

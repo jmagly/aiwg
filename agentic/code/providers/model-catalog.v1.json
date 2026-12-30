@@ -12,7 +12,7 @@
           "observed": false
         },
         "coding": {
-          "id": "gemini-4-argon-medium",
+          "id": "gemini-4-neon-medium",
           "status": "unverified",
           "observed": false
         },
@@ -23,8 +23,8 @@
         }
       },
       "sourceUrl": "https://antigravity.google/docs/cli/overview/",
-      "verifiedAt": "2026-11-19",
-      "evidence": "#4348 supplied agy 1.5.10 models output: gemini-4-neon-low|medium|high|xhigh, gemini-4-argon-low|medium|high|xhigh, gemini-4-hydrogen-low|medium|high|xhigh, gemini-pro-orchestrator-neon. Role pins remain unverified; orchestrator effort support is unknown."
+      "verifiedAt": "2026-12-29",
+      "evidence": "Supplied titan agy 1.6.5 models listing: gemini-4-neon-{low,medium,high,xhigh}, gemini-4-carbon-{low,medium,high}, gemini-helium-{low,medium,high,xhigh}, gemini-4-hydrogen-{low,medium,high,xhigh}, gemini-pro-orchestrator-neon and gemini-pro-orchestrator. Orchestrators lack an evidenced effort mapping. Claude Opus and Sonnet 5.5 are excluded from Antigravity workers. All role pins also appear in the #4348 agy 1.5.10 listing and remain unverified."
     },
     "claude": {
       "roles": {
@@ -242,6 +242,105 @@
           "observed": false
         }
       },
+      "reviewModels": [
+        {
+          "id": "venice/obliteratus-kimi-k3-1-pro",
+          "tier": "premium", "rank": 1,
+          "status": "unverified", "observed": false,
+          "billing": "per-token", "pricingUnit": "USD per 1M tokens",
+          "scores": null, "scoreNote": "Pending. No source provided benchmark or quality scores.",
+          "sourceUrl": "https://api.venice.ai/api/v1/models?type=all", "fetchedAt": "2026-12-29",
+          "snapshot": {
+            "context_length": 1000000,
+            "created": 1796774400,
+            "id": "obliteratus-kimi-k3-1-pro",
+            "object": "model",
+            "owned_by": "venice.ai",
+            "type": "text",
+            "model_spec": {
+              "pricing": {"input": {"usd": 1, "diem": 1}, "cache_input": {"usd": 0.1, "diem": 0.1}, "output": {"usd": 5, "diem": 5}},
+              "availableContextTokens": 1000000,
+              "maxCompletionTokens": 131072,
+              "capabilities": {
+                "optimizedForCode": true,
+                "quantization": "fp4",
+                "supportsAudioInput": false,
+                "supportsFunctionCalling": true,
+                "supportsLogProbs": false,
+                "supportsMultipleImages": true,
+                "maxImages": 10,
+                "supportsReasoning": true,
+                "supportsReasoningEffort": true,
+                "reasoningEffortOptions": ["none", "low", "high", "max"],
+                "defaultReasoningEffort": "high",
+                "supportsResponseSchema": true,
+                "supportsTeeAttestation": false,
+                "supportsE2EE": false,
+                "supportsVideoInput": false,
+                "supportsVision": true,
+                "supportsWebSearch": true,
+                "supportsXSearch": false
+              },
+              "constraints": {"temperature": {"default": 0.95}, "top_p": {"default": 0.95}, "presence_penalty": {"default": 0.1}, "repetition_penalty": {"default": 1.02}},
+              "description": "Obliteratus Kimi K3.1 Pro is an unrestricted variant of Kimi K3.1 Pro, Moonshot AI's flagship multimodal reasoning model and the post-trained successor to Kimi K3, with a 1M-token context window. It is built for long-horizon coding, agentic workflows, financial research, and 3D modeling through CAD code, with no content-filtering guardrails.",
+              "name": "Obliteratus Kimi K3.1 Pro",
+              "modelSource": "https://huggingface.co/OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED",
+              "offline": false,
+              "privacy": "private",
+              "traits": [],
+              "uncensored": true
+            }
+          }
+        },
+        {
+          "id": "venice/deepseek-v4-1-flash-1214-unrestricted",
+          "tier": "standard", "rank": 2,
+          "status": "unverified", "observed": false,
+          "billing": "per-token", "pricingUnit": "USD per 1M tokens",
+          "scores": null, "scoreNote": "Pending. No source provided benchmark or quality scores.",
+          "sourceUrl": "https://api.venice.ai/api/v1/models?type=all", "fetchedAt": "2026-12-29",
+          "snapshot": {
+            "context_length": 1000000,
+            "created": 1797379200,
+            "id": "deepseek-v4-1-flash-1214-unrestricted",
+            "object": "model",
+            "owned_by": "venice.ai",
+            "type": "text",
+            "model_spec": {
+              "pricing": {"input": {"usd": 0.075, "diem": 0.075}, "cache_input": {"usd": 0.00375, "diem": 0.00375}, "output": {"usd": 0.3, "diem": 0.3}},
+              "availableContextTokens": 1000000,
+              "maxCompletionTokens": 131072,
+              "capabilities": {
+                "optimizedForCode": true,
+                "quantization": "fp8",
+                "supportsAudioInput": false,
+                "supportsFunctionCalling": true,
+                "supportsLogProbs": false,
+                "supportsMultipleImages": true,
+                "maxImages": 10,
+                "supportsReasoning": true,
+                "supportsReasoningEffort": true,
+                "reasoningEffortOptions": ["none", "low", "high", "max"],
+                "defaultReasoningEffort": "high",
+                "supportsResponseSchema": true,
+                "supportsTeeAttestation": false,
+                "supportsE2EE": false,
+                "supportsVideoInput": false,
+                "supportsVision": true,
+                "supportsWebSearch": true,
+                "supportsXSearch": false
+              },
+              "description": "DeepSeek V4.1 Flash 1214 Unrestricted works with text and images in a 1M-token context window. It supports adjustable reasoning and function calling.",
+              "name": "DeepSeek V4.1 Flash 1214 Unrestricted",
+              "modelSource": "https://huggingface.co/OBLITERATUS/DeepSeek-V4.1-Flash-1214-OBLITERATED",
+              "offline": false,
+              "privacy": "private",
+              "traits": ["app_default", "default", "function_calling_default"],
+              "uncensored": true
+            }
+          }
+        }
+      ],
       "sourceUrl": "https://github.com/earendil-works/pi/tree/main/packages/coding-agent#providers--models",
       "verifiedAt": "2026-09-04"
     },

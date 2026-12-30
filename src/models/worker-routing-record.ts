@@ -1,6 +1,7 @@
 // Projects an existing qualified worker plan into the common orchestration routing record.
 import type { DelegationRecord } from './delegation.js';
 import { MODEL_WRAPPERS, type ModelRole } from './wrapper-definitions.js';
+import { ownWorkerRoleGuidance } from './worker-selection-policy.js';
 import { workerSelectionTier } from './worker-tier-selection.js';
 import { normalizeModelTier } from './tiers.js';
 import type { ModelRouteRequest, ModelTier } from './types.js';
@@ -14,7 +15,8 @@ export function workerRoutingRecord(orchestrator: DelegationRecord['orchestrator
   const rows = snapshot.catalog.discovery?.instances?.[plan.selected.cli]?.models ?? [];
   const observation = rows.find(row => row.apiModelId === plan.selected!.model || row.id === plan.selected!.model)?.worker;
   if (!observation) throw new Error('Selected worker has no model observation');
-  const tier = workerSelectionTier(guidance.tier, plan.selected.model, observation.pricing);
+  const baseTier = ownWorkerRoleGuidance(plan.policy, guidance.baseRole ?? plan.role)?.tier ?? guidance.tier;
+  const tier = workerSelectionTier(baseTier, plan.selected.model, observation.pricing, guidance.tier);
   if (requestedTier && normalizeModelTier(requestedTier) !== normalizeModelTier(tier)) throw new Error(`Resolved worker tier ${tier} differs from --worker-tier ${requestedTier}`);
   return { version: 1, orchestrator, workerId, role: plan.role, requested_tier: requestedTier ?? null,
     resolved_tier: tier, resolved_model: plan.selected.model,

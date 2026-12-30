@@ -36,7 +36,7 @@ import { workerStdinBytes } from '../../../src/serve/worker-stdin-frame.mjs';
 
 const FAKE = path.resolve('test/fixtures/providers/antigravity/fake-agy.mjs');
 const OBSERVATION = { transport: 'shell', status: 'completed', termination: 'confirmed', exitCode: 0 };
-const VERSION = '>=1.5.10 <1.6.0';
+const VERSION = '>=1.5.10 <1.7.0';
 const MODEL = 'gemini-4-neon-low';
 const MODULE = 'tools/ralph-external/lib/antigravity-adapter.mjs';
 const APPROVED = JSON.parse(readFileSync('test/fixtures/providers/antigravity/approved-module.json', 'utf8'));
@@ -65,6 +65,9 @@ async function installAntigravityPackage(bytes: Buffer) {
   const resolveImpl = path.join(base, '_resolve-impl.mjs');
   await copyFile(path.resolve('tools/_resolve-impl.mjs'), resolveImpl);
   await chmod(resolveImpl, 0o644);
+  const modelHelper = path.resolve('src/models/antigravity-worker-model.ts');
+  await writeFile(path.join(base, 'src/models/antigravity-worker-model.js'),
+    `export * from ${JSON.stringify(modelHelper)};\n`);
   const target = path.resolve('src/models/worker-installation.mjs');
   const relative = path.relative(path.join(base, 'src', 'models'), target);
   await writeFile(path.join(base, 'src', 'models', 'worker-installation.mjs'),
@@ -179,7 +182,7 @@ describe('Antigravity (agy) version-bound profile (B-OG-43)', () => {
     expect(() => resolveWorkerAdapter(registry, 'providers:antigravity')).toThrow();
     registry.providers.antigravity.workerAdapter = structuredClone(registry.providers.antigravity.workerHealthAdapter);
     const adapter = resolveWorkerAdapter(registry, 'providers:antigravity');
-    expect(() => qualifyWorkerInvocationProfile(adapter, { profile: 'direct-shell', transport: 'shell', cliVersion: VERSION }))
+    expect(() => qualifyWorkerInvocationProfile(adapter, { profile: 'direct-shell', transport: 'shell', cliVersion: '1.6.5' }))
       .toThrow('Worker transport/profile is unqualified');
   });
 });
@@ -220,6 +223,22 @@ describe('T-OG-15 Antigravity direct command contract (render via production bui
     expect(owner.getAbortInput()).toBeNull();
     expect(() => owner.buildSessionArgs({})).toThrow(/Not implemented/);
     expect(() => owner.buildAnalysisArgs({})).toThrow(/Not implemented/);
+  });
+
+  it.each([
+    ['1.5.10', 'gemini-4-argon-high'],
+    ['1.6.5', 'gemini-4-carbon-high'],
+    ['1.6.5', 'gemini-helium-high'],
+  ])('runs the installed driver on agy %s for %s', async (version, model) => {
+    const { root, workdir } = await scratch();
+    const { file, recordPath } = await fakeConfig(root, 'success', { version, knownModels: [model] });
+    const env = { ...childTempEnv(), PATH: process.env.PATH!, AIWG_FAKE_WORKER_CONFIG: file };
+    const cliVersion = (await run([FAKE, '--version'], { cwd: workdir, env })).stdout.trim();
+    expect(cliVersion).toBe(version);
+    const argv = installed.owner.buildWorkerArgs({ cliVersion, brief: 'synthetic brief', cwd: workdir,
+      selected: { model, effort: { value: 'high' } } }, null, { sandbox: 'read-only' });
+    expect((await run([FAKE, ...argv], { cwd: workdir, env })).code).toBe(0);
+    expect(JSON.parse(readFileSync(recordPath, 'utf8'))).toMatchObject({ model, effort: null, viaPrint: false });
   });
 
   it('AG03 executes the rendered argv against the fake: brief rides on one NDJSON stdin line, argv/env stay clean', async () => {

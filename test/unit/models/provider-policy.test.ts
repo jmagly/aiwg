@@ -85,6 +85,7 @@ describe('provider model registry', () => {
     for (const [provider, capability] of Object.entries(registry.providers)) {
       expect(capability.sourceUrl).toMatch(/^https:\/\//);
       if (provider === 'flue') expect(capability.verifiedAt).toBe('2026-10-30');
+      else if (provider === 'antigravity') expect(capability.verifiedAt).toBe('2026-12-29');
       else expect(capability.verifiedAt).toMatch(/^2026-(?:07-20|09-04|09-05|09-15|09-21|09-24|09-25)$/);
       expect(capability.identifierSyntax).not.toBe('');
       expect(capability.verification).not.toBe('');

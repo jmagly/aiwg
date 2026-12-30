@@ -9,6 +9,8 @@ export interface WorkerCommandRequest {
   repo?: string;
   environment?: 'local' | 'development' | 'test' | 'testnet';
   task: string;
+  dataClass?: string;
+  reviewTask?: boolean;
   group: string;
   brief: string;
   workdir: string;
@@ -40,16 +42,21 @@ export class WorkerRequestArgumentError extends WorkerPolicyError {
 
 /** Reject unsupported syntax before discovery or any path reads. */
 export function parseWorkerCommandArgs(args: string[]): WorkerCommandRequest {
-  const names: Record<string, string> = { role: 'role', task: 'task', group: 'group', brief: 'brief',
+  const names: Record<string, string> = { role: 'role', task: 'task', group: 'group', 'data-class': 'dataClass', brief: 'brief',
     'authorization-bundle': 'authorizationBundle', 'authorization-trust-root': 'authorizationTrustRoot',
     'role-bundle': 'roleBundle', agent: 'agent', repo: 'repo', environment: 'environment',
     workdir: 'workdir', 'final-output': 'final_output', transport: 'transport', format: 'format',
     'max-attempts': 'maxAttempts', 'timeout-ms': 'wallSeconds', 'max-output-tokens': 'tokens', 'max-usd': 'costUsd' };
   const result: Record<string, string> = {};
   let json = false;
+  let reviewTask = false;
   let premiumAuthorized = false;
   for (let i = 0; i < args.length; i++) {
     const token = args[i];
+    if (token === '--review') {
+      if (reviewTask) throw new Error('Duplicate --review');
+      reviewTask = true; continue;
+    }
     if (token === '--authorize-premium') {
       if (premiumAuthorized) throw new Error('Duplicate --authorize-premium');
       premiumAuthorized = true; continue;
@@ -87,6 +94,6 @@ export function parseWorkerCommandArgs(args: string[]): WorkerCommandRequest {
     ceilings[key] = key === 'wallSeconds' ? value / 1000 : value;
     delete result[key];
   }
-  return { ...result, ...(Object.keys(ceilings).length ? { ceilings } : {}),
+  return { ...result, ...(reviewTask ? { reviewTask } : {}), ...(Object.keys(ceilings).length ? { ceilings } : {}),
     ...(premiumAuthorized ? { authority: { premiumAuthorized: true, maxAutoTier: 3 } } : {}) } as unknown as WorkerCommandRequest;
 }

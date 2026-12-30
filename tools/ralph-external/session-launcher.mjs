@@ -40,6 +40,7 @@ import { launcherRecoveryEvidence, observeLauncherRecoveryOutcome, recordLaunche
 export { observeLauncherRecoveryOutcome } from './lib/launcher-recovery-evidence.mjs';
 import { publishWorkerUnitExit, readRecordedWorkerUnitStop } from './lib/worker-unit-cleanup.mjs';
 import { workerNeedsNativeNamespaces, probeWorkerNativeSandbox, nativeSandboxFailure, nativeSandboxProbeMessage, NATIVE_SANDBOX_UNAVAILABLE, checkWorkerDispatch, detectWorkerIsolation, launchIsolatedWorker, getWorkerIsolationStatus, stopWorkerUnit, readUnitControlGroup } from './lib/worker-isolation.mjs';
+const { requiresWorkerReceipt } = await importImpl(import.meta.url, 'models/worker-receipts.mjs');
 const { ralphPermissionArgs } = await importImpl(import.meta.url, 'cli/ralph-permissions.js');
 const { signalChild } = await importImpl(import.meta.url, 'process/signal-child.mjs');
 
@@ -4990,6 +4991,9 @@ export function planDirectWorkerLaunch({
   // comment. Omitted by every existing caller today.
   dispatchGuard,
 } = {}) {
+  if (requiresWorkerReceipt(invocation?.selected)) {
+    throw new Error('Direct worker launch cannot guarantee a required invocation receipt');
+  }
   if (invocation?.stdin === 'brief-json' && stdinPath === undefined && !runDir) {
     throw new Error('brief-json stdin requires an explicit conductor-framed params file (stdinPath)');
   }

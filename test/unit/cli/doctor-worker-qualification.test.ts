@@ -566,6 +566,35 @@ try {
     } finally { vi.unstubAllEnvs(); }
   });
 
+  it.each([
+    { model: 'gemini-helium-high', observed: 'gemini-helium-high', status: 'blocked' },
+    { model: 'gemini-helium-high', observed: 'gemini-helium-medium', status: 'blocked' },
+    { model: 'claude-sonnet-5-5-medium', observed: 'claude-sonnet-5-5-medium', status: 'blocked' },
+    { model: 'gemini-helium-medium', observed: 'gemini-helium-medium', status: 'passed' },
+    { model: 'gemini-4-argon-medium', observed: 'gemini-4-argon-medium', status: 'passed', initialVersion: '1.5.10' },
+  ])('reports $status for Antigravity pin $model observed as $observed at medium effort', async ({ model, observed, status, initialVersion }) => {
+    const { snapshot } = workerResolutionFixture();
+    const root = mkdtempSync(path.join(os.tmpdir(), 'worker-agy-precheck-')); roots.push(root);
+    const group = snapshot.config.parallelism!.groups!.workers;
+    group.members = [{ ...group.members[0], model }];
+    const observations = snapshot.catalog.discovery!.instances!.codex;
+    Object.assign(observations.models[0], { id: model, apiModelId: observed, llmProvider: 'google' });
+    const adapter = snapshot.registry.providers.codex.workerAdapter!;
+    adapter.provider = 'antigravity';
+    const buildInvocation = vi.fn(async () => ({ argv: ['/synthetic/worker'], stdin: 'closed', envNames: [] }));
+    vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
+    try {
+      const checks = await checkWorkerInvocationBuilds({ projectDir: root, config: snapshot.config,
+        policy: snapshot.models.defaults.workerSelection, cli: 'codex', observations, driver: { buildInvocation,
+          qualification: { adapter, cliVersion: initialVersion ? undefined : '1.6.5',
+            installation: { cwd: root, cliVersion: initialVersion, profile: 'fixture-shell' } } } });
+      expect(checks).toHaveLength(1);
+      expect(checks[0]).toMatchObject({ status, model, effort: 'medium',
+        diagnostics: status === 'blocked' ? [expect.objectContaining({ code: 'OG_MODEL_UNAPPROVED' })] : [] });
+      expect(buildInvocation).toHaveBeenCalledTimes(status === 'passed' ? 1 : 0);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('rejects missing role guidance before calling the installed renderer', async () => {
     const f = workerResolutionFixture();
     const root = mkdtempSync(path.join(os.tmpdir(), 'worker-role-precheck-')); roots.push(root);
