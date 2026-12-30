@@ -109,22 +109,36 @@ export async function roleWorkspaceGrants(context) {
       .filter(Boolean).map(file => relative(cwd, file)).filter(path => path && !path.startsWith('../'))];
   const allowed = path => ceilings.every(patterns => patterns.some(pattern => glob(pattern, path)))
     && !forbidden.some(pattern => glob(pattern, path));
+  const coversSubtree = (pattern, path) => pattern.endsWith('**') && glob(pattern, `${path}/`);
   const authorityInScope = path => {
     const matches = pattern => glob(pattern, path) || glob(pattern, `${path}/`);
-    if (forbidden.some(matches)) return false;
-    if (ceilings.every(patterns => patterns.some(matches))) return true;
-    // Check named descendants against all ceilings without walking a hidden tree
-    // or following an alias. The directory prefix itself may be a glob.
-    for (const pattern of ceilings.flat()) {
+    // Project each glob below the directory without walking it or following
+    // an alias. A recursive prefix can keep matching deeper descendants.
+    const descendants = pattern => {
+      if (coversSubtree(pattern, path)) return ['**'];
+      const suffixes = [];
       for (let i = pattern.indexOf('/'); i >= 0; i = pattern.indexOf('/', i + 1)) {
-        if (glob(pattern.slice(0, i), path) && allowed(path + pattern.slice(i))) return true;
+        const prefix = pattern.slice(0, i);
+        if (glob(prefix, path)) suffixes.push(pattern.slice(prefix.endsWith('**') ? i - 2 : i + 1));
       }
-    }
-    return false;
+      return suffixes;
+    };
+    const denied = new Set(forbidden.flatMap(descendants));
+    if (denied.has('**')) return false;
+    if (!forbidden.some(matches) && ceilings.every(patterns => patterns.some(matches))) return true;
+    const groups = ceilings.map(patterns => patterns.flatMap(descendants));
+    if (groups.flat().some(suffix => !/[?*]/.test(suffix) && allowed(`${path}/${suffix}`))) return true;
+    // Conflicting fixed prefixes or suffixes prove disjointness. Refuse
+    // ambiguous intersections rather than treating wildcard text as a filename.
+    const compatible = (a, b) => (a[0].startsWith(b[0]) || b[0].startsWith(a[0]))
+      && (a.at(-1).endsWith(b.at(-1)) || b.at(-1).endsWith(a.at(-1)));
+    const wildcards = groups.map(group => group.filter(suffix => /[?*]/.test(suffix) && !denied.has(suffix))
+      .map(suffix => suffix.split(/[?*]/)));
+    return wildcards.every(group => group.some(a => wildcards.every(other => other.some(b => compatible(a, b)))));
   };
   // Prove coverage of *future* descendants, not just the entries present today.
   // A trailing ** matched at the directory slash accepts every possible suffix.
-  const covers = path => ceilings.every(patterns => patterns.some(pattern => pattern.endsWith('**') && glob(pattern, `${path}/`)));
+  const covers = path => ceilings.every(patterns => patterns.some(pattern => coversSubtree(pattern, path)));
   // Conservative prefix overlap. Wildcards before a fixed prefix can match any
   // descendant, so ambiguous patterns retain leaf grants (and the hard limit).
   const overlaps = (pattern, path) => {

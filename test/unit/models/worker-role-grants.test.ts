@@ -71,6 +71,26 @@ describe('role named grants and bootstrap', () => {
       await writeFile(context.briefPath, '---\nallowedPaths: [docs/**]\nscopePolicy: reject\n---\n');
       await expect(roleWorkspaceGrants(context)).rejects.toThrow('overlaps a private key');
     });
+  it.each([
+    { role: 'docs/keys/*.txt', brief: 'docs/keys/release-*', forbidden: [], refuse: true },
+    { role: 'docs/**/*.txt', brief: 'docs/keys/sub/release-*', forbidden: [], refuse: true },
+    { role: 'docs/keys/entry', brief: 'docs/**', forbidden: ['docs/keys'], refuse: true },
+    { role: 'docs/**', brief: 'docs/**', forbidden: ['docs/keys'], refuse: true },
+    { role: 'docs/**', brief: 'docs/**', forbidden: ['docs/keys/**'], refuse: false },
+    { role: 'docs/keys/*.txt', brief: 'docs/keys/release-*', forbidden: ['docs/*/*.txt'], refuse: false },
+    { role: 'docs/keys/*.txt', brief: 'docs/keys/*.json', forbidden: [], refuse: false },
+    { role: 'docs/keys/dev-*', brief: 'docs/keys/release-*', forbidden: [], refuse: false },
+  ])('checks hidden descendants for $role and $brief with exclusions $forbidden', async ({ role, brief, forbidden, refuse }) => {
+    const cwd = await fixture(), keys = join(cwd, 'docs/keys');
+    await mkdir(keys, { recursive: true });
+    const context = { cwd, briefPath: join(cwd, 'brief'), finalPath: join(cwd, 'result'),
+      accessRole: { name: 'ops', bundlePath: join(cwd, 'bundle') },
+      permissions: { sandbox: 'workspace-write', allowedPaths: [role], forbiddenPaths: forbidden },
+      hiddenAuthorityPaths: [keys] };
+    await writeFile(context.briefPath, `---\nallowedPaths: ["${brief}"]\nscopePolicy: reject\n---\n`);
+    if (refuse) await expect(roleWorkspaceGrants(context)).rejects.toThrow('overlaps a private key');
+    else expect((await roleWorkspaceGrants(context)).grants).toEqual([]);
+  });
   it('refuses protected directory grants while respecting inherited scope and subtree exclusions', async () => {
     const cwd = await fixture(), keys = join(cwd, 'docs/keys');
     const context = { cwd, briefPath: join(cwd, 'brief'), finalPath: join(cwd, 'result'),
