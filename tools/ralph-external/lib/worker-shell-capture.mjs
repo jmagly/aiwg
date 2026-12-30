@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { boundedPrivateRead, invocationRecordLimit, withWorkerPath } from './worker-inputs.mjs';
-import { assertWorkerCapturePathsAvailable, createCaptureFile, serializeWorkerRecord, WorkerCaptureOwner } from './worker-capture.mjs';
+import { assertWorkerCapturePathsAvailable, createCaptureFile, serializeWorkerRecord, workerBillingRecord, WorkerCaptureOwner } from './worker-capture.mjs';
 import { observeWorkerQuotaCapture } from './worker-quota-capture.mjs';
 import { prepareWorkerRetry } from './worker-retry-evidence.mjs';
 import { publishWorkerRecord, stableTaskChainDigest } from '../session-launcher.mjs';
@@ -17,6 +17,8 @@ import { buildWorkerIsolationArgs, resolveManagerEnvNames, proposeWorkerUnitName
 import { buildSystemdClientEnv, resolveSystemdRun } from './systemd-client.mjs';
 
 export async function executeRoleShellWorker(invocation) {
+  const { requiresWorkerReceipt } = await importImpl(import.meta.url, 'models/worker-receipts.mjs');
+  if (requiresWorkerReceipt(invocation.selected)) throw new Error('Role execution cannot provide required worker receipts');
   const boundary = await prepareRoleBoundary(invocation);
   try {
   const envNames = invocation.envNames;
@@ -68,6 +70,7 @@ export async function reserveShellWorkerCapture({ request, invocation, paths }) 
   try {
     const scope = await prepareLaunchWorkerScope(brief, { ...invocation, cwd }, paths, runDir, owner);
     const record = { origin: 'shell-handoff', invocationId, ...(scope ? { scope } : {}),
+      ...workerBillingRecord(invocation.selected, request.role),
       ...(invocation.authorization ? { authorizationBundleDigest: invocation.authorization.bundleDigest } : {}),
       cwd, selected: invocation.selected, prompt: { path: invocation.briefPath, digest: invocation.briefDigest },
       taskBindingDigest: await stableTaskChainDigest(request, invocation.briefDigest), paths };

@@ -1,10 +1,13 @@
 # Google Antigravity CLI Provider
 
-Status: experimental. Reviewed on 2026-11-27 against installed agy **1.2.12**
-and **1.3.3** (noodle) and **1.5.17** (titan): the embedded hook schemas list the
-same events, and 1.5.17's built-in customization docs for MCP servers and rules are
-identical to the copies used for this contract. These establish documented
-configuration surfaces; authenticated model execution has not been qualified.
+Status: experimental. The [direct worker profile](antigravity-direct.md)
+accepts agy **1.6.5** for version checks. Automated dispatch remains
+unqualified.
+
+The 2026-11-27 deployment review covered agy **1.2.12** and **1.3.3**
+on noodle and **1.5.17** on titan. The embedded hook schemas list the
+same events. The 1.5.17 built-in customization docs for MCP servers and
+rules match the copies used for this contract.
 
 ## Selection and evidence
 
@@ -89,12 +92,20 @@ Authenticated execution and hook behavior on 1.5.17 were not tested.
 
 ## Headless use
 
-The bounded adapter invokes `agy -p` with argument arrays, a finite timeout,
-and JSON or stream-JSON parsing. Standard operation does not add
-`--dangerously-skip-permissions`; it is added only for an explicit dangerous
-request. Protocol data is read from stdout and diagnostics from stderr.
+The [direct worker](antigravity-direct.md) sends a single stream-JSON
+message on stdin and uses `--model` to select both Gemini family and effort.
+On agy 1.6.5 the worker supports Neon, Carbon, Helium and Hydrogen.
+Carbon stops at high. The two Gemini orchestrators have no evidenced
+effort mapping. Claude and Anthropic models are excluded from workers.
 
-The live smoke command is opt-in and version-only:
+The separate legacy prompt transport in `tools/providers/antigravity-transport.mjs`
+uses `agy -p` with a prompt argument, a finite timeout and JSON or stream-JSON
+output. Only that transport accepts an explicit dangerous-mode request.
+The direct worker always uses `--sandbox` and never adds a permission bypass.
+
+The opt-in `AIWG_ANTIGRAVITY_LIVE_SMOKE=1 npm run smoke:antigravity:live`
+checks the CLI version only. It makes no model call and grants no worker
+qualification.
 
 ## MCP injection and legacy migration
 
@@ -152,12 +163,9 @@ been converted to native swarm. `aiwg team` still uses `aiwg-mc`, with a
 conservative four-worker cap. Live task execution, account availability,
 scheduling triggers and heterogeneous model execution remain unverified.
 
-## Headless operation and local-source sandbox caveat
+## Local-source sandbox caveat
 
-Installed help documents `agy -p` / `--print`, JSON and stream-JSON output,
-`--input-format stream-json`, `--sandbox`, and
-`--dangerously-skip-permissions`. AIWG enables dangerous mode only on an
-explicit request. Authentication and permission settings remain operator-owned.
+Authentication and permission settings remain operator-owned.
 
 The issue reporter observed exit 127 when `aiwg` resolved through an nvm
 symlink to a local source checkout outside Antigravity's terminal sandbox

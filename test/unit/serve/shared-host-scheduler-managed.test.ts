@@ -85,6 +85,17 @@ describe('T-OG-05 managed admission dimensions', () => {
     expect(Object.values(scheduler.snapshot().records).filter(row => row.state === 'admitted').map(row => row.requestId)).toEqual(['a', 'c']);
   });
 
+  it.each([true, false])('shares a Venice model ceiling across bare and Pi reservations (bare cap %s)', bare => {
+    const value = policy();
+    const keys = ['venice/deepseek-v4-1-flash-1214-unrestricted', 'venice/venice%2Fdeepseek-v4-1-flash-1214-unrestricted'];
+    value.managed!.dimensionCaps['model/' + keys[bare ? 0 : 1]] = 1;
+    const { scheduler } = setup(value);
+    const submit = (id: string, model: string) => scheduler.submit(request(id, { managed: { ...request(id).managed!, model } }));
+    expect(submit('first', keys[0]).state).toBe('admitted');
+    expect(submit('second', keys[1]).state).toBe('queued');
+    expect(submit('other', 'gateway/venice%2Fdeepseek-v4-1-flash-1214-unrestricted').state).toBe('admitted');
+  });
+
   it('uses the minimum of group ceilings and admission caps', () => {
     const cfg = config();
     cfg.groups!.coding!.maxParallel = 1;

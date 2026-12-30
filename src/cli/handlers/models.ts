@@ -319,7 +319,7 @@ async function execute(ctx: HandlerContext, services: ModelsWorkerServices = { l
   if (ctx.args[0] === 'quota') return (await import('./models-quota.js')).handleModelsQuota(ctx);
   // Preserve artifact/native resolve when direct-only flags are absent.
   if (ctx.args[0] === 'resolve' && ctx.args.slice(1).some(arg =>
-    /^--(?:task|group|brief|workdir|final-output|transport|format|authorize-premium|max-attempts|timeout-ms|max-output-tokens|max-usd)(?:=|$)/.test(arg))) {
+    /^--(?:task|group|brief|workdir|final-output|transport|format|data-class|review|authorize-premium|max-attempts|timeout-ms|max-output-tokens|max-usd)(?:=|$)/.test(arg))) {
     return resolveDirect(ctx, services);
   }
   if (await handleWorkerAdoptionArgs(ctx.args, ctx.cwd, 'models', ctx.signal, ctx.dryRun)) return { exitCode: 0 };

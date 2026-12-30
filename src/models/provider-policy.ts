@@ -7,11 +7,13 @@ import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { z } from 'zod';
 import { url } from '../schema/zod-validation.mjs';
+import { antigravityWorkerModel } from './antigravity-worker-model.js';
 import { compileWorkerVersionPattern } from './worker-installation.mjs';
 import type {
   WorkerModelObservation, WorkerSelectionPolicy, WorkerDataPolicy, WorkerPolicyDiagnostic,
 } from './types.js';
 
+import { isReviewTask, reviewRestriction } from './venice-review.js';
 import { ProviderSchema, requireModelResource } from './policy-resources.js';
 import { resetCatalogPolicyCache, validateWorkerModelObservation } from './catalog-policy.js';
 import { hasSelectionRelevantConflicts } from './worker-review-lineage.js';
@@ -19,7 +21,7 @@ export { hasSelectionRelevantConflicts } from './worker-review-lineage.js';
 export * from './catalog-policy.js';
 export * from './worker-invocation-policy.js';
 
-import { DEFAULT_WORKER_SELECTION, workerModelKey, ownWorkerRoleGuidance } from './worker-selection-policy.js';
+import { DEFAULT_WORKER_SELECTION, equivalentWorkerModelKeys, workerModelKey, ownWorkerRoleGuidance } from './worker-selection-policy.js';
 export { DEFAULT_WORKER_SELECTION, WorkerSelectionPolicySchema, mergeWorkerSelection, workerModelKey, isCanonicalWorkerModelKey } from './worker-selection-policy.js';
 export type { WorkerPolicyLayer } from './worker-selection-policy.js';
 
@@ -253,18 +255,27 @@ export function assertWorkerRoleEffort(policy: WorkerSelectionPolicy | undefined
  * observation may supply it when no model observation is available.
  */
 export function assertWorkerSelectionAllowed(selected: {
-  inferenceProvider: string; model: string; effort: { support: string; value: string | null };
+  inferenceProvider: string; model: string; group?: string; effort: { support: string; value: string | null };
 }, context: {
   now: number;
+  adapter?: Pick<WorkerAdapterMetadata, 'provider'>;
+  cliVersion?: string;
   policy?: WorkerSelectionPolicy;
   dataClass?: string;
   role?: string;
+  task?: string;
+  reviewTask?: boolean;
+  projectDataClasses?: string[];
   modelObservation?: WorkerSelectionObservation;
   defaultObservation?: WorkerSelectionObservation;
 }): void {
   const policy = context.policy ?? DEFAULT_WORKER_SELECTION;
   if (isWorkerEffortDenied(selected.effort.value, policy)) {
     throw new WorkerPolicyError('OG_EFFORT_DENIED', `Worker invocation denied effort: ${selected.effort.value}`);
+  }
+  if (context.adapter?.provider === 'antigravity'
+    && antigravityWorkerModel(selected.model, selected.effort.value, context.cliVersion, selected.inferenceProvider) !== selected.model) {
+    throw new WorkerPolicyError('OG_MODEL_UNAPPROVED', 'Antigravity requires a supported Gemini model matching the requested effort');
   }
   if (isContributorWorkerModel(selected.model)
     || isWorkerModelDenied(workerModelKey(selected.inferenceProvider, selected.model), policy)) {
@@ -275,6 +286,11 @@ export function assertWorkerSelectionAllowed(selected: {
   const observation = context.modelObservation ?? context.defaultObservation;
   if (!observation) throw new WorkerPolicyError('OG_MODEL_UNAPPROVED', 'Worker invocation requires model or default observation evidence');
   const guidance = context.role ? ownWorkerRoleGuidance(policy, context.role) : undefined;
+  const restriction = reviewRestriction({ role: context.role, baseRole: guidance?.baseRole, provider: selected.inferenceProvider,
+    model: selected.model, apiModel: selected.model, family: observation.family, data, dataClass: context.dataClass,
+    reviewTask: context.reviewTask || isReviewTask(context.task) || selected.group === 'venice-review',
+    projectDataClasses: context.projectDataClasses, adapterProvider: context.adapter?.provider });
+  if (restriction) throw new WorkerPolicyError(restriction.code, restriction.message);
   if (isWorkerNullEffortDenied(selected.effort.value, observation, guidance)) {
     throw new WorkerPolicyError('OG_EFFORT_DENIED', 'Worker invocation denied effort: null effort requires qualified absence of an effort control');
   }
@@ -309,6 +325,7 @@ export function assertWorkerSelectionAllowed(selected: {
 }
 
 interface WorkerSelectionObservation {
+  family?: string;
   effortSupport?: string;
   observedAt: string;
   verifiedAt?: string;
@@ -330,7 +347,8 @@ function isContributorWorkerModel(model: string): boolean {
   return /(?:^|[-_:/.])contributor(?:$|[-_:/.])/i.test(model);
 }
 function isWorkerModelDenied(modelKey: string, policy: WorkerSelectionPolicy): boolean {
-  return (policy.guards?.deniedModels ?? DEFAULT_WORKER_SELECTION.guards!.deniedModels!).includes(modelKey);
+  const denied = policy.guards?.deniedModels ?? DEFAULT_WORKER_SELECTION.guards!.deniedModels!;
+  return equivalentWorkerModelKeys(modelKey).some(key => denied.includes(key));
 }
 function isWorkerEffortDenied(effort: string | null, policy: WorkerSelectionPolicy): boolean {
   return effort !== null && (policy.guards?.deniedEfforts ?? DEFAULT_WORKER_SELECTION.guards!.deniedEfforts!).includes(effort);
@@ -376,6 +394,8 @@ export function validateWorkerPolicyRoute(input: {
   inferenceProvider: string;
   apiModelId: string;
   selectedModel: string;
+  reviewTask?: boolean;
+  projectDataClasses?: string[];
   effort: string | null;
   identityEvidence: 'runtime-configured' | 'backend-attested' | 'unknown' | 'mismatched';
   observation: WorkerModelObservation;
@@ -422,6 +442,10 @@ export function validateWorkerPolicyRoute(input: {
     if (observation.effortSupport !== 'explicit' || !effort || !(input.effort === 'none' ? guidance?.initialEffort === 'none' && guidance.effortLadder.length === 0 : guidance?.effortLadder.includes(input.effort)) || isWorkerEffortDenied(input.effort, input.policy) || (guards.denySelfDelegation !== false && effort.selfDelegates !== false)) deny('OG_EFFORT_DENIED', '/worker/efforts', 'Unsupported, denied or self-delegating effort. Check catalog effort evidence and models.json defaults.workerSelection.roleGuidance, guards.deniedEfforts and guards.denySelfDelegation.');
   }
   const { data, unknownDataClass } = workerRouteDataPolicy(input.policy, input.dataClass);
+  const restriction = reviewRestriction({ role: input.role, baseRole: guidance?.baseRole, provider: input.inferenceProvider,
+    model: input.selectedModel, apiModel: input.apiModelId, family: observation.family, data,
+    dataClass: input.dataClass, projectDataClasses: input.projectDataClasses, reviewTask: input.reviewTask });
+  if (restriction) diagnostics.push(restriction);
   if (unknownDataClass) deny('OG_DATA_POLICY', '/defaults/workerSelection/dataClasses', 'Unknown data class');
   if (isWorkerDataUseDenied(observation.dataUse, data)) {
     const facts = observation.dataUse;

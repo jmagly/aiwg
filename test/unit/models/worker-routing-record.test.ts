@@ -82,6 +82,17 @@ describe('T-OG-01 qualified worker routing record', () => {
     });
   });
 
+  it('keeps the alias tier as a floor when the policy omits its base role', () => {
+    const { plan, snapshot } = qualifiedFixture();
+    plan.role = 'project-coder';
+    plan.policy = { roleGuidance: {
+      'project-coder': { ...plan.policy!.roleGuidance!.coding, baseRole: 'coding', tier: 'premium' },
+    } };
+    expect(workerRoutingRecord('mission', 'alias-worker', plan, snapshot)).toMatchObject({
+      role: 'project-coder', resolved_tier: 'premium', wrapper: 'aiwg-model-coding-worker',
+    });
+  });
+
   it('preserves an explicit model pin and refuses to relabel observed premium pricing', () => {
     const { snapshot, request } = workerResolutionFixture();
     snapshot.models.defaults.workerSelection!.maxAutoTier = 'premium';

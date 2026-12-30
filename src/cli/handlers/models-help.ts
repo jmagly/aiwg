@@ -40,6 +40,8 @@ Direct worker resolution (plans an invocation; does not launch it):
   --repo                       Repository assignment in --role-bundle
   --environment                local | development | test | testnet (requires --role-bundle)
   --task                       Task class from defaults.workerSelection.taskClasses
+  --review                     Apply reviewer exclusions to a general-purpose role
+  --data-class <name>          Configured data class (required for Venice reviews)
                                Built-ins: inventory, implementation, architecture, review
   --group                      Group from parallelism.groups and the role's guidance
   --brief                      Absolute path to the task brief

@@ -167,10 +167,12 @@ async function execute(f: Awaited<ReturnType<typeof fixture>>, scenario: string)
 }
 
 describe('Pi S1 offline direct-shell profile (#2910)', () => {
-  it('PD01 pins the evidenced release, driver and health grammar; every control stays unqualified', () => {
+  it('PD01 pins the evidenced releases, driver and health grammar; every control stays unqualified', () => {
     const adapter = loadProviderModelCapabilities().providers.pi.workerHealthAdapter!;
     expect(adapter.runtimeDriver).toBe('installed:pi');
-    expect(adapter.supportedVersions).toBe(PI_DIRECT_VERSION);
+    expect(PI_DIRECT_VERSION).toBe('1.12.0');
+    expect(adapter.supportedVersions).toBe('1.1.0 || 1.12.0');
+    expect(adapter.invocationProfiles!['direct-shell'].supportedVersions).toBe(adapter.supportedVersions);
     expect(adapter.qualification.status).toBe('unqualified');
     expect(adapter.invocation.stdin).toBe('brief-text');
     expect(adapter.invocation.argv).toEqual(['--mode', 'json', '--no-approve', '--no-context-files', '--no-extensions', '--no-skills', '--no-mcp', '--model', '${model}', '--thinking', '${effort}']);
@@ -185,6 +187,10 @@ describe('Pi S1 offline direct-shell profile (#2910)', () => {
     expect(profile.controls.stdin.mapping).toMatch(/brief-text/);
     expect(profile.health.fixtureRef && typeof profile.health.fixtureRef).toBe('string');
     expect(profile.health.qualification.status).toBe('unqualified');
+    expect(profile.health.provenance).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'help', cliVersion: '1.1.0', observedAt: '2026-10-09T00:00:00Z' }),
+      expect.objectContaining({ kind: 'help', cliVersion: '1.12.0', observedAt: '2026-12-30T00:00:00Z' }),
+    ]));
   });
 
   it('PD01a loads the one approved module by digest through the production installed loader', async () => {
@@ -219,7 +225,7 @@ describe('Pi S1 offline direct-shell profile (#2910)', () => {
     let error: any;
     try {
       await inspectWorkerInstallation(installed.owner, { adapter, platform: 'linux', profile: 'direct-shell',
-        cliVersion: adapter.supportedVersions, workerWritableRoots: [], effectiveConfigDigest: `sha256:${'a'.repeat(64)}`,
+        cliVersion: PI_DIRECT_VERSION, workerWritableRoots: [], effectiveConfigDigest: `sha256:${'a'.repeat(64)}`,
         accountScope: 'synthetic', boundary: null, cwd: '/tmp' });
     } catch (e) { error = e; }
     // Before this fix, this threw 'Unsupported installation identity/platform'
@@ -241,8 +247,8 @@ describe('Pi S1 offline direct-shell profile (#2910)', () => {
       .resolves.toMatchObject({ status: 'completed' });
   });
 
-  it('PD02 renders and executes exact argv with the brief on stdin only; no argv flags carry it', async () => {
-    const f = await fixture();
+  it.each(['1.1.0', '1.12.0'])('PD02 renders exact argv and sends the brief on stdin only for %s', async version => {
+    const f = await fixture({ version });
     expect(f.plan.invocation, JSON.stringify(f.plan)).toBeDefined();
     const invocation = f.plan.invocation!;
     expect(invocation.stdin).toBe('brief-text');
@@ -259,7 +265,7 @@ describe('Pi S1 offline direct-shell profile (#2910)', () => {
     expect(parsed?.text).toBeTruthy();
   });
 
-  it.each([{ qualified: false }, { model: 'team-contributor/x' }, { effort: 'ultra' }, { version: '0.86.0' }])
+  it.each([{ qualified: false }, { model: 'team-contributor/x' }, { effort: 'ultra' }, { version: '0.86.0' }, { version: '1.11.0' }, { version: '1.12.1' }])
     ('PD03 blocked tuple %j produces no launch command', async options => {
       const f = await fixture(options as any);
       expect(f.plan.invocation).toBeUndefined();
@@ -292,6 +298,26 @@ describe('Pi S1 offline direct-shell profile (#2910)', () => {
     expect(parsed?.settled ?? false).toBe(false);
     expect(parsed?.text ?? null).toBeNull();
     expect(observer.finish({ exitCode: result.code, termination: 'confirmed', finalValid: parsed?.settled === true }).state).not.toBe('completed');
+  });
+
+  it.each([false, true])('checks Pi 1.12.0 settlement with aborted=%s even after assistant text', aborted => {
+    const events = [
+      { type: 'agent_start' },
+      { type: 'agent_end', willRetry: false, messages: [
+        { role: 'assistant', content: [{ type: 'text', text: 'answer' }], stopReason: 'stop' },
+      ] },
+      { type: 'agent_settled', aborted },
+    ];
+    const stream = events.map(event => JSON.stringify(event)).join('\n');
+    const parsed = installed.owner.parseDirectFinal(stream);
+    expect(parsed).toMatchObject({ settled: !aborted, text: aborted ? null : 'answer' });
+    const profile = loadProviderModelCapabilities().providers.pi.workerHealthAdapter!.invocationProfiles!['direct-shell'];
+    const observer = installed.owner.createHealthObserver({ profile, invocationId: 'synthetic' });
+    observer.processStarted({ pid: 123, startTicks: '1', executable: 'pi' });
+    observer.feed(Buffer.from(stream + '\n'), { kind: 'stdout', id: 'stdout', generation: 0, offset: 0 });
+    expect(observer.shouldStop()).toBe(aborted);
+    expect(observer.finish({ exitCode: 0, termination: 'confirmed', finalValid: parsed?.settled === true }))
+      .toMatchObject(aborted ? { state: 'failed', reasonCode: 'CANCELLED' } : { state: 'completed', reasonCode: 'OK' });
   });
 
   it('PD05a final extraction takes the LAST assistant message; an empty final never falls back to earlier text', () => {

@@ -1,4 +1,5 @@
 // Prepare worker stdin and internal attribution for shell and spawned MCP transports.
+import { requiresWorkerReceipt } from '../../models/worker-receipts.mjs';
 import { directWorkerEnvironment } from '../../config/worker-attribution.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, writeFile, rm, readdir, lstat } from 'node:fs/promises';
@@ -53,6 +54,7 @@ export async function launchPreparedShellWorker(invocation, { allowDegraded, con
   let attempt;
   let cleanup = () => Promise.resolve();
   try {
+    if (requiresWorkerReceipt(invocation.selected)) throw new Error('Unrecorded shell launch cannot provide required worker receipts');
     const { planDirectWorkerLaunch } = await loadRalphExternal('session-launcher.mjs');
     if (!Number.isFinite(memoryMaxGb) || memoryMaxGb <= 0) throw new Error('Worker isolation requires a positive memoryMaxGb ceiling');
     const brief = await readBoundedFile(invocation.briefPath, 262144, servedRoot);

@@ -118,7 +118,7 @@ Most providers follow `.<provider>/<type>/`:
 
 | Provider | Special Convention |
 |----------|--------------------|
-| **Google Antigravity CLI** | Experimental, pinned to CLI 1.1.26<br>Agents → `.agents/agents/`; kernel skills → `.agents/skills/`<br>MCP → `.agents/mcp_config.json` (user scope only when explicit)<br>Global skills deferred because official paths conflict<br>Selector `antigravity`; alias and executable `agy` |
+| **Google Antigravity CLI** | Experimental, [direct worker](../providers/antigravity-direct.md) accepts agy 1.6.5 and remains unqualified<br>Agents → `.agents/agents/`; kernel skills → `.agents/skills/`<br>MCP → `.agents/plugins/aiwg/mcp_config.json` (user scope only when explicit)<br>Selector `antigravity`; alias and executable `agy` |
 | **OpenAI/Codex** | Commands → `~/.codex/prompts/`<br>Skills → project `.agents/skills/` (legacy AIWG entries under `~/.codex/skills/` are pruned)<br>AGENTS.md is free-form Markdown (no YAML frontmatter or structured directives)<br>Rust CLI is current product; TypeScript CLI is legacy<br>Uses Responses API exclusively (`wire_api = "chat"` removed) |
 | **GitHub Copilot** | Agents use `.agent.md` format<br>Commands → `.github/prompts/*.prompt.md`<br>Rules → `.github/instructions/*.instructions.md` (with `applyTo` globs)<br>MCP → `.vscode/mcp.json` |
 | **Warp Terminal** | Skills natively discovered at `.warp/skills/`; agents and rules aggregated into `WARP.md`; `AGENTS.md` also supported (preferred by Warp, but `WARP.md` takes priority); `.warp/workflows/` for legacy YAML workflows |

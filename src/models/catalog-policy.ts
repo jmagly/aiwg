@@ -26,6 +26,18 @@ const CatalogProviderSchema = z.object({
     flagship: CatalogModelSchema.extend({ selection: z.literal('user-elected') }),
     premium: CatalogModelSchema, standard: CatalogModelSchema, economy: CatalogModelSchema,
   }).optional(),
+  // Public metadata is not installation discovery or worker qualification.
+  reviewModels: z.array(z.strictObject({
+    id: z.string().min(1), tier: z.enum(['standard', 'premium']), rank: integer().positive(),
+    status: z.literal('unverified'), observed: z.literal(false), billing: z.literal('per-token'),
+    pricingUnit: z.literal('USD per 1M tokens'), scores: z.null(), scoreNote: z.string().min(1),
+    sourceUrl: url(), fetchedAt: z.string().date(),
+    snapshot: z.looseObject({
+      id: z.string().min(1), created: integer(), context_length: integer().positive(),
+      model_spec: z.looseObject({ name: z.string(), maxCompletionTokens: integer().positive(),
+        capabilities: z.looseObject({}), pricing: z.looseObject({}) }),
+    }),
+  })).optional(),
   verified_at: z.string().date().optional(),
   evidence: z.string().min(1).optional(),
   sourceUrl: url(),
