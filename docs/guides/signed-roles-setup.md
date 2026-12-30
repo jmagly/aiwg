@@ -461,10 +461,12 @@ echo "worker exit: $?"
 test ! -e docs/role-denied.txt && echo "control file absent"
 ```
 
-The worker's output is in `result.json.stdout` and `result.json.stderr` in the
-project. Its final JSON is the last event in `result.json.stdout`, the one with
-`"type":"result"`; the direct handoff does not write `result.json`. A nonzero
-exit or a refusal on stderr is a failed run even when the control file is absent.
+Before starting the role worker, the shell handoff creates an empty
+`result.json` in the project. The brief tells Claude to return its answer
+without writing a final file, so that capture stays empty. Look for the final
+JSON in the last `"type":"result"` event in `result.json.stdout`. A nonzero
+exit or a refusal in `result.json.stderr` means the run failed even when the
+control file is absent.
 
 Check the evidence, not the model's summary. The refusals come from two layers:
 
@@ -475,7 +477,10 @@ Check the evidence, not the model's summary. The refusals come from two layers:
   the role allows only `docs/`. `.aiwg/activity.log` records each decision for
   this launch as `Role 'docs-reader' tool authorization: allow` or `deny`.
 
-The run's scope record, `.shell-*/final-evidence.json` in the project, must
+The host lists audit receipt paths in `result.json.scope-records.jsonl`.
+AIWG excludes this manifest, the recorded receipts and the handoff files
+from the worker change check. The run's scope verdict in
+`.shell-*/final-evidence.json` must
 show `"acceptableForIntegration": true` and no `scopeViolations`. Its
 `"verified": false` means the final JSON is the worker's own claim; AIWG checked
 what the worker changed, not what it says. Missing audit entries or a scope
@@ -570,30 +575,40 @@ aiwg roles verify --bundle "$PUBLIC/docs-reader.bundle.json" \
   echo "revoked bundle still refused"
 ```
 
-In step 6's commands, use `docs-reader-next.bundle.json` and move the previous
-run's `result.json.*` files and `.shell-*` folder out of the project first. The
-results must match step 6. If replacing a compromised key,
-also author a separate `revoke-host-key` transition with the actual compromise
+Before repeating step 6, move the previous run's `result.json`, all its
+`result.json.*` files and its `.shell-*` directory out of the project. Even
+an empty `result.json` blocks reuse of the output path. The sidecars include
+the receipt manifest, launch-owner markers and role hook settings.
+
+Run step 6's resolve command again with `docs-reader-next.bundle.json` to
+create fresh hook settings, then launch the new plan. The results must match
+step 6.
+
+If replacing a compromised key, also author a separate `revoke-host-key` transition with the actual compromise
 interval; follow [trust operations](../security/artifact-trust-operations.md#rotate-before-expiry).
 Root-key loss and expiry require that guide's recovery procedure, not deletion of
 the registry or old signing history.
 
 ## Tested run
 
-This guide was run on 2026-12-29 by a fresh Linux account on Ubuntu 26.04.1
-with Node 24.22.1, OpenSSL 3.5.5, Claude Code 2.1.346 signed in to a Claude
-plan, and the AIWG 2026.12.7 build. The worker model was `claude-sonnet-5-5` at
-`medium` effort.
+**2026-12-29.** The original walkthrough used Ubuntu 26.04.1, Node 24.22.1,
+OpenSSL 3.5.5, Claude Code 2.1.346 and AIWG 2026.12.7. The worker ran
+`claude-sonnet-5-5` at `medium` effort. The first run covered steps 1 to 8.
+The second covered steps 1 to 5, 7 and 8 on a cleared account in a new folder.
 
-- **First run, steps 1 to 8.** The worker read `docs/intro.md`, Claude refused
-  Write, AIWG's role hook refused the read of `WORKSPACE.md`, and the scope
-  record showed no violations. After revocation, verify and resolve refused.
-  In step 8, a root that dropped the old key was refused at enrollment; the
-  two-key root shown here enrolled, and the replacement key's bundle launched
-  with the same results.
-- **Second run, steps 1 to 5, 7 and 8, as written here.** Run on a cleared
-  account in a new folder, to confirm the final text. Step 6 was not repeated:
-  it costs a paid check and did not change.
-- **Paid steps.** Step 6's live check and each launch make a few small model
-  calls on the signed-in plan.
+**2026-12-30.** The rerun used the same host environment and the final
+pre-release build of `main`, including the shell capture changes in #5155.
+The live role hooks were requalified with
+`aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli claude`.
 
+Leaving `result.json` in place blocked reuse of the output path with
+`Worker output path belongs to an earlier attempt`. After moving
+`result.json`, `result.json.*` and `.shell-*` out of the project, the step 6
+launch and the second launch in step 8 with `docs-reader-next.bundle.json`
+both exited 0. Both launches produced the same results.
+
+- Claude Code refused `Write`. The `PreToolUse` role hook refused `Read` on
+  `WORKSPACE.md`. No `docs/role-denied.txt` file was created.
+- `result.json` was empty. `result.json.stdout` contained the final JSON.
+- `.shell-*/final-evidence.json` showed `acceptableForIntegration` set to
+  `true` and no `scopeViolations`.
