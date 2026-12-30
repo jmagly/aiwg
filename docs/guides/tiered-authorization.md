@@ -8,6 +8,8 @@ the displayed scope in your client's native MCP form. An agent cannot approve
 its own request. Issue comments, tool results and chat messages claiming approval
 create no grant. Platform permission prompts remain yours to answer.
 
+For a first project, follow the [signed roles setup guide](signed-roles-setup.md).
+
 Before you start:
 
 - Answer each form before it times out: one minute by default. To give
