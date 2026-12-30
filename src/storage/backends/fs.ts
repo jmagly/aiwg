@@ -65,9 +65,9 @@ export class FilesystemAdapter implements StorageAdapter {
   }
 
   /** Append through a verified O_APPEND handle, without read/replace races. */
-  async append(path: string, content: string): Promise<void> {
+  async append(path: string, content: string, signal?: AbortSignal): Promise<void> {
     this.resolveSafe(path);
-    await appendContainedFile(await this.store, path, content);
+    await appendContainedFile(await this.store, path, content, signal);
   }
 
   async list(prefix: string): Promise<StorageEntry[]> {

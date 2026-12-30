@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import path from 'node:path';
 import { hostname } from 'node:os';
 
@@ -7,7 +8,7 @@ export interface DirectoryLockOptions {
   timeoutMs?: number;
   pollMs?: number;
   signal?: AbortSignal;
-  /** Reclaim only owners proven dead on this host; opt-in for maintenance. */
+  /** Reclaim dead local owners and abandoned, unpublished locks. */
   reclaimDeadOwner?: boolean;
 }
 
@@ -36,15 +37,17 @@ export async function acquireDirectoryLock(
   const token = `${process.pid}:${randomUUID()}:${hostname()}`;
   const ownerPath = path.join(lockPath, 'owner');
 
+  options.signal?.throwIfAborted();
   await mkdir(path.dirname(lockPath), { recursive: true });
   while (true) {
     options.signal?.throwIfAborted();
     try {
       await mkdir(lockPath);
       try {
-        await writeFile(ownerPath, `${token}\n`, { mode: 0o600 });
+        // A paused creator must never overwrite a replacement lease.
+        await writeFile(ownerPath, `${token}\n`, { mode: 0o600, flag: 'wx' });
       } catch (error) {
-        await rm(lockPath, { recursive: true, force: true });
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') await rmdir(lockPath).catch(() => {});
         throw error;
       }
       break;
@@ -54,7 +57,7 @@ export async function acquireDirectoryLock(
       if (Date.now() >= deadline) {
         throw new DirectoryLockContentionError(`timed out waiting for build lock: ${lockPath}`);
       }
-      await new Promise((resolve) => setTimeout(resolve, pollMs));
+      await sleep(Math.min(pollMs, deadline - Date.now()), undefined, { signal: options.signal });
     }
   }
 
@@ -68,33 +71,48 @@ export async function acquireDirectoryLock(
   };
 }
 
+const OWNER_GRACE_MS = 2_000;
+
+/** A missing or empty owner can also mean a writer is still publishing its token. */
+async function staleOwner(lockPath: string): Promise<string | undefined> {
+  try {
+    const dir = await lstat(lockPath);
+    if (!dir.isDirectory()) return;
+    const file = path.join(lockPath, 'owner');
+    let token: string | undefined;
+    try {
+      if (!(await lstat(file)).isFile()) return;
+      token = (await readFile(file, 'utf8')).trim();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return;
+    }
+    if (!token) {
+      if (Date.now() - dir.mtimeMs >= OWNER_GRACE_MS) return `${token === undefined ? 'missing' : 'empty'}:${dir.dev}:${dir.ino}:${dir.mtimeMs}`;
+      return;
+    }
+    const owner = parseDirectoryLockOwner(token);
+    if (!owner || owner.host !== hostname()) return;
+    try { process.kill(owner.pid, 0); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ESRCH') return token; }
+  } catch { /* Disappeared or unverifiable. */ }
+  return undefined;
+}
+
 /** Serialize stale-owner recovery so two waiters cannot remove a new lease. */
 async function reclaimDeadLock(lockPath: string): Promise<boolean> {
+  const owner = await staleOwner(lockPath);
+  if (!owner) return false;
   let release: () => Promise<void>;
   try {
-    release = await acquireDirectoryLock(`${lockPath}.recovery`, { timeoutMs: 0, reclaimDeadOwner: true });
+    release = await acquireDirectoryLock(`${lockPath}.recovery`, { timeoutMs: 0, reclaimDeadOwner: false });
   } catch (error) {
     if (error instanceof DirectoryLockContentionError) return false;
     throw error;
   }
   try {
-    let owner: string;
-    try {
-      owner = (await readFile(path.join(lockPath, 'owner'), 'utf8')).trim();
-    } catch {
-      return false;
-    }
-    const parsed = parseDirectoryLockOwner(owner);
-    if (!parsed || parsed.host !== hostname()) return false;
-    const { pid } = parsed;
-    try {
-      process.kill(pid, 0);
-      return false;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') return false;
-    }
-    if ((await readFile(path.join(lockPath, 'owner'), 'utf8')).trim() !== owner) return false;
-    await rm(lockPath, { recursive: true, force: true });
+    if (await staleOwner(lockPath) !== owner) return false;
+    if (!owner.startsWith('missing:')) await rm(path.join(lockPath, 'owner'), { force: true });
+    await rmdir(lockPath);
     return true;
   } finally {
     await release();

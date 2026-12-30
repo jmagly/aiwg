@@ -32,6 +32,6 @@ export function pinContainedRoot(configured: string, projectRoot?: string, optio
 export function openContainedFile(store: ContainedRoot, relative: string, options?: { write?: boolean }): Promise<ContainedFile>;
 export function readContainedFile(store: ContainedRoot, relative: string): Promise<string | null>;
 export function writeContainedFile(store: ContainedRoot, relative: string, content: string): Promise<void>;
-export function appendContainedFile(store: ContainedRoot, relative: string, content: string): Promise<void>;
+export function appendContainedFile(store: ContainedRoot, relative: string, content: string, signal?: AbortSignal): Promise<void>;
 export function deleteContainedFile(store: ContainedRoot, relative: string): Promise<void>;
 export function listContainedFiles(store: ContainedRoot, prefix?: string, skip?: (relative: string) => boolean): Promise<ContainedEntry[]>;

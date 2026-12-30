@@ -38,7 +38,7 @@ File keys are still the default. You can use one key file for everyday records a
 
 - **Project skills with a bad header (#5017, #5142).** AIWG repairs unquoted names and descriptions when it can, keeping standalone comments and Windows line endings. Otherwise it names the file and explains the fix. It never guesses at tools or permissions.
 - **Signed-role workers start and finish on a clean install (#5155).** The shell handoff now applies the role's limits, reaches the user service manager and returns the result. Workers no longer get blamed for files AIWG wrote or for unchanged edits that predate the run.
-- Concurrent `PreToolUse` checks no longer deny allowed reads because another signed-role check is updating the ledger (#5166).
+- Signed-role workers now serialize concurrent `PreToolUse` file checks so allowed and denied reads see a consistent ledger. Checks that time out still fail closed (#5166).
 - **Clearer role refusals (#5020).** AIWG names the missing tool, path, category or approval. For a path, it says whether the role, the task brief or both left it out.
 - A key presented in two formats can no longer count as two signers. A role's file paths cannot name another role (#5026).
 - `aiwg effect keys init` now stops on a Linux keychain connection error. It could replace a key it could not read (#5042).

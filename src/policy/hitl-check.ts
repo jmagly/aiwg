@@ -1,3 +1,4 @@
+import { auditOperationSignal } from '../effects/key-source-operation.js';
 import { withRenewalAction } from '../effects/host-registry/renewal-signing.js';
 // Checks host-classified effects and requires a verified signed receipt before suppressing a workflow prompt.
 import { lstat, realpath } from 'node:fs/promises';
@@ -66,6 +67,7 @@ export async function checkHitlAuthorization(projectDir: string, input: unknown,
     reason: 'role-boundary-signing-unavailable: signed HITL receipts require the host consumer' };
   try {
     return await withRenewalAction(projectDir, input, async () => {
+    const signal = auditOperationSignal();
     const loaded = await loadHitlLayers(projectDir);
     const { acceptedActionLayers } = await import('./accepted-action-layers.js');
     const layers = async () => acceptedActionLayers(projectDir, (await loadHitlLayers(projectDir)).layers);
@@ -74,6 +76,7 @@ export async function checkHitlAuthorization(projectDir: string, input: unknown,
     const ledger = openLedger(await effectSession(loaded.projectDir, 'custom', { clock: () => options.now === undefined ? Date.now() : Date.parse(context.now) }));
     context = await refreshDurableAuthorization(ledger, context);
     if (options.receipt) {
+      signal?.throwIfAborted();
       const consumed = await consumeHitlAuthorization(ledger, action, context, options.receipt);
       return consumed.decision === 'auto-authorized' ? { ...consumed, receipt: options.receipt } : consumed;
     }
@@ -82,16 +85,19 @@ export async function checkHitlAuthorization(projectDir: string, input: unknown,
     // Reload policies and the clock at consumption time, including expiry and revocation.
     context = { ...context, now: options.now ?? new Date().toISOString(), layers: await layers(),
       expectedPolicyVersion: options.expectedPolicyVersion ?? decision.policyVersion };
+    signal?.throwIfAborted();
     const recorded = await recordHitlAuthorization(ledger, action, context, options.decisionEffect);
     if (recorded.resolution.decision !== 'auto-authorized') return recorded.resolution;
     if (recorded.reconciled.result.verification.result !== 'present') throw new Error('Unverified HITL receipt');
     const receipt = { file: recorded.file, effectId: recorded.intent.effectId };
     context = { ...context, now: options.now ?? new Date().toISOString(), layers: await layers(),
       expectedPolicyVersion: options.expectedPolicyVersion };
+    signal?.throwIfAborted();
     const consumed = await consumeHitlAuthorization(ledger, action, context, receipt);
     return consumed.decision === 'auto-authorized' ? { ...consumed, receipt } : consumed;
     });
   } catch {
+    auditOperationSignal()?.throwIfAborted();
     return { ...resolveHitlAuthorization(null, context), decision: 'escalate', reason: 'authorization-check-unavailable' };
   }
 }

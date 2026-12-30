@@ -1,6 +1,7 @@
 import { readPrebuiltExport } from '../../../src/artifacts/fortemi-core-compact.js';
-import { describe, expect, it } from 'vitest';
-import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { describe, expect, it, vi } from 'vitest';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import { getEventListeners } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -75,6 +76,53 @@ describe('prebuilt package build lock', () => {
       }
     },
   );
+
+  it.each(['missing', 'empty'])('reclaims a %s owner only after the publication grace period', async kind => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-unpublished-'));
+    const lock = path.join(root, 'role-hook.lock');
+    try {
+      await mkdir(lock);
+      if (kind === 'empty') await writeFile(path.join(lock, 'owner'), '');
+      const options = { reclaimDeadOwner: true, timeoutMs: 0 };
+      await expect(acquireDirectoryLock(lock, options)).rejects.toBeInstanceOf(DirectoryLockContentionError);
+      const stale = new Date(Date.now() - 3000);
+      await utimes(lock, stale, stale);
+      const release = await acquireDirectoryLock(lock, options);
+      expect(await readFile(path.join(lock, 'owner'), 'utf8')).toMatch(new RegExp('^' + process.pid + ':'));
+      await release();
+      expect(await readdir(root)).toEqual([]);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it('does not recursively reclaim a busy recovery guard under contention', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-recovery-'));
+    const lock = path.join(root, 'role-hook.lock');
+    try {
+      const token = `${deadPid()}:${randomUUID()}:${os.hostname()}`;
+      for (const dir of [lock, lock + '.recovery']) {
+        await mkdir(dir);
+        await writeFile(path.join(dir, 'owner'), token);
+      }
+      await Promise.all(Array.from({ length: 8 }, () => expect(acquireDirectoryLock(lock,
+        { reclaimDeadOwner: true, timeoutMs: 0 })).rejects.toBeInstanceOf(DirectoryLockContentionError)));
+      expect(await readdir(root)).toEqual(['role-hook.lock', 'role-hook.lock.recovery']);
+      expect(await readFile(path.join(lock, 'owner'), 'utf8')).toBe(token);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it('wakes an active poll immediately on abort', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-poll-'));
+    const lock = path.join(root, 'held');
+    const controller = new AbortController();
+    try {
+      await acquireDirectoryLock(lock);
+      const pending = acquireDirectoryLock(lock, { pollMs: 30_000, signal: controller.signal });
+      await vi.waitFor(() => expect(getEventListeners(controller.signal, 'abort')).toHaveLength(1));
+      controller.abort();
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(await readdir(root)).toEqual(['held']);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  }, 2000);
 
   it('serializes concurrent package readers and builders', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'aiwg-prebuilt-lock-'));

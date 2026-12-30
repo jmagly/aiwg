@@ -16,14 +16,15 @@ export async function readRoleHookContext(encoded, expected) {
   if (runtime.digest !== context.runtimeDigest || runtime.scriptDigest !== context.scriptDigest) throw new Error(`Role '${context.accessRole.name}': hook changed after qualification`);
   return context;
 }
-export async function runWorkerRoleHook(context, payload, { host = false, signal } = {}) {
-  const run = () => decideWorkerRoleHook(context, payload, host);
-  if (!host) return run();
+export async function runWorkerRoleHook(context, payload, { host = false, signal, deadline } = {}) {
+  signal?.throwIfAborted();
+  if (!host) return decideWorkerRoleHook(context, payload, host, signal);
   const { withRoleScopeRecords } = await importImpl(import.meta.url, 'roles/scope-records.js');
   const { withRoleHookLock } = await importImpl(import.meta.url, 'roles/tool-hook.js');
-  return withRoleHookLock(context.cwd, signal, () => withRoleScopeRecords(context.finalPath, run));
+  return withRoleHookLock(context.cwd, signal, active =>
+    withRoleScopeRecords(context.finalPath, () => decideWorkerRoleHook(context, payload, host, active)), deadline);
 }
-async function decideWorkerRoleHook(context, payload, host) {
+async function decideWorkerRoleHook(context, payload, host, signal) {
   const { normalizeRoleHookPayload, roleHookWireOutput } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
   payload = normalizeRoleHookPayload(context.provider ?? 'claude', payload);
   const { recheckWorkerRoleBinding } = await importImpl(import.meta.url, 'roles/worker.js');
@@ -61,8 +62,9 @@ async function decideWorkerRoleHook(context, payload, host) {
       verifiedCodexBoundary = verifiedBoundary;
       if (payload?.hook_event_name === 'PreToolUse' && payload.tool_name === 'Bash') result = codexCommandDecision(role, payload.tool_input);
     }
+    signal?.throwIfAborted();
     result ??= await resolveWorkerToolAction(context.cwd, role, brief, payload, context.accessRole.assignment,
-      context.permissions.inheritedAllowedPaths, verifiedCodexBoundary);
+      context.permissions.inheritedAllowedPaths, verifiedCodexBoundary, signal);
   } catch (error) {
     const prefix = `Role '${context.accessRole.name}': `;
     const reason = error.message?.startsWith(prefix) ? error.message : prefix + error.message;
@@ -71,7 +73,9 @@ async function decideWorkerRoleHook(context, payload, host) {
   // Even verification refusals are recorded; unauthenticated input never sets
   // the audit level. The launch context pins that compiled level.
   role ??= { name: context.accessRole.name, digest: context.accessRole.digest, auditLevel: context.permissions.auditLevel ?? 'verbose' };
-  await auditWorkerToolDecision(context.cwd, role, result.decision, result.action, digest(context.finalPath), host);
+  signal?.throwIfAborted();
+  await auditWorkerToolDecision(context.cwd, role, result.decision, result.action, digest(context.finalPath), host, signal);
+  signal?.throwIfAborted();
   return host ? result.decision : roleHookWireOutput(context.provider ?? 'claude', result.decision);
 }
 export async function workerRoleHookCommand(args, input = process.stdin, output = process.stdout, errors = process.stderr) {

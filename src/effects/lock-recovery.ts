@@ -24,7 +24,7 @@ import { bindHostAcceptance, requiresHostAcceptance } from './host-registry/host
 import { lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { hostname } from 'node:os';
-import { parseDirectoryLockOwner } from '../artifacts/prebuilt-build-lock.js';
+import { acquireDirectoryLock, DirectoryLockContentionError, parseDirectoryLockOwner } from '../artifacts/prebuilt-build-lock.js';
 import { EFFECT_EXIT_CODES, EffectLedgerError, usageError, type EffectExitCode } from './errors.js';
 import { payloadDigest, sha256Digest } from './identity.js';
 import { EffectLedger, lookupEffect, recordIntent, recordOutcome, recordReconciled, type EffectReceipt } from './ledger.js';
@@ -35,8 +35,8 @@ import type { EffectLinks, EffectScope, EffectVerification } from './types.js';
 
 export const LOCK_RECOVERY_KIND = 'x.aiwg.ledger-lock-recovery' as const;
 export const LOCK_RECOVERY_VERIFIER_VERSION = '1.0.0';
-/** Lock names the ledger creates: one per writer, plus the checkpoint and keyring locks. */
-export const LEDGER_LOCK_NAME_PATTERN = /^(?:writer-[a-z0-9][a-z0-9-]{0,63}|checkpoint|keyring)$/;
+/** Only accept lock names created by the ledger and its authorization consumers. */
+export const LEDGER_LOCK_NAME_PATTERN = /^(?:writer-[a-z0-9][a-z0-9-]{0,63}|checkpoint|keyring|role-hook|authorization-index)$/;
 
 const RECOVERY_GUARD = '.recover.guard';
 /** A process that started this long after the owner file was written cannot be its owner. */
@@ -247,11 +247,23 @@ export async function recoverStaleLedgerLock(ledger: EffectLedger, lock: string,
     const identity = { kind: LOCK_RECOVERY_KIND, target: lockRecoveryTarget(ledger.scope, lock), context };
     const intent = await recordIntent(recorder, { ...identity, payloadDigest: digest, links: options.links });
 
-    const recheck = await inspectAt(paths, lock);
-    if (recheck.held && (recheck.state !== 'dead' || recheck.ownerDigest !== inspection.ownerDigest)) {
-      return { ...refuse('refused', recheck, EFFECT_EXIT_CODES.conflict), effectId: intent.effectId, intent };
+    // A hook may also recover its dead predecessor automatically. Serialize
+    // the final owner comparison and removal with that same recovery guard.
+    let release;
+    if (lock === 'role-hook') {
+      try { release = await acquireDirectoryLock(`${lockDir(paths, lock)}.recovery`, { timeoutMs: 0, reclaimDeadOwner: false }); }
+      catch (error) {
+        if (error instanceof DirectoryLockContentionError) return { ...refuse('recovery-in-progress', inspection, EFFECT_EXIT_CODES.conflict), effectId: intent.effectId, intent };
+        throw error;
+      }
     }
-    if (recheck.held) await rm(lockDir(paths, lock), { recursive: true });
+    try {
+      const recheck = await inspectAt(paths, lock);
+      if (recheck.held && (recheck.state !== 'dead' || recheck.ownerDigest !== inspection.ownerDigest)) {
+        return { ...refuse('refused', recheck, EFFECT_EXIT_CODES.conflict), effectId: intent.effectId, intent };
+      }
+      if (recheck.held) await rm(lockDir(paths, lock), { recursive: true });
+    } finally { await release?.(); }
 
     const found = await lookupEffect(recorder, intent.effectId);
     const intentAt = found.records.find(record => record.phase === 'intent')?.recordedAt ?? recorder.now();

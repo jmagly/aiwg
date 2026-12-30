@@ -109,7 +109,7 @@ export interface StorageAdapter {
    * (POSIX O_APPEND), which the kernel guarantees atomic for writes
    * within PIPE_BUF (4096 bytes on Linux). See #976.
    */
-  append?(path: string, content: string): Promise<void>;
+  append?(path: string, content: string, signal?: AbortSignal): Promise<void>;
 
   /** Returns entries whose path starts with `prefix`. Empty string lists all. */
   list(prefix: string): Promise<StorageEntry[]>;

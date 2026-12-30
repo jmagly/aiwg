@@ -15,6 +15,7 @@
  * files 0600.
  */
 
+import { auditOperationSignal } from './key-source-operation.js';
 import { randomBytes } from 'node:crypto';
 import { observeWrittenFile } from '../storage/written-files.js';
 import { lstat, open, readFile, readdir, rename, rm } from 'node:fs/promises';
@@ -75,10 +76,11 @@ const pendingFile = (paths: LedgerPaths, writer: string) => join(paths.segments,
 
 /** Serialize work for one lock name across processes on this host. */
 export async function withLedgerLock<T>(paths: LedgerPaths, name: string, timeoutMs: number, work: () => Promise<T>): Promise<T> {
+  const signal = auditOperationSignal();
   let release: () => Promise<void>;
-  try { release = await acquireDirectoryLock(join(paths.locks, `${name}.lock`), { timeoutMs, pollMs: 20 }); }
-  catch { throw new EffectLedgerError('lock-timeout', 'Timed out waiting for the effect ledger lock', 'lock-timeout'); }
-  try { return await work(); }
+  try { release = await acquireDirectoryLock(join(paths.locks, `${name}.lock`), { timeoutMs, pollMs: 20, signal }); }
+  catch { signal?.throwIfAborted(); throw new EffectLedgerError('lock-timeout', 'Timed out waiting for the effect ledger lock', 'lock-timeout'); }
+  try { signal?.throwIfAborted(); return await work(); }
   finally { await release(); }
 }
 
@@ -198,7 +200,7 @@ export async function listIndexEntries(paths: LedgerPaths): Promise<Array<{ name
 
 /** Exclusive create. Returns false when another writer already claimed the name. */
 export async function claimIndex(paths: LedgerPaths, name: string, entry: IndexEntry): Promise<boolean> {
-  return publishExclusive(paths.index, join(paths.index, name), `${canonicalJson(entry)}\n`, 'index');
+  return publishExclusive(paths.index, join(paths.index, name), `${canonicalJson(entry)}\n`, 'index', auditOperationSignal());
 }
 
 export interface PendingAppend { indexName: string; line: unknown }

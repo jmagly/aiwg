@@ -9,6 +9,7 @@ import { loadHitlLayers } from '../policy/hitl-config.js';
 import { resolveStorage, FilesystemAdapter, loadStorageConfig, resolveSubsystemRootRuntime } from '../storage/index.js';
 import { formatEntry } from '../activity-log/types.js';
 import { payloadDigest } from '../effects/identity.js';
+import { AUDIT_OPERATION_MS, withAuditSigningOperation } from '../effects/key-source-operation.js';
 import { effectSession, openLedger } from '../effects/host.js';
 import { ensureLedgerDirectories, resolveLedgerPaths } from '../effects/store.js';
 import { projectAiwgWritePath, resolveProjectAiwgDir } from '../config/project-artifacts.js';
@@ -20,30 +21,52 @@ import { fileTools, toolFileTarget, type PreToolEvent } from './tool-input.js';
 type Brief = { allowedPaths: string[]; forbiddenPaths: string[] };
 type Decision = { decision: 'allow' | 'deny'; reason: string };
 
-/** Outermost only: verification, authorization-index and writer locks all run inside. */
-export async function withRoleHookLock<T>(cwd: string, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
+async function roleHookLocks(cwd: string, signal?: AbortSignal): Promise<string[]> {
   // Bundle and audit use cwd. HITL receipts can belong to an enclosing project.
   const { projectDir } = await loadHitlLayers(cwd);
   const locks = new Set<string>();
   for (const root of new Set([cwd, projectDir])) {
+    signal?.throwIfAborted();
     const paths = resolveLedgerPaths(root, 'custom');
     await ensureLedgerDirectories(paths);
     locks.add(join(await realpath(paths.locks), 'role-hook.lock'));
   }
-  // One queue budget across both roots, leaving room for the 8s transit
-  // audit operation under the 10s channel deadline. Never cancel a signer.
-  const deadline = Date.now() + 1_500;
-  const ordered = [...locks].sort();
-  async function enter(index: number): Promise<T> {
+  return [...locks].sort();
+}
+
+/** Outermost only: verification, authorization-index and writer locks all run inside. */
+export async function withRoleHookLock<T>(cwd: string, signal: AbortSignal | undefined,
+  work: (signal: AbortSignal) => Promise<T>, requestDeadline = Date.now() + 17_000): Promise<T> {
+  signal?.throwIfAborted();
+  // One queue budget including root resolution and retries. Reserve the full
+  // signing operation and 500ms for lock release and the channel reply.
+  const deadline = requestDeadline - AUDIT_OPERATION_MS - 500;
+  const retry = Symbol('roots changed');
+  let ordered = await roleHookLocks(cwd, signal);
+  async function enter(index: number): Promise<T | typeof retry> {
     signal?.throwIfAborted();
+    if (index === ordered.length) {
+      const current = await roleHookLocks(cwd, signal);
+      if (current.length !== ordered.length || current.some((path, i) => path !== ordered[i])) {
+        ordered = current;
+        return retry;
+      }
+      // A signing deadline can win its race while a ledger commit is
+      // unwinding. Keep both locks until the protected work has settled.
+      let pending: Promise<T> | undefined;
+      try { return await withAuditSigningOperation(active => pending = work(active), undefined, signal); }
+      finally { await pending?.catch(() => {}); }
+    }
     const timeoutMs = deadline - Date.now();
     if (timeoutMs <= 0) throw new Error('Timed out waiting for the role hook lock');
-    if (index === ordered.length) return work();
     const release = await acquireDirectoryLock(ordered[index], { timeoutMs, pollMs: 20, reclaimDeadOwner: true, signal });
     try { return await enter(index + 1); }
     finally { await release(); }
   }
-  return enter(0);
+  for (;;) {
+    const result = await enter(0);
+    if (result !== retry) return result;
+  }
 }
 
 /** Host metadata is not an operational grant, even under a broad brief. */
@@ -78,7 +101,7 @@ export async function prepareWorkerRoleReceiptPaths(cwd: string): Promise<string
 /** Never accept category, impact, approval or blast radius from a tool payload. */
 export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessRole, brief: Brief,
   payload: unknown, assignment = { repo: 'worker', environment: 'local', agent: 'worker' },
-  inheritedAllowedPaths?: string[], verifiedCodexBoundary = false): Promise<{ decision: Decision; action?: RoleAction }> {
+  inheritedAllowedPaths?: string[], verifiedCodexBoundary = false, signal?: AbortSignal): Promise<{ decision: Decision; action?: RoleAction }> {
   const deny = (reason: string) => ({ decision: { decision: 'deny' as const, reason: `Role '${role.name}': ${reason}` } });
   const event = payload as PreToolEvent;
   if (event?.hook_event_name !== 'PreToolUse' || !fileTools.includes(event.tool_name ?? '') || !event.tool_input) {
@@ -107,6 +130,7 @@ export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessR
     const paths: string[] = [];
     let visited = 0;
     const walk = async (file: string): Promise<void> => {
+      signal?.throwIfAborted();
       if (++visited > 10000) throw new Error('search scope exceeds enumeration bound');
       const info = await stat(file);
       if (info.isDirectory()) for (const child of await readdir(file, { withFileTypes: true })) {
@@ -137,6 +161,7 @@ export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessR
   const classified = descriptor as { category: string; resources: string[] } | null;
   if (!classified || classified.category !== action.category
     || action.category === 'docs.edit' && classified.resources.some(path => !path.startsWith('docs/'))) return deny('protected action requires its existing reviewed consumer');
+  signal?.throwIfAborted();
   const gate = await checkHitlAuthorization(cwd, descriptor, { accessRole: { role, brief } });
   const refusal = scoped.decision === 'escalate' ? scoped.reason.replace(`Role '${role.name}': `, '') : gate.reason;
   const missing = refusal.includes('missing grant: ') ? '' : `; missing grant: ${action.category}`;
@@ -148,13 +173,15 @@ export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessR
 /** All levels retain decisions. Detail increases without recording tool input
  * contents (which can contain credentials). Audit failure must block the call. */
 export async function auditWorkerToolDecision(cwd: string, role: CompiledAccessRole, decision: Decision,
-  action?: RoleAction, runDigest?: string, signed = false): Promise<void> {
+  action?: RoleAction, runDigest?: string, signed = false, signal?: AbortSignal): Promise<void> {
   const storage = await resolveStorage('activity_log', cwd);
   if (!storage.append) throw new Error(`Role '${role.name}': atomic activity audit unavailable`);
   const record = { role: role.name, roleDigest: role.digest, level: role.auditLevel, ...decision, ...(runDigest ? { runDigest } : {}),
     ...(role.auditLevel !== 'minimal' && action ? { tool: action.tool, paths: action.paths } : {}),
     ...(role.auditLevel === 'verbose' && action ? { blastRadius: action.blastRadius, category: action.category } : {}) };
-  await storage.append('activity.log', '\n' + formatEntry({ timestamp: new Date(), operation: 'query',
-    summary: `Role '${role.name}' tool authorization: ${decision.decision}` }) + '\naiwg-role-decision: ' + JSON.stringify(record) + '\n');
+  signal?.throwIfAborted();
   if (signed) await signWorkerRoleAudit(cwd, record);
+  signal?.throwIfAborted();
+  await storage.append('activity.log', '\n' + formatEntry({ timestamp: new Date(), operation: 'query',
+    summary: `Role '${role.name}' tool authorization: ${decision.decision}` }) + '\naiwg-role-decision: ' + JSON.stringify(record) + '\n', signal);
 }

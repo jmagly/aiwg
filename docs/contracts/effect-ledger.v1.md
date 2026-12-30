@@ -566,12 +566,13 @@ When several conditions apply, the precedence is 2, 7, 6, 5, then the outcome.
 
 ## Stale lock recovery
 
-Ledger locks are same-host directory locks under `locks/<name>.lock` (`name` is
-`writer-<writer-id>`, `checkpoint` or `keyring`) whose `owner` file holds the
-owner's PID and a random token. A writer never steals a lock: it waits and then
-fails. A lock left by a crashed writer is removed only by an explicit operator
-recovery, modelled on the D16 quota-lock recovery
-(`recoverStaleJobQuotaLock`):
+Ledger locks are same-host directory locks under `locks/<name>.lock`. Names
+include `writer-<writer-id>`, `checkpoint`, `keyring`, `authorization-index` and
+`role-hook`. The `owner` file records the PID, a random token and the hostname.
+A role hook can reclaim its outer lock after confirming the local owner is dead
+or the owner file is still missing or empty after two seconds. Writers and
+authorization consumers require explicit operator recovery for their own locks.
+The following rules apply to manual recovery.
 
 - The owner MUST be dead (`ESRCH`). A live owner is refused. On Linux, a live
   PID whose process started after the owner file was written is a reused PID

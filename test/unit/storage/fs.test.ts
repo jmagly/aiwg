@@ -61,6 +61,15 @@ describe('storage/backends/fs', () => {
   });
 
   describe('append', () => {
+    it('skips an append cancelled during file verification', async () => {
+      await adapter.append('activity.log', 'previous');
+      const controller = new AbortController();
+      const pending = adapter.append('activity.log', 'allow', controller.signal);
+      controller.abort();
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      expect(await adapter.read('activity.log')).toBe('previous');
+    });
+
     it('creates nested files and preserves every concurrent appended record', async () => {
       const records = Array.from({ length: 32 }, (_, index) => `record-${index}\n`);
       await Promise.all(records.map(record => adapter.append('new/deep/events', record)));

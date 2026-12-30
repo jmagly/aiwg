@@ -326,10 +326,11 @@ async function openArtifact(store, artifactPath, { write = false, append = false
       handle: file,
       fullPath,
       close,
-      async appendContent(content) {
+      async appendContent(content, signal) {
         await verify(directories[0], { rootHandle: true, directory: true });
         await verify(parent, parentOptions);
         await verify(file, { entry });
+        signal?.throwIfAborted();
         await file.writeFile(content, 'utf8');
       },
       async commit() {
@@ -434,7 +435,7 @@ async function openStaticArtifact(store, root, fullPath, { write, append, remove
     }
     return {
       handle, fullPath, close: () => handle.close(),
-      async appendContent(content) { await verifyFile(); await handle.writeFile(content, 'utf8'); },
+      async appendContent(content, signal) { await verifyFile(); signal?.throwIfAborted(); await handle.writeFile(content, 'utf8'); },
       async commit() {
         await verifyArtifactRoot(store);
         await check(fullPath, { allowMissing: true });
@@ -654,8 +655,8 @@ export async function writeContainedFile(store, relative, content) {
     await access.commit();
   });
 }
-export async function appendContainedFile(store, relative, content) {
-  return withAccess(store, relative, { append: true }, access => access.appendContent(content));
+export async function appendContainedFile(store, relative, content, signal) {
+  return withAccess(store, relative, { append: true }, access => access.appendContent(content, signal));
 }
 export async function deleteContainedFile(store, relative) {
   return withAccess(store, relative, { remove: true }, access => access.unlink());

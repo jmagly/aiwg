@@ -1,12 +1,15 @@
+import * as fs from 'node:fs/promises';
 import { chmod, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as shared from '../../../src/storage/protected-files.js';
 import * as protection from '../../../src/decision/batch-receipts/protection.js';
 import { BatchReceiptValidationError } from '../../../src/decision/batch-receipts/validate.js';
+
+vi.mock('node:fs/promises', async original => ({ ...await original<typeof fs>() }));
 
 const KEY = Buffer.alloc(32, 9);
 const temporary: string[] = [];
@@ -60,6 +63,33 @@ describe('shared protected-file primitives (#2716)', () => {
     expect(await readFile(destination, 'utf8')).toBe('first\n');
     expect(await shared.exists(destination)).toBe(true);
     expect(await shared.exists(join(directory, 'missing'))).toBe(false);
+  });
+
+  it.each(['writeFile', 'sync', 'close'] as const)('removes the temporary file if %s fails', async phase => {
+    const directory = await scratch();
+    const open = fs.open;
+    vi.spyOn(fs, 'open').mockImplementationOnce(async (...args) => {
+      const handle = await open(...args);
+      const close = handle.close.bind(handle);
+      vi.spyOn(handle, phase).mockImplementationOnce(async () => {
+        if (phase === 'close') await close();
+        throw new Error('simulated I/O failure');
+      });
+      return handle;
+    });
+    await expect(shared.publishExclusive(directory, join(directory, 'record'), 'bytes', 'test')).rejects.toThrow('simulated I/O failure');
+    expect(await readdir(directory)).toEqual([]);
+  });
+
+  it('compares private files as raw bytes even when UTF-8 decoding would match', async () => {
+    const directory = await scratch();
+    const destination = join(directory, 'record');
+    await shared.publishExclusive(directory, destination, '�', 'test');
+    expect((await stat(destination)).mode & 0o777).toBe(0o600);
+    expect(await shared.matchesPrivateFile(destination, '�')).toBe(true);
+    await fs.writeFile(destination, Buffer.of(0xff));
+    expect(await readFile(destination, 'utf8')).toBe('�');
+    expect(await shared.matchesPrivateFile(destination, '�')).toBe(false);
   });
 
   it('refuses non-canonical bytes with the caller error class', () => {

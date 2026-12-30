@@ -264,7 +264,7 @@ const socket = options[options.indexOf(${JSON.stringify(ROLE_SOCKET_TARGET)}) - 
 const ask = payload => new Promise((resolve, reject) => {
   const client = createConnection(socket); let reply = '';
   client.on('error', reject); client.on('data', chunk => { reply += chunk; }); client.on('end', () => resolve(JSON.parse(reply)));
-  client.end(JSON.stringify(payload));
+  client.write(JSON.stringify(payload) + '\\0');
 });
 ${script}`], { ...options, stdio: ['ignore', 'pipe', 'inherit', 'pipe'] });
           onSpawn?.(child);
