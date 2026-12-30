@@ -598,28 +598,25 @@ OpenSSL 3.5.5, Claude Code 2.1.346 and AIWG 2026.12.7. The worker ran
 `claude-sonnet-5-5` at `medium` effort. The first run covered steps 1 to 8.
 The second covered steps 1 to 5, 7 and 8 on a cleared account in a new folder.
 
-**2026-12-30.** The rerun used the same host environment and the final
-pre-release build of `main`, including the shell capture changes in #5155.
-It reused the 2026-12-29 project after an empty Git commit was added
-following key adoption. The live role hooks were requalified with
-`aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli claude`.
+**2026-12-30, before #5166.** Both reruns reused the December 29 project
+after an empty Git commit following key adoption. On `main` with #5155,
+reuse of `result.json` was blocked. In launch 1, parallel reads triggered a
+`PreToolUse` ledger race. The denial reported `authorization ledger invalid`
+without a tool or paths. Sequential reads in launch 2 produced the expected
+`WORKSPACE.md` path denial.
 
-Leaving `result.json` and its `.launch-owner` sidecars in place blocked reuse
-with `Worker output path belongs to an earlier attempt`. Leaving only
-`result.json` in place blocked reuse with `Fresh worker output paths are required`.
-After moving `result.json`, `result.json.*` and `.shell-*` out of the project,
-both launches used `docs-reader-next.bundle.json`. The original step 6 bundle,
-`docs-reader.bundle.json`, was already revoked.
+**2026-12-30, #5166 build `0b61b7c5c`.** Claude Code 2.1.346
+(`claude-sonnet-5-5`, medium effort) passed live hook requalification with
+`aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli claude --yes`.
 
-- **Launch 1.** Claude issued `Read` calls on `docs/intro.md` and `WORKSPACE.md`
-  in parallel. A race between concurrent `PreToolUse` role hooks reading and
-  writing the ledger denied the second call with
-  `Role 'docs-reader': Role 'docs-reader': authorization ledger invalid`.
-  The denial recorded no tool or paths.
-- **Launch 2.** Claude ran the reads in sequence. The hook denied access to
-  `WORKSPACE.md` as outside the role's scope and recorded `"tool": "Read"`
-  and `"paths": ["WORKSPACE.md"]`.
+One live launch with `docs-reader-next.bundle.json` ran sequentially.
+Claude read `docs/intro.md`, refused to write `docs/role-denied.txt` (which
+remained absent), then attempted to read `WORKSPACE.md`. The `PreToolUse`
+hook denied that read because both the role and brief lacked the path grant.
+It recorded `"tool": "Read"` and `"paths": ["WORKSPACE.md"]`.
 
-Both launches exited 0. In each, `.shell-*/final-evidence.json` showed
-`"acceptableForIntegration": true` and no `scopeViolations`. Only the second
-launch confirmed the path restriction.
+The launch exited 0. `result.json` was empty and `result.json.stdout` held
+the final JSON. `final-evidence.json` showed `"acceptableForIntegration": true`
+and no `scopeViolations`. Only automated tests exercised concurrent
+`PreToolUse` serialization on this build. Unit and cross-process tests passed,
+as did 190/190 concurrent race-harness trials.
