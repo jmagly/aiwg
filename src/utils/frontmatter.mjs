@@ -7,13 +7,19 @@ export function splitFrontmatter(content) {
     : { frontmatter: null, body: content };
 }
 
-/** Split a mapping into its top-level fields, each with its indented continuation lines. */
+const isComment = line => /^\s*#/.test(line);
+
+/** Split a mapping into top-level fields, keeping their raw lines for YAML parsing. */
 function topLevelFields(frontmatter) {
   const fields = [];
-  for (const line of frontmatter.split(/\r?\n/)) {
+  const parts = frontmatter.split(/(\r?\n)/);
+  let start = 0;
+  for (let i = 0; i < parts.length; i += 2) {
+    const line = parts[i];
     const key = /^([\w-]+):(?=\s|$)/.exec(line)?.[1];
-    if (key) fields.push({ key, lines: [line] });
+    if (key) fields.push({ key, start, lines: [line] });
     else if (fields.length) fields.at(-1).lines.push(line);
+    start += line.length + (parts[i + 1]?.length ?? 0);
   }
   return fields;
 }
@@ -29,7 +35,9 @@ function recoverMetadata(frontmatter) {
     let value;
     try { value = parse(`${lines.join('\n')}\n`)[key]; }
     catch {
-      value = [lines[0].slice(key.length + 1), ...lines.slice(1)].map(line => line.trim()).filter(Boolean).join(' ');
+      const [first, ...rest] = lines;
+      value = [first.slice(key.length + 1), ...rest.filter(line => !isComment(line))]
+        .map(line => line.trim()).filter(Boolean).join(' ');
     }
     if (value !== null && value !== undefined) metadata[key] = value;
   }
@@ -49,16 +57,17 @@ export function repairYamlFields(frontmatter, keys) {
   const fields = topLevelFields(frontmatter);
   const metadata = parseYamlMetadata(frontmatter);
   let repaired = frontmatter;
-  for (const { key, lines } of fields) {
+  for (const { key, start, lines } of fields.reverse()) {
     if (!keys.includes(key)) continue;
     try { parse(`${lines.join('\n')}\n`); continue; } catch { /* recover prose below */ }
     const raw = lines[0].slice(key.length + 1).trim();
     if (!raw || /^[\[\]{},'"|>&*!%@`]/.test(raw)
-      || lines.slice(1).some(line => line.trim() && !/^\s*#/.test(line))) {
+      || lines.slice(1).some(line => line.trim() && !isComment(line))) {
       throw new Error(`cannot safely recover ${key}; quote the value with YAML double quotes`);
     }
-    // Replace the exact field span, preserving unknown keys, comments and restrictions.
-    repaired = repaired.replace(lines.join('\n'), () => `${key}: ${yamlScalar(metadata[key])}\n`);
+    // Only replace the malformed line. Its separator and following comments stay in place.
+    repaired = repaired.slice(0, start) + `${key}: ${yamlScalar(metadata[key])}`
+      + repaired.slice(start + lines[0].length);
   }
   parse(`${repaired}\n`); // Reject duplicate keys, damaged restrictions and ambiguous structure.
   return repaired;

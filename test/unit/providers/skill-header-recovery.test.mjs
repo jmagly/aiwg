@@ -169,6 +169,20 @@ it('preserves valid input and repairs CRLF prose with its body intact', () => {
   expect(parse(splitFrontmatter(normalized).frontmatter).description).toBe(description);
   expect(splitFrontmatter(normalized).body).toBe('# Bad\r\n');
 });
+it.each([['LF', '\n'], ['CRLF', '\r\n']])('preserves comments after repaired prose with %s line endings', (_label, eol) => {
+  const lines = ['---', 'name: demo', 'description: Use when: testing',
+    '# Retain this comment', '  # Retain this indented comment', 'allowed-tools: [Read]', '---', 'Body'];
+  const normalized = normalizeSkillFrontmatter(lines.join(eol));
+  lines[2] = 'description: "Use when: testing"';
+  expect(normalized).toBe(lines.join(eol));
+  expect(parse(splitFrontmatter(normalized).frontmatter).description).toBe('Use when: testing');
+});
+it('keeps an indented hash line inside a multiline description when repairing the name', () => {
+  const input = '---\nname: Local: skill\ndescription: |-\n  First line\n  # Literal text\n---\nBody';
+  const normalized = normalizeSkillFrontmatter(input);
+  expect(normalized).toBe(input.replace('Local: skill', '"Local: skill"'));
+  expect(parse(splitFrontmatter(normalized).frontmatter).description).toBe('First line\n# Literal text');
+});
 it('reports both previous and incoming owners when taking ownership', () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const old = '/project/.aiwg/addons/old/skills/bad';
