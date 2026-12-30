@@ -21,11 +21,12 @@ import { fileTools, toolFileTarget, type PreToolEvent } from './tool-input.js';
 type Brief = { allowedPaths: string[]; forbiddenPaths: string[] };
 type Decision = { decision: 'allow' | 'deny'; reason: string };
 
-async function roleHookLocks(cwd: string, signal?: AbortSignal): Promise<string[]> {
+async function roleHookLocks(cwd: string, usesHitl: boolean, signal?: AbortSignal): Promise<string[]> {
   // Bundle and audit use cwd. HITL receipts can belong to an enclosing project.
-  const { projectDir } = await loadHitlLayers(cwd);
+  const roots = new Set([cwd]);
+  if (usesHitl) roots.add((await loadHitlLayers(cwd)).projectDir);
   const locks = new Set<string>();
-  for (const root of new Set([cwd, projectDir])) {
+  for (const root of roots) {
     signal?.throwIfAborted();
     const paths = resolveLedgerPaths(root, 'custom');
     await ensureLedgerDirectories(paths);
@@ -36,21 +37,20 @@ async function roleHookLocks(cwd: string, signal?: AbortSignal): Promise<string[
 
 const CHANNEL_MS = 17_000;
 const REPLY_MS = 500;
-const MIN_WORK_MS = 3_500; // One full transit load and signature phase.
 
 /** Outermost only: verification, authorization-index and writer locks all run inside. */
 export async function withRoleHookLock<T>(cwd: string, signal: AbortSignal | undefined,
-  work: (signal: AbortSignal) => Promise<T>, requestDeadline = Date.now() + CHANNEL_MS): Promise<T> {
+  work: (signal: AbortSignal) => Promise<T>, requestDeadline = Date.now() + CHANNEL_MS, usesHitl = true): Promise<T> {
   signal?.throwIfAborted();
   // Root resolution, retries and signing share one channel deadline.
   const signingEnd = Math.min(requestDeadline, Date.now() + CHANNEL_MS) - REPLY_MS;
-  const deadline = signingEnd - AUDIT_CLEANUP_MS - MIN_WORK_MS;
+  const deadline = signingEnd - AUDIT_CLEANUP_MS;
   const retry = Symbol('roots changed');
-  let ordered = await roleHookLocks(cwd, signal);
+  let ordered = await roleHookLocks(cwd, usesHitl, signal);
   async function enter(index: number): Promise<T | typeof retry> {
     signal?.throwIfAborted();
     if (index === ordered.length) {
-      const current = await roleHookLocks(cwd, signal);
+      const current = await roleHookLocks(cwd, usesHitl, signal);
       const now = Date.now();
       if (now >= deadline) throw new Error('Timed out waiting for the role hook lock');
       if (current.length !== ordered.length || current.some((path, i) => path !== ordered[i])) {
@@ -106,16 +106,19 @@ export async function prepareWorkerRoleReceiptPaths(cwd: string): Promise<string
   await ensurePrivateDirectory(receipts, 'Role receipt directory must be private');
   return [ledger.paths().root, receipts];
 }
+export function isWorkerFileEvent(event?: PreToolEvent): event is PreToolEvent & { tool_name: string; tool_input: Record<string, unknown> } {
+  return event?.hook_event_name === 'PreToolUse' && fileTools.includes(event.tool_name ?? '') && !!event.tool_input;
+}
 /** Never accept category, impact, approval or blast radius from a tool payload. */
 export async function resolveWorkerToolAction(cwd: string, role: CompiledAccessRole, brief: Brief,
   payload: unknown, assignment = { repo: 'worker', environment: 'local', agent: 'worker' },
   inheritedAllowedPaths?: string[], verifiedCodexBoundary = false, signal?: AbortSignal): Promise<{ decision: Decision; action?: RoleAction }> {
   const deny = (reason: string) => ({ decision: { decision: 'deny' as const, reason: `Role '${role.name}': ${reason}` } });
   const event = payload as PreToolEvent;
-  if (event?.hook_event_name !== 'PreToolUse' || !fileTools.includes(event.tool_name ?? '') || !event.tool_input) {
+  if (!isWorkerFileEvent(event)) {
     return deny('unsupported or malformed PreToolUse action; administrative actions require their existing reviewed consumer');
   }
-  let tool = event.tool_name!;
+  let tool = event.tool_name;
   let patchPaths: string[] | undefined;
   if (tool === 'apply_patch') {
     if (!verifiedCodexBoundary) return { ...deny('apply_patch requires the verified bwrap role boundary'),
@@ -188,8 +191,13 @@ export async function auditWorkerToolDecision(cwd: string, role: CompiledAccessR
     ...(role.auditLevel !== 'minimal' && action ? { tool: action.tool, paths: action.paths } : {}),
     ...(role.auditLevel === 'verbose' && action ? { blastRadius: action.blastRadius, category: action.category } : {}) };
   signal?.throwIfAborted();
-  if (signed) await signWorkerRoleAudit(cwd, record);
+  // Retain denials even if signing fails. Only publish allows after signing.
+  if (signed && decision.decision === 'allow') await signWorkerRoleAudit(cwd, record);
   signal?.throwIfAborted();
   await storage.append('activity.log', '\n' + formatEntry({ timestamp: new Date(), operation: 'query',
     summary: `Role '${role.name}' tool authorization: ${decision.decision}` }) + '\naiwg-role-decision: ' + JSON.stringify(record) + '\n', signal);
+  if (signed && decision.decision === 'deny') {
+    signal?.throwIfAborted();
+    await signWorkerRoleAudit(cwd, record);
+  }
 }

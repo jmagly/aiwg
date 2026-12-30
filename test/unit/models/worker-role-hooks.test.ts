@@ -271,15 +271,15 @@ describe('Claude per-launch role enforcement', () => {
     await expect(stat(join(cwd, '.aiwg'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('admits eight 1.3s checks sharing a single channel deadline', async () => {
+  it('admits eight 1.6s checks sharing a single channel deadline', async () => {
     const { context } = await hostFixture();
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       const deadline = Date.now() + channel.ROLE_REQUEST_MS;
       await Promise.all(Array.from({ length: 8 }, () => withRoleHookLock(context.cwd, undefined, async () => {
-        vi.setSystemTime(Date.now() + 1300);
+        vi.setSystemTime(Date.now() + 1600);
       }, deadline)));
-      expect(deadline - Date.now()).toBe(channel.ROLE_REQUEST_MS - 8 * 1300);
+      expect(deadline - Date.now()).toBe(channel.ROLE_REQUEST_MS - 8 * 1600);
     } finally { vi.useRealTimers(); }
   });
 
@@ -291,7 +291,7 @@ describe('Claude per-launch role enforcement', () => {
       const ensure = store.ensureLedgerDirectories;
       vi.spyOn(store, 'ensureLedgerDirectories').mockImplementationOnce(ensure).mockImplementationOnce(async paths => {
         await ensure(paths);
-        vi.setSystemTime(Date.now() + 12_000);
+        vi.setSystemTime(Date.now() + 14_500);
       });
       await expect(withRoleHookLock(context.cwd, undefined, work)).rejects.toThrow('Timed out waiting');
       expect(work).not.toHaveBeenCalled();
@@ -350,7 +350,7 @@ describe('Claude per-launch role enforcement', () => {
     const { context, ledger } = await hostFixture();
     const release = await locks.acquireDirectoryLock(join(ledger.paths().locks, 'role-hook.lock'));
     try {
-      await expect(runWorkerRoleHook(context, event(), { host: true, deadline: Date.now() + 8600 })).rejects.toThrow(/timed out/i);
+      await expect(runWorkerRoleHook(context, event(), { host: true, deadline: Date.now() + 2600 })).rejects.toThrow(/timed out/i);
       await expect(readFile(join(context.cwd, '.aiwg/activity.log'))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally { await release(); }
   }, 4000);
@@ -438,6 +438,14 @@ describe('Claude per-launch role enforcement', () => {
       await expect(stat(join(context.cwd, '.aiwg/effects/authorization'))).rejects.toMatchObject({ code: 'ENOENT' });
       expect(await verifyLedger(ledger)).toMatchObject({ ok: true, records: 1 });
     } finally { resume.resolve(); socket.destroy(); await server.close(); }
+  });
+  it('retains denial details in activity.log when signing fails', async () => {
+    const { context } = await hostFixture();
+    context.permissions.auditLevel = 'standard';
+    vi.spyOn(await import('../../../src/roles/audit.js'), 'signWorkerRoleAudit').mockRejectedValue(new Error('signer unavailable'));
+    await expect(runWorkerRoleHook(context, event('Read', 'src/a.md'), { host: true })).rejects.toThrow('signer unavailable');
+    const log = await readFile(join(context.cwd, '.aiwg/activity.log'), 'utf8');
+    expect(JSON.parse(log.split('aiwg-role-decision: ')[1])).toMatchObject({ decision: 'deny', tool: 'Read', paths: ['src/a.md'] });
   });
   it('records exact signed host receipt writes for this launch only', async () => {
     const { context } = await fixture(false, true); autoGate();

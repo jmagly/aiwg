@@ -10,6 +10,7 @@ import { parseRolePatch } from '../../../src/roles/patch.js';
 import { assertCodexRolePolicy, codexCommandDecision } from '../../../src/roles/codex.js';
 import { resolveWorkerToolAction } from '../../../src/roles/tool-hook.js';
 import * as hitl from '../../../src/policy/hitl-check.js';
+import * as hitlConfig from '../../../src/policy/hitl-config.js';
 import { prepareCodexRoleHome } from '../../../tools/ralph-external/lib/worker-role-codex-home.mjs';
 import { roleBoundaryMarker, verifyRunningRoleBoundary } from '../../../tools/ralph-external/lib/worker-role-boundary-check.mjs';
 import { qualifyRoleBoundary } from '../../../tools/cli/worker-role-probe.mjs';
@@ -60,7 +61,7 @@ async function root() { const dir = await mkdtemp(join(tmpdir(), 'aiwg-codex-bou
 
 describe('Codex actual tool policy', () => {
   it('audits a boundary-constrained Bash at the compiled level and refuses it outside the boundary', async () => {
-    const f = await signedRoleFixture('ops', new Date().toISOString());
+    const f = await signedRoleFixture('ops', new Date().toISOString(), undefined, true);
     try {
       vi.spyOn(operations, 'authorizationReadLedger').mockResolvedValue(f.ledger);
       const bundlePath = join(f.h.dir, 'bundle.json'), briefPath = join(f.h.dir, 'brief.md');
@@ -76,6 +77,17 @@ describe('Codex actual tool policy', () => {
       expect((await runWorkerRoleHook(context, event)).hookSpecificOutput.permissionDecisionReason).toContain('verified bwrap role boundary');
       const boundary = vi.spyOn(runningBoundary, 'verifyRunningRoleBoundary').mockResolvedValue(true);
       expect(await runWorkerRoleHook(context, event)).toEqual({});
+      installAccountSigning(testKeySeedHex('a'));
+      const config = emptyConfig();
+      config.effects = { tenant: 'local', project: 'example/repo', writer: 'writer-a' };
+      await writeFile(join(f.h.dir, '.aiwg/aiwg.config'), JSON.stringify(config));
+      const projectDir = await root();
+      await writeFile(join(projectDir, '.aiwg-location'), join(projectDir, 'missing'));
+      const layers = vi.spyOn(hitlConfig, 'loadHitlLayers').mockResolvedValue({ projectDir, layers: [] });
+      expect(await runWorkerRoleHook(context, event, { host: true })).toMatchObject({ decision: 'allow' });
+      await expect(runWorkerRoleHook(context, { ...event, tool_name: 'read_file', tool_input: { path: 'docs/a' } },
+        { host: true })).rejects.toThrow(/effect ledger/);
+      layers.mockRestore();
       context.permissions.auditLevel = 'verbose';
       expect(await runWorkerRoleHook(context, event)).toEqual({});
       vi.spyOn(hitl, 'checkHitlAuthorization').mockResolvedValue({ decision: 'auto-authorized', reason: 'fixture' } as any);

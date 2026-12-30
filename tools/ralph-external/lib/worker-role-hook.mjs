@@ -18,15 +18,16 @@ export async function readRoleHookContext(encoded, expected) {
 }
 export async function runWorkerRoleHook(context, payload, { host = false, signal, deadline } = {}) {
   signal?.throwIfAborted();
+  const { normalizeRoleHookPayload } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
+  payload = normalizeRoleHookPayload(context.provider ?? 'claude', payload);
   if (!host) return decideWorkerRoleHook(context, payload, host, signal);
   const { withRoleScopeRecords } = await importImpl(import.meta.url, 'roles/scope-records.js');
-  const { withRoleHookLock } = await importImpl(import.meta.url, 'roles/tool-hook.js');
+  const { withRoleHookLock, isWorkerFileEvent } = await importImpl(import.meta.url, 'roles/tool-hook.js');
   return withRoleHookLock(context.cwd, signal, active =>
-    withRoleScopeRecords(context.finalPath, () => decideWorkerRoleHook(context, payload, host, active)), deadline);
+    withRoleScopeRecords(context.finalPath, () => decideWorkerRoleHook(context, payload, host, active)), deadline, isWorkerFileEvent(payload));
 }
 async function decideWorkerRoleHook(context, payload, host, signal) {
-  const { normalizeRoleHookPayload, roleHookWireOutput } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
-  payload = normalizeRoleHookPayload(context.provider ?? 'claude', payload);
+  const { roleHookWireOutput } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
   const { recheckWorkerRoleBinding } = await importImpl(import.meta.url, 'roles/worker.js');
   const { compileAccessRole, blastRadii } = await importImpl(import.meta.url, 'roles/compile.js');
   const { readWorkerScope } = await importImpl(import.meta.url, 'serve/worker-scope.mjs');
