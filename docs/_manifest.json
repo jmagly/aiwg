@@ -101,6 +101,7 @@
     "guides",
     "guides/external-trigger-jobs",
     "guides/agent-orchestration",
+    "guides/signed-roles-setup",
     "guides/multi-project-workspaces",
     "models",
     "models/claude-optimization",
@@ -1043,6 +1044,13 @@
       "title": "Tiered Authorization",
       "summary": "Give workers roles, approve upgrades and emergency access, and verify proof bundles from your agent conversation",
       "file": "guides/tiered-authorization.md",
+      "parent": "guides"
+    },
+    {
+      "id": "guides/signed-roles-setup",
+      "title": "Set Up Signed Roles",
+      "summary": "Set up file keys and trust, run a read-only worker, check refusals, revoke its role and replace an approval key.",
+      "file": "guides/signed-roles-setup.md",
       "parent": "guides"
     },
     {
