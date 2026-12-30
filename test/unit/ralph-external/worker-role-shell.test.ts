@@ -12,13 +12,30 @@ vi.mock('../../../tools/ralph-external/lib/worker-isolation.mjs', async original
 }));
 vi.mock('../../../tools/ralph-external/lib/systemd-client.mjs', async original => ({
   ...await original<typeof import('../../../tools/ralph-external/lib/systemd-client.mjs')>(),
-  resolveSystemdRun: () => '/fixture/systemd-run', buildSystemdClientEnv: () => ({}),
+  resolveSystemdRun: () => '/fixture/systemd-run',
 }));
 import { executeRoleShellWorker } from '../../../tools/ralph-external/lib/worker-shell-capture.mjs';
 
 const invocation = { accessRole: { name: 'research' }, argv: ['/fixture/claude', '--print'], cwd: '/worker', envNames: [] };
-afterEach(() => { vi.clearAllMocks(); });
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
 describe('role shell handoff uses the existing systemd builder', () => {
+  it('passes guard connections to the systemd client without adding unit environment grants', async () => {
+    const connections = { XDG_RUNTIME_DIR: '/synthetic/runtime', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/synthetic/bus',
+      SYSTEMD_BUS_ADDRESS: 'unix:path=/synthetic/systemd' };
+    for (const [name, value] of Object.entries(connections)) vi.stubEnv(name, value);
+    const child = new EventEmitter(); mocks.spawn.mockReturnValue(child);
+    mocks.prepare.mockResolvedValue({ properties: ['RuntimeMaxSec=15s'], argv: ['/fixture/role-exec'] });
+    const running = executeRoleShellWorker(invocation);
+    await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledOnce());
+    const [, args, options] = mocks.spawn.mock.calls[0];
+    expect(options.env).toMatchObject(connections);
+    for (const [name, value] of Object.entries(connections)) {
+      expect(args).not.toContain(`--setenv=${name}`);
+      expect(args.join(' ')).not.toContain(value);
+    }
+    expect(invocation.envNames).toEqual([]);
+    child.emit('close', 0); expect(await running).toBe(0);
+  });
   it('uses distinct unit names for concurrent workers with the same role', async () => {
     const children = [new EventEmitter(), new EventEmitter()];
     mocks.spawn.mockReturnValueOnce(children[0]).mockReturnValueOnce(children[1]); mocks.prepare.mockResolvedValue({ properties: ['RuntimeMaxSec=15s'], argv: ['/fixture/node', '/fixture/role-exec', '/fixture/args', 'sha256:bound'] });

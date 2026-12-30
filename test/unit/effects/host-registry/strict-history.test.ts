@@ -19,7 +19,10 @@ const DAY = 86400000;
 const lifecycle: DecisionLifecyclePolicy = { version: DECISION_LIFECYCLE_VERSION, surfaces: Object.fromEntries(DECISION_LIFECYCLE_SURFACES.map(name =>
   [name, { classification: 'restricted', accessScopes: ['effect-ledger'], retentionMs: DAY, export: 'denied', deletion: 'tombstone', backup: 'expire-with-primary' }])) as DecisionLifecyclePolicy['surfaces'] };
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ['Date'] }); h = await strictEnrollmentFixture(); vi.stubEnv('AIWG_CONFIG', join(h.home, '.config/aiwg'));
+  vi.useFakeTimers({ toFake: ['Date'] });
+  // Two-day retention advances must stay within the synthetic delegation's 2026 window.
+  vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
+  h = await strictEnrollmentFixture(); vi.stubEnv('AIWG_CONFIG', join(h.home, '.config/aiwg'));
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); h.cleanup(); });
 async function grant(id: string, expiresAt = 'until-revoked', bounded = false, revokes?: string) {

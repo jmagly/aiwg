@@ -16,6 +16,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
+import { observeWrittenFile } from '../storage/written-files.js';
 import { lstat, open, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { acquireDirectoryLock } from '../artifacts/prebuilt-build-lock.js';
@@ -114,6 +115,7 @@ export async function appendSegmentLine(paths: LedgerPaths, writer: string, line
   try { await handle.appendFile(`${JSON.stringify(line)}\n`, 'utf8'); await handle.sync(); }
   finally { await handle.close(); }
   if (created) await syncDirectory(paths.segments);
+  await observeWrittenFile(file);
 }
 
 /** Atomically replace a whole segment (purge only). The caller holds the writer lock. */
@@ -130,6 +132,7 @@ export async function replaceFile(directory: string, file: string, contents: str
   try { await rename(temporary, file); }
   catch (error) { await rm(temporary, { force: true }); throw error; }
   await syncDirectory(directory);
+  await observeWrittenFile(file);
 }
 
 /** The per-ledger index-naming key, created once with an exclusive publish. */

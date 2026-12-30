@@ -32,14 +32,14 @@ describe('aiwg verify CLI integration (#2087/#2088)', () => {
           schemaVersion: 'aiwg.artifact-provenance.v1', assetType: 'documentation',
           publisher: { id: 'integration', namespace: 'aiwg.io' },
           publication: { version: '1', channel: 'stable', sequence: 1 },
-          issuedAt: '2026-08-16T00:00:00.000Z', expiresAt: '2027-01-01T00:00:00.000Z',
+          issuedAt: '2026-08-16T00:00:00.000Z', expiresAt: '2028-01-01T00:00:00.000Z',
         },
       }));
       const root: ArtifactTrustRoot = {
         mediaType: ARTIFACT_TRUST_ROOT_MEDIA_TYPE,
         signed: {
           schemaVersion: ARTIFACT_TRUST_ROOT_SCHEMA_VERSION, version: 1,
-          issuedAt: '2026-01-01T00:00:00.000Z', expiresAt: '2027-01-01T00:00:00.000Z',
+          issuedAt: '2026-01-01T00:00:00.000Z', expiresAt: '2028-01-01T00:00:00.000Z',
           identities: [
             { id: 'root', independenceGroup: 'offline', kind: 'public-key', algorithm: 'ed25519', publicKey: pem(rootKey.publicKey) },
             { id: 'release', independenceGroup: 'ci', kind: 'public-key', algorithm: 'ed25519', publicKey: pem(releaseKey.publicKey) },

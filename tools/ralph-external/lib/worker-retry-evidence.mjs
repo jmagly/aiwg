@@ -2,7 +2,7 @@
 import { dirname, join, resolve } from 'node:path';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { lstat, readdir, realpath } from 'node:fs/promises';
-import { boundedPrivateRead, withWorkerPath } from './worker-inputs.mjs';
+import { boundedPrivateRead, invocationRecordLimit, withWorkerPath } from './worker-inputs.mjs';
 import { resolveRetryReference } from './worker-launch-cli.mjs';
 import { assertWorkerCaptureDirectoryAvailable, verifyWorkerCaptureSeal } from './worker-capture.mjs';
 import { realBeneath, stableTaskChainDigest, assertStopBeforeRetry, publishWorkerRecord, UNBOUND_RETRY_EVIDENCE_CODE } from '../session-launcher.mjs';
@@ -74,7 +74,7 @@ export async function verifyRetryPredecessor(retryOf, { newInvocationPath, inspe
     // chmod-repairing it and proceeding (the former behaviour the review
     // found: "the probe's 0666 files were accepted and changed to 0600").
     ownerBytes = await boundedPrivateRead(join(prevRunDir, '.launch-owner'), 256, inspect, true, true);
-    invocationBytes = await boundedPrivateRead(join(prevRunDir, 'invocation.json'), 1048576, inspect, true, true);
+    invocationBytes = await boundedPrivateRead(join(prevRunDir, 'invocation.json'), invocationRecordLimit, inspect, true, true);
     exitBytes = await boundedPrivateRead(join(prevRunDir, 'exit.json'), 1048576, inspect, true, true);
   } catch (error) { fail(`predecessor metadata is missing, insecurely-moded, or not a bounded, privately-owned, unaliased regular file (${error.message})`); }
   if (ownerBytes.toString('utf8') !== prevId) fail('.launch-owner does not match retryOf.invocationId');
@@ -183,7 +183,7 @@ async function assertNoOpenPredecessor({ runDir, captureRoot, saved, inspect, re
       if (resolve(previousDir) === resolve(runDir)) continue;
       const filename = join(previousDir, 'invocation.json');
       if (!await inspect(filename, 'file')) continue;
-      const record = JSON.parse((await boundedPrivateRead(filename, 1048576, inspect, true, true)).toString('utf8'));
+      const record = JSON.parse((await boundedPrivateRead(filename, invocationRecordLimit, inspect, true, true)).toString('utf8'));
       if (!['launcher', 'shell-handoff'].includes(record.origin) || ((record.taskBindingDigest ?? record.taskDigest) !== taskDigest
         && !await matchesTaskIdentity(record, saved))) continue;
       try {

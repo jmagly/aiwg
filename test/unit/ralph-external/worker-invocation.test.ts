@@ -234,7 +234,13 @@ describe('S1 pure installed-path invocation preparation (T-OG-03/14/15/17)', () 
     expect(result.selected).toEqual(invocation.selected);
     expect(result.mode).toBe('direct');
     if (transport === 'mcp') expect(result).toEqual(invocation);
-    else expect(result.shellCommand).toContain('env -i PATH="${PATH-}"');
+    else {
+      expect(result.shellCommand).toContain('env -i PATH="${PATH-}"');
+      for (const name of ['XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'SYSTEMD_BUS_ADDRESS']) {
+        expect(result.shellCommand).not.toContain(`${name}="\${${name}-}"`);
+      }
+      expect(result.envNames).toEqual(before.envNames);
+    }
     result.selected.model = 'different';
     expect(invocation.selected.model).toBe(before.selected.model);
   });

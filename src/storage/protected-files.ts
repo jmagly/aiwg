@@ -13,6 +13,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { link, lstat, mkdir, open, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canonicalJson } from '../security/artifact-trust.js';
+import { observeWrittenFile } from './written-files.js';
 
 /** Creates the error a caller throws. Keeps each store's error class and message unchanged. */
 export type ProtectedFileErrorFactory = (message?: string) => Error;
@@ -81,6 +82,7 @@ export async function publishExclusive(directory: string, destination: string, c
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false; throw error; }
   finally { await rm(temporary, { force: true }); }
   await syncDirectory(directory);
+  await observeWrittenFile(destination);
   return true;
 }
 

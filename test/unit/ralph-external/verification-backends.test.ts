@@ -1,5 +1,5 @@
 /** Offline backend tests: no host tools, network calls or real user settings. */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,6 +7,14 @@ import { bwrapVerificationEnv, parseBwrapProbe, probeBwrapVerification, wrapBwra
 import { missingRequiredCapabilities, probeVerificationIsolationCapabilities, resetVerificationIsolationCapabilityCache, runConfinedCheck, verificationBackendsForPlatform } from '../../../tools/ralph-external/lib/verification-isolation.mjs';
 
 import { systemdClientFixture } from '../../fixtures/systemd-client.js';
+import { cleanupVerificationProbeFiles } from '../../fixtures/verification-probe-files.js';
+
+vi.mock('node:fs', async original => {
+  const actual = await original<typeof import('node:fs')>();
+  const { verificationProbeFiles } = await import('../../fixtures/verification-probe-files.js');
+  return { ...actual, ...verificationProbeFiles(actual) };
+});
+afterAll(cleanupVerificationProbeFiles);
 
 const roots: string[] = [];
 function root() {

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync } from 'node:fs';
 // Offline worker dispatch: real signed bundles, qualified synthetic enforcing boundary, no vendor process.
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signedRoleFixture } from '../../fixtures/role-bundle.js';
@@ -20,8 +20,9 @@ import { workerRoleControlMappings } from '../../../src/models/worker-role-contr
 import { ClaudeAdapter } from '../../../tools/ralph-external/lib/claude-adapter.mjs';
 import { installAccountSigning } from '../../helpers/account-signing.js';
 import { testKeySeedHex } from '../effects/helpers.js';
+import { qualificationDigest } from '../../../src/models/qualification-digest.mjs';
 const cleanups: Array<() => void> = [];
-afterEach(() => { vi.restoreAllMocks(); cleanups.splice(0).forEach(fn => fn()); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); cleanups.splice(0).forEach(fn => fn()); });
 async function setup() {
   installAccountSigning(testKeySeedHex('a'));
   const w = workerResolutionFixture();
@@ -96,11 +97,49 @@ describe('verified roles at worker resolution and launch', () => {
       f.received.push(input);
       return { argv: [process.execPath, ...new ClaudeAdapter().buildWorkerArgs(input, null, input.permissions)], stdin: 'closed', envNames: [] };
     };
+    const connections = ['XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'SYSTEMD_BUS_ADDRESS'];
+    for (const name of connections) vi.stubEnv(name, `synthetic-${name}-'" $value\n`);
+    const allowlist = [...profile.envAllowlist];
     const plan = await resolveWorkerInvocation(f.w.snapshot, f.request, { claude: driver }, f.w.request.now);
     expect(plan.invocation, JSON.stringify(plan)).toBeDefined();
     expect(plan.invocation!.argv).toContain('--settings');
     expect(plan.invocation!.argv).not.toContain('--safe-mode');
     expect(plan.invocation!.shellCommand).toContain('--execute-role');
+    const command = plan.invocation!.shellCommand!;
+    const guardEnv = command.slice(command.indexOf('env -i'), command.indexOf("'--execute-role'"));
+    for (const name of connections) {
+      const reference = `${name}="\${${name}-}"`;
+      expect(guardEnv).toContain(reference);
+      expect(command.split(reference)).toHaveLength(2);
+      expect(command).not.toContain(process.env[name]);
+    }
+    // Execute the rendered guard environment with a local recorder. Expansion
+    // must preserve whitespace/quotes and leave absent connection names unset.
+    const prefix = guardEnv.slice(0, guardEnv.indexOf(`'${process.execPath}'`));
+    const record = `${prefix} '${process.execPath}' -e 'process.stdout.write(JSON.stringify(process.env))'`;
+    const run = promisify(execFile);
+    const populated = JSON.parse((await run('/bin/sh', ['-c', record], {
+      env: Object.fromEntries(connections.map(name => [name, process.env[name]])),
+    })).stdout);
+    for (const name of connections) expect(populated[name]).toBe(process.env[name]);
+    const runtimeOnly = JSON.parse((await run('/bin/sh', ['-c', record], {
+      env: { XDG_RUNTIME_DIR: '/synthetic/runtime' },
+    })).stdout);
+    expect(runtimeOnly.XDG_RUNTIME_DIR).toBe('/synthetic/runtime');
+    expect(runtimeOnly).not.toHaveProperty('DBUS_SESSION_BUS_ADDRESS');
+    expect(runtimeOnly).not.toHaveProperty('SYSTEMD_BUS_ADDRESS');
+    const absent = JSON.parse((await run('/bin/sh', ['-c', record], { env: {} })).stdout);
+    for (const name of connections) expect(absent).not.toHaveProperty(name);
+    expect(plan.invocation!.envNames).toEqual([]);
+    expect(profile.envAllowlist).toEqual(allowlist);
+    // Saved JSON remains byte/digest stable even if the conductor connection changes.
+    const savedPath = join(f.h.dir, 'saved-plan.json');
+    await writeFile(savedPath, JSON.stringify(plan));
+    const saved = JSON.parse(await readFile(savedPath, 'utf8'));
+    for (const name of connections) vi.stubEnv(name, `changed-${name}`);
+    const checked = await revalidateWorkerInvocationPlan(saved, f.w.snapshot, { claude: driver }, f.w.request.now);
+    expect(checked.shellCommand).toBe(command);
+    expect(qualificationDigest(checked)).toBe(qualificationDigest(saved.invocation));
     const settings = JSON.parse(await (await import('node:fs/promises')).readFile(f.received[0].roleHookSettingsPath, 'utf8'));
     expect(settings.hooks.PreToolUse[0].hooks[0].command).toContain('worker-role-hook.mjs');
   });

@@ -351,7 +351,7 @@ export async function resolveWorkerInvocation(snapshot: WorkerPlanSnapshot, requ
       pointer = '/request/brief';
       throw new WorkerInvocationCheckError('OG_CONFIG_REFERENCE', 'brief_missing');
     }
-    for (const output of Object.values(workerOutputPaths({ ...transport, selected, transport: tuple.transport, finalPath, stdoutPath, stderrPath }))) {
+    for (const output of Object.values(workerOutputPaths({ ...transport, transport: tuple.transport, finalPath, stdoutPath, stderrPath }, adapter.provider))) {
       await inspectPath(output, 'output');
       if (path.resolve(request.brief) === output) throw new Error('Brief and output paths must be distinct');
     }

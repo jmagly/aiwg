@@ -8,7 +8,7 @@ export function shellCaptureBody(invocation: WorkerResolvedInvocation, task = { 
   const quote = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;
   const binding = { request: { ...task, group: invocation.selected.group, workdir: invocation.cwd },
     invocation: { cwd: invocation.cwd, briefPath: invocation.briefPath, briefDigest: invocation.briefDigest, stdin: invocation.stdin, selected: invocation.selected },
-    paths: { ...workerOutputPaths(invocation), ...(invocation.stdin !== 'closed' || invocation.argv!.includes(invocation.briefPath!)
+    paths: { ...workerOutputPaths(invocation, invocation.selected.cli), ...(invocation.stdin !== 'closed' || invocation.argv!.includes(invocation.briefPath!)
       ? { workerBrief: `${invocation.finalPath}.worker-brief` } : {}) } };
   const stage = invocation.stdin !== 'closed' || invocation.argv!.includes(invocation.briefPath!)
     ? [process.execPath, path.resolve('src/serve/worker-shell-prompt.mjs'), '--stage', path.resolve('.'), invocation.briefPath, invocation.briefDigest ?? '', invocation.finalPath]

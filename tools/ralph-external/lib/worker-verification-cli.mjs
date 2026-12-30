@@ -6,7 +6,7 @@ import { closeSync, lstatSync, mkdtempSync, readSync, realpathSync, renameSync, 
 import { basename, dirname, relative, sep, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { importImpl } from '../../_resolve-impl.mjs';
-import { boundedPrivateRead } from './worker-inputs.mjs';
+import { boundedPrivateRead, invocationRecordLimit } from './worker-inputs.mjs';
 import { verifyRetryPredecessor } from '../session-launcher.mjs';
 import { pinArtifact, resolveWorktreeRoot, verifyWorkerArtifact } from './trusted-verification.mjs';
 import { missingRequiredCapabilities, probeVerificationIsolationCapabilities } from './verification-isolation.mjs';
@@ -100,7 +100,7 @@ export async function verifyWorkerRun(request, dependencies = {}) {
 
 async function verifyWorkerRunRequest({ runDir, checks, artifactPath, deliverablePath, checkDescendants = false, acceptScopeViolations = false, projectDir = process.cwd() }, { prepareRecord = prepareDeliveryRecord } = {}) {
   const { inspectWorkerPath: inspect } = await importImpl(import.meta.url, 'serve/worker-invocation-paths.js');
-  const record = JSON.parse((await boundedPrivateRead(join(runDir, 'invocation.json'), 1048576, inspect, true, true)).toString('utf8'));
+  const record = JSON.parse((await boundedPrivateRead(join(runDir, 'invocation.json'), invocationRecordLimit, inspect, true, true)).toString('utf8'));
   const worktreeRoot = record.worktree?.path;
   if (deliverablePath) requireDeliveryArtifact(artifactPath, record.paths?.final);
   artifactPath ??= record.paths?.final;
