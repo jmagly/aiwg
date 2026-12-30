@@ -417,7 +417,8 @@ async function launchOneWorker(owner, options) {
   // check too.
   options = { ...options, retryEvidence: await prepareWorkerRetry(options, { saved, inspect, workerWritableRoots: writableRoots }) };
   const verifiedPreviousAttemptId = options.retryEvidence?.previousAttemptId ?? null;
-  const paths = (await importImpl(import.meta.url, 'serve/worker-invocation-paths.js')).workerOutputPaths(invocation);
+  const paths = (await importImpl(import.meta.url, 'serve/worker-invocation-paths.js')).workerOutputPaths(
+    invocation, inputs.drivers[invocation.selected.cli].qualification.adapter.provider);
   if (new Set(Object.values(paths)).size !== Object.keys(paths).length || Object.values(paths).some(filename =>
     filename === options.invocationPath || filename === invocation.briefPath
     || dirname(filename) === runDir && basename(filename).startsWith('artifact-')

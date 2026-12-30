@@ -209,7 +209,7 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
         // --execute-role. Keep its inputs in the revalidated plan's shell syntax.
         invocation: { ...(result.accessRole ? { accessRole: result.accessRole, argv: result.argv,
           finalPath: result.finalPath, envNames: result.envNames } : {}), ...(result.authorization ? { authorization: result.authorization } : {}), cwd: result.cwd, briefPath: result.briefPath, briefDigest: result.briefDigest, stdin: result.stdin, selected: result.selected },
-        paths: { ...workerOutputPaths(result), ...(needsPrompt ? { workerBrief: promptPath } : {}) } };
+        paths: { ...workerOutputPaths(result, qualification.adapter.provider), ...(needsPrompt ? { workerBrief: promptPath } : {}) } };
       // Reserve every output before shell redirection or vendor-owned final writes.
       // Noclobber also protects stream files created between reservation and exec.
       const stage = needsPrompt ? [process.execPath, promptRuntime, '--stage', root, result.briefPath, result.briefDigest ?? '', result.finalPath].map(quote).join(' ') + ' && ' : '';

@@ -40,11 +40,9 @@ export async function reserveShellWorkerCapture({ request, invocation, paths }) 
   const writable = new Set();
   if (invocation.accessRole) {
     writable.add(paths.final);
-    if (invocation.selected.cli === 'codex') {
-      const lastMessage = `${paths.final}.last-message`;
-      if (paths.lastMessage && paths.lastMessage !== lastMessage) throw new Error('Role last-message path differs from capture');
-      paths = { ...paths, lastMessage };
-      writable.add(lastMessage);
+    if (paths.lastMessage) {
+      if (paths.lastMessage !== `${paths.final}.last-message`) throw new Error('Role last-message path differs from capture');
+      writable.add(paths.lastMessage);
     }
   }
   const cwd = await realpath(invocation.cwd);

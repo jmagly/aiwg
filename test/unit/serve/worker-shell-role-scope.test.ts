@@ -33,7 +33,7 @@ afterEach(() => {
   cleanups.splice(0).forEach(cleanup => cleanup());
 });
 
-async function fixture(provider: 'claude' | 'muse' | 'codex') {
+async function fixture(provider: 'claude' | 'muse' | 'codex', cli: string = provider) {
   vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
   installAccountSigning(testKeySeedHex('a'));
   const w = workerResolutionFixture();
@@ -60,12 +60,15 @@ async function fixture(provider: 'claude' | 'muse' | 'codex') {
   w.snapshot.registry.providers[provider].workerAdapter = adapter;
   const discovery = w.snapshot.catalog.discovery!.instances!.codex;
   discovery.provider = provider;
-  for (const row of discovery.models) row.worker!.cliId = provider;
-  w.snapshot.catalog.discovery!.instances = { [provider]: discovery };
-  for (const member of w.snapshot.config.parallelism!.groups!.workers.members) member.cli = provider;
+  if (cli !== provider) w.snapshot.config.parallelism!.clis = {
+    [cli]: { adapter: `providers:${provider}`, accountScope: 'synthetic', quotaScope: 'synthetic' },
+  };
+  for (const row of discovery.models) row.worker!.cliId = cli;
+  w.snapshot.catalog.discovery!.instances = { [cli]: discovery };
+  for (const member of w.snapshot.config.parallelism!.groups!.workers.members) member.cli = cli;
   const boundary = { kind: 'os' as const, identity: 'fixture:boundary', digest: f.role.digest, controls: ['sandbox'] };
-  w.snapshot.installations = { [provider]: { ...w.snapshot.installations.codex, boundary } };
-  const drivers = { [provider]: {
+  w.snapshot.installations = { [cli]: { ...w.snapshot.installations.codex, boundary } };
+  const drivers = { [cli]: {
     qualification: { adapter, adapterId: adapter.id, cliVersion: '1.0.0', boundary,
       installation: { executable: process.execPath, cwd, workerWritableRoots: [cwd], effectiveConfigDigest: f.role.digest,
         accountScope: 'synthetic', boundary, evidence: { ...evidence, cases: {} } } },
@@ -79,7 +82,7 @@ async function fixture(provider: 'claude' | 'muse' | 'codex') {
     }),
   } };
   const request = { role: 'coding', task: 'implementation', group: 'workers', workdir: cwd, brief,
-    final_output: join(cwd, 'final.json'), roleBundle: bundle, ...f.assignment };
+    final_output: join(cwd, 'result.json'), roleBundle: bundle, ...f.assignment };
   const plan = await resolveWorkerInvocation(w.snapshot, request, drivers, w.request.now);
   expect(plan.invocation, JSON.stringify({ diagnostics: plan.diagnostics, exclusions: plan.exclusions })).toBeDefined();
   // Let bash decode the exact rendered JSON argument; no hand-built reserve binding.
@@ -91,9 +94,11 @@ async function fixture(provider: 'claude' | 'muse' | 'codex') {
 }
 
 describe('T-OG-09 rendered role shell scope reservation', () => {
-  it('persists both Codex outputs through the role boundary and shell completion', async () => {
-    const f = await fixture('codex');
+  it.each(['codex', 'local-codex'])('%s persists both Codex outputs through the role boundary and shell completion', async cli => {
+    const f = await fixture('codex', cli);
+    expect(f.binding.invocation.selected.cli).toBe(cli);
     const { final, lastMessage, stdout, stderr } = f.binding.paths;
+    expect(final).toBe(join(f.cwd, 'result.json'));
     expect(lastMessage).toBe(`${final}.last-message`);
     await reserveShellWorkerCapture(f.binding);
     for (const path of [stdout, stderr]) await expect(stat(path)).rejects.toMatchObject({ code: 'ENOENT' });
