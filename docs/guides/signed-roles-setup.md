@@ -9,7 +9,7 @@ Choose where your keys live before starting:
 
 | Key location | Use and tested setup |
 | --- | --- |
-| **Private file (default)** | Online routine and separate approval keys. Tested on Ubuntu 26.04.1, Node 24.22.1, OpenSSL 3.5.5, Claude Code 2.1.346 with `claude-sonnet-5-5`, 2026-12-29. See [tested run](#tested-run). |
+| **Private file (default)** | Online routine and separate approval keys. Tested on Ubuntu 26.04.1, Node 24.22.1, OpenSSL 3.5.5, Claude Code 2.1.346 with `claude-sonnet-5-5`, 2026-12-30. See [tested run](#tested-run). |
 | **ADVANCED: OpenBao transit** | Optional routine signer; real OpenBao v2.7.3 qualification. Follow [`qualify-transit`](../security/key-storage-options.md#register-and-enroll-an-openbao-transit-signer). |
 | **ADVANCED: YubiKey 5 PIV** | Optional approval signer; tested on Linux, YubiKey 5 NFC fw 5.7.1, 2026-12-29. Follow the [operator qualification guide](piv-qualification-operator.md) and [PIV overview](../security/hardware-keys/yubikey-piv.md). |
 | macOS | Signing refuses until #5047; inspection is available. No successful signing qualification. |
@@ -228,7 +228,7 @@ it is not general credential-exfiltration protection. See [worker dispatch](../g
 ## 3. Adopt the routine key and initialize both ledgers
 
 ```bash
-aiwg effect keys status --workspace "$WORKSPACE" --subsystem custom
+aiwg effect keys status --workspace "$WORKSPACE"
 ```
 
 An unenrolled project exits nonzero and prints its complete adoption command.
@@ -601,8 +601,9 @@ pre-release build of `main`, including the shell capture changes in #5155.
 The live role hooks were requalified with
 `aiwg doctor --probe-workers --qualify --qualify-role-hooks-live --cli claude`.
 
-Leaving `result.json` in place blocked reuse of the output path with
-`Worker output path belongs to an earlier attempt`. After moving
+Leaving `result.json` and its `.launch-owner` sidecars in place blocked reuse
+with `Worker output path belongs to an earlier attempt`. Leaving only
+`result.json` in place fails with `Fresh worker output paths are required`. After moving
 `result.json`, `result.json.*` and `.shell-*` out of the project, the step 6
 launch and the second launch in step 8 with `docs-reader-next.bundle.json`
 both exited 0. Both launches produced the same results.
