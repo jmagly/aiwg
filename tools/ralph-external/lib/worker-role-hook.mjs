@@ -16,11 +16,12 @@ export async function readRoleHookContext(encoded, expected) {
   if (runtime.digest !== context.runtimeDigest || runtime.scriptDigest !== context.scriptDigest) throw new Error(`Role '${context.accessRole.name}': hook changed after qualification`);
   return context;
 }
-export async function runWorkerRoleHook(context, payload, { host = false } = {}) {
+export async function runWorkerRoleHook(context, payload, { host = false, signal } = {}) {
   const run = () => decideWorkerRoleHook(context, payload, host);
   if (!host) return run();
   const { withRoleScopeRecords } = await importImpl(import.meta.url, 'roles/scope-records.js');
-  return withRoleScopeRecords(context.finalPath, run);
+  const { withRoleHookLock } = await importImpl(import.meta.url, 'roles/tool-hook.js');
+  return withRoleHookLock(context.cwd, signal, () => withRoleScopeRecords(context.finalPath, run));
 }
 async function decideWorkerRoleHook(context, payload, host) {
   const { normalizeRoleHookPayload, roleHookWireOutput } = await importImpl(import.meta.url, 'models/worker-role-vendors.mjs');
@@ -63,7 +64,9 @@ async function decideWorkerRoleHook(context, payload, host) {
     result ??= await resolveWorkerToolAction(context.cwd, role, brief, payload, context.accessRole.assignment,
       context.permissions.inheritedAllowedPaths, verifiedCodexBoundary);
   } catch (error) {
-    result = { decision: { decision: 'deny', reason: `Role '${context.accessRole.name}': ${error.message}` } };
+    const prefix = `Role '${context.accessRole.name}': `;
+    const reason = error.message?.startsWith(prefix) ? error.message : prefix + error.message;
+    result = { decision: { decision: 'deny', reason } };
   }
   // Even verification refusals are recorded; unauthenticated input never sets
   // the audit level. The launch context pins that compiled level.

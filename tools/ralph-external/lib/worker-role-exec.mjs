@@ -68,10 +68,10 @@ export async function workerRoleExecCommand(args, errors = process.stderr, { spa
     const { recheckWorkerRoleBinding } = await importImpl(import.meta.url, 'roles/worker.js');
     await recheckWorkerRoleBinding(context);
     if (`sha256:${createHash('sha256').update(readFileSync(context.briefPath)).digest('hex')}` !== context.briefDigest) throw new Error('Role brief changed before launch');
-    channel = await openRoleDecisionChannel(payload => {
+    channel = await openRoleDecisionChannel((payload, signal) => {
       const status = roleExitStatus(payload);
       if (status) { reportedExit = status; return { decision: 'allow', reason: 'Role exit status received' }; }
-      return runWorkerRoleHook(context, payload, { host: true });
+      return runWorkerRoleHook(context, payload, { host: true, signal });
     });
     if (context.permissions?.network !== 'deny') proxy = await openRoleProxy(dirname(channel.path), proxyOptions);
     else errors.write(`Role '${context.accessRole.name}': network denied includes the vendor model endpoint; real model calls cannot run (no vendor exception)\n`);

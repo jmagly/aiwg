@@ -6,6 +6,7 @@ import { hostname } from 'node:os';
 export interface DirectoryLockOptions {
   timeoutMs?: number;
   pollMs?: number;
+  signal?: AbortSignal;
   /** Reclaim only owners proven dead on this host; opt-in for maintenance. */
   reclaimDeadOwner?: boolean;
 }
@@ -37,6 +38,7 @@ export async function acquireDirectoryLock(
 
   await mkdir(path.dirname(lockPath), { recursive: true });
   while (true) {
+    options.signal?.throwIfAborted();
     try {
       await mkdir(lockPath);
       try {

@@ -2,7 +2,8 @@ import { withRenewalAction } from '../effects/host-registry/renewal-signing.js';
 import { withReceiptIssuance } from '../effects/receipt-clock.js';
 import { protectedRenewal } from './renewal-authority.js';
 // Records a credential-free decision artifact through existing effect intent/reconcile receipts.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { publishExclusive } from '../storage/protected-files.js';
 import { dirname, join } from 'node:path';
 import { projectAiwgWritePath, resolveProjectAiwgDirForWrite } from '../config/project-artifacts.js';
 import { recordIntent, reconcileEffect, type EffectLedger } from '../effects/ledger.js';
@@ -58,10 +59,8 @@ async function recordReceipt(ledger: EffectLedger, action: unknown, context: Hit
   const relativePath = join('effects', 'authorization', `${digest.slice(7)}.json`);
   const file = projectAiwgWritePath(ledger.projectDir, relativePath);
   await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-  try { await writeFile(file, bytes, { flag: 'wx', mode: 0o600 }); }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    if (await readFile(file, 'utf8') !== bytes) throw new Error('HITL receipt identity conflict');
+  if (!await publishExclusive(dirname(file), file, bytes, 'hitl-receipt') && await readFile(file, 'utf8') !== bytes) {
+    throw new Error('HITL receipt identity conflict');
   }
   const intent = await recordIntent(ledger, {
     kind: 'file.digest', target: `file:${file}@${digest}`, payloadDigest: digest,

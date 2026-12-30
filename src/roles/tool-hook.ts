@@ -1,14 +1,16 @@
 // Host-classified file actions reuse role, HITL and administrative default-deny gates.
 import { join, relative, resolve } from 'node:path';
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, realpath, stat } from 'node:fs/promises';
+import { acquireDirectoryLock } from '../artifacts/prebuilt-build-lock.js';
 import { checkRoleAction, type RoleAction } from './action.js';
 import type { CompiledAccessRole } from './compile.js';
 import { canonicalHitlAction, checkHitlAuthorization } from '../policy/hitl-check.js';
+import { loadHitlLayers } from '../policy/hitl-config.js';
 import { resolveStorage, FilesystemAdapter, loadStorageConfig, resolveSubsystemRootRuntime } from '../storage/index.js';
 import { formatEntry } from '../activity-log/types.js';
 import { payloadDigest } from '../effects/identity.js';
 import { effectSession, openLedger } from '../effects/host.js';
-import { ensureLedgerDirectories } from '../effects/store.js';
+import { ensureLedgerDirectories, resolveLedgerPaths } from '../effects/store.js';
 import { projectAiwgWritePath, resolveProjectAiwgDir } from '../config/project-artifacts.js';
 import { ensurePrivateDirectory } from '../storage/protected-files.js';
 import { parseRolePatch } from './patch.js';
@@ -17,6 +19,33 @@ import { fileTools, toolFileTarget, type PreToolEvent } from './tool-input.js';
 
 type Brief = { allowedPaths: string[]; forbiddenPaths: string[] };
 type Decision = { decision: 'allow' | 'deny'; reason: string };
+
+/** Outermost only: verification, authorization-index and writer locks all run inside. */
+export async function withRoleHookLock<T>(cwd: string, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
+  // Bundle and audit use cwd. HITL receipts can belong to an enclosing project.
+  const { projectDir } = await loadHitlLayers(cwd);
+  const locks = new Set<string>();
+  for (const root of new Set([cwd, projectDir])) {
+    const paths = resolveLedgerPaths(root, 'custom');
+    await ensureLedgerDirectories(paths);
+    locks.add(join(await realpath(paths.locks), 'role-hook.lock'));
+  }
+  // One queue budget across both roots, leaving room for the 8s transit
+  // audit operation under the 10s channel deadline. Never cancel a signer.
+  const deadline = Date.now() + 1_500;
+  const ordered = [...locks].sort();
+  async function enter(index: number): Promise<T> {
+    signal?.throwIfAborted();
+    const timeoutMs = deadline - Date.now();
+    if (timeoutMs <= 0) throw new Error('Timed out waiting for the role hook lock');
+    if (index === ordered.length) return work();
+    const release = await acquireDirectoryLock(ordered[index], { timeoutMs, pollMs: 20, reclaimDeadOwner: true, signal });
+    try { return await enter(index + 1); }
+    finally { await release(); }
+  }
+  return enter(0);
+}
+
 /** Host metadata is not an operational grant, even under a broad brief. */
 export function workerRoleRuntimeForbidden(context: { cwd: string; briefPath: string; finalPath: string; accessRole: { bundlePath: string } },
   { includeSiblingPatterns = true } = {}): string[] {

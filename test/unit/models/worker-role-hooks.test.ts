@@ -2,12 +2,12 @@ import { accountCliArgs, writeCliTestAccount } from '../../helpers/cli-test-acco
 import { installAccountSigning } from '../../helpers/account-signing.js';
 // Offline vendor-hook payloads use real signed roles and filesystem ceilings.
 import { readFileSync, readlinkSync } from 'node:fs';
-import { mkdir, readFile, writeFile, symlink, rm, chmod } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile, symlink, rm, chmod, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import * as runningBoundary from '../../../tools/ralph-external/lib/worker-role-boundary-check.mjs';
 import * as channel from '../../../tools/ralph-external/lib/worker-role-channel.mjs';
 import { join } from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,10 +15,17 @@ import { signedRoleFixture } from '../../fixtures/role-bundle.js';
 import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import * as operations from '../../../src/policy/authorization-operations.js';
 import * as hitl from '../../../src/policy/hitl-check.js';
+import * as locks from '../../../src/artifacts/prebuilt-build-lock.js';
+import * as effects from '../../../src/effects/ledger.js';
+import { verifyLedger } from '../../../src/effects/verify.js';
+import { signWorkerRoleAudit } from '../../../src/roles/audit.js';
+import { recordHitlAuthorization } from '../../../src/policy/hitl-receipt.js';
+import { withWrittenFileObserver } from '../../../src/storage/written-files.js';
+import { action, context as hitlContext } from '../../fixtures/policy/hitl.js';
 import { payloadDigest } from '../../../src/effects/identity.js';
 import { roleWorkerPermissions, assertWorkerRoleControls } from '../../../src/roles/worker.js';
 import { prepareRoleHookSettings, readRoleHookSettings, renderRoleHookSettings, type RoleHookContext } from '../../../src/roles/launch.js';
-import { auditWorkerToolDecision, resolveWorkerToolAction, prepareWorkerRoleAudit } from '../../../src/roles/tool-hook.js';
+import { withRoleHookLock, auditWorkerToolDecision, resolveWorkerToolAction, prepareWorkerRoleAudit } from '../../../src/roles/tool-hook.js';
 import { workerRoleRuntimeBinding, workerRoleBoundary, workerRolePackageRoot } from '../../../src/models/worker-role-runtime.mjs';
 import { workerRoleControlMappings } from '../../../src/models/worker-role-controls.mjs';
 import { qualificationDigest } from '../../../src/models/qualification-digest.mjs';
@@ -106,8 +113,9 @@ describe('Claude per-launch role enforcement', () => {
     await expect(checkRoleLaunchSettings(invocation)).rejects.toThrow('settings changed');
     await expect(prepareRoleHookSettings(context)).rejects.toThrow('settings changed');
   });
-  it('executes the real command hook offline against a signed role and existing HITL policy', async () => {
-    const { context } = await fixture(false, true);
+  async function hostFixture() {
+    const f = await fixture(false, true);
+    const { context } = f;
     const config = emptyConfig();
     config.effects = { tenant: 'local', project: 'example/repo', writer: 'writer-a' };
     const now = new Date().toISOString(), expiresAt = new Date(Date.now() + 86400_000).toISOString();
@@ -116,6 +124,10 @@ describe('Claude per-launch role enforcement', () => {
         profiles: { read: { categories: ['repo.read'], repos: ['example/repo'], environments: ['local'], resources: ['docs/**'],
           reversible: true, maxImpact: 'low', expiresAt } } } };
     await writeFile(join(context.cwd, '.aiwg/aiwg.config'), JSON.stringify(config));
+    return f;
+  }
+  it('executes the real command hook offline against a signed role and existing HITL policy', async () => {
+    const { context } = await hostFixture();
     const encoded = Buffer.from(JSON.stringify(context)).toString('base64');
     const invoke = (payload: unknown, provider = 'claude') => new Promise<any>((resolve, reject) => {
       const encoded = Buffer.from(JSON.stringify({ ...context, provider })).toString('base64');
@@ -161,6 +173,99 @@ describe('Claude per-launch role enforcement', () => {
     vi.mocked(hitl.checkHitlAuthorization).mockResolvedValue({ decision: 'deny', reason: 'platform-constraint' } as any);
     expect(decision(await runWorkerRoleHook(context, event()))).toBe('deny');
   });
+  it.each([
+    ['WORKSPACE.md', 'deny', 2],
+    ['docs/b.md', 'allow', 2],
+    ['docs/a.md', 'allow', 1],
+  ] as const)('serializes concurrent host reads of docs/a.md and %s through signed audit', async (other, expected, audits) => {
+    const { context, ledger } = await hostFixture();
+    vi.mocked(operations.authorizationReadLedger).mockRestore();
+    context.permissions.auditLevel = 'standard';
+    await writeFile(join(context.cwd, other), 'other');
+    const manifest = context.finalPath + '.scope-records.jsonl';
+    await writeFile(manifest, '', { mode: 0o600 });
+    const server = await channel.openRoleDecisionChannel((payload: unknown, signal: AbortSignal) =>
+      runWorkerRoleHook(context, payload, { host: true, signal }));
+    try {
+      const read = (path: string) => channel.requestRoleDecision(Buffer.from(JSON.stringify(event('Read', path))), server.path);
+      const replies = await Promise.all([read('docs/a.md'), read(other)]);
+      expect(replies[0]).toMatchObject({ decision: 'allow' });
+      expect(replies[1]).toMatchObject({ decision: expected });
+      if (expected === 'deny') expect(replies[1].reason).toContain('path outside role or brief');
+      const log = await readFile(join(context.cwd, '.aiwg/activity.log'), 'utf8');
+      expect(log.match(/aiwg-role-decision:/g)).toHaveLength(2);
+      const files = (await readFile(manifest, 'utf8')).trim().split('\n').map(line => JSON.parse(line) as string);
+      expect(new Set(files).size).toBe(files.length);
+      expect(files.filter(file => file.includes('/role-audit-'))).toHaveLength(audits);
+      expect(files.some(file => /authorization\/[a-f0-9]{64}\.json$/.test(file))).toBe(true);
+      expect(await verifyLedger(ledger)).toMatchObject({ ok: true, failures: [] });
+    } finally { await server.close(); }
+  });
+  it('reclaims locks after SIGKILL in both the launch directory and enclosing HITL project', async () => {
+    const { context, ledger } = await hostFixture();
+    const subdir = join(context.cwd, 'docs');
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+      import { withRoleHookLock } from './dist/src/roles/tool-hook.js';
+      await withRoleHookLock(process.argv[1], undefined, async () => process.kill(process.pid, 'SIGKILL'));
+    `, subdir], { timeout: 10000 });
+    expect(child.signal, child.stderr.toString()).toBe('SIGKILL');
+    const dirs = [ledger.paths().locks, join(subdir, '.aiwg/effects/custom/locks')];
+    for (const dir of dirs) {
+      expect((await stat(dir)).mode & 0o777).toBe(0o700);
+      expect(await readFile(join(dir, 'role-hook.lock/owner'), 'utf8')).toMatch(new RegExp('^' + child.pid + ':'));
+    }
+    await expect(withRoleHookLock(subdir, undefined, async () => 'recovered')).resolves.toBe('recovered');
+    for (const dir of dirs) expect(await readdir(dir)).toEqual([]);
+  });
+  it('bounds contention without stealing a live lock or writing a decision', async () => {
+    const { context, ledger } = await hostFixture();
+    const release = await locks.acquireDirectoryLock(join(ledger.paths().locks, 'role-hook.lock'));
+    try {
+      await expect(runWorkerRoleHook(context, event(), { host: true })).rejects.toThrow(/timed out/i);
+      await expect(readFile(join(context.cwd, '.aiwg/activity.log'))).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally { await release(); }
+  }, 4000);
+  it.each(['role audit', 'HITL'])('publishes identical %s receipts once and refuses conflicting bytes', async kind => {
+    const { context, ledger } = await hostFixture();
+    const save = () => kind === 'role audit' ? signWorkerRoleAudit(context.cwd, { decision: 'allow' })
+      : recordHitlAuthorization(ledger, action(), hitlContext());
+    // Race publication directly, stopping before the separate ledger reconciliation.
+    const published = new Error('reached intent');
+    vi.spyOn(effects, 'recordIntent').mockRejectedValue(published);
+    const files: string[] = [];
+    await withWrittenFileObserver(async file => { files.push(file); }, () =>
+      Promise.all(Array.from({ length: 8 }, () => expect(save()).rejects.toBe(published))));
+    expect(files).toHaveLength(1);
+    const bytes = await readFile(files[0], 'utf8');
+    expect(files[0]).toContain(payloadDigest(bytes).slice(7) + '.json');
+    await writeFile(files[0], '{}');
+    await expect(save()).rejects.toThrow('identity conflict');
+    expect(await readFile(files[0], 'utf8')).toBe('{}');
+  });
+  it('cancels a queued channel request before releasing the lock, without a late receipt or allow', async () => {
+    const { context, ledger } = await hostFixture();
+    const release = await locks.acquireDirectoryLock(join(ledger.paths().locks, 'role-hook.lock'));
+    const waiting = Promise.withResolvers<void>();
+    const acquire = locks.acquireDirectoryLock;
+    vi.spyOn(locks, 'acquireDirectoryLock').mockImplementation((path, options) => {
+      waiting.resolve();
+      return acquire(path, options);
+    });
+    let job: Promise<unknown>;
+    const server = await channel.openRoleDecisionChannel((payload: unknown, signal: AbortSignal) =>
+      job = runWorkerRoleHook(context, payload, { host: true, signal }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const reply = channel.requestRoleDecision(Buffer.from(JSON.stringify(event())), server.path);
+      await waiting.promise;
+      vi.advanceTimersByTime(channel.ROLE_REQUEST_MS);
+      expect(await reply).toEqual({ decision: 'deny', reason: 'Role authorization channel unavailable' });
+      await release();
+      await expect(job!).rejects.toMatchObject({ name: 'AbortError' });
+      await expect(readFile(join(context.cwd, '.aiwg/activity.log'))).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(readdir(join(context.cwd, '.aiwg/effects/authorization'))).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally { vi.useRealTimers(); await release(); await server.close(); }
+  });
   it('records exact signed host receipt writes for this launch only', async () => {
     const { context } = await fixture(false, true); autoGate();
     const config = emptyConfig();
@@ -187,9 +292,9 @@ describe('Claude per-launch role enforcement', () => {
     expect(decision(await runWorkerRoleHook(context, event()))).toBe('deny');
     delete context.permissions.allowTools;
     await writeFile(context.briefPath, 'changed');
-    expect((await runWorkerRoleHook(context, event())).hookSpecificOutput.permissionDecisionReason).toContain('brief changed');
+    expect((await runWorkerRoleHook(context, event())).hookSpecificOutput.permissionDecisionReason).toBe("Role 'research': brief changed after resolution");
     await writeFile(context.accessRole.bundlePath, JSON.stringify({ ...bundle, roleYaml: yaml + '# tampered' }));
-    expect((await runWorkerRoleHook(context, event())).hookSpecificOutput.permissionDecisionReason).toContain('bundle changed');
+    expect((await runWorkerRoleHook(context, event())).hookSpecificOutput.permissionDecisionReason).toBe("Role 'research': bundle changed before launch");
   });
   it('fails closed on malformed, unknown and administrative tool calls', async () => {
     const { context, role } = await fixture(false); autoGate();

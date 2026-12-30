@@ -17,7 +17,7 @@ const validDecision = value => value && Object.keys(value).sort().join(',') === 
 const parse = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
 
 /** decide closes over a host-pinned launch context; the client cannot supply it.
- * A timed-out decision may still consume a receipt; its reply remains a denial.
+ * Cancel queued decisions on timeout. An active signer still completes under its own deadline.
  */
 export async function openRoleDecisionChannel(decide) {
   const directory = await mkdtemp(roleLaunchPrefix(tmpdir()));
@@ -36,8 +36,9 @@ export async function openRoleDecisionChannel(decide) {
       // Bound peers which never read the denial/reply, too.
       socket.setTimeout(1000, () => socket.destroy());
     };
-    const timer = setTimeout(() => finish(unavailable()), ROLE_REQUEST_MS);
-    socket.on('close', () => { clearTimeout(timer); connections.delete(socket); });
+    const controller = new AbortController();
+    const timer = setTimeout(() => { controller.abort(); finish(unavailable()); }, ROLE_REQUEST_MS);
+    socket.on('close', () => { controller.abort(); clearTimeout(timer); connections.delete(socket); });
     const chunks = [];
     socket.on('data', chunk => {
       if (finished) return;
@@ -52,7 +53,7 @@ export async function openRoleDecisionChannel(decide) {
       catch { finish(unavailable()); return; }
       // No unbounded backlog: active work counts even if a peer disconnects.
       if (jobs.size >= ROLE_CONNECTION_LIMIT) { finish(unavailable()); return; }
-      const job = Promise.resolve().then(() => decide(payload));
+      const job = Promise.resolve().then(() => decide(payload, controller.signal));
       jobs.add(job);
       job.then(finish, () => finish(unavailable())).finally(() => jobs.delete(job));
     });
