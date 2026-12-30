@@ -1,17 +1,17 @@
 // Pi is the execution adapter. The public Venice catalog supplies review order,
 // never evidence that a particular Pi account can run a model.
+import { isVeniceReviewRole } from './worker-selection-policy.js';
 import { isVeniceModel } from './worker-receipts.mjs';
 import { loadProviderModelCatalog } from './catalog-policy.js';
 import type { WorkerDataPolicy, WorkerPolicyDiagnostic } from './types.js';
 
 export { isVeniceModel };
 
-const reviewRoles = new Set(['judge', 'cross-check', 'impartial-review']);
 const anthropic = /(?:^|[^a-z0-9])(?:anthropic|claude(?:code)?|sonnet|opus|haiku)(?:$|[^a-z])/i;
 
 // Projects may map a review task directly to a base role.
 export function isReviewTask(task: string | undefined): boolean {
-  return task === 'review' || (task !== undefined && reviewRoles.has(task));
+  return task === 'review' || (task !== undefined && isVeniceReviewRole(task));
 }
 
 export function isAnthropicReview(role: string | undefined, ...identities: string[]): boolean {
@@ -30,7 +30,7 @@ export function reviewRestriction({ role, baseRole, provider, model, apiModel, f
   role?: string; baseRole?: string; provider: string; model: string; apiModel: string; family?: string;
   data: WorkerDataPolicy; dataClass?: string; projectDataClasses?: string[]; reviewTask?: boolean; adapterProvider?: string;
 }): WorkerPolicyDiagnostic | undefined {
-  const review = role !== undefined && reviewRoles.has(role);
+  const review = role !== undefined && isVeniceReviewRole(role);
   const denied = (message: string): WorkerPolicyDiagnostic =>
     ({ code: 'OG_MODEL_UNAPPROVED', pointer: '/worker/id', message });
   if (isAnthropicReview(reviewTask ? 'review' : role, provider, model, apiModel, family ?? '', adapterProvider ?? '')) {

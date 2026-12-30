@@ -16,10 +16,10 @@
     "workerSelection": {
       "taskClasses": { "judge": "judge", "cross-check": "cross-check", "impartial-review": "impartial-review" },
       "roleGuidance": {
-        "reasoning": { "groups": ["venice-review"], "tier": "standard", "initialEffort": "high", "effortLadder": ["high"] },
-        "judge": { "baseRole": "reasoning", "groups": ["venice-review"], "tier": "standard", "initialEffort": "high", "effortLadder": ["high"] },
-        "cross-check": { "baseRole": "reasoning", "groups": ["venice-review"], "tier": "standard", "initialEffort": "high", "effortLadder": ["high"] },
-        "impartial-review": { "baseRole": "reasoning", "groups": ["venice-review"], "tier": "standard", "initialEffort": "high", "effortLadder": ["high"] }
+        "reasoning": { "groups": ["workers"], "tier": "premium", "initialEffort": "high", "effortLadder": ["high", "xhigh"] },
+        "judge": { "baseRole": "reasoning", "groups": ["workers", "venice-review"], "tier": "standard", "initialEffort": "high", "effortLadder": ["high"] },
+        "cross-check": { "baseRole": "reasoning", "groups": ["workers", "venice-review"], "tier": "standard", "initialEffort": "high", "effortLadder": ["high"] },
+        "impartial-review": { "baseRole": "reasoning", "groups": ["workers", "venice-review"], "tier": "standard", "initialEffort": "high", "effortLadder": ["high"] }
       },
       "dataClasses": {
         "review-approved": {},

@@ -383,17 +383,26 @@ installations and supported controls.
 The [review configuration example](../../agentic/code/providers/pi/venice-review.example.json)
 contains two fragments. Merge `parallelism.groups` into the project's
 `.aiwg/aiwg.config` and `defaults.workerSelection` into its `models.json`.
-Preserve other groups and restrictions. Each alias must retain the base
-`reasoning` tier and use a subset of its groups and efforts. Enable the group
-only after the installation has qualified Pi and the exact models. Public
-Venice metadata does not establish Pi availability or model quality.
+Keep existing groups, restrictions and `reasoning` guidance. The example shows
+the existing premium `reasoning` role on `["workers"]` for context. If you
+inherit it from user settings, omit that entry from the project fragment.
+Add `judge`, `cross-check` and `impartial-review` as project aliases of
+`reasoning` with `"tier": "standard"` and `"groups": ["workers", "venice-review"]`.
+Keep `workers` only if the base lists it. The aliases use `high` from the
+base effort ladder. Enable the group only after the installation has qualified
+Pi and the exact models. Public Venice metadata does not establish Pi
+availability or model quality.
 
 Use the same value for `--role` and `--task` with `judge`, `cross-check` or
 `impartial-review`. Set `--group venice-review` only for an intentional paid
-review. Other eligible workers take precedence in mixed groups. Within Venice,
-Kimi is first when premium use is authorized. DeepSeek Flash is next at
-standard tier. Anthropic workers are excluded from these roles, review tasks
-and eval judges. Use `--review` to apply the exclusion to a custom task.
+review. Use `--group workers` for existing reviewers. They retain the
+`reasoning` tier and need `--authorize-premium` when that tier is premium,
+even if you omit `--group`. Eligible workers take precedence over Venice.
+With `--group venice-review --data-class review-approved`, DeepSeek Flash
+is the standard choice. After explicit human approval, add `--authorize-premium`
+to prefer Kimi when eligible, with Flash as fallback. Anthropic workers are
+excluded from these roles, review tasks and eval judges. Use `--review` to
+apply the exclusion to a custom task.
 
 Venice requires an explicit project data class permitting remote processing.
 For approved material, pass `--data-class review-approved` with the example
@@ -498,8 +507,11 @@ base roles:
 ```
 
 Additional roles must declare an existing `baseRole`: `efficiency`, `coding` or `reasoning`. Only project
-layers may declare aliases. Aliases cannot chain, change tier authority, expand the base's
-groups/efforts, enable unsupported null/none effort, or weaken escalation controls. Existing
+layers may declare aliases. Aliases retain the base tier and use a subset of its groups.
+Only the three [Venice review aliases](#optional-venice-reviews-through-pi) of `reasoning`
+may add `venice-review` and use standard tier with a premium base when listing that group.
+Only registered Venice review models use the alias tier. All other models retain the base tier.
+Aliases cannot chain, expand efforts, enable unsupported null/none effort or weaken escalation controls. Existing
 efficiency/reasoning guidance must reference groups retained in your configuration. Base-role
 qualification and wrapper pins apply through either CLI profile; denied, stale, unqualified or
 data-ineligible candidates stay excluded even if reordered. Direct health scaling uses the base role.

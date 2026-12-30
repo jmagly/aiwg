@@ -4,7 +4,7 @@ import { hostResourceReport, type HostResourceReport } from '../config/host-reso
 import type { HostResourceSample } from '../config/host-resource-runtime.mjs';
 import { workerReviewLineageDiagnostics } from './worker-review-lineage.js';
 // Resolves eligible worker tuples against current config, catalog and installation snapshots.
-import { isFlagshipModel, flagshipElected, normalizeModelTier } from './tiers.js';
+import { flagshipElected } from './tiers.js';
 import { equivalentWorkerModelKeys, ownWorkerRoleGuidance, workerModelCap } from './worker-selection-policy.js';
 import { exceedsWorkerAutoTier, rankWorkerChoices, workerSelectionTier } from './worker-tier-selection.js';
 import { resolveWorkerCeilings } from './worker-ceilings.js';
@@ -265,6 +265,7 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
   }
   if (plan.diagnostics.length || !role || !guidance) return plan;
   const baseRole = guidance.baseRole ?? role;
+  const baseTier = ownWorkerRoleGuidance(policy, baseRole)?.tier ?? guidance.tier;
   const wrapperPin = snapshot.models.agentOverrides[MODEL_WRAPPERS[baseRole as keyof typeof MODEL_WRAPPERS]]?.['model-override'];
   const groupPolicies = new Map<string, typeof policy>();
   const groups = qualifiedGroups;
@@ -362,15 +363,15 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
           catch { plan.exclusions.push({ ...tuple, diagnostics: reasons }); continue; }
           if (equivalentWorkerModelKeys(key).some(id => snapshot.constraints?.revokedModels?.includes(id))) deny('OG_MODEL_UNAPPROVED', '/constraints/revokedModels', 'Current model revocation');
           if (snapshot.constraints?.unavailableMembers?.includes(`${groupId}/${member.id}`)) deny('OG_ADAPTER_UNQUALIFIED', pointer, 'Member is currently unavailable');
-          const flagship = normalizeModelTier(guidance.tier) === 'flagship' || isFlagshipModel(row.apiModelId);
+          const tier = workerSelectionTier(baseTier, row.apiModelId, observation.pricing, guidance.tier);
+          const flagship = tier === 'flagship';
           if (flagship && !flagshipElected(request.authority ?? {})) deny('OG_MODEL_UNAPPROVED', '/request/authority', 'Flagship models are user-elected only');
-          const premium = ['premium', 'flagship', 'max-quality'].includes(guidance.tier) || observation.pricing.costClass === 'premium' || review?.tier === 'premium';
-          if (exceedsWorkerAutoTier(workerSelectionTier(guidance.tier, row.apiModelId, observation.pricing), policy, request.authority)) {
+          if (exceedsWorkerAutoTier(tier, policy, request.authority)) {
             deny('OG_MODEL_UNAPPROVED', '/defaults/workerSelection/maxAutoTier', 'Candidate exceeds the automatic worker tier ceiling; pins and conductor choices do not grant user authority');
           }
           // Worker candidates always invoke a model; deterministic/routine hints must not bypass premium authority.
           const authority = routeModelTier({ ...request.authority, deterministic: false, routine: false, requestedTier: flagship ? 'flagship' : undefined,
-            defaultTier: guidance.tier === 'economy' ? 1 : 2, requestedPremium: premium || request.authority?.requestedPremium });
+            defaultTier: baseTier === 'economy' ? 1 : 2, requestedPremium: tier === 'premium' || request.authority?.requestedPremium });
           if (authority.requiresConfirmation) deny('OG_MODEL_UNAPPROVED', '/request/authority', `${authority.rationale.join('; ')}; agents may pass --authorize-premium only after the human explicitly confirmed the premium escalation (escalation-discipline rule)`);
           const installation = parallelism.clis?.[member.cli];
           const admission = parallelism.admission;
@@ -411,7 +412,7 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
     }
   }
   rankWorkerChoices(plan.eligible, policy.strategy, tuple =>
-    findWorkerModelRow(snapshot.catalog.discovery?.instances?.[tuple.cli]?.models, tuple.model)!.worker!.pricing, guidance.tier);
+    findWorkerModelRow(snapshot.catalog.discovery?.instances?.[tuple.cli]?.models, tuple.model)!.worker!.pricing, baseTier);
   rankReviewWorkers(plan.eligible);
   if (request.choice) {
     if (!request.choice.rationale.trim()) block('OG_CONFIG_REFERENCE', '/request/choice/rationale', 'Conductor choice requires a rationale');

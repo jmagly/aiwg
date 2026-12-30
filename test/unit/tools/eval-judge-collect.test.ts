@@ -1,6 +1,6 @@
 // Offline collection receipts, resolver fidelity, budget/resume and calibration integration.
 import { createRequire } from 'node:module';
-import { example, flash } from '../../fixtures/venice-review.js';
+import { example, fixture as veniceFixture, flash } from '../../fixtures/venice-review.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, rm, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
@@ -42,7 +42,7 @@ describe('T-OG-10 judge vote collection (partial)', () => {
     const config = { id: 'flash', transport: 'cli', group: 'venice-review',
       role: 'judge', task: 'judge', dataClass: 'review-approved' } as const;
     const projectConfig = path.join(root, 'project.json'), models = path.join(root, 'models.json');
-    await writeFile(projectConfig, JSON.stringify({ parallelism: { ...example.parallelism, worker_dispatch: true } }));
+    await writeFile(projectConfig, JSON.stringify({ parallelism: veniceFixture().snapshot.config.parallelism }));
     await writeFile(models, JSON.stringify({ defaults: example.defaults }));
     await setupJudgeProject(judgeProject, projectConfig, models, [config]);
     vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');

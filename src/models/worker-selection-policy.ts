@@ -14,6 +14,11 @@ const WorkerDataPolicySchema = z.strictObject({
   maxRetentionDays: integer().nonnegative().optional(),
 });
 const baseRoles = ['efficiency', 'coding', 'reasoning'] as const;
+
+export function isVeniceReviewRole(role: string): boolean {
+  return role === 'judge' || role === 'cross-check' || role === 'impartial-review';
+}
+
 const WorkerRoleSchema = z.strictObject({
   baseRole: z.enum(baseRoles).optional(),
   groups: uniqueStrings.refine(values => values.length > 0),
@@ -66,7 +71,7 @@ export const WorkerSelectionPolicySchema = z.strictObject({
   for (const [role, guidance] of Object.entries(policy.roleGuidance ?? {})) {
     if (baseRoles.includes(role as typeof baseRoles[number]) ? guidance.baseRole !== undefined : guidance.baseRole === undefined) context.addIssue({ code: 'custom', path: ['roleGuidance', role], message: 'Unknown worker role requires a baseRole; base roles cannot be aliases' });
     const base = guidance.baseRole && ownWorkerRoleGuidance(policy, guidance.baseRole);
-    if (base) for (const message of aliasRestrictionErrors(guidance, base)) context.addIssue({ code: 'custom', path: ['roleGuidance', role], message });
+    if (base) for (const message of aliasRestrictionErrors(role, guidance, base)) context.addIssue({ code: 'custom', path: ['roleGuidance', role], message });
     if (guidance.effortLadder.includes('none') || (guidance.initialEffort === 'none' ? guidance.effortLadder.length !== 0 : guidance.initialEffort !== null && !guidance.effortLadder.includes(guidance.initialEffort))) {
       context.addIssue({ code: 'custom', path: ['roleGuidance', role], message: 'Initial effort must belong to the ladder; real none requires an empty ladder' });
     }
@@ -85,15 +90,17 @@ export const WorkerSelectionPolicySchema = z.strictObject({
   }
 });
 
-/** Aliases may reorder/subset choices, never change base authority or escalation controls. */
-function aliasRestrictionErrors(alias: import('./types.js').WorkerRoleGuidance, base: import('./types.js').WorkerRoleGuidance): string[] {
+/** Only explicit Venice reviews can add the review group and use a standard floor. */
+function aliasRestrictionErrors(role: string, alias: import('./types.js').WorkerRoleGuidance, base: import('./types.js').WorkerRoleGuidance): string[] {
   const errors: string[] = [];
-  if (alias.groups.some(group => !base.groups.includes(group))) errors.push('Alias groups widen base role');
+  const review = isVeniceReviewRole(role) && alias.baseRole === 'reasoning'
+    && (base.tier === 'premium' || base.tier === 'standard') && alias.groups.includes('venice-review');
+  if (alias.groups.some(group => !base.groups.includes(group) && !(review && group === 'venice-review'))) errors.push('Alias groups widen base role');
   if (alias.effortLadder.some(effort => !base.effortLadder.includes(effort))
     || alias.initialEffort === 'none' && base.initialEffort !== 'none'
     || alias.initialEffort === null && base.initialEffort !== null
     || alias.allowNotApplicableEffort === true && base.allowNotApplicableEffort !== true) errors.push('Alias effort choices widen base role');
-  if (alias.tier !== base.tier) errors.push('Alias tier must retain base role authority');
+  if (alias.tier !== base.tier && !(review && base.tier === 'premium' && alias.tier === 'standard')) errors.push('Alias tier must retain base role authority');
   if ((alias.maxEscalations ?? base.maxEscalations ?? 2) > (base.maxEscalations ?? 2)) errors.push('Alias maxEscalations widens base role');
   for (const key of ['escalateAfter', 'deescalateAfter'] as const) {
     if (alias[key] !== undefined && alias[key] !== (base[key] ?? 2)) errors.push(`Alias ${key} must retain base role control`);

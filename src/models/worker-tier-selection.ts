@@ -10,12 +10,13 @@ export function workerSelectionPolicyWarnings(policy: WorkerSelectionPolicy | un
 }
 
 /** Role authority is a floor; observed pricing and recognized flagship identities can raise it. */
-export function workerSelectionTier(roleTier: ModelTier, model: string,
-  pricing: WorkerModelObservation['pricing']): ModelTier {
+export function workerSelectionTier(baseTier: ModelTier, model: string,
+  pricing: WorkerModelObservation['pricing'], reviewTier: ModelTier = baseTier): ModelTier {
   if (isFlagshipModel(model)) return 'flagship';
-  const role = TIER_ORDER.indexOf(normalizeModelTier(roleTier));
-  const observed = pricing.costClass === 'unknown' ? role : TIER_ORDER.indexOf(pricing.costClass);
+  // Only registered Venice models can use the alias tier in a mixed review group.
   const review = veniceReviewModel(model);
+  const role = TIER_ORDER.indexOf(normalizeModelTier(review ? reviewTier : baseTier));
+  const observed = pricing.costClass === 'unknown' ? role : TIER_ORDER.indexOf(pricing.costClass);
   return TIER_ORDER[Math.max(role, observed, review ? TIER_ORDER.indexOf(review.tier) : 0)];
 }
 

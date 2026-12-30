@@ -2,7 +2,7 @@
 import { fixture, reviewDriver, flash, kimi, example } from '../../fixtures/venice-review.js';
 import { fixtureJson } from '../../conformance/mission-v1/worker-contract-fixtures.js';
 import { ConfigLoader } from '../../../src/models/config-loader.js';
-import { equivalentWorkerModelKeys, workerModelCap } from '../../../src/models/worker-selection-policy.js';
+import { equivalentWorkerModelKeys, mergeWorkerSelection, workerModelCap } from '../../../src/models/worker-selection-policy.js';
 import { SessionLauncher } from '../../../tools/ralph-external/session-launcher.mjs';
 import { describe, expect, it, vi } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -12,6 +12,7 @@ import { parseWorkerCommandArgs, prepareWorkerInvocation, resolveWorkerEffective
 import { assertWorkerSelectionAllowed, loadProviderModelCatalog,
   parseProviderModelCatalog, workerModelKey } from '../../../src/models/provider-policy.js';
 import { discoverPiModels, selectRoleModels } from '../../../src/models/model-discovery.js';
+import { workerRoutingRecord } from '../../../src/models/worker-routing-record.js';
 import { resolveWorkerPlan } from '../../../src/models/worker-plan.js';
 import { validateEvalContract } from '../../../tools/eval/src/contracts.js';
 import { observeCli } from '../../../tools/eval/src/judge-cli-observation.js';
@@ -50,6 +51,106 @@ describe('Pi Venice review policy', () => {
     expect(plan.selected, JSON.stringify([plan.diagnostics, plan.exclusions])).toMatchObject({
       cli: 'pi', inferenceProvider: 'venice', model: flash, billing: 'per-token', usageLogRequired: true, reviewRank: 2 });
     expect(plan.eligible).toHaveLength(1);
+    expect(workerRoutingRecord('flow', 'reviewer', plan, snapshot).resolved_tier).toBe('standard');
+    expect(resolveWorkerPlan(snapshot, { ...request, role, authority }).selected?.model).toBe(kimi);
+    snapshot.constraints = { unavailableMembers: ['venice-review/kimi-oblit'] };
+    expect(resolveWorkerPlan(snapshot, { ...request, role, authority }).selected?.model).toBe(flash);
+  });
+
+  it('keeps ordinary reasoning premium and on its original workers', () => {
+    const { snapshot, request, policy } = fixture();
+    const reasoning = { groups: ['workers'], tier: 'premium', initialEffort: 'high', effortLadder: ['high', 'xhigh'] } as const;
+    expect(policy.roleGuidance!.reasoning).toEqual(reasoning);
+    const before = structuredClone(snapshot);
+    before.models.defaults.workerSelection = { ...policy, roleGuidance: { reasoning: policy.roleGuidance!.reasoning },
+      taskClasses: { architecture: 'reasoning' } };
+    delete before.config.parallelism!.groups!['venice-review'];
+    const ordinary = { ...request, role: 'reasoning', taskClass: 'architecture', group: undefined };
+    for (const approval of [undefined, authority]) {
+      const input = { ...ordinary, authority: approval };
+      const plan = resolveWorkerPlan(snapshot, input);
+      const previous = resolveWorkerPlan(before, input).selected;
+      if (approval) {
+        expect(previous?.group).toBe('workers');
+        const { group, member, model, effort } = previous!;
+        expect(plan.selected).toMatchObject({ group, member, model, effort });
+      } else {
+        expect(previous).toBeNull();
+        expect(plan.selected).toBeNull();
+      }
+    }
+    expect(resolveWorkerPlan(snapshot, { ...ordinary, group: 'venice-review', authority }).selected).toBeNull();
+  });
+
+  it.each(['judge', 'cross-check', 'impartial-review'])('retains premium reasoning authority for %s workers with unknown pricing', role => {
+    const { snapshot, request, policy } = fixture(role);
+    for (const row of snapshot.catalog.discovery!.instances!.codex.models) row.worker!.pricing.costClass = 'unknown';
+    for (const group of [undefined, 'workers']) {
+      const input = { ...request, role, group };
+      const plan = resolveWorkerPlan(snapshot, input);
+      expect(plan.eligible.map(t => t.model)).toEqual(group ? [] : [flash]);
+      expect(plan.selected?.model ?? null).toBe(group ? null : flash);
+      expect(plan.exclusions).toContainEqual(expect.objectContaining({ group: 'workers',
+        diagnostics: expect.arrayContaining([expect.objectContaining({ pointer: '/request/authority' })]) }));
+      const approved = resolveWorkerPlan(snapshot, { ...input, authority });
+      expect(approved.selected?.group).toBe('workers');
+      expect(workerRoutingRecord('flow', 'reviewer', approved, snapshot).resolved_tier).toBe('premium');
+      expect(() => workerRoutingRecord('flow', 'reviewer', approved, snapshot, 'standard')).toThrow(/differs/);
+    }
+    policy.maxAutoTier = 'standard';
+    const capped = resolveWorkerPlan(snapshot, { ...request, role, group: 'workers' });
+    expect(capped.exclusions[0].diagnostics).toContainEqual(expect.objectContaining({
+      pointer: '/defaults/workerSelection/maxAutoTier',
+    }));
+  });
+
+  it.each([
+    ['maintenance', { groups: ['workers'] }, 'tier'],
+    ['maintenance', { tier: 'premium' }, 'groups'],
+    ['review', {}, 'groups'],
+    ['judge', { groups: ['workers'] }, 'tier'],
+    ['judge', { groups: ['workers', 'venice-review', 'extra'] }, 'groups'],
+    ['judge', { tier: 'economy' }, 'tier'],
+    ['judge', { tier: 'flagship' }, 'tier'],
+    ['judge', { effortLadder: ['high', 'medium'] }, 'effort'],
+    ['judge', { maxEscalations: 3 }, 'maxEscalations'],
+    ['judge', { baseRole: 'coding' }, 'groups'],
+  ] as const)('checks %s against inherited guidance for %j', (role, change, field) => {
+    const { reasoning, judge } = example.defaults.workerSelection.roleGuidance;
+    const merged = mergeWorkerSelection([
+      { authority: 'user', source: 'user', digest: 'user', policy: { roleGuidance: { reasoning, coding: reasoning } } },
+      { authority: 'project', source: 'project', digest: 'project',
+        policy: { roleGuidance: { [role]: { ...judge, ...change } } } },
+    ]);
+    expect(merged.diagnostics).toContainEqual(expect.objectContaining({
+      pointer: '/defaults/workerSelection/roleGuidance/' + role, message: expect.stringContaining('Alias ' + field),
+    }));
+  });
+
+  it('keeps review aliases project-only and supports an existing standard base', () => {
+    const policy = structuredClone(example.defaults.workerSelection);
+    policy.roleGuidance.reasoning.tier = 'standard';
+    const layer = { source: 'fixture', digest: 'fixture', policy };
+    expect(mergeWorkerSelection([{ ...layer, authority: 'project' }]).diagnostics).toEqual([]);
+    expect(mergeWorkerSelection([{ ...layer, authority: 'user' }]).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'OG_POLICY_RELAXATION', pointer: '/defaults/workerSelection/roleGuidance/judge/baseRole',
+    }));
+  });
+
+  it('uses the project override of the inherited reasoning tier for existing reviewers', () => {
+    const { reasoning, judge } = example.defaults.workerSelection.roleGuidance;
+    const merged = mergeWorkerSelection([
+      { authority: 'user', source: 'user', digest: 'user', policy: { roleGuidance: { reasoning } } },
+      { authority: 'project', source: 'project', digest: 'project',
+        policy: { roleGuidance: { reasoning: { ...reasoning, tier: 'standard' }, judge } } },
+    ]);
+    expect(merged.diagnostics).toEqual([]);
+    expect(merged.policy.roleGuidance!.reasoning.tier).toBe('standard');
+    const { snapshot, request, policy } = fixture();
+    policy.roleGuidance!.reasoning = merged.policy.roleGuidance!.reasoning;
+    expect(resolveWorkerPlan(snapshot, { ...request, group: undefined }).selected?.group).toBe('workers');
+    for (const row of snapshot.catalog.discovery!.instances!.codex.models) row.worker!.pricing.costClass = 'premium';
+    expect(resolveWorkerPlan(snapshot, { ...request, group: undefined }).selected?.model).toBe(flash);
   });
 
   it.each(['cost-effective', 'balanced', 'quality'] as const)('preserves the adjacent ranks under %s', strategy => {
@@ -95,6 +196,24 @@ describe('Pi Venice review policy', () => {
     }
   });
 
+  it.each(['judge', 'cross-check', 'impartial-review'])('applies CLI premium authorization for %s', async role => {
+    const f = fixture(role);
+    const root = await mkdtemp(join(tmpdir(), 'review-tier-'));
+    try {
+      const brief = join(root, 'brief.txt');
+      await writeFile(brief, 'synthetic review');
+      const args = ['--role', role, '--task', role, '--group', 'venice-review', '--data-class', 'review-approved',
+        '--brief', brief, '--workdir', root, '--final-output', join(root, 'out.json')];
+      const drivers = { pi: reviewDriver(f) };
+      for (const premium of [false, true]) {
+        const request = parseWorkerCommandArgs(premium ? [...args, '--authorize-premium'] : args);
+        const plan = await resolveWorkerInvocation(f.snapshot, request, drivers, f.request.now);
+        expect(plan.invocation, JSON.stringify(plan.diagnostics)).toBeDefined();
+        expect(plan.selected?.model).toBe(premium ? kimi : flash);
+      }
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
   it('applies the data class from plain CLI briefs before any driver is used', async () => {
     const { request, snapshot } = fixture();
     const root = await mkdtemp(join(tmpdir(), 'review-class-'));
@@ -109,21 +228,25 @@ describe('Pi Venice review policy', () => {
     } finally { await rm(root, { recursive: true, force: true }); }
   });
 
-  it('requires project approval even for a remote class inherited from user defaults', async () => {
+  it.each([true, false])('loads premium reasoning (inherited %s) and requires project class approval', async inherited => {
     const { snapshot, request, rows } = fixture();
     const root = await mkdtemp(join(tmpdir(), 'review-config-'));
     vi.stubEnv('AIWG_CONFIG', join(root, 'user'));
     try {
       await mkdir(join(root, 'user'));
+      const defaults = structuredClone(example.defaults);
+      const { reasoning } = defaults.workerSelection.roleGuidance;
+      if (inherited) delete defaults.workerSelection.roleGuidance.reasoning;
       await writeFile(join(root, 'user', 'models.json'), JSON.stringify({
-        defaults: { workerSelection: { dataClasses: { inherited: {} } } },
+        defaults: { workerSelection: { dataClasses: { inherited: {} }, roleGuidance: inherited ? { reasoning } : {} } },
       }));
-      await writeFile(join(root, 'models.json'), JSON.stringify({ defaults: example.defaults }));
+      await writeFile(join(root, 'models.json'), JSON.stringify({ defaults }));
       const loader = new ConfigLoader(root);
       snapshot.models = await loader.load(snapshot.config.parallelism);
       snapshot.modelDigests = loader.getInputDigests()!;
       expect(snapshot.models.projectDataClasses).toContain('review-approved');
       const policy = snapshot.models.defaults.workerSelection!;
+      expect(policy.roleGuidance!.reasoning).toEqual(reasoning);
       expect(policy.dataClasses).toHaveProperty('inherited');
       expect(resolveWorkerPlan(snapshot, request).selected?.model).toBe(flash);
       expect(resolveWorkerPlan(snapshot, { ...request, dataClass: 'inherited', authority }).eligible).toEqual([]);
@@ -232,7 +355,7 @@ describe('Pi Venice review policy', () => {
     // Isolate task-based exclusion from the dedicated group and alias checks.
     snapshot.config.parallelism!.groups!.general = structuredClone(group);
     policy.roleGuidance!.reasoning.groups.push('general');
-    const other = { ...request, group: 'general', taskClass: 'architecture' };
+    const other = { ...request, authority, group: 'general', taskClass: 'architecture' };
     expect(resolveWorkerPlan(snapshot, other).selected?.model).toBe(selected.model);
     for (const task of ['review', 'judge', 'cross-check', 'impartial-review']) {
       policy.taskClasses![task] = 'reasoning';
@@ -251,6 +374,7 @@ describe('Pi Venice review policy', () => {
     policy.strategy = 'quality';
     group.members![1].model = rows[1].id = rows[1].apiModelId = 'other/reviewer';
     rows[1].llmProvider = 'other';
+    expect(resolveWorkerPlan(snapshot, request).selected).toBeNull();
     expect(resolveWorkerPlan(snapshot, { ...request, authority }).eligible.map(t => t.model)).toEqual(['other/reviewer', kimi]);
     expect(resolveWorkerPlan(snapshot, { ...request, authority, dataClass: undefined }).eligible.map(t => t.model)).toEqual(['other/reviewer']);
   });

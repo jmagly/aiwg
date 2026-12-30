@@ -17,7 +17,8 @@ export function fixture(taskClass = 'judge') {
   if (merged.diagnostics.length) throw new Error(JSON.stringify(merged.diagnostics));
   snapshot.models.defaults.workerSelection = merged.policy;
   snapshot.models.projectDataClasses = Object.keys(example.defaults.workerSelection.dataClasses);
-  snapshot.config.parallelism!.groups = structuredClone(example.parallelism.groups);
+  Object.assign(snapshot.config.parallelism!.groups!, structuredClone(example.parallelism.groups));
+  for (const member of snapshot.config.parallelism!.groups!.workers.members!) member.roles = ['reasoning'];
   const group = snapshot.config.parallelism!.groups!['venice-review'];
   const adapter = structuredClone(snapshot.registry.providers.codex!.workerAdapter!);
   adapter.provider = 'pi';
@@ -29,9 +30,8 @@ export function fixture(taskClass = 'judge') {
   snapshot.installations.pi = { ...snapshot.installations.codex, boundary: {
     kind: 'os', identity: 'fixture', digest, controls: ['sandbox'] } };
   const instances = snapshot.catalog.discovery!.instances!;
-  const rows = instances.codex.models;
+  const rows = structuredClone(instances.codex.models);
   instances.pi = { ...instances.codex, provider: 'pi', models: rows };
-  delete instances.codex;
   for (const [index, row] of rows.entries()) {
     row.id = row.apiModelId = [kimi, flash][index];
     row.llmProvider = 'venice';
@@ -41,6 +41,7 @@ export function fixture(taskClass = 'judge') {
     row.worker!.dataUse = { processing: 'remote', productImprovement: false, retentionDays: null };
     row.worker!.pricing.costClass = 'unknown';
   }
+  request.group = 'venice-review';
   request.dataClass = 'review-approved';
   request.taskClass = taskClass;
   return { request, snapshot, rows, group, policy: merged.policy };
