@@ -66,7 +66,7 @@ describe('keys status plain answer table', () => {
     expect(first(result.raw)).toBe('This project can sign approvals.');
     expect(result.exitCode).toBe(0);
     expect(result.raw).toContain('Approval key (custom)');
-    expect(result.raw).toContain('trusted to approve standard for any repository until 2027-01-01T00:00:00Z');
+    expect(result.raw).toContain('trusted to approve standard for any repository until 2028-01-01T00:00:00Z');
     expect(result.raw).toContain('Used for:    signs approvals');
     expect(result.raw).not.toContain('Worker check key');
     expect(result.raw).not.toContain(fingerprint());
@@ -232,9 +232,9 @@ describe('trust diagnostic boundaries', () => {
     const child = structuredClone(root.signed.delegations[0]); child.id = 'child'; child.parent = root.signed.delegations[0].id;
     root.signed.delegations.push(child); await trust(root);
     const result = (await status()).json.keys[0].trust;
-    expect(result).toMatchObject({ status: 'trusted', tiers: ['administrative', 'standard'], until: '2027-01-01T00:00:00Z' });
+    expect(result).toMatchObject({ status: 'trusted', tiers: ['administrative', 'standard'], until: '2028-01-01T00:00:00Z' });
     expect(result.delegations).toHaveLength(2);
-    expect(result.delegations[1]).toMatchObject({ delegationRef: 'child', until: '2027-01-01T00:00:00Z' });
+    expect(result.delegations[1]).toMatchObject({ delegationRef: 'child', until: '2028-01-01T00:00:00Z' });
   });
 });
 
@@ -261,7 +261,7 @@ describe('repository approval authority matches signing', () => {
     expect(allowed.exitCode).toBe(0);
     expect(allowed.json.keys[0].trust.delegations).toEqual([{
       delegationRef: 'operator-standard', tiers: ['standard'], repos: ['roctinam/aiwg'],
-      categories: ['*'], environments: ['*'], resources: ['*'], until: '2027-01-01T00:00:00Z',
+      categories: ['*'], environments: ['*'], resources: ['*'], until: '2028-01-01T00:00:00Z',
     }]);
     expect((await env.run(['keys', 'status'])).raw).toContain('trusted to approve standard for roctinam/aiwg until');
     const denied = await status(['--repo', 'other/repo']);
