@@ -7,6 +7,11 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+### Changed
+
+- [Antigravity direct workers](docs/providers/antigravity-direct.md) now accept agy 1.6.5 in version checks and support Gemini Carbon and Helium effort suffixes. Coding defaults to Neon Medium. Argon remains available on supported 1.5.x versions only. Worker selection excludes Claude and Anthropic models. Live dispatch remains unqualified.
+- After upgrading, requalify approvals for Claude, Codex, or Muse worker profiles that bind external audit controls (`audit.support: external`). The shared worker planning and policy modules included in those approvals changed.
+
 ## [2026.12.6] - 2026-12-13
 
 An approvals release. Agent loops no longer bypass permission limits unless you say so, wider repository access needs a person, and older projects get a read-only plan for moving to the current permission model. It also fixes two skill deployment bugs reported by [@BreezBlox](https://github.com/BreezBlox).

@@ -10,8 +10,9 @@
       "agent": "native",
       "skill": "native",
       "globalChild": "inherited",
-      "identifierSyntax": "effort-suffixed Gemini model identifier accepted by Antigravity CLI 1.5.10 --model",
+      "identifierSyntax": "Direct workers use an effort-suffixed Gemini identifier from agy models for the installed release line",
       "effortValues": [
+        "none",
         "low",
         "medium",
         "high",
@@ -21,16 +22,16 @@
       "inheritance": "Omitted model and effort inherit the invoking Antigravity session",
       "invalidPinFallback": "Provider validation/error; never assume fallback",
       "configTarget": "agy launch arguments; custom-agent model tiers are not projected from generic AIWG model ids",
-      "artifactFormat": "YAML frontmatter plus Markdown; runtime --model and --effort flags",
-      "verification": "Pinned offline contract (--help/--version only); authenticated model selection was not executed. Session credential evidence: $AIWG_ROOT/docs/cli/sensitive-values.md#provider-recipient-exceptions (#3624).",
+      "artifactFormat": "YAML frontmatter plus Markdown. Session help lists --model and --effort. Direct workers encode effort in --model only.",
+      "verification": "Supplied titan agy 1.6.5 --version, --help and models output. Direct worker execution remains unqualified. Session credential evidence: $AIWG_ROOT/docs/cli/sensitive-values.md#provider-recipient-exceptions (#3624).",
       "sourceUrl": "https://antigravity.google/docs/cli/subagents/",
-      "verifiedAt": "2026-09-04",
+      "verifiedAt": "2026-12-29",
       "workerHealthAdapter": {
         "version": 1,
         "id": "antigravity",
         "provider": "antigravity",
         "adapterVersion": "1",
-        "supportedVersions": ">=1.5.10 <1.6.0",
+        "supportedVersions": ">=1.5.10 <1.7.0",
         "runtimeDriver": "installed:antigravity",
         "catalogAdapter": {
           "kind": "file",
@@ -81,22 +82,22 @@
         "invocationProfiles": {
           "direct-shell": {
             "transport": "shell",
-            "supportedVersions": ">=1.5.10 <1.6.0",
+            "supportedVersions": ">=1.5.10 <1.7.0",
             "controls": {
               "model": {
                 "support": "unqualified",
-                "mapping": "[--model MODEL] exact observed model id, never 'auto'/'default' or a generic Ralph-loop alias",
-                "evidence": "H: agy 1.3.3 --help documents --model <MODEL> with no enum; unqualified until live model-pin evidence"
+                "mapping": "--model with a supported Gemini effort suffix only. Reject Claude/Anthropic, generic aliases, auto, default and both unsuffixed orchestrators.",
+                "evidence": "H: agy 1.6.5 --help lists --model. The supplied models listing establishes identifiers only. Live model pinning remains unqualified."
               },
               "effort": {
                 "support": "unqualified",
-                "mapping": "Map low|medium|high|xhigh into gemini-4-{neon,argon,hydrogen}-EFFORT; replace any existing suffix; reject max and unknown model mappings; never emit --effort without evidence of support",
-                "evidence": "R: #4348 reports agy 1.5.10 rejects gemini-3-pro with --effort low; agy models lists Gemini 4 neon/argon/hydrogen effort-suffixed ids; unqualified until a successful live run"
+                "mapping": "Replace or append low|medium|high|xhigh on gemini-4-neon and gemini-4-hydrogen. On 1.6.x also allow gemini-helium at those levels and gemini-4-carbon at low|medium|high only. Allow gemini-4-argon only on 1.5.x. Reject none, max and unlisted combinations. Never emit --effort.",
+                "evidence": "R: Supplied agy 1.6.5 models and #4348 agy 1.5.10 list effort-suffixed Gemini IDs. The 1.6.5 help enum does not establish per-model --effort support."
               },
               "sandbox": {
                 "support": "unqualified",
                 "mapping": "[--sandbox] always emitted (bare boolean, no mode argument documented); only the read-only contract is accepted — write is unavailable because no verified non-blanket write-approval flag is evidenced (--mode accept-edits scope is unconfirmed; --dangerously-skip-permissions is a blanket bypass and is never emitted)",
-                "evidence": "H: agy 1.3.3 --help documents --sandbox ('Run in a sandbox with terminal restrictions enabled'), --mode (accept-edits, plan) and --dangerously-skip-permissions ('Auto-approve all tool permission requests'); unqualified until live evidence"
+                "evidence": "H: agy 1.6.5 --help lists --sandbox and --mode (accept-edits, auto, plan). Write scope and approval behavior remain unqualified."
               },
               "approval": {
                 "support": "unqualified",
@@ -125,8 +126,8 @@
               },
               "stepCap": {
                 "support": "unqualified",
-                "mapping": "unavailable: no step/turn cap flag is evidenced; --print-timeout bounds wall time only (always emitted as 0, i.e. wait for completion)",
-                "evidence": "H: agy 1.3.3 --help documents --print-timeout ('0 waits until the turn completes (default 0s)') and no step-cap flag; unknown controls block tasks requiring them"
+                "mapping": "No step cap is evidenced. Omit --print-timeout and leave its 0s default unchanged.",
+                "evidence": "H: agy 1.6.5 --help lists --print-timeout (default 0s). Its effect without --print is unverified."
               },
               "trust": {
                 "support": "unqualified",
@@ -156,7 +157,7 @@
               "--dangerously-skip-permissions and --remote-control are never part of the direct profile; neither was ever shipped as a new argv-prompt path.",
               "A soft-denied tool permission request (exit 0, stderr notice naming the allow-rule needed) is NOT the same as success; its exact stderr wording is not evidenced from help or changelog, so this is an open, honestly-marked detection gap rather than an invented check (tools/ralph-external/lib/antigravity-adapter.mjs ANTIGRAVITY_SOFT_DENY_RISK_NOTE).",
               "GEMINI_API_KEY is documented at https://antigravity.google/docs/install/ (reviewed 2026-10-26): settings.json must also set modelProvider to gemini; the key alone has no effect. Earlier 1.3.3 probes only exercised missing account login. This documentation confirms the credential name, not authenticated execution or qualification of this version-bound worker profile.",
-              "The 1.3.3 --effort enum (low|medium|high|xhigh|max) supersedes the stale 1.1.26-pinned three-value set in tools/providers/antigravity-transport.mjs (a separate, unedited legacy transport used by the MCP/doctor bridge, not this direct-shell profile).",
+              "The agy 1.6.5 --effort enum (none|low|medium|high|xhigh|max) applies to CLI help. Direct workers only use evidenced Gemini suffixes. The historical -p transport is separate.",
               "Flag validation happens BEFORE auth: live probe F, `agy --print=x --input-format bogus --output-format stream-json`, returned \"Error: unknown --input-format \\\"bogus\\\" (want text or stream-json)\" without reaching the auth stop, confirming --input-format is validated against exactly {text, stream-json} independent of login state.",
               "#4348: agy 1.5.10 rejects a string message (StreamInputUserMessage). Nested content is a candidate, not confirmed vendor grammar. The brief reaches agy through adapter-frame: the installed buildWorkerStdinFrame hook supplies exactly one NDJSON user message and EOF. The stdin control stays unqualified pending one authenticated smoke run."
             ],

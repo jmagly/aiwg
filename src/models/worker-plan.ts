@@ -1,3 +1,4 @@
+import { antigravityWorkerModel } from './antigravity-worker-model.js';
 import { workerQuotaExhaustion, type WorkerQuotaObservation } from './worker-quota-observations.mjs';
 import { hostResourceReport, type HostResourceReport } from '../config/host-resource-report.mjs';
 import type { HostResourceSample } from '../config/host-resource-runtime.mjs';
@@ -320,6 +321,11 @@ export function resolveWorkerPlan(snapshot: WorkerPlanSnapshot, request: WorkerP
           reasons.push(...workerReviewLineageDiagnostics({ ...request, reviewer: observation }));
           try {
             const { adapter } = resolveWorkerGroupInstallation(parallelism, member.cli, snapshot.registry);
+            // agy encodes effort in --model. Pins, observations and model caps must all name that exact selector.
+            if (adapter.provider === 'antigravity' && (member.model !== row.apiModelId
+              || antigravityWorkerModel(member.model, effort, binding.cliVersion, row.llmProvider) !== member.model)) {
+              deny('OG_MODEL_UNAPPROVED', pointer, 'Antigravity requires a supported Gemini model matching the observed ID and requested effort');
+            }
             const configuredProfile = parallelism.clis?.[member.cli]?.invocationProfile;
             const profilePointer = `/parallelism/clis/${member.cli}/invocationProfile`;
             if (configuredProfile && !Object.hasOwn(adapter.invocationProfiles ?? {}, configuredProfile)) {

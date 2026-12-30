@@ -12,7 +12,7 @@
           "observed": false
         },
         "coding": {
-          "id": "gemini-4-argon-medium",
+          "id": "gemini-4-neon-medium",
           "status": "unverified",
           "observed": false
         },
@@ -23,8 +23,8 @@
         }
       },
       "sourceUrl": "https://antigravity.google/docs/cli/overview/",
-      "verifiedAt": "2026-11-19",
-      "evidence": "#4348 supplied agy 1.5.10 models output: gemini-4-neon-low|medium|high|xhigh, gemini-4-argon-low|medium|high|xhigh, gemini-4-hydrogen-low|medium|high|xhigh, gemini-pro-orchestrator-neon. Role pins remain unverified; orchestrator effort support is unknown."
+      "verifiedAt": "2026-12-29",
+      "evidence": "Supplied titan agy 1.6.5 models listing: gemini-4-neon-{low,medium,high,xhigh}, gemini-4-carbon-{low,medium,high}, gemini-helium-{low,medium,high,xhigh}, gemini-4-hydrogen-{low,medium,high,xhigh}, gemini-pro-orchestrator-neon and gemini-pro-orchestrator. Orchestrators lack an evidenced effort mapping. Claude Opus and Sonnet 5.5 are excluded from Antigravity workers. All role pins also appear in the #4348 agy 1.5.10 listing and remain unverified."
     },
     "claude": {
       "roles": {

@@ -7,6 +7,7 @@ import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { z } from 'zod';
 import { url } from '../schema/zod-validation.mjs';
+import { antigravityWorkerModel } from './antigravity-worker-model.js';
 import { compileWorkerVersionPattern } from './worker-installation.mjs';
 import type {
   WorkerModelObservation, WorkerSelectionPolicy, WorkerDataPolicy, WorkerPolicyDiagnostic,
@@ -256,6 +257,8 @@ export function assertWorkerSelectionAllowed(selected: {
   inferenceProvider: string; model: string; effort: { support: string; value: string | null };
 }, context: {
   now: number;
+  adapter?: Pick<WorkerAdapterMetadata, 'provider'>;
+  cliVersion?: string;
   policy?: WorkerSelectionPolicy;
   dataClass?: string;
   role?: string;
@@ -265,6 +268,10 @@ export function assertWorkerSelectionAllowed(selected: {
   const policy = context.policy ?? DEFAULT_WORKER_SELECTION;
   if (isWorkerEffortDenied(selected.effort.value, policy)) {
     throw new WorkerPolicyError('OG_EFFORT_DENIED', `Worker invocation denied effort: ${selected.effort.value}`);
+  }
+  if (context.adapter?.provider === 'antigravity'
+    && antigravityWorkerModel(selected.model, selected.effort.value, context.cliVersion, selected.inferenceProvider) !== selected.model) {
+    throw new WorkerPolicyError('OG_MODEL_UNAPPROVED', 'Antigravity requires a supported Gemini model matching the requested effort');
   }
   if (isContributorWorkerModel(selected.model)
     || isWorkerModelDenied(workerModelKey(selected.inferenceProvider, selected.model), policy)) {

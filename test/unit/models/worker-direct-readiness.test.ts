@@ -65,6 +65,7 @@ describe('T-OG-12 direct worker onboarding/readiness (#2894)', () => {
   });
 
   it.each([
+    ['antigravity', '1.6.5', '1.6.5'],
     ['codex', 'codex-cli 0.161.1', '0.161.1'],
     ['codex', 'codex-cli 0.163.0', '0.163.0'],
     ['codex', 'codex-cli 0.199.9+build.1', '0.199.9+build.1'],
@@ -83,6 +84,7 @@ describe('T-OG-12 direct worker onboarding/readiness (#2894)', () => {
   });
 
   it.each([
+    ['antigravity', '1.7.0'],
     ['codex', 'codex-cli 0.160.9'],
     ['codex', 'codex-cli 0.200.0'],
     ['codex', 'codex-cli 0.201.0'],
