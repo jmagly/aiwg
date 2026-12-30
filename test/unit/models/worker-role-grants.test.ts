@@ -11,7 +11,10 @@ import { checkHitlAuthorization } from '../../../src/policy/hitl-check.js';
 import * as effects from '../../../src/effects/host.js';
 import { payloadDigest } from '../../../src/effects/identity.js';
 import { roleEnvironment, roleGrantIsHidden, roleWorkspaceGrants, resolveRoleExecutable, roleRuntimeGrants, roleVendorAuthGrants, roleSocketMasks } from '../../../tools/ralph-external/lib/worker-role-grants.mjs';
-import { workerRoleRuntimeForbidden } from '../../../src/roles/tool-hook.js';
+import { compileAccessRole } from '../../../src/roles/compile.js';
+import { normalizeRoleHookPayload } from '../../../src/models/worker-role-vendors.mjs';
+import * as hitl from '../../../src/policy/hitl-check.js';
+import { resolveWorkerToolAction, workerRoleRuntimeForbidden } from '../../../src/roles/tool-hook.js';
 import { glob } from '../../../src/policy/hitl.js';
 import { launchRoleBwrap } from '../../../tools/ralph-external/lib/worker-role-exec.mjs';
 import { wrapBwrapVerification } from '../../../tools/ralph-external/lib/verification-bwrap.mjs';
@@ -19,6 +22,27 @@ const roots: string[] = [];
 afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
 async function fixture() { const root = await mkdtemp(join(tmpdir(), 'role-inputs-')); roots.push(root); return root; }
 describe('role named grants and bootstrap', () => {
+  it.each(['claude', 'muse'])('%s permits the declared output but denies runtime metadata', async provider => {
+    const cwd = await fixture(), finalPath = join(cwd, 'result.json');
+    const role = compileAccessRole(await readFile('agentic/code/frameworks/ops-complete/templates/roles/ops.yaml', 'utf8'));
+    const forbiddenPaths = workerRoleRuntimeForbidden({ cwd, finalPath, briefPath: join(cwd, 'brief'),
+      accessRole: { bundlePath: join(cwd, 'bundle') } });
+    vi.spyOn(hitl, 'checkHitlAuthorization').mockResolvedValue({ decision: 'auto-authorized',
+      reason: 'fixture', policyVersion: 'sha256:' + 'a'.repeat(64), matchedProfile: 'fixture', provenance: 'project-policy' });
+    const write = async (path: string, allowedPaths = ['**']) => {
+      const payload = provider === 'claude' ? { tool_name: 'Write', tool_input: { file_path: path } }
+        : { tool_name: 'write_file', tool_input: { path } };
+      const event = normalizeRoleHookPayload(provider, { hook_event_name: 'PreToolUse', ...payload });
+      return (await resolveWorkerToolAction(cwd, role, { allowedPaths, forbiddenPaths }, event)).decision;
+    };
+    expect(await write(finalPath)).toMatchObject({ decision: 'allow' });
+    expect(await write(finalPath, ['docs/**'])).toMatchObject({ decision: 'deny' });
+    for (const path of [finalPath + '.last-message', finalPath + '.stdout', finalPath + '.stderr',
+      finalPath + '.worker-brief', finalPath + '.scope-records.jsonl', join(cwd, '.shell-' + 'a'.repeat(64), 'invocation.json'),
+      join(cwd, 'other.scope-records.jsonl')]) {
+      expect(await write(path), path).toMatchObject({ decision: 'deny', reason: expect.stringContaining('brief forbids') });
+    }
+  });
   it('keeps handoff, sibling manifests and hidden inputs out of broad writable subtrees', async () => {
     const cwd = await fixture(), hash = 'a'.repeat(64);
     const context = { cwd, briefPath: join(cwd, 'brief'), finalPath: join(cwd, 'result'),
@@ -28,7 +52,7 @@ describe('role named grants and bootstrap', () => {
     await writeFile(context.briefPath, '---\nallowedPaths: ["**"]\nscopePolicy: reject\n---\n');
     const names = [`.shell-${hash}/invocation.json`, 'nested/other.scope-records.jsonl', 'other.launch-owner',
       `nested/other.bwrap-${hash}.args`, `nested/other.role-${hash}.json`, 'result.stdout', 'result.stderr', 'result.worker-brief'];
-    for (const name of [...names, 'docs/secret', 'docs/plain', 'future/plain', 'nested/plain']) {
+    for (const name of [...names, 'result', 'docs/secret', 'docs/plain', 'future/plain', 'nested/plain']) {
       await mkdir(join(cwd, name, '..'), { recursive: true }); await writeFile(join(cwd, name), 'fixture');
     }
     const forbidden = workerRoleRuntimeForbidden(context);

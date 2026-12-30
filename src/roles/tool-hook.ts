@@ -22,7 +22,7 @@ export function workerRoleRuntimeForbidden(context: { cwd: string; briefPath: st
   { includeSiblingPatterns = true } = {}): string[] {
   const root = resolveProjectAiwgDir(context.cwd);
   const local = [context.briefPath, context.accessRole.bundlePath, `${context.finalPath}.role-*`, `${context.finalPath}.bwrap-*`,
-    ...['', '.last-message', '.stdout', '.stderr', '.worker-brief', '.scope-records.jsonl'].map(suffix => context.finalPath + suffix),
+    ...['.last-message', '.stdout', '.stderr', '.worker-brief', '.scope-records.jsonl'].map(suffix => context.finalPath + suffix),
     join(context.cwd, '.aiwg-location'), join(context.cwd, '.aiwg/aiwg.config'), join(root, 'activity.log'),
     join(root, 'effects/**'), join(root, 'security/**')].map(path => relative(context.cwd, path))
     .filter(path => path && !path.startsWith('../'));

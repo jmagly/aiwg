@@ -98,12 +98,17 @@ export async function publishWorkerRecord(runDir, name, value, inspect) {
     const temporary = join(dirname(anchoredTarget), `.${name}.${randomUUID()}`);
     const handle = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
     try {
-      await handle.writeFile(serialized);
-      await handle.chmod(0o600);
-      await handle.sync();
-    } finally { await handle.close(); }
-    try { await inspect(target, 'output'); await rename(temporary, anchoredTarget); }
-    finally { await unlink(temporary).catch(() => {}); }
+      try {
+        await handle.writeFile(serialized);
+        await handle.chmod(0o600);
+        await handle.sync();
+      } finally { await handle.close(); }
+      await inspect(target, 'output');
+      await rename(temporary, anchoredTarget);
+    } catch (error) {
+      await unlink(temporary).catch(() => {});
+      throw error;
+    }
   });
 }
 

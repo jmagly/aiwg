@@ -2,7 +2,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, readFile, writeFile, realpath, rmdir, stat, truncate, unlink } from 'node:fs/promises';
+import { open, chmod, mkdir, readFile, writeFile, realpath, rmdir, stat, truncate, unlink } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signedRoleFixture } from '../../fixtures/role-bundle.js';
@@ -21,6 +21,11 @@ import { completeShellWorkerCapture, reserveShellWorkerCapture } from '../../../
 import { prepareRoleBoundary, requireRoleIsolation } from '../../../tools/ralph-external/lib/worker-role-boundary.mjs';
 import { workerRoleExecCommand } from '../../../tools/ralph-external/lib/worker-role-exec.mjs';
 import * as isolation from '../../../tools/ralph-external/lib/verification-isolation.mjs';
+
+vi.mock('node:fs/promises', async original => {
+  const fs = await original<typeof import('node:fs/promises')>();
+  return { ...fs, open: vi.fn(fs.open) };
+});
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -118,6 +123,25 @@ describe('T-OG-09 rendered role shell scope reservation', () => {
     const key = createHash('sha256').update(JSON.stringify(['coding', 'implementation', f.cwd])).digest('hex');
     expect(JSON.parse(await readFile(join(f.cwd, `.shell-${key}`, 'final-evidence.json'), 'utf8')))
       .toMatchObject({ acceptableForIntegration: true, scopeViolations: [] });
+  });
+
+  it('rolls back a failed invocation write and accepts the same shell reservation again', async () => {
+    const { binding, cwd } = await fixture('claude');
+    const key = createHash('sha256').update(JSON.stringify(['coding', 'implementation', cwd])).digest('hex');
+    const runDir = join(cwd, `.shell-${key}`);
+    const fs = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    const failure = Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+    vi.mocked(open).mockImplementation(async (path, flags, mode) => {
+      const handle = await fs.open(path, flags, mode);
+      if (String(path).includes('/.invocation.json.')) vi.spyOn(handle, 'writeFile').mockRejectedValueOnce(failure);
+      return handle;
+    });
+    try {
+      await expect(reserveShellWorkerCapture(binding)).rejects.toBe(failure);
+    } finally { vi.mocked(open).mockReset(); }
+    await expect(stat(runDir)).rejects.toMatchObject({ code: 'ENOENT' });
+    await reserveShellWorkerCapture(binding);
+    expect((await stat(join(runDir, 'invocation.json'))).size).toBeGreaterThan(0);
   });
 
   it('leaves no manifest after snapshot or serialized record failure and accepts a fresh retry', async () => {
