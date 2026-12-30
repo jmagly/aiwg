@@ -1933,7 +1933,7 @@
         "id": "pi-direct",
         "provider": "pi",
         "adapterVersion": "1",
-        "supportedVersions": "1.1.0",
+        "supportedVersions": "1.1.0 || 1.12.0",
         "runtimeDriver": "installed:pi",
         "catalogAdapter": {
           "kind": "file",
@@ -1983,7 +1983,7 @@
         "invocationProfiles": {
           "direct-shell": {
             "transport": "shell",
-            "supportedVersions": "1.1.0",
+            "supportedVersions": "1.1.0 || 1.12.0",
             "controls": {
               "model": {
                 "support": "unqualified",
@@ -2073,6 +2073,7 @@
               "qualificationTarget": "semantic",
               "evidenceGrades": [
                 "H",
+                "D",
                 "R"
               ],
               "provenance": [
@@ -2081,6 +2082,12 @@
                   "ref": "tools/ralph-external/lib/pi-adapter.mjs",
                   "observedAt": "2026-10-09T00:00:00Z",
                   "cliVersion": "1.1.0"
+                },
+                {
+                  "kind": "help",
+                  "ref": "tools/ralph-external/lib/pi-adapter.mjs",
+                  "observedAt": "2026-12-30T00:00:00Z",
+                  "cliVersion": "1.12.0"
                 },
                 {
                   "kind": "repository",
