@@ -39,6 +39,9 @@
               "economy": { "$ref": "#/$defs/model" }
             }
           },
+          "reviewModels": {
+            "type": "array", "items": { "$ref": "#/$defs/reviewModel" }
+          },
           "verified_at": { "type": "string", "format": "date" },
           "evidence": { "type": "string", "minLength": 1 },
           "sourceUrl": { "type": "string", "format": "uri" },
@@ -70,6 +73,40 @@
     "$schema": { "const": "../../../schemas/models/model-catalog.v1.schema.json" }
   },
   "$defs": {
+    "reviewModel": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "tier", "rank", "status", "observed", "billing", "pricingUnit", "scores", "scoreNote", "sourceUrl", "fetchedAt", "snapshot"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "tier": { "enum": ["standard", "premium"] },
+        "rank": { "type": "integer", "minimum": 1 },
+        "status": { "const": "unverified" },
+        "observed": { "const": false },
+        "billing": { "const": "per-token" },
+        "pricingUnit": { "const": "USD per 1M tokens" },
+        "scores": { "type": "null" },
+        "scoreNote": { "type": "string", "minLength": 1 },
+        "sourceUrl": { "type": "string", "format": "uri" },
+        "fetchedAt": { "type": "string", "format": "date" },
+        "snapshot": {
+          "type": "object", "required": ["id", "model_spec", "created", "context_length"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "created": { "type": "integer" },
+            "context_length": { "type": "integer", "minimum": 1 },
+            "model_spec": {
+              "type": "object", "required": ["name", "pricing", "capabilities", "maxCompletionTokens"],
+              "properties": {
+                "name": { "type": "string" },
+                "pricing": { "type": "object" },
+                "capabilities": { "type": "object" },
+                "maxCompletionTokens": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
     "model": {
       "type": "object",
       "additionalProperties": false,

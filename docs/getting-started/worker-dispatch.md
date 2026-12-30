@@ -378,6 +378,37 @@ substitute for this worker configuration check. Repeat with `--role efficiency -
 CLIs](#qualify-the-installed-clis); actual dispatch still requires discovered models/efforts, approved
 installations and supported controls.
 
+### Optional Venice reviews through Pi
+
+The [review configuration example](../../agentic/code/providers/pi/venice-review.example.json)
+contains two fragments. Merge `parallelism.groups` into the project's
+`.aiwg/aiwg.config` and `defaults.workerSelection` into its `models.json`.
+Preserve other groups and restrictions. Each alias must retain the base
+`reasoning` tier and use a subset of its groups and efforts. Enable the group
+only after the installation has qualified Pi and the exact models. Public
+Venice metadata does not establish Pi availability or model quality.
+
+Use the same value for `--role` and `--task` with `judge`, `cross-check` or
+`impartial-review`. Set `--group venice-review` only for an intentional paid
+review. Other eligible workers take precedence in mixed groups. Within Venice,
+Kimi is first when premium use is authorized. DeepSeek Flash is next at
+standard tier. Anthropic workers are excluded from these roles, review tasks
+and eval judges. Use `--review` to apply the exclusion to a custom task.
+
+Venice requires an explicit project data class permitting remote processing.
+For approved material, pass `--data-class review-approved` with the example
+configuration or set `intent.dataClass` in a structured brief. Eval judges in
+`venice-review` must set `dataClass`. Omitted, unknown and local-only classes
+exclude Venice. Use the Pi shell handoff or SessionLauncher. MCP worker-invoke
+and MCP transport refuse Venice. For a restricted project,
+exclude the group and deny both model keys at project level even for unlabeled
+requests. The example class names are placeholders.
+
+Each paid dispatch requires a pre-launch `invocation.json` receipt. Its
+`usage` entry records the model, role, effort, timestamp and per-token billing.
+An attempt can fail before inference. Use provider usage evidence for actual
+token counts and charges.
+
 ## Supported CLI versions
 
 Both the adapter and its invocation profile declare `supportedVersions`; the installed version must

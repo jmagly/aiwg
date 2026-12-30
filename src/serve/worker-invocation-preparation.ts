@@ -13,6 +13,7 @@ import { assertValidWorkerPayload } from '../mission-protocol/codecs.js';
 import type { WorkerResolvedInvocation } from '../mission-protocol/types.js';
 import type { WorkerExecution } from '../config/aiwg-config.js';
 import type { WorkerResolutionCeilings } from '../models/worker-plan.js';
+import { isVeniceModel } from '../models/worker-receipts.mjs';
 import { qualificationDigest } from '../models/qualification-digest.mjs';
 import { qualifyWorkerInvocationProfile, assertOperatorWorkerNativeArgv, assertWorkerSelectionAllowed,
   assertWorkerLaunchMode, requiresWorkerExternalBoundary, assertWorkerHealthQualification, WorkerPolicyError,
@@ -108,6 +109,13 @@ export async function prepareWorkerInvocation(invocation: WorkerResolvedInvocati
     throw new Error('Worker installation qualification is stale or invalid');
   }
   assertWorkerSelectionAllowed(result.selected, qualification);
+  if (isVeniceModel(result.selected.inferenceProvider, result.selected.model)
+    && (qualification.adapter.provider !== 'pi' || result.transport !== 'shell' || qualification.permissions?.receipts !== 'required')) {
+    throw new WorkerPolicyError('OG_POLICY_RELAXATION', 'Venice requires Pi shell execution with mandatory usage receipts');
+  }
+  if (result.transport === 'mcp' && qualification.permissions?.receipts === 'required') {
+    throw new WorkerPolicyError('OG_POLICY_RELAXATION', 'MCP transport cannot provide required worker receipts');
+  }
   const profile = qualifyWorkerInvocationProfile(qualification.adapter, {
     profile: result.selected.profileRef, transport: result.transport,
     cliVersion: qualification.cliVersion,

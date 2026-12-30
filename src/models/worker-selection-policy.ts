@@ -101,6 +101,19 @@ function aliasRestrictionErrors(alias: import('./types.js').WorkerRoleGuidance, 
   return errors;
 }
 
+// Pi pins the full Venice selector. Policy may instead use the bare API ID.
+// Keep the exact key first for settings that can have a more specific override.
+export function equivalentWorkerModelKeys(key: string): string[] {
+  const match = /^venice\/(venice%2F)?([^/%]+)$/.exec(key);
+  if (!match) return [key];
+  return [key, match[1] ? 'venice/' + match[2] : 'venice/venice%2F' + match[2]];
+}
+
+export function workerModelCap(caps: Record<string, number> | undefined, key: string): number | undefined {
+  const limits = equivalentWorkerModelKeys(key).flatMap(id => caps?.[id] ?? []);
+  return limits.length ? Math.min(...limits) : undefined;
+}
+
 /** Canonical RFC3986 identity; installation and account never enter the key. */
 export function workerModelKey(inferenceProvider: string, apiModelId: string): string {
   if (!/^[a-z][a-z0-9-]{0,62}$/.test(inferenceProvider) || !apiModelId) throw new Error('OG_CONFIG_REFERENCE: invalid inference model identity');

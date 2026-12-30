@@ -1,4 +1,5 @@
 // Applies automatic tier ceilings and stable strategy ranking to qualified worker tuples.
+import { veniceReviewModel } from './venice-review.js';
 import type { ModelTier, ModelRouteRequest, WorkerModelObservation, WorkerSelectionPolicy } from './types.js';
 import { flagshipElected, isFlagshipModel, normalizeModelTier, TIER_ORDER } from './tiers.js';
 
@@ -14,7 +15,8 @@ export function workerSelectionTier(roleTier: ModelTier, model: string,
   if (isFlagshipModel(model)) return 'flagship';
   const role = TIER_ORDER.indexOf(normalizeModelTier(roleTier));
   const observed = pricing.costClass === 'unknown' ? role : TIER_ORDER.indexOf(pricing.costClass);
-  return TIER_ORDER[Math.max(role, observed)];
+  const review = veniceReviewModel(model);
+  return TIER_ORDER[Math.max(role, observed, review ? TIER_ORDER.indexOf(review.tier) : 0)];
 }
 
 /** Pins and conductor choices alone never authorize exceeding an automatic ceiling. */
