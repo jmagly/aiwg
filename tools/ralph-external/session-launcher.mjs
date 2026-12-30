@@ -34,7 +34,7 @@ import { createAttemptRunDirectory } from './lib/worker-run-directory.mjs';
 import { workerPromptBrief } from './lib/worker-prompt.mjs';
 import { prepareWorkerRetry, workerRetryRecordFields } from './lib/worker-retry-evidence.mjs';
 import { settleWorkerTermination, terminationRemedy } from './lib/worker-termination.mjs';
-import { WorkerCaptureOwner, assertWorkerCaptureDirectoryAvailable, assertWorkerCapturePathsAvailable, observeWorkerSpawnError } from './lib/worker-capture.mjs';
+import { WorkerCaptureOwner, assertWorkerCaptureDirectoryAvailable, assertWorkerCapturePathsAvailable, observeWorkerSpawnError, serializeWorkerRecord } from './lib/worker-capture.mjs';
 import { buildWorkerInvocationEnvironment } from './lib/worker-invocation-processes.mjs';
 import { launcherRecoveryEvidence, observeLauncherRecoveryOutcome, recordLauncherRecoveryHint } from './lib/launcher-recovery-evidence.mjs';
 export { observeLauncherRecoveryOutcome } from './lib/launcher-recovery-evidence.mjs';
@@ -90,6 +90,7 @@ export async function realBeneath(root, filename) {
 }
 
 export async function publishWorkerRecord(runDir, name, value, inspect) {
+  const serialized = serializeWorkerRecord(name, value);
   await inspect(runDir, 'directory');
   const target = join(runDir, name);
   await inspect(target, 'output');
@@ -97,7 +98,7 @@ export async function publishWorkerRecord(runDir, name, value, inspect) {
     const temporary = join(dirname(anchoredTarget), `.${name}.${randomUUID()}`);
     const handle = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
     try {
-      await handle.writeFile(`${JSON.stringify(value, null, 2)}\n`);
+      await handle.writeFile(serialized);
       await handle.chmod(0o600);
       await handle.sync();
     } finally { await handle.close(); }
@@ -652,7 +653,7 @@ async function launchOneWorker(owner, options) {
   let outcome;
   let artifacts;
   try {
-    const scope = await prepareLaunchWorkerScope(brief, invocation, paths, runDir);
+    const scope = await prepareLaunchWorkerScope(brief, invocation, paths, runDir, captureOwner);
     artifacts = await materializeWorkerArtifacts(invocation, runDir, { brief, invocationId });
     const displayArgv = artifacts.argv.map((token, i) => i === 0 ? token : `<argument:${bytesDigest(token)}>`);
     // #2915 review 4 (finding 4): a STABLE task-chain identity, never the
@@ -1569,7 +1570,7 @@ async function launchOneWorkerBaseline(owner, options, ctx) {
   let artifacts;
   let managedSpawnAttempted = false;
   try {
-    const scope = await prepareLaunchWorkerScope(ctx.brief, invocation, paths, runDir);
+    const scope = await prepareLaunchWorkerScope(ctx.brief, invocation, paths, runDir, captureOwner);
     artifacts = await materializeWorkerArtifacts(invocation, runDir, { brief: ctx.brief, invocationId });
     const displayArgv = artifacts.argv.map((token, i) => i === 0 ? token : `<argument:${bytesDigest(token)}>`);
     await publish('invocation.json', { version: 1, origin: 'launcher', invocationId, attemptId: invocationId,

@@ -48,6 +48,17 @@ function changedPaths(cwd, baseRevision) {
   return [...new Set((tracked + untracked).split('\0').filter(Boolean).map(filename => filename.replace(/\/$/, '')))].sort();
 }
 
+const matches = (filename, patterns) => patterns.some(pattern => matchesGlob(filename, pattern));
+
+function runtimePredicate(scope, receipts = []) {
+  const files = new Set([...scope.runtimeFiles ?? [], ...receipts]);
+  // Literal subtree exclusions include dotfiles that matchesGlob otherwise skips.
+  const prefixes = scope.runtimeExcludes.filter(pattern => pattern.endsWith('/**') && !/[*?[\]{}()]/.test(pattern.slice(0, -3)))
+    .map(pattern => pattern.slice(0, -2));
+  return filename => files.has(filename) || prefixes.some(prefix => filename.startsWith(prefix))
+    || matches(filename, scope.runtimeExcludes);
+}
+
 export function captureWorkerScope(brief, cwd, runtimePaths = []) {
   const scope = readWorkerScope(brief);
   if (!scope) return null;
@@ -58,7 +69,7 @@ export function captureWorkerScope(brief, cwd, runtimePaths = []) {
   const runtimeFiles = runtimePaths.map(filename => relative(cwd, filename))
     .filter(filename => filename && !filename.startsWith('../') && !isAbsolute(filename));
   const captured = { ...scope, baseRevision, runtimeExcludes, runtimeFiles: [...runtimeFiles, '.handoff', '.aiwg/effects'] };
-  try { captured.snapshot = captureScopeSnapshot(cwd, changedPaths(cwd, baseRevision)); }
+  try { captured.snapshot = captureScopeSnapshot(cwd, changedPaths(cwd, baseRevision), runtimePredicate(captured)); }
   catch (error) { captured.scopeCheckError = error.message; }
   return captured;
 }
@@ -74,13 +85,11 @@ export function inspectWorkerScope(scope, cwd) {
     // Include snapshot paths even if the worker restored their base-commit bytes.
     const changed = [...new Set([...changedPaths(cwd, scope.baseRevision), ...Object.keys(scope.snapshot ?? {})])].sort();
     const budget = snapshotBudget();
-    const runtimeFiles = [...scope.runtimeFiles ?? [], ...readScopeRecordFiles(scope, cwd)];
-    const matches = (filename, patterns) => patterns.some(pattern => matchesGlob(filename, pattern));
+    const excluded = runtimePredicate(scope, readScopeRecordFiles(scope, cwd));
     scopeViolations = changed.flatMap(filename => {
-      if (runtimeFiles.includes(filename) || workerRuntimeExcludes.some(pattern => filename.startsWith(pattern.slice(0, -2)))
-        || matches(filename, scope.runtimeExcludes)) return [];
+      if (excluded(filename)) return [];
       if (Object.hasOwn(scope.snapshot ?? {}, filename)
-        && sameScopeFingerprint(scope.snapshot[filename], fingerprintScopePath(cwd, filename, budget))) return [];
+        && sameScopeFingerprint(scope.snapshot[filename], fingerprintScopePath(cwd, filename, budget, excluded))) return [];
       const reason = matches(filename, scope.forbiddenPaths) ? 'forbidden-path'
         : !matches(filename, scope.allowedPaths) ? 'outside-allowed-paths' : null;
       return reason ? [{ path: filename, reason }] : [];

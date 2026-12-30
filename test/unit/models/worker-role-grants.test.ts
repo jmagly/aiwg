@@ -10,13 +10,63 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkHitlAuthorization } from '../../../src/policy/hitl-check.js';
 import * as effects from '../../../src/effects/host.js';
 import { payloadDigest } from '../../../src/effects/identity.js';
-import { roleEnvironment, roleWorkspaceGrants, resolveRoleExecutable, roleRuntimeGrants, roleVendorAuthGrants, roleSocketMasks } from '../../../tools/ralph-external/lib/worker-role-grants.mjs';
+import { roleEnvironment, roleGrantIsHidden, roleWorkspaceGrants, resolveRoleExecutable, roleRuntimeGrants, roleVendorAuthGrants, roleSocketMasks } from '../../../tools/ralph-external/lib/worker-role-grants.mjs';
+import { workerRoleRuntimeForbidden } from '../../../src/roles/tool-hook.js';
+import { glob } from '../../../src/policy/hitl.js';
 import { launchRoleBwrap } from '../../../tools/ralph-external/lib/worker-role-exec.mjs';
 import { wrapBwrapVerification } from '../../../tools/ralph-external/lib/verification-bwrap.mjs';
 const roots: string[] = [];
 afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
 async function fixture() { const root = await mkdtemp(join(tmpdir(), 'role-inputs-')); roots.push(root); return root; }
 describe('role named grants and bootstrap', () => {
+  it('keeps handoff, sibling manifests and hidden inputs out of broad writable subtrees', async () => {
+    const cwd = await fixture(), hash = 'a'.repeat(64);
+    const context = { cwd, briefPath: join(cwd, 'brief'), finalPath: join(cwd, 'result'),
+      accessRole: { name: 'ops', bundlePath: join(cwd, 'bundle') },
+      permissions: { sandbox: 'workspace-write', allowedPaths: ['**'] },
+      hiddenAuthorityPaths: [join(cwd, 'docs/secret'), join(cwd, 'future/key.next')] };
+    await writeFile(context.briefPath, '---\nallowedPaths: ["**"]\nscopePolicy: reject\n---\n');
+    const names = [`.shell-${hash}/invocation.json`, 'nested/other.scope-records.jsonl', 'other.launch-owner',
+      `nested/other.bwrap-${hash}.args`, `nested/other.role-${hash}.json`, 'result.stdout', 'result.stderr', 'result.worker-brief'];
+    for (const name of [...names, 'docs/secret', 'docs/plain', 'future/plain', 'nested/plain']) {
+      await mkdir(join(cwd, name, '..'), { recursive: true }); await writeFile(join(cwd, name), 'fixture');
+    }
+    const forbidden = workerRoleRuntimeForbidden(context);
+    for (const name of names) expect(forbidden.some(pattern => glob(pattern, name)), name).toBe(true);
+    const { grants } = await roleWorkspaceGrants(context);
+    expect(grants.map((g: any) => g.source).sort()).toEqual(['docs/plain', 'future/plain', 'nested/plain'].map(name => join(cwd, name)));
+  });
+  it('projects regular file and directory masks onto every read-only alias and rejects writable ancestors', async () => {
+    const source = await fixture(), file = join(source, 'key');
+    await writeFile(file, 'fixture'); await mkdir(join(source, 'hidden'));
+    const grants = [source, '/alias'].map(target => ({ source, target }));
+    const hidden = [file, `${source}/hidden/`];
+    expect(roleGrantIsHidden(grants[1], hidden)).toBe(true);
+    expect(roleGrantIsHidden(grants[1], hidden, { system: true })).toBe(false);
+    const roleProfile = { grants, environment: {}, hidden };
+    const args = wrapBwrapVerification(['/bin/true'], { cwd: '/workspace', roleProfile });
+    for (const { target } of grants) {
+      const index = args.indexOf(join(target, 'key'));
+      expect(args.slice(index - 2, index)).toEqual(['--ro-bind', '/dev/null']);
+      expect(args[args.indexOf(join(target, 'hidden')) - 1]).toBe('--tmpfs');
+    }
+    expect(() => wrapBwrapVerification(['/bin/true'], { cwd: '/workspace', roleProfile: {
+      ...roleProfile, grants: [{ ...grants[1], writable: true }] } })).toThrow('overlaps hidden');
+  });
+  it('normalizes hidden paths and mounts deduplicated record directories parent first', () => {
+    const hidden = ['/run/user/42/child', '/run//user/42/'];
+    expect(roleGrantIsHidden({ source: '/run/user/42/file', target: '/alias' }, hidden)).toBe(true);
+    const args = wrapBwrapVerification(['/bin/true'], { cwd: '/workspace', roleProfile: {
+      hidden, grants: [], environment: {}, recordDirectories: ['/records/child/', '/records/', '/records/./child'] } });
+    const mounts = args.filter((_: string, i: number) => args[i - 1] === '--tmpfs');
+    expect(mounts.slice(-3)).toEqual(['/records', '/records/child', '/run/user/42']);
+    expect(args).not.toContain('/run/user/42/child');
+  });
+  it.each(['/', '/dir/..', 'relative', '/bad\0path'])('rejects invalid role mount paths %s', input => {
+    expect(() => roleGrantIsHidden({ source: '/source', target: '/target' }, [input])).toThrow('invalid role');
+    for (const key of ['hidden', 'recordDirectories']) expect(() => wrapBwrapVerification(['/bin/true'], {
+      cwd: '/workspace', roleProfile: { grants: [], environment: {}, [key]: [input] } })).toThrow('invalid role');
+  });
   it('refuses receipt signing inside a role boundary before opening a ledger or credential store', async () => {
     vi.stubEnv('AIWG_ROLE_BOUNDARY', 'bound');
     const session = vi.spyOn(effects, 'effectSession');

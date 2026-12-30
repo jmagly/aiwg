@@ -1,6 +1,6 @@
 /** Linux verifier isolation. Use only the distro path covered by Ubuntu's bwrap policy. */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { unitEnvironmentNames } from './systemd-client.mjs';
@@ -12,6 +12,39 @@ export const bwrapNamespaces = (denyNetwork = true) => ['--die-with-parent', '--
   '--unshare-user', ...(denyNetwork ? ['--unshare-net'] : []), '--unshare-pid', '--unshare-ipc', '--unshare-uts', '--cap-drop', 'ALL'];
 const absolute = value => typeof value === 'string' && path.isAbsolute(value) && !value.includes('\0');
 const within = (root, value) => value === root || value.startsWith(`${root}/`);
+
+export function roleMountPath(input) {
+  if (!absolute(input)) throw new Error('invalid role bwrap path');
+  const normalized = path.posix.normalize(input).replace(/\/+$/, '');
+  if (!normalized) throw new Error('invalid role bwrap root path');
+  return normalized;
+}
+const mountOrder = paths => [...new Set(paths.map(roleMountPath))].sort((a, b) => a.length - b.length);
+
+function authorityMasks(grants, hidden) {
+  const targets = new Set(hidden);
+  for (const { source, target, writable } of grants) {
+    for (const input of hidden) {
+      if (within(input, source) || within(input, target)
+        || writable && (within(source, input) || within(target, input))) throw new Error('Role grant overlaps hidden authority');
+      if (within(source, input)) targets.add(target + input.slice(source.length));
+    }
+  }
+  const masks = [];
+  for (const target of mountOrder([...targets])) {
+    if (masks.some(mask => within(mask.target, target))) continue;
+    // Resolve the object actually visible inside the last covering bind.
+    const bind = grants.findLast(grant => within(grant.target, target));
+    if (bind?.writable) throw new Error('Writable role grant covers hidden authority');
+    if (bind) {
+      const info = lstatSync(bind.source + target.slice(bind.target.length), { throwIfNoEntry: false });
+      if (!info) continue; // An absent entry cannot be created on a read-only bind.
+      if (!info.isDirectory() && !info.isFile()) throw new Error('Unsupported role authority mask target');
+      masks.push({ target, file: info.isFile() });
+    } else masks.push({ target, file: false });
+  }
+  return masks;
+}
 
 /** Mount order matters: hide home/tmp first, then restore only explicit directory grants. */
 export function wrapBwrapVerification(argv, { worktree, outputDir, scratch = [], cwd,
@@ -30,22 +63,25 @@ export function wrapBwrapVerification(argv, { worktree, outputDir, scratch = [],
     const args = [VERIFIER_BWRAP, ...bwrapNamespaces(), '--tmpfs', '/',
       '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/run', '--tmpfs', '/tmp', '--tmpfs', '/var/tmp', '--tmpfs', home,
       '--tmpfs', workspace];
-    for (const dir of roleProfile.recordDirectories ?? []) args.push('--tmpfs', dir);
-    for (const grant of roleProfile.grants) {
-      if (!absolute(grant.source) || !absolute(grant.target)) throw new Error('invalid role bwrap grant');
+    const records = mountOrder(roleProfile.recordDirectories ?? []);
+    for (const dir of records) args.push('--tmpfs', dir);
+    const grants = roleProfile.grants.map(grant => ({ ...grant, source: roleMountPath(grant.source), target: roleMountPath(grant.target) }));
+    for (const grant of grants) {
       args.push(grant.writable ? '--bind' : '--ro-bind', grant.source, grant.target);
     }
     for (const dir of roleProfile.directories ?? []) args.push('--dir', dir);
     for (const socket of roleProfile.sockets ?? []) args.push('--ro-bind', '/dev/null', socket);
-    const authority = [...new Set(roleProfile.hidden ?? [])];
-    const hidden = authority.filter(input => !authority.some(parent => parent !== input && within(parent, input)));
+    const masks = authorityMasks(grants, mountOrder(roleProfile.hidden ?? []));
     // Create missing mask targets before locking their record-directory parents.
     // A hidden ancestor replaces its descendants, including empty record mounts.
-    for (const input of hidden) args.push('--tmpfs', input, '--chmod', '000', input);
-    for (const dir of roleProfile.recordDirectories ?? []) {
-      if (!hidden.some(input => within(input, dir))) args.push('--remount-ro', dir);
+    for (const { target, file } of masks) {
+      if (file) args.push('--ro-bind', '/dev/null', target);
+      else args.push('--tmpfs', target, '--chmod', '000', target);
     }
-    for (const input of hidden) args.push('--remount-ro', input);
+    for (const dir of records) {
+      if (!masks.some(mask => within(mask.target, dir))) args.push('--remount-ro', dir);
+    }
+    for (const { target, file } of masks) if (!file) args.push('--remount-ro', target);
     // A vendor may scrub its hook's environment, so the marker is also a fixed path.
     // Read-only /run keeps the decision and proxy sockets from being moved aside.
     if (roleProfile.marker) args.push('--symlink', roleProfile.marker, ROLE_MARKER_TARGET);

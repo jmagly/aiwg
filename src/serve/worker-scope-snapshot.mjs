@@ -10,7 +10,7 @@ const fail = dimension => { throw new Error(`Worker scope snapshot ${dimension} 
 
 export function snapshotBudget() { return { files: 0, bytes: 0, metadataBytes: 0 }; }
 
-export function fingerprintScopePath(cwd, filename, budget = snapshotBudget()) {
+export function fingerprintScopePath(cwd, filename, budget = snapshotBudget(), excluded = () => false) {
   if (++budget.files > scopeSnapshotLimits.files) fail('file count');
   const parts = filename.split('/');
   if (parts.some(part => !part || part === '.' || part === '..')) throw new Error('Unsafe worker scope path');
@@ -43,12 +43,13 @@ export function fingerprintScopePath(cwd, filename, budget = snapshotBudget()) {
         try {
           let entry;
           while ((entry = directory.readSync())) {
+            if (excluded(`${filename}/${entry.name}`)) continue;
             if (budget.files + names.length >= scopeSnapshotLimits.files) fail('file count');
             consume(Buffer.byteLength(entry.name)); names.push(entry.name);
           }
         } finally { directory.closeSync(); }
         for (const name of names.sort()) {
-          const child = fingerprintScopePath(cwd, `${filename}/${name}`, budget);
+          const child = fingerprintScopePath(cwd, `${filename}/${name}`, budget, excluded);
           digest.update(JSON.stringify([name, child]));
         }
         const after = fstatSync(fd, { bigint: true });
@@ -77,10 +78,11 @@ export function fingerprintScopePath(cwd, filename, budget = snapshotBudget()) {
   } finally { for (const fd of descriptors.reverse()) closeSync(fd); }
 }
 
-export function captureScopeSnapshot(cwd, filenames) {
+export function captureScopeSnapshot(cwd, filenames, excluded = () => false) {
   const budget = snapshotBudget(), snapshot = Object.create(null);
   for (const filename of filenames) {
-    const value = fingerprintScopePath(cwd, filename, budget);
+    if (excluded(filename)) continue;
+    const value = fingerprintScopePath(cwd, filename, budget, excluded);
     budget.metadataBytes += Buffer.byteLength(JSON.stringify([filename, value]));
     if (budget.metadataBytes > scopeSnapshotLimits.metadataBytes) fail('metadata bytes');
     snapshot[filename] = value;

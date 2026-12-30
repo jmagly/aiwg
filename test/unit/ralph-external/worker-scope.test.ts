@@ -16,6 +16,9 @@ import { prepareLaunchWorkerScope } from '../../../tools/ralph-external/lib/work
 import * as roleLaunch from '../../../src/roles/launch.js';
 import * as roleTools from '../../../src/roles/tool-hook.js';
 import { withRoleScopeRecords } from '../../../src/roles/scope-records.js';
+import { observeWrittenFile } from '../../../src/storage/written-files.js';
+import { createCaptureFile, WorkerCaptureOwner } from '../../../tools/ralph-external/lib/worker-capture.mjs';
+import { inspectWorkerPath } from '../../../src/serve/worker-invocation-paths.js';
 import { publishExclusive } from '../../../src/storage/protected-files.js';
 import { fingerprintScopePath, scopeSnapshotLimits } from '../../../src/serve/worker-scope-snapshot.mjs';
 
@@ -30,6 +33,48 @@ afterEach(async () => {
 });
 
 describe('T-OG-09 pre-launch scope attribution', () => {
+  it('launches with more than 4096 explicitly excluded ignored files and keeps other dirt in scope', async () => {
+    const f = await fixture('reject');
+    await writeFile(f.brief, '---\nallowedPaths: [README.md]\nruntimeExcludes: [dist/**, node_modules/**, record.json]\nscopePolicy: reject\n---\nOffline');
+    await writeFile(path.join(f.cwd, '.gitignore'), 'dist/\nnode_modules/\n');
+    await mkdir(path.join(f.cwd, 'dist'));
+    await mkdir(path.join(f.cwd, 'node_modules'));
+    for (let i = 0; i < 4097; i++) await writeFile(path.join(f.cwd, 'dist', String(i)), '');
+    const large = path.join(f.cwd, 'node_modules/.large');
+    await writeFile(large, ''); await truncate(large, scopeSnapshotLimits.bytes + 1);
+    await writeFile(path.join(f.cwd, 'ordinary'), 'dirty');
+    const plan = await resolveWorkerInvocation(f.snapshot, f.plan.request, f.drivers, f.request.now);
+    await writeFile(f.invocationPath, JSON.stringify(plan));
+    expect(await f.launch()).toMatchObject({ acceptableForIntegration: true, scopeViolations: [] });
+    const { scope } = JSON.parse(await readFile(path.join(f.runDir, 'invocation.json'), 'utf8'));
+    expect(scope.snapshot.ordinary.type).toBe('file');
+    expect(Object.keys(scope.snapshot).some(name => /^(dist|node_modules)\//.test(name))).toBe(false);
+    await writeFile(path.join(f.cwd, 'ordinary'), 'changed');
+    expect(inspectWorkerScope(scope, f.cwd).acceptableForIntegration).toBe(false);
+  });
+
+  it('checks serialized size including the managed capture directory before publication', async () => {
+    const f = await workerInvocationFixture({}, { roots, breakers });
+    const owner = new WorkerCaptureOwner({ runDir: f.runDir, paths: {}, captures: {}, inspect: inspectWorkerPath, invocationId: 'test' });
+    const publish = vi.fn();
+    await expect(owner.writer(publish)(f.runDir, 'invocation.json', { data: 'x'.repeat(1048576 - 48) }, inspectWorkerPath))
+      .rejects.toThrow('invocation record exceeds 1 MiB');
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('releases the host manifest on a confirmed pre-spawn refusal while preserving the capture seal', async () => {
+    const f = await workerInvocationFixture({}, { roots, breakers });
+    const owner = new WorkerCaptureOwner({ runDir: f.runDir, paths: { final: f.final }, captures: {}, inspect: inspectWorkerPath, invocationId: 'test' });
+    const hostRecordFile = `${f.final}.scope-records.jsonl`;
+    await createCaptureFile(hostRecordFile, owner);
+    const write = owner.writer(vi.fn());
+    await write(f.runDir, 'invocation.json', { scope: { hostRecordFile } }, inspectWorkerPath);
+    await write(f.runDir, 'exit.json', { descendants: 'not-started' }, inspectWorkerPath);
+    await owner.finish();
+    await expect(readFile(hostRecordFile)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(owner.result.captureSeal.files).toMatchObject([{ source: f.final, missing: true }]);
+  });
+
   it('accepts untouched dirty tracked, untracked and ignored paths, including earlier launch files', async () => {
     const f = await fixture('reject');
     await writeFile(path.join(f.cwd, 'WORKSPACE.md'), 'operator edit');
@@ -132,8 +177,9 @@ describe('T-OG-09 pre-launch scope attribution', () => {
     vi.spyOn(roleLaunch, 'readRoleHookSettings').mockResolvedValue({ settingsPath: settings } as any);
     vi.spyOn(roleTools, 'prepareWorkerRoleAudit').mockResolvedValue(audit);
     vi.spyOn(roleTools, 'prepareWorkerRoleReceiptPaths').mockResolvedValue([receipts]);
-    const paths = { final, stdout: path.join(f.root, 'stdout'), stderr: path.join(f.root, 'stderr') };
-    const scope = await prepareLaunchWorkerScope(await readFile(f.brief), { ...f.plan.invocation, accessRole: {}, finalPath: final }, paths, f.runDir);
+    const paths = { final, lastMessage: `${final}.last-message`, stdout: path.join(f.root, 'stdout'), stderr: path.join(f.root, 'stderr') };
+    const owner = new WorkerCaptureOwner({ runDir: f.runDir, paths, captures: {}, inspect: inspectWorkerPath, invocationId: 'test' });
+    const scope = await prepareLaunchWorkerScope(await readFile(f.brief), { ...f.plan.invocation, accessRole: {}, finalPath: final }, paths, f.runDir, owner);
     expect(scope.runtimeFiles).toEqual(expect.arrayContaining(['result.json.role-current.json', 'result.json.last-message', 'host-log/activity.log']));
     await writeFile(audit, 'host appended'); await writeFile(`${final}.last-message`, 'host final');
     const receipt = path.join(receipts, 'this-launch.json');
@@ -151,6 +197,30 @@ describe('T-OG-09 pre-launch scope attribution', () => {
     await writeFile(scope.hostRecordFile, JSON.stringify(receipts) + '\n');
     expect(inspectWorkerScope({ ...scope, scopePolicy: 'warn' }, f.cwd)).toMatchObject({ acceptableForIntegration: false,
       scopeCheckError: 'Invalid worker scope host receipt path' });
+    await owner.writer(vi.fn())(f.runDir, 'invocation.json', { scope }, inspectWorkerPath);
+    await owner.releaseUnstarted();
+    await expect(readFile(scope.hostRecordFile)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('records canonical receipts only once across hooks through a symlinked artifact root, skipping pending writes', async () => {
+    const f = await fixture('reject');
+    const root = path.join(f.cwd, 'receipts'), alias = path.join(f.cwd, 'artifact-link');
+    await mkdir(root); await symlink(root, alias);
+    const final = path.join(f.root, 'result'), hostRecordFile = `${final}.scope-records.jsonl`;
+    await writeFile(hostRecordFile, '', { mode: 0o600 });
+    const scope = { ...captureWorkerScope(await readFile(f.brief), f.cwd)!, hostRecordFile, hostReceiptRoots: [root] };
+    const receipt = path.join(root, 'writer.jsonl');
+    for (const dir of [alias, root, alias]) {
+      await withRoleScopeRecords(final, async () => {
+        const pending = path.join(dir, 'writer.pending');
+        await writeFile(pending, 'transient'); await observeWrittenFile(pending); await unlink(pending);
+        await writeFile(path.join(dir, 'writer.jsonl'), 'durable'); await observeWrittenFile(path.join(dir, 'writer.jsonl'));
+      });
+    }
+    expect(await readFile(hostRecordFile, 'utf8')).toBe(JSON.stringify(receipt) + '\n');
+    expect(inspectWorkerScope(scope, f.cwd)).toMatchObject({ acceptableForIntegration: true, scopeViolations: [] });
+    await writeFile(path.join(root, 'writer.pending'), 'unexpected');
+    expect(inspectWorkerScope(scope, f.cwd).scopeViolations).toEqual([{ path: 'receipts/writer.pending', reason: 'outside-allowed-paths' }]);
   });
 });
 

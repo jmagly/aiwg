@@ -18,12 +18,20 @@ import { fileTools, toolFileTarget, type PreToolEvent } from './tool-input.js';
 type Brief = { allowedPaths: string[]; forbiddenPaths: string[] };
 type Decision = { decision: 'allow' | 'deny'; reason: string };
 /** Host metadata is not an operational grant, even under a broad brief. */
-export function workerRoleRuntimeForbidden(context: { cwd: string; briefPath: string; finalPath: string; accessRole: { bundlePath: string } }): string[] {
+export function workerRoleRuntimeForbidden(context: { cwd: string; briefPath: string; finalPath: string; accessRole: { bundlePath: string } },
+  { includeSiblingPatterns = true } = {}): string[] {
   const root = resolveProjectAiwgDir(context.cwd);
-  return [context.briefPath, context.accessRole.bundlePath, `${context.finalPath}.role-*`, `${context.finalPath}.bwrap-*`, `${context.finalPath}.scope-records.jsonl`,
+  const local = [context.briefPath, context.accessRole.bundlePath, `${context.finalPath}.role-*`, `${context.finalPath}.bwrap-*`,
+    ...['', '.last-message', '.stdout', '.stderr', '.worker-brief', '.scope-records.jsonl'].map(suffix => context.finalPath + suffix),
     join(context.cwd, '.aiwg-location'), join(context.cwd, '.aiwg/aiwg.config'), join(root, 'activity.log'),
     join(root, 'effects/**'), join(root, 'security/**')].map(path => relative(context.cwd, path))
     .filter(path => path && !path.startsWith('../'));
+  // The workspace walker checks sibling names directly so these unanchored
+  // globs do not prevent compaction of every unrelated workspace subtree.
+  if (!includeSiblingPatterns) return local;
+  const hash = '?'.repeat(64);
+  return [...local, `**/.shell-${hash}`, `**/.shell-${hash}/**`, `**/*.bwrap-${hash}.args`,
+    `**/*.role-${hash}.json`, '**/*.scope-records.jsonl', '**/*.launch-owner'];
 }
 export async function prepareWorkerRoleAudit(cwd: string): Promise<string> {
   const storage = await resolveStorage('activity_log', cwd);

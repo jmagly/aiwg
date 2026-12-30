@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { probeVerificationIsolationCapabilities, missingRequiredCapabilities } from './verification-isolation.mjs';
-import { wrapBwrapVerification } from './verification-bwrap.mjs';
+import { roleMountPath, wrapBwrapVerification } from './verification-bwrap.mjs';
 import { roleEnvironment, roleWorkspaceGrants, roleRuntimeGrants, roleSocketMasks, roleSystemGrants, roleVendorAuthGrants, roleGrantIsHidden } from './worker-role-grants.mjs';
 import { roleBoundaryMarker } from './worker-role-boundary-check.mjs';
 import { ROLE_SOCKET_SOURCE, ROLE_SOCKET_TARGET } from './worker-role-channel.mjs';
@@ -53,15 +53,17 @@ export async function prepareRoleBoundary(invocation, { argv: command = invocati
     if (count) process.stderr.write(`Role '${context.accessRole.name}': Claude has ${count} single-file writable grants; Edit requires a sibling temporary file and may fail with EROFS; grants remain unchanged\n`);
   }
   const runtime = await roleRuntimeGrants(command[0], inputEnvironment, context.provider);
-  const hidden = context.hiddenAuthorityPaths;
+  const hidden = context.hiddenAuthorityPaths.map(roleMountPath);
   // Optional system inputs (e.g. resolved /etc/resolv.conf under /run/systemd)
   // never restore an authority source through a different target spelling.
-  const system = (await roleSystemGrants()).filter(grant => !roleGrantIsHidden(grant, hidden));
+  const system = (await roleSystemGrants()).filter(grant => !roleGrantIsHidden(grant, hidden, { system: true }));
   const grants = [...system, ...workspace.grants, ...runtime.grants];
   const immutable = [];
   for (const input of [context.briefPath, context.accessRole.bundlePath, context.settingsPath, ...inputPaths]) immutable.push({ source: await realpath(input), target: input });
   // Capture owners reserve these exact files before launch; no parent write grant.
-  for (const target of [context.finalPath, `${context.finalPath}.last-message`]) {
+  const outputs = [context.finalPath];
+  if (context.provider === 'codex') outputs.push(`${context.finalPath}.last-message`);
+  for (const target of outputs) {
     try {
       const info = await lstat(target);
       if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1) throw new Error('Unsafe role output capture');
@@ -87,7 +89,7 @@ export async function prepareRoleBoundary(invocation, { argv: command = invocati
     || path.startsWith(`${grant.source}/`) || grant.target === path || grant.target.startsWith(`${path}/`) || path.startsWith(`${grant.target}/`))) {
     throw new Error('Role grant overlaps host audit or receipt records');
   }
-  for (const grant of grants) if (roleGrantIsHidden(grant, hidden)) {
+  for (const grant of grants.slice(system.length)) if (roleGrantIsHidden(grant, hidden)) {
     throw new Error('Role grant overlaps a private key, credential directory or SSH/GPG home');
   }
   const roleProfile = { marker: roleBoundaryMarker(context), grants, recordDirectories: [dirname(audit), ...receipts],

@@ -10,6 +10,7 @@ import { LedgerSigningKey, staticKeyProvider } from '../../../src/effects/keys.j
 import { recordAuthorizationGrant } from '../../../src/effects/authorization-store.js';
 import type { AuthorizationGrantV2 } from '../../../src/effects/authorization-grant.js';
 import * as revocation from '../../../src/effects/key-revocation.js';
+import * as authorizationTrust from '../../../src/effects/authorization-trust.js';
 import { grantFixture } from '../../fixtures/effects/build-grant-fixtures.js';
 import { rotateKey } from '../../../src/effects/ledger.js';
 import { authorizationRoot, installAuthorizationRoot } from '../../fixtures/effects/authorization-trust.js';
@@ -227,14 +228,33 @@ describe('trust diagnostic boundaries', () => {
     expect((await status()).json.keys[0].trust.status).toBe('not trusted');
   });
 
+  it('reports distinct parent and child expiries for a valid signed chain', async () => {
+    await approval(); const root = authorizationRoot(['standard', 'administrative']);
+    root.signed.delegations[0].expiresAt = '2027-12-01T00:00:00Z';
+    const child = structuredClone(root.signed.delegations[0]); child.id = 'child'; child.parent = root.signed.delegations[0].id;
+    child.expiresAt = '2027-06-01T00:00:00Z';
+    root.signed.delegations.push(child); await trust(root);
+    const result = (await status()).json.keys[0].trust;
+    expect(result.until).toBe(child.expiresAt);
+    expect(result.delegations.map((entry: { until: string }) => entry.until)).toEqual(['2027-12-01T00:00:00Z', child.expiresAt]);
+  });
+
   it('reports all allowed tiers and the earliest parent expiry', async () => {
     await approval(); const root = authorizationRoot(['standard', 'administrative']);
     const child = structuredClone(root.signed.delegations[0]); child.id = 'child'; child.parent = root.signed.delegations[0].id;
+    child.expiresAt = '2027-12-01T00:00:00Z';
     root.signed.delegations.push(child); await trust(root);
+    // A signed child cannot outlive its parent. Exercise the diagnostic's
+    // defensive minimum independently of that admission check.
+    const diagnosticRoot = structuredClone(root);
+    diagnosticRoot.signed.delegations[0].expiresAt = '2027-06-01T00:00:00Z';
+    vi.spyOn(authorizationTrust, 'readPinnedAuthorizationTrust').mockResolvedValue(diagnosticRoot);
+    const check = authorizationTrust.approvalDelegationFailure;
+    vi.spyOn(authorizationTrust, 'approvalDelegationFailure').mockImplementation((_root, ...args) => check(root, ...args));
     const result = (await status()).json.keys[0].trust;
-    expect(result).toMatchObject({ status: 'trusted', tiers: ['administrative', 'standard'], until: '2028-01-01T00:00:00Z' });
+    expect(result).toMatchObject({ status: 'trusted', tiers: ['administrative', 'standard'], until: '2027-06-01T00:00:00Z' });
     expect(result.delegations).toHaveLength(2);
-    expect(result.delegations[1]).toMatchObject({ delegationRef: 'child', until: '2028-01-01T00:00:00Z' });
+    expect(result.delegations[1]).toMatchObject({ delegationRef: 'child', until: '2027-06-01T00:00:00Z' });
   });
 });
 

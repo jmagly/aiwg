@@ -1,8 +1,8 @@
 // Exercise rendered reserve payloads with real signed roles and content-addressed hooks.
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
-import { chmod, readFile, writeFile, realpath } from 'node:fs/promises';
+import { chmod, mkdir, readFile, writeFile, realpath, rmdir, stat, truncate, unlink } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signedRoleFixture } from '../../fixtures/role-bundle.js';
@@ -17,7 +17,10 @@ import { qualificationDigest } from '../../../src/models/qualification-digest.mj
 import { resolveWorkerInvocation, revalidateWorkerInvocationPlan, prepareWorkerInvocation } from '../../../src/serve/worker-invocation.js';
 import { readRoleHookSettings } from '../../../src/roles/launch.js';
 import { inspectWorkerScope } from '../../../src/serve/worker-scope.mjs';
-import { reserveShellWorkerCapture } from '../../../tools/ralph-external/lib/worker-shell-capture.mjs';
+import { completeShellWorkerCapture, reserveShellWorkerCapture } from '../../../tools/ralph-external/lib/worker-shell-capture.mjs';
+import { prepareRoleBoundary, requireRoleIsolation } from '../../../tools/ralph-external/lib/worker-role-boundary.mjs';
+import { workerRoleExecCommand } from '../../../tools/ralph-external/lib/worker-role-exec.mjs';
+import * as isolation from '../../../tools/ralph-external/lib/verification-isolation.mjs';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -25,12 +28,12 @@ afterEach(() => {
   cleanups.splice(0).forEach(cleanup => cleanup());
 });
 
-async function fixture(provider: 'claude' | 'muse') {
+async function fixture(provider: 'claude' | 'muse' | 'codex') {
   vi.stubEnv('AIWG_RESOLVE_IMPL_FROM', 'src');
   installAccountSigning(testKeySeedHex('a'));
   const w = workerResolutionFixture();
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(w.request.now!));
-  const f = await signedRoleFixture('research', w.request.now, undefined, true);
+  const f = await signedRoleFixture(provider === 'codex' ? 'ops' : 'research', w.request.now, undefined, true);
   cleanups.push(f.h.cleanup);
   const cwd = await realpath(f.h.dir), config = emptyConfig();
   config.effects = { tenant: 'local', project: 'example/repo' };
@@ -63,7 +66,10 @@ async function fixture(provider: 'claude' | 'muse') {
         accountScope: 'synthetic', boundary, evidence: { ...evidence, cases: {} } } },
     prepareWorkerInvocation,
     buildInvocation: async (input: any) => ({
-      argv: [process.execPath, ...(provider === 'claude' ? ['--settings', input.roleHookSettingsPath]
+      argv: [process.execPath, ...(provider === 'codex' ? ['-e',
+        "process.argv.slice(1,3).forEach((file,i)=>require('node:fs').writeFileSync(file, ['final','last'][i], {flag:'r+'}))",
+        '--', input.finalPath, `${input.finalPath}.last-message`] : []),
+        ...(provider === 'claude' ? ['--settings', input.roleHookSettingsPath]
         : workerRoleHookArgs(provider, input, input.permissions))], stdin: 'closed' as const, envNames: [],
     }),
   } };
@@ -80,6 +86,61 @@ async function fixture(provider: 'claude' | 'muse') {
 }
 
 describe('T-OG-09 rendered role shell scope reservation', () => {
+  it('persists both Codex outputs through the role boundary and shell completion', async () => {
+    const f = await fixture('codex');
+    const { final, lastMessage, stdout, stderr } = f.binding.paths;
+    expect(lastMessage).toBe(`${final}.last-message`);
+    await reserveShellWorkerCapture(f.binding);
+    for (const path of [stdout, stderr]) await expect(stat(path)).rejects.toMatchObject({ code: 'ENOENT' });
+    // On hosts without namespaces still exercise the verified argument handoff
+    // and run the synthetic writer against the two pre-existing captures.
+    let spawnChild;
+    try { requireRoleIsolation('fixture'); }
+    catch {
+      vi.spyOn(isolation, 'probeVerificationIsolationCapabilities').mockReturnValue({ backend: 'bwrap', mode: 'bwrap',
+        ...Object.fromEntries(['writeConfinement', 'homeReadIsolation', 'networkIsolation', 'noNewPrivileges',
+          'tmpIsolation', 'tmpWriteConfinement'].map(key => [key, 'enforced'])) } as any);
+      spawnChild = (_cmd: string, args: string[], options: any) => {
+        const index = args.indexOf(process.execPath, args.indexOf('--') + 2);
+        return spawn(process.execPath, args.slice(index + 1), options);
+      };
+    }
+    const boundary = await prepareRoleBoundary(f.plan.invocation!);
+    for (const target of [final, lastMessage]) {
+      expect((await stat(target)).size).toBe(0);
+      expect(boundary.grants).toContainEqual({ source: target, target, writable: true });
+    }
+    expect(boundary.grants.some((grant: any) => grant.writable && grant.target === f.cwd)).toBe(false);
+    expect(await workerRoleExecCommand(boundary.argv.slice(2), process.stderr, { spawnChild })).toBe(0);
+    expect(await completeShellWorkerCapture(f.binding, 0)).toBe(0);
+    expect(await readFile(final, 'utf8')).toBe('final');
+    expect(await readFile(lastMessage, 'utf8')).toBe('last');
+    const key = createHash('sha256').update(JSON.stringify(['coding', 'implementation', f.cwd])).digest('hex');
+    expect(JSON.parse(await readFile(join(f.cwd, `.shell-${key}`, 'final-evidence.json'), 'utf8')))
+      .toMatchObject({ acceptableForIntegration: true, scopeViolations: [] });
+  });
+
+  it('leaves no manifest after snapshot or serialized record failure and accepts a fresh retry', async () => {
+    const { binding, cwd } = await fixture('claude');
+    const manifest = `${binding.paths.final}.scope-records.jsonl`, large = join(cwd, 'large');
+    await writeFile(large, ''); await truncate(large, 64 * 1024 * 1024 + 1);
+    await expect(reserveShellWorkerCapture(binding)).rejects.toThrow('snapshot content bytes limit');
+    await expect(stat(manifest)).rejects.toMatchObject({ code: 'ENOENT' });
+    await unlink(large);
+    const selected = { ...binding.invocation.selected, model: '雪'.repeat(349500) };
+    await expect(reserveShellWorkerCapture({ ...binding, invocation: { ...binding.invocation, selected } }))
+      .rejects.toThrow('invocation record exceeds 1 MiB');
+    await expect(stat(manifest)).rejects.toMatchObject({ code: 'ENOENT' });
+    const key = createHash('sha256').update(JSON.stringify(['coding', 'implementation', cwd])).digest('hex');
+    const runDir = join(cwd, `.shell-${key}`);
+    await mkdir(runDir);
+    await expect(reserveShellWorkerCapture(binding)).rejects.toMatchObject({ code: 'EEXIST' });
+    await expect(stat(manifest)).rejects.toMatchObject({ code: 'ENOENT' });
+    await rmdir(runDir);
+    await reserveShellWorkerCapture(binding);
+    expect((await stat(manifest)).size).toBe(0);
+  });
+
   it.each(['claude', 'muse'] as const)('%s reserves before execution using the plan-bound hook settings', async provider => {
     const f = await fixture(provider);
     const savedPath = join(f.cwd, 'saved-plan.json');

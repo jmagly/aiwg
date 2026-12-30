@@ -1,6 +1,6 @@
 // Parse one-shot launch options and derive retry IDs from launcher records.
 import { join, isAbsolute } from 'node:path';
-import { boundedPrivateRead } from './worker-inputs.mjs';
+import { boundedPrivateRead, invocationRecordLimit } from './worker-inputs.mjs';
 
 export function workerFinalFailureMessage(result) {
   const failure = result.finalOutputFailure;
@@ -65,7 +65,7 @@ export function parseWorkerLaunchArgs(args) {
 export async function resolveRetryReference(retryOf, { inspect }) {
   if (!retryOf || typeof retryOf !== 'object' || retryOf.invocationId !== undefined) return retryOf;
   if (!isAbsolute(retryOf.runDir ?? '')) throw new Error('Retry run directory must be absolute');
-  const bytes = await boundedPrivateRead(join(retryOf.runDir, 'invocation.json'), 1048576, inspect, true, true);
+  const bytes = await boundedPrivateRead(join(retryOf.runDir, 'invocation.json'), invocationRecordLimit, inspect, true, true);
   const record = JSON.parse(bytes.toString('utf8'));
   if (record.origin !== 'launcher' || typeof record.invocationId !== 'string' || !record.invocationId) {
     throw new Error('Retry predecessor invocation.json must contain a launcher invocationId');

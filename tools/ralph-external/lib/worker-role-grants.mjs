@@ -6,11 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { importImpl } from '../../_resolve-impl.mjs';
 import { roleBoundaryMarker } from './worker-role-boundary-check.mjs';
 import { verificationWriteGrants } from './verification-backend.mjs';
+import { roleMountPath } from './verification-bwrap.mjs';
 import { proxyVariables } from './worker-role-network-policy.mjs';
 
 const exists = async path => { try { return await lstat(path); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
-export const roleGrantIsHidden = (grant, hidden) => hidden.some(path =>
-  [grant.source, grant.target].some(input => input === path || input.startsWith(`${path}/`)));
+export function roleGrantIsHidden(grant, hidden, { system = false } = {}) {
+  const inputs = [grant.source, grant.target].map(roleMountPath);
+  return hidden.map(roleMountPath).some(path => inputs.some(input => input === path || input.startsWith(`${path}/`)
+    || (!system || grant.writable) && path.startsWith(`${input}/`)));
+}
 export const roleAuthorityEnvironment = name => /^(DBUS_|SYSTEMD_|SSH_|GPG_|GNUPGHOME$|DOCKER_|CONTAINER_HOST$|CONTAINER_CONNECTION$|CONTAINERD_ADDRESS$|BUILDKIT_HOST$|PODMAN_|XDG_RUNTIME_DIR$|AIWG_EFFECT_LEDGER_|AIWG_RESOLVE_IMPL_FROM$|NODE_OPTIONS$|NODE_PATH$|LD_|PYTHONPATH$|PYTHONHOME$)/.test(name);
 export function roleEnvironment(context, environment, home) {
   const env = {};
@@ -96,10 +100,11 @@ export async function roleWorkspaceGrants(context) {
   if (scope?.scopePolicy !== 'reject') throw new Error(`Role '${context.accessRole.name}': enforced brief unavailable`);
   const ceilings = [context.permissions.allowedPaths, scope.allowedPaths, context.permissions.inheritedAllowedPaths].filter(Boolean);
   const forbidden = [...scope.forbiddenPaths, ...scope.runtimeExcludes, ...workerRuntimeExcludes,
-    ...context.permissions.forbiddenPaths ?? [], ...workerRoleRuntimeForbidden(context)];
+    ...context.permissions.forbiddenPaths ?? [], ...workerRoleRuntimeForbidden(context, { includeSiblingPatterns: false })];
   const excluded = ['.aiwg', '.git', '.aiwg-location', 'node_modules', '.ssh', '.gnupg',
     ...[artifactRoot, context.briefPath, context.accessRole.bundlePath, context.settingsPath,
-      context.finalPath, `${context.finalPath}.last-message`, ...context.hostRecordPaths ?? []]
+      context.finalPath, `${context.finalPath}.last-message`, `${context.finalPath}.stdout`, `${context.finalPath}.stderr`,
+      `${context.finalPath}.worker-brief`, ...context.hostRecordPaths ?? [], ...(context.hiddenAuthorityPaths ?? []).map(roleMountPath)]
       .filter(Boolean).map(file => relative(cwd, file)).filter(path => path && !path.startsWith('../'))];
   const allowed = path => ceilings.every(patterns => patterns.some(pattern => glob(pattern, path))) && !forbidden.some(pattern => glob(pattern, path));
   // Prove coverage of *future* descendants, not just the entries present today.
@@ -123,7 +128,10 @@ export async function roleWorkspaceGrants(context) {
       if (excluded.includes(path)) { regular = false; continue; }
       // Other launches' settings/argument files are control-plane inputs, and
       // argument files can contain explicitly allowed vendor environment values.
-      if (/\.(?:bwrap-[a-f0-9]{64}\.args|role-[a-f0-9]{64}\.json)$/.test(entry.name)) { regular = false; continue; }
+      if (/^\.shell-[a-f0-9]{64}$/.test(entry.name)
+        || /\.(?:bwrap-[a-f0-9]{64}\.args|role-[a-f0-9]{64}\.json|scope-records\.jsonl|launch-owner)$/.test(entry.name)) {
+        regular = false; continue;
+      }
       if (++visited > 100000) throw new Error('Role boundary path enumeration exceeds bound');
       if (entry.isDirectory()) {
         if (!ceilings.every(patterns => patterns.some(pattern => overlaps(pattern, path))) || !await walk(file)) regular = false;

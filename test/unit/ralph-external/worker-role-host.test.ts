@@ -152,6 +152,12 @@ describe('role boundary preparation', () => {
     await expect(prepareRoleBoundary(invocation, family === 'input' ? { inputPaths: [join(invocation.cwd, '.aiwg/aiwg.config')] } : {}))
       .rejects.toThrow('overlaps a private key');
   });
+  it('rejects a required non-system directory above a hidden authority path', async () => {
+    const { invocation } = await prepared({}, cwd => [join(cwd, 'runtime/key.next')]);
+    const source = join(invocation.cwd, 'runtime');
+    vi.spyOn(grantInputs, 'roleRuntimeGrants').mockResolvedValue({ executable: '/usr/bin/true', grants: [{ source, target: '/alias' }] });
+    await expect(prepareRoleBoundary(invocation)).rejects.toThrow('overlaps a private key');
+  });
   it('names a missing capability or a different backend', () => {
     expect(() => requireRoleIsolation('ops', () => ({ ...enforced, networkIsolation: 'unavailable' }))).toThrow(/ISOLATION_UNAVAILABLE.*networkIsolation/);
     expect(() => requireRoleIsolation('ops', () => ({ ...enforced, backend: 'systemd' }))).toThrow('bwrap required');
