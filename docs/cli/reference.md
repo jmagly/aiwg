@@ -2100,7 +2100,7 @@ a private user destination.
 aiwg mcp add my-api --url http://localhost:3001 --description "Local API server"
 
 # Authenticated Enterprise server; no token is stored in the registry
-aiwg mcp add fortemi-enterprise --url https://memory.example.internal/mcp \
+aiwg mcp add fortemi-enterprise --url https://memory.example.com/mcp \
   --header-env Authorization=AIWG_FORTEMI_TOKEN
 
 # stdio server
