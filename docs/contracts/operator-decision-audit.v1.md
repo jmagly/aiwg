@@ -266,6 +266,12 @@ new audit, checks the prior bytes and current authority under the keyring,
 registry and approver locks, rechecks expiry immediately before atomic rename,
 then marks the receipt complete.
 
+**Same-account rollback risk.** Keep keys in an owner-only directory outside
+the project. These permissions do not protect against the recording OS user,
+who can restore both the audit and the local receipt directory to an earlier
+state. Within the approval window, that user can then redeem a completed
+approval again. There is no independent rollback protection for local state.
+
 After interruption, retry the identical command. A prepared but unpublished
 batch still requires unexpired approval and unchanged input. If the exact
 batch is already present at the approved head, a retry can complete its

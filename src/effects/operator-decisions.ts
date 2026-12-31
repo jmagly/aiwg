@@ -87,13 +87,33 @@ function decodeAudit(bytes?: Buffer): OperatorDecisionRecord[] {
   return records;
 }
 
+function hasSignedMarkers(records: OperatorDecisionRecord[]) {
+  return records.some(row => 'proof' in row || row.actor?.authentication === authentication || row.policy_ref === purpose);
+}
+
 export function readDecisionAudit(session: Session, name: string, allowMissing = false) {
-  const project = realpathSync(session.projectDir);
-  const file = resolve(project, name);
-  // Legacy unsigned chains may live outside the project. Signed batches must
-  // also match the approved project path during verification.
+  const workspace = resolve(session.projectDir);
+  const project = realpathSync(workspace);
+  const requested = resolve(workspace, name);
+  // Only substitute the workspace prefix. Links below it are never signed paths.
+  const file = requested.startsWith(workspace + '/') ? project + requested.slice(workspace.length) : requested;
   const kind = file.startsWith(project + '/') ? 'audit' : 'external';
-  return { file, records: decodeAudit(readDecisionFile(file, auditLimit, kind, allowMissing)) };
+  let bytes: Buffer;
+  try {
+    bytes = readDecisionFile(file, auditLimit, kind, allowMissing);
+  } catch (error) {
+    // Legacy readers followed links. Keep the bounded regular-file checks and
+    // never use the resolved target as a signed destination.
+    try {
+      const target = realpathSync(file);
+      if (target !== file) {
+        const records = decodeAudit(readDecisionFile(target, auditLimit, 'external'));
+        if (!hasSignedMarkers(records)) return { file, records };
+      }
+    } catch { /* Preserve the original path failure. */ }
+    throw error;
+  }
+  return { file, records: decodeAudit(bytes) };
 }
 
 async function enrolled(session: Session) {
@@ -166,7 +186,7 @@ export async function verifyOperatorDecisions(session: Session, file: string, re
   if (!records.every(isRecord)) throw refuse('decision-record');
   const chain = verifyDecisionChain(records);
   if (!chain.ok) return { ...chain, signed: false };
-  const signed = records.some(row => 'proof' in row || row.actor?.authentication === authentication || row.policy_ref === purpose);
+  const signed = hasSignedMarkers(records);
   if (records.some(row => row.schema_version !== OPERATOR_DECISION_SCHEMA)
     || new Set(records.map(row => row.event_id)).size !== records.length) throw refuse('decision-record');
   if (!signed) return { ok: true, signed: false };
@@ -175,6 +195,14 @@ export async function verifyOperatorDecisions(session: Session, file: string, re
   // Report missing evidence even on a host with no account registry yet.
   assertDetachedHost(session.env);
   let ring: EffectKeyring | undefined;
+  for (const { receipt, previous } of priorBatches(session, project, records)) {
+    ring ??= (await enrolled(session)).ring;
+    validateBatch(session, file, ring, receipt, previous);
+  }
+  return { ok: true, signed: true };
+}
+
+function* priorBatches(session: Session, project: string, records: OperatorDecisionRecord[]) {
   let offset = 0;
   const seen = new Set<string>();
   while (offset < records.length) {
@@ -183,13 +211,11 @@ export async function verifyOperatorDecisions(session: Session, file: string, re
     seen.add(nonce);
     const receipt = approvalReceipt<Details, Signed[]>(project, nonce, session.deps.approvalTestHost);
     if (!receipt?.complete) throw refuse('decision-receipt');
-    ring ??= (await enrolled(session)).ring;
-    validateBatch(session, file, ring, receipt, records[offset - 1]?.record_hash ?? null);
+    yield { receipt, previous: records[offset - 1]?.record_hash ?? null };
     const end = offset + receipt.result.length;
     if (canonicalJson(records.slice(offset, end)) !== canonicalJson(receipt.result)) throw refuse('decision-batch');
     offset = end;
   }
-  return { ok: true, signed: true };
 }
 
 async function priorRecords(session: Session, file: string, records: OperatorDecisionRecord[]) {
@@ -285,7 +311,13 @@ export async function recordDecisions(session: Session, planPath: string, approv
         const contents = prior.concat(receipt.result).map(canonicalJson).join('\n') + '\n';
         await audit.publish(bytes, contents, commit => withLedgerLock(ledger.paths(), 'keyring', ledger.lockTimeoutMs, async () => {
           await assertSigningState(ledger, ring, key);
-          await fenceRegistry(generation, () => withApprovalAuthority(test, () => commit(checkPublication)));
+          await fenceRegistry(generation, () => withApprovalAuthority(test, () => {
+            // Staging may have overlapped revocation of any earlier approver.
+            for (const batch of priorBatches(session, project, prior)) {
+              validateBatch(session, file, ring, batch.receipt, batch.previous);
+            }
+            commit(checkPublication);
+          }));
         }));
       },
     });

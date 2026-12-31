@@ -32,9 +32,9 @@ const write = (file: string, value: unknown) => writeFileSync(file, JSON.stringi
 const install = (extra = {}, id = hostId, file = trust()) => write(file, { schema: 'aiwg.human-approvers.v1', hostId: id,
   approvers: [{ keyId, publicKeyPem, purposes: [purpose], revoked: false, ...extra }] });
 
-function approve(plan: any) {
+function approve(plan: any, signer = human) {
   write(local('plan'), plan);
-  writeFileSync(local('approval'), '  ' + sign(null, canonicalApprovalBytes(plan), human.privateKey).toString('base64') + '\n');
+  writeFileSync(local('approval'), '  ' + sign(null, canonicalApprovalBytes(plan), signer.privateKey).toString('base64') + '\n');
 }
 async function preview() {
   const result = await env.run(planArgs);
@@ -114,6 +114,14 @@ describe('detached operator decisions', () => {
     expect((await run(record)).exitCode).toBe(0);
     expect((await run(verify)).json).toMatchObject({ exitCode: 0, signed: true });
     expect((await run(combinedVerify)).json).toMatchObject({ exitCode: 0, decisions: { signed: true } });
+    for (const args of [verify, combinedVerify]) {
+      const result = await run([...args.slice(0, -1), join(alias, 'audit.jsonl')]);
+      expect(result.exitCode, result.raw).toBe(0);
+      expect((result.json.decisions ?? result.json).signed).toBe(true);
+    }
+    renameSync(audit(), local('moved.jsonl'));
+    symlinkSync(local('moved.jsonl'), audit());
+    for (const args of [verify, combinedVerify]) expect((await run(args)).exitCode).toBe(6);
   });
 
   it('treats absent receipt directories as missing evidence without creating them or ignoring unsafe ancestors', async () => {
@@ -317,6 +325,33 @@ describe('detached operator decisions', () => {
     expect(result.exitCode).not.toBe(0);
     expect(readdirSync(join(outside, 'nested'))).toEqual([]);
     expect(readdirSync(local('original/nested'))).toEqual([]);
+  });
+
+  it('refuses publication when the first approver is revoked while staging a second batch', async () => {
+    await preview();
+    expect((await env.run(record)).exitCode).toBe(0);
+    const before = readFileSync(audit());
+    const second = generateKeyPairSync('ed25519');
+    const secondId = createHash('sha256').update(second.publicKey.export({ type: 'spki', format: 'der' })).digest('hex');
+    const policy = JSON.parse(readFileSync(trust(), 'utf8'));
+    policy.approvers.push({ keyId: secondId, publicKeyPem: second.publicKey.export({ type: 'spki', format: 'pem' }),
+      purposes: [purpose], revoked: false });
+    write(trust(), policy);
+    const plan = await env.run([...planArgs, '--approver-key-id', secondId]);
+    expect(plan.exitCode, plan.raw).toBe(0);
+    approve(plan.json, second);
+    const result = await env.run(record, { clock() {
+      if (!policy.approvers[0].revoked && readdirSync(env.project).some(name => name.endsWith('.tmp'))) {
+        policy.approvers[0].revoked = true;
+        write(trust(), policy);
+      }
+      return env.clock.now;
+    } });
+    expect(policy.approvers[0].revoked).toBe(true);
+    expect(result.exitCode, result.raw).toBe(6);
+    expect(result.json.error.reason).toBe('human-approver-unavailable');
+    expect(readFileSync(audit())).toEqual(before);
+    expect(readdirSync(env.project).some(name => name.endsWith('.tmp'))).toBe(false);
   });
 
   it.each(['expire', 'revoke', 'administration'])('fences publication after staging during %s', async change => {
@@ -552,5 +587,15 @@ describe('detached operator decisions', () => {
     expect((await env.run(verify)).json).toMatchObject({ ok: true, signed: false });
     expect((await env.run(['verify', '--with-decisions', audit(), '--format', 'text'])).raw).toContain('decision links (unsigned)');
     expect((await env.run(planArgs)).exitCode).toBe(6);
+    const target = join(env.root, 'legacy.jsonl');
+    renameSync(audit(), target);
+    symlinkSync(target, audit());
+    for (const args of [verify, combinedVerify]) {
+      const result = await env.run(args);
+      expect(result.exitCode, result.raw).toBe(0);
+      expect((result.json.decisions ?? result.json).signed).toBe(false);
+    }
+    truncateSync(target, 16 * 1024 ** 2 + 1);
+    for (const args of [verify, combinedVerify]) expect((await env.run(args)).exitCode).toBe(6);
   });
 });
