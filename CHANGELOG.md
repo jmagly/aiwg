@@ -7,14 +7,21 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [2026.12.8] - 2026-12-30
 
+You can sign a set of rehearsal answers or approve the adoption of existing routine file keys on a separate machine. A trusted Linux host can then finish the approved task without terminal prompts.
+
 ### Added
 
-- A human can now review and sign a one-time plan to adopt existing routine
-  file keys on a host without a terminal. See [detached file key adoption](docs/cli/trust-reference.md#detached-file-key-adoption)
-  for administrator setup, signing instructions and recovery (#5173).
-- **Signed rehearsal decisions (#5174).** A human can review and sign a batch of reversible answers separately. The enrolled host records each answer as a redacted, signed audit entry. [Plan, record and verify decisions](docs/contracts/operator-decision-audit.v1.md#detached-rehearsal-decisions) without an interactive terminal.
+- **Signed operator decision records (#5174).** Use `aiwg effect decision plan`, `record` and `verify` to [record a batch of reversible rehearsal answers](docs/contracts/operator-decision-audit.v1.md#detached-rehearsal-decisions). A person signs the ordered batch. The enrolled host signs one audit entry per answer, omitting both the question ID and the answer. Recording grants no permissions, runs no actions and cannot approve production work or key adoption. Verification checks the full batch and chain against private receipts on the original host at the original project and audit paths. Older unsigned records remain unsigned.
+- **[Adopt existing routine file keys without terminal prompts](docs/cli/trust-reference.md#detached-file-key-adoption) (#5173).** Start from the adoption command printed by `aiwg effect keys status --workspace "$PWD"`. Use `--plan` in place of `--interactive` and `--dry-run`. A person must review and sign that exact plan with a separate approval key. The host can then apply it with `--apply-plan` and `--approval` within the 15-minute window. This registers existing Ed25519 files and creates no keys or ledgers. An interrupted adoption can be checked and recovered.
+- Both workflows require an administrator to install the approver’s public key and assign a unique host ID. Each signed plan includes that ID. Use the [policy update lock](docs/cli/trust-reference.md#detached-file-key-adoption) for every policy change, including revocation.
 
-Detached key adoption and signed rehearsal decisions require a host ID in each signed plan. Use the [policy update lock](docs/cli/trust-reference.md#detached-file-key-adoption) for revocations. An interrupted adoption can be checked and recovered.
+### Fixed
+
+- The host-hardening example now uses a documentation-only IP address. The CLI reference and quickstart use example.com hostnames for sample services (#5175).
+
+### Security
+
+- Updated `js-yaml` to 4.3.3 and `ws` to 8.23.4 to fix security issues in YAML parsing and WebSocket dependencies (#5176).
 
 ### Known limits
 
