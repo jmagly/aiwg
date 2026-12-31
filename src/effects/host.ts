@@ -33,6 +33,7 @@ export interface EffectHostConfig {
 
 /** Test and embedding seams. Production uses host configuration only. */
 export interface EffectCliDeps {
+  approvalTestHost?: import('./detached-human-approval.js').ApprovalTestHost;
   /** Replace the configured key store. `role` is `current` or `next` (the staged successor during rotation). */
   keyStore?: (role: 'current' | 'next', account: string) => SecretStore;
   sink?: CheckpointSink;

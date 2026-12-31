@@ -571,10 +571,18 @@ expires or is revoked. Recovery cannot roll back a committed registry.
 For compromise, stop redemption, set `revoked` to true in administrator
 policy, independently verify a replacement key and audit past transactions.
 Revocation cannot undo committed changes. Protect the host clock and replay
-state against rollback. Restoring an old machine image can resurrect an
-unexpired approval. File modes cannot isolate malicious code with the host
-account's privileges or a compromised administrator. Keep workers confined
-and use a trusted installation outside their control.
+state against rollback.
+
+For detached key adoption and signed operator decisions, an unrestricted
+program running as the same operating-system user can use a person's signed
+approval once to carry out the exact approved action. It cannot change the
+action or approve a different one. Use operating-system restrictions for
+programs you do not trust.
+
+Such a program can restore older copies of local files, potentially allowing
+a used approval to be used again before it expires. AIWG does not store these
+records in a separate protected service. Keep workers confined and use a
+trusted installation outside their control.
 
 ## Enable strict approvals
 

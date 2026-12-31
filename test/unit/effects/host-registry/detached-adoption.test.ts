@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { registryKeysCommand } from '../../../../src/cli/handlers/effect-registry.js';
-import { approvalStatePath, canonicalApprovalBytes, consumeHumanApproval } from '../../../../src/effects/detached-human-approval.js';
+import { approvalStatePath, canonicalApprovalBytes, consumeHumanApproval, consumeDecisionApproval, createHumanApproval } from '../../../../src/effects/detached-human-approval.js';
 import { runtime } from '../../../../src/effects/host-registry/runtime.mjs';
 import { registryStatus } from '../../../../src/effects/host-registry/status.js';
 import { accountPaths, digest } from '../../../../src/effects/host-registry/files.mjs';
@@ -80,6 +80,34 @@ function existing() {
     '--expected-root-version', '1', '--expected-root-sha256', pin);
   return path;
 }
+
+it('shares one policy and replay directory without exchanging adoption and decision proofs', async () => {
+  anchor.path = join(home, 'human-approvers.json');
+  const purpose = 'effect.decision.record';
+  const test = { root: home };
+  policy({ purposes: ['effect.keys.adopt', purpose] });
+  const adoption = await review();
+  const decision = createHumanApproval(purpose, workspace, {}, Date.now(), undefined, test);
+  expect(decision.hostId).toBe(adoption.hostId);
+  expect(decision.approverKeyId).toBe(adoption.approverKeyId);
+  const signature = sign(null, canonicalApprovalBytes(decision), human).toString('base64');
+  const publish = vi.fn(async () => {});
+  const record = (plan: typeof decision, proof: string) => consumeDecisionApproval({
+    plan, signature: proof, purpose, project: workspace, test, now: Date.now, prepare: async () => [], publish,
+  });
+  await expect(record(adoption, save(adoption))).rejects.toThrow(/approval-binding/);
+  save(decision);
+  expect((await apply()).exitCode).not.toBe(0);
+  expect(publish).not.toHaveBeenCalled();
+  await record(decision, signature);
+  save(adoption);
+  expect((await apply()).exitCode).toBe(0);
+  const claim = approvalStatePath(adoption.nonce);
+  expect(fs.existsSync(claim)).toBe(true);
+  expect(fs.existsSync(join(dirname(claim), decision.nonce + '.json'))).toBe(true);
+  await expect(record(decision, signature)).rejects.toThrow(/approval-replay/);
+  expect(publish).toHaveBeenCalledTimes(1);
+});
 
 it('canonicalizes nested keys by code unit, preserving arrays and refusing lossy values', () => {
   expect(canonicalApprovalBytes([{ z: [2, 1], 2: 'é', 11: true, A: null }]).toString()).toBe('[{"11":true,"2":"é","A":null,"z":[2,1]}]');

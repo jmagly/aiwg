@@ -5,15 +5,6 @@ All notable changes to AIWG project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with npm-compatible format (`YYYY.M.PATCH`).
 
-## [Unreleased]
-
-### Fixed
-
-- Detached key adoption now requires a unique administrator-provisioned
-  64-character lowercase hexadecimal `hostId` in policy and signed plans. [Use the policy update lock](docs/cli/trust-reference.md#detached-file-key-adoption)
-  for revocations. Retry checks current project routes and can clear an
-  already committed journal after approval expiry or revocation (#5173).
-
 ## [2026.12.8] - 2026-12-30
 
 ### Added
@@ -21,6 +12,14 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 - A human can now review and sign a one-time plan to adopt existing routine
   file keys on a host without a terminal. See [detached file key adoption](docs/cli/trust-reference.md#detached-file-key-adoption)
   for administrator setup, signing instructions and recovery (#5173).
+- **Signed rehearsal decisions (#5174).** A human can review and sign a batch of reversible answers separately. The enrolled host records each answer as a redacted, signed audit entry. [Plan, record and verify decisions](docs/contracts/operator-decision-audit.v1.md#detached-rehearsal-decisions) without an interactive terminal.
+
+Detached key adoption and signed rehearsal decisions require a host ID in each signed plan. Use the [policy update lock](docs/cli/trust-reference.md#detached-file-key-adoption) for revocations. An interrupted adoption can be checked and recovered.
+
+### Known limits
+
+- An unrestricted program running as the same operating-system user can use a person's signed approval once to carry out the exact approved action. It cannot change the action or approve a different one. Use operating-system restrictions for programs you do not trust.
+- Such a program can restore older copies of local files, potentially allowing a used approval to be used again before it expires. AIWG does not store these records in a separate protected service.
 
 ## [2026.12.7] - 2026-12-30
 

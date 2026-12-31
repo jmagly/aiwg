@@ -3,7 +3,7 @@ import { readPublicFile } from '../../security/trust-public-file.mjs';
 import { publicKeyFingerprint } from '../../security/artifact-trust.js';
 import {
   approvalStatePath, assertClaimScope, assertHumanApprovalHost, canonicalApprovalBytes, consumeHumanApproval,
-  createHumanApproval, verifyHumanApproval, withApprovalPolicyLock, type ApprovalAnchor, type HumanApproval,
+  createAdoptionApproval, verifyAdoptionApproval, withApprovalPolicyLock, type ApprovalAnchor, type HumanApproval,
 } from '../detached-human-approval.js';
 import { LedgerSigningKey, parseLedgerPrivateKey } from '../keys.js';
 import { assertNoAdoptionHistory, prepareAdoption } from './adopt.js';
@@ -68,7 +68,7 @@ export async function planDetachedAdoption(argv: string[], trust?: ApprovalAncho
   const keyId = args.flags.has('approver-key-id') ? required(args, 'approver-key-id') : undefined;
   const inputs = argv.filter((word, i) => word !== '--plan' && word !== '--approver-key-id' && argv[i - 1] !== '--approver-key-id');
   const prepared = await prepare(inputs);
-  const plan = createHumanApproval(purpose, prepared.project.id, details(inputs, prepared), keyId, trust,
+  const plan = createAdoptionApproval(purpose, prepared.project.id, details(inputs, prepared), keyId, trust,
     prepared.plan.attemptId, prepared.plan.createdAt);
   independent(plan, prepared.registry);
   const bytes = canonicalApprovalBytes(plan);
@@ -87,7 +87,7 @@ export function readAdoptionProof(args: RegistryArgs, trust?: ApprovalAnchor): A
   if (args.flags.has('retry')) {
     assertClaimScope(plan, purpose, projectId, trust);
     checkClaim({ plan, signature });
-  } else verifyHumanApproval(plan, signature, purpose, projectId, trust);
+  } else verifyAdoptionApproval(plan, signature, purpose, projectId, trust);
   if (!Array.isArray(plan.details.argv) || !plan.details.argv.every(word => typeof word === 'string')
     || plan.nonce !== plan.details.plan.attemptId || plan.issuedAt !== plan.details.plan.createdAt) throw new Error('APPROVAL_SCOPE_MISMATCH');
   return { plan, signature };
@@ -113,7 +113,7 @@ function checkFrozen(plan: AdoptionPlan, current: ReturnType<typeof details>, re
 }
 
 export async function applyDetachedAdoption({ plan, signature }: AdoptionProof, trust?: ApprovalAnchor) {
-  verifyHumanApproval(plan, signature, purpose, plan.details.plan.projectId, trust);
+  verifyAdoptionApproval(plan, signature, purpose, plan.details.plan.projectId, trust);
   const prepared = await prepare(plan.details.argv);
   // Only the signed transaction identity and time survive reconstruction.
   prepared.plan.attemptId = plan.nonce;
@@ -124,7 +124,7 @@ export async function applyDetachedAdoption({ plan, signature }: AdoptionProof, 
   let claimed = false;
   prepared.recheckLocked = () => {
     compare();
-    verifyHumanApproval(plan, signature, purpose, prepared.project.id, trust);
+    verifyAdoptionApproval(plan, signature, purpose, prepared.project.id, trust);
     recheckKeys(plan, prepared.project, prepared.registry);
     if (!claimed) {
       consumeHumanApproval(plan, signature, purpose, prepared.project.id, trust);
@@ -159,7 +159,7 @@ export function detachedPublication(proof: AdoptionProof, project: HostProject, 
         }
       }
       recheckKeys(proof.plan, project, registry);
-      verifyHumanApproval(proof.plan, proof.signature, purpose, project.id, trust);
+      verifyAdoptionApproval(proof.plan, proof.signature, purpose, project.id, trust);
     },
   };
 }
@@ -169,7 +169,7 @@ export function checkDetachedRecovery(proof: AdoptionProof, journal: HostJournal
   if (journal.operation !== 'adopt' || journal.authorization.method !== 'detached-human'
     || journal.id !== 'tx-' + plan.nonce || journal.plan.attemptId !== plan.nonce) throw new Error('DETACHED_RECOVERY_MISMATCH');
   if (committed) assertClaimScope(plan, purpose, journal.projectId, trust);
-  else verifyHumanApproval(plan, signature, purpose, journal.projectId, trust);
+  else verifyAdoptionApproval(plan, signature, purpose, journal.projectId, trust);
   checkClaim(proof);
   const project = registry.projects.find(p => p.id === journal.projectId)!;
   checkFrozen(plan, details(plan.details.argv, { plan: journal.plan, project, registry }), registry);
