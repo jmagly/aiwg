@@ -20,14 +20,15 @@ function sameFile(fd: number, path: string) {
 }
 
 // Limit the actual read as well as the initial size. A file can grow after open.
-function readRegular(path: string, limit: number, audit = false): Buffer | undefined {
+type ReadKind = 'input' | 'audit' | 'external' | 'legacy';
+function readRegular(path: string, limit: number, kind: ReadKind): Buffer | undefined {
   let fd: number;
   try { fd = openSync(path, constants.O_NOFOLLOW | constants.O_RDONLY | constants.O_NONBLOCK); }
   catch (error) { if (missing(error)) return undefined; throw unsafe(); }
   try {
     const st = fstatSync(fd);
-    if (!st.isFile() || st.nlink !== 1 || st.size > limit
-      || audit && (st.uid !== process.getuid!() || st.mode & 0o022)) throw unsafe();
+    if (!st.isFile() || (kind !== 'legacy' && st.nlink !== 1) || st.size > limit
+      || kind === 'audit' && (st.uid !== process.getuid!() || st.mode & 0o022)) throw unsafe();
     const bytes = Buffer.alloc(st.size + 1);
     let length = 0;
     while (length < bytes.length) {
@@ -37,7 +38,7 @@ function readRegular(path: string, limit: number, audit = false): Buffer | undef
     }
     const after = fstatSync(fd);
     if (length !== st.size || after.size !== st.size || after.ctimeMs !== st.ctimeMs || after.mtimeMs !== st.mtimeMs
-      || after.nlink !== 1) throw unsafe();
+      || after.nlink !== st.nlink) throw unsafe();
     sameFile(fd, path);
     return bytes.subarray(0, length);
   } catch { throw unsafe(); }
@@ -64,17 +65,17 @@ function pinParent(file: string, protectedPath: boolean) {
 }
 
 // Outside the project, detached inputs and legacy chains need no signing authority.
-export function readDecisionFile(file: string, limit: number, kind: 'input' | 'audit' | 'external', allowMissing = false) {
+export function readDecisionFile(file: string, limit: number, kind: ReadKind, allowMissing = false) {
   let bytes: Buffer | undefined;
   if (process.platform === 'linux') {
-    const { dir, path, recheck } = pinParent(file, kind !== 'external');
+    const { dir, path, recheck } = pinParent(file, kind === 'input' || kind === 'audit');
     try {
-      bytes = readRegular(path, limit, kind === 'audit');
+      bytes = readRegular(path, limit, kind);
       recheck();
     } finally { closeSync(dir); }
   } else {
     // Legacy unsigned verification remains available on non-signing platforms.
-    bytes = readRegular(file, limit);
+    bytes = readRegular(file, limit, kind === 'legacy' ? 'legacy' : 'external');
   }
   if (!bytes && !allowMissing) throw unsafe();
   return bytes ?? Buffer.alloc(0);
@@ -85,7 +86,7 @@ export function pinDecisionAudit(file: string) {
 
   function read() {
     recheck();
-    const bytes = readRegular(path, auditLimit, true);
+    const bytes = readRegular(path, auditLimit, 'audit');
     recheck();
     return bytes;
   }
@@ -119,5 +120,5 @@ export function pinDecisionAudit(file: string) {
     }
     await observeWrittenFile(file);
   }
-  return { read, publish, close: () => closeSync(dir) };
+  return { read, publish, syncDirectory: () => fsyncSync(dir), close: () => closeSync(dir) };
 }

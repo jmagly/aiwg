@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import fs, { chmodSync, closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireDirectoryLock } from '../../../../src/artifacts/prebuilt-build-lock.js';
@@ -418,6 +419,31 @@ describe('detached operator decisions', () => {
     expect((await env.run(verify)).json).toMatchObject({ signed: true, records: 50 });
   });
 
+  it('keeps the receipt pending until the renamed audit directory sync succeeds on retry', async () => {
+    const plan = await preview();
+    const receipt = join(state(), plan.nonce + '.json');
+    const sync = fs.fsyncSync;
+    const parent = statSync(env.project);
+    const fault = vi.spyOn(fs, 'fsyncSync').mockImplementation(fd => {
+      const st = fs.fstatSync(fd);
+      if (st.dev === parent.dev && st.ino === parent.ino && existsSync(audit())) throw new Error('sync failed');
+      sync(fd);
+    });
+    try {
+      syncBuiltinESMExports();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        expect((await env.run(record)).exitCode).not.toBe(0);
+        expect(existsSync(audit())).toBe(true);
+        expect(JSON.parse(readFileSync(receipt, 'utf8')).complete).toBe(false);
+      }
+    } finally {
+      fault.mockRestore();
+      syncBuiltinESMExports();
+    }
+    expect((await env.run(record)).exitCode).toBe(0);
+    expect((await env.run(verify)).json).toMatchObject({ signed: true, records: 25 });
+  });
+
   it.each(['prepared', 'published'])('recovers interrupted %s batch without a second signature or append', async stage => {
     await preview();
     const interrupted = await withWrittenFileObserver(async path => {
@@ -689,6 +715,13 @@ describe('detached operator decisions', () => {
       expect((result.json.decisions ?? result.json).signed).toBe(false);
     }
     chmodSync(env.project, 0o700);
+    linkSync(audit(), local('hardlink.jsonl'));
+    for (const args of [verify, combinedVerify]) {
+      const result = await env.run(args);
+      expect(result.exitCode, result.raw).toBe(0);
+      expect((result.json.decisions ?? result.json).signed).toBe(false);
+    }
+    rmSync(local('hardlink.jsonl'));
     const target = join(env.root, 'legacy.jsonl');
     renameSync(audit(), target);
     symlinkSync(target, audit());

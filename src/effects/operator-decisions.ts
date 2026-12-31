@@ -107,7 +107,7 @@ export function readDecisionAudit(session: Session, name: string, allowMissing =
     // Legacy chains may use links or writable directories. Keep bounded
     // regular-file checks and never accept signed records on this path.
     try {
-      const records = decodeAudit(readDecisionFile(realpathSync(file), auditLimit, 'external'));
+      const records = decodeAudit(readDecisionFile(realpathSync(file), auditLimit, 'legacy'));
       if (!hasSignedMarkers(records)) return { file, records };
     } catch { /* Preserve the original path failure. */ }
     throw error;
@@ -321,7 +321,10 @@ export async function recordDecisions(session: Session, planPath: string, approv
         if (canonicalJson(records.slice(-rows.length)) !== canonicalJson(rows)) return false;
         const prior = await priorRecords(session, file, records.slice(0, -rows.length));
         validateBatch(session, file, enrollment, receipt, prior.at(-1)?.record_hash ?? null);
-        return audit.read()?.equals(bytes) === true;
+        if (!audit.read()?.equals(bytes)) return false;
+        // The previous recorder may have died between rename and directory sync.
+        audit.syncDirectory();
+        return true;
       },
       async publish(receipt) {
         const bytes = audit.read();
