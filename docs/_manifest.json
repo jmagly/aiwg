@@ -209,6 +209,7 @@
     "references/REF-003-agentic-development-antipatterns",
     "references/REF-066-mcp-specification-2025",
     "releases",
+    "releases/v2026.12.8-announcement",
     "releases/v2026.12.7-announcement",
     "releases/v2026.12.6-announcement",
     "releases/v2026.12.5-announcement",
@@ -1899,6 +1900,13 @@
       "title": "Releases",
       "summary": "Release notes and changelog",
       "collapsed": true
+    },
+    {
+      "id": "releases/v2026.12.8-announcement",
+      "title": "v2026.12.8 — Review and Sign Plans Away from the Host",
+      "summary": "Sign rehearsal answers or approve one exact plan to register existing file keys without a terminal prompt on the host.",
+      "file": "releases/v2026.12.8-announcement.md",
+      "parent": "releases"
     },
     {
       "id": "releases/v2026.12.7-announcement",
