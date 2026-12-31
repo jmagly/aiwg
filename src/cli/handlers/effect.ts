@@ -51,8 +51,6 @@ import {
   rotateKey,
   runVerifier,
   staticKeyProvider,
-  verifyDecisionLinks,
-  verifyLedger,
   writeCheckpoint,
   type EffectContext,
   type EffectKeyring,
@@ -66,6 +64,8 @@ import {
   type EffectVerifierExpectation,
   type EffectVerifierRegistry,
 } from '../../effects/index.js';
+import { verifyLedgerSnapshot } from '../../effects/verify.js';
+import { verifySnapshotDecisionLinks } from '../../effects/decision-links.js';
 import { runDecisionVerify } from '../../effects/decision-cli.js';
 import { HostRegistryError } from '../../effects/host-registry/errors.mjs';
 import { registryKeysCommand } from './effect-registry.js';
@@ -610,6 +610,25 @@ async function runProbe(session: Session, parsed: ParsedArgs): Promise<Rendered>
   };
 }
 
+// A signed batch can fail authentication even when its JSONL hashes are intact.
+// Keep the audit snapshot for link checks and report both results independently.
+async function verifyDecisionFile(session: Session, name: string, allowMissing = false) {
+  let audit: ReturnType<typeof readDecisionAudit> | undefined;
+  try {
+    audit = readDecisionAudit(session, name, allowMissing);
+    const status = await verifyOperatorDecisions(session, audit.file, audit.records);
+    return { records: audit.records, status, chain: status.ok ? 'intact' : 'broken' };
+  } catch (error) {
+    if (!(error instanceof EffectLedgerError || error instanceof HostRegistryError)
+      || error.exitCode !== EFFECT_EXIT_CODES.integrity) throw error;
+    const reason = error instanceof EffectLedgerError ? error.reason ?? error.code : error.code;
+    return {
+      records: audit?.records ?? [], chain: audit ? 'intact' : 'unreadable',
+      status: { ok: false, signed: false, reason, error: { code: error.code, reason } },
+    };
+  }
+}
+
 async function runOperatorDecision(session: Session, parsed: ParsedArgs, format: 'json' | 'text'): Promise<HandlerResult> {
   const [action] = parsed.positionals;
   const flags = action === 'plan' ? ['input', 'out', 'approver-key-id']
@@ -632,12 +651,10 @@ async function runOperatorDecision(session: Session, parsed: ParsedArgs, format:
     return emit({ output: { schema: 'aiwg.effect.decision.record.v1', exitCode: 0, links },
       text: links.map(link => link.operatorDecisionEventId + ' ' + link.operatorDecisionRecordHash).join('\n') }, format);
   }
-  const file = resolve(session.projectDir, required('file'));
-  const records = readDecisionAudit(file);
-  const status = await verifyOperatorDecisions(session, file, records);
+  const { records, status } = await verifyDecisionFile(session, required('file'));
   const exitCode = status.ok && records.length ? 0 : EFFECT_EXIT_CODES.integrity;
   return emit({ output: { schema: 'aiwg.effect.decision.verify.v1', ...status, ok: exitCode === 0, exitCode, records: records.length },
-    text: exitCode ? 'decision audit invalid or empty' : (status.signed ? 'signed decisions verified' : 'unsigned legacy chain intact') }, format);
+    text: exitCode ? status.reason ?? 'decision audit invalid or empty' : (status.signed ? 'signed decisions verified' : 'unsigned legacy chain intact') }, format);
 }
 
 async function runVerify(session: Session, parsed: ParsedArgs): Promise<Rendered> {
@@ -649,26 +666,29 @@ async function runVerify(session: Session, parsed: ParsedArgs): Promise<Rendered
   const trusted = parsed.values.get('trusted-keyid');
   const decisionsPath = one(parsed, 'with-decisions');
   const ledger = openLedger(session);
-  const result = await verifyLedger(ledger, trusted ? { trustedKeyids: trusted } : {});
+  const { verification: result, segments } = await verifyLedgerSnapshot(ledger, trusted ? { trustedKeyids: trusted } : {});
   let decisions: Record<string, unknown> | undefined;
   let ok = result.ok;
   const failures: Array<{ reason: string }> = [...result.failures];
   if (decisionsPath !== undefined) {
-    const file = resolve(session.projectDir, decisionsPath);
-    const records = readDecisionAudit(file, true);
-    const chain = await verifyOperatorDecisions(session, file, records);
-    const links = await verifyDecisionLinks(ledger, records);
-    const chainFailure = { reason: 'decision-chain-broken', index: chain.index ?? null };
-    if (!chain.ok) failures.push(chainFailure);
+    const { records, status, chain } = await verifyDecisionFile(session, decisionsPath, true);
+    const links = verifySnapshotDecisionLinks(segments, records);
+    const index = 'index' in status ? status.index : undefined;
+    if (!status.ok) {
+      const failure = chain === 'broken' ? { reason: 'decision-chain-broken', index: index ?? null }
+        : { reason: status.reason ?? 'decision-record' };
+      failures.push(failure);
+    }
     failures.push(...links.failures);
-    ok = ok && chain.ok && links.ok;
+    ok = ok && status.ok && links.ok;
     decisions = {
-      records: records.length, signed: chain.signed, chain: chain.ok ? 'intact' : 'broken', ...(chain.ok ? {} : { chainFailureIndex: chain.index }),
+      records: records.length, signed: status.signed, chain, ...(chain === 'broken' ? { chainFailureIndex: index } : {}),
+      ...(!status.ok ? { reason: status.reason } : {}),
       linked: links.linked, events: links.events,
     };
   }
   const text = ok
-    ? `ledger intact: ${result.records} records, ${result.writers.length} writers${result.checkpoint ? `, checkpoint ${result.checkpoint.sequence}` : ''}${decisions ? `, ${decisions.linked} decision links` : ''}`
+    ? `ledger intact: ${result.records} records, ${result.writers.length} writers${result.checkpoint ? `, checkpoint ${result.checkpoint.sequence}` : ''}${decisions ? `, ${decisions.linked} decision links (${decisions.signed ? 'signed' : 'unsigned'})` : ''}`
     : `ledger integrity failure: ${failures.map(failure => failure.reason).join(', ')}`;
   return {
     output: {

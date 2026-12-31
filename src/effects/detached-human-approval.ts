@@ -1,9 +1,10 @@
 /** Detached host approval. Trust and replay storage are never selected by a project or its environment. */
+import { execFileSync } from 'node:child_process';
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
-import { canonicalJson } from '../security/artifact-trust.js';
+import { canonicalJson, isRecord } from '../security/artifact-trust.js';
 import { integrityError } from './errors.js';
 import { assertSigningBoundary, assertSigningPlatform } from './host-registry/environment.mjs';
 import { assertAccount, checkedAncestors, checkedFile, fsyncDirectory, missing } from './host-registry/files.mjs';
@@ -17,6 +18,7 @@ export interface HumanApprovalPlan<T> {
   schema: 'aiwg.detached-human-approval.v1';
   purpose: ApprovalPurpose;
   host: string;
+  hostId: string;
   account: number;
   project: string;
   nonce: string;
@@ -30,7 +32,7 @@ export interface HumanApprovalPlan<T> {
 export interface ApprovalTestHost { root: string }
 const refused = (reason: string) => integrityError(reason, 'Detached human approval refused: ' + reason);
 const lifetime = 15 * 60_000;
-const noncePattern = /^[0-9a-f]{64}$/;
+const hex256 = /^[0-9a-f]{64}$/;
 
 export function canonicalApprovalBytes(value: unknown): Buffer {
   // The common encoder rejects non-finite numbers and non-JSON primitives. Also
@@ -64,9 +66,25 @@ export function assertDetachedHost(env = process.env): void {
   }
 }
 
+const trustDirectory = (test?: ApprovalTestHost) => test?.root ?? '/etc/aiwg';
+
+/** Linux flock belongs to the open file description. Keep our copy open through
+ * rename. Administrative replacements take the exclusive lock on this directory. */
+export function withApprovalAuthority(test: ApprovalTestHost | undefined, commit: () => void): void {
+  const fd = openSync(trustDirectory(test), constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+  try {
+    try {
+      execFileSync('/usr/bin/flock', ['--shared', '--nonblock', '3'], {
+        stdio: ['ignore', 'ignore', 'ignore', fd], env: {}, cwd: '/',
+      });
+    } catch { throw refused('approval-authority-lock'); }
+    commit();
+  } finally { closeSync(fd); }
+}
+
 function trustedApprover(purpose: ApprovalPurpose, keyId?: string, test?: ApprovalTestHost) {
   assertDetachedHost();
-  const file = test ? join(test.root, 'human-approvers.json') : '/etc/aiwg/human-approvers.json';
+  const file = join(trustDirectory(test), 'human-approvers.json');
   const uid = test ? assertAccount().account.uid : 0;
   try {
     const root = lstatSync('/');
@@ -80,7 +98,9 @@ function trustedApprover(purpose: ApprovalPurpose, keyId?: string, test?: Approv
       if (!stat.isFile() || stat.uid !== uid || stat.mode & 0o022 || stat.nlink !== 1 || stat.size > 1024 ** 2) throw refused('trust-file');
       const trust = parseProtectedJson(readFileSync(fd));
       recheck?.();
-      if (trust.schema !== 'aiwg.human-approvers.v1' || !Array.isArray(trust.approvers)) throw refused('trust-schema');
+      if (trust.schema !== 'aiwg.human-approvers.v1' || typeof trust.hostId !== 'string'
+        || !hex256.test(trust.hostId) || !Array.isArray(trust.approvers)) throw refused('trust-schema');
+      const hostId: string = trust.hostId;
       const ids = new Set<string>();
       const candidates = [];
       for (const entry of trust.approvers) {
@@ -90,7 +110,7 @@ function trustedApprover(purpose: ApprovalPurpose, keyId?: string, test?: Approv
         const id = createHash('sha256').update(key.export({ type: 'spki', format: 'der' })).digest('hex');
         if (key.asymmetricKeyType !== 'ed25519' || id !== entry.keyId || ids.has(id)) throw refused('trust-key');
         ids.add(id);
-        if (!entry.revoked && entry.purposes.includes(purpose) && (keyId === undefined || keyId === id)) candidates.push({ key, id });
+        if (!entry.revoked && entry.purposes.includes(purpose) && (keyId === undefined || keyId === id)) candidates.push({ key, id, hostId });
       }
       if (candidates.length === 1) return candidates[0];
     } finally { closeSync(fd); }
@@ -100,21 +120,34 @@ function trustedApprover(purpose: ApprovalPurpose, keyId?: string, test?: Approv
 
 export function createHumanApproval<T>(purpose: ApprovalPurpose, project: string, details: T, now: number,
   keyId?: string, test?: ApprovalTestHost): HumanApprovalPlan<T> {
-  const { id } = trustedApprover(purpose, keyId, test);
-  return { schema: 'aiwg.detached-human-approval.v1', purpose, host: hostname(), account: assertAccount().account.uid,
+  const { id, hostId } = trustedApprover(purpose, keyId, test);
+  return { schema: 'aiwg.detached-human-approval.v1', purpose, host: hostname(), hostId, account: assertAccount().account.uid,
     project, nonce: randomBytes(32).toString('hex'), issuedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + lifetime).toISOString(), approverKeyId: id, details };
 }
 
+function checkPlanShape(plan: HumanApprovalPlan<unknown>): void {
+  if (!isRecord(plan) || !Object.hasOwn(plan, 'details') || !isRecord(plan.details) || typeof plan.issuedAt !== 'string'
+    || typeof plan.expiresAt !== 'string') throw refused('approval-binding');
+}
+
+/** Also sampled immediately before publication, after signature verification. */
+export function assertApprovalWindow(plan: HumanApprovalPlan<unknown>, at: number): void {
+  checkPlanShape(plan);
+  const issued = Date.parse(plan.issuedAt), expires = Date.parse(plan.expiresAt);
+  if (!Number.isFinite(at) || !(issued <= at && at < expires && expires - issued <= lifetime)
+    || new Date(issued).toISOString() !== plan.issuedAt || new Date(expires).toISOString() !== plan.expiresAt) throw refused('approval-binding');
+}
+
 export function verifyHumanApproval(plan: HumanApprovalPlan<unknown>, signature: string, purpose: ApprovalPurpose,
   project: string, at: number, test?: ApprovalTestHost): void {
-  const issued = Date.parse(plan.issuedAt), expires = Date.parse(plan.expiresAt);
-  if (plan.schema !== 'aiwg.detached-human-approval.v1' || Object.keys(plan).length !== 10
+  assertApprovalWindow(plan, at);
+  if (plan.schema !== 'aiwg.detached-human-approval.v1' || Object.keys(plan).length !== 11
     || plan.purpose !== purpose || plan.project !== project || plan.host !== hostname() || plan.account !== assertAccount().account.uid
-    || typeof plan.nonce !== 'string' || !noncePattern.test(plan.nonce) || typeof plan.approverKeyId !== 'string'
-    || !Object.hasOwn(plan, 'details') || !Number.isFinite(at) || !(issued <= at && at < expires && expires - issued <= lifetime)
-    || new Date(issued).toISOString() !== plan.issuedAt || new Date(expires).toISOString() !== plan.expiresAt) throw refused('approval-binding');
-  const { key } = trustedApprover(purpose, plan.approverKeyId, test);
+    || typeof plan.nonce !== 'string' || !hex256.test(plan.nonce) || typeof plan.approverKeyId !== 'string'
+    || typeof signature !== 'string') throw refused('approval-binding');
+  const { key, hostId } = trustedApprover(purpose, plan.approverKeyId, test);
+  if (plan.hostId !== hostId) throw refused('approval-binding');
   const raw = Buffer.from(signature.trim(), 'base64');
   if (raw.length !== 64 || raw.toString('base64') !== signature.trim()
     || !verify(null, canonicalApprovalBytes(plan), key, raw)) throw refused('approval-signature');
@@ -150,12 +183,19 @@ export interface ApprovalReceipt<T, R> {
 }
 
 export function approvalReceipt<T, R>(project: string, nonce: string, test?: ApprovalTestHost): ApprovalReceipt<T, R> | undefined {
-  if (typeof nonce !== 'string' || !noncePattern.test(nonce)) throw refused('approval-nonce');
-  const path = join(stateDirectory(project, test), nonce + '.json');
+  if (typeof nonce !== 'string' || !hex256.test(nonce)) throw refused('approval-nonce');
+  const limit = 4 * 1024 ** 2;
+  let bytes: Buffer;
   try {
-    const limit = 4 * 1024 ** 2;
-    return parseProtectedJson(checkedFile(path, assertAccount().account.uid, limit, true), limit);
-  } catch (error) { if (!missing(error)) throw error; return undefined; }
+    const path = join(stateDirectory(project, test), nonce + '.json');
+    bytes = checkedFile(path, assertAccount().account.uid, limit, true);
+  } catch (error) { if (missing(error)) return undefined; throw error; }
+  const receipt: ApprovalReceipt<T, R> = parseProtectedJson(bytes, limit);
+  if (!isRecord(receipt) || Object.keys(receipt).length !== 5 || !isRecord(receipt.plan)
+    || receipt.plan.nonce !== nonce || typeof receipt.signature !== 'string' || typeof receipt.complete !== 'boolean'
+    || typeof receipt.at !== 'string' || !Number.isFinite(Date.parse(receipt.at))
+    || new Date(receipt.at).toISOString() !== receipt.at || !Object.hasOwn(receipt, 'result')) throw refused('approval-receipt');
+  return receipt;
 }
 
 /** Serialize all destinations. Persist the exact prepared result before publication.
@@ -164,17 +204,23 @@ export async function consumeHumanApproval<T, R>(options: {
   plan: HumanApprovalPlan<T>; signature: string; purpose: ApprovalPurpose; project: string;
   now: () => number; test?: ApprovalTestHost;
   prepare: (at: string) => Promise<R>;
+  /** Read-only evidence check. May finalize a pending receipt even after expiry. */
+  alreadyPublished?: (receipt: ApprovalReceipt<T, R>) => Promise<boolean>;
   publish: (receipt: ApprovalReceipt<T, R>, recovering: boolean) => Promise<void>;
 }): Promise<R> {
   const { plan, purpose, project, now, test } = options;
   const signature = options.signature.trim();
   const check = () => verifyHumanApproval(plan, signature, purpose, project, now(), test);
-  check();
+  // Authenticate before touching replay state. Expiry is enforced under the
+  // lock before any new preparation or publication, including retries.
+  checkPlanShape(plan);
+  const initial = now();
+  const expiredRetry = options.alreadyPublished && initial >= Date.parse(plan.expiresAt);
+  verifyHumanApproval(plan, signature, purpose, project, expiredRetry ? Date.parse(plan.issuedAt) : initial, test);
   const dir = stateDirectory(project, test, true);
   return withSourceStateLock(join(dir, 'approval.lock'), AbortSignal.timeout(30_000), async () => {
-    check();
     const prior = approvalReceipt<T, R>(project, plan.nonce, test);
-    if (prior && (prior.complete !== false || prior.signature !== signature
+    if (prior !== undefined && (prior.complete !== false || prior.signature !== signature
       || !canonicalApprovalBytes(prior.plan).equals(canonicalApprovalBytes(plan)))) throw refused('approval-replay');
     const path = join(dir, plan.nonce + '.json');
     const save = (receipt: ApprovalReceipt<T, R>) => {
@@ -183,12 +229,20 @@ export async function consumeHumanApproval<T, R>(options: {
       if (bytes.length > 4 * 1024 ** 2) throw refused('approval-size');
       return replaceFile(dir, path, bytes.toString());
     };
+    if (prior !== undefined && options.alreadyPublished) {
+      verifyHumanApproval(plan, signature, purpose, project, Date.parse(prior.at), test);
+      if (await options.alreadyPublished(prior)) {
+        await save({ ...prior, complete: true });
+        return prior.result;
+      }
+    }
+    check();
     const at = new Date(now()).toISOString();
     const receipt = prior ?? { plan, signature, at, result: await options.prepare(at), complete: false };
     check();
-    if (!prior) await save(receipt);
+    if (prior === undefined) await save(receipt);
     check();
-    await options.publish(receipt, !!prior);
+    await options.publish(receipt, prior !== undefined);
     await save({ ...receipt, complete: true });
     return receipt.result;
   });

@@ -116,7 +116,8 @@ executes no answers and cannot authorize production or key adoption.
    signer usable without an interactive terminal. Run on the host outside any
    worker or role boundary.
 2. The human keeps a **separate** Ed25519 private key on a trusted review
-   machine. Export only its public key. Compare the lowercase SHA-256 fingerprint
+   machine. Never use a current or former routine key as the human key.
+   Export only its public key. Compare the lowercase SHA-256 fingerprint
    of its SPKI DER with the administrator over an independent authenticated
    channel. Both parties compute it locally.
 
@@ -125,24 +126,56 @@ executes no answers and cannot authorize production or key adoption.
    openssl pkey -pubin -in human-public.pem -outform DER | openssl dgst -sha256
    ```
 
-3. After that comparison, an administrator installs the following JSON in
-   `/etc/aiwg/human-approvers.json`. Substitute the verified 64 hex digits
-   without a prefix and the public PEM with JSON-escaped newlines. Use root
-   ownership, mode 0644 for the regular file and 0755 for its directory.
-   All ancestors must be root-owned and free of group or other write access.
-   Symlinks, duplicate key IDs and alternate trust paths are refused.
+3. An administrator installs the verified public key on the recording host.
+   Use a trusted directory outside the project, a root shell, Bash, OpenSSL,
+   jq and util-linux `/usr/bin/flock`. Set `KEY_ID` to the independently verified
+   64 lowercase hex digits without a prefix. Run this **once per enrollment**.
+   The example refuses to overwrite an existing trust file.
 
-   ```json
-   {
-     "schema": "aiwg.human-approvers.v1",
-     "approvers": [{
-       "keyId": "<verified hex>",
-       "publicKeyPem": "-----BEGIN PUBLIC KEY-----\n<base64>\n-----END PUBLIC KEY-----\n",
-       "purposes": ["effect.decision.record"],
-       "revoked": false
-     }]
-   }
+   ```bash
+   (
+     set -euo pipefail
+     : "${KEY_ID:?Set KEY_ID to the verified SPKI SHA-256 fingerprint}"
+     test "$(openssl pkey -pubin -in human-public.pem -outform DER | sha256sum | cut -d' ' -f1)" = "$KEY_ID"
+     install -d -o root -g root -m 0755 /etc/aiwg
+     exec 9</etc/aiwg
+     /usr/bin/flock -x 9
+     file=/etc/aiwg/human-approvers.json
+     test ! -e "$file" && test ! -L "$file" || exit 1
+     tmp=$(mktemp /etc/aiwg/.approvers.XXXXXXXX)
+     trap 'rm -f "$tmp"' EXIT
+     host_id=$(openssl rand -hex 32)
+     jq -n --arg host "$host_id" --arg key "$KEY_ID" --rawfile pem human-public.pem \
+       '{schema:"aiwg.human-approvers.v1",hostId:$host,approvers:[
+         {keyId:$key,publicKeyPem:$pem,purposes:["effect.decision.record"],revoked:false}
+       ]}' > "$tmp"
+     chmod 0644 "$tmp"
+     mv -T "$tmp" "$file"
+     echo "$host_id"
+   )
    ```
+
+   Give the human the resulting host ID over the independent channel. Keep
+   the regular file and all ancestors root-owned and free of group or other
+   write access. Never replace the directory or clone its ID onto another host.
+   For **every update**, including revocation, take the same exclusive directory
+   lock before reading the file. Preserve `hostId`, write a new root-owned 0644
+   file in that directory and rename it over the old file before unlocking.
+   Recording holds a shared lock through publication. Editing in place or
+   bypassing the lock defeats this coordination.
+
+### Shared approval contract (#5173 and #5174)
+
+Both `effect.keys.adopt` and `effect.decision.record` use the shared
+`createHumanApproval` and `verifyHumanApproval` helpers in
+`src/effects/detached-human-approval.ts`. The v1 envelope adds **required**
+top-level string `hostId` alongside `host` (hostname) and `account` (numeric UID).
+It is the exact top-level `hostId` in `/etc/aiwg/human-approvers.json`,
+32 random bytes encoded as 64 lowercase hex digits without a prefix. Generate it
+once on the host, retain it across key changes and pin it independently for
+review. Missing, malformed or mismatched IDs are refused. Regenerate and
+re-sign plans made before this change. Only the explicitly listed purposes
+are authorized for each key. The example enables decision recording alone.
 
 ### Plan, sign and record
 
@@ -165,12 +198,18 @@ aiwg effect decision plan --input answers.json > plan.json
 
 Planning writes no audit records. The default destination is `audit.jsonl`.
 Use `--out other.jsonl` on both plan and record to change it. Use regular
-files under the project with existing parent directories. If several approvers
+files under the project with existing parent directories. Use single-link
+files and avoid symlinks below the project root. The input and audit directory
+hierarchies must be owned by root or the recording account, with no group or
+other write access. Plans are limited to 1 MiB, base64 approval files to
+1 KiB and audits to 16 MiB. Start a fresh audit with a new plan before the
+next batch would exceed the limit. Retain the old audit and its receipts. The recorder uses Linux `/proc/self/fd` for directory-relative
+reads, staging and replacement. If several approvers
 are eligible, pass `--approver-key-id HEX` to plan. Keep the same
 `--subsystem` throughout. Keep the input unchanged until recording finishes.
 
 Transfer the plan to the human's review machine. Review the exact ordered
-answers, `effect.decision.record` purpose, restrictions, host, numeric account
+answers, `effect.decision.record` purpose, restrictions, hostname, pinned host ID, numeric account
 UID, absolute workspace and file paths, scope, both key IDs, prior audit head,
 nonce and 15-minute validity window. Compare the head with independent records.
 The human signs only after review. The following commands remove the CLI's
@@ -206,8 +245,11 @@ verification). Legacy v1 chains remain readable as unsigned. Keep them separate.
 
 ### Evidence, recovery and compromise
 
-Each JSONL row omits the answer and ID. Its event ID commits to the canonical
-plan digest and index. The routine signer signs the projected v1 record
+Each JSONL row omits the answer and question ID. The opaque `prompt_id`
+hashes only purpose, nonce and index. The event ID binds the index and the
+digest of the canonical pair `{plan, signature}`, including the private receipt's
+human signature. This keeps even a single yes/no answer bound to the signed
+evidence without exposing a public answer digest. The routine signer signs the projected v1 record
 (including its original hash) using DSSE PAE with payload type
 `application/vnd.aiwg.operator-decision.v1+json`. The stored hash covers all
 fields except itself, including the nonce, index and signature in `proof`.
@@ -219,17 +261,34 @@ directory (0700, files 0600) outside the project. It holds the exact plan,
 human signature and prepared records under the nonce. Verification requires
 these receipts on the original host and the original project and audit paths.
 The JSONL alone cannot prove human approval. Recording serializes redemption
-under a host lock, saves the prepared result, atomically replaces the audit
-and marks the receipt complete. After interruption, retry the identical command
-before expiry. A pending receipt can finish without signing again. A completed
-nonce is refused. If expiry or a trust change blocks recovery, preserve the
-files for administrator review. Never delete replay state to force a retry.
+under an account lock and saves the prepared result. It stages and syncs the
+new audit, checks the prior bytes and current authority under the keyring,
+registry and approver locks, rechecks expiry immediately before atomic rename,
+then marks the receipt complete.
 
-On suspected compromise, stop recording, set the human key's `revoked` flag
-through protected administration or retire the affected routine signer, and
-investigate against independent checkpoints. Human revocation also fails
-historical verification. Re-establish trust independently and collect new
-approvals in a fresh audit. Keep the old evidence. Signatures cannot identify
+After interruption, retry the identical command. A prepared but unpublished
+batch still requires unexpired approval and unchanged input. If the exact
+batch is already present at the approved head, a retry can complete its
+receipt after expiry without rewriting the audit, loading the signer or
+requiring the original input. The prefix, signatures, recording time and
+current trust must still verify. A completed nonce is refused. Preserve
+incomplete or disputed evidence for administrator review. Never delete replay
+state to force a retry.
+
+On suspected compromise, stop recording and quarantine the affected evidence.
+Investigate against independent checkpoints before relying on earlier batches.
+
+- For a compromised human key, set its `revoked` flag through protected
+  administration. This also fails historical verification.
+- For a compromised routine signer, disable access at the provider and involve
+  the host administrator to establish a trusted replacement. Registered sources
+  refuse direct CLI rotation. Where rotation is supported,
+  `aiwg effect keys rotate --reason compromise` records the reason and closes
+  the old key’s signing window. Earlier signatures can still verify, including
+  backdated records. Keep disputed batches out of use even if verification passes.
+
+Re-establish trust independently and collect new approvals in a fresh audit.
+Keep the old evidence. Signatures cannot identify
 who used a stolen key. A privileged or same-account attacker can roll back
 local files or the clock. Deletion of whole trailing batches may leave a valid
 prefix. Checkpoint the latest head and retain receipts independently. Never

@@ -1,24 +1,26 @@
 /** Rehearsal answers are evidence only. The private host receipt holds the
  * reviewed text. Each public record commits to the entire batch and its position. */
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { lstatSync, realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createDecisionRecord, OPERATOR_DECISION_SCHEMA, verifyDecisionChain, withDecisionProof,
   type OperatorDecisionRecord } from '../audit/operator-decision.js';
 import { redactText } from '../governance/redaction.js';
-import { canonicalJson } from '../security/artifact-trust.js';
-import { approvalReceipt, assertDetachedHost, canonicalApprovalBytes, consumeHumanApproval, createHumanApproval,
-  verifyHumanApproval, type ApprovalReceipt, type HumanApprovalPlan } from './detached-human-approval.js';
+import { canonicalJson, isRecord } from '../security/artifact-trust.js';
+import { auditLimit, pinDecisionAudit, readDecisionFile } from './decision-audit-file.js';
+import { approvalReceipt, assertApprovalWindow, assertDetachedHost, canonicalApprovalBytes, consumeHumanApproval, createHumanApproval,
+  verifyHumanApproval, withApprovalAuthority, type ApprovalReceipt, type HumanApprovalPlan } from './detached-human-approval.js';
 import { integrityError, usageError } from './errors.js';
 import { openLedger, type Session } from './host.js';
-import { missing } from './host-registry/files.mjs';
+import { assertAccount, checkedFile, missing } from './host-registry/files.mjs';
 import { parseProtectedJson } from './host-registry/json.mjs';
+import { withRegistryLock } from './host-registry/lock.mjs';
 import { selectedProvider } from './host-registry/selection.js';
 import { sha256Digest } from './identity.js';
 import { activeKey, checkSignature } from './keyring.js';
 import { signVerifiedPae } from './keys.js';
 import { containsRestrictedMaterial } from './redaction.js';
 import { assertSigningKeyActive, assertSigningState, requireKeyring } from './signing-state.js';
-import { replaceFile } from './store.js';
+import { withLedgerLock } from './store.js';
 import type { EffectKeyring, EffectScope } from './types.js';
 
 const purpose = 'effect.decision.record';
@@ -57,29 +59,41 @@ function answers(value: unknown): Answer[] {
   return value;
 }
 
-// Only regular, unaliased files in the reviewed workspace may become audit destinations.
+// Check scope lexically. The descriptor-relative open checks every path component.
 function projectFile(project: string, name: string, output = false) {
   const file = resolve(project, name);
-  if (!file.startsWith(project + '/') || realpathSync(dirname(file)) !== dirname(file)
-    || !file.endsWith(output ? '.jsonl' : '.json')) throw refuse('decision-path');
-  try {
-    const st = lstatSync(file);
-    if (!st.isFile() || st.nlink !== 1 || output && st.uid !== process.getuid!()) throw refuse('decision-path');
-  } catch (error) { if (!output || !missing(error)) throw error; }
+  if (!file.startsWith(project + '/') || !file.endsWith(output ? '.jsonl' : '.json')) throw refuse('decision-path');
   return file;
 }
 
 function readAnswers(file: string) {
-  return answers(parseProtectedJson(readFileSync(file), 512 * 1024));
+  const limit = 512 * 1024;
+  return answers(parseProtectedJson(readDecisionFile(file, limit, 'input'), limit));
 }
 
-export function readDecisionAudit(file: string, allowMissing = false): OperatorDecisionRecord[] {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file)).split('\n').filter(Boolean).map(line => parseProtectedJson(Buffer.from(line)));
-  } catch (error) {
-    if (allowMissing && missing(error)) return [];
-    throw usageError('Could not read operator-decision JSONL', 'decisions-unreadable');
+function decodeAudit(bytes?: Buffer): OperatorDecisionRecord[] {
+  if (!bytes) return [];
+  const records: OperatorDecisionRecord[] = [];
+  for (let start = 0; start < bytes.length;) {
+    const newline = bytes.indexOf(0x0a, start);
+    const end = newline === -1 ? bytes.length : newline;
+    if (end > start) {
+      const record: OperatorDecisionRecord = parseProtectedJson(bytes.subarray(start, end));
+      if (!isRecord(record) || typeof record.record_hash !== 'string') throw refuse('decision-record');
+      records.push(record);
+    }
+    start = end + 1;
   }
+  return records;
+}
+
+export function readDecisionAudit(session: Session, name: string, allowMissing = false) {
+  const project = realpathSync(session.projectDir);
+  const file = resolve(project, name);
+  // Legacy unsigned chains may live outside the project. Signed batches must
+  // also match the approved project path during verification.
+  const kind = file.startsWith(project + '/') ? 'audit' : 'external';
+  return { file, records: decodeAudit(readDecisionFile(file, auditLimit, kind, allowMissing)) };
 }
 
 async function enrolled(session: Session) {
@@ -88,25 +102,43 @@ async function enrolled(session: Session) {
   const ring = await requireKeyring(ledger);
   const key = activeKey(ring);
   // The project keyring alone is never a production trust anchor.
-  if (!session.deps.keyStore && (await selectedProvider(session)).provider.publicSpkiDer !== key.publicKey) throw refuse('decision-signer-untrusted');
-  return { ledger, ring, key };
+  const selected = session.deps.keyStore ? undefined : await selectedProvider(session);
+  if (selected && selected.provider.publicSpkiDer !== key.publicKey) throw refuse('decision-signer-untrusted');
+  return { ledger, ring, key, generation: selected?.generation };
 }
 
-function checkDetails(plan: Plan, scope: EffectScope, file: string) {
+// Public preflight refuses a locked registry. Compare its validated generation
+// under the transaction lock after preflight and keep it locked through rename.
+async function fenceRegistry(generation: string | undefined, commit: () => void) {
+  if (generation === undefined) return commit();
+  const paths = assertAccount();
+  await withRegistryLock(paths, assertOwned => {
+    try { lstatSync(paths.journal); throw refuse('decision-registry-pending'); }
+    catch (error) { if (!missing(error)) throw error; }
+    if (sha256Digest(checkedFile(paths.registry, paths.account.uid)) !== generation) throw refuse('decision-registry-changed');
+    assertOwned();
+    commit();
+  });
+}
+
+function checkDetails(plan: Plan, scope: EffectScope, file: string, ring: EffectKeyring) {
   const d = plan.details;
-  if (Object.keys(d).length !== 8 || d.rehearsalOnly !== true || d.reversible !== true || d.destination !== file
-    || canonicalJson(d.scope) !== canonicalJson(scope) || typeof d.input !== 'string'
-    || d.signerKeyId === 'sha256:' + plan.approverKeyId) throw refuse('decision-binding');
-  answers(d.answers);
+  const humanKey = 'sha256:' + plan.approverKeyId;
+  if (!isRecord(d) || Object.keys(d).length !== 8 || d.rehearsalOnly !== true || d.reversible !== true
+    || d.destination !== file || typeof d.input !== 'string' || !isRecord(d.scope) || canonicalJson(d.scope) !== canonicalJson(scope)
+    || typeof d.signerKeyId !== 'string' || (d.priorHead !== null && typeof d.priorHead !== 'string')
+    || d.signerKeyId === humanKey || ring.keys.some(key => key.keyid === humanKey)) throw refuse('decision-binding');
+  try { answers(d.answers); } catch { throw refuse('decision-binding'); }
 }
 
 function projection(plan: Plan, batch: string, index: number, timestamp: string, previous: string | null) {
-  const context = { batch, index, answerDigest: digest(plan.details.answers[index]), rehearsalOnly: true, reversible: true };
+  const context = { batch, index, rehearsalOnly: true, reversible: true };
+  const promptId = digest({ purpose, nonce: plan.nonce, index });
   return createDecisionRecord({
     event_id: digest({ purpose, batch, index }), timestamp, kind: 'approval', outcome: 'approved',
     actor: { id: plan.approverKeyId, type: 'human', authentication },
     reason: 'Record a reversible rehearsal answer only. No execution or permissions.',
-    context, classification: 'confidential', correlation: { prompt_id: context.answerDigest },
+    context, classification: 'confidential', correlation: { prompt_id: promptId },
     policy_ref: purpose, redacted_fields: ['answer', 'id'],
   }, previous);
 }
@@ -114,11 +146,12 @@ function projection(plan: Plan, batch: string, index: number, timestamp: string,
 function validateBatch(session: Session, file: string, ring: EffectKeyring, receipt: Receipt, previous: string | null) {
   const { plan, signature, at, result } = receipt;
   verifyHumanApproval(plan, signature, purpose, realpathSync(session.projectDir), Date.parse(at), session.deps.approvalTestHost);
-  checkDetails(plan, session.scope, file);
+  checkDetails(plan, session.scope, file, ring);
   const d = plan.details;
-  if (d.priorHead !== previous || result.length !== d.answers.length) throw refuse('decision-batch');
-  const batch = digest(plan);
+  if (d.priorHead !== previous || !Array.isArray(result) || result.length !== d.answers.length) throw refuse('decision-batch');
+  const batch = digest({ plan, signature });
   for (const [index, record] of result.entries()) {
+    if (!isRecord(record) || !isRecord(record.proof) || typeof record.proof.signature !== 'string') throw refuse('decision-signature');
     const body = projection(plan, batch, index, at, previous);
     const proof = { index, nonce: plan.nonce, signature: record.proof.signature };
     if (canonicalJson(record) !== canonicalJson(withDecisionProof(body, proof))
@@ -130,7 +163,7 @@ function validateBatch(session: Session, file: string, ring: EffectKeyring, rece
 }
 
 export async function verifyOperatorDecisions(session: Session, file: string, records: OperatorDecisionRecord[]) {
-  if (records.some(row => !row || typeof row !== 'object')) throw refuse('decision-record');
+  if (!records.every(isRecord)) throw refuse('decision-record');
   const chain = verifyDecisionChain(records);
   if (!chain.ok) return { ...chain, signed: false };
   const signed = records.some(row => 'proof' in row || row.actor?.authentication === authentication || row.policy_ref === purpose);
@@ -139,7 +172,9 @@ export async function verifyOperatorDecisions(session: Session, file: string, re
   if (!signed) return { ok: true, signed: false };
   const project = realpathSync(session.projectDir);
   projectFile(project, file, true);
-  const { ring } = await enrolled(session);
+  // Report missing evidence even on a host with no account registry yet.
+  assertDetachedHost(session.env);
+  let ring: EffectKeyring | undefined;
   let offset = 0;
   const seen = new Set<string>();
   while (offset < records.length) {
@@ -147,7 +182,8 @@ export async function verifyOperatorDecisions(session: Session, file: string, re
     if (!nonce || seen.has(nonce)) throw refuse('decision-batch');
     seen.add(nonce);
     const receipt = approvalReceipt<Details, Signed[]>(project, nonce, session.deps.approvalTestHost);
-    if (!receipt || receipt.complete !== true || receipt.plan.nonce !== nonce) throw refuse('decision-receipt');
+    if (!receipt?.complete) throw refuse('decision-receipt');
+    ring ??= (await enrolled(session)).ring;
     validateBatch(session, file, ring, receipt, records[offset - 1]?.record_hash ?? null);
     const end = offset + receipt.result.length;
     if (canonicalJson(records.slice(offset, end)) !== canonicalJson(receipt.result)) throw refuse('decision-batch');
@@ -156,8 +192,7 @@ export async function verifyOperatorDecisions(session: Session, file: string, re
   return { ok: true, signed: true };
 }
 
-async function priorRecords(session: Session, file: string) {
-  const records = readDecisionAudit(file, true);
+async function priorRecords(session: Session, file: string, records: OperatorDecisionRecord[]) {
   if (records.length) {
     const status = await verifyOperatorDecisions(session, file, records);
     if (!status.ok || !status.signed) throw refuse('decision-prior-chain');
@@ -170,66 +205,90 @@ export async function planDecisions(session: Session, input: string, out: string
   assertSigningKeyActive(ring, key, ledger.now());
   const project = realpathSync(session.projectDir);
   const destination = projectFile(project, out, true);
-  const prior = await priorRecords(session, destination);
+  const audit = pinDecisionAudit(destination);
+  let prior: OperatorDecisionRecord[];
+  try { prior = await priorRecords(session, destination, decodeAudit(audit.read())); }
+  finally { audit.close(); }
   const source = projectFile(project, input);
   const plan = createHumanApproval<Details>(purpose, project, {
     scope: session.scope, input: source, answers: readAnswers(source), rehearsalOnly: true, reversible: true,
     signerKeyId: key.keyid, destination, priorHead: prior.at(-1)?.record_hash ?? null,
   }, now(session), approverKeyId, session.deps.approvalTestHost);
-  checkDetails(plan, session.scope, destination);
+  checkDetails(plan, session.scope, destination, ring);
   return plan;
 }
 
 export async function recordDecisions(session: Session, planPath: string, approval: string, out: string) {
   assertDetachedHost(session.env);
   const project = realpathSync(session.projectDir);
-  const plan: Plan = parseProtectedJson(readFileSync(resolve(project, planPath)));
-  const signature = readFileSync(resolve(project, approval), 'utf8').trim();
+  const planLimit = 1024 ** 2;
+  const plan: Plan = parseProtectedJson(readDecisionFile(resolve(project, planPath), planLimit, 'external'), planLimit);
+  const signature = readDecisionFile(resolve(project, approval), 1024, 'external').toString('utf8').trim();
   const file = projectFile(project, out, true);
   const test = session.deps.approvalTestHost;
-  const { ledger, ring, key } = await enrolled(session);
-  const check = async () => {
+  const { ledger, ring, key, generation } = await enrolled(session);
+  const checkInputs = () => {
     assertDetachedHost(session.env);
-    await assertSigningState(ledger, ring, key);
-    verifyHumanApproval(plan, signature, purpose, project, now(session), test);
-    checkDetails(plan, session.scope, projectFile(project, file, true));
+    checkDetails(plan, session.scope, file, ring);
     if (plan.details.signerKeyId !== key.keyid || canonicalJson(readAnswers(projectFile(project, plan.details.input)))
       !== canonicalJson(plan.details.answers)) throw refuse('decision-input-changed');
   };
-  const result = await consumeHumanApproval<Details, Signed[]>({
-    plan, signature, purpose, project, now: () => now(session), test,
-    async prepare(at) {
-      checkDetails(plan, session.scope, file);
-      const prior = await priorRecords(session, file);
-      let previous = prior.at(-1)?.record_hash ?? null;
-      if (previous !== plan.details.priorHead) throw refuse('decision-stale-head');
-      await check();
-      const batch = digest(plan);
-      const signer = await ledger.signer();
-      try {
-        const rows: Signed[] = [];
-        for (const index of plan.details.answers.keys()) {
-          const body = projection(plan, batch, index, at, previous);
-          const signature = await signVerifiedPae(signer, payloadType, canonicalApprovalBytes(body), key);
-          const row = withDecisionProof(body, { index, nonce: plan.nonce, signature });
-          rows.push(row);
-          previous = row.record_hash;
-        }
-        return rows;
-      } finally { await signer.dispose(); }
-    },
-    async publish(receipt, recovering) {
-      const prior = readDecisionAudit(file, true);
-      const rows = receipt.result;
-      const published = recovering && canonicalJson(prior.slice(-rows.length)) === canonicalJson(rows);
-      if (published) prior.splice(-rows.length);
-      if (prior.length && !(await verifyOperatorDecisions(session, file, prior)).signed) throw refuse('decision-prior-chain');
-      validateBatch(session, file, ring, receipt, prior.at(-1)?.record_hash ?? null);
-      await check();
-      const expected = published ? prior.concat(rows) : prior;
-      if (canonicalJson(readDecisionAudit(file, true)) !== canonicalJson(expected)) throw refuse('decision-stale-head');
-      if (!published) await replaceFile(dirname(file), file, prior.concat(rows).map(canonicalJson).join('\n') + '\n');
-    },
-  });
-  return result.map(record => ({ operatorDecisionEventId: record.event_id, operatorDecisionRecordHash: record.record_hash }));
+  const checkPublication = () => {
+    checkInputs();
+    verifyHumanApproval(plan, signature, purpose, project, now(session), test);
+    // No asynchronous work or I/O between this clock sample and rename.
+    const at = now(session);
+    assertApprovalWindow(plan, at);
+    assertSigningKeyActive(ring, key, new Date(at).toISOString());
+  };
+  const audit = pinDecisionAudit(file);
+  try {
+    const result = await consumeHumanApproval<Details, Signed[]>({
+      plan, signature, purpose, project, now: () => now(session), test,
+      async prepare(at) {
+        checkDetails(plan, session.scope, file, ring);
+        const prior = await priorRecords(session, file, decodeAudit(audit.read()));
+        let previous = prior.at(-1)?.record_hash ?? null;
+        if (previous !== plan.details.priorHead) throw refuse('decision-stale-head');
+        await assertSigningState(ledger, ring, key);
+        verifyHumanApproval(plan, signature, purpose, project, now(session), test);
+        checkInputs();
+        const batch = digest({ plan, signature });
+        const signer = await ledger.signer();
+        try {
+          const rows: Signed[] = [];
+          for (const index of plan.details.answers.keys()) {
+            const body = projection(plan, batch, index, at, previous);
+            const signature = await signVerifiedPae(signer, payloadType, canonicalApprovalBytes(body), key);
+            const row = withDecisionProof(body, { index, nonce: plan.nonce, signature });
+            rows.push(row);
+            previous = row.record_hash;
+          }
+          return rows;
+        } finally { await signer.dispose(); }
+      },
+      async alreadyPublished(receipt) {
+        const bytes = audit.read();
+        if (!bytes) return false;
+        const records = decodeAudit(bytes);
+        const rows = receipt.result;
+        if (!Array.isArray(rows) || !rows.length) throw refuse('decision-batch');
+        if (canonicalJson(records.slice(-rows.length)) !== canonicalJson(rows)) return false;
+        const prior = await priorRecords(session, file, records.slice(0, -rows.length));
+        validateBatch(session, file, ring, receipt, prior.at(-1)?.record_hash ?? null);
+        return audit.read()?.equals(bytes) === true;
+      },
+      async publish(receipt) {
+        const bytes = audit.read();
+        const prior = await priorRecords(session, file, decodeAudit(bytes));
+        validateBatch(session, file, ring, receipt, prior.at(-1)?.record_hash ?? null);
+        const contents = prior.concat(receipt.result).map(canonicalJson).join('\n') + '\n';
+        await audit.publish(bytes, contents, commit => withLedgerLock(ledger.paths(), 'keyring', ledger.lockTimeoutMs, async () => {
+          await assertSigningState(ledger, ring, key);
+          await fenceRegistry(generation, () => withApprovalAuthority(test, () => commit(checkPublication)));
+        }));
+      },
+    });
+    return result.map(record => ({ operatorDecisionEventId: record.event_id, operatorDecisionRecordHash: record.record_hash }));
+  } finally { audit.close(); }
 }
