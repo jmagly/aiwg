@@ -329,6 +329,20 @@
       "revalidateWhen": "ws version changes (new artifact hash) or AIWG starts using the flagged capability differently.",
       "reviewedVersion": "8.23.1",
       "evidenceFile": "package/lib/buffer-util.js"
+    },
+    {
+      "package": "ws",
+      "depth": "direct",
+      "type": "networkAccess",
+      "classification": "required-capability",
+      "rationale": "The Cockpit PTY bridge uses ws for WebSocket connections. In 8.23.4, buffer-util.js imports Node's http module for frame masking and unmasking. The patch adds no network endpoints.",
+      "artifactHash": "sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==",
+      "owner": "AIWG maintainers",
+      "reviewedOn": "2026-12-31",
+      "expiresOn": "2027-03-31",
+      "revalidateWhen": "ws version changes (new artifact hash) or AIWG starts using the flagged capability differently.",
+      "reviewedVersion": "8.23.4",
+      "evidenceFile": "package/lib/buffer-util.js"
     }
   ],
   "firstPartyPackages": [
