@@ -36,9 +36,18 @@ export function pendingResult(journal: HostJournal, workspace?: string): HostOut
   const result = hostResult('status', 'HOST_TRANSACTION_PENDING', 5); result.status = 'pending';
   const redacted = publicWorkerChannel();
   result.redacted = redacted; result.projectId = journal.projectId;
-  result.pendingTransaction = { id: journal.id, projectId: journal.projectId, resumeArgv: redacted ? [] : ['aiwg', 'effect', 'keys', 'enroll',
-    ...(workspace ? ['--workspace', workspace] : []), '--retry', '--transaction-id', journal.id, '--interactive'] };
-  result.remediationArgv = result.pendingTransaction.resumeArgv;
+  const detached = journal.authorization.method === 'detached-human';
+  const foreground = ['aiwg', 'effect', 'keys', 'enroll', ...(workspace ? ['--workspace', workspace] : []),
+    '--retry', '--transaction-id', journal.id, '--interactive'];
+  const resumeArgv = redacted ? [] : detached
+    ? ['aiwg', 'effect', 'keys', 'adopt', '--apply-plan', 'PLAN', '--approval', 'SIGNATURE', '--retry']
+    : foreground;
+  if (detached && !redacted) {
+    result.reasonDetail = 'Retry with the original plan and signature. If approval expired or was revoked before commit, '
+      + `restore in a terminal with aiwg effect keys enroll --retry --transaction-id ${journal.id} --interactive --restore-previous`;
+  }
+  result.pendingTransaction = { id: journal.id, projectId: journal.projectId, resumeArgv };
+  result.remediationArgv = resumeArgv;
   return result;
 }
 export async function registryStatus(workspace: string): Promise<HostOutput> {

@@ -7,6 +7,13 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+### Fixed
+
+- Detached key adoption now requires a unique administrator-provisioned
+  64-character lowercase hexadecimal `hostId` in policy and signed plans. [Use the policy update lock](docs/cli/trust-reference.md#detached-file-key-adoption)
+  for revocations. Retry checks current project routes and can clear an
+  already committed journal after approval expiry or revocation (#5173).
+
 ## [2026.12.8] - 2026-12-30
 
 ### Added

@@ -5,6 +5,7 @@ import { boundedSpawnSync } from '../../process/bounded-child-process.mjs';
 export const runtime = {
   account: () => os.userInfo(),
   accountContext: undefined,
+  approvalAnchor: { path: '/etc/aiwg/human-approvers.json', uid: 0 },
   hostname: () => os.hostname(),
   pid: () => process.pid,
   probeProcess: pid => process.kill(pid, 0),

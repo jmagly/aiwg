@@ -44,6 +44,28 @@ function planBindings(journal) {
     || journal.revisionAfter !== journal.revisionBefore + 1
     || journal.authorization.planDigest !== digest(Buffer.from(canonicalBytes(journal.plan).toString().trimEnd()))) refuse('HOST_TRANSACTION_PLAN_CONFLICT');
 }
+// Both initial apply and forward recovery pass through the same synchronous
+// publication boundary. The pending journal stays in place on any refusal.
+function publishForward(paths, journal, after, assertOwned, detachedPublication) {
+  if (journal.authorization.method !== 'detached-human') {
+    publishFiles(paths, journal, true);
+    assertOwned();
+    atomicPublish(paths.registry, after, paths.account.uid);
+    return;
+  }
+  if (journal.operation !== 'adopt' || !detachedPublication) refuse('DETACHED_APPROVAL_REQUIRED');
+  detachedPublication.withLock(() => {
+    assertOwned();
+    detachedPublication.recheck();
+    publishFiles(paths, journal, true);
+    atomicPublish(paths.registry, after, paths.account.uid, true, () => {
+      verifyFiles(paths, journal, true);
+      if ((readUnlocked(paths)?.digest ?? null) !== journal.registryBefore) refuse('REGISTRY_CAS_CONFLICT');
+      assertOwned();
+      detachedPublication.recheck();
+    });
+  });
+}
 function journalChecks(journal, before, after) {
   planBindings(journal);
   if (journal.phase !== 'prepared' || journal.registryBefore !== (before?.digest ?? null) || journal.registryAfter !== digest(after)
@@ -60,7 +82,7 @@ function journalChecks(journal, before, after) {
  * `snapshotFiles` writes exact file copies inside the provided private attempt directory.
  * No callback is loaded from serialized input.
  */
-export async function writeRegistryTransaction({ registry, journal, withProjectLocks, recheck, snapshotFiles, env = process.env, accountContext }) {
+export async function writeRegistryTransaction({ registry, journal, withProjectLocks, recheck, snapshotFiles, detachedPublication, env = process.env, accountContext }) {
   signingPreflight(env, false, undefined, accountContext);
   const paths = assertAccount(accountContext);
   validateRegistry(registry);
@@ -93,9 +115,7 @@ export async function writeRegistryTransaction({ registry, journal, withProjectL
     if ((readUnlocked(paths)?.digest ?? null) !== journal.registryBefore) refuse('REGISTRY_CAS_CONFLICT');
     verifyFiles(paths, journal, false);
     atomicPublish(paths.journal, canonicalBytes(journal), paths.account.uid);
-    publishFiles(paths, journal, true);
-    assertOwned();
-    atomicPublish(paths.registry, after, paths.account.uid);
+    publishForward(paths, journal, after, assertOwned, detachedPublication);
     const committed = { ...journal, phase: 'committed' };
     atomicPublish(paths.journal, canonicalBytes(committed), paths.account.uid);
     if (digest(checkedFile(paths.registry, paths.account.uid)) !== journal.registryAfter) refuse('HOST_TRANSACTION_COMMIT_MISMATCH');
@@ -122,7 +142,7 @@ function validateSnapshots(paths, journal) {
   }
 }
 /** Explicit recovery only: caller checks trusted host/foreground consent and exact frozen authority. */
-export async function resumeRegistryTransaction({ id, withProjectLocks, recheck, env = process.env, restoreBeforeCommit = false, accountContext }) {
+export async function resumeRegistryTransaction({ id, withProjectLocks, recheck, detachedPublication, env = process.env, restoreBeforeCommit = false, accountContext }) {
   if (!/^[a-z][a-z0-9-]{0,62}$/.test(id)) refuse('HOST_TRANSACTION_ID_MISMATCH');
   signingPreflight(env, false, undefined, accountContext);
   const paths = assertAccount(accountContext);
@@ -132,28 +152,18 @@ export async function resumeRegistryTransaction({ id, withProjectLocks, recheck,
     const frozen = validateShape('journal', parseProtectedJson(frozenBytes));
     if (!frozenBytes.equals(canonicalBytes(frozen))) refuse('HOST_TRANSACTION_FROZEN_MISMATCH');
     if (frozen.id !== id || frozen.phase !== 'prepared') refuse('HOST_TRANSACTION_ID_MISMATCH');
-    let journal = pendingJournal(paths);
-    if (journal && (!['prepared', 'committed'].includes(journal.phase)
-      || !checkedFile(paths.journal, paths.account.uid).equals(canonicalBytes({ ...frozen, phase: journal.phase })))) refuse('HOST_TRANSACTION_FROZEN_MISMATCH');
-    // The frozen journal is the sole authority, including files and the approved plan digest.
-    journal = journal ? { ...frozen, phase: journal.phase } : null;
-    if (!journal) {
-      journal = validateShape('journal', parseProtectedJson(checkedFile(join(paths.security, 'transactions', id, 'transaction.json'), paths.account.uid)));
-      if (journal.id !== id) refuse('HOST_TRANSACTION_ID_MISMATCH');
-      validateSnapshots(paths, journal);
-      await recheck(journal); assertOwned();
-      if (!matches(preimage(paths.registry, paths.account.uid), journal.registryAfter)) refuse('REGISTRY_CAS_CONFLICT');
-      if (restoreBeforeCommit) refuse('HOST_TRANSACTION_ROLLBACK_REFUSED');
-      verifyFiles(paths, journal, true);
-      return { committed: true };
-    }
-    if (journal.id !== id) refuse('HOST_TRANSACTION_ID_MISMATCH');
+    const pending = pendingJournal(paths);
+    if (pending && (!['prepared', 'committed'].includes(pending.phase)
+      || !checkedFile(paths.journal, paths.account.uid).equals(canonicalBytes({ ...frozen, phase: pending.phase })))) refuse('HOST_TRANSACTION_FROZEN_MISMATCH');
+    // A crash can leave phase "prepared" after rename. Classify by the private
+    // registry bytes once under lock and never turn cleanup into forward recovery.
+    const journal = pending ? { ...frozen, phase: pending.phase } : frozen;
     validateSnapshots(paths, journal);
-    await recheck(journal); assertOwned();
-    const directory = join(paths.security, 'transactions', journal.id);
-    const current = preimage(paths.registry, paths.account.uid);
-    const committed = matches(current, journal.registryAfter);
-    if (!committed && !matches(current, journal.registryBefore)) refuse('REGISTRY_CAS_CONFLICT');
+    const current = readUnlocked(paths)?.digest ?? null;
+    const committed = current === journal.registryAfter;
+    if (!committed && (!pending || pending.phase === 'committed' || current !== journal.registryBefore)) refuse('REGISTRY_CAS_CONFLICT');
+    await recheck(journal, committed); assertOwned();
+    if ((readUnlocked(paths)?.digest ?? null) !== current) refuse('REGISTRY_CAS_CONFLICT');
     if (committed) {
       if (restoreBeforeCommit) refuse('HOST_TRANSACTION_ROLLBACK_REFUSED');
       verifyFiles(paths, journal, true);
@@ -165,18 +175,26 @@ export async function resumeRegistryTransaction({ id, withProjectLocks, recheck,
         const live = preimage(file.path, paths.account.uid);
         if (!matches(live, file.beforeDigest) && !matches(live, file.afterDigest)) refuse('HOST_TRANSACTION_PREIMAGE_CONFLICT');
       }
+      const directory = join(paths.security, 'transactions', journal.id);
       const snapshotPath = join(directory, forward ? 'registry-after.json' : 'registry-before.json');
       const expected = forward ? journal.registryAfter : journal.registryBefore;
       const snapshot = expected === null ? null : checkedFile(snapshotPath, paths.account.uid);
       if (!matches(snapshot, expected)) refuse('HOST_TRANSACTION_SNAPSHOT_INVALID');
       if (snapshot) validateRegistry(parseProtectedJson(snapshot));
-      publishFiles(paths, journal, forward);
-      assertOwned();
-      if (snapshot) atomicPublish(paths.registry, snapshot, paths.account.uid);
-      else { try { runtime.fs.unlinkSync(paths.registry); } catch (e) { if (!missing(e)) throw e; } fsyncDirectory(paths.security); }
+      if (forward) publishForward(paths, journal, snapshot, assertOwned, detachedPublication);
+      else {
+        publishFiles(paths, journal, false);
+        assertOwned();
+        if (snapshot) atomicPublish(paths.registry, snapshot, paths.account.uid);
+        else { try { runtime.fs.unlinkSync(paths.registry); } catch (e) { if (!missing(e)) throw e; } fsyncDirectory(paths.security); }
+      }
       verifyFiles(paths, journal, forward);
     }
-    runtime.fs.unlinkSync(paths.journal); fsyncDirectory(paths.security);
+    if (pending) {
+      assertOwned();
+      if (!checkedFile(paths.journal, paths.account.uid).equals(canonicalBytes(journal))) refuse('HOST_TRANSACTION_FROZEN_MISMATCH');
+      runtime.fs.unlinkSync(paths.journal); fsyncDirectory(paths.security);
+    }
     return { committed: committed || !restoreBeforeCommit };
   }));
 }

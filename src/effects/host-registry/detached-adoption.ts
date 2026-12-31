@@ -2,15 +2,17 @@ import { dirname, join, resolve } from 'node:path';
 import { readPublicFile } from '../../security/trust-public-file.mjs';
 import { publicKeyFingerprint } from '../../security/artifact-trust.js';
 import {
-  approvalStatePath, assertHumanApprovalHost, canonicalApprovalBytes, consumeHumanApproval,
-  createHumanApproval, verifyHumanApproval, type ApprovalAnchor, type HumanApproval,
+  approvalStatePath, assertClaimScope, assertHumanApprovalHost, canonicalApprovalBytes, consumeHumanApproval,
+  createHumanApproval, verifyHumanApproval, withApprovalPolicyLock, type ApprovalAnchor, type HumanApproval,
 } from '../detached-human-approval.js';
 import { LedgerSigningKey, parseLedgerPrivateKey } from '../keys.js';
 import { assertNoAdoptionHistory, prepareAdoption } from './adopt.js';
-import { onlyFlags, parseRegistryArgs, required, type RegistryArgs } from './arguments.js';
+import { SUBSYSTEMS, onlyFlags, parseRegistryArgs, required, type RegistryArgs } from './arguments.js';
 import { accountPaths, checkedAncestors, checkedFile } from './files.mjs';
+import { byteDigest, optionalPublic } from './inventory.js';
 import { parseProtectedJson } from './json.mjs';
 import { commitOperation, objectDigest, type PreparedOperation } from './operation.js';
+import { assertWorkspaceIdentity } from './workspace-identity.mjs';
 import { validateRegistry, validateShape } from './schema.mjs';
 import type { HostJournal, HostProject, HostRegistry } from './schema-types.js';
 
@@ -43,20 +45,22 @@ function details(argv: string[], { plan, project, registry }: Pick<PreparedOpera
       if (host === root.path || host.startsWith(root.path + '/') || root.path.startsWith(host + '/')) throw new Error('WORKSPACE_OVERLAPS_HOST_AUTHORITY');
     }
   }
-  const providers = Object.values(project.routine).map(binding => {
-    const provider = registry.providers.find(p => p.id === binding!.providerRef);
+  const providers = SUBSYSTEMS.flatMap(subsystem => {
+    const binding = project.routine[subsystem];
+    if (!binding) return [];
+    const provider = registry.providers.find(p => p.id === binding.providerRef);
     if (provider?.kind !== 'file' || !provider.publicSpkiDer) throw new Error('DETACHED_ADOPTION_REQUIRES_KNOWN_FILE_KEYS');
     // validateRegistry already excludes workspaces, Git and artifact stores.
-    if ([paths.security, dirname(claim)].some(root => provider.path.startsWith(root + '/'))) throw new Error('EXTERNAL_SIGNING_KEY_REQUIRED');
-    return { provider, keyId: publicKeyFingerprint(provider.publicSpkiDer) };
+    if ([paths.security, dirname(claim)].some(root => provider.path === root || provider.path.startsWith(root + '/'))) throw new Error('EXTERNAL_SIGNING_KEY_REQUIRED');
+    return [{ provider, keyId: publicKeyFingerprint(provider.publicSpkiDer) }];
   });
   return { argv, plan, project, providers, writes: { claim, registry: paths.registry, journal: paths.journal,
     snapshots: join(paths.security, 'transactions', 'tx-' + plan.attemptId), registryLock: paths.lock,
     projectLock: join(project.workspace.path, '.aiwg/security/.host-trust.lock') } };
 }
 
-function independent(plan: AdoptionPlan): void {
-  if (plan.details.providers.some(p => p.keyId === plan.approverKeyId)) throw new Error('INDEPENDENT_HUMAN_APPROVER_REQUIRED');
+function independent(plan: AdoptionPlan, registry: HostRegistry): void {
+  if (registry.providers.some(p => publicKeyFingerprint(p.publicSpkiDer) === plan.approverKeyId)) throw new Error('INDEPENDENT_HUMAN_APPROVER_REQUIRED');
 }
 
 export async function planDetachedAdoption(argv: string[], trust?: ApprovalAnchor): Promise<Buffer> {
@@ -66,7 +70,7 @@ export async function planDetachedAdoption(argv: string[], trust?: ApprovalAncho
   const prepared = await prepare(inputs);
   const plan = createHumanApproval(purpose, prepared.project.id, details(inputs, prepared), keyId, trust,
     prepared.plan.attemptId, prepared.plan.createdAt);
-  independent(plan);
+  independent(plan, prepared.registry);
   const bytes = canonicalApprovalBytes(plan);
   parseProtectedJson(bytes, limit);
   return bytes;
@@ -79,14 +83,18 @@ export function readAdoptionProof(args: RegistryArgs, trust?: ApprovalAnchor): A
   const bytes = readPublicFile(resolve(required(args, 'apply-plan')), limit);
   const plan: AdoptionPlan = parseProtectedJson(bytes, limit);
   const signature = readPublicFile(resolve(required(args, 'approval')), 1024).toString('utf8').trim();
-  verifyHumanApproval(plan, signature, purpose, plan?.details?.plan?.projectId, trust);
+  const projectId = plan?.details?.plan?.projectId;
+  if (args.flags.has('retry')) {
+    assertClaimScope(plan, purpose, projectId, trust);
+    checkClaim({ plan, signature });
+  } else verifyHumanApproval(plan, signature, purpose, projectId, trust);
   if (!Array.isArray(plan.details.argv) || !plan.details.argv.every(word => typeof word === 'string')
     || plan.nonce !== plan.details.plan.attemptId || plan.issuedAt !== plan.details.plan.createdAt) throw new Error('APPROVAL_SCOPE_MISMATCH');
   return { plan, signature };
 }
 
 function recheckKeys(plan: AdoptionPlan, project: HostProject, registry: HostRegistry): void {
-  independent(plan);
+  independent(plan, registry);
   const { uid } = accountPaths().account;
   for (const binding of Object.values(project.routine)) {
     const provider = registry.providers.find(p => p.id === binding!.providerRef);
@@ -99,9 +107,9 @@ function recheckKeys(plan: AdoptionPlan, project: HostProject, registry: HostReg
   }
 }
 
-function checkFrozen(plan: AdoptionPlan, current: ReturnType<typeof details>) {
+function checkFrozen(plan: AdoptionPlan, current: ReturnType<typeof details>, registry: HostRegistry) {
   if (!canonicalApprovalBytes(plan.details).equals(canonicalApprovalBytes(current))) throw new Error('DETACHED_ADOPTION_DRIFT');
-  independent(plan);
+  independent(plan, registry);
 }
 
 export async function applyDetachedAdoption({ plan, signature }: AdoptionProof, trust?: ApprovalAnchor) {
@@ -110,8 +118,9 @@ export async function applyDetachedAdoption({ plan, signature }: AdoptionProof, 
   // Only the signed transaction identity and time survive reconstruction.
   prepared.plan.attemptId = plan.nonce;
   prepared.plan.createdAt = plan.issuedAt;
-  const compare = () => checkFrozen(plan, details(plan.details.argv, prepared));
+  const compare = () => checkFrozen(plan, details(plan.details.argv, prepared), prepared.registry);
   compare();
+  prepared.detachedPublication = detachedPublication({ plan, signature }, prepared.project, prepared.registry, trust);
   let claimed = false;
   prepared.recheckLocked = () => {
     compare();
@@ -133,14 +142,38 @@ function checkClaim(proof: AdoptionProof) {
   check();
 }
 
-export function checkDetachedRecovery(proof: AdoptionProof, journal: HostJournal, registry: HostRegistry, trust?: ApprovalAnchor) {
+export function detachedPublication(proof: AdoptionProof, project: HostProject, registry: HostRegistry, trust?: ApprovalAnchor) {
+  return {
+    withLock: (publish: () => void) => withApprovalPolicyLock(publish, trust),
+    recheck: () => {
+      // A policy writer may have delayed publication after the original checks.
+      assertWorkspaceIdentity(project);
+      checkClaim(proof);
+      if (!project.acceptedRoot) assertNoAdoptionHistory(project.workspace.path);
+      const { inputPreimages, publications } = proof.plan.details.plan;
+      for (const input of inputPreimages) {
+        const bytes = optionalPublic(input.path);
+        const actual = bytes ? byteDigest(bytes) : null;
+        if (actual !== input.digest && !publications.some(file => file.path === input.path && file.afterDigest === actual)) {
+          throw new Error('DETACHED_ADOPTION_DRIFT');
+        }
+      }
+      recheckKeys(proof.plan, project, registry);
+      verifyHumanApproval(proof.plan, proof.signature, purpose, project.id, trust);
+    },
+  };
+}
+
+export function checkDetachedRecovery(proof: AdoptionProof, journal: HostJournal, registry: HostRegistry, committed: boolean, trust?: ApprovalAnchor) {
   const { plan, signature } = proof;
   if (journal.operation !== 'adopt' || journal.authorization.method !== 'detached-human'
     || journal.id !== 'tx-' + plan.nonce || journal.plan.attemptId !== plan.nonce) throw new Error('DETACHED_RECOVERY_MISMATCH');
-  verifyHumanApproval(plan, signature, purpose, journal.projectId, trust);
+  if (committed) assertClaimScope(plan, purpose, journal.projectId, trust);
+  else verifyHumanApproval(plan, signature, purpose, journal.projectId, trust);
   checkClaim(proof);
   const project = registry.projects.find(p => p.id === journal.projectId)!;
-  checkFrozen(plan, details(plan.details.argv, { plan: journal.plan, project, registry }));
+  checkFrozen(plan, details(plan.details.argv, { plan: journal.plan, project, registry }), registry);
+  if (committed) return;
   if (!project.acceptedRoot) assertNoAdoptionHistory(project.workspace.path);
   recheckKeys(plan, project, registry);
 }

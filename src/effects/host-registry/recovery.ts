@@ -1,7 +1,7 @@
 import { rebindConfigLocks } from './rebind-locks.js';
 import { bootstrapCurrentTrustRoot } from './current-root.js';
 // Foreground recovery uses the frozen journal without credentials. Detached adoption
-// additionally requires its exact spent proof and a fresh key check under lock.
+// requires an exact claim. Only a forward retry needs live approval and keys.
 import { join } from 'node:path';
 import { accountPaths, checkedFile, digest } from './files.mjs';
 import { parseProtectedJson } from './json.mjs';
@@ -10,7 +10,7 @@ import { resumeRegistryTransaction } from './transaction.mjs';
 import { assertSigningBoundary, signingPreflight } from './environment.mjs';
 import { projectLocks, objectDigest } from './operation.js';
 import type { AdoptionInteraction } from './adopt.js';
-import { checkDetachedRecovery, type AdoptionProof } from './detached-adoption.js';
+import { checkDetachedRecovery, detachedPublication, type AdoptionProof } from './detached-adoption.js';
 import { terminalConfirm } from './terminal.js';
 import { recheckOriginalReceipts } from './recovery-authority.js';
 import { recheckRecoveryCandidates } from './recovery-validation.js';
@@ -36,24 +36,27 @@ export async function resumeHostOperation(args: RegistryArgs, interaction: Adopt
   const restore = args.flags.has('restore-previous');
   if (proof && (restore || journal.authorization.method !== 'detached-human' || journal.operation !== 'adopt')) throw new Error('DETACHED_RECOVERY_MISMATCH');
   if (!proof) await terminalConfirm(JSON.stringify({ plan: journal.plan, restorePrevious: restore, consumedReceipts: journal.authorization.receiptEffectIds }, null, 2), journal.authorization.planDigest, interaction);
-  const outcome = await resumeRegistryTransaction({ id, restoreBeforeCommit: restore, withProjectLocks: callback => projectLocks(after.projects, () => rebindConfigLocks(journal.plan, after, callback, true)), recheck: async () => {
-    if (objectDigest(parseProtectedJson(checkedFile(join(directory, 'transaction.json'), paths.account.uid))) !== objectDigest(journal)) throw new Error('HOST_TRANSACTION_FROZEN_MISMATCH');
-    if (restore) return;
-    // Committed recovery verifies exact bytes; expired authority remains expired after pending is cleared.
-    let committed = false;
-    try { committed = digest(checkedFile(paths.registry, paths.account.uid)) === journal.registryAfter; } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
-    if (!committed && journal.authorization.method === 'detached-human' && !proof) throw new Error('DETACHED_APPROVAL_REQUIRED_FOR_RETRY');
-    if (!committed && before) await recheckOriginalReceipts(journal, before);
-    if (!committed) await recheckRecoveryCandidates(journal, before, after);
-    const project = after.projects.find(project => project.id === journal.projectId);
-    if (project?.acceptedRoot) {
-      const rootPath = join(paths.security, 'roots', `${project.acceptedRoot.rootSha256}.json`);
-      const staged = journal.files.find(file => file.path === rootPath);
-      const root = checkedFile(staged?.afterCopy ?? rootPath, paths.account.uid, 32 * 1024 * 1024);
-      bootstrapCurrentTrustRoot(root, project.acceptedRoot.rootSha256, committed || before?.projects.find(p => p.id === project.id)?.acceptedRoot?.rootSha256 === project.acceptedRoot.rootSha256 ? 'accepted' : 'candidate', committed ? journal.authorization.at : new Date().toISOString());
-    }
-    if (proof) checkDetachedRecovery(proof, journal, after, interaction.approvalAnchor);
-  } });
+  const project = after.projects.find(project => project.id === journal.projectId);
+  if (proof && !project) throw new Error('DETACHED_RECOVERY_MISMATCH');
+  const outcome = await resumeRegistryTransaction({ id, restoreBeforeCommit: restore,
+    detachedPublication: proof ? detachedPublication(proof, project!, after, interaction.approvalAnchor) : undefined,
+    withProjectLocks: callback => projectLocks(proof ? [project!] : after.projects, () => rebindConfigLocks(journal.plan, after, callback, true)),
+    recheck: async (_, committed = false) => {
+      if (objectDigest(parseProtectedJson(checkedFile(join(directory, 'transaction.json'), paths.account.uid))) !== objectDigest(journal)) throw new Error('HOST_TRANSACTION_FROZEN_MISMATCH');
+      if (restore) return;
+      // Committed recovery verifies exact bytes; expired authority remains expired after pending is cleared.
+      if (!committed && journal.authorization.method === 'detached-human' && !proof) throw new Error('DETACHED_APPROVAL_REQUIRED_FOR_RETRY');
+      if (!committed && before) await recheckOriginalReceipts(journal, before);
+      if (!committed) await recheckRecoveryCandidates(journal, before, after);
+      if (project?.acceptedRoot) {
+        const rootPath = join(paths.security, 'roots', `${project.acceptedRoot.rootSha256}.json`);
+        const staged = journal.files.find(file => file.path === rootPath);
+        const root = checkedFile(staged?.afterCopy ?? rootPath, paths.account.uid, 32 * 1024 * 1024);
+        bootstrapCurrentTrustRoot(root, project.acceptedRoot.rootSha256, committed || before?.projects.find(p => p.id === project.id)?.acceptedRoot?.rootSha256 === project.acceptedRoot.rootSha256 ? 'accepted' : 'candidate', committed ? journal.authorization.at : new Date().toISOString());
+      }
+      if (proof) checkDetachedRecovery(proof, journal, after, committed, interaction.approvalAnchor);
+    },
+  });
   const result = hostResult(journal.operation === 'restore' ? 'update' : journal.operation, outcome.committed ? 'HOST_TRANSACTION_COMPLETED' : 'HOST_TRANSACTION_RESTORED');
   result.status = 'installed'; result.projectId = journal.projectId; result.planDigest = journal.authorization.planDigest; result.attemptId = journal.plan.attemptId;
   if (journal.plan.retirementAuthorization) result.retirementAuthorization = journal.plan.retirementAuthorization;
