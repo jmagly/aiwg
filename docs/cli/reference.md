@@ -5440,11 +5440,16 @@ aiwg effect record     <identity> <payload> [--unverified] [expectations] [--lin
 aiwg effect lookup     <effect-id> | <identity>
 aiwg effect reconcile  <effect-id> | <identity> [expectations] [--link key=value]...
 aiwg effect probe      <identity> [--effect-id <id>] [--since <iso>] [expectations]
+aiwg effect decision plan --input answers.json [--out audit.jsonl] [--approver-key-id HEX]
+aiwg effect decision record --plan PLAN --approval SIGNATURE --out audit.jsonl
+aiwg effect decision verify --file audit.jsonl
 aiwg effect verify     [--trusted-keyid <keyid>]... [--with-decisions <audit.jsonl>]
+aiwg effect verify     --decisions [--scope-ended-at <iso>] [--format text]
 aiwg effect checkpoint
 aiwg effect kinds
 aiwg effect keys       list | init | rotate [--reason scheduled|custody-change|compromise]
 aiwg effect keys status [--repo <owner/name>] [--subsystem <name>] [--json | --format json] [--verbose]
+aiwg effect keys adopt  --plan <adoption-options> | --apply-plan PLAN --approval SIGNATURE
 aiwg effect recover-lock [--lock <name> --authorize]
 ```
 
@@ -5460,6 +5465,7 @@ aiwg effect recover-lock [--lock <name> --authorize]
 | `checkpoint` | Signs a checkpoint over every writer's segment head and publishes it to the independent sink (a git ref by default) |
 | `kinds` | Lists every kind the verifier registry holds, with its version and whether it can report `absent` |
 | `keys` | `list` shows key IDs and public keys only. `init` provisions the ledger key in the configured key store (the host secret service, or a file) and writes the genesis keyring. Each `--subsystem` has its own ledger and, by default, its own key, so run `init` once for each one you use. `rotate` stages a successor key, signs the rotation with both keys and promotes the successor |
+| `decision` | Plans a human-approved operator decision, records it using a detached approval signature, or verifies an audit file. See [signed operator decisions](../contracts/operator-decision-audit.v1.md#shared-approval-contract-5173-and-5174) |
 | `recover-lock` | Without `--lock`, inspects the ledger locks. With `--lock <name> --authorize`, removes a stale lock left by a dead writer and records the recovery in the ledger |
 
 **Identity.** `--kind <kind> --target <scheme:ref>` plus context members from
@@ -5499,6 +5505,8 @@ default, and every JSON document has a `schema` member (for example
 Trust authoring, inspection, repin and upgrade adoption: see the focused
 [trust-root command syntax](trust-reference.md) and
 [operator walkthrough](../security/artifact-trust-operations.md).
+For adopting existing file keys with a separately signed approval, see
+[detached file-key adoption](trust-reference.md#detached-file-key-adoption).
 
 **Signing key status.** `aiwg effect keys status` starts with whether this
 project can sign approvals, then shows the approval key (`custom`) first,

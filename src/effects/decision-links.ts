@@ -10,7 +10,7 @@
  */
 
 import type { EffectLedger } from './ledger.js';
-import { readAllSegments } from './reader.js';
+import { readAllSegments, type ReadSegment } from './reader.js';
 import type { EffectLinks } from './types.js';
 
 /** The two fields of an operator-decision record the links bind to. */
@@ -54,11 +54,15 @@ export function decisionLinkOf(links: EffectLinks | undefined): { eventId?: stri
  * verifies the decision chain itself (`verifyDecisionChain`).
  */
 export async function verifyDecisionLinks(ledger: EffectLedger, decisions: readonly DecisionEventRef[]): Promise<DecisionLinkVerification> {
+  return verifySnapshotDecisionLinks(await readAllSegments(ledger.paths()), decisions);
+}
+
+export function verifySnapshotDecisionLinks(segments: readonly ReadSegment[], decisions: readonly DecisionEventRef[]): DecisionLinkVerification {
   const byId = new Map(decisions.map(record => [record.event_id, record.record_hash]));
   const failures: DecisionLinkFailure[] = [];
   const events = new Set<string>();
   let linked = 0;
-  for (const segment of await readAllSegments(ledger.paths())) {
+  for (const segment of segments) {
     for (const line of segment.lines) {
       const predicate = line.decoded?.statement.predicate;
       const link = decisionLinkOf(predicate?.links);

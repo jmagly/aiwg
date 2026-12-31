@@ -407,13 +407,182 @@ For valid-root state repair, `--repair-state` additionally binds
 root to bypass policy or a state-only repair. `--prepare-admin-plan` accepts
 only the existing date-renewal appendix, not arbitrary configuration changes.
 
-Adopt has no `--grant` or `--authorize` shortcut. A non-preview invocation
-requires `--interactive` and a real foreground terminal. Adopt remains legacy-bound. Use explicit strict enrollment to approve changed delegations.
+Adopt has no `--grant` or `--authorize` shortcut. Use `--interactive` at a
+foreground terminal or [detached approval](#detached-file-key-adoption) for
+eligible file keys. Adopt remains legacy-bound. Use explicit strict enrollment
+to approve changed delegations.
 
 Adopt and live mutation flags use separate tokens (`--flag value`). Authoring
 also accepts `--flag=value`. Dates are real UTC RFC3339 strings ending in `Z`.
 Root/payload pins use bare lowercase hex; file/config/registry digests use
 `sha256:`. Preserve the spelling printed by the CLI.
+
+### Detached file key adoption
+
+A trusted host process can adopt existing routine Ed25519 files without a
+terminal. Signed roles remain optional. This command never creates a key or
+initializes a ledger. Use an external, account-owned 0700 key directory and
+0600 key files. Each active group needs an existing ring with
+`--expected-keyid sha256:HEX` or a reviewed public SPKI in DER or PEM format
+with `--public-key-file ABS`. Keep all four groups in the order shown above.
+Use `--trust none` for positive absence or `--trust existing` for a valid,
+unchanged root and state pair. Independently verify the root SHA-256 and
+version before signing. Repair, renewal, replacement, archival, native stores,
+strict enrollment and `--confirm-loaded-key` are outside this flow.
+
+**Bootstrap once.** On the human's separate trusted machine, use OpenSSL 3
+to generate an independent encrypted approval key. Keep the private key and
+passphrase exclusively with the human. The approver key must differ from
+every provider key registered on the host, including those of other projects.
+
+```sh
+umask 077
+openssl genpkey -algorithm ED25519 -aes-256-cbc -out human.pem
+openssl pkey -in human.pem -pubout -out human.pub
+openssl pkey -pubin -in human.pub -outform DER | openssl dgst -sha256
+```
+
+Give the administrator only `human.pub`. The administrator runs the last
+command again and compares all 64 lowercase hex digits through an independent
+channel. On first installation, run `openssl rand -hex 32` once per host.
+Use those 32 random bytes encoded as exactly 64 lowercase hexadecimal
+characters for the required top-level `hostId` string in the policy. Each
+signed approval must carry the same top-level `hostId` string. Record it
+independently for human review. Preserve it across policy edits and generate
+a new value before enabling redemption on a clone. Reusing it defeats the
+cross-host check when the other host attributes match.
+
+As root, install the following JSON at
+`/etc/aiwg/human-approvers.json`. Replace all three placeholders, escaping PEM
+newlines as `\n`. Keep the file root-owned at 0644 and its directories
+root-owned at 0755, with no symlinks, hardlinked file or group/other write
+access. Only the administrator can change this policy. No CLI or environment
+setting selects a different file.
+
+```json
+{
+  "schema": "aiwg.human-approvers.v1",
+  "hostId": "UNIQUE_HOST_ID",
+  "approvers": [{
+    "keyId": "HEX",
+    "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nBASE64\n-----END PUBLIC KEY-----\n",
+    "purposes": ["effect.keys.adopt"],
+    "revoked": false
+  }]
+}
+```
+
+**Serialize installation and every update, including revocation.** Adoption
+and decision recording share one policy. As root on Linux, take the exclusive
+lock on the stable `/etc/aiwg` directory **before reading** the current policy.
+Keep the directory in place. Locking the JSON file itself would lose protection
+when the file is replaced.
+
+```sh
+/usr/bin/flock --exclusive /etc/aiwg /bin/bash
+```
+
+In that locked shell, inspect the current file if present. Preserve its
+`hostId`, existing approvers, revocations and purpose grants. An approver
+authorized for both actions can have
+`"purposes": ["effect.keys.adopt", "effect.decision.record"]`.
+Stage and verify a complete root-owned 0644 replacement in the same directory.
+Finish the rename in the locked shell, then exit to release the lock.
+
+```sh
+/usr/bin/mv -T /etc/aiwg/human-approvers.next /etc/aiwg/human-approvers.json
+exit
+```
+
+Apply and forward recovery take a shared lock on that directory after
+publishing the pending journal. They recheck approval under the lock before
+publishing files and immediately before the registry rename. An exclusive
+update that wins the lock takes effect first. Otherwise it waits for that
+commit. This protocol requires `/usr/bin/flock` and cooperating administrators.
+Direct edits bypass serialization. A lock timeout leaves the journal pending.
+
+**Prepare on the host.** Start from the complete command printed by
+`aiwg effect keys status`. Replace `--interactive` and `--dry-run` with
+`--plan`. Select `--approver-key-id HEX` when several keys qualify. For a
+project with only a custom routine key and no previous registry, for example,
+
+```sh
+umask 077
+aiwg effect keys adopt --plan --workspace "$WORKSPACE" --tenant "$TENANT" \
+  --project "$PROJECT" --expected-config-digest "$CONFIG_DIGEST" \
+  --expected-registry-digest absent --trust none \
+  --subsystem review --dormant --subsystem job --dormant --subsystem delivery --dormant \
+  --subsystem custom --id legacy-custom --kind file --path "$KEY_FILE" \
+  --public-key-file "$PUBLIC_SPKI" > plan.json
+```
+
+**Review and sign once.** Transfer only the public plan to the human's
+machine. Protect the file against changes during review. The signed envelope
+uses UTF-8 JSON, recursively sorted object keys in UTF-16 code-unit order,
+original array order, no extra whitespace and no trailing newline. Remove
+the CLI's final line feed. Review the exact resulting file, including hostname,
+`hostId`, account, workspace identity, operation, approver, nonce, 15-minute window,
+key fingerprints, trust pins, policy inputs, final project and providers,
+registry digests, journal, claim and every publication. Verify against
+independent records. Decline unexpected or ambiguous changes.
+
+```sh
+umask 077
+node -e 'const fs=require("node:fs"); const s=fs.readFileSync("plan.json","utf8").replace(/\n$/,""); JSON.parse(s); fs.writeFileSync("reviewed.json",s,{flag:"wx"})'
+cat reviewed.json
+```
+
+After review, sign those bytes directly with Ed25519 and encode the raw
+64-byte signature as standard base64. Return only `approval.sig`.
+
+```sh
+openssl pkeyutl -sign -rawin -inkey human.pem -in reviewed.json -out approval.raw
+openssl base64 -A -in approval.raw -out approval.sig
+```
+
+**Apply on the trusted host.** Workers can submit proposed inputs for review.
+Use an OS-enforced sandbox or a separate UID for untrusted workers even
+when signed roles are disabled. Keep host keys, approval files, registry
+state and the trusted installation outside worker control. AIWG refuses
+worker markers and role boundaries. An unconfined process with the host
+UID can clear environment markers and is indistinguishable from the
+orchestrator. Any such process holding the proof can redeem the exact
+signed adoption once. The proof grants no other action, signing authority
+or permission to change the plan. Same-UID code with direct write access
+to host state is outside this protection.
+
+```sh
+aiwg effect keys adopt --apply-plan plan.json --approval approval.sig
+```
+
+The host reconstructs the changes from live inputs, checks the signature
+and file identities under lock, and exclusively claims the nonce under
+`~/.config/aiwg/human-approval-state` (0700 directory, 0600 files). If a
+journal is pending after interruption, repeat the apply command with
+`--retry` and the same files. Before commit, retry requires live approval
+and unchanged routing. If the registry already committed, retry can clear
+the journal even after expiry or revocation. It verifies the exact spent
+claim, host binding, frozen journal, registry and every publication without
+reloading private keys or republishing files. A mismatch leaves the journal
+in place. A claim spent before journal publication needs a fresh plan. Use
+foreground recovery to restore a pending precommit transaction if approval
+expires or is revoked. Recovery cannot roll back a committed registry.
+
+For compromise, stop redemption, set `revoked` to true in administrator
+policy, independently verify a replacement key and audit past transactions.
+Revocation cannot undo committed changes. Protect the host clock and replay
+state against rollback.
+
+For detached key adoption and signed operator decisions, an unrestricted
+program running as the same operating-system user can use a person's signed
+approval once to carry out the exact approved action. It cannot change the
+action or approve a different one. Use operating-system restrictions for
+programs you do not trust.
+
+Such a program can restore older copies of local files, potentially allowing
+a used approval to be used again before it expires. AIWG does not store these
+records in a separate protected service. Keep workers confined and use a
+trusted installation outside their control.
 
 ## Enable strict approvals
 

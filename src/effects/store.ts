@@ -88,10 +88,11 @@ export const segmentFile = (paths: LedgerPaths, writer: string) => join(paths.se
 const pendingFile = (paths: LedgerPaths, writer: string) => join(paths.segments, `${writer}.pending`);
 
 /** Serialize work for one lock name across processes on this host. */
-export async function withLedgerLock<T>(paths: LedgerPaths, name: string, timeoutMs: number, work: () => Promise<T>): Promise<T> {
+export async function withLedgerLock<T>(paths: LedgerPaths, name: string, timeoutMs: number, work: () => Promise<T>,
+  { reclaimDeadOwner = false } = {}): Promise<T> {
   const signal = auditOperationSignal();
   let release: () => Promise<void>;
-  try { release = await acquireDirectoryLock(join(paths.locks, `${name}.lock`), { timeoutMs, pollMs: 20, signal }); }
+  try { release = await acquireDirectoryLock(join(paths.locks, `${name}.lock`), { timeoutMs, pollMs: 20, signal, reclaimDeadOwner }); }
   catch { signal?.throwIfAborted(); throw new EffectLedgerError('lock-timeout', 'Timed out waiting for the effect ledger lock', 'lock-timeout'); }
   try { signal?.throwIfAborted(); return await work(); }
   finally { await release(); }

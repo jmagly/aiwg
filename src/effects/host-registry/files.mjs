@@ -56,16 +56,23 @@ export function checkedAncestors(path, uid, privateDirectory, allowRootSticky = 
   return () => { for (const [name, st] of checks) if (!same(st, runtime.fs.lstatSync(name))) refuse('REGISTRY_PATH_CHANGED'); };
 }
 export function checkedFile(path, uid, maxBytes = 1024 * 1024, writable = false) {
+  const valid = st => st.isFile() && st.nlink === 1 && st.uid === uid && (st.mode & 0o7777) === (writable ? 0o600 : (st.mode & 0o200) ? 0o600 : 0o400);
+  return readCheckedFile(path, maxBytes, valid, 'REGISTRY_FILE_UNSAFE');
+}
+export function checkedPolicyFile(path, uid) {
+  const valid = st => st.isFile() && st.nlink === 1 && st.uid === uid && !(st.mode & 0o022);
+  return readCheckedFile(path, 1024 * 1024, valid, 'UNSAFE_HUMAN_APPROVERS');
+}
+function readCheckedFile(path, maxBytes, valid, unsafe) {
   const fs = runtime.fs;
   const before = fs.lstatSync(path);
-  const valid = st => st.isFile() && st.nlink === 1 && st.uid === uid && (st.mode & 0o7777) === (writable ? 0o600 : (st.mode & 0o200) ? 0o600 : 0o400);
   if (before.isSymbolicLink()) refuse('REGISTRY_SYMLINK');
-  if (!valid(before)) refuse('REGISTRY_FILE_UNSAFE');
+  if (!valid(before)) refuse(unsafe);
   assertDarwinAcl(path);
   const fd = fs.openSync(path, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
   try {
     const opened = fs.fstatSync(fd);
-    if (!valid(opened) || !same(before, opened) || opened.size > maxBytes) refuse('REGISTRY_FILE_UNSAFE');
+    if (!valid(opened) || !same(before, opened) || opened.size > maxBytes) refuse(unsafe);
     const buffer = Buffer.alloc(maxBytes + 1);
     let length = 0;
     for (;;) {
@@ -85,7 +92,7 @@ export function fsyncDirectory(path) {
   const fd = fs.openSync(path, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW);
   try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
 }
-export function atomicPublish(path, bytes, uid, privateParent = true) {
+export function atomicPublish(path, bytes, uid, privateParent = true, beforeRename) {
   const fs = runtime.fs;
   const parent = dirname(path);
   const recheck = checkedAncestors(parent, uid, privateParent ? parent : undefined);
@@ -100,6 +107,7 @@ export function atomicPublish(path, bytes, uid, privateParent = true) {
     if (st.uid !== uid || st.nlink !== 1 || (st.mode & 0o7777) !== 0o600 || !same(st, fs.lstatSync(temp))) refuse('REGISTRY_FILE_UNSAFE');
     assertDarwinAcl(temp);
     recheck();
+    beforeRename?.();
     fs.renameSync(temp, path);
     fsyncDirectory(parent);
   } finally { fs.closeSync(fd); try { fs.unlinkSync(temp); } catch (e) { if (!missing(e)) throw e; } }

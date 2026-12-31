@@ -189,6 +189,11 @@ async function verifyIndex(paths: LedgerPaths, segments: ReadSegment[], scope: E
  * thrown (exit 6); an unavailable artifact root still throws (exit 7).
  */
 export async function verifyLedger(ledger: EffectLedger, options: VerifyLedgerOptions = {}): Promise<LedgerVerification> {
+  return (await verifyLedgerSnapshot(ledger, options)).verification;
+}
+
+/** Internal composition only. Keep the checked rows out of the public verification report. */
+export async function verifyLedgerSnapshot(ledger: EffectLedger, options: VerifyLedgerOptions = {}) {
   const paths = ledger.paths();
   const scope = ledger.scope;
   const failures: LedgerVerifyFailure[] = [];
@@ -201,10 +206,13 @@ export async function verifyLedger(ledger: EffectLedger, options: VerifyLedgerOp
   const writers = segments.map(segment => ({
     writer: segment.writer, count: segment.lines.length, headHash: segment.lines.at(-1)?.decoded?.line.recordHash ?? null,
   }));
-  const result = (records: number, checkpoint: LedgerVerification['checkpoint']): LedgerVerification => ({
-    ok: failures.length === 0,
-    exitCode: failures.length === 0 ? EFFECT_EXIT_CODES.ok : EFFECT_EXIT_CODES.integrity,
-    scope, records, writers, checkpoint, failures, warnings,
+  const result = (records: number, checkpoint: LedgerVerification['checkpoint']) => ({
+    segments,
+    verification: {
+      ok: failures.length === 0,
+      exitCode: failures.length === 0 ? EFFECT_EXIT_CODES.ok : EFFECT_EXIT_CODES.integrity,
+      scope, records, writers, checkpoint, failures, warnings,
+    } satisfies LedgerVerification,
   });
 
   const stored = await readKeyring(paths).catch(() => 'malformed' as const);

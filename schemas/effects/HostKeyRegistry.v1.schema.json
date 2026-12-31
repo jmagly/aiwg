@@ -1740,6 +1740,7 @@
         "method": {
           "enum": [
             "terminal",
+            "detached-human",
             "administrative",
             "root-quorum-revocation"
           ]

@@ -85,7 +85,9 @@ aiwg effect keys adopt --help
 ```
 
 Use the complete adoption command printed by status. Preview with `--dry-run`,
-then complete the required terminal consent. For a fresh root, follow the
+then confirm at the terminal. For routine file keys with known public identities,
+you can also use [detached human approval](../cli/trust-reference.md#detached-file-key-adoption).
+For a fresh root, follow the
 [one-person root walkthrough](artifact-trust-operations.md#create-a-root-for-one-person).
 `keys init` initializes an absent ledger using an adopted source; it does not
 register a separate strict approval key. Register that independent provider with

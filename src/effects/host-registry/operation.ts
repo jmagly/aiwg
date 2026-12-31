@@ -3,14 +3,14 @@ import { retirementConsumers } from './retirement-authority.js';
 import { rebindConfigLocks } from './rebind-locks.js';
 import { recheckOperationIdentity } from './operation-identity.js';
 // One registry-last transaction owner for lifecycle, paired trust and shared policy publication.
-import { mkdirSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { accountPaths, digest, atomicPublish, checkedAncestors } from './files.mjs';
 import { canonicalBytes } from './json.mjs';
 import { signingPreflight } from './environment.mjs';
 import { readJevRegistry } from './store.mjs';
-import { writeRegistryTransaction } from './transaction.mjs';
+import { writeRegistryTransaction, type TransactionOwners } from './transaction.mjs';
 import { validateRegistry, validateShape } from './schema.mjs';
 import { initializeSecurityDirectory } from './initialize.mjs';
 import { preimage } from './transaction-files.mjs';
@@ -32,6 +32,8 @@ export interface PreparedOperation {
   view: RegistryView;
   project: HostProject;
   recheck: () => Promise<void>;
+  recheckLocked?: () => void;
+  detachedPublication?: TransactionOwners['detachedPublication'];
   beforeCommit?: () => Promise<void>;
 }
 export const objectDigest = (value: unknown) => hitlDigest(value);
@@ -84,15 +86,27 @@ export async function projectLocks<T>(projects: HostProject[], callback: () => P
     for (const project of [...projects].sort((a, b) => a.id.localeCompare(b.id))) {
       const parent = join(project.workspace.path, '.aiwg/security');
       // Missing-workspace retirement intentionally holds only the host lock.
-      if (preimageExists(parent)) releases.push(await acquireDirectoryLock(join(parent, '.host-trust.lock'), { timeoutMs: 5000, reclaimDeadOwner: true }));
+      let recheck: () => void;
+      try { recheck = checkedAncestors(parent, accountPaths().account.uid); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue; throw error; }
+      // Pin acquisition, stale-owner handling and release to the same directory
+      // even if a workspace component is renamed while waiting for the lock.
+      const fd = openSync(parent, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+      releases.push(async () => closeSync(fd));
+      const opened = fstatSync(fd), named = requireDirectory(parent);
+      recheck();
+      if (opened.dev !== named.dev || opened.ino !== named.ino) throw new Error('HOST_CONTROL_DIRECTORY_CHANGED');
+      const lock = join('/proc/self/fd', String(fd), '.host-trust.lock');
+      for (const path of [lock, lock + '.recovery']) {
+        try { requireDirectory(path); }
+        catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+      }
+      releases.push(await acquireDirectoryLock(lock, { timeoutMs: 5000, reclaimDeadOwner: true }));
+      recheck();
     }
     return await callback();
   } finally { for (const release of releases.reverse()) await release(); }
 }
-function preimageExists(path: string) {
-  try { return !!accountPaths() && !!requireDirectory(path); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false; throw error; }
-}
-import { lstatSync } from 'node:fs';
 function requireDirectory(path: string) { const stat = lstatSync(path); if (!stat.isDirectory() || stat.isSymbolicLink() || stat.mode & 0o022) throw new Error('HOST_CONTROL_DIRECTORY_UNSAFE'); return stat; }
 export function sealOperation(prepared: PreparedOperation): void {
   prepared.plan.publications = prepared.files.map(file => ({ path: file.path, beforeDigest: file.before === null ? null : digest(file.before), afterDigest: file.after === null ? null : digest(file.after) }));
@@ -102,6 +116,7 @@ export function sealOperation(prepared: PreparedOperation): void {
 }
 export async function commitOperation(prepared: PreparedOperation, authorization: HostJournal['authorization']): Promise<HostOutput> {
   signingPreflight();
+  if (authorization.method === 'detached-human' && (prepared.plan.operation !== 'adopt' || !prepared.recheckLocked || !prepared.detachedPublication)) throw new Error('DETACHED_APPROVAL_REQUIRED');
   recheckOperationIdentity(prepared);
   await prepared.recheck();
   await prepared.beforeCommit?.();
@@ -118,7 +133,7 @@ export async function commitOperation(prepared: PreparedOperation, authorization
   if (canonicalBytes(registry).length > 1024 * 1024 || canonicalBytes(journal).length > 1024 * 1024
     || files.some(file => [file.before, file.after].some(bytes => bytes && bytes.length > 32 * 1024 * 1024))) throw new Error('REGISTRY_SIZE_LIMIT');
   initializeSecurityDirectory();
-  await writeRegistryTransaction({ registry, journal, withProjectLocks: callback => {
+  await writeRegistryTransaction({ registry, journal, detachedPublication: prepared.detachedPublication, withProjectLocks: callback => {
       for (const file of files) {
         const parents: string[] = []; let parent = dirname(file.path);
         while (true) {
@@ -129,7 +144,7 @@ export async function commitOperation(prepared: PreparedOperation, authorization
         for (const directory of parents) { mkdirSync(directory, { mode: 0o700 }); checkedAncestors(directory, paths.account.uid); }
       }
       return projectLocks(registry.projects.filter(p => plan.affectedProjects.some(a => a.projectId === p.id)), () => rebindConfigLocks(plan, registry, callback)); },
-    recheck: async () => { recheckOperationIdentity(prepared); await prepared.recheck(); await recheckPreimages(prepared); }, snapshotFiles: async () => {
+    recheck: async () => { recheckOperationIdentity(prepared); await prepared.recheck(); await recheckPreimages(prepared); prepared.recheckLocked?.(); }, snapshotFiles: async () => {
       for (let index = 0; index < files.length; index++) for (const side of ['before', 'after'] as const) {
         const bytes = files[index][side]; if (bytes !== null) atomicPublish(join(attempt, `${index}-${side}`), bytes, paths.account.uid);
       }

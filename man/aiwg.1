@@ -84,6 +84,14 @@ List every effect kind the verifier registry holds.
 Show ledger key IDs and public keys, provision the key in the host secret
 service, or rotate it. The private key is never printed.
 .TP
+.B effect keys adopt
+Adopt existing keys; a detached approval can authorize a planned adoption.
+See docs/cli/trust-reference.md for the adoption options and procedure.
+.TP
+.B effect decision plan|record|verify
+Plan an operator decision, record it with a detached approval signature, or
+verify an audit file. See docs/contracts/operator-decision-audit.v1.md.
+.TP
 .B effect recover-lock [--lock \fIname\fR --authorize]
 Inspect ledger locks, or remove a stale lock left by a dead writer and record
 the recovery. Live, reused and unverifiable owners are refused.

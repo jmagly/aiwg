@@ -20,7 +20,7 @@ import { assertArchiveIntact } from './history.js';
 import { LedgerSigningKey, parseLedgerPrivateKey, assertSigningNotAborted, type LedgerSigner } from '../keys.js';
 import { EffectLedgerError } from '../errors.js';
 import type { Session } from '../host.js';
-import type { HostProvider } from './schema-types.js';
+import type { HostProject, HostProvider } from './schema-types.js';
 import { registeredProcessTool } from './process-qualification.js';
 import { registeredProcessProvider } from '../registered-process.js';
 import { registeredTransitProvider } from '../registered-transit.js';
@@ -32,7 +32,7 @@ import { assertSourceQualification } from './source-qualification.js';
 import { assertCredentialKeySeparation } from './credential-key-separation.js';
 import { loadRegisteredNativeKey } from '../registered-native.js';
 const conflict = (reason: string) => new EffectLedgerError('integrity', reason, reason);
-export async function selectedProvider(session: Session, allowNoRing = false): Promise<{ provider: HostProvider; generation: string }> {
+export async function selectedProvider(session: Session, allowNoRing = false): Promise<{ provider: HostProvider; generation: string; project: HostProject; providers: readonly HostProvider[] }> {
   assertCaptureProviderAllowed();
   signingPreflight(session.env);
   const prospective = capturePreparationContext(session.projectDir);
@@ -90,7 +90,7 @@ export async function selectedProvider(session: Session, allowNoRing = false): P
   if (provider.kind === 'transit') registeredTransitCa(provider, registry);
   if (provider.kind === 'plugin') registeredProcessTool(provider, registry);
   if (!allowNoRing && !publicRing(session)) throw new EffectLedgerError('usage', `EXPLICIT_INIT_REQUIRED: ${shellCommand(['aiwg', 'effect', 'keys', 'init', '--workspace', session.projectDir, '--subsystem', session.scope.subsystem, '--expected-keyid', `sha256:${publicKeyFingerprint(provider.publicSpkiDer)}`, '--expected-registry-digest', context.digest, '--interactive'])}`, 'host-init-required');
-  return { provider, generation: context.digest };
+  return { provider, generation: context.digest, project, providers: registry.providers };
 }
 export function registeredStore(session: Session, role: 'current' | 'next', deferRingCheck = false): SecretStore {
   const unavailable = async (): Promise<never> => { signingPreflight(session.env); throw new EffectLedgerError('usage', 'Registered signing keys change only through the reviewed host enroll/rebind/init plan', 'host-key-mutation-required'); };

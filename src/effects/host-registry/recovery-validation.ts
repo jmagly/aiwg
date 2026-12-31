@@ -18,7 +18,7 @@ import { parsePublicJson } from '../../security/trust-public-io.js';
 import { inspectionProgress, validateNextBody } from '../../security/trust-authoring.js';
 import { accountPaths, checkedFile, digest } from './files.mjs';
 import { optionalPublic } from './inventory.js';
-import { directoryIdentity, sameDirectoryIdentity } from './identity.mjs';
+import { assertWorkspaceIdentity } from './workspace-identity.mjs';
 import { bootstrapCurrentTrustRoot } from './current-root.js';
 import { parsePublicTrustState } from './trust-state.js';
 import { administrativeReadiness } from './administrative.js';
@@ -77,8 +77,7 @@ export async function recheckRecoveryCandidates(journal: HostJournal, before: Ho
     }
     const project = registry.projects.find(project => project.id === affected.projectId) ?? old;
     if (!project) throw new Error('RECOVERY_PROJECT_MISSING');
-    if (!sameDirectoryIdentity(project.workspace, directoryIdentity(project.workspace.path)) || !sameDirectoryIdentity(project.artifactRoot, directoryIdentity(project.artifactRoot.path))
-      || project.gitDir && !sameDirectoryIdentity(project.gitDir, directoryIdentity(project.gitDir.path))) throw new Error('RECOVERY_PROJECT_IDENTITY_CHANGED');
+    assertWorkspaceIdentity(project);
     const layers = (await loadHitlLayers(project.workspace.path, { readConfig: async root => {
       const bytes = candidateBytes(getConfigPath(root)); return bytes ? parsePublicJson(bytes) as AiwgConfig : null;
     } })).layers;
