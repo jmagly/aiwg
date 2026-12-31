@@ -1,6 +1,6 @@
 # Agent Scaffolding Templates
 
-Ready-to-use templates for creating production-grade agents following the [Agent Design Bible](../../docs/frameworks/sdlc-complete/agent-design.md).
+Ready-to-use templates for creating production-grade agents following the [Agent Design Bible](https://github.com/jmagly/aiwg/blob/main/docs/frameworks/sdlc-complete/agent-design.md).
 
 ## Template Selection Guide
 

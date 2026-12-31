@@ -1,7 +1,7 @@
 # ops-complete Quickstart
 
 > **First time using AIWG?** Begin with [Install, Connect, and
-Verify](../../../../../docs/getting-started/install-connect-verify.md). This guide assumes AIWG is already installed and connected
+Verify](https://github.com/jmagly/aiwg/blob/main/docs/getting-started/install-connect-verify.md). This guide assumes AIWG is already installed and connected
 to the target project.
 
 Use ops-complete when a repository needs runbooks, fleet inventory, incident

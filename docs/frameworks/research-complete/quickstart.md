@@ -1,7 +1,7 @@
 # Research Framework Quickstart
 
 > **First time using AIWG?** Begin with [Install, Connect, and
-Verify](../../getting-started/install-connect-verify.md). This guide assumes AIWG is already installed and connected
+Verify](https://github.com/jmagly/aiwg/blob/main/docs/getting-started/install-connect-verify.md). This guide assumes AIWG is already installed and connected
 to the target project.
 
 Use the research framework when you want an AI assistant to keep sources,
