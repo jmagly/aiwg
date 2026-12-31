@@ -1,27 +1,29 @@
 /** Rehearsal answers are evidence only. The private host receipt holds the
  * reviewed text. Each public record commits to the entire batch and its position. */
-import { lstatSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createDecisionRecord, OPERATOR_DECISION_SCHEMA, verifyDecisionChain, withDecisionProof,
   type OperatorDecisionRecord } from '../audit/operator-decision.js';
 import { redactText } from '../governance/redaction.js';
-import { canonicalJson, isRecord } from '../security/artifact-trust.js';
+import { canonicalJson, isRecord, publicKeyFingerprint } from '../security/artifact-trust.js';
 import { auditLimit, pinDecisionAudit, readDecisionFile } from './decision-audit-file.js';
 import { approvalReceipt, assertApprovalWindow, assertDetachedHost, canonicalApprovalBytes, consumeDecisionApproval, createHumanApproval,
   verifyHumanApproval, withApprovalAuthority, type ApprovalReceipt, type HumanApprovalPlan } from './detached-human-approval.js';
 import { integrityError, usageError } from './errors.js';
 import { openLedger, type Session } from './host.js';
+import { signingPreflight } from './host-registry/environment.mjs';
 import { assertAccount, checkedFile, missing } from './host-registry/files.mjs';
 import { parseProtectedJson } from './host-registry/json.mjs';
-import { withRegistryLock } from './host-registry/lock.mjs';
 import { selectedProvider } from './host-registry/selection.js';
+import { readRegistry, withRegistryLock } from './host-registry/store.mjs';
+import { assertWorkspaceIdentity } from './host-registry/workspace-identity.mjs';
 import { sha256Digest } from './identity.js';
 import { activeKey, checkSignature } from './keyring.js';
 import { signVerifiedPae } from './keys.js';
 import { containsRestrictedMaterial } from './redaction.js';
 import { assertSigningKeyActive, assertSigningState, requireKeyring } from './signing-state.js';
 import { withLedgerLock } from './store.js';
-import type { EffectKeyring, EffectScope } from './types.js';
+import type { EffectScope } from './types.js';
 
 const purpose = 'effect.decision.record';
 const payloadType = 'application/vnd.aiwg.operator-decision.v1+json';
@@ -102,14 +104,11 @@ export function readDecisionAudit(session: Session, name: string, allowMissing =
   try {
     bytes = readDecisionFile(file, auditLimit, kind, allowMissing);
   } catch (error) {
-    // Legacy readers followed links. Keep the bounded regular-file checks and
-    // never use the resolved target as a signed destination.
+    // Legacy chains may use links or writable directories. Keep bounded
+    // regular-file checks and never accept signed records on this path.
     try {
-      const target = realpathSync(file);
-      if (target !== file) {
-        const records = decodeAudit(readDecisionFile(target, auditLimit, 'external'));
-        if (!hasSignedMarkers(records)) return { file, records };
-      }
+      const records = decodeAudit(readDecisionFile(realpathSync(file), auditLimit, 'external'));
+      if (!hasSignedMarkers(records)) return { file, records };
     } catch { /* Preserve the original path failure. */ }
     throw error;
   }
@@ -124,7 +123,9 @@ async function enrolled(session: Session) {
   // The project keyring alone is never a production trust anchor.
   const selected = session.deps.keyStore ? undefined : await selectedProvider(session);
   if (selected && selected.provider.publicSpkiDer !== key.publicKey) throw refuse('decision-signer-untrusted');
-  return { ledger, ring, key, generation: selected?.generation };
+  const routineKeys = new Set(ring.keys.map(entry => entry.keyid));
+  for (const provider of selected?.providers ?? []) routineKeys.add(`sha256:${publicKeyFingerprint(provider.publicSpkiDer)}`);
+  return { ledger, ring, key, selected, routineKeys };
 }
 
 // Public preflight refuses a locked registry. Compare its validated generation
@@ -141,13 +142,15 @@ async function fenceRegistry(generation: string | undefined, commit: () => void)
   });
 }
 
-function checkDetails(plan: Plan, scope: EffectScope, file: string, ring: EffectKeyring) {
+type Enrollment = Awaited<ReturnType<typeof enrolled>>;
+
+function checkDetails(plan: Plan, scope: EffectScope, file: string, { routineKeys }: Enrollment) {
   const d = plan.details;
   const humanKey = 'sha256:' + plan.approverKeyId;
   if (!isRecord(d) || Object.keys(d).length !== 8 || d.rehearsalOnly !== true || d.reversible !== true
     || d.destination !== file || typeof d.input !== 'string' || !isRecord(d.scope) || canonicalJson(d.scope) !== canonicalJson(scope)
     || typeof d.signerKeyId !== 'string' || (d.priorHead !== null && typeof d.priorHead !== 'string')
-    || d.signerKeyId === humanKey || ring.keys.some(key => key.keyid === humanKey)) throw refuse('decision-binding');
+    || d.signerKeyId === humanKey || routineKeys.has(humanKey)) throw refuse('decision-binding');
   try { answers(d.answers); } catch { throw refuse('decision-binding'); }
 }
 
@@ -163,10 +166,10 @@ function projection(plan: Plan, batch: string, index: number, timestamp: string,
   }, previous);
 }
 
-function validateBatch(session: Session, file: string, ring: EffectKeyring, receipt: Receipt, previous: string | null) {
+function validateBatch(session: Session, file: string, enrollment: Enrollment, receipt: Receipt, previous: string | null) {
   const { plan, signature, at, result } = receipt;
   verifyHumanApproval(plan, signature, purpose, realpathSync(session.projectDir), Date.parse(at), session.deps.approvalTestHost);
-  checkDetails(plan, session.scope, file, ring);
+  checkDetails(plan, session.scope, file, enrollment);
   const d = plan.details;
   if (d.priorHead !== previous || !Array.isArray(result) || result.length !== d.answers.length) throw refuse('decision-batch');
   const batch = digest({ plan, signature });
@@ -175,7 +178,7 @@ function validateBatch(session: Session, file: string, ring: EffectKeyring, rece
     const body = projection(plan, batch, index, at, previous);
     const proof = { index, nonce: plan.nonce, signature: record.proof.signature };
     if (canonicalJson(record) !== canonicalJson(withDecisionProof(body, proof))
-      || checkSignature(ring, d.signerKeyId, proof.signature, payloadType, canonicalApprovalBytes(body), at) !== 'ok') {
+      || checkSignature(enrollment.ring, d.signerKeyId, proof.signature, payloadType, canonicalApprovalBytes(body), at) !== 'ok') {
       throw refuse('decision-signature');
     }
     previous = record.record_hash;
@@ -194,10 +197,10 @@ export async function verifyOperatorDecisions(session: Session, file: string, re
   projectFile(project, file, true);
   // Report missing evidence even on a host with no account registry yet.
   assertDetachedHost(session.env);
-  let ring: EffectKeyring | undefined;
+  let enrollment: Enrollment | undefined;
   for (const { receipt, previous } of priorBatches(session, project, records)) {
-    ring ??= (await enrolled(session)).ring;
-    validateBatch(session, file, ring, receipt, previous);
+    enrollment ??= await enrolled(session);
+    validateBatch(session, file, enrollment, receipt, previous);
   }
   return { ok: true, signed: true };
 }
@@ -227,7 +230,8 @@ async function priorRecords(session: Session, file: string, records: OperatorDec
 }
 
 export async function planDecisions(session: Session, input: string, out: string, approverKeyId?: string) {
-  const { key, ring, ledger } = await enrolled(session);
+  const enrollment = await enrolled(session);
+  const { key, ring, ledger } = enrollment;
   assertSigningKeyActive(ring, key, ledger.now());
   const project = realpathSync(session.projectDir);
   const destination = projectFile(project, out, true);
@@ -240,7 +244,7 @@ export async function planDecisions(session: Session, input: string, out: string
     scope: session.scope, input: source, answers: readAnswers(source), rehearsalOnly: true, reversible: true,
     signerKeyId: key.keyid, destination, priorHead: prior.at(-1)?.record_hash ?? null,
   }, now(session), approverKeyId, session.deps.approvalTestHost);
-  checkDetails(plan, session.scope, destination, ring);
+  checkDetails(plan, session.scope, destination, enrollment);
   return plan;
 }
 
@@ -252,16 +256,31 @@ export async function recordDecisions(session: Session, planPath: string, approv
   const signature = readDecisionFile(resolve(project, approval), 1024, 'external').toString('utf8').trim();
   const file = projectFile(project, out, true);
   const test = session.deps.approvalTestHost;
-  const { ledger, ring, key, generation } = await enrolled(session);
+  // Public enrollment reads refuse any lock. Only recording may run the
+  // registry's dead-owner recovery, which still refuses pending journals.
+  if (!session.deps.keyStore && existsSync(assertAccount().lock)) {
+    signingPreflight(session.env);
+    await readRegistry();
+  }
+  const enrollment = await enrolled(session);
+  const { ledger, ring, key, selected } = enrollment;
   const checkInputs = () => {
     assertDetachedHost(session.env);
-    checkDetails(plan, session.scope, file, ring);
+    checkDetails(plan, session.scope, file, enrollment);
     if (plan.details.signerKeyId !== key.keyid || canonicalJson(readAnswers(projectFile(project, plan.details.input)))
       !== canonicalJson(plan.details.answers)) throw refuse('decision-input-changed');
   };
   const checkPublication = () => {
     checkInputs();
     verifyHumanApproval(plan, signature, purpose, project, now(session), test);
+    if (selected) {
+      let current: string;
+      try {
+        assertWorkspaceIdentity(selected.project);
+        current = realpathSync(session.projectDir);
+      } catch { throw refuse('decision-workspace-changed'); }
+      if (current !== project || selected.project.workspace.path !== project) throw refuse('decision-workspace-changed');
+    }
     // No asynchronous work or I/O between this clock sample and rename.
     const at = now(session);
     assertApprovalWindow(plan, at);
@@ -272,7 +291,7 @@ export async function recordDecisions(session: Session, planPath: string, approv
     const result = await consumeDecisionApproval<Details, Signed[]>({
       plan, signature, purpose, project, now: () => now(session), test,
       async prepare(at) {
-        checkDetails(plan, session.scope, file, ring);
+        checkDetails(plan, session.scope, file, enrollment);
         const prior = await priorRecords(session, file, decodeAudit(audit.read()));
         let previous = prior.at(-1)?.record_hash ?? null;
         if (previous !== plan.details.priorHead) throw refuse('decision-stale-head');
@@ -301,24 +320,24 @@ export async function recordDecisions(session: Session, planPath: string, approv
         if (!Array.isArray(rows) || !rows.length) throw refuse('decision-batch');
         if (canonicalJson(records.slice(-rows.length)) !== canonicalJson(rows)) return false;
         const prior = await priorRecords(session, file, records.slice(0, -rows.length));
-        validateBatch(session, file, ring, receipt, prior.at(-1)?.record_hash ?? null);
+        validateBatch(session, file, enrollment, receipt, prior.at(-1)?.record_hash ?? null);
         return audit.read()?.equals(bytes) === true;
       },
       async publish(receipt) {
         const bytes = audit.read();
         const prior = await priorRecords(session, file, decodeAudit(bytes));
-        validateBatch(session, file, ring, receipt, prior.at(-1)?.record_hash ?? null);
+        validateBatch(session, file, enrollment, receipt, prior.at(-1)?.record_hash ?? null);
         const contents = prior.concat(receipt.result).map(canonicalJson).join('\n') + '\n';
         await audit.publish(bytes, contents, commit => withLedgerLock(ledger.paths(), 'keyring', ledger.lockTimeoutMs, async () => {
           await assertSigningState(ledger, ring, key);
-          await fenceRegistry(generation, () => withApprovalAuthority(test, () => {
+          await fenceRegistry(selected?.generation, () => withApprovalAuthority(test, () => {
             // Staging may have overlapped revocation of any earlier approver.
             for (const batch of priorBatches(session, project, prior)) {
-              validateBatch(session, file, ring, batch.receipt, batch.previous);
+              validateBatch(session, file, enrollment, batch.receipt, batch.previous);
             }
             commit(checkPublication);
           }));
-        }));
+        }, { reclaimDeadOwner: true }));
       },
     });
     return result.map(record => ({ operatorDecisionEventId: record.event_id, operatorDecisionRecordHash: record.record_hash }));

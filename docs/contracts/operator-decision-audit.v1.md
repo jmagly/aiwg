@@ -166,14 +166,28 @@ executes no answers and cannot authorize production or key adoption.
 
 ### Shared approval contract (#5173 and #5174)
 
-Both `effect.keys.adopt` and `effect.decision.record` use the shared
-`createHumanApproval` and `verifyHumanApproval` helpers in
-`src/effects/detached-human-approval.ts`. The v1 envelope adds **required**
-top-level string `hostId` alongside `host` (hostname) and `account` (numeric UID).
-It is the exact top-level `hostId` in `/etc/aiwg/human-approvers.json`,
-32 random bytes encoded as 64 lowercase hex digits without a prefix. Generate it
-once on the host, retain it across key changes and pin it independently for
-review. Missing, malformed or mismatched IDs are refused. Regenerate and
+Both purposes use the same administrator policy, private replay directory and
+`canonicalApprovalBytes` encoder in `src/effects/detached-human-approval.ts`.
+Each plan binds the purpose, hostname (`host`), `hostId`, account, project,
+approver key ID, nonce, validity window and operation details. Adoption generates
+a UUIDv4 nonce. Decision recording uses 32 random bytes encoded as 64 lowercase
+hex digits.
+
+| Purpose | Create and verify | `account` | `project` and `details` |
+| --- | --- | --- | --- |
+| `effect.keys.adopt` | `createAdoptionApproval`, `verifyAdoptionApproval` | Object with numeric `uid` and home directory `homedir` | Registry project ID and the frozen adoption plan, providers and write paths |
+| `effect.decision.record` | `createHumanApproval`, `verifyHumanApproval` | Numeric UID | Absolute workspace path and the rehearsal answers, scope, signer, input, destination and prior audit head |
+
+The signed bytes are the canonical `aiwg.detached-human-approval.v1` envelope
+in UTF-8, with object keys recursively sorted by UTF-16 code unit, array order
+preserved, JSON scalar encoding, no whitespace between tokens and no trailing
+newline. Non-JSON values are rejected. Sign those bytes directly with Ed25519.
+The approval file is standard padded base64 of the raw 64-byte signature.
+
+The plan's required `hostId` must match the top-level `hostId` in
+`/etc/aiwg/human-approvers.json`. Encode 32 random bytes as 64 lowercase hex
+digits without a prefix. Generate the ID once on the host, retain it across
+key changes and pin it independently for review. Missing, malformed or mismatched IDs are refused. Regenerate and
 re-sign plans made before this change. Only the explicitly listed purposes
 are authorized for each key. The example enables decision recording alone.
 If [detached key adoption](../cli/trust-reference.md#detached-file-key-adoption)
@@ -229,11 +243,6 @@ openssl pkeyutl -sign -rawin -inkey human-private.pem -in plan.bytes -out approv
 openssl base64 -A -in approval.bin -out approval.sig
 ```
 
-The signed bytes are the canonical `aiwg.detached-human-approval.v1` envelope
-in UTF-8, with object keys recursively sorted by UTF-16 code unit, array order
-preserved, JSON scalar encoding, no whitespace between tokens and no trailing
-newline. Non-JSON values are rejected. Sign those bytes directly with Ed25519.
-The approval file is standard padded base64 of the raw 64-byte signature.
 Return only `approval.sig` to the recording host.
 
 ```sh

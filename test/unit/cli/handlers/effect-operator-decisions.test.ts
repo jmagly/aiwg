@@ -2,10 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { acquireDirectoryLock } from '../../../../src/artifacts/prebuilt-build-lock.js';
+import { accountPaths } from '../../../../src/effects/host-registry/files.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registryKeysCommand } from '../../../../src/cli/handlers/effect-registry.js';
 import { byteDigest } from '../../../../src/effects/host-registry/inventory.js';
-import { readRegistry } from '../../../../src/effects/host-registry/store.mjs';
+import { readRegistry, withRegistryLock } from '../../../../src/effects/host-registry/store.mjs';
 import { generateLedgerKeySecret } from '../../../../src/effects/keys.js';
 import { installHostRegistryUnitAccount } from '../../../helpers/host-registry-account.mjs';
 import { JsonlOperatorDecisionStore, verifyDecisionChain, withDecisionProof } from '../../../../src/audit/operator-decision.js';
@@ -54,6 +57,7 @@ beforeEach(async () => {
   write(local('answers.json'), answers);
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   restoreAccount();
   rmSync(env.root, { recursive: true, force: true });
 });
@@ -166,7 +170,7 @@ describe('detached operator decisions', () => {
       const original = path + '.old';
       if (existsSync(path)) renameSync(path, original);
       else write(original, {});
-      if (kind === 'fifo') expect(spawnSync('mkfifo', [path]).status).toBe(0);
+      if (kind === 'fifo') expect(spawnSync('mkfifo', [path], { timeout: 3000 }).status).toBe(0);
       if (kind === 'symlink') symlinkSync(original, path);
       if (kind === 'hardlink') linkSync(original, path);
       if (kind === 'oversize') { write(path, {}); truncateSync(path, limit + 1); }
@@ -365,7 +369,7 @@ describe('detached operator decisions', () => {
           if (change === 'expire') env.clock.now = Date.parse(plan.expiresAt);
           if (change === 'revoke') install({ revoked: true });
           if (change === 'administration') {
-            const locked = spawnSync('/usr/bin/flock', ['-xn', '3'], { stdio: ['ignore', 'ignore', 'ignore', dir] });
+            const locked = spawnSync('/usr/bin/flock', ['-xn', '3'], { timeout: 3000, stdio: ['ignore', 'ignore', 'ignore', dir] });
             expect(locked.status).toBe(0);
           }
         }
@@ -387,7 +391,7 @@ describe('detached operator decisions', () => {
       if (existsSync(join(env.ledgerDir(), 'locks/keyring.lock'))) {
         const dir = openSync(env.root, 'r');
         try {
-          const exclusive = spawnSync('/usr/bin/flock', ['-xn', '3'], { stdio: ['ignore', 'ignore', 'ignore', dir] });
+          const exclusive = spawnSync('/usr/bin/flock', ['-xn', '3'], { timeout: 3000, stdio: ['ignore', 'ignore', 'ignore', dir] });
           if (exclusive.status === 1) {
             if (observedSharedLock) return Date.parse(plan.expiresAt);
             observedSharedLock = true;
@@ -448,6 +452,13 @@ describe('detached operator decisions', () => {
       expect((await env.run(verify)).json).toMatchObject({ signed: true, records: 25 });
       expect((await env.run(record)).exitCode).toBe(6);
     }
+  });
+
+  it('refuses an expired first submission without creating replay state', async () => {
+    const plan = await preview();
+    env.clock.now = Date.parse(plan.expiresAt);
+    expect((await env.run(record)).json.error.reason).toBe('approval-binding');
+    expect(existsSync(state())).toBe(false);
   });
 
   it('rejects setup consent, changed plans, input, destination, expired and revoked approvals', async () => {
@@ -535,48 +546,132 @@ describe('detached operator decisions', () => {
     expect(existsSync(audit())).toBe(false);
   });
 
-  it('uses a registered signer in an isolated host account without a terminal or injected key store', async () => {
+  async function registeredPlan() {
     vi.stubEnv('AIWG_CONFIG', join(env.root, '.config/aiwg'));
+    const cwd = join(env.root, 'enrolled');
+    mkdirSync(join(cwd, '.aiwg'), { recursive: true, mode: 0o700 });
+    const path = join(env.root, 'routine');
+    writeFileSync(path, generateLedgerKeySecret(), { mode: 0o600 });
+    const config = Buffer.from(JSON.stringify({ effects: { tenant: 'local', project: 'example', keyProvider: { type: 'file', path } } }));
+    writeFileSync(join(cwd, '.aiwg/aiwg.config'), config, { mode: 0o600 });
+    const bootstrap = async (args: string[]) => {
+      const result = await registryKeysCommand({ cwd, args: ['keys', ...args, '--interactive'] } as any, {}, { confirm: async () => {} });
+      expect(result?.exitCode, result?.message).toBe(0);
+    };
+    await bootstrap(['adopt', '--workspace', cwd, '--tenant', 'local', '--project', 'example', '--expected-config-digest', byteDigest(config),
+      '--expected-registry-digest', 'absent', '--trust', 'none', '--subsystem', 'review', '--dormant', '--subsystem', 'job', '--dormant',
+      '--subsystem', 'delivery', '--dormant', '--subsystem', 'custom', '--id', 'fixture-custom', '--kind', 'file', '--path', path, '--confirm-loaded-key']);
+    await bootstrap(['init', '--workspace', cwd, '--subsystem', 'custom', '--expected-registry-digest', (await readRegistry()).digest]);
+    const run = (args: string[], clock = Date.now) => env.run([...args, '--project-dir', cwd, '--subsystem', 'custom'],
+      { keyStore: undefined, clock, lockTimeoutMs: 500 });
+    write(join(cwd, 'answers.json'), answers);
+    const plan = await run(planArgs);
+    expect(plan.exitCode, plan.raw).toBe(0);
+    write(join(cwd, 'plan'), plan.json);
+    writeFileSync(join(cwd, 'approval'), sign(null, Buffer.from(plan.raw), human.privateKey).toString('base64'));
+    return { cwd, path, run, nonce: plan.json.nonce };
+  }
+
+  it('recovers both publication locks after a recorder dies immediately before audit rename', async () => {
+    const { cwd, run, nonce } = await registeredPlan();
+    const fixture = fileURLToPath(new URL('../../../fixtures/host-registry/decision-record-crash.mjs', import.meta.url));
+    const child = spawnSync(process.execPath, [fixture, env.root, ...record, '--subsystem', 'custom'], {
+      cwd, encoding: 'utf8', timeout: 15000, env: { HOME: env.root, TMPDIR: env.root, PATH: '/usr/bin' },
+    });
+    expect(child.signal, child.stderr + child.stdout).toBe('SIGKILL');
+    const keyring = join(cwd, '.aiwg/effects/custom/locks/keyring.lock');
+    expect(readFileSync(join(keyring, 'owner'), 'utf8').split(':')[0]).toBe(String(child.pid));
+    expect(JSON.parse(readFileSync(accountPaths().lock, 'utf8')).pid).toBe(child.pid);
+    const receipt = () => JSON.parse(readFileSync(join(state(), nonce + '.json'), 'utf8'));
+    const prepared = receipt();
+    expect(prepared.complete).toBe(false);
+    expect(existsSync(join(cwd, 'audit.jsonl'))).toBe(false);
+    const result = await run(record);
+    expect(result.exitCode, result.raw).toBe(0);
+    expect(receipt()).toEqual({ ...prepared, complete: true });
+    expect(await new JsonlOperatorDecisionStore(join(cwd, 'audit.jsonl')).read()).toEqual(prepared.result);
+    expect((await run(verify)).json).toMatchObject({ signed: true, records: 25 });
+    expect(existsSync(keyring)).toBe(false);
+    expect(existsSync(accountPaths().lock)).toBe(false);
+  });
+
+  it('waits for a live registry owner before enrollment', async () => {
+    const { cwd, run } = await registeredPlan();
+    const paths = accountPaths();
+    let pending: ReturnType<typeof run>;
+    await withRegistryLock(paths, async assertOwned => {
+      pending = run(record);
+      await vi.waitFor(() => expect(readdirSync(paths.security).some(name => name.includes('.candidate-'))).toBe(true));
+      assertOwned();
+      expect(existsSync(join(cwd, 'audit.jsonl'))).toBe(false);
+    });
+    expect((await pending!).exitCode).toBe(0);
+  });
+
+  it('leaves a live keyring lock intact until its owner releases it', async () => {
+    await preview();
+    const lock = join(env.ledgerDir(), 'locks/keyring.lock');
+    const release = await acquireDirectoryLock(lock);
     try {
-      const cwd = join(env.root, 'enrolled');
-      mkdirSync(join(cwd, '.aiwg'), { recursive: true, mode: 0o700 });
-      const path = join(env.root, 'routine');
-      writeFileSync(path, generateLedgerKeySecret(), { mode: 0o600 });
-      const config = Buffer.from(JSON.stringify({ effects: { tenant: 'local', project: 'example', keyProvider: { type: 'file', path } } }));
-      writeFileSync(join(cwd, '.aiwg/aiwg.config'), config, { mode: 0o600 });
-      const bootstrap = async (args: string[]) => {
-        const result = await registryKeysCommand({ cwd, args: ['keys', ...args, '--interactive'] } as any, {}, { confirm: async () => {} });
-        expect(result?.exitCode, result?.message).toBe(0);
-      };
-      await bootstrap(['adopt', '--workspace', cwd, '--tenant', 'local', '--project', 'example', '--expected-config-digest', byteDigest(config),
-        '--expected-registry-digest', 'absent', '--trust', 'none', '--subsystem', 'review', '--dormant', '--subsystem', 'job', '--dormant',
-        '--subsystem', 'delivery', '--dormant', '--subsystem', 'custom', '--id', 'fixture-custom', '--kind', 'file', '--path', path, '--confirm-loaded-key']);
-      await bootstrap(['init', '--workspace', cwd, '--subsystem', 'custom', '--expected-registry-digest', (await readRegistry()).digest]);
-      const run = (args: string[]) => env.run([...args, '--project-dir', cwd, '--subsystem', 'custom'], { keyStore: undefined, clock: Date.now });
-      write(join(cwd, 'answers.json'), answers);
-      const plan = await run(planArgs);
-      expect(plan.exitCode, plan.raw).toBe(0);
-      write(join(cwd, 'plan'), plan.json);
-      writeFileSync(join(cwd, 'approval'), sign(null, Buffer.from(plan.raw), human.privateKey).toString('base64'));
-      const result = await run(record);
-      expect(result.exitCode, result.raw).toBe(0);
-      expect((await run(verify)).json).toMatchObject({ signed: true, records: 25 });
-      const alias = join(env.root, 'registered-alias');
-      symlinkSync(cwd, alias);
-      for (const args of [verify, combinedVerify]) {
-        const checked = await env.run([...args, '--project-dir', alias, '--subsystem', 'custom'], { keyStore: undefined, clock: Date.now });
-        expect(checked.exitCode, checked.raw).toBe(0);
-        expect((checked.json.decisions ?? checked.json).signed).toBe(true);
+      const owner = readFileSync(join(lock, 'owner'));
+      const result = await env.run(record, { lockTimeoutMs: 50 });
+      expect(result.json.error.reason).toBe('lock-timeout');
+      expect(readFileSync(join(lock, 'owner'))).toEqual(owner);
+      expect(existsSync(audit())).toBe(false);
+    } finally { await release(); }
+    expect((await env.run(record)).exitCode).toBe(0);
+  });
+
+  it.each(['.git', '.aiwg-location'])('refuses %s changes under the publication locks', async route => {
+    const { cwd, run } = await registeredPlan();
+    let changed = false;
+    const result = await run(record, () => {
+      if (!changed && existsSync(accountPaths().lock)) {
+        changed = true;
+        writeFileSync(join(cwd, route), (route === '.git' ? 'gitdir: ' : '') + env.artifacts + '\n');
       }
-      writeFileSync(path, generateLedgerKeySecret());
-      const next = await run(planArgs);
-      expect(next.exitCode, next.raw).toBe(0);
-      write(join(cwd, 'plan'), next.json);
-      writeFileSync(join(cwd, 'approval'), sign(null, Buffer.from(next.raw), human.privateKey).toString('base64'));
-      expect((await run(record)).exitCode).not.toBe(0);
-      renameSync(join(env.root, '.config'), join(env.root, 'saved-config'));
-      expect((await run(verify)).json).toMatchObject({ exitCode: 6, reason: 'decision-receipt' });
-    } finally { vi.unstubAllEnvs(); }
+      return Date.now();
+    });
+    expect(changed).toBe(true);
+    expect(result.exitCode, result.raw).toBe(6);
+    expect(result.json.error.reason).toBe('decision-workspace-changed');
+    expect(existsSync(join(cwd, 'audit.jsonl'))).toBe(false);
+    rmSync(join(cwd, route));
+    expect((await run(record)).exitCode).toBe(0);
+  });
+
+  it('refuses a human key registered as another host provider', async () => {
+    const { run } = await registeredPlan();
+    const { registry } = await readRegistry();
+    registry.providers.push({ ...registry.providers[0], id: 'other-routine', path: join(env.root, 'other-routine'),
+      publicSpkiDer: human.publicKey.export({ type: 'spki', format: 'der' }).toString('base64') });
+    write(accountPaths().registry, registry);
+    for (const args of [planArgs, record]) {
+      const result = await run(args);
+      expect(result.json.error.reason, result.raw).toBe('decision-binding');
+    }
+  });
+
+  it('uses a registered signer in an isolated host account without a terminal or injected key store', async () => {
+    const { cwd, path, run } = await registeredPlan();
+    const result = await run(record);
+    expect(result.exitCode, result.raw).toBe(0);
+    expect((await run(verify)).json).toMatchObject({ signed: true, records: 25 });
+    const alias = join(env.root, 'registered-alias');
+    symlinkSync(cwd, alias);
+    for (const args of [verify, combinedVerify]) {
+      const checked = await env.run([...args, '--project-dir', alias, '--subsystem', 'custom'], { keyStore: undefined, clock: Date.now });
+      expect(checked.exitCode, checked.raw).toBe(0);
+      expect((checked.json.decisions ?? checked.json).signed).toBe(true);
+    }
+    writeFileSync(path, generateLedgerKeySecret());
+    const next = await run(planArgs);
+    expect(next.exitCode, next.raw).toBe(0);
+    write(join(cwd, 'plan'), next.json);
+    writeFileSync(join(cwd, 'approval'), sign(null, Buffer.from(next.raw), human.privateKey).toString('base64'));
+    expect((await run(record)).exitCode).not.toBe(0);
+    renameSync(join(env.root, '.config'), join(env.root, 'saved-config'));
+    expect((await run(verify)).json).toMatchObject({ exitCode: 6, reason: 'decision-receipt' });
   });
 
   it('reads v1 chains as unsigned and refuses mixed writes', async () => {
@@ -587,6 +682,13 @@ describe('detached operator decisions', () => {
     expect((await env.run(verify)).json).toMatchObject({ ok: true, signed: false });
     expect((await env.run(['verify', '--with-decisions', audit(), '--format', 'text'])).raw).toContain('decision links (unsigned)');
     expect((await env.run(planArgs)).exitCode).toBe(6);
+    chmodSync(env.project, 0o770);
+    for (const args of [verify, combinedVerify]) {
+      const result = await env.run(args);
+      expect(result.exitCode, result.raw).toBe(0);
+      expect((result.json.decisions ?? result.json).signed).toBe(false);
+    }
+    chmodSync(env.project, 0o700);
     const target = join(env.root, 'legacy.jsonl');
     renameSync(audit(), target);
     symlinkSync(target, audit());

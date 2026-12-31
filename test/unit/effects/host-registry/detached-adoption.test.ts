@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { registryKeysCommand } from '../../../../src/cli/handlers/effect-registry.js';
-import { approvalStatePath, canonicalApprovalBytes, consumeHumanApproval, consumeDecisionApproval, createHumanApproval } from '../../../../src/effects/detached-human-approval.js';
+import { approvalStatePath, canonicalApprovalBytes, consumeHumanApproval, consumeDecisionApproval, createAdoptionApproval, createHumanApproval } from '../../../../src/effects/detached-human-approval.js';
 import { runtime } from '../../../../src/effects/host-registry/runtime.mjs';
 import { registryStatus } from '../../../../src/effects/host-registry/status.js';
 import { accountPaths, digest } from '../../../../src/effects/host-registry/files.mjs';
@@ -70,8 +70,10 @@ async function review() {
   return plan;
 }
 const apply = (...extra: string[]) => run(['--apply-plan', join(home, 'plan'), '--approval', join(home, 'sig'), ...extra]);
-function existing() {
-  const root = signedRoot(authorizationRoot()), pin = sha256(root);
+function existing(expiresAt?: string) {
+  const candidate = authorizationRoot();
+  if (expiresAt) candidate.signed.expiresAt = candidate.signed.delegations[0].expiresAt = expiresAt;
+  const root = signedRoot(candidate), pin = sha256(root);
   const path = join(workspace, '.aiwg/security/artifact-trust-root.json');
   const state = join(workspace, '.aiwg/security/artifact-trust-state.json');
   write(path, root);
@@ -88,6 +90,8 @@ it('shares one policy and replay directory without exchanging adoption and decis
   policy({ purposes: ['effect.keys.adopt', purpose] });
   const adoption = await review();
   const decision = createHumanApproval(purpose, workspace, {}, Date.now(), undefined, test);
+  expect(adoption).toMatchObject({ account: { uid: process.getuid!(), homedir: home }, project: adoption.details.project.id });
+  expect(decision).toMatchObject({ account: process.getuid!(), project: workspace });
   expect(decision.hostId).toBe(adoption.hostId);
   expect(decision.approverKeyId).toBe(adoption.approverKeyId);
   const signature = sign(null, canonicalApprovalBytes(decision), human).toString('base64');
@@ -180,7 +184,7 @@ it('refuses changed config, malformed signatures and writable policy ancestors',
 });
 it('rejects a spent nonce even before registry publication', async () => {
   const plan = await review();
-  consumeHumanApproval(plan, save(plan), plan.purpose, plan.project, anchor);
+  consumeHumanApproval(plan, save(plan), plan.purpose, plan.project, workspace, anchor);
   expect((await apply()).message).toContain('HUMAN_APPROVAL_ALREADY_USED');
   expect(fs.existsSync(accountPaths().registry)).toBe(false);
 });
@@ -244,7 +248,7 @@ it('clears inherited setgid on newly created approval state', async () => {
   const plan = await review(), parent = dirname(approvalStatePath(plan.nonce));
   fs.mkdirSync(dirname(parent), { recursive: true, mode: 0o700 });
   fs.chmodSync(dirname(parent), 0o2700);
-  consumeHumanApproval(plan, save(plan), plan.purpose, plan.project, anchor);
+  consumeHumanApproval(plan, save(plan), plan.purpose, plan.project, workspace, anchor);
   expect(fs.statSync(parent).mode & 0o7777).toBe(0o700);
 });
 
@@ -334,8 +338,14 @@ it('rejects unsafe policy paths, key permissions, source drift and redirected st
 });
 it('denies workers and alternate trust or interactive overrides before consumption', async () => {
   const plan = await review();
-  for (const name of ['AIWG_ROLE_BOUNDARY', 'AIWG_WORKER_INVOCATION_ID', 'AIWG_CONFINED', 'AIWG_WORKER_GROUP', 'AIWG_WORKER_WORKSPACE', 'AIWG_WORKER']) {
+  for (const name of ['AIWG_ROLE_BOUNDARY', 'AIWG_WORKER_INVOCATION_ID', 'AIWG_CONFINED', 'AIWG_WORKER_GROUP', 'AIWG_WORKER_WORKSPACE', 'AIWG_WORKER',
+    'AIWG_RALPH_WORKER', 'AIWG_RALPH_WORKER_ID', 'AIWG_CONFINED_CONDUCTOR']) {
     vi.stubEnv(name, '1');
+    expect(() => createAdoptionApproval(plan.purpose, plan.project, plan.details, plan.approverKeyId, anchor)).toThrow();
+    const denied = await run(input);
+    expect(denied.exitCode, name).not.toBe(0);
+    expect(denied.message).not.toMatch(/hostId|approverKeyId|homedir|registryBefore|human-approval-state/);
+    if (name === 'AIWG_ROLE_BOUNDARY') expect(denied.message).toContain('OPERATOR_ACTION_REQUIRED');
     expect((await apply()).exitCode).not.toBe(0);
     vi.stubEnv(name, undefined);
   }
@@ -403,22 +413,25 @@ it.each(['apply', 'retry'])('refuses a redirected project lock before %s with no
 });
 
 for (const retry of [false, true]) {
-  it.each(['expiry', 'revocation'])('checks %s after registry staging under the policy lock on ' + (retry ? 'retry' : 'apply'), async cause => {
+  it.each(['expiry', 'root expiry', 'revocation'])('checks %s after registry staging under the policy lock on ' + (retry ? 'retry' : 'apply'), async cause => {
+    const rootExpiry = Date.now() + 60_000;
+    if (cause === 'root expiry') existing(new Date(rootExpiry).toISOString());
     if (retry) await interrupt();
     else await review();
     const paths = accountPaths(), now = Date.now();
     let lockStatus: number | null = null;
     vi.spyOn(runtime.fs, 'fsyncSync').mockImplementation(fd => {
       fs.fsyncSync(fd);
-      // With no control publications, the first staged registry temp after
-      // the pending journal is the registry itself, before its final rename.
+      // The registry is staged in the security directory after the journal and control files.
       if (!fs.existsSync(paths.journal) || !fs.readlinkSync('/proc/self/fd/' + fd).startsWith(join(paths.security, '.registry-'))) return;
       lockStatus = spawnSync('/usr/bin/flock', ['-xn', dirname(anchor.path), '/usr/bin/true'], { timeout: 3000 }).status;
       if (cause === 'expiry') vi.spyOn(Date, 'now').mockReturnValue(now + 16 * 60_000);
+      else if (cause === 'root expiry') vi.spyOn(Date, 'now').mockReturnValue(rootExpiry);
       else policy({ revoked: true }); // Even a writer ignoring the lock is detected here.
     });
     const result = await apply(...(retry ? ['--retry'] : []));
-    expect(result.message).toContain(cause === 'expiry' ? 'APPROVAL_TIME_INVALID' : 'HUMAN_APPROVER_REQUIRED');
+    expect(result.message).toContain(cause === 'expiry' ? 'APPROVAL_TIME_INVALID'
+      : cause === 'root expiry' ? 'HOST_ROOT_EXPIRED' : 'HUMAN_APPROVER_REQUIRED');
     expect(lockStatus).toBe(1);
     expect(fs.existsSync(paths.registry)).toBe(false);
     expect(fs.existsSync(paths.journal)).toBe(true);

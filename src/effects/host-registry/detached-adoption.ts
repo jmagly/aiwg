@@ -1,6 +1,6 @@
 import { dirname, join, resolve } from 'node:path';
 import { readPublicFile } from '../../security/trust-public-file.mjs';
-import { publicKeyFingerprint } from '../../security/artifact-trust.js';
+import { parseTrustRoot, publicKeyFingerprint, type ArtifactTrustRoot } from '../../security/artifact-trust.js';
 import {
   approvalStatePath, assertClaimScope, assertHumanApprovalHost, canonicalApprovalBytes, consumeHumanApproval,
   createAdoptionApproval, verifyAdoptionApproval, withApprovalPolicyLock, type ApprovalAnchor, type HumanApproval,
@@ -64,6 +64,7 @@ function independent(plan: AdoptionPlan, registry: HostRegistry): void {
 }
 
 export async function planDetachedAdoption(argv: string[], trust?: ApprovalAnchor): Promise<Buffer> {
+  assertHumanApprovalHost();
   const args = parseRegistryArgs(argv);
   const keyId = args.flags.has('approver-key-id') ? required(args, 'approver-key-id') : undefined;
   const inputs = argv.filter((word, i) => word !== '--plan' && word !== '--approver-key-id' && argv[i - 1] !== '--approver-key-id');
@@ -127,7 +128,7 @@ export async function applyDetachedAdoption({ plan, signature }: AdoptionProof, 
     verifyAdoptionApproval(plan, signature, purpose, prepared.project.id, trust);
     recheckKeys(plan, prepared.project, prepared.registry);
     if (!claimed) {
-      consumeHumanApproval(plan, signature, purpose, prepared.project.id, trust);
+      consumeHumanApproval(plan, signature, purpose, prepared.project.id, prepared.project.workspace.path, trust);
       claimed = true;
     } else checkClaim({ plan, signature });
   };
@@ -151,15 +152,23 @@ export function detachedPublication(proof: AdoptionProof, project: HostProject, 
       checkClaim(proof);
       if (!project.acceptedRoot) assertNoAdoptionHistory(project.workspace.path);
       const { inputPreimages, publications } = proof.plan.details.plan;
+      const rootDigest = project.acceptedRoot && 'sha256:' + project.acceptedRoot.rootSha256;
+      let root: ArtifactTrustRoot | undefined;
       for (const input of inputPreimages) {
         const bytes = optionalPublic(input.path);
         const actual = bytes ? byteDigest(bytes) : null;
         if (actual !== input.digest && !publications.some(file => file.path === input.path && file.afterDigest === actual)) {
           throw new Error('DETACHED_ADOPTION_DRIFT');
         }
+        if (!root && bytes && actual === rootDigest) root = parseTrustRoot(bytes);
       }
+      if (project.acceptedRoot && !root) throw new Error('DETACHED_ADOPTION_DRIFT');
       recheckKeys(proof.plan, project, registry);
-      verifyAdoptionApproval(proof.plan, proof.signature, purpose, project.id, trust);
+      // Apply and forward recovery already verified the pinned bytes. Check
+      // both validity windows at the same final pre-rename clock sample.
+      const at = verifyAdoptionApproval(proof.plan, proof.signature, purpose, project.id, trust);
+      if (root && at < Date.parse(root.signed.issuedAt)) throw new Error('HOST_ROOT_NOT_YET_VALID');
+      if (root && at >= Date.parse(root.signed.expiresAt)) throw new Error('HOST_ROOT_EXPIRED');
     },
   };
 }

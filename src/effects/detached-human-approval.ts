@@ -101,6 +101,7 @@ function approver(purpose: ApprovalPurpose, keyId?: string, trust?: ApprovalAnch
 
 export function createAdoptionApproval<T>(purpose: ApprovalPurpose, project: string, details: T, keyId?: string,
   trust?: ApprovalAnchor, nonce: string = randomUUID(), issuedAt = new Date().toISOString()): HumanApproval<T> {
+  assertHumanApprovalHost();
   if (purpose !== 'effect.keys.adopt') throw new Error('APPROVAL_SCOPE_MISMATCH');
   return envelope(purpose, project, details, approver(purpose, keyId, trust), assertAccount().account, nonce, issuedAt);
 }
@@ -134,13 +135,15 @@ export function assertClaimScope(plan: HumanApproval, purpose: ApprovalPurpose, 
   if (plan.hostId !== readPolicy(trust).hostId) throw new Error('APPROVAL_SCOPE_MISMATCH');
 }
 
-export function verifyAdoptionApproval(plan: HumanApproval, signature: string, purpose: ApprovalPurpose, project: string, trust?: ApprovalAnchor): void {
+export function verifyAdoptionApproval(plan: HumanApproval, signature: string, purpose: ApprovalPurpose, project: string, trust?: ApprovalAnchor): number {
   assertScope(plan, purpose, project);
   const { key, hostId } = approver(purpose, plan.approverKeyId, trust);
   if (plan.hostId !== hostId) throw new Error('APPROVAL_SCOPE_MISMATCH');
   if (!validSignature(plan, signature, key)) throw new Error('INVALID_HUMAN_SIGNATURE');
   // Sample the clock last, including on the synchronous pre-rename path.
-  if (!inWindow(plan, Date.now())) throw new Error('APPROVAL_TIME_INVALID');
+  const at = Date.now();
+  if (!inWindow(plan, at)) throw new Error('APPROVAL_TIME_INVALID');
+  return at;
 }
 
 function validSignature(plan: unknown, signature: string, key: ReturnType<typeof createPublicKey>): boolean {
@@ -180,11 +183,11 @@ export function approvalStatePath(nonce: string): string {
 }
 
 // O_EXCL is the point of consumption. An interrupted claim stays spent even without a journal.
-export function consumeHumanApproval(plan: HumanApproval, signature: string, purpose: ApprovalPurpose, project: string, trust?: ApprovalAnchor): void {
+export function consumeHumanApproval(plan: HumanApproval, signature: string, purpose: ApprovalPurpose, project: string, workspace: string, trust?: ApprovalAnchor): void {
   verifyAdoptionApproval(plan, signature, purpose, project, trust);
   const { account } = assertAccount(), fs = runtime.fs;
   const file = approvalStatePath(plan.nonce), parent = dirname(file);
-  stateDirectory(project, undefined, true);
+  stateDirectory(workspace, undefined, true);
   const recheck = checkedAncestors(parent, account.uid, parent);
   let fd: number;
   try { fd = fs.openSync(file, 'wx', 0o600); }
@@ -334,7 +337,9 @@ export async function consumeDecisionApproval<T, R>(options: {
   const initial = now();
   const expiredRetry = options.alreadyPublished && initial >= Date.parse(plan.expiresAt);
   verifyHumanApproval(plan, signature, purpose, project, expiredRetry ? Date.parse(plan.issuedAt) : initial, test);
-  const dir = stateDirectory(project, test, true);
+  // Only an existing receipt can justify locking replay state after expiry.
+  if (expiredRetry && !approvalReceipt(project, plan.nonce, test)) throw refused('approval-binding');
+  const dir = stateDirectory(project, test, !expiredRetry);
   return withSourceStateLock(join(dir, 'approval.lock'), AbortSignal.timeout(30_000), async () => {
     const prior = approvalReceipt<T, R>(project, plan.nonce, test);
     if (prior !== undefined && (prior.complete !== false || prior.signature !== signature
