@@ -7,6 +7,12 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+## [2026.12.8]
+
+### Added
+
+- **Signed rehearsal decisions (#5174).** A human can review and sign a batch of reversible answers separately. The enrolled host records each answer as a redacted, signed audit entry. [Plan, record and verify decisions](docs/contracts/operator-decision-audit.v1.md#detached-rehearsal-decisions) without an interactive terminal.
+
 ## [2026.12.7] - 2026-12-30
 
 You can now check which keys a project uses and keep your approval key separate from the one that signs everyday records. AIWG also asks before converting old permissions and tells you when it can't repair a project skill's header.

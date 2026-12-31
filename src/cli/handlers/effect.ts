@@ -72,7 +72,8 @@ import { registryKeysCommand } from './effect-registry.js';
 import { runKeyStatus } from '../../effects/key-status.js';
 import { keyStoreError, parseLedgerPrivateKey } from '../../effects/keys.js';
 import { SourceCleanupError } from '../../effects/key-source-cleanup.js';
-import { JsonlOperatorDecisionStore, verifyDecisionChain, type OperatorDecisionRecord } from '../../audit/operator-decision.js';
+import { planDecisions, readDecisionAudit, recordDecisions, verifyOperatorDecisions } from '../../effects/operator-decisions.js';
+import { canonicalApprovalBytes } from '../../effects/detached-human-approval.js';
 import { readConfig, readGitRemoteUrls } from '../../tracker/project-inputs.js';
 import type { CommandHandler, HandlerContext, HandlerResult } from './types.js';
 
@@ -80,7 +81,7 @@ import type { CommandHandler, HandlerContext, HandlerResult } from './types.js';
 // Usage
 // ---------------------------------------------------------------------------
 
-export const EFFECT_SUBCOMMANDS = ['id', 'intent', 'record', 'lookup', 'reconcile', 'probe', 'verify', 'checkpoint', 'kinds', 'keys', 'recover-lock'] as const;
+export const EFFECT_SUBCOMMANDS = ['id', 'intent', 'record', 'lookup', 'reconcile', 'probe', 'verify', 'checkpoint', 'kinds', 'keys', 'decision', 'recover-lock'] as const;
 type Subcommand = typeof EFFECT_SUBCOMMANDS[number];
 
 export function effectUsage(): string {
@@ -94,6 +95,9 @@ export function effectUsage(): string {
     '  aiwg effect lookup     <effect-id> | <identity>',
     '  aiwg effect reconcile  <effect-id> | <identity> [expectations] [--link k=v]',
     '  aiwg effect probe      <identity> [--effect-id <id>] [--since <iso>] [expectations]',
+    '  aiwg effect decision plan --input answers.json [--out audit.jsonl] [--approver-key-id HEX]',
+    '  aiwg effect decision record --plan PLAN --approval SIGNATURE --out audit.jsonl',
+    '  aiwg effect decision verify --file audit.jsonl',
     '  aiwg effect verify     [--trusted-keyid <keyid>]... [--with-decisions <audit.jsonl>]',
     '  aiwg effect verify     --decisions [--scope-ended-at <iso>] [--format text]',
     '  aiwg effect checkpoint',
@@ -161,6 +165,7 @@ const ALLOWED: Record<Subcommand, Set<string>> = {
   reconcile: new Set([...COMMON, ...IDENTITY, ...EXPECT, 'link']),
   probe: new Set([...COMMON, ...IDENTITY, ...PAYLOAD, ...EXPECT, 'effect-id', 'since']),
   verify: new Set([...COMMON, 'trusted-keyid', 'with-decisions', 'decisions', 'scope-ended-at']),
+  decision: new Set([...COMMON, 'input', 'out', 'approver-key-id', 'plan', 'approval', 'file']),
   checkpoint: new Set(COMMON),
   kinds: new Set(COMMON),
   keys: new Set([...COMMON, 'reason', 'verbose', 'repo']),
@@ -605,9 +610,34 @@ async function runProbe(session: Session, parsed: ParsedArgs): Promise<Rendered>
   };
 }
 
-async function readDecisionAudit(path: string): Promise<OperatorDecisionRecord[]> {
-  try { return await new JsonlOperatorDecisionStore(path).read(); }
-  catch { throw usage('--with-decisions could not be read as an operator-decision JSONL file', 'decisions-unreadable'); }
+async function runOperatorDecision(session: Session, parsed: ParsedArgs, format: 'json' | 'text'): Promise<HandlerResult> {
+  const [action] = parsed.positionals;
+  const flags = action === 'plan' ? ['input', 'out', 'approver-key-id']
+    : action === 'record' ? ['plan', 'approval', 'out'] : action === 'verify' ? ['file'] : undefined;
+  if (parsed.positionals.length !== 1 || !flags) throw usage('Expected decision plan, record or verify', 'unknown-subcommand');
+  for (const name of parsed.values.keys()) {
+    if (!COMMON.includes(name) && !flags.includes(name)) throw usage('Unexpected decision flag', 'unknown-flag');
+  }
+  const required = (name: string) => {
+    const value = one(parsed, name);
+    if (!value) throw usage('Missing --' + name, 'missing-flag-value');
+    return value;
+  };
+  if (action === 'plan') {
+    const plan = await planDecisions(session, required('input'), one(parsed, 'out') ?? 'audit.jsonl', one(parsed, 'approver-key-id'));
+    return { exitCode: 0, rawOutput: true, message: canonicalApprovalBytes(plan).toString() };
+  }
+  if (action === 'record') {
+    const links = await recordDecisions(session, required('plan'), required('approval'), required('out'));
+    return emit({ output: { schema: 'aiwg.effect.decision.record.v1', exitCode: 0, links },
+      text: links.map(link => link.operatorDecisionEventId + ' ' + link.operatorDecisionRecordHash).join('\n') }, format);
+  }
+  const file = resolve(session.projectDir, required('file'));
+  const records = readDecisionAudit(file);
+  const status = await verifyOperatorDecisions(session, file, records);
+  const exitCode = status.ok && records.length ? 0 : EFFECT_EXIT_CODES.integrity;
+  return emit({ output: { schema: 'aiwg.effect.decision.verify.v1', ...status, ok: exitCode === 0, exitCode, records: records.length },
+    text: exitCode ? 'decision audit invalid or empty' : (status.signed ? 'signed decisions verified' : 'unsigned legacy chain intact') }, format);
 }
 
 async function runVerify(session: Session, parsed: ParsedArgs): Promise<Rendered> {
@@ -624,15 +654,16 @@ async function runVerify(session: Session, parsed: ParsedArgs): Promise<Rendered
   let ok = result.ok;
   const failures: Array<{ reason: string }> = [...result.failures];
   if (decisionsPath !== undefined) {
-    const records = await readDecisionAudit(resolve(session.projectDir, decisionsPath));
-    const chain = verifyDecisionChain(records);
+    const file = resolve(session.projectDir, decisionsPath);
+    const records = readDecisionAudit(file, true);
+    const chain = await verifyOperatorDecisions(session, file, records);
     const links = await verifyDecisionLinks(ledger, records);
     const chainFailure = { reason: 'decision-chain-broken', index: chain.index ?? null };
     if (!chain.ok) failures.push(chainFailure);
     failures.push(...links.failures);
     ok = ok && chain.ok && links.ok;
     decisions = {
-      records: records.length, chain: chain.ok ? 'intact' : 'broken', ...(chain.ok ? {} : { chainFailureIndex: chain.index }),
+      records: records.length, signed: chain.signed, chain: chain.ok ? 'intact' : 'broken', ...(chain.ok ? {} : { chainFailureIndex: chain.index }),
       linked: links.linked, events: links.events,
     };
   }
@@ -810,6 +841,7 @@ async function execute(ctx: HandlerContext, deps: EffectCliDeps): Promise<Handle
     const session = await effectSession(projectDir, subsystem, deps);
     let rendered: Rendered;
     switch (sub) {
+      case 'decision': return await runOperatorDecision(session, parsed, format);
       case 'id': rendered = await runId(session, parsed); break;
       case 'intent': rendered = await runIntent(session, parsed); break;
       case 'record': rendered = await runRecord(session, parsed); break;

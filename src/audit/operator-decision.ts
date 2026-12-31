@@ -96,6 +96,13 @@ export interface OperatorDecisionRecord {
   record_hash: string;
 }
 
+/** Keep the v1 chain hash over the entire stored record, including its detached proof. */
+export function withDecisionProof<T>(record: OperatorDecisionRecord, proof: T) {
+  const { record_hash: _hash, ...fields } = record;
+  const signed = { ...fields, proof };
+  return { ...signed, record_hash: hashRecord(signed) };
+}
+
 export interface RetentionPolicy {
   maxAgeDays: Partial<Record<DataClassification, number>>;
 }
@@ -194,6 +201,7 @@ export class JsonlOperatorDecisionStore {
     const records = await this.read();
     const verification = verifyDecisionChain(records);
     if (!verification.ok) throw new Error(`operator decision audit chain is invalid at ${verification.index}: ${verification.reason}`);
+    if (records.some(record => 'proof' in record)) throw new Error('Use effect decision record for signed audits');
     const record = createDecisionRecord(input, records.at(-1)?.record_hash ?? null);
     await mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
     await appendFile(this.path, `${JSON.stringify(record)}\n`, { mode: 0o600 });
@@ -215,6 +223,7 @@ export class JsonlOperatorDecisionStore {
     const prior = await this.read();
     const verification = verifyDecisionChain(prior);
     if (!verification.ok) throw new Error(`operator decision audit chain is invalid at ${verification.index}: ${verification.reason}`);
+    if (prior.some(record => 'proof' in record)) throw new Error('Signed decision batches cannot be rewritten');
     const retainedInputs = prior.filter(record => {
       const days = policy.maxAgeDays[record.classification];
       return days === undefined || Date.parse(record.timestamp) + days * 86_400_000 > now;

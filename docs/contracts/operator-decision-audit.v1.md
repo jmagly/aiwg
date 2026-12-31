@@ -101,3 +101,136 @@ referenced immutable runtime artifacts.
 Implementation evidence is in `src/audit/operator-decision.ts` and
 `test/unit/audit/operator-decision.test.ts`. Runtime evidence fields align with
 AIWG #1615/#1618 and the handoff expected by `roctinam/agentic-sandbox#234`.
+
+## Detached rehearsal decisions
+
+Use this workflow to record reversible rehearsal answers on an enrolled Linux
+host. Each approval covers recording one ordered batch. It grants no permissions,
+executes no answers and cannot authorize production or key adoption.
+
+### Bootstrap
+
+1. Check the project's [registered routine key](../security/artifact-trust-operations.md#adopt-after-upgrading)
+   with `aiwg effect keys status --workspace "$PWD"`. The selected subsystem
+   (default `delivery`) needs an initialized ledger keyring and an enrolled
+   signer usable without an interactive terminal. Run on the host outside any
+   worker or role boundary.
+2. The human keeps a **separate** Ed25519 private key on a trusted review
+   machine. Export only its public key. Compare the lowercase SHA-256 fingerprint
+   of its SPKI DER with the administrator over an independent authenticated
+   channel. Both parties compute it locally.
+
+   ```sh
+   openssl pkey -in human-private.pem -pubout -out human-public.pem
+   openssl pkey -pubin -in human-public.pem -outform DER | openssl dgst -sha256
+   ```
+
+3. After that comparison, an administrator installs the following JSON in
+   `/etc/aiwg/human-approvers.json`. Substitute the verified 64 hex digits
+   without a prefix and the public PEM with JSON-escaped newlines. Use root
+   ownership, mode 0644 for the regular file and 0755 for its directory.
+   All ancestors must be root-owned and free of group or other write access.
+   Symlinks, duplicate key IDs and alternate trust paths are refused.
+
+   ```json
+   {
+     "schema": "aiwg.human-approvers.v1",
+     "approvers": [{
+       "keyId": "<verified hex>",
+       "publicKeyPem": "-----BEGIN PUBLIC KEY-----\n<base64>\n-----END PUBLIC KEY-----\n",
+       "purposes": ["effect.decision.record"],
+       "revoked": false
+     }]
+   }
+   ```
+
+### Plan, sign and record
+
+From the project root, put 1–256 answers in `answers.json` (512 KiB maximum).
+Use unique IDs of 1–128 ASCII letters, digits, dots, underscores or hyphens and
+nonempty answer strings up to 4096 UTF-16 code units. Exclude secrets and
+personal data. The plan and private host receipt retain the **full answers**.
+
+```json
+[
+  {"id":"q01","answer":"Rehearse the rollback locally"},
+  {"id":"q02","answer":"Skip the optional simulation"}
+]
+```
+
+```sh
+umask 077
+aiwg effect decision plan --input answers.json > plan.json
+```
+
+Planning writes no audit records. The default destination is `audit.jsonl`.
+Use `--out other.jsonl` on both plan and record to change it. Use regular
+files under the project with existing parent directories. If several approvers
+are eligible, pass `--approver-key-id HEX` to plan. Keep the same
+`--subsystem` throughout. Keep the input unchanged until recording finishes.
+
+Transfer the plan to the human's review machine. Review the exact ordered
+answers, `effect.decision.record` purpose, restrictions, host, numeric account
+UID, absolute workspace and file paths, scope, both key IDs, prior audit head,
+nonce and 15-minute validity window. Compare the head with independent records.
+The human signs only after review. The following commands remove the CLI's
+line ending and sign the resulting single JSON line using OpenSSL 3.
+
+```sh
+umask 077
+node -e 'const fs=require("node:fs"); const s=fs.readFileSync("plan.json","utf8").replace(/\r?\n$/,""); JSON.parse(s); fs.writeFileSync("plan.bytes",s,{flag:"wx"})'
+cat plan.bytes
+# After review
+openssl pkeyutl -sign -rawin -inkey human-private.pem -in plan.bytes -out approval.bin
+openssl base64 -A -in approval.bin -out approval.sig
+```
+
+The signed bytes are the canonical `aiwg.detached-human-approval.v1` envelope
+in UTF-8, with object keys recursively sorted by UTF-16 code unit, array order
+preserved, JSON scalar encoding, no whitespace between tokens and no trailing
+newline. Non-JSON values are rejected. Sign those bytes directly with Ed25519.
+The approval file is standard padded base64 of the raw 64-byte signature.
+Return only `approval.sig` to the recording host.
+
+```sh
+aiwg effect decision record --plan plan.json --approval approval.sig --out audit.jsonl
+aiwg effect decision verify --file audit.jsonl
+```
+
+Each entry in the returned `links` array corresponds to the answer at that
+index. Supply both values to an independently authorized effect record using
+`--link operatorDecisionEventId=sha256:HEX --link operatorDecisionRecordHash=sha256:HEX`.
+Run `aiwg effect verify --with-decisions audit.jsonl` to check both stores.
+Require `signed: true` on the decision result (under `decisions` for combined
+verification). Legacy v1 chains remain readable as unsigned. Keep them separate.
+
+### Evidence, recovery and compromise
+
+Each JSONL row omits the answer and ID. Its event ID commits to the canonical
+plan digest and index. The routine signer signs the projected v1 record
+(including its original hash) using DSSE PAE with payload type
+`application/vnd.aiwg.operator-decision.v1+json`. The stored hash covers all
+fields except itself, including the nonce, index and signature in `proof`.
+Verification reconstructs every row, checks the enrolled keyring, signatures,
+approval at recording time, complete ordered batches and chain links.
+
+Protect and back up the account's `~/.config/aiwg/human-approval-state`
+directory (0700, files 0600) outside the project. It holds the exact plan,
+human signature and prepared records under the nonce. Verification requires
+these receipts on the original host and the original project and audit paths.
+The JSONL alone cannot prove human approval. Recording serializes redemption
+under a host lock, saves the prepared result, atomically replaces the audit
+and marks the receipt complete. After interruption, retry the identical command
+before expiry. A pending receipt can finish without signing again. A completed
+nonce is refused. If expiry or a trust change blocks recovery, preserve the
+files for administrator review. Never delete replay state to force a retry.
+
+On suspected compromise, stop recording, set the human key's `revoked` flag
+through protected administration or retire the affected routine signer, and
+investigate against independent checkpoints. Human revocation also fails
+historical verification. Re-establish trust independently and collect new
+approvals in a fresh audit. Keep the old evidence. Signatures cannot identify
+who used a stolen key. A privileged or same-account attacker can roll back
+local files or the clock. Deletion of whole trailing batches may leave a valid
+prefix. Checkpoint the latest head and retain receipts independently. Never
+prune or re-chain signed batches.
