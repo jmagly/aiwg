@@ -5465,7 +5465,7 @@ aiwg effect recover-lock [--lock <name> --authorize]
 | `checkpoint` | Signs a checkpoint over every writer's segment head and publishes it to the independent sink (a git ref by default) |
 | `kinds` | Lists every kind the verifier registry holds, with its version and whether it can report `absent` |
 | `keys` | `list` shows key IDs and public keys only. `init` provisions the ledger key in the configured key store (the host secret service, or a file) and writes the genesis keyring. Each `--subsystem` has its own ledger and, by default, its own key, so run `init` once for each one you use. `rotate` stages a successor key, signs the rotation with both keys and promotes the successor |
-| `decision` | Plans a human-approved operator decision, records it using a detached approval signature, or verifies an audit file. See [signed operator decisions](../contracts/operator-decision-audit.v1.md#shared-approval-contract-5173-and-5174) |
+| `decision` | Plans a human-approved operator decision, records it using a detached approval signature, or verifies an audit file. See [signed operator decisions](https://github.com/jmagly/aiwg/blob/main/docs/contracts/operator-decision-audit.v1.md#detached-rehearsal-decisions) |
 | `recover-lock` | Without `--lock`, inspects the ledger locks. With `--lock <name> --authorize`, removes a stale lock left by a dead writer and records the recovery in the ledger |
 
 **Identity.** `--kind <kind> --target <scheme:ref>` plus context members from
