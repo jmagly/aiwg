@@ -73,7 +73,7 @@ equivalent nested mapping in user `config.yaml`:
     "jev": {
       "credential": {
         "source": "openbao",
-        "addr": "https://bao.example.internal:8200",
+        "addr": "https://bao.example.com:8200",
         "path": "kv_example/data/typesafe/jev/api-key",
         "field": "token",
         "auth": { "method": "approle", "role": "aiwg-jev-reader" }
@@ -88,8 +88,8 @@ variables. A host `BAO_ADDR` overrides it. `BAO_CACERT` may name an additional
 trusted CA file; TLS verification cannot be disabled. Provision the
 AppRole IDs using the host native secret service (the same store API as effect
 keys), service `aiwg.openbao`, accounts
-`https://bao.example.internal:8200/aiwg-jev-reader:role-id` and
-`https://bao.example.internal:8200/aiwg-jev-reader:secret-id`. Account prefixes
+`https://bao.example.com:8200/aiwg-jev-reader:role-id` and
+`https://bao.example.com:8200/aiwg-jev-reader:secret-id`. Account prefixes
 use the normalized origin (omit the default HTTPS port 443). Scoping IDs to
 the origin prevents a project reference from sending another host's AppRole
 IDs to a different server. Values never belong in the project configuration.

@@ -137,7 +137,7 @@ console gates, explicit authorization and fresh-capture rechecks. Nothing is
 changed. `--apply` fails with the read-only boundary explanation.
 
 Input: Compose `ports: ["6379:6379"]` or long syntax without `host_ip`.
-Output: `missing-bind`. `"10.8.0.2:6379:6379"` names the VPN bind;
+Output: `missing-bind`. `"192.0.2.2:6379:6379"` names the VPN bind;
 `"[::1]:6379:6379"` names IPv6 loopback. `0.0.0.0` and `::` require public
 service justification. An explicit address alone does not establish safety.
 
