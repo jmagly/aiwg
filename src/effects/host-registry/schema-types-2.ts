@@ -96,7 +96,7 @@ export type HostFileSnapshot = {
 };
 
 export type HostAuthorization = {
-  "method": "terminal" | "administrative" | "root-quorum-revocation";
+  "method": "terminal" | "detached-human" | "administrative" | "root-quorum-revocation";
   "planDigest": T.HostDigest;
   "receiptEffectIds": Array<T.HostLabel>;
   "at": T.HostTime;

@@ -7,6 +7,14 @@ and this project uses [Calendar Versioning (CalVer)](https://calver.org/) with n
 
 ## [Unreleased]
 
+## [2026.12.8] - 2026-12-30
+
+### Added
+
+- A human can now review and sign a one-time plan to adopt existing routine
+  file keys on a host without a terminal. See [detached file key adoption](docs/cli/trust-reference.md#detached-file-key-adoption)
+  for administrator setup, signing instructions and recovery (#5173).
+
 ## [2026.12.7] - 2026-12-30
 
 You can now check which keys a project uses and keep your approval key separate from the one that signs everyday records. AIWG also asks before converting old permissions and tells you when it can't repair a project skill's header.

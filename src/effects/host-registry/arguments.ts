@@ -6,12 +6,12 @@ export const SUBSYSTEMS: HostSubsystem[] = ['review', 'job', 'delivery', 'custom
 export const hiddenRegistryFlags = ['show-locators', 'probe', 'stage-public', 'out'] as const;
 const groupValues = new Set(['id', 'kind', 'path', 'service', 'account', 'expected-keyid', 'public-key-file']);
 const groupBooleans = new Set(['dormant', 'confirm-loaded-key']);
-const values = new Set(['workspace', 'tenant', 'project', 'expected-config-digest', 'expected-registry-digest', 'trust', 'trust-root', 'trust-state',
+const values = new Set(['approver-key-id', 'apply-plan', 'approval', 'workspace', 'tenant', 'project', 'expected-config-digest', 'expected-registry-digest', 'trust', 'trust-root', 'trust-state',
   'expected-root-sha256', 'expected-root-version', 'expected-root-file-digest', 'expected-state-file-digest', 'archive-reason', 'prepare-admin-plan',
   'key-path', 'format', 'project-id', 'expected-record-digest', 'reason', 'transaction-id', 'grant', 'authorize', 'routine-ref', 'principal', 'tier', 'approval-ref',
   'next-root', 'expected-next-root-sha256', 'record-file', 'record-kind', 'out', 'root', 'fingerprint', 'next', 'expected-installed-root-sha256', 'authorization-project-id',
   'previous-root', 'pin-source', 'ack-dropped-revocations']);
-const booleans = new Set(['interactive', 'dry-run', 'repair-state', 'retry', 'restore-previous', 'enable-strict', 'all-writers-upgraded',
+const booleans = new Set(['plan', 'interactive', 'dry-run', 'repair-state', 'retry', 'restore-previous', 'enable-strict', 'all-writers-upgraded',
   'provision', 'stage-public', 'show-locators', 'probe', 'json', 'first-enrollment', 'ack-first-enrollment-no-admin', 'accept-forward', 'repin-tool', 'ack-same-computer']);
 export interface RegistryArgs {
   flags: Map<string, string | true>;

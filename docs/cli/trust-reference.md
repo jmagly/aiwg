@@ -407,13 +407,125 @@ For valid-root state repair, `--repair-state` additionally binds
 root to bypass policy or a state-only repair. `--prepare-admin-plan` accepts
 only the existing date-renewal appendix, not arbitrary configuration changes.
 
-Adopt has no `--grant` or `--authorize` shortcut. A non-preview invocation
-requires `--interactive` and a real foreground terminal. Adopt remains legacy-bound. Use explicit strict enrollment to approve changed delegations.
+Adopt has no `--grant` or `--authorize` shortcut. Use `--interactive` at a
+foreground terminal or [detached approval](#detached-file-key-adoption) for
+eligible file keys. Adopt remains legacy-bound. Use explicit strict enrollment
+to approve changed delegations.
 
 Adopt and live mutation flags use separate tokens (`--flag value`). Authoring
 also accepts `--flag=value`. Dates are real UTC RFC3339 strings ending in `Z`.
 Root/payload pins use bare lowercase hex; file/config/registry digests use
 `sha256:`. Preserve the spelling printed by the CLI.
+
+### Detached file key adoption
+
+A trusted host process can adopt existing routine Ed25519 files without a
+terminal. Signed roles remain optional. This command never creates a key or
+initializes a ledger. Use an external, account-owned 0700 key directory and
+0600 key files. Each active group needs an existing ring with
+`--expected-keyid sha256:HEX` or a reviewed public SPKI in DER or PEM format
+with `--public-key-file ABS`. Keep all four groups in the order shown above.
+Use `--trust none` for positive absence or `--trust existing` for a valid,
+unchanged root and state pair. Independently verify the root SHA-256 and
+version before signing. Repair, renewal, replacement, archival, native stores,
+strict enrollment and `--confirm-loaded-key` are outside this flow.
+
+**Bootstrap once.** On the human's separate trusted machine, use OpenSSL 3
+to generate an independent encrypted approval key. Keep the private key and
+passphrase exclusively with the human.
+
+```sh
+umask 077
+openssl genpkey -algorithm ED25519 -aes-256-cbc -out human.pem
+openssl pkey -in human.pem -pubout -out human.pub
+openssl pkey -pubin -in human.pub -outform DER | openssl dgst -sha256
+```
+
+Give the administrator only `human.pub`. The administrator runs the last
+command again and compares all 64 lowercase hex digits through an independent
+channel. As root, install the following JSON at
+`/etc/aiwg/human-approvers.json`. Replace both placeholders, escaping PEM
+newlines as `\n`. Keep the file root-owned at 0644 and its directories
+root-owned at 0755, with no symlinks, hardlinked file or group/other write
+access. Only the administrator can change this policy. No CLI or environment
+setting selects a different file.
+
+```json
+{
+  "schema": "aiwg.human-approvers.v1",
+  "approvers": [{
+    "keyId": "HEX",
+    "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nBASE64\n-----END PUBLIC KEY-----\n",
+    "purposes": ["effect.keys.adopt"],
+    "revoked": false
+  }]
+}
+```
+
+**Prepare on the host.** Start from the complete command printed by
+`aiwg effect keys status`. Replace `--interactive` and `--dry-run` with
+`--plan`. Select `--approver-key-id HEX` when several keys qualify. For a
+project with only a custom routine key and no previous registry, for example,
+
+```sh
+umask 077
+aiwg effect keys adopt --plan --workspace "$WORKSPACE" --tenant "$TENANT" \
+  --project "$PROJECT" --expected-config-digest "$CONFIG_DIGEST" \
+  --expected-registry-digest absent --trust none \
+  --subsystem review --dormant --subsystem job --dormant --subsystem delivery --dormant \
+  --subsystem custom --id legacy-custom --kind file --path "$KEY_FILE" \
+  --public-key-file "$PUBLIC_SPKI" > plan.json
+```
+
+**Review and sign once.** Transfer only the public plan to the human's
+machine. Protect the file against changes during review. The signed envelope
+uses UTF-8 JSON, recursively sorted object keys in UTF-16 code-unit order,
+original array order, no extra whitespace and no trailing newline. Remove
+the CLI's final line feed. Review the exact resulting file, including host,
+account, workspace identity, operation, approver, nonce, 15-minute window,
+key fingerprints, trust pins, policy inputs, final project and providers,
+registry digests, journal, claim and every publication. Verify against
+independent records. Decline unexpected or ambiguous changes.
+
+```sh
+umask 077
+node -e 'const fs=require("node:fs"); const s=fs.readFileSync("plan.json","utf8").replace(/\n$/,""); JSON.parse(s); fs.writeFileSync("reviewed.json",s,{flag:"wx"})'
+cat reviewed.json
+```
+
+After review, sign those bytes directly with Ed25519 and encode the raw
+64-byte signature as standard base64. Return only `approval.sig`.
+
+```sh
+openssl pkeyutl -sign -rawin -inkey human.pem -in reviewed.json -out approval.raw
+openssl base64 -A -in approval.raw -out approval.sig
+```
+
+**Apply on the trusted host.** Workers can submit proposed inputs for review.
+Keep host keys, policy and redemption outside worker control. Only the
+trusted host process may apply or resume the approval.
+
+```sh
+aiwg effect keys adopt --apply-plan plan.json --approval approval.sig
+```
+
+The host reconstructs the changes from live inputs, checks the signature
+and file identities under lock, and exclusively claims the nonce under
+`~/.config/aiwg/human-approval-state` (0700 directory, 0600 files). If a
+journal is pending after interruption, repeat the apply command with
+`--retry` and the same files. This checks the original approval again and
+resumes only its journal. A claim spent before journal publication needs a
+fresh plan. Use foreground recovery to restore a pending precommit transaction
+if approval expires or is revoked. A committed registry cannot be rolled back
+through recovery.
+
+For compromise, stop redemption, set `revoked` to true in administrator
+policy, independently verify a replacement key and audit past transactions.
+Revocation cannot undo committed changes. Protect the host clock and replay
+state against rollback. Restoring an old machine image can resurrect an
+unexpired approval. File modes cannot isolate malicious code with the host
+account's privileges or a compromised administrator. Keep workers confined
+and use a trusted installation outside their control.
 
 ## Enable strict approvals
 

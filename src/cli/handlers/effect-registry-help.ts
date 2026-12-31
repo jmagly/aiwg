@@ -16,6 +16,9 @@ export function registryKeysUsage(): string {
     Invalid trust: --expected-root-file-digest sha256:HEX|absent --expected-state-file-digest sha256:HEX|absent --archive-reason TEXT.
     State repair: --repair-state --expected-state-file-digest sha256:HEX|absent.
     Administrative review: --prepare-admin-plan ABS.
+    For detached file adoption use --plan [--approver-key-id HEX] instead of --interactive.
+    Supply known public identities and --trust none or pinned existing. Review and sign offline.
+  aiwg effect keys adopt --apply-plan PLAN --approval SIGNATURE [--retry]
   aiwg effect keys init --workspace ABS --subsystem S [--expected-keyid sha256:HEX]
     [--expected-registry-digest sha256:HEX] --interactive [--dry-run]
     Initialize an absent ledger using an adopted signing source.

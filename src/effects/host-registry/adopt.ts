@@ -36,6 +36,7 @@ import { captureArchivedApprovals } from './archive-approvals.js';
 import { repairedState, parsePublicTrustState } from './trust-state.js';
 import type { HostProvider, HostProject, HostLegacySelector, HostArchiveHistory, HostReapproval } from './schema-types.js';
 export interface AdoptionInteraction extends RegistryInteraction {
+  approvalAnchor?: import('../detached-human-approval.js').ApprovalAnchor;
   /** Existing source-owner adapter; production never receives it from argv or project data. */
   loadSource?: (selector: HostLegacySelector) => Promise<LedgerSigningKey>;
 }
@@ -76,7 +77,12 @@ function archiveHistory(roots: Buffer[], states: Buffer[], at: string): HostArch
   }
   return history;
 }
-export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOperation> {
+export function assertNoAdoptionHistory(workspace: string) {
+  for (const directory of new Set([projectControlPath(workspace, 'security/trust-archive'), projectAiwgPath(workspace, 'security/trust-archive')])) {
+    try { if (readdirSync(directory).length) throw new Error('TRUST_NONE_RETAINED_HISTORY'); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  }
+}
+export async function prepareAdoption(args: RegistryArgs, detached = false): Promise<PreparedOperation> {
   onlyFlags(args, ['workspace', 'tenant', 'project', 'expected-config-digest', 'expected-registry-digest', 'trust', 'trust-root', 'trust-state', 'expected-root-sha256',
     'next-root', 'expected-next-root-sha256', 'expected-root-version', 'expected-root-file-digest', 'expected-state-file-digest', 'archive-reason', 'interactive', 'repair-state', 'prepare-admin-plan']);
   if (args.flags.has('dry-run')) adoptionPlanningPreflight(); else signingPreflight();
@@ -134,9 +140,7 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
   const roots = [...new Set(rootPaths)].map(path => ({ path, bytes: capture(path) }));
   const states = [...new Set(statePaths)].map(path => ({ path, bytes: capture(path) }));
   if (trust === 'none') {
-    for (const directory of new Set([projectControlPath(workspace, 'security/trust-archive'), projectAiwgPath(workspace, 'security/trust-archive')])) {
-      try { if (readdirSync(directory).length) throw new Error('TRUST_NONE_RETAINED_HISTORY'); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
-    }
+    assertNoAdoptionHistory(workspace);
     if (roots.some(r => r.bytes) || states.some(s => s.bytes)) throw new Error('TRUST_NONE_REQUIRES_POSITIVE_ABSENCE');
     if (['trust-root', 'trust-state', 'repair-state', 'expected-root-sha256', 'expected-root-version'].some(f => args.flags.has(f))) throw new Error('TRUST_NONE_HAS_NO_PAIR_FLAGS');
   } else if (trust === 'existing') {
@@ -206,6 +210,7 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
   for (const group of args.groups) {
     const session = await effectSession(workspace, group.subsystem), ring = publicRing(session);
     const flags = group.flags;
+    if (detached || ring) captured.set(projectAiwgPath(workspace, 'effects', group.subsystem, 'keyring.json'), ring?.bytes ?? null);
     if (flags.has('dormant')) {
       if (flags.size !== 1 || ring) throw new Error(`INVALID_DORMANT_SUBSYSTEM: ${group.subsystem}`);
       project.dormantSubsystems.push(group.subsystem); continue;
@@ -247,10 +252,10 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
     assertCredentialKeySeparation(registry, provider);
     registry.providers.push(provider); project.routine[group.subsystem] = { providerRef: providerId, legacySelector: selector };
     project.formatFloors.push({ subsystem: group.subsystem, minimumGrantVersion: 1, minimumBundleVersion: 1, v3RecordVersion: 1 });
-    if (ring) captured.set(projectAiwgPath(workspace, 'effects', group.subsystem, 'keyring.json'), ring.bytes);
   }
   if (!Object.keys(project.routine).length) throw new Error('ADOPT_REQUIRES_ACTIVE_SUBSYSTEM');
   const oldLayers = await policyLayers(workspace);
+  if (detached) for (const layer of oldLayers) if (!captured.has(layer.source)) capture(layer.source);
   const renewal = args.flags.has('prepare-admin-plan') ? applyAdoptionAppendix(absolute(args, 'prepare-admin-plan'), workspace, byteDigest(configBytes ?? Buffer.alloc(0)), oldLayers, registry, captured, files) : null;
   const layers = renewal?.layers ?? oldLayers;
   const configured = layers.some(l => l.policy?.tiers?.administrative || l.policy?.tiers?.['break-glass']);
@@ -323,6 +328,7 @@ export async function prepareAdoption(args: RegistryArgs): Promise<PreparedOpera
     if (!sameDirectoryIdentity(identity.workspace, currentIdentity.workspace) || !sameDirectoryIdentity(identity.artifactRoot, currentIdentity.artifactRoot)
       || identity.gitDir && (!currentIdentity.gitDir || !sameDirectoryIdentity(identity.gitDir, currentIdentity.gitDir))) throw new Error('WORKSPACE_IDENTITY_CHANGED');
     for (const [path, bytes] of captured) if (path !== args.flags.get('next-root') && sourceDigest(optionalPublic(path)) !== sourceDigest(bytes)) throw new Error(`ADOPT_PREIMAGE_CHANGED: ${path}`);
+    if (trust === 'none') assertNoAdoptionHistory(workspace);
     bindApprovals();
     await archiveRecheck?.();
     if (renewal) assertFinalRenewalDates(renewal.appendix);

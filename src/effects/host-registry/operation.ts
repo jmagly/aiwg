@@ -32,6 +32,7 @@ export interface PreparedOperation {
   view: RegistryView;
   project: HostProject;
   recheck: () => Promise<void>;
+  recheckLocked?: () => void;
   beforeCommit?: () => Promise<void>;
 }
 export const objectDigest = (value: unknown) => hitlDigest(value);
@@ -102,6 +103,7 @@ export function sealOperation(prepared: PreparedOperation): void {
 }
 export async function commitOperation(prepared: PreparedOperation, authorization: HostJournal['authorization']): Promise<HostOutput> {
   signingPreflight();
+  if (authorization.method === 'detached-human' && (prepared.plan.operation !== 'adopt' || !prepared.recheckLocked)) throw new Error('DETACHED_APPROVAL_REQUIRED');
   recheckOperationIdentity(prepared);
   await prepared.recheck();
   await prepared.beforeCommit?.();
@@ -129,7 +131,7 @@ export async function commitOperation(prepared: PreparedOperation, authorization
         for (const directory of parents) { mkdirSync(directory, { mode: 0o700 }); checkedAncestors(directory, paths.account.uid); }
       }
       return projectLocks(registry.projects.filter(p => plan.affectedProjects.some(a => a.projectId === p.id)), () => rebindConfigLocks(plan, registry, callback)); },
-    recheck: async () => { recheckOperationIdentity(prepared); await prepared.recheck(); await recheckPreimages(prepared); }, snapshotFiles: async () => {
+    recheck: async () => { recheckOperationIdentity(prepared); await prepared.recheck(); await recheckPreimages(prepared); prepared.recheckLocked?.(); }, snapshotFiles: async () => {
       for (let index = 0; index < files.length; index++) for (const side of ['before', 'after'] as const) {
         const bytes = files[index][side]; if (bytes !== null) atomicPublish(join(attempt, `${index}-${side}`), bytes, paths.account.uid);
       }

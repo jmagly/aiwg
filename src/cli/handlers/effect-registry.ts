@@ -7,6 +7,7 @@ import { effectSession, type EffectCliDeps } from '../../effects/host.js';
 import { adoptionArgv } from '../../effects/host-registry/inventory.js';
 import { parseRegistryArgs, absolute, onlyFlags, shellCommand } from '../../effects/host-registry/arguments.js';
 import { prepareAdoption, confirmAdoptionKeys, type AdoptionInteraction } from '../../effects/host-registry/adopt.js';
+import { planDetachedAdoption, readAdoptionProof, applyDetachedAdoption } from '../../effects/host-registry/detached-adoption.js';
 import { explainRegistryError } from '../../effects/host-registry/errors.mjs';
 import { registryStatusMessage } from '../../effects/host-registry/status-message.js';
 import { prepareRebind } from '../../effects/host-registry/rebind.js';
@@ -30,9 +31,15 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
   const verb = recapture ? 'policy-write' : ctx.args[1];
   if (['init', 'status'].includes(verb) && deps.keyStore) return null;
   if (ctx.args[0] !== 'keys' || !recapture && !lifecycle.has(verb) && !(verb === 'status' && !deps.keyStore)) return null;
+  const detached = ctx.args.some(arg => ['--plan', '--apply-plan', '--approval', '--approver-key-id'].includes(arg));
   let result: HostOutput;
   try {
     const args = parseRegistryArgs(ctx.args.slice(recapture ? 3 : 2));
+    if (detached && verb !== 'adopt') throw new Error('INVALID_DETACHED_ADOPTION_FLAGS');
+    if (args.flags.has('plan')) {
+      const bytes = await planDetachedAdoption(ctx.args.slice(2), interaction.approvalAnchor);
+      return { exitCode: 0, message: bytes.toString('utf8'), rawOutput: true };
+    }
     if (verb === 'enroll') await fillStrictEnrollmentArgs(args, interaction);
     const workspace = args.flags.has('workspace') ? absolute(args, 'workspace') : resolve(ctx.cwd);
     if (['init', 'status'].includes(verb) && (await effectSession(workspace, 'custom', deps)).deps.keyStore) return null;
@@ -40,7 +47,11 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
     if (args.flags.has('repin-tool') && !args.flags.has('workspace')) args.flags.set('workspace', workspace);
     if ((recapture || args.flags.has('repin-tool')) && !['interactive', 'grant', 'authorize'].some(flag => args.flags.has(flag))) args.flags.set('dry-run', true);
     const existing = args.flags.has('retry') || verb === 'adopt' ? null : await selectedProposal(workspace, args);
-    if (args.flags.has('retry')) result = await resumeHostOperation(args, interaction);
+    if (detached) {
+      const proof = readAdoptionProof(args, interaction.approvalAnchor);
+      result = args.flags.has('retry') ? await resumeHostOperation(args, interaction, proof)
+        : await applyDetachedAdoption(proof, interaction.approvalAnchor);
+    } else if (args.flags.has('retry')) result = await resumeHostOperation(args, interaction);
     else if (existing) {
       if (existing.plan.operation !== verb || recapture && !isPolicyRecapture({ plan: existing.plan, before: existing.view!.registry, after: existing.registry, files: existing.files })) throw new Error('PROPOSAL_OPERATION_MISMATCH');
       result = args.flags.has('dry-run') ? operationOutput(existing, true) : await authorizeOperation(existing, args, interaction);
@@ -87,7 +98,7 @@ export async function registryKeysCommand(ctx: HandlerContext, deps: EffectCliDe
     const failedWorkspace = targetIndex >= 0 ? resolve(ctx.args[targetIndex + 1] ?? ctx.cwd) : resolve(ctx.cwd);
     result.remediationArgv = ['aiwg', 'effect', 'keys', 'inspect', '--workspace', failedWorkspace, '--format', 'json'];
     if (code === 'REGISTRY_OPERATION_NOT_IMPLEMENTED' && !publicWorkerChannel()) result.remediationArgv = (await registryStatus(failedWorkspace)).remediationArgv;
-    if (verb === 'adopt' && !publicWorkerChannel()) {
+    if (verb === 'adopt' && !detached && !publicWorkerChannel()) {
       try {
         const failed = parseRegistryArgs(ctx.args.slice(2));
         const trustPaths = failed.flags.has('trust-root') || failed.flags.has('trust-state')
