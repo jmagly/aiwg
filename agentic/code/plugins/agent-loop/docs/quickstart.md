@@ -206,7 +206,7 @@ Al stores state and reports in `.aiwg/ralph/`:
 
 - Read [When to Use Agent Loop](when-to-use-agent-loop.md) to understand Agent Loop's sweet spot
 - Read [Best Practices](best-practices.md) for effective prompt engineering
-- See [Examples](examples/) for common patterns
+- See [Test Fix Loop](examples/test-fix-loop.md) for a worked example
 - Check [Troubleshooting](troubleshooting.md) if you get stuck
 
 Success is a completion report in `.aiwg/ralph/`, the verification evidence
