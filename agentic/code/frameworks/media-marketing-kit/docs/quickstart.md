@@ -1,7 +1,7 @@
 # Media/Marketing Kit Quickstart
 
 > **First time using AIWG?** Begin with [Install, Connect, and
-Verify](../../../../../docs/getting-started/install-connect-verify.md). This guide assumes AIWG is already installed and connected
+Verify](https://github.com/jmagly/aiwg/blob/main/docs/getting-started/install-connect-verify.md). This guide assumes AIWG is already installed and connected
 to the target project.
 
 Use the media-marketing kit when you want an AI assistant to turn a campaign

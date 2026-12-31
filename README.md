@@ -655,7 +655,7 @@ The orchestration pattern: **Primary Author → Parallel Reviewers → Synthesiz
 - **Writing and voice tools** — reusable voice profiles, context-sensitive diagnostics, revision workflows, and
   alternatives for content generation.
 - **Testing quality** — test conformance, reversible normalization, mutation testing, and flaky-test review.
-  See the [AIWG test conformance example](docs/conformance-aiwg-example.md) for reviewed source controls
+  See the [AIWG test conformance example](https://github.com/jmagly/aiwg/blob/main/docs/conformance-aiwg-example.md) for reviewed source controls
   and runner evidence.
 - **Decision support** — optional offload of bounded decisions (yes/no gates, a pick from known options, severity
   scores) to Jev, with a typed answer, a confidence score, and a fallback to the assistant's own reasoning.
@@ -2146,7 +2146,7 @@ attestation, or substitute for domain-specific review.
 ### Customize
 
 - **[Make AIWG Yours](docs/customization/README.md)** — Project-local rules, agents, and skills
-- **[Customization Examples](docs/customization/examples.md)** — Concrete examples of what teams customize
+- **[Customization Examples](https://github.com/jmagly/aiwg/blob/main/docs/customization/examples.md)** — Concrete examples of what teams customize
 - **[Fork Workflow](docs/customization/fork-workflow.md)** — Upstream sync, contributing back, the ownership model
 
 ### By Audience

@@ -12,7 +12,7 @@ still *exist*, just here instead of bloating every system prompt.
   plus only Tier-1 routing logic and guardrails. Detailed tables move behind
   quickrefs and references when they are not needed for default dispatch.
 - The remaining worked transcripts, report templates, and on-demand reference tables
-  live in a per-agent file under [`agent-examples/`](./agent-examples/).
+  live in a per-agent file under `agent-examples/`, such as [aiwg-steward-examples.md](./agent-examples/aiwg-steward-examples.md).
 - A lean agent definition links to its example file; the agent reads and follows it on
   demand (it is an ancillary reference, not loaded into the prompt budget).
 

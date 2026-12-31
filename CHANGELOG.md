@@ -17,6 +17,7 @@ You can sign a set of rehearsal answers or approve the adoption of existing rout
 
 ### Fixed
 
+- Fixed 26 links in the web catalog so readers can open setup guides, worked examples, and reference documentation.
 - The host-hardening example now uses a documentation-only IP address. The CLI reference and quickstart use example.com hostnames for sample services (#5175).
 
 ### Security

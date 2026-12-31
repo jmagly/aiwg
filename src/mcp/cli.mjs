@@ -225,7 +225,7 @@ Examples:
     --header-env Authorization=AIWG_FORTEMI_TOKEN
   aiwg mcp add github --type stdio --command github-mcp-server \
     --env-from GITHUB_PERSONAL_ACCESS_TOKEN=GITHUB_TOKEN
-  aiwg mcp add gitea --url https://mcp-gitea.integrolabs.net/mcp
+  aiwg mcp add gitea --url https://mcp-gitea.example.com/mcp
   aiwg mcp add mytools --type stdio --command npx --args mcp-server-mytools
 
   # Inject into provider configs

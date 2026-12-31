@@ -314,7 +314,7 @@ git reset --hard HEAD~3  # Undo last 3 iterations
 
 1. Check this troubleshooting guide
 2. Review [Best Practices](best-practices.md)
-3. Look at [Examples](examples/) for similar tasks
+3. Look at the [Test Fix Loop example](examples/test-fix-loop.md)
 4. Ask in Discord: https://discord.gg/BuAusFMxdA
 5. File issue: https://github.com/jmagly/aiwg/issues
 

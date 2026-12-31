@@ -10,7 +10,7 @@ instead of bloating every system prompt.
 
 - Each agent definition keeps **at most one** compact inline example as an anchor.
 - The remaining moderate/complex worked examples live in a per-agent file under
-  [`agent-examples/`](./agent-examples/).
+  `agent-examples/`, such as [ai-ml-engineer-examples.md](./agent-examples/ai-ml-engineer-examples.md).
 - A lean agent definition links to its example file; the agent reads and follows
   it on demand (it is an ancillary reference, not loaded into the prompt budget).
 
