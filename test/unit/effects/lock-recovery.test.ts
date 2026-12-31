@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, utimes, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,22 +26,40 @@ function abandonedLock(lock: string): void {
 }
 
 describe('effect ledger recovery uses the directory lock writer contract', () => {
-  it('recovers a lock abandoned by the real writer after authorization and records the recovery', async () => {
+  it.each(['writer-writer-a', 'role-hook', 'authorization-index'])('recovers an abandoned %s after authorization and records the recovery', async lock => {
     const ledger = h.ledger();
     await ensureLedgerDirectories(ledger.paths());
-    abandonedLock(join(ledger.paths().locks, 'writer-writer-a.lock'));
-    expect(await inspectLedgerLock(ledger, 'writer-writer-a')).toMatchObject({ state: 'dead' });
-    expect(await recoverStaleLedgerLock(ledger, 'writer-writer-a', { authorize: async () => false }))
+    abandonedLock(join(ledger.paths().locks, lock + '.lock'));
+    expect(await inspectLedgerLock(ledger, lock)).toMatchObject({ state: 'dead' });
+    expect(await recoverStaleLedgerLock(ledger, lock, { authorize: async () => false }))
       .toMatchObject({ outcome: 'not-authorized' });
-    const recovered = await recoverStaleLedgerLock(ledger, 'writer-writer-a', { authorize: async () => true });
+    if (lock === 'role-hook') abandonedLock(join(ledger.paths().locks, lock + '.lock.recovery'));
+    const recovered = await recoverStaleLedgerLock(ledger, lock, { authorize: async () => true });
     expect(recovered)
       .toMatchObject({ outcome: 'recovered', verification: { result: 'present' }, completed: { phase: 'completed' } });
-    expect(await inspectLedgerLock(ledger, 'writer-writer-a')).toMatchObject({ held: false, reason: 'not-held' });
+    expect(await inspectLedgerLock(ledger, lock)).toMatchObject({ held: false, reason: 'not-held' });
     const stored = await lookupEffect(h.ledger(), recovered.effectId!);
     expect(stored).toMatchObject({ status: 'completed', exitCode: 0 });
     expect(stored.records.map(record => record.phase)).toEqual(['intent', 'completed']);
     expect(stored.records[1].recordHash).toBe(recovered.completed!.recordHash);
     expect(await verifyLedger(h.ledger())).toMatchObject({ ok: true, records: 2, failures: [] });
+  });
+
+  it.each(['writer-writer-a', 'authorization-index'])('requires approval to reclaim an unpublished %s', async lock => {
+    const ledger = h.ledger();
+    const dir = join(ledger.paths().locks, lock + '.lock');
+    await ensureLedgerDirectories(ledger.paths());
+    await mkdir(dir);
+    const authorize = vi.fn(async () => true);
+    expect(await recoverStaleLedgerLock(ledger, lock, { authorize })).toMatchObject({ outcome: 'refused' });
+    expect(authorize).not.toHaveBeenCalled();
+    const stale = new Date(Date.now() - 3000);
+    await utimes(dir, stale, stale);
+    expect(await recoverStaleLedgerLock(ledger, lock, { authorize: async () => false })).toMatchObject({ outcome: 'not-authorized' });
+    expect(await recoverStaleLedgerLock(ledger, lock, { authorize })).toMatchObject({
+      outcome: 'recovered', inspection: { reason: 'owner-missing' }, completed: { phase: 'completed' },
+    });
+    expect(await verifyLedger(ledger)).toMatchObject({ ok: true, records: 2 });
   });
 
   it('refuses a real live owner and a remote dead PID without probing the remote PID', async () => {
@@ -61,6 +79,19 @@ describe('effect ledger recovery uses the directory lock writer contract', () =>
     expect(kill).not.toHaveBeenCalled();
     expect(authorize).not.toHaveBeenCalled();
     expect(await readFile(join(lock, 'owner'), 'utf8')).toBe(token);
+  });
+
+  it('leaves a role lock alone while automatic recovery owns its guard', async () => {
+    const ledger = h.ledger();
+    await ensureLedgerDirectories(ledger.paths());
+    const lock = join(ledger.paths().locks, 'role-hook.lock');
+    abandonedLock(lock);
+    const release = await acquireDirectoryLock(lock + '.recovery');
+    try {
+      expect(await recoverStaleLedgerLock(ledger, 'role-hook', { authorize: async () => true }))
+        .toMatchObject({ outcome: 'recovery-in-progress' });
+      expect(await inspectLedgerLock(ledger, 'role-hook')).toMatchObject({ state: 'dead' });
+    } finally { await release(); }
   });
 
   it('retains an owner replaced during authorization', async () => {

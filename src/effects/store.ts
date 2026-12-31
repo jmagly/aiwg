@@ -15,6 +15,9 @@
  * files 0600.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { realpathSync } from 'node:fs';
+import { auditOperationSignal } from './key-source-operation.js';
 import { randomBytes } from 'node:crypto';
 import { observeWrittenFile } from '../storage/written-files.js';
 import { lstat, open, readFile, readdir, rename, rm } from 'node:fs/promises';
@@ -43,11 +46,22 @@ export interface LedgerPaths {
   indexKey: string;
 }
 
+// A pointer or enclosing HITL project may change even after queue admission.
+const roleLedgerLocks = new AsyncLocalStorage<readonly string[]>();
+export function withRoleLedgerLocks<T>(locks: readonly string[], work: () => Promise<T>): Promise<T> {
+  return roleLedgerLocks.run(locks, work);
+}
+
 /** Resolve the ledger root for one subsystem. Throws exit 7 when the artifact root is unavailable. */
 export function resolveLedgerPaths(projectDir: string, subsystem: EffectSubsystem): LedgerPaths {
   let root: string;
-  try { root = projectAiwgWritePath(projectDir, 'effects', subsystem); }
-  catch (error) {
+  try {
+    root = projectAiwgWritePath(projectDir, 'effects', subsystem);
+    const held = roleLedgerLocks.getStore();
+    if (held && subsystem === 'custom' && !held.includes(join(realpathSync(join(root, 'locks')), 'role-hook.lock'))) {
+      throw new Error('Role hook ledger root changed after admission');
+    }
+  } catch (error) {
     throw new EffectLedgerError('artifact-root-unavailable', `${(error as Error).message} (effect ledger)`, 'artifact-root-unavailable');
   }
   return {
@@ -75,10 +89,11 @@ const pendingFile = (paths: LedgerPaths, writer: string) => join(paths.segments,
 
 /** Serialize work for one lock name across processes on this host. */
 export async function withLedgerLock<T>(paths: LedgerPaths, name: string, timeoutMs: number, work: () => Promise<T>): Promise<T> {
+  const signal = auditOperationSignal();
   let release: () => Promise<void>;
-  try { release = await acquireDirectoryLock(join(paths.locks, `${name}.lock`), { timeoutMs, pollMs: 20 }); }
-  catch { throw new EffectLedgerError('lock-timeout', 'Timed out waiting for the effect ledger lock', 'lock-timeout'); }
-  try { return await work(); }
+  try { release = await acquireDirectoryLock(join(paths.locks, `${name}.lock`), { timeoutMs, pollMs: 20, signal }); }
+  catch { signal?.throwIfAborted(); throw new EffectLedgerError('lock-timeout', 'Timed out waiting for the effect ledger lock', 'lock-timeout'); }
+  try { signal?.throwIfAborted(); return await work(); }
   finally { await release(); }
 }
 
@@ -107,13 +122,16 @@ export async function readSegment(paths: LedgerPaths, writer: string): Promise<{
 }
 
 /** Append one serialized line and fsync. The caller holds the writer lock. */
-export async function appendSegmentLine(paths: LedgerPaths, writer: string, line: unknown): Promise<void> {
+export async function appendSegmentLine(paths: LedgerPaths, writer: string, line: unknown, signal?: AbortSignal): Promise<void> {
   assertWriterId(writer);
   const file = segmentFile(paths, writer);
   const created = !(await exists(file));
   const handle = await open(file, 'a', 0o600);
-  try { await handle.appendFile(`${JSON.stringify(line)}\n`, 'utf8'); await handle.sync(); }
-  finally { await handle.close(); }
+  try {
+    signal?.throwIfAborted();
+    await handle.appendFile(`${JSON.stringify(line)}\n`, 'utf8');
+    await handle.sync();
+  } finally { await handle.close(); }
   if (created) await syncDirectory(paths.segments);
   await observeWrittenFile(file);
 }
@@ -198,7 +216,7 @@ export async function listIndexEntries(paths: LedgerPaths): Promise<Array<{ name
 
 /** Exclusive create. Returns false when another writer already claimed the name. */
 export async function claimIndex(paths: LedgerPaths, name: string, entry: IndexEntry): Promise<boolean> {
-  return publishExclusive(paths.index, join(paths.index, name), `${canonicalJson(entry)}\n`, 'index');
+  return publishExclusive(paths.index, join(paths.index, name), `${canonicalJson(entry)}\n`, 'index', auditOperationSignal());
 }
 
 export interface PendingAppend { indexName: string; line: unknown }

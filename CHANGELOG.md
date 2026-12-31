@@ -20,7 +20,7 @@ File keys are still the default. You can use one key file for everyday records a
 - **Hardware signing with a YubiKey 5 (PIV) is a new advanced option for approvals.** Qualify your key on a supported Linux machine. Each approval needs a PIN and a touch. If an OS update changes a pinned library, you must requalify your hardware setup (#5140).
 - **OpenBao transit is an advanced option for routine signing (#5067, #5136).** Once you qualify the setup, OpenBao signs records on the server and the private key stays there. Strict approvals still need a separate key. See [key storage options](docs/security/key-storage-options.md).
 - **More than one key for a role (#5054, #5118).** You can name several registered keys in one delegation, inspect the proposed trust root before signing it and [replace an expired root](docs/security/artifact-trust-operations.md#repin-an-expired-accepted-root).
-- **[Set up signed roles for the first time](docs/guides/signed-roles-setup.md) (#5033).** The guide shows how to use the default private key files, qualify live role hooks, revoke a role and replace an approval key. The walkthrough was tested end to end with Claude Code and the shell capture changes in #5155.
+- **[Set up signed roles for the first time](docs/guides/signed-roles-setup.md) (#5033).** The guide shows how to use the default private key files, qualify live role hooks, revoke a role and replace an approval key. The full walkthrough ran on 2026-12-29. On 2026-12-30, #5155 output reuse checks passed. After live hook requalification on #5166 build `0b61b7c5c`, sequential Claude reads confirmed access to `docs/intro.md` and denial of `WORKSPACE.md`.
 - [Venice reviews through Pi](docs/getting-started/worker-dispatch.md#optional-venice-reviews-through-pi) support DeepSeek V4.1 Flash with Pi 1.12.0 (#5154). Paid dispatch requires a project data class that allows remote processing and records a per-token billing attempt before launch.
 
 ### Changed
@@ -38,6 +38,7 @@ File keys are still the default. You can use one key file for everyday records a
 
 - **Project skills with a bad header (#5017, #5142).** AIWG repairs unquoted names and descriptions when it can, keeping standalone comments and Windows line endings. Otherwise it names the file and explains the fix. It never guesses at tools or permissions.
 - **Signed-role workers start and finish on a clean install (#5155).** The shell handoff now applies the role's limits, reaches the user service manager and returns the result. Workers no longer get blamed for files AIWG wrote or for unchanged edits that predate the run.
+- Signed-role workers now serialize concurrent `PreToolUse` file checks so allowed and denied reads see a consistent ledger. Checks that time out still fail closed (#5166). The live Claude launch used sequential reads. Unit tests, cross-process tests and 190/190 concurrent race-harness trials verified serialization.
 - **Clearer role refusals (#5020).** AIWG names the missing tool, path, category or approval. For a path, it says whether the role, the task brief or both left it out.
 - A key presented in two formats can no longer count as two signers. A role's file paths cannot name another role (#5026).
 - `aiwg effect keys init` now stops on a Linux keychain connection error. It could replace a key it could not read (#5042).

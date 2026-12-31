@@ -279,17 +279,19 @@ and inherited ceiling, HITL authorization and audit on each request. Revoking
 the role denies the next call in the same run. The client cannot choose the
 role, assignment, config paths, category, impact or approval.
 
-Requests are limited to 256 KiB, eight concurrent connections/decisions and ten
-seconds, including time spent receiving input. Malformed input, connection errors,
-invalid responses and timeouts deny; hook infrastructure failures exit 2. The
+The channel accepts up to eight concurrent requests. Each client sends up to
+256 KiB of JSON followed by a NUL byte and keeps the connection open for the
+reply. Input must arrive within 10 seconds. The 17-second request deadline
+includes input, lock waits and signing. Malformed input, connection errors,
+invalid responses and timeouts deny access. Hook infrastructure failures exit 2. The
 reply contains only allow/deny and a bounded reason, with no receipt contents,
 key material or host paths. The socket is removed on exit. Any process inside
 the boundary can request decisions and can exhaust receipt uses or channel
-capacity without executing an action. A timeout or disconnect can also consume
-a receipt before its decision is delivered. These are availability limits;
-requests cannot widen the role. There is no worker signing key or host credential-service
-handle, and `checkHitlAuthorization` still refuses inside the boundary
-as defence in depth. Hook settings and argument inputs remain content-addressed,
+capacity without executing an action. Cancellation stops new authorization and
+audit work. A use already committed before a disconnect or timeout remains
+recorded even if the reply never arrives. Requests cannot widen the role.
+Workers have no signing key or host credential-service handle. As defence in
+depth, `checkHitlAuthorization` still refuses inside the boundary. Hook settings and argument inputs remain content-addressed,
 and the installation runtime closure pins the hook and host dependencies.
 
 Every role uses a private network namespace, including network-enabled roles.

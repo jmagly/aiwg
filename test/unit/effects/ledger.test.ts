@@ -6,7 +6,10 @@ import { openEffectLedger } from '../../helpers/open-effect-ledger.js';
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as fs from 'node:fs/promises';
+import { withAuditSigningOperation } from '../../../src/effects/key-source-operation.js';
+import { recordReconciled } from '../../../src/effects/ledger.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../../src/api/index.js';
 import {
   EFFECT_EXIT_CODES,
@@ -25,6 +28,8 @@ import {
   type EffectVerifier,
 } from '../../../src/effects/index.js';
 import { comment, harness, present, scope, testKey, type Harness } from './helpers.js';
+
+vi.mock('node:fs/promises', async original => ({ ...await original<typeof fs>() }));
 
 let h: Harness;
 beforeEach(() => { h = harness(); });
@@ -96,6 +101,24 @@ describe('intent idempotence and conflict', () => {
 });
 
 describe('outcomes, reconcile and lookup', () => {
+  it('stops a signed reconciliation if aborted while opening the segment', async () => {
+    const ledger = h.ledger();
+    const intent = await recordIntent(ledger, comment());
+    const controller = new AbortController();
+    const open = fs.open;
+    const spy = vi.spyOn(fs, 'open').mockImplementation(async (...args) => {
+      const handle = await open(...args);
+      if (args[1] === 'a' && String(args[0]).endsWith('writer-a.jsonl')) controller.abort();
+      return handle;
+    });
+    try {
+      await expect(withAuditSigningOperation(() => recordReconciled(ledger, intent.effectId, present()),
+        undefined, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+      expect(segmentLines('writer-a')).toHaveLength(1);
+      expect(await verifyLedger(ledger)).toMatchObject({ ok: true, records: 1 });
+    } finally { spy.mockRestore(); }
+  });
+
   it('EFF-LED-06 lookup exit codes follow the contract: none 3, intent 4, completed 0, failed 3', async () => {
     const ledger = h.ledger();
     const intent = await recordIntent(ledger, comment());

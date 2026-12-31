@@ -1,6 +1,6 @@
 // Throwaway local CA and OpenBao transit server with an in-memory signing key.
 import { execFileSync } from 'node:child_process';
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:https';
 import type { ServerResponse } from 'node:http';
@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { childTempEnv } from '../../helpers/child-temp-env.mjs';
 import type { TransitProvider } from '../../../src/effects/transit-signer.js';
-export async function transitHttpsFixture() {
+export async function transitHttpsFixture(privateKey = generateKeyPairSync('ed25519').privateKey) {
   const directory = await mkdtemp(join(tmpdir(), 'transit-https-'));
   const openssl = (args: string[]) => execFileSync('openssl', args, { cwd: directory, env: childTempEnv(), timeout: 20_000, stdio: 'ignore' });
   try {
@@ -18,7 +18,7 @@ export async function transitHttpsFixture() {
     await writeFile(join(directory, 'ext.cnf'), 'subjectAltName=DNS:localhost,IP:127.0.0.1\nbasicConstraints=CA:FALSE\n');
     openssl(['x509', '-req', '-in', 'server.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key', '-CAcreateserial', '-days', '1', '-extfile', 'ext.cnf', '-out', 'server.pem']);
     const ca = await readFile(join(directory, 'ca.pem'));
-    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    const publicKey = createPublicKey(privateKey);
     const publicSpkiDer = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
     const operations: string[] = [], connections: string[] = [], signBodies: any[] = [], inputs: Buffer[] = [];
     const state = {
@@ -27,7 +27,7 @@ export async function transitHttpsFixture() {
         keys: { '1': { public_key: publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64') } } } as any,
       login: { auth: { client_token: 'synthetic-owned-token', lease_duration: 60, renewable: false } } as any,
       signature: undefined as any,
-      intercept: (_path: string, _response: ServerResponse): boolean => false,
+      intercept: (_path: string, _response: ServerResponse): boolean | Promise<boolean> => false,
     };
     const server = createServer({ key: await readFile(join(directory, 'server.key')), cert: await readFile(join(directory, 'server.pem')) }, async (req, res) => {
       const path = req.url!;
@@ -35,7 +35,7 @@ export async function transitHttpsFixture() {
       connections.push(String(req.headers.connection));
       const chunks: Buffer[] = [];
       try { for await (const chunk of req) chunks.push(Buffer.from(chunk)); } catch { return; }
-      if (state.intercept(path, res)) return;
+      if (await state.intercept(path, res)) return;
       res.setHeader('content-type', 'application/json');
       if (path === '/v1/auth/approle/login') {
         const body = JSON.parse(Buffer.concat(chunks).toString());

@@ -1,3 +1,4 @@
+import { auditOperationSignal } from './key-source-operation.js';
 import { readCaptureIdentity } from '../policy/authorization-prepare-context.js';
 import { markSourceRecorded } from './key-source-cleanup.js';
 import { recheckGrantCommit, recheckGrantCommitNow } from './authorization-commit-check.js';
@@ -219,10 +220,13 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
     const predicate = plan.build(head.count, head.hash, recordedAt);
     await assertGrantSigningAuthority(ledger, predicate.authorizationGrant, key.keyid, recordedAt);
     assertRecordClock(ledger, recordedAt, head.recordedAt);
+    const signal = auditOperationSignal();
+    signal?.throwIfAborted();
     const line = await signSegmentLine(statementFor(predicate), key, undefined, activeKey(keyring));
     await assertSigningState(ledger, keyring, key);
     await assertGrantSigningAuthority(ledger, predicate.authorizationGrant, key.keyid, recordedAt);
     await recheckGrantCommit();
+    signal?.throwIfAborted();
     if (plan.role) {
       const name = indexName(indexKey, ledger.scope, effectIdValue, plan.role);
       const entry: IndexEntry = {
@@ -233,8 +237,16 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
       await writePending(paths, ledger.writer, { indexName: name, line });
       try { await assertSigningState(ledger, keyring, key); await assertGrantSigningAuthority(ledger, predicate.authorizationGrant, key.keyid, recordedAt); await recheckGrantCommit(); }
       catch (error) { await clearPending(paths, ledger.writer); throw error; }
-      try { recheckGrantCommitNow(); } catch (error) { await clearPending(paths, ledger.writer); throw error; }
-      if (!(await claimIndex(paths, name, entry))) {
+      try { signal?.throwIfAborted(); recheckGrantCommitNow(); } catch (error) { await clearPending(paths, ledger.writer); throw error; }
+      let claimed;
+      try { claimed = await claimIndex(paths, name, entry); }
+      catch (error) {
+        // A cancelled publish stopped before link. Other I/O failures may
+        // have committed the index and need the pending line for recovery.
+        if (signal?.aborted && error === signal.reason) await clearPending(paths, ledger.writer);
+        throw error;
+      }
+      if (!claimed) {
         await clearPending(paths, ledger.writer);
         const winner = await readIndexEntry(paths, name);
         if (!winner) throw new EffectLedgerError('internal', 'Effect index claim was lost but no winner is readable');
@@ -245,7 +257,7 @@ async function appendRecord(ledger: EffectLedger, plan: AppendPlan, effectIdValu
       await appendSegmentLine(paths, ledger.writer, line);
       await clearPending(paths, ledger.writer);
     } else {
-      await appendSegmentLine(paths, ledger.writer, line);
+      await appendSegmentLine(paths, ledger.writer, line, signal);
       markSourceRecorded(key);
     }
     return { line };

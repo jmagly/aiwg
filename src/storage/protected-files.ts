@@ -10,7 +10,7 @@
  */
 
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { link, lstat, mkdir, open, rm } from 'node:fs/promises';
+import { link, lstat, mkdir, open, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canonicalJson } from '../security/artifact-trust.js';
 import { observeWrittenFile } from './written-files.js';
@@ -72,15 +72,24 @@ export async function exists(path: string): Promise<boolean> {
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false; throw error; }
 }
 
+/** Only reuse an existing private regular file with exactly the expected bytes. */
+export async function matchesPrivateFile(file: string, bytes: string): Promise<boolean> {
+  const info = await lstat(file);
+  return info.isFile() && !info.isSymbolicLink() && (info.mode & 0o077) === 0
+    && Buffer.compare(await readFile(file), Buffer.from(bytes, 'utf8')) === 0;
+}
+
 /** Exclusive hard-link publication. Returns false when the destination already exists. */
-export async function publishExclusive(directory: string, destination: string, contents: string, temporaryPrefix: string): Promise<boolean> {
+export async function publishExclusive(directory: string, destination: string, contents: string, temporaryPrefix: string, signal?: AbortSignal): Promise<boolean> {
   const temporary = join(directory, `.${temporaryPrefix}-${randomUUID()}.tmp`);
   const handle = await open(temporary, 'wx', 0o600);
-  try { await handle.writeFile(contents, 'utf8'); await handle.sync(); }
-  finally { await handle.close(); }
-  try { await link(temporary, destination); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false; throw error; }
-  finally { await rm(temporary, { force: true }); }
+  try {
+    try { await handle.writeFile(contents, 'utf8'); await handle.sync(); }
+    finally { await handle.close(); }
+    signal?.throwIfAborted();
+    try { await link(temporary, destination); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false; throw error; }
+  } finally { await rm(temporary, { force: true }); }
   await syncDirectory(directory);
   await observeWrittenFile(destination);
   return true;

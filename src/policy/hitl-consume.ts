@@ -1,3 +1,4 @@
+import { auditOperationSignal } from '../effects/key-source-operation.js';
 import { administrativeUseDigest } from './rebind-use.js';
 import { withRenewalAction } from '../effects/host-registry/renewal-signing.js';
 import { protectedRenewal } from './renewal-authority.js';
@@ -81,6 +82,7 @@ async function consumeCurrentAuthorization(ledger: EffectLedger, action: unknown
   if (JSON.stringify(receipt.authorizationGrants) !== JSON.stringify(resolution.authorizationGrants)) return refuse('approval-grant-mismatch');
   if (receipt.provenance !== resolution.provenance
     || JSON.stringify(receipt.authorizationGrant) !== JSON.stringify(resolution.authorizationGrant)) return refuse('approval-grant-mismatch');
+  auditOperationSignal()?.throwIfAborted();
   if (resolution.provenance === 'durable-user') await recordDurableUse(ledger, resolution, reference.effectId, resolution.tier === 'administrative' || resolution.tier === 'break-glass' ? action.inputDigest : undefined, action.category.startsWith('admin.') ? administrativeUseDigest(action) : undefined);
   if (resolution.tier === 'break-glass') {
     await notifyBreakGlass(ledger, context.layers, 'use', resolution.authorizationGrant!.grantId, reference.effectId);

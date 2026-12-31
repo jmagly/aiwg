@@ -1,4 +1,5 @@
 // Read only protected host transit inputs; never use Jev namespaces or its resolver.
+import { auditOperationRemainingMs } from './key-source-operation.js';
 import { dirname } from 'node:path';
 import { LinuxSecretServiceStore, MacOsKeychainStore, type CommandRunner } from '../auth/credential-store.js';
 import { readPublicHostContext } from '../security/trust-host-read.mjs';
@@ -40,7 +41,7 @@ function registeredTransitClient(provider: TransitProvider, session: Session, ge
   };
   // Fixed, value-free notice codes only; never server text, URLs or credentials.
   const notice = (code: string) => process.emitWarning(`OpenBao transit signer: ${code}`, { code: 'AIWG_TRANSIT_NOTICE' });
-  return transitSignerProvider(provider, { env: session.env, readCa, notice, measurement: measurement?.hooks, operationTimeoutMs: 8000, loadTimeoutMs: 2000, signTimeoutMs: 1500,
+  return transitSignerProvider(provider, { env: session.env, readCa, notice, measurement: measurement?.hooks, operationTimeoutMs: auditOperationRemainingMs(), loadTimeoutMs: 2000, signTimeoutMs: 1500,
     preflight: async () => {
       if (measurement) { context(); await readCa(); return; }
       if (enrollment) { await enrollment.recheck(); context(); await readCa(); return; }

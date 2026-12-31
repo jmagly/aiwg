@@ -18,7 +18,9 @@ import { DECISION_LIFECYCLE_SURFACES, DECISION_LIFECYCLE_VERSION, type DecisionL
 import { present } from '../effects/helpers.js';
 import * as durableStore from '../../../src/policy/hitl-durable-store.js';
 import * as grantValidation from '../../../src/effects/authorization-grant.js';
-import { matchDurableAuthorization } from '../../../src/policy/hitl-durable.js';
+import { withAuditSigningOperation } from '../../../src/effects/key-source-operation.js';
+import * as records from '../../../src/effects/records.js';
+import { AUTHORIZATION_USE_KIND, matchDurableAuthorization } from '../../../src/policy/hitl-durable.js';
 import { glob } from '../../../src/policy/hitl.js';
 
 const retention = (): DecisionLifecyclePolicy => ({ version: DECISION_LIFECYCLE_VERSION,
@@ -101,6 +103,22 @@ describe('lookup before ask', () => {
     config.authorization = { version: '1', default_effect: 'deny', resources: {}, permissions: {}, roles: {}, assignments: [], hitl: policy() };
     await writeFile(join(dir, '.aiwg', 'aiwg.config'), JSON.stringify(config));
     expect(await checkHitlAuthorization(dir, { ...action(), category })).toMatchObject({ decision: 'escalate' });
+  });
+  it('does not commit a durable use if the request aborts during signing', async () => {
+    const g = grant(); g.constraints.maxUses = 1;
+    await recordAuthorizationGrant(await ledger(), g);
+    const controller = new AbortController();
+    const sign = records.signSegmentLine;
+    const signing = vi.spyOn(records, 'signSegmentLine').mockImplementation(async (...args) => {
+      const line = await sign(...args);
+      if (args[0].predicate.kind === AUTHORIZATION_USE_KIND) controller.abort();
+      return line;
+    });
+    await expect(withAuditSigningOperation(() => checkHitlAuthorization(dir, action()), undefined, controller.signal))
+      .rejects.toMatchObject({ name: 'AbortError' });
+    signing.mockRestore();
+    expect(await checkHitlAuthorization(dir, action())).toMatchObject({ decision: 'auto-authorized' });
+    expect(await checkHitlAuthorization(dir, action())).toMatchObject({ decision: 'escalate', nearestGrant: { fields: ['maxUses'] } });
   });
   it('exhausts maxUses across checks even when the action and clock are unchanged', async () => {
     const g = grant(); g.constraints.maxUses = 1;
